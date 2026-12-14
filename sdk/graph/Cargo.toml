@@ -1,0 +1,19 @@
+[package]
+name = "graph"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The code as a graph: files and languages in, nodes and references out"
+
+[dependencies]
+anyhow.workspace = true
+contract.workspace = true
+louvain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tree-sitter.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

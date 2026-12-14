@@ -1,0 +1,154 @@
+name = "typescript"
+# TypeScript and JavaScript files import each other.
+family = "ecmascript"
+without = ["struct", "union", "trait", "impl", "macro"]
+
+[[grammars]]
+extensions = ["ts", "mts", "cts"]
+module = "https://github.com/tree-sitter/tree-sitter-typescript/releases/download/v0.23.2/tree-sitter-typescript.wasm"
+
+[[grammars]]
+extensions = ["tsx"]
+module = "https://github.com/tree-sitter/tree-sitter-typescript/releases/download/v0.23.2/tree-sitter-tsx.wasm"
+query = '''
+(jsx_opening_element name: (_) @reference)
+(jsx_self_closing_element name: (_) @reference)
+'''
+
+[imports]
+passes_on = true
+separator = "/"
+roots = { "." = "here", ".." = "parent" }
+here = "directory"
+index = ["index"]
+# TypeScript is imported by the name of what it compiles to.
+endings = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"]
+
+[imports.names]
+# `import * as ns`, then `ns.name`.
+member = "."
+
+[package]
+called_so = true
+manifest = "package.json"
+format = "json"
+name = "name"
+sources = [""]
+
+[package.tables]
+used = ["dependencies", "peerDependencies", "optionalDependencies"]
+development = ["devDependencies"]
+
+[query]
+text = '''
+(class_declaration name: (_) @name) @class
+(abstract_class_declaration name: (_) @name) @class
+(interface_declaration name: (_) @name) @interface
+(enum_declaration name: (_) @name) @enum
+(enum_body name: (_) @name @enum-member @public)
+(enum_assignment name: (_) @name) @enum-member @public
+(type_alias_declaration name: (_) @name value: (_) @type) @type-alias
+(internal_module name: (_) @name) @module
+(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant))
+(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable))
+(program (variable_declaration (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable))
+(program (export_statement (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant)))
+(program (export_statement (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable)))
+(variable_declarator name: (identifier) @name value: [(arrow_function) (function_expression)]) @function
+(function_declaration name: (_) @name) @function
+(generator_function_declaration name: (_) @name) @function
+(method_definition name: (_) @name) @method @public
+(method_signature name: (_) @name) @method @public
+(abstract_method_signature name: (_) @name) @method @public
+(public_field_definition name: (_) @name type: (type_annotation (_) @type)?) @field @public
+(interface_body (property_signature name: (_) @name type: (type_annotation (_) @type)?) @field @public)
+((accessibility_modifier) @private (#not-eq? @private "public"))
+(class_body [
+  (method_definition name: (private_property_identifier)) @private
+  (public_field_definition name: (private_property_identifier)) @private
+])
+; A constructor's parameter with a modifier says so of itself, not of the constructor.
+(required_parameter (accessibility_modifier) @not)
+
+(export_statement declaration: (_) @public)
+(export_statement declaration: (lexical_declaration (variable_declarator) @public))
+(decorator (_) @attribute)
+(function_declaration return_type: (type_annotation (_) @returns))
+(generator_function_declaration return_type: (type_annotation (_) @returns))
+(method_definition return_type: (type_annotation (_) @returns))
+(method_signature return_type: (type_annotation (_) @returns))
+(abstract_method_signature return_type: (type_annotation (_) @returns))
+(arrow_function return_type: (type_annotation (_) @returns))
+(function_expression return_type: (type_annotation (_) @returns))
+(function_declaration parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
+(generator_function_declaration parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
+(method_definition parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
+(method_signature parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
+(abstract_method_signature parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
+(variable_declarator value: [(arrow_function) (function_expression)] @_f)
+(variable_declarator value: (arrow_function parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param)))
+
+(if_statement) @branch
+(ternary_expression) @branch
+(else_clause) @arm
+(else_clause (if_statement) @not)
+(switch_statement) @match
+[(switch_case) (switch_default)] @arm
+[(for_statement) (for_in_statement) (while_statement) (do_statement)] @loop
+[(arrow_function) (function_expression)] @closure
+; A function that is given a name is declared, not a closure.
+(variable_declarator value: [(arrow_function) (function_expression)] @not)
+(call_expression arguments: (_) @arguments) @call
+(new_expression arguments: (_) @arguments) @call
+(return_statement) @return
+[(string) (template_string) (number) (true) (false) (regex)] @literal
+(import_statement (string) @not)
+(export_statement source: (string) @not)
+(comment) @comment
+
+(statement_block (lexical_declaration (variable_declarator name: (identifier) @local)))
+(statement_block (variable_declaration (variable_declarator name: (identifier) @local)))
+(for_statement initializer: (lexical_declaration (variable_declarator name: (identifier) @local)))
+(for_in_statement left: (identifier) @local)
+(arrow_function parameter: (identifier) @local)
+(catch_clause parameter: (identifier) @local)
+(array_pattern (identifier) @local)
+(shorthand_property_identifier_pattern) @local
+(pair_pattern value: (identifier) @local)
+(rest_pattern (identifier) @local)
+(arrow_function parameters: (formal_parameters (_ pattern: (identifier) @local)))
+(function_expression parameters: (formal_parameters (_ pattern: (identifier) @local)))
+(type_parameter name: (_) @local.type)
+
+(import_statement . source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (named_imports (import_specifier name: (_) @name !alias)))
+  source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (named_imports (import_specifier name: (_) @name alias: (_) @alias)))
+  source: (string (string_fragment) @import))
+(import_statement (import_clause (identifier) @alias) source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (namespace_import (identifier) @alias))
+  source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: (_) @name !alias)) source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: (_) @name alias: (_) @alias)) source: (string (string_fragment) @import))
+(export_statement (namespace_export (_) @alias) source: (string (string_fragment) @import))
+(export_statement "*" @open source: (string (string_fragment) @import))
+(import_statement (import_require_clause (identifier) @alias source: (string (string_fragment) @import)))
+(call_expression function: (import) arguments: (arguments . (string (string_fragment) @import)))
+((call_expression function: (identifier) @_fn arguments: (arguments . (string (string_fragment) @import)))
+  (#eq? @_fn "require"))
+
+(call_expression function: (identifier) @reference)
+(new_expression constructor: (identifier) @reference)
+; A function that is passed on is named too.
+(arguments (identifier) @reference)
+(member_expression object: (identifier)) @reference
+(member_expression object: (this) property: (_) @reference.member)
+(decorator (identifier) @reference)
+(type_identifier) @reference.type
+(nested_type_identifier) @reference.type
+(class_heritage (extends_clause value: (identifier) @reference))
+'''

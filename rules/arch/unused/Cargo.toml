@@ -1,0 +1,16 @@
+[package]
+name = "rule-unused"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Dependencies a manifest names and no code does"
+
+[lib]
+name = "unused"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

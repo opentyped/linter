@@ -1,0 +1,11 @@
+[package]
+name = "app"
+
+[dependencies]
+serde = "1"
+short = { package = "long-name", version = "1" }
+toml = "1"
+word = { path = "word" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

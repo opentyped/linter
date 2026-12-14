@@ -1,0 +1,142 @@
+name = "javascript"
+family = "ecmascript"
+without = ["struct", "union", "interface", "trait", "impl", "enum", "enum-member", "module", "type-alias", "macro"]
+
+[[grammars]]
+extensions = ["js", "mjs", "cjs", "jsx"]
+module = "https://github.com/tree-sitter/tree-sitter-javascript/releases/download/v0.25.0/tree-sitter-javascript.wasm"
+query = '''
+(jsx_opening_element name: (_) @reference)
+(jsx_self_closing_element name: (_) @reference)
+'''
+
+[imports]
+passes_on = true
+separator = "/"
+roots = { "." = "here", ".." = "parent" }
+here = "directory"
+index = ["index"]
+# TypeScript is imported by the name of what it compiles to.
+endings = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"]
+
+[imports.names]
+# `import * as ns`, then `ns.name`.
+member = "."
+
+[package]
+called_so = true
+manifest = "package.json"
+format = "json"
+name = "name"
+sources = [""]
+
+[package.tables]
+used = ["dependencies", "peerDependencies", "optionalDependencies"]
+development = ["devDependencies"]
+
+[query]
+text = '''
+(class_declaration name: (_) @name) @class
+(program (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name) @constant))
+(program (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name) @variable))
+(program (variable_declaration (variable_declarator name: (identifier) @name) @variable))
+(program (export_statement (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name) @constant)))
+(program (export_statement (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name) @variable)))
+(variable_declarator name: (identifier) @name value: [(arrow_function) (function_expression)]) @function
+(function_declaration name: (_) @name) @function
+(generator_function_declaration name: (_) @name) @function
+(method_definition name: (_) @name) @method @public
+(field_definition property: (_) @name) @field @public
+(class_body [
+  (method_definition name: (private_property_identifier)) @private
+  (field_definition property: (private_property_identifier)) @private
+])
+
+(export_statement declaration: (_) @public)
+(export_statement declaration: (lexical_declaration (variable_declarator) @public))
+(decorator (_) @attribute)
+(function_declaration parameters: (formal_parameters (identifier) @name @param))
+(function_declaration parameters: (formal_parameters (assignment_pattern left: (_) @name) @param))
+(function_declaration parameters: (formal_parameters (object_pattern) @name @param))
+(function_declaration parameters: (formal_parameters (array_pattern) @name @param))
+(function_declaration parameters: (formal_parameters (rest_pattern (_) @name) @param))
+(generator_function_declaration parameters: (formal_parameters (identifier) @name @param))
+(generator_function_declaration parameters: (formal_parameters (assignment_pattern left: (_) @name) @param))
+(generator_function_declaration parameters: (formal_parameters (object_pattern) @name @param))
+(generator_function_declaration parameters: (formal_parameters (array_pattern) @name @param))
+(generator_function_declaration parameters: (formal_parameters (rest_pattern (_) @name) @param))
+(method_definition parameters: (formal_parameters (identifier) @name @param))
+(method_definition parameters: (formal_parameters (assignment_pattern left: (_) @name) @param))
+(method_definition parameters: (formal_parameters (object_pattern) @name @param))
+(method_definition parameters: (formal_parameters (array_pattern) @name @param))
+(method_definition parameters: (formal_parameters (rest_pattern (_) @name) @param))
+(variable_declarator value: (arrow_function parameters: (formal_parameters (identifier) @name @param)))
+(variable_declarator value: (arrow_function parameters: (formal_parameters (assignment_pattern left: (_) @name) @param)))
+(variable_declarator value: (arrow_function parameters: (formal_parameters (object_pattern) @name @param)))
+(variable_declarator value: (arrow_function parameters: (formal_parameters (array_pattern) @name @param)))
+(variable_declarator value: (arrow_function parameters: (formal_parameters (rest_pattern (_) @name) @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (identifier) @name @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (assignment_pattern left: (_) @name) @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (object_pattern) @name @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (array_pattern) @name @param)))
+(variable_declarator value: (function_expression parameters: (formal_parameters (rest_pattern (_) @name) @param)))
+
+(if_statement) @branch
+(ternary_expression) @branch
+(else_clause) @arm
+(else_clause (if_statement) @not)
+(switch_statement) @match
+[(switch_case) (switch_default)] @arm
+[(for_statement) (for_in_statement) (while_statement) (do_statement)] @loop
+[(arrow_function) (function_expression)] @closure
+; A function that is given a name is declared, not a closure.
+(variable_declarator value: [(arrow_function) (function_expression)] @not)
+(call_expression arguments: (_) @arguments) @call
+(new_expression arguments: (_) @arguments) @call
+(return_statement) @return
+[(string) (template_string) (number) (true) (false) (regex)] @literal
+(import_statement (string) @not)
+(export_statement source: (string) @not)
+(comment) @comment
+
+(statement_block (lexical_declaration (variable_declarator name: (identifier) @local)))
+(statement_block (variable_declaration (variable_declarator name: (identifier) @local)))
+(for_statement initializer: (lexical_declaration (variable_declarator name: (identifier) @local)))
+(for_in_statement left: (identifier) @local)
+(arrow_function parameter: (identifier) @local)
+(catch_clause parameter: (identifier) @local)
+(array_pattern (identifier) @local)
+(shorthand_property_identifier_pattern) @local
+(pair_pattern value: (identifier) @local)
+(rest_pattern (identifier) @local)
+(arrow_function parameters: (formal_parameters (identifier) @local))
+(function_expression parameters: (formal_parameters (identifier) @local))
+
+(import_statement . source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (named_imports (import_specifier name: (_) @name !alias)))
+  source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (named_imports (import_specifier name: (_) @name alias: (_) @alias)))
+  source: (string (string_fragment) @import))
+(import_statement (import_clause (identifier) @alias) source: (string (string_fragment) @import))
+(import_statement
+  (import_clause (namespace_import (identifier) @alias))
+  source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: (_) @name !alias)) source: (string (string_fragment) @import))
+(export_statement !declaration (export_clause (export_specifier name: (_) @name alias: (_) @alias)) source: (string (string_fragment) @import))
+(export_statement (namespace_export (_) @alias) source: (string (string_fragment) @import))
+(export_statement "*" @open source: (string (string_fragment) @import))
+(call_expression function: (import) arguments: (arguments . (string (string_fragment) @import)))
+((call_expression function: (identifier) @_fn arguments: (arguments . (string (string_fragment) @import)))
+  (#eq? @_fn "require"))
+
+(call_expression function: (identifier) @reference)
+(new_expression constructor: (identifier) @reference)
+; A function that is passed on is named too.
+(arguments (identifier) @reference)
+(member_expression object: (identifier)) @reference
+(member_expression object: (this) property: (_) @reference.member)
+(decorator (identifier) @reference)
+(class_heritage (identifier) @reference)
+'''

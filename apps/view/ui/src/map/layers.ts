@@ -1,0 +1,244 @@
+// What the GPU draws, back to front: for each depth its arrows, then its boxes over them,
+// then the files, what is looked at, and the names there is room for.
+
+import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
+
+import type { Box, Flow } from "../model/box";
+import { type Cell, type Layout, TITLE } from "../model/layout";
+import type { File, Link } from "../model/repo";
+import type { Color, Theme } from "../model/theme";
+import { curve, type Point } from "./curve";
+
+/** The most arrows and names worth drawing: more are noise, whatever the machine can do. */
+const FLOWS = 3000;
+const NAMES = 6000;
+
+export type Look = {
+  layout: Layout;
+  theme: Theme;
+  /** The files something is wrong with. */
+  wrong: ReadonlySet<string>;
+  file: File | null;
+  /** The box whose arrows are shown. */
+  box: Box | null;
+  /** Pixels in a unit. */
+  scale: number;
+};
+
+export function draw(look: Look) {
+  const { layout, file, box } = look;
+  const near = box && !file ? beside(layout, box) : null;
+  const depths = Math.max(0, ...layout.boxes.map((box) => box.depth));
+  const back = Array.from({ length: depths }, (_, at) => [
+    ...arrows(look, at + 1),
+    boxes(look, at + 1, near),
+  ]);
+  return [...back.flat(), ...cells(look, near), ...(file ? links(look, file) : []), ...names(look)];
+}
+
+/** `box`, what is in it and around it, and what it uses or is used by. */
+function beside({ flows, boxes }: Layout, box: Box): ReadonlySet<File> {
+  const ends = flows.flatMap(({ from, to }) => (from === box ? [to] : to === box ? [from] : []));
+  return new Set([box, ...ends.filter((end) => boxes.includes(end))].flatMap((box) => box.files));
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+const corners = ({ x, y, w, h }: Rect): Point[] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+];
+
+const faint = (look: Look, files: File[], near: ReadonlySet<File> | null) =>
+  look.file !== null || (near !== null && !files.some((file) => near.has(file)));
+
+function boxes(look: Look, depth: number, near: ReadonlySet<File> | null) {
+  const { layout, theme } = look;
+  const hue = (box: Box) =>
+    box.layer === null ? theme.edge : (theme.layers.get(box.layer) ?? theme.edge);
+  const updateTriggers = { getFillColor: [theme, depth], getLineColor: [theme, near, look.file] };
+  return new PathLayer<Box>({
+    id: `boxes ${depth}`,
+    data: layout.boxes.filter((box) => box.depth === depth),
+    getPath: (box) => [...corners(box), [box.x, box.y]],
+    getColor: (box) => [...hue(box), faint(look, box.files, near) ? 60 : 255],
+    getWidth: look.box && !look.file ? (box: Box) => (box === look.box ? 3 : 1.3) : 1.3,
+    widthUnits: "pixels",
+    updateTriggers: {
+      ...updateTriggers,
+      getColor: updateTriggers.getLineColor,
+      getWidth: look.box,
+    },
+  });
+}
+
+function arrows(look: Look, depth: number) {
+  const { layout, theme, box, file } = look;
+  const mine = ({ from, to }: Flow) => from === box || to === box;
+  const data = layout.flows
+    .filter((flow) => flow.from.depth === depth)
+    // All of them for what is looked at; else those that say something of their own.
+    .filter((flow) => mine(flow) || layout.up.has(flow) || layout.plain.has(flow))
+    .toSorted((a, b) => Number(mine(b)) - Number(mine(a)) || b.count - a.count)
+    .slice(0, FLOWS)
+    .map((flow) => ({ flow, ...curve(flow) }));
+  type One = (typeof data)[number];
+  const color = ({ flow }: One): [...Color, number] => {
+    if (file) return [...theme.edge, 40];
+    if (box && mine(flow)) return [...(flow.from === box ? theme.ink : theme.focus), 255];
+    if (layout.up.has(flow)) return [...theme.critical, box ? 60 : 255];
+    return [...theme.edge, box ? 40 : 190];
+  };
+  const updateTriggers = { getColor: [theme, box, file], getFillColor: [theme, box, file] };
+  return [
+    // What is behind is told by this depth's fill, so that arrows pass under boxes.
+    new PathLayer<One>({
+      id: `arrows ${depth}`,
+      data,
+      getPath: (one) => one.path,
+      getColor: color,
+      getWidth: (one) => one.wide,
+      widthMinPixels: 0.6,
+      updateTriggers,
+    }),
+    new SolidPolygonLayer<One>({
+      id: `heads ${depth}`,
+      data,
+      getPolygon: (one) => one.head,
+      getFillColor: color,
+      updateTriggers,
+    }),
+    new SolidPolygonLayer<Box>({
+      id: `fill ${depth}`,
+      data: layout.boxes.filter((box) => box.depth === depth),
+      getPolygon: corners,
+      getFillColor: theme.surface,
+      pickable: true,
+      updateTriggers: { getFillColor: theme },
+    }),
+  ];
+}
+
+function cells(look: Look, near: ReadonlySet<File> | null) {
+  const { layout, theme, wrong, file } = look;
+  const data = [...layout.cells.values()];
+  const tied = new Set(file && [file, ...[...file.uses, ...file.usedBy].map((link) => link.file)]);
+  const shown = (cell: Cell) => (file ? tied.has(cell.file) : !near || near.has(cell.file));
+  const hue = (cell: Cell) => theme.layers.get(cell.file.layer) ?? theme.soft;
+  const fill = (cell: Cell): [...Color, number] => [...hue(cell), shown(cell) ? 70 : 16];
+  const bad = data.filter((cell) => wrong.has(cell.file.path));
+  return [
+    new SolidPolygonLayer<Cell>({
+      id: "cells",
+      data,
+      getPolygon: corners,
+      getFillColor: fill,
+      pickable: true,
+      updateTriggers: { getFillColor: [theme, near, file] },
+    }),
+    new PathLayer<Cell>({
+      id: "wrong",
+      data: bad,
+      getPath: (cell) => [...corners(cell), [cell.x, cell.y]],
+      getColor: (cell) => [...theme.critical, shown(cell) ? 255 : 60],
+      getWidth: 1.8,
+      widthUnits: "pixels",
+      updateTriggers: { getColor: [theme, near, file] },
+    }),
+  ];
+}
+
+/** Lines from `file` to what it uses, and to it from what uses it. */
+function links({ layout, theme }: Look, file: File) {
+  const self = layout.cells.get(file);
+  if (!self) return [];
+  const middle = ({ x, y, w, h }: Rect): Point => [x + w / 2, y + h / 2];
+  const near = (links: Link[]) =>
+    links.filter((link) => link.sure).flatMap((link) => layout.cells.get(link.file) ?? []);
+  const line = (id: string, data: Cell[], color: Color) =>
+    new PathLayer<Cell>({
+      id,
+      data,
+      getPath: (cell) => [middle(self), middle(cell)],
+      getColor: color,
+      getWidth: 1.5,
+      widthUnits: "pixels",
+      updateTriggers: { getPath: file, getColor: theme },
+    });
+  return [
+    line("used by", near(file.usedBy), theme.focus),
+    line("uses", near(file.uses), theme.ink),
+    new PathLayer<Cell>({
+      id: "self",
+      data: [self],
+      getPath: (cell) => [...corners(cell), [cell.x, cell.y]],
+      getColor: theme.ink,
+      getWidth: 3,
+      widthUnits: "pixels",
+      updateTriggers: { getPath: file, getColor: theme },
+    }),
+  ];
+}
+
+type Name = { text: string; x: number; y: number; size: number; strong: boolean };
+
+/** The names of boxes that fit: in a line of their own, or written over what is inside. */
+function titles({ layout, scale }: Look): { inside: Name[]; over: Name[] } {
+  const named = layout.boxes.flatMap((box) => {
+    const [strong, size] = [box.depth === 1, box.depth === 1 ? 13 : 11];
+    const fit = (text: string) => text.length * size * 0.6 <= box.w * scale;
+    const text = [box.name, box.name.split("/").at(-1) ?? ""].find(fit);
+    return text ? [{ box, text, size, strong }] : [];
+  });
+  if (TITLE * scale >= 13) {
+    const inside = named.map(({ box, ...name }) => {
+      return { ...name, x: box.x + 7, y: box.y + TITLE / 2 + 2 };
+    });
+    return { inside, over: [] };
+  }
+  // Written over the files inside; over the edge of a box that has boxes with names of theirs.
+  const over = named.map(({ box, ...name }) => {
+    return { ...name, x: box.x + box.w / 2, y: box.boxes.length ? box.y : box.y + box.h / 2 };
+  });
+  return { inside: [], over };
+}
+
+/** The names of files that fit in their cells. */
+function files({ layout, scale }: Look): Name[] {
+  const named = [...layout.cells.values()].flatMap(({ file, x, y, w, h }) => {
+    const name = file.path.split("/").at(-1) ?? "";
+    const fit = (text: string) => h * scale >= 14 && text.length * 6.2 + 8 <= w * scale;
+    const text = [name, name.split(".")[0] ?? ""].find(fit);
+    return text ? [{ text, x: x + 4, y: y + 4 + 6 / scale, size: 11, strong: false }] : [];
+  });
+  return named.slice(0, NAMES);
+}
+
+function names(look: Look) {
+  const { theme } = look;
+  const { inside, over } = titles(look);
+  const layer = (id: string, data: Name[], centered: boolean) =>
+    new TextLayer<Name>({
+      id,
+      data,
+      characterSet: "auto",
+      fontFamily: "system-ui, sans-serif",
+      fontWeight: centered ? 600 : 500,
+      getText: (name) => name.text,
+      getPosition: (name) => [name.x, name.y],
+      getSize: (name) => name.size,
+      getColor: theme.ink,
+      getTextAnchor: centered ? "middle" : "start",
+      getAlignmentBaseline: "center",
+      background: centered,
+      getBackgroundColor: [...theme.surface, 225],
+      backgroundPadding: [4, 2],
+      updateTriggers: { getColor: theme, getBackgroundColor: theme },
+    });
+  return [
+    layer("names", over.length ? [] : [...inside, ...files(look)], false),
+    layer("names over", over, true),
+  ];
+}

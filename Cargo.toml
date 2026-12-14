@@ -1,0 +1,69 @@
+[workspace]
+members = ["apps/*", "packages/*", "rules/arch/*", "rules/code/*", "rules/repo/*", "rules/language/*/*", "sdk/contract", "sdk/graph", "sdk/host", "sdk/kit", "sdk/repo", "sdk/spec", "sdk/view"]
+default-members = ["apps/linter", "apps/view"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[workspace.dependencies]
+contract = { path = "sdk/contract" }
+fetch = { path = "packages/fetch" }
+view = { path = "sdk/view" }
+word = { path = "packages/word" }
+graph = { path = "sdk/graph" }
+host = { path = "sdk/host" }
+kit = { path = "sdk/kit" }
+louvain = { path = "packages/louvain" }
+repo = { path = "sdk/repo" }
+spec = { path = "sdk/spec" }
+anyhow = "1"
+clap = { version = "4.6", features = ["derive"] }
+# Built in, without the network: only what files a repository has is asked of it.
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+globset = "0.4"
+include_dir = "0.7"
+kdl = "6.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+tiny_http = "0.12"
+toml = "1"
+# `wasm` re-exports the wasmtime its C API is built with: keep both at one version.
+tree-sitter = { version = "0.27.3", features = ["wasm"] }
+ureq = "3.6"
+wasmtime = { version = "48.0.11", features = ["component-model", "cache"] }
+wasmtime-wasi = "48.0.11"
+wit-bindgen = "0.64"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+
+# Limits are in clippy.toml. File length, names and layers are in arch.spec.
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+excessive_nesting = "deny"
+cognitive_complexity = "deny"
+unwrap_used = "deny"
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+todo = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+# A file has fewer than 4 billion lines and nodes.
+cast_possible_truncation = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# Rules are downloaded: small matters more than fast.
+[profile.release.package."*"]
+opt-level = "s"

@@ -1,0 +1,126 @@
+//! What people and agents ask of the graph, answered as JSON.
+
+use std::collections::BTreeSet;
+
+use anyhow::{Result, bail};
+use clap::Subcommand;
+use graph::{Graph, Kind, Node, Reference, Target};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// How many declarations are answered when nobody says.
+const MAX: usize = 30;
+
+#[derive(Deserialize, Subcommand)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Ask {
+    /// Declarations by name: words in any order, or a glob.
+    Find {
+        query: String,
+        /// The most to answer.
+        #[arg(long, default_value_t = MAX)]
+        #[serde(default = "max")]
+        max: usize,
+    },
+    /// What a file or declaration names, and what names it.
+    Show {
+        /// A path, a name, or `path:name`.
+        name: String,
+    },
+    /// Files that belong together by what they name, whatever directory they are in.
+    Clusters {},
+}
+
+const fn max() -> usize {
+    MAX
+}
+
+impl Ask {
+    pub(crate) fn answer(&self, graph: &Graph) -> Result<Value> {
+        Ok(match self {
+            Self::Find { query, max } => {
+                let found = graph.find(query).into_iter().take(*max);
+                found.map(|node| describe(graph, node)).collect()
+            }
+            Self::Show { name } => show(graph, one(graph, name)?),
+            Self::Clusters {} => clusters(graph),
+        })
+    }
+}
+
+/// The node `name` is of: a path, a name, or both when several share the name.
+fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
+    let file = |path: &str| graph.file(path).filter(|file| !file.nodes.is_empty());
+    if let Some(file) = file(name) {
+        return Ok(&graph.nodes_of(file)[0]);
+    }
+    let within = name.rsplit_once(':').and_then(|(path, name)| Some((file(path)?, name)));
+    let (nodes, name) =
+        within.map_or((graph.nodes.as_slice(), name), |(file, name)| (graph.nodes_of(file), name));
+    let called = nodes.iter().filter(|node| node.name == name && node.kind != Kind::Impl);
+    match called.collect::<Vec<_>>().as_slice() {
+        [node] => Ok(node),
+        [] => bail!("nothing is called `{name}`"),
+        many => {
+            let places = many.iter().map(|node| format!("{}:{name}", graph.path(node)));
+            bail!("several are called `{name}`:\n{}", places.collect::<Vec<_>>().join("\n"))
+        }
+    }
+}
+
+fn describe(graph: &Graph, node: &Node) -> Value {
+    let place = format!("{}:{}", graph.path(node), node.span.first);
+    json!({ "name": node.name, "kind": node.kind.as_str(), "at": place })
+}
+
+fn show(graph: &Graph, node: &Node) -> Value {
+    let names = |reference: &Reference| {
+        let place = match &reference.target {
+            Target::File(file) => graph.files[*file as usize].path.clone(),
+            Target::External(name) => format!("the package {name}"),
+            Target::Unknown => return None,
+        };
+        Some(format!("{} in {place}", reference.text))
+    };
+    let named_by = |reference: &Reference| {
+        let from = &graph.nodes[reference.from as usize];
+        format!("{} {} in {}", from.kind, from.name, graph.path(from))
+    };
+    let names: BTreeSet<_> = graph.dependencies(node).into_iter().filter_map(names).collect();
+    let named_by: BTreeSet<_> = graph.dependents(node).into_iter().map(named_by).collect();
+    let mut answer = describe(graph, node);
+    answer["names"] = json!(names);
+    answer["named by"] = json!(named_by);
+    answer
+}
+
+fn clusters(graph: &Graph) -> Value {
+    let clusters = graph.clusters();
+    let one = |(at, cluster): (usize, &graph::Cluster)| {
+        let central: Vec<&str> = cluster.central.iter().map(|node| &*node.name).collect();
+        let uses: Vec<&usize> = cluster.uses.keys().collect();
+        json!({ "cluster": at, "central": central, "uses": uses, "files": cluster.files })
+    };
+    clusters.iter().enumerate().map(one).collect()
+}
+
+/// An answer for people: indented, one thing on a line.
+pub(crate) fn text(answer: &Value, depth: usize) -> Vec<String> {
+    let indent = "  ".repeat(depth);
+    let plain = |value: &Value| value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    match answer {
+        Value::Array(list) => list.iter().flat_map(|one| text(one, depth)).collect(),
+        Value::Object(object) => {
+            let (lists, rest): (Vec<_>, Vec<_>) = object.iter().partition(|one| one.1.is_array());
+            let first = rest.iter().map(|(_, value)| plain(value)).collect::<Vec<_>>().join(" ");
+            let list = |(key, value): (&String, &Value)| {
+                let mut lines = vec![format!("{indent}  {key}:")];
+                lines.extend(text(value, depth + 2));
+                lines
+            };
+            let lists = lists.into_iter().flat_map(list);
+            std::iter::once(format!("{indent}{first}")).chain(lists).collect()
+        }
+        value => vec![format!("{indent}{}", plain(value))],
+    }
+}

@@ -1,0 +1,2 @@
+rules/bad: has no `mod.rs`
+rules/bad/notes: does not belong here

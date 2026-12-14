@@ -1,0 +1,4 @@
+lib.rs:19: lets `nesting` off, which finds nothing here
+lib.rs:24: names `nothing`, which is no rule of arch.spec
+lib.rs:25: does not say why
+lib.rs:29: nests deeper than 2

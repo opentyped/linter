@@ -1,0 +1,18 @@
+[package]
+name = "linter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Holds a codebase to its arch.spec"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+graph.workspace = true
+host.workspace = true
+repo.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

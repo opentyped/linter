@@ -1,0 +1,18 @@
+[package]
+name = "rule-deny"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What may not be named"
+
+[lib]
+name = "deny"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+serde.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,97 @@
+name = "php"
+without = ["struct", "union", "impl", "module", "type-alias", "variable", "macro"]
+# What is not marked `private` or `protected` is public.
+public = "always"
+
+[[grammars]]
+extensions = ["php"]
+module = "https://github.com/tree-sitter/tree-sitter-php/releases/download/v0.25.2/tree-sitter-php.wasm"
+
+[imports]
+separator = "\\"
+here = "namespace"
+
+[imports.names]
+member = "::"
+
+[package]
+manifest = "composer.json"
+format = "json"
+name = "name"
+sources = [""]
+
+[package.tables]
+used = ["require"]
+development = ["require-dev"]
+
+[query]
+text = '''
+(namespace_definition name: (_) @namespace)
+
+(class_declaration name: (_) @name) @class
+(interface_declaration name: (_) @name) @interface
+(trait_declaration name: (_) @name) @trait
+(enum_declaration name: (_) @name) @enum
+(enum_case name: (_) @name) @enum-member
+(const_element . (name) @name) @constant
+(function_definition name: (_) @name) @function
+(method_declaration name: (_) @name) @method
+(property_declaration type: (_)? @type (property_element name: (variable_name (name) @name)) @field)
+; A constructor's promoted parameter is a field too: the parameter is what is declared here.
+
+((visibility_modifier) @private (#not-eq? @private "public"))
+((property_declaration (visibility_modifier) @private (property_element) @of) (#not-eq? @private "public"))
+((const_declaration (visibility_modifier) @private (const_element) @of) (#not-eq? @private "public"))
+(class_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
+(interface_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
+(enum_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
+(function_definition attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
+(method_declaration attributes: (attribute_list (attribute_group (attribute) @attribute))) @of
+(property_declaration attributes: (attribute_list (attribute_group (attribute) @attribute)) (property_element) @of)
+(function_definition return_type: (_) @returns)
+(method_declaration return_type: (_) @returns)
+(function_definition parameters: (formal_parameters (_ type: (_)? @type name: (variable_name (name) @name)) @param))
+(method_declaration parameters: (formal_parameters (_ type: (_)? @type name: (variable_name (name) @name)) @param))
+
+(if_statement) @branch
+(conditional_expression) @branch
+[(else_if_clause) (else_clause)] @arm
+(else_clause (if_statement) @not)
+[(switch_statement) (match_expression)] @match
+[(case_statement) (default_statement) (match_conditional_expression) (match_default_expression)] @arm
+[(for_statement) (foreach_statement) (while_statement) (do_statement)] @loop
+[(arrow_function) (anonymous_function)] @closure
+(function_call_expression arguments: (_) @arguments) @call
+(member_call_expression arguments: (_) @arguments) @call
+(nullsafe_member_call_expression arguments: (_) @arguments) @call
+(scoped_call_expression arguments: (_) @arguments) @call
+(object_creation_expression (arguments) @arguments) @call
+(return_statement) @return
+[(string) (encapsed_string) (heredoc) (nowdoc) (integer) (float) (boolean)] @literal
+(comment) @comment
+
+; Variables start with `$`: nothing declared outside has such a name.
+(variable_name) @local
+
+(namespace_use_declaration (namespace_use_clause [(qualified_name) (name)] @import !alias))
+(namespace_use_declaration (namespace_use_clause [(qualified_name) (name)] @import alias: (_) @alias))
+(namespace_use_declaration (namespace_name) @import
+  body: (namespace_use_group (namespace_use_clause . (name) @name !alias)))
+(namespace_use_declaration (namespace_name) @import
+  body: (namespace_use_group (namespace_use_clause . (name) @name alias: (_) @alias)))
+
+(named_type (_) @reference)
+(base_clause (_) @reference)
+(class_interface_clause (_) @reference)
+(class_declaration body: (declaration_list (use_declaration (_) @reference)))
+(object_creation_expression [(name) (qualified_name)] @reference)
+((member_call_expression object: (variable_name (name) @_this) name: (name) @reference.member)
+  (#eq? @_this "this"))
+((member_access_expression object: (variable_name (name) @_this) name: (name) @reference.member)
+  (#eq? @_this "this"))
+(scoped_call_expression scope: (relative_scope) name: (name) @reference.member)
+(scoped_call_expression scope: [(name) (qualified_name)] arguments: (_) @arguments) @reference
+(class_constant_access_expression . [(name) (qualified_name)]) @reference
+(function_call_expression function: [(name) (qualified_name)] @reference)
+(attribute [(name) (qualified_name)] @reference)
+'''

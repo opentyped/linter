@@ -1,0 +1,16 @@
+[package]
+name = "rule-cycles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Files or instances that use each other in a circle"
+
+[lib]
+name = "cycles"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

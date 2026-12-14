@@ -1,0 +1,16 @@
+[package]
+name = "rule-owned"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Every source file is in a layer"
+
+[lib]
+name = "owned"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

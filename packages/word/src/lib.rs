@@ -1,0 +1,7 @@
+//! Words in names: splitting them, their case, and globs over them.
+
+mod case;
+mod glob;
+
+pub use case::{Case, split};
+pub use glob::{find, matches};

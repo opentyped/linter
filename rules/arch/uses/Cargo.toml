@@ -1,0 +1,16 @@
+[package]
+name = "rule-uses"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Which layers a layer may depend on"
+
+[lib]
+name = "uses"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

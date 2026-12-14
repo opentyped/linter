@@ -1,0 +1,2 @@
+lib.rs:2: calls `a.unwrap`, denied as `*.unwrap`
+lib.rs:5: calls `std::process::exit`, denied as `std::process::exit`

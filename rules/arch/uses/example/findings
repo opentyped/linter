@@ -1,0 +1,3 @@
+apps/shop/src/models.rs:4: `models` uses `api`: `crate::api::NAME`
+packages/mail/Cargo.toml:5: `packages` uses `packages`: `word`
+packages/mail/src/lib.rs:1: `packages` uses `packages`: `word::Word`

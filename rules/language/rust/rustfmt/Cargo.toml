@@ -1,0 +1,16 @@
+[package]
+name = "rule-rustfmt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Rust files rustfmt would write otherwise"
+
+[lib]
+name = "rustfmt"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

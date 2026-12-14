@@ -1,0 +1,2 @@
+lib.rs:6: `Other` has 2 fields of `One` in lib.rs
+lib.rs:23: `Task` has 2 members of `Job` in lib.rs

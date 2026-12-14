@@ -1,0 +1,11 @@
+//! The page is built by `npm run build` in `ui`. Without it, this still compiles, and says so
+//! when it is asked for the page.
+
+use std::{env, fs, io, path::Path};
+
+fn main() -> io::Result<()> {
+    let root = env::var("CARGO_MANIFEST_DIR").map_err(io::Error::other)?;
+    fs::create_dir_all(Path::new(&root).join("ui/dist"))?;
+    let mut out = io::stdout().lock();
+    io::Write::write_all(&mut out, b"cargo:rerun-if-changed=ui/dist\n")
+}

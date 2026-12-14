@@ -1,0 +1,17 @@
+[package]
+name = "rule-once"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Literals written in more than one file"
+
+[lib]
+name = "once"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

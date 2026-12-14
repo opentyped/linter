@@ -1,0 +1,170 @@
+package opentyped:linter@0.1.0;
+
+/// What a rule may ask about the code. Read only.
+interface project {
+    /// What something declared is, in every language. One that has no such thing says so in
+    /// its file, so a kind never found was never written.
+    enum kind {
+        file, module, class, struct, union, %interface, %trait, impl, %enum, enum-member,
+        type-alias, function, method, field, constant, variable, macro,
+    }
+
+    /// What code inside a declaration is, in every language.
+    enum shape {
+        /// `if`; what follows its `else` are arms of it, an `else if` too.
+        branch,
+        /// One alternative of a branch or a match.
+        arm,
+        /// `match`, `switch`.
+        match,
+        /// Anything that repeats.
+        loop,
+        /// A function without a name.
+        closure,
+        /// `text` is what is called, as written but for spaces and lines.
+        call,
+        /// Leaves the function.
+        return,
+        /// `text` is the literal, as written.
+        literal,
+        /// `text` is the comment, as written.
+        comment,
+    }
+
+    /// Something declared. `id` and `parent` are indexes into the graph.
+    record node {
+        id: u32,
+        parent: option<u32>,
+        kind: kind,
+        name: string,
+        path: string,
+        line: u32,
+        /// Lines it spans, test code excluded.
+        lines: u32,
+        public: bool,
+        params: list<param>,
+        /// What it returns, or the type of a field.
+        returns: option<string>,
+        /// The type it is a member of, wherever it is written: the `impl`'s in
+        /// Rust, the receiver's in Go, the class around it elsewhere.
+        %of: option<string>,
+        attributes: list<string>,
+        /// The names of the modules around it, outermost first.
+        scope: list<string>,
+    }
+
+    /// One piece of the syntax tree: the same tree for the same code in every language.
+    record syntax {
+        shape: shape,
+        /// The piece around it, an index into the same list.
+        parent: option<u32>,
+        /// The declaration it is in: a node's `id`.
+        node: u32,
+        line: u32,
+        last: u32,
+        text: string,
+    }
+
+    record param {
+        name: string,
+        %type: option<string>,
+    }
+
+    /// One place naming something declared elsewhere.
+    record reference {
+        path: string,
+        line: u32,
+        /// What is named, in full: an imported alias is replaced by its import.
+        text: string,
+        target: target,
+        /// The file that declares it, when that is known: past what `target` re-exports.
+        declared: option<string>,
+        /// Whether an import says it, and not the code after it.
+        imported: bool,
+    }
+
+    /// What a manifest makes of the files around it.
+    record %package {
+        manifest: string,
+        /// Whether code calls packages what manifests do. Where it does not, which one an
+        /// import is of is not known.
+        called-so: bool,
+    }
+
+    variant target {
+        /// A file of the project.
+        file(string),
+        /// A package from outside it that its manifest names.
+        external(string),
+        /// Not resolved: nothing is known, so nothing should be concluded.
+        unknown,
+    }
+
+    /// Where a file belongs, at one depth of the layers.
+    record place {
+        layer: string,
+        /// The directory or file (without its extension) the layer's path matched.
+        instance: string,
+    }
+
+    /// What a file declares, itself first, in source order. Test code is left out.
+    nodes: func(path: string) -> list<node>;
+    /// The code of a file, in source order. Test code is left out.
+    code: func(path: string) -> list<syntax>;
+    /// What a file names. Test code is left out.
+    references: func(path: string) -> list<reference>;
+    /// The package a file is in: the nearest manifest of its language above it.
+    packaged: func(path: string) -> option<%package>;
+    /// The layers a file is in, outermost first.
+    places: func(path: string) -> list<place>;
+}
+
+/// Programs the spec lets this rule run.
+interface process {
+    record output {
+        status: s32,
+        stdout: string,
+        stderr: string,
+    }
+
+    /// The repository's root as programs see it: what starts the full paths they print.
+    root: func() -> string;
+    /// Runs `program` in `directory`, a path from the root. Fails when the spec does not name
+    /// it, or it does not start.
+    run: func(program: string, args: list<string>, directory: string) -> result<output, string>;
+}
+
+/// One rule, one job: say what is wrong.
+world rule {
+    import project;
+    import process;
+
+    record request {
+        /// The rule's node in the spec as JSON: `{name, args, props, children}`.
+        config: string,
+        /// The layers around it, outermost first; empty at the top of the spec.
+        layers: list<string>,
+        /// The layers beside the innermost one, itself among them.
+        beside: list<string>,
+        /// Every instance of the innermost layer, or the root (``).
+        instances: list<string>,
+        /// Every file it applies to, relative to the root.
+        files: list<string>,
+        /// The ones in a known language.
+        sources: list<string>,
+        /// The ones Git does not track yet.
+        untracked: list<string>,
+    }
+
+    record finding {
+        /// `arch.spec` when it is about what the spec says here: its line is filled in.
+        path: string,
+        line: option<u32>,
+        message: string,
+        /// How to fix it.
+        hint: option<string>,
+    }
+
+    /// An error is a mistake in the configuration, not in the code.
+    export check: func(request: request) -> result<list<finding>, string>;
+}

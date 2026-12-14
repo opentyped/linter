@@ -1,0 +1,19 @@
+[package]
+name = "host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Runs rules: WASM modules in a sandbox, asked for findings"
+
+[dependencies]
+anyhow.workspace = true
+contract.workspace = true
+graph.workspace = true
+spec.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasmtime.workspace = true
+wasmtime-wasi.workspace = true
+
+[lints]
+workspace = true

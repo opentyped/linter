@@ -1,0 +1,83 @@
+//! Files that belong together by what they name, whatever directory they are in.
+
+use std::{cmp::Reverse, collections::BTreeMap};
+
+use louvain::Ties;
+
+use crate::{Graph, Node, search::Link};
+
+/// How many of its nodes a cluster is told by.
+const CENTRAL: usize = 5;
+
+/// Files that name each other more than they name others.
+#[derive(Debug)]
+pub struct Cluster<'a> {
+    /// Its files, the most named first.
+    pub files: Vec<&'a str>,
+    /// What it is told by: what other files name most in it, or its first file.
+    pub name: String,
+    /// What other files name most in it.
+    pub central: Vec<&'a Node>,
+    /// The clusters it names, by index, and how often.
+    pub uses: BTreeMap<usize, u32>,
+}
+
+impl Graph {
+    /// Every cluster of two files or more, the largest first.
+    #[must_use]
+    pub fn clusters(&self) -> Vec<Cluster<'_>> {
+        let links: Vec<Link> = self.links().into_iter().filter(|link| link.sure).collect();
+        let mut ties = Ties::new(self.files.len());
+        for Link { from, to, count, .. } in &links {
+            // The tenth mention says less than the first.
+            ties.add(*from as usize, *to as usize, f64::from(*count).sqrt());
+        }
+        let groups = ties.groups();
+        let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (file, group) in groups.iter().enumerate() {
+            members.entry(*group).or_default().push(file);
+        }
+        members.retain(|_, files| files.len() > 1);
+        let mut order: Vec<usize> = members.keys().copied().collect();
+        order.sort_by_key(|group| Reverse(members[group].len()));
+        let named = self.named();
+        let mut clusters: Vec<Cluster> =
+            order.iter().map(|group| self.cluster(&members[group], &named)).collect();
+        let place = |file: u32| order.iter().position(|group| *group == groups[file as usize]);
+        for Link { from, to, count, .. } in links {
+            if let (Some(from), Some(to)) = (place(from), place(to))
+                && from != to
+            {
+                *clusters[from].uses.entry(to).or_default() += count;
+            }
+        }
+        clusters
+    }
+
+    fn cluster(&self, files: &[usize], named: &[u32]) -> Cluster<'_> {
+        let times = |node: &Node| named[node.id as usize];
+        let mut files: Vec<_> = files.iter().map(|file| &self.files[*file]).collect();
+        files.sort_by_key(|file| Reverse(self.nodes_of(file).iter().map(times).sum::<u32>()));
+        let nodes = files.iter().flat_map(|file| self.nodes_of(file));
+        let mut central: Vec<&Node> =
+            nodes.filter(|node| node.parent.is_some() && times(node) > 0).collect();
+        central.sort_by_key(|node| Reverse(times(node)));
+        central.truncate(CENTRAL);
+        let files: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+        let told: Vec<&str> = central.iter().take(3).map(|node| node.name.as_str()).collect();
+        let name = if told.is_empty() { files[0].to_owned() } else { told.join(" · ") };
+        Cluster { name, files, central, uses: BTreeMap::new() }
+    }
+
+    /// How many times each node is named from another file, tests left out.
+    fn named(&self) -> Vec<u32> {
+        let mut named = vec![0; self.nodes.len()];
+        let file = |node: u32| self.nodes[node as usize].file;
+        for reference in self.references.iter().filter(|reference| !reference.test) {
+            if let Some(to) = reference.to.filter(|to| file(*to) != file(reference.from)) {
+                named[to as usize] += 1;
+            }
+        }
+        named
+    }
+}

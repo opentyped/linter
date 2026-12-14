@@ -1,0 +1,17 @@
+[package]
+name = "rule-external"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Which packages from outside a layer may use"
+
+[lib]
+name = "external"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

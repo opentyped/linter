@@ -1,0 +1,9 @@
+[package]
+name = "louvain"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Communities in a weighted graph"
+
+[lints]
+workspace = true

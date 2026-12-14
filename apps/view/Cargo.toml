@@ -1,0 +1,18 @@
+[package]
+name = "linter-view"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Shows a codebase: its files, how they depend and cluster, and what is wrong"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+include_dir.workspace = true
+repo.workspace = true
+serde_json.workspace = true
+spec.workspace = true
+tiny_http.workspace = true
+
+[lints]
+workspace = true

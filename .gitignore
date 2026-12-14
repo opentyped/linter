@@ -1,0 +1,5 @@
+/target
+/apps/view/ui/node_modules
+/apps/view/ui/dist
+.direnv
+.DS_Store
