@@ -13,6 +13,7 @@ mod found;
 mod fused;
 mod index;
 mod installed;
+mod maybe;
 mod memory;
 mod model;
 mod module;

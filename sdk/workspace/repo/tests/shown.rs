@@ -120,3 +120,33 @@ fn finds_code_by_its_words() -> Result<()> {
     assert_eq!(name(words.like(own.id)).as_deref(), Some("upload"));
     Ok(())
 }
+
+const CALLS: &str = "pub struct Kept;
+
+impl Kept {
+    pub fn fetch(&self) {}
+    fn again(&self) { self.fetch(); }
+}
+
+pub struct Shop { kept: Kept }
+
+impl Shop {
+    fn open(&self) { self.kept.fetch(); }
+    fn shut(&self) { prefetch(); }
+}
+
+fn prefetch() {}
+";
+
+#[test]
+fn says_what_may_use_it() -> Result<()> {
+    let (_, graph) = made("maybe", &[("src/lib.rs", CALLS)])?;
+    let fetch = graph.nodes.iter().find(|node| node.name == "fetch").context("it is not read")?;
+    // What is known is no guess, and what only ends in its name is another.
+    let maybe: Vec<(&str, u32)> =
+        graph.maybe(fetch).into_iter().map(|(from, line)| (&*from.name, line)).collect();
+    assert_eq!(maybe, [("open", 11)]);
+    let known: Vec<u32> = graph.dependents(fetch).iter().map(|it| it.line).collect();
+    assert_eq!(known, [5]);
+    Ok(())
+}

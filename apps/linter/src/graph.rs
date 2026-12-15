@@ -106,6 +106,12 @@ fn show(graph: &Graph, node: &Node) -> Value {
     let mut answer = describe(graph, node);
     answer["names"] = json!(names);
     answer["named by"] = json!(named_by);
+    let maybe = graph.maybe(node).into_iter();
+    let maybe = maybe.map(|(from, line)| format!("{} in {}", from.name, at(graph, from, line)));
+    let maybe: Vec<String> = maybe.collect();
+    if !maybe.is_empty() {
+        answer["may be named by"] = json!(maybe);
+    }
     answer
 }
 

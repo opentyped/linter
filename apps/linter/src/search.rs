@@ -70,6 +70,7 @@ fn told(repo: &Repo, project: &Project, found: &[(&Node, String)]) -> Result<Str
     for (node, how) in found {
         let mut lines = vec![format!("{how}{} {}", place(graph, node), graph.says(node))];
         lines.extend(around("used by", &users(graph, node)));
+        lines.extend(around("may be used by", &maybe(graph, node)));
         lines.extend(around("uses", &used(graph, node)));
         let code = repo.code(graph.path(node), node.span)?;
         if code.len() <= room {
@@ -83,20 +84,32 @@ fn told(repo: &Repo, project: &Project, found: &[(&Node, String)]) -> Result<Str
     Ok(parts.join("\n\n") + "\n")
 }
 
-fn around(what: &str, names: &BTreeSet<String>) -> Option<String> {
+fn around(what: &str, names: &[String]) -> Option<String> {
     let more = names.len().saturating_sub(AROUND);
     let more = if more > 0 { format!(" and {more} more") } else { String::new() };
     let names: Vec<&str> = names.iter().take(AROUND).map(String::as_str).collect();
     (!names.is_empty()).then(|| format!("  {what}: {}{more}", names.join(", ")))
 }
 
-fn users(graph: &Graph, node: &Node) -> BTreeSet<String> {
+fn users(graph: &Graph, node: &Node) -> Vec<String> {
     let from = graph.dependents(node).into_iter().map(|it| &graph.nodes[it.from as usize]);
-    from.map(|from| format!("{} {}", from.name, place(graph, from))).collect()
+    once(from.map(|from| format!("{} {}", from.name, place(graph, from))))
 }
 
-fn used(graph: &Graph, node: &Node) -> BTreeSet<String> {
+/// By its name alone: what it is called on is of a type nobody says.
+fn maybe(graph: &Graph, node: &Node) -> Vec<String> {
+    let path = |from: &Node| graph.path(from).to_owned();
+    let maybe = graph.maybe(node).into_iter();
+    maybe.map(|(from, line)| format!("{} {}:{line}", from.name, path(from))).collect()
+}
+
+/// Each of `names` once, in order.
+fn once(names: impl Iterator<Item = String>) -> Vec<String> {
+    names.collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+fn used(graph: &Graph, node: &Node) -> Vec<String> {
     let to = graph.dependencies(node).into_iter().filter_map(|it| it.to);
     let to = to.map(|to| &graph.nodes[to as usize]);
-    to.map(|to| format!("{} {}", to.name, place(graph, to))).collect()
+    once(to.map(|to| format!("{} {}", to.name, place(graph, to))))
 }

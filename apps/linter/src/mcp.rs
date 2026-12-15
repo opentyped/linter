@@ -26,7 +26,8 @@ what each may use, what code and files look like. It reads code as a graph.
 
 Where there is an `arch.spec`: `overview` is the whole project, and `outline` a folder in signatures: \
 read those before files. `search` finds code by what it does, and `like` what does the same already: \
-ask before you write it again. Call `place` before you add or move a file, `find` and `show` rather \
+ask before you write it again. `may be used by` is by name alone: look before you rely on it. Call \
+`place` before you add or move a file, `find` and `show` rather \
 than searching text, and `check` with the files you changed before you are done. Fix the code; change \
 the spec only when the person asks for that.
 

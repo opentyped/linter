@@ -125,8 +125,7 @@ it is held to.
 
 In this order: an architect is only as good as what it sees.
 
-1. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
-2. Architects and skills as files; `scope` first, then `layout`, then `domains`
+1. Architects and skills as files; `scope` first, then `layout`, then `domains`
 
 Measured first, over 930 titles of commits, by the files they touched, and 240 of them asked in other
 words; the right file among the first five:
@@ -146,6 +145,8 @@ Later:
   makes a class or adds to one that is there is known only when it runs
 - Path aliases (`@/…`) for TypeScript
 - What one architect found, kept for the next
+- The type of a value, where it is written: of the calls in tokio that may be of its own methods, that
+  would place 8 in 100 more. Until then `may be used by` names them, by name alone
 
 ## Not doing
 
