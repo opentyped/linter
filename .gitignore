@@ -3,3 +3,4 @@
 /apps/view/ui/dist
 .direnv
 .DS_Store
+/result

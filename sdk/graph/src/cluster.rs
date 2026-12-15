@@ -2,7 +2,8 @@
 
 use std::{cmp::Reverse, collections::BTreeMap};
 
-use louvain::Ties;
+use anyhow::Result;
+use leiden_rs::{GraphDataBuilder, Leiden, LeidenConfig};
 
 use crate::{Graph, Node, search::Link};
 
@@ -24,18 +25,23 @@ pub struct Cluster<'a> {
 
 impl Graph {
     /// Every cluster of two files or more, the largest first.
-    #[must_use]
-    pub fn clusters(&self) -> Vec<Cluster<'_>> {
+    ///
+    /// # Errors
+    ///
+    /// When the links are too many to weigh.
+    pub fn clusters(&self) -> Result<Vec<Cluster<'_>>> {
         let links: Vec<Link> = self.links().into_iter().filter(|link| link.sure).collect();
-        let mut ties = Ties::new(self.files.len());
+        let mut ties = GraphDataBuilder::new(self.files.len());
         for Link { from, to, count, .. } in &links {
             // The tenth mention says less than the first.
-            ties.add(*from as usize, *to as usize, f64::from(*count).sqrt());
+            ties.add_edge(*from as usize, *to as usize, f64::from(*count).sqrt())?;
         }
-        let groups = ties.groups();
+        // With a seed: the same clusters for the same code.
+        let leiden = Leiden::new(LeidenConfig::builder().seed(0).build());
+        let groups = leiden.run(&ties.build()?)?.partition;
         let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for (file, group) in groups.iter().enumerate() {
-            members.entry(*group).or_default().push(file);
+        for (file, group) in groups.iter() {
+            members.entry(group).or_default().push(file);
         }
         members.retain(|_, files| files.len() > 1);
         let mut order: Vec<usize> = members.keys().copied().collect();
@@ -43,7 +49,8 @@ impl Graph {
         let named = self.named();
         let mut clusters: Vec<Cluster> =
             order.iter().map(|group| self.cluster(&members[group], &named)).collect();
-        let place = |file: u32| order.iter().position(|group| *group == groups[file as usize]);
+        let place =
+            |file: u32| order.iter().position(|group| *group == groups.community_of(file as usize));
         for Link { from, to, count, .. } in links {
             if let (Some(from), Some(to)) = (place(from), place(to))
                 && from != to
@@ -51,7 +58,7 @@ impl Graph {
                 *clusters[from].uses.entry(to).or_default() += count;
             }
         }
-        clusters
+        Ok(clusters)
     }
 
     fn cluster(&self, files: &[usize], named: &[u32]) -> Cluster<'_> {

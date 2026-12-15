@@ -1,6 +1,9 @@
-use std::{collections::HashSet, fs, path::Path, slice, sync::Arc};
+use std::{cell::RefCell, collections::HashSet, fs, path::Path, slice, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
+
+use rayon::iter::{IntoParallelIterator as _, IntoParallelRefIterator as _, ParallelIterator as _};
+use thread_local::ThreadLocal;
 
 use lang::{Extract, Kind, Language, Names, Node, Parser, Span};
 
@@ -42,22 +45,26 @@ pub fn scan(
     let (packages, workspaces) = packages(root, &paths, ecosystems)?;
     let mut graph = Graph { ignored, ..Graph::default() };
     let (mut names, mut types) = (Vec::with_capacity(paths.len()), Vec::new());
-    let reader = || Ok(Scanner::new(parser()?, root, languages, &packages, tests));
-    for (file, extract) in parallel::each(&paths, reader, Scanner::read)? {
+    // A grammar takes longer to load than most files to read: each thread loads it once.
+    let scanners = ThreadLocal::new();
+    let scanner = || {
+        let scanner = Scanner::new(parser()?, root, languages, &packages, tests);
+        Ok::<_, Error>(RefCell::new(scanner))
+    };
+    let read = |path: &String| scanners.get_or_try(scanner)?.borrow_mut().read(path);
+    let read = paths.par_iter().map(read).collect::<Result<Vec<_>>>()?;
+    drop(scanners);
+    for (file, extract) in read {
         let first = graph.nodes.len() as u32;
         names.push(extract.names.after(first));
         types.push(extract.types.after(first));
         graph.push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
     }
     test(&mut graph, &names);
-    let files: Vec<u32> = (0..graph.files.len() as u32).collect();
     let index = Index::new(&graph, &names, &packages);
-    let look = |index: &mut &Index, file: &u32| {
-        Ok((index.references(*file), index.known(*file, &types[*file as usize])))
-    };
-    for (at, (references, known)) in
-        parallel::each(&files, || Ok::<_, Error>(&index), look)?.into_iter().enumerate()
-    {
+    let look = |file: u32| (index.references(file), index.known(file, &types[file as usize]));
+    let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
+    for (at, (references, known)) in found.into_iter().enumerate() {
         let first = graph.references.len() as u32;
         graph.references.extend(references);
         graph.files[at].references = first..graph.references.len() as u32;

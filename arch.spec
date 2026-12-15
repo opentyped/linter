@@ -39,6 +39,7 @@ rule "untracked" "target/wasm32-wasip2/release/untracked.wasm"
 rule "nesting" "target/wasm32-wasip2/release/nesting.wasm"
 rule "copies" "target/wasm32-wasip2/release/copies.wasm"
 rule "pair" "target/wasm32-wasip2/release/pair.wasm"
+rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 
 rustfmt
 clippy
@@ -46,7 +47,7 @@ clippy
 tests "sdk/**/tests/**"
 ignore "sdk/langs/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" "plugin" ".gitignore" ".github" ".cargo" ".claude" ".claude-plugin" "apps" "modules" "packages" "sdk" }
+files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude" ".claude-plugin" "apps" "modules" "packages" "sdk" }
 owned
 
 // Generic: nothing here knows what a spec is.
@@ -56,22 +57,9 @@ layer "word" "packages/word" {
     external
     carries
 }
-layer "packages" "packages/document" "packages/fetch" "packages/louvain" "packages/parallel" "packages/bundle" {
-    uses
-    cycles "instances"
-    tree {
-        file "Cargo.toml" required=#true
-        directory "src" required=#true {
-            file "lib.rs" required=#true
-            file "*.rs" case="snake" words=1
-        }
-    }
-    external "anyhow" "saphyr" "serde_json" "sha2" "toml" "ureq"
-}
-
 // What loads modules and puts together what they say. One directory, one job.
 layer "sdk" "sdk" {
-    uses "word" "packages"
+    uses "word"
     owned
     // A domain, its crates, and the contract between two of them; the graph is one by itself.
     tree {
@@ -143,7 +131,7 @@ layer "sdk" "sdk" {
     layer "graph" "graph" {
         uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "anyhow" "globset"
+        external "anyhow" "globset" "leiden_rs" "rayon" "thread_local"
     }
 
     // Runs rules on it.
@@ -161,7 +149,7 @@ layer "sdk" "sdk" {
         // The only one that knows what a rule may do.
         layer "host" "host" {
             uses
-            external "anyhow" "serde" "serde_json" "ts_rs" "wasmtime" "wasmtime_wasi"
+            external "anyhow" "rayon" "serde" "serde_json" "ts_rs" "wasmtime" "wasmtime_wasi"
         }
     }
 
@@ -181,17 +169,17 @@ layer "sdk" "sdk" {
         }
         layer "repo" "repo" {
             uses "view" "catalog"
-            external "anyhow" "git2"
+            external "anyhow" "cacache" "git2" "ureq"
         }
     }
 }
 
 // What is loaded at run time, and may come from anywhere: the sdk knows none of it.
 layer "modules" "modules" {
-    uses "sdk/rules/sdk" "sdk/packs/sdk" "word" "packages"
+    uses "sdk/rules/sdk" "sdk/packs/sdk" "word"
     files { only "languages" "packs" "rules" }
     // What each says is the same every time, of what it is given.
-    deny "std::time" "fetch" "louvain" "parallel" hint="a module is given what it needs"
+    deny "std::time" hint="a module is given what it needs"
     deny "kit::bindings" "kit::run" "kit::Guest" "kit::Request" "kit::export" "pack::bindings" "pack::Guest" "pack::export" \
         hint="only the macro's"
 
@@ -208,7 +196,7 @@ layer "modules" "modules" {
             file "lib.rs" required=#true
             file "*.rs" case="snake" words=1
         }
-        external "anyhow" "nodejs_semver" "roxmltree" "semver"
+        external "anyhow" "nodejs_semver" "roxmltree" "saphyr" "semver" "toml"
         each "file" name="lib" { has "function" name="read" min=1 max=1 }
         deny "kit" hint="a pack is written with `pack`"
     }
@@ -216,7 +204,7 @@ layer "modules" "modules" {
     // One directory, one rule, one WASM module; by what it is about.
     layer "rules" "rules" {
         uses
-        deny "pack" "document" hint="a rule is written with `kit`"
+        deny "pack" hint="a rule is written with `kit`"
         files { only "arch" "code" "repo" "language" }
         owned
         each "file" name="lib" { has "function" name="check" min=1 max=1 }
@@ -248,9 +236,25 @@ layer "modules" "modules" {
     }
 }
 
+// What an agent has of it all: it brings the program of one release, and says how it is used.
+layer "plugin" "apps/plugin" {
+    tree {
+        file ".mcp.json" "install.sh" required=#true
+        directory ".claude-plugin" required=#true { file "plugin.json" required=#true }
+        directory "bin" required=#true { file "linter" required=#true }
+        directory "hooks" required=#true {
+            file "hooks.json" required=#true
+            file "*.sh" case="snake" words=1
+        }
+        directory "skills" required=#true {
+            directory "*" case="kebab" { file "SKILL.md" required=#true }
+        }
+    }
+}
+
 // What people and agents run.
-layer "apps" "apps/*" {
-    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/langs/lang" "packages"
+layer "apps" "apps/linter" "apps/view" {
+    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
     files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
     layer "code" "src" "Cargo.toml" "build.rs" {
         uses
@@ -278,12 +282,12 @@ layer "apps" "apps/*" {
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "sdk/rules/host" }
-confine "ureq" hint="what is fetched is pinned: ask packages/fetch" { to "packages" }
+confine "ureq" "cacache" hint="what is fetched is pinned" { to "sdk/workspace/repo" }
 confine "std::net" hint="only an app has an address" { to "apps" }
-confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "packages" "sdk/graph" "sdk/rules/sdk" "sdk/workspace/repo" }
+confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "sdk/graph" "sdk/rules/sdk" "sdk/workspace/repo" }
 confine "std::env" hint="take it as an argument" { to "sdk/workspace/repo" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
-confine "std::thread" hint="ask packages/parallel" { to "packages" }
+deny "std::thread" hint="rayon has the threads"
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "sdk/langs/lang" }
 confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "sdk/rules/host" "sdk/packs/host" }
 
@@ -316,6 +320,12 @@ origins "registry" "directory"
 twins fields=4 members=5
 nesting max=3
 copies lines=8
+agree hint="a release is all of them" {
+    in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
+    in "apps/plugin/.claude-plugin/plugin.json" "\"version\": \"{}\""
+    in "apps/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
+    in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
+}
 pair "modules/languages/*.toml" "sdk/langs/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {

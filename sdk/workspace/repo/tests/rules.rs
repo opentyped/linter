@@ -6,9 +6,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use git2::Repository;
+use host::Programs;
 use repo::{Lock, Repo};
+use simple_txtar::{Archive, File};
 
 #[test]
 fn examples_are_found_wrong() -> Result<()> {
@@ -18,7 +20,7 @@ fn examples_are_found_wrong() -> Result<()> {
         let (place, expected) = apart(&rule).with_context(|| rule.clone())?;
         let repo = Repo::open(&place, &cache)?;
         let found = repo
-            .check(&repo.current(&Lock::default())?)
+            .check(&repo.current(&Lock::default())?, Programs::Run)
             .with_context(|| rule.clone())?
             .findings
             .findings;
@@ -32,6 +34,20 @@ fn examples_are_found_wrong() -> Result<()> {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    Ok(())
+}
+
+/// Who adds a rule has what it says of itself, and nothing else, to write its line by.
+#[test]
+fn each_says_how_it_is_used() -> Result<()> {
+    let engine = host::engine()?;
+    for rule in rules(Path::new("modules/rules"))? {
+        let name = rule.rsplit('/').next().unwrap_or_default();
+        let wasm = root().join(format!("target/wasm32-wasip2/release/{name}.wasm"));
+        let about = host::about(&engine, &fs::read(wasm)?).with_context(|| rule.clone())?;
+        assert!(about.starts_with(&format!("`{name}`: ")), "{rule} does not start with its name");
+        assert!(about.contains("```kdl\n"), "{rule} does not say how a spec says it");
+    }
     Ok(())
 }
 
@@ -61,11 +77,10 @@ fn apart(rule: &str) -> Result<(PathBuf, String)> {
         fs::remove_dir_all(&place)?;
     }
     let example = fs::read_to_string(root().join(rule).join("example.txt"))?;
-    let mut files = bundle::files(&example);
-    let (last, expected) = files.pop().context("it is empty")?;
-    ensure!(last == "findings", "it does not end with its findings");
-    for (path, text) in files {
-        let full = place.join(path);
+    let files = Archive::from(example);
+    let expected = files.get("findings").context("it has no findings")?.content.clone();
+    for File { name: path, content: text } in files.into_iter().filter(|it| it.name != "findings") {
+        let full = place.join(&path);
         fs::create_dir_all(full.parent().context("it has no directory")?)?;
         let text = if path == "arch.spec" { named(&text)? } else { text };
         fs::write(&full, &text)?;

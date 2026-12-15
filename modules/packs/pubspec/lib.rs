@@ -1,8 +1,8 @@
 //! What a `pubspec.yaml` says: <https://dart.dev/tools/pub/pubspec>.
 
-use anyhow::Result;
-use document::Value;
+use anyhow::{Context as _, Result};
 use pack::{Dependency, Manifest, Purpose, Replacement, Source, Version, Workspace};
+use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
 // linter:allow once -- each manager has tables of its own, and some share a name
 const TABLES: [(&str, Purpose); 2] =
@@ -10,19 +10,26 @@ const TABLES: [(&str, Purpose); 2] =
 
 /// What the manifest that is `text` says.
 fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = Value::yaml(text)?;
+    let document =
+        MarkedYaml::load_from_str(text)?.into_iter().next().context("an empty pubspec.yaml")?;
     let listed = |table: &str| {
-        let rows = document.rows(table).map(|(name, line, how)| dependency(name, line, how));
-        rows.collect::<Vec<_>>()
+        let rows =
+            document.get(table).and_then(|table| table.data.as_mapping()).into_iter().flatten();
+        let named = rows.filter_map(|(key, how)| {
+            Some(dependency(key.data.as_str()?, key.span.start.line() as u32, how))
+        });
+        named.collect::<Vec<_>>()
     };
     let needs = |(table, purpose): &(&str, Purpose)| {
         listed(table).into_iter().map(|one| one.of(*purpose)).collect::<Vec<_>>()
     };
-    let together: Vec<String> = document.texts("workspace").collect();
-    let name = document.text_at("name");
+    let together = document.get("workspace").and_then(|all| all.data.as_sequence());
+    let together = together.into_iter().flatten().filter_map(|one| one.data.as_str());
+    let together: Vec<String> = together.map(str::to_owned).collect();
+    let name = said(&document, "name");
     Ok(Manifest {
         called: name.map(called),
-        version: Version::read(document.text_at("version")),
+        version: Version::read(said(&document, "version")),
         workspace: Some(together).filter(|all| !all.is_empty()).map(Workspace::new),
         roots: vec!["lib".to_owned()],
         dependencies: TABLES.iter().flat_map(needs).collect(),
@@ -37,16 +44,16 @@ fn called(name: &str) -> String {
 }
 
 /// `name: ^1.0.0`, or `name: { git: … }`: <https://dart.dev/tools/pub/dependencies>.
-fn dependency(name: &str, line: u32, how: &Value) -> Dependency {
-    let git = how.text_at("git").or_else(|| how.text_at("git.url"));
-    let source = match (git, how.text_at("path")) {
+fn dependency(name: &str, line: u32, how: &MarkedYaml) -> Dependency {
+    let git = said(how, "git").or_else(|| said(how.get("git")?, "url"));
+    let source = match (git, said(how, "path")) {
         (Some(address), _) => Source::Address(address.to_owned()),
         (_, Some(path)) => Source::Directory(path.to_owned()),
         _ => Source::Together,
     };
     Dependency {
         called: Some(called(name)),
-        version: match Version::read(how.text().or_else(|| how.text_at("version"))) {
+        version: match Version::read(how.data.as_str().or_else(|| said(how, "version"))) {
             // It is whatever the SDK has, or anything.
             Version::Unsaid => Version::Unknown,
             said => said,
@@ -54,6 +61,11 @@ fn dependency(name: &str, line: u32, how: &Value) -> Dependency {
         source,
         ..Dependency::new(name, line)
     }
+}
+
+/// The text called `key` in `value`.
+fn said<'a>(value: &'a MarkedYaml, key: &str) -> Option<&'a str> {
+    value.get(key)?.data.as_str()
 }
 
 /// One of the workspace is taken, or nothing is: <https://dart.dev/tools/pub/workspaces>.

@@ -7,8 +7,10 @@ description = "The rules and languages of a release"
 
 [dependencies]
 anyhow.workspace = true
+lang.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+spec.workspace = true
 
 [lints]
 workspace = true

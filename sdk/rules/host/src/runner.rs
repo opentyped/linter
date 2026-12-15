@@ -1,6 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
-use anyhow::{Context as _, Error, Result, anyhow};
+use anyhow::{Context as _, Result, anyhow};
+use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule, inside, overlap, place};
 use wasmtime::{
     Cache, CacheConfig, Config, Engine, Store,
@@ -46,9 +47,19 @@ pub fn about(engine: &Engine, wasm: &[u8]) -> Result<String> {
     ask().map_err(|error| anyhow!("{error:#}")).context("is not a rule")
 }
 
+/// Whether rules that the spec lets run programs are asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Programs {
+    /// They are: who asks trusts the repository.
+    Run,
+    /// They are not, and that is said: nothing of the repository runs.
+    Leave,
+}
+
 /// Every rule of a spec, loaded.
 pub struct Runner {
     engine: Engine,
+    programs: Programs,
     rules: HashMap<String, Loaded>,
 }
 
@@ -63,8 +74,8 @@ type Ran = (Vec<crate::bindings::Finding>, Vec<String>);
 impl Runner {
     /// A runner with no rule yet.
     #[must_use]
-    pub fn new(engine: Engine) -> Self {
-        Self { engine, rules: HashMap::new() }
+    pub fn new(engine: Engine, programs: Programs) -> Self {
+        Self { engine, programs, rules: HashMap::new() }
     }
 
     /// Loads `rule` from `wasm`, its module.
@@ -92,7 +103,11 @@ impl Runner {
     ///
     /// When a check is configured wrong, its rule is not loaded, or fails.
     pub fn check(&self, project: &Arc<Project>) -> Result<Findings> {
-        let mut findings = Findings::default();
+        let left = project.spec.rules.iter().filter(|rule| self.leaves(rule));
+        let mut findings = Findings {
+            unasked: left.map(|rule| rule.name.clone()).collect(),
+            ..Findings::default()
+        };
         for file in project.graph.files.iter().filter(|file| file.broken) {
             findings.unread(&file.path);
         }
@@ -104,11 +119,8 @@ impl Runner {
         }
         findings.unused(spec, graph);
         let mut ran: HashMap<&str, Vec<String>> = HashMap::new();
-        let found = parallel::each(
-            &spec.checks,
-            || Ok::<_, Error>(()),
-            |(), check| self.one(project, check),
-        )?;
+        let found = spec.checks.par_iter().map(|check| self.one(project, check));
+        let found = found.collect::<Result<Vec<_>>>()?;
         for (check, found) in spec.checks.iter().zip(found) {
             let Some(found) = found else { continue };
             let (found, programs) = found?;
@@ -138,9 +150,18 @@ impl Runner {
         Ok(findings.sorted())
     }
 
-    /// What `check` finds, and what it ran; nothing when there is nothing for it to look at,
+    /// Whether `rule` is not asked.
+    fn leaves(&self, rule: &Rule) -> bool {
+        self.programs == Programs::Leave && !rule.run.is_empty()
+    }
+
+    /// What `check` finds, and what it ran; nothing when it is not asked, and when there is nothing for it to look at,
     /// which is said of its layer already. One that is wrong stops no other.
     fn one(&self, project: &Arc<Project>, check: &Check) -> Result<Option<Result<Ran>>> {
+        let mut rules = project.spec.rules.iter();
+        if rules.any(|rule| rule.name == check.config.name && self.leaves(rule)) {
+            return Ok(None);
+        }
         let request = request(project, check)?;
         if request.files.is_empty() {
             return Ok(None);

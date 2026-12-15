@@ -36,11 +36,12 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
         let mut own = entry.extensions.iter();
         entry.subject == Subject::Language && own.any(|end| ends.contains(end.as_str()))
     };
-    let languages: Vec<String> = catalog.entries.iter().filter(spoken).map(Entry::line).collect();
+    let languages = catalog.entries.iter().filter(spoken);
+    let languages: Vec<String> = languages.map(|entry| entry.named().to_string()).collect();
     ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
     let rule = |(name, _): &(&str, &str)| {
         let entry = catalog.find(name).with_context(|| format!("there is no `{name}`"));
-        entry.map(Entry::line)
+        entry.map(|entry| entry.named().to_string())
     };
     let rules = FIRST.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = FIRST.map(|(_, check)| check).join("\n");
@@ -56,27 +57,22 @@ impl Repo {
     ///
     /// # Errors
     ///
-    /// When the spec does not read with them, names another by that name, or cannot be written.
+    /// When the spec does not read with them, names another of that name, or cannot be written.
     pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
-        let mut text: Vec<String> = self.text.lines().map(str::to_owned).collect();
-        let mut added = Vec::new();
+        let (mut text, mut added) = (self.text.clone(), Vec::new());
         for entry in entries {
-            let (line, word) = (entry.line(), entry.word());
-            let names = |text: &str| text.contains(&format!("\"{}\"", entry.url));
-            added.push(!text.iter().any(|text| names(text)));
-            if added.last() == Some(&false) {
-                continue;
-            }
-            // A rule may have more lines, of what it may run: it ends where that does.
-            let last = text.iter().rposition(|text| text.starts_with(word));
-            let mut at = last.map_or(0, |last| last + 1);
-            while at > 0 && at < text.len() && open(&text[..at]) {
-                at += 1;
-            }
-            text.insert(at, line);
+            let more = entry.named().within(&text)?;
+            added.push(more.is_some());
+            text = more.unwrap_or(text);
         }
-        let text = text.join("\n") + "\n";
-        Spec::parse(&text)?;
+        let spec = Spec::parse(&text)?;
+        let languages = entries.iter().filter(|entry| entry.subject == Subject::Language);
+        for entry in languages {
+            for other in spec.languages.iter().filter(|other| other.path != entry.url) {
+                let name = self.manifest(&other.path, &self.last()?)?.name;
+                ensure!(name != entry.name, "arch.spec has `{name}` already: {}", other.path);
+            }
+        }
         self.write(Spec::FILE, &text)?;
         self.text = text;
         Ok(added)
@@ -102,10 +98,4 @@ impl Repo {
         }
         Ok(None)
     }
-}
-
-/// Whether a brace of the last of `lines` is not closed in it.
-fn open(lines: &[String]) -> bool {
-    let count = |brace: char| lines.join("\n").matches(brace).count();
-    count('{') > count('}')
 }

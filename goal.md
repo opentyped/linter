@@ -68,17 +68,19 @@ A dependency is judged where two layers part. `apps/server/src/api` using `sdk/b
 
 ```text
 arch.spec, arch.lock   this repository's architecture, and what it is locked to
-arch.view              what was last seen of it: known problems, uses, clusters
+arch.view              what was last seen of it: known problems, and what each layer uses
 apps/                  products: what people and agents run
   linter/              check, place, lock, view, graph, mcp
   view/                a page that shows files, what they use, clusters and problems
+  plugin/              what Claude Code installs: the program of one release, and how it is used
 sdk/                   what loads modules, and puts together what they say; no terminal, no exit
   dsl/                 arch.spec: config/ one node of it, as a rule reads it, and spec/ all of it
   langs/               reads code: kind/ the words for it, lang/ grammars and queries → one tree
   packages/            reads manifests: package.wit, sdk/ what a pack is written with, host/ runs it
   graph/               both together: what is declared, what uses what; search and clusters
   rules/               runs rules: rule.wit, sdk/ what a rule is written with, host/ runs it
-  workspace/           a repository under a spec, for any app: repo/, view/ (arch.view)
+  workspace/           a repository under a spec, for any app: repo/, view/ (arch.view),
+                       catalog/ (what a release has)
 modules/               what is loaded at run time, and may come from anywhere
   languages/           one file, one language
   packs/               one directory, one package manager, one WASM module
@@ -87,9 +89,6 @@ modules/               what is loaded at run time, and may come from anywhere
     language/<name>/   a tool of that language, and what it says
 packages/              generic, usable in any project: no idea what a spec is
   word/                case, globs over names
-  louvain/             communities in a graph
-  fetch/               a URL or path → bytes, pinned by SHA-256, cached
-  document/            what a TOML or JSON file says, and on which lines
 ```
 
 `dsl`, `langs` and `packages` know nothing of each other; `graph` uses the last two, `rules` all

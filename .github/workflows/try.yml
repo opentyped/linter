@@ -1,8 +1,12 @@
-# The latest release as someone has it who has nothing else: it installs, and fetches its modules.
+# A release as someone has it who has nothing else: it installs, and fetches its modules.
 name: try
 on:
   workflow_call:
+    inputs:
+      version: { type: string, required: true }
   workflow_dispatch:
+    inputs:
+      version: { type: string, required: true, description: "v<version>" }
 
 permissions:
   contents: read
@@ -14,8 +18,11 @@ jobs:
       matrix:
         on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel]
     runs-on: ${{ matrix.on }}
+    timeout-minutes: 3
     steps:
-      - run: curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+      - run: |
+          curl -fsSL "https://github.com/opentyped/linter/releases/download/$LINTER_VERSION/install.sh" | sh
+        env: { LINTER_VERSION: "${{ inputs.version }}" }
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: |
           mkdir -p shop/src/domain shop/src/db && cd shop && git init -q

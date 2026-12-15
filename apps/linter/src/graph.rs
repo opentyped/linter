@@ -43,7 +43,7 @@ impl Ask {
                 found.map(|node| describe(graph, node)).collect()
             }
             Self::Show { name } => show(graph, one(graph, name)?),
-            Self::Clusters {} => clusters(graph),
+            Self::Clusters {} => clusters(graph)?,
         })
     }
 }
@@ -105,14 +105,14 @@ fn show(graph: &Graph, node: &Node) -> Value {
     answer
 }
 
-fn clusters(graph: &Graph) -> Value {
-    let clusters = graph.clusters();
+fn clusters(graph: &Graph) -> Result<Value> {
+    let clusters = graph.clusters()?;
     let one = |(at, cluster): (usize, &graph::Cluster)| {
         let central: Vec<&str> = cluster.central.iter().map(|node| &*node.name).collect();
         let uses: Vec<&usize> = cluster.uses.keys().collect();
         json!({ "cluster": at, "central": central, "uses": uses, "files": cluster.files })
     };
-    clusters.iter().enumerate().map(one).collect()
+    Ok(clusters.iter().enumerate().map(one).collect())
 }
 
 /// An answer for people: indented, one thing on a line.

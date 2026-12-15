@@ -2,24 +2,25 @@
 
 use std::path::Path;
 
-use anyhow::{Context as _, Result, ensure};
-use catalog::{Catalog, Entry};
+use anyhow::{Context as _, Result};
+use catalog::{Catalog, Entry, Example};
 use repo::{Lock, Repo};
+use serde::Serialize;
 use serde_json::{Value, json};
 use spec::Spec;
 
-/// Where an answer says how to have what it is about.
-pub(crate) const TO_HAVE: &str = "to have it";
-
-/// The one this program was released with.
-pub(crate) fn catalog() -> Result<Catalog> {
+/// The catalog this program was released with; one that was built by hand has none.
+fn offered() -> Result<Option<Catalog>> {
     let text = include_str!(concat!(env!("OUT_DIR"), "/offered.json"));
-    ensure!(
-        !text.is_empty(),
+    if text.is_empty() { Ok(None) } else { Catalog::parse(text).map(Some) }
+}
+
+/// The same, where there has to be one.
+pub(crate) fn catalog() -> Result<Catalog> {
+    offered()?.context(
         "this program was built by hand, and knows no release: \
-         https://github.com/opentyped/linter/releases has those that do"
-    );
-    Catalog::parse(text)
+         https://github.com/opentyped/linter/releases has those that do",
+    )
 }
 
 /// Every rule and language, each on one line.
@@ -31,51 +32,67 @@ pub(crate) fn list(catalog: &Catalog) -> Value {
     catalog.entries.iter().map(line).collect()
 }
 
-/// All that what is called `name` says of itself: as the spec of `repo` has it, or the release;
-/// `arch.spec` is how a spec is written. One that does not read yet is when this is asked most:
-/// then it is the release's, and why.
-pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Value> {
-    if name == Spec::FILE {
-        return Ok(json!({ "name": name, "about": spec::about() }));
-    }
-    let offered = catalog().ok().and_then(|catalog| catalog.find(name).cloned());
-    let own = repo.map(|repo| repo.about(name)).transpose();
-    let (own, unread) = match own {
-        Ok(own) => (own.flatten(), None),
-        Err(error) if offered.is_some() => (None, Some(format!("{error:#}"))),
-        Err(error) => return Err(error),
-    };
-    let about = own.clone().or_else(|| offered.as_ref().map(|entry| entry.about.clone()));
-    let about = about.with_context(|| format!("no rule or language is called `{name}`"))?;
-    let mut answer = json!({ "name": name, "about": about });
-    if let Some(unread) = unread {
-        answer["not read"] = json!(unread);
-    } else if own.is_some() {
-        answer["in this spec"] = json!(true);
-    } else {
-        answer[TO_HAVE] = json!(format!("linter add {name}"));
-    }
-    if let Some(example) = offered.and_then(|entry| entry.example) {
-        answer["example"] = json!({ "spec": example.spec, "finds": example.findings });
-    }
-    Ok(answer)
+/// What a rule or language says of itself, or `arch.spec` of how it is written.
+#[derive(Serialize)]
+pub(crate) struct Described {
+    pub(crate) name: String,
+    pub(crate) about: String,
+    /// What it finds in a small repository.
+    pub(crate) example: Option<Example>,
+    /// What else there is to know.
+    pub(crate) note: Option<String>,
 }
 
-/// Has the spec of `repo` name each of `names`, and locks it; what each says of itself.
-pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Value> {
+/// All that what is called `name` says of itself: as the spec of `repo` has it, or the release.
+/// A spec that does not read yet is when this is asked most: then it is the release's, and why.
+pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Described> {
+    let name = name.to_owned();
+    if name == Spec::FILE {
+        return Ok(Described { name, about: spec::about(), example: None, note: None });
+    }
+    let entry = offered()?.and_then(|catalog| catalog.find(&name).cloned());
+    let own = repo.map(|repo| repo.about(&name)).transpose();
+    let (own, note) = match (own.map(Option::flatten), &entry) {
+        (Ok(None), Some(_)) => (None, Some(format!("to have it: linter add {name}"))),
+        (Ok(own), _) => (own, None),
+        (Err(error), Some(_)) => (
+            None,
+            Some(format!(
+                "this is the release's: what the spec names could not be read: {error:#}"
+            )),
+        ),
+        (Err(error), None) => return Err(error),
+    };
+    let (about, example) = match entry {
+        Some(entry) => (own.unwrap_or(entry.about), entry.example),
+        None => (own.with_context(|| format!("no rule or language is called `{name}`"))?, None),
+    };
+    Ok(Described { name, about, example, note })
+}
+
+/// What became of a spec.
+#[derive(Serialize)]
+pub(crate) struct Added {
+    /// What it names now and did not before.
+    pub(crate) added: Vec<String>,
+    /// Whether it is locked. One that was changed before this is not: that is for who changed it.
+    pub(crate) locked: bool,
+}
+
+/// Has the spec of `repo` name each of `names`: all of them, or none.
+pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Added> {
     let catalog = catalog()?;
     let entry = |name: &String| {
         catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
-    // All of them, or none.
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let added = repo.add(&entries)?;
-    let answer = entries.into_iter().zip(added);
-    let answer = answer
-        .map(|(entry, added)| json!({ "name": entry.name, "added": added, "about": entry.about }));
-    let answer = answer.collect();
-    relock(repo)?;
-    Ok(answer)
+    let locked = repo.locked().is_ok();
+    let new = repo.add(&entries)?;
+    if locked {
+        relock(repo)?;
+    }
+    let added = names.iter().zip(new).filter(|(_, new)| *new);
+    Ok(Added { added: added.map(|(name, _)| name.clone()).collect(), locked })
 }
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
@@ -89,7 +106,7 @@ pub(crate) fn init(directory: &Path, cache: &Path) -> Result<String> {
 pub(crate) fn relock(repo: &Repo) -> Result<()> {
     let mut known: Lock = repo.last()?;
     // One that was built by hand knows none: what its spec names answers for itself.
-    for Entry { url, sha256, .. } in catalog().map(|all| all.entries).unwrap_or_default() {
+    for Entry { url, sha256, .. } in offered()?.into_iter().flat_map(|all| all.entries) {
         known.modules.entry(url).or_insert(sha256);
     }
     repo.lock(&repo.current(&known)?)

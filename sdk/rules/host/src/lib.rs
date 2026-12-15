@@ -12,4 +12,4 @@ mod state;
 pub use finding::{Finding, Findings};
 pub use located::located;
 pub use project::Project;
-pub use runner::{Runner, about, engine};
+pub use runner::{Programs, Runner, about, engine};

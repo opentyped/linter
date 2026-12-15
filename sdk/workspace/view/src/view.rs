@@ -72,7 +72,8 @@ impl View {
                 None => left.push(found),
             }
         }
-        let gone = seen.into_iter().filter(|(_, times)| *times > 0);
+        let asked = |problem: &Problem| !findings.unasked.contains(&problem.rule);
+        let gone = seen.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
         left.extend(gone.map(|(problem, _)| problem.gone()));
         left.extend(self.changed(now));
         findings.findings = left;

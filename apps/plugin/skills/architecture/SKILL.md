@@ -38,5 +38,5 @@ Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-
 
 ## Also
 
-- In CI: `- uses: opentyped/linter@v0.1.1`, or `linter check`, which ends with 1 when it finds something.
+- In CI: `- uses: opentyped/linter@v0.1.2`, or `linter check`, which ends with 1 when it finds something.
 - `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

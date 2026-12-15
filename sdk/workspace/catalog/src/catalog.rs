@@ -1,8 +1,11 @@
 use anyhow::{Context as _, Result};
+use lang::Definition;
 use serde::{Deserialize, Serialize};
+use spec::Named;
 
 /// All there is in a release.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Catalog {
     /// The release: `v0.1.0`.
     pub version: String,
@@ -11,19 +14,22 @@ pub struct Catalog {
 }
 
 /// One rule or language.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Entry {
     /// What a spec calls it.
     pub name: String,
     /// What it is.
     pub subject: Subject,
     /// All of what it says of itself, in Markdown.
+    #[serde(default)]
     pub about: String,
     /// What it finds in a small repository, when it is a rule.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub example: Option<Example>,
+    /// The file of a language.
+    definition: Option<String>,
     /// What the files of a language end in, without the dot.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip)]
     pub extensions: Vec<String>,
     /// Where its module or file is.
     pub url: String,
@@ -66,7 +72,14 @@ impl Catalog {
     ///
     /// When it is not one.
     pub fn parse(text: &str) -> Result<Self> {
-        serde_json::from_str(text).context("is no catalog")
+        let mut all: Self = serde_json::from_str(text).context("is no catalog")?;
+        for entry in &mut all.entries {
+            let Some(definition) = &entry.definition else { continue };
+            let language = Definition::parse(definition).with_context(|| entry.name.clone())?;
+            entry.about = language.about();
+            entry.extensions = language.grammars.into_iter().flat_map(|it| it.extensions).collect();
+        }
+        Ok(all)
     }
 
     /// The one called `name`.
@@ -86,23 +99,13 @@ impl Entry {
         end.trim_end_matches('.').to_owned()
     }
 
-    /// What the line of a spec that names it starts with.
+    /// It as a spec names it.
     #[must_use]
-    pub const fn word(&self) -> &'static str {
+    pub fn named(&self) -> Named<'_> {
         match self.subject {
-            Subject::Language => "language ",
-            _ => "rule ",
+            Subject::Language => Named::Language(&self.url),
+            _ => Named::Rule(&self.name, &self.url),
         }
-    }
-
-    /// The line of a spec that names it.
-    #[must_use]
-    pub fn line(&self) -> String {
-        let name = match self.subject {
-            Subject::Language => String::new(),
-            _ => format!("\"{}\" ", self.name),
-        };
-        format!("{}{name}\"{}\"", self.word(), self.url)
     }
 }
 
@@ -121,11 +124,12 @@ mod tests {
             subject: Subject::Architecture,
             about,
             example: None,
+            definition: None,
             extensions: Vec::new(),
             url,
             sha256,
         };
         assert_eq!(entry.summary(), "the layers this one may depend on");
-        assert_eq!(entry.line(), "rule \"uses\" \"https://x.y/uses.wasm\"");
+        assert_eq!(entry.named().to_string(), "rule \"uses\" \"https://x.y/uses.wasm\"");
     }
 }

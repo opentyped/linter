@@ -19,16 +19,21 @@ impl Spec {
     ///
     /// When it is not KDL, or says something a spec cannot; the line is in the message.
     pub fn parse(text: &str) -> Result<Self> {
-        let document = KdlDocument::parse(text).map_err(|error| {
-            let problem = error.diagnostics.first();
-            let line = problem.map_or(1, |problem| line(text, problem.span.offset()));
-            let what = problem.map_or_else(|| error.to_string(), ToString::to_string);
-            anyhow::anyhow!("arch.spec:{line}: {what}")
-        })?;
+        let document = document(text)?;
         let mut reader = Reader { text, spec: Self::default(), around: Vec::new() };
         reader.spec.layers = reader.nodes(document.nodes())?;
         reader.finish()
     }
+}
+
+/// `text` as KDL; the line of what is not is in the message.
+pub(crate) fn document(text: &str) -> Result<KdlDocument> {
+    KdlDocument::parse(text).map_err(|error| {
+        let problem = error.diagnostics.first();
+        let line = problem.map_or(1, |problem| line(text, problem.span.offset()));
+        let what = problem.map_or_else(|| error.to_string(), ToString::to_string);
+        anyhow::anyhow!("arch.spec:{line}: {what}")
+    })
 }
 
 struct Reader<'a> {

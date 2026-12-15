@@ -4,6 +4,7 @@ use std::{fs, path::Path};
 
 use anyhow::Result;
 use git2::Repository;
+use host::Programs;
 use repo::{Lock, Repo};
 
 #[test]
@@ -23,7 +24,7 @@ fn installed_code_is_refused() -> Result<()> {
     let check = |spec: &str| -> Result<()> {
         fs::write(place.join("arch.spec"), spec)?;
         let repo = Repo::open(&place, &cache)?;
-        repo.check(&repo.current(&Lock::default())?).map(drop)
+        repo.check(&repo.current(&Lock::default())?, Programs::Run).map(drop)
     };
 
     let refused = check(&spec).err().map(|error| format!("{error:#}")).unwrap_or_default();

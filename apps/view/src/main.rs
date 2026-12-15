@@ -8,7 +8,7 @@ use std::{io::Write as _, net::Ipv4Addr, path::PathBuf};
 use anyhow::{Result, anyhow};
 use clap::Parser;
 use include_dir::{Dir, include_dir};
-use repo::Repo;
+use repo::{Programs, Repo};
 use serde::Serialize;
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -40,7 +40,9 @@ fn main() -> Result<()> {
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|repo| Sent::of(&repo))),
-            "/problems.json" => Answer::json(open().and_then(|repo| Ok(repo.judge()?.findings))),
+            "/problems.json" => {
+                Answer::json(open().and_then(|repo| Ok(repo.judge(Programs::Run)?.findings)))
+            }
             path => Answer::page(path),
         };
         #[expect(clippy::let_underscore_must_use, reason = "who asked is gone: nobody to tell")]

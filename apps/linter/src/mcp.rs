@@ -7,6 +7,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail};
+use host::Programs;
 use repo::Repo;
 use serde_json::{Value, json};
 
@@ -18,7 +19,7 @@ const VERSION: &str = "2025-06-18";
 /// What an agent is told of all this before it asks for anything.
 const ABOUT: &str = "\
 `linter` holds a repository to the architecture its `arch.spec` writes down: which layers there are, \
-what each may use, what code and files look like. It reads the code of eleven languages as a graph.
+what each may use, what code and files look like. It reads code as a graph.
 
 Where there is an `arch.spec`: call `place` before you add or move a file, `find` and `show` rather \
 than searching text, and `check` with the files you changed before you are done. Fix the code; change \
@@ -29,9 +30,9 @@ written, `init` writes one to begin with, `catalog` lists every rule, `describe`
 `add` takes it in. Propose the layers to the person before you write them. After each change of the \
 spec, `lock`.";
 
-/// Answers until the input ends. `open` is called for each question: the code and the spec
-/// change between them.
-pub(crate) fn serve(open: impl Fn() -> Result<Repo>) -> Result<()> {
+/// Answers until the input ends, of the repository `directory` is in. It is opened for each
+/// question: the code and the spec change between them.
+pub(crate) fn serve(directory: &Path, cache: &Path) -> Result<()> {
     for line in stdin().lock().lines() {
         let message: Value = match serde_json::from_str(&line?) {
             Ok(message) => message,
@@ -47,11 +48,12 @@ pub(crate) fn serve(open: impl Fn() -> Result<Repo>) -> Result<()> {
                 "protocolVersion": VERSION,
                 "capabilities": { "tools": {} },
                 "instructions": ABOUT,
+                // linter:allow once -- what builds the program has it from the same place
                 "serverInfo": { "name": "linter", "version": env!("CARGO_PKG_VERSION") },
             })),
             "ping" => success(&json!({})),
             "tools/list" => success(&json!({ "tools": tools() })),
-            "tools/call" => success(&call(&open, &message["params"])),
+            "tools/call" => success(&call(directory, cache, &message["params"])),
             other => failure(-32601, &format!("no method `{other}`")),
         };
         reply(id, &answer);
@@ -151,7 +153,8 @@ fn offers() -> Vec<Value> {
         ),
         tool(
             "add",
-            "Has arch.spec name rules or languages of the catalog, so that lines can use them",
+            "Has arch.spec name rules or languages of the catalog, so that lines can use them. When \
+             it says `locked: false`, the spec was changed before: `lock`, if that is meant",
             &json!({ "names": { "type": "array", "items": text } }),
             &["names"],
         ),
@@ -159,8 +162,8 @@ fn offers() -> Vec<Value> {
 }
 
 /// The result of a tool; its failure is one too, for the agent to read.
-fn call(open: &impl Fn() -> Result<Repo>, params: &Value) -> Value {
-    let answer = run(open, params);
+fn call(directory: &Path, cache: &Path, params: &Value) -> Value {
+    let answer = run(directory, cache, params);
     let text = match &answer {
         Ok(answer) => answer.to_string(),
         Err(error) => format!("{error:#}"),
@@ -178,45 +181,41 @@ fn names(arguments: &Value) -> Result<Vec<String>> {
 }
 
 /// What can be asked where there is no spec yet: of the release, and for one to begin with.
-fn offered(
-    open: &impl Fn() -> Result<Repo>,
-    name: &str,
-    arguments: &Value,
-) -> Option<Result<Value>> {
+fn offered(directory: &Path, cache: &Path, name: &str, arguments: &Value) -> Option<Result<Value>> {
     match name {
         "catalog" => Some(offer::catalog().map(|catalog| offer::list(&catalog))),
-        "init" => {
-            let made = repo::cache().and_then(|cache| offer::init(Path::new("."), &cache));
-            Some(made.map(Value::String))
-        }
-        "describe" => {
-            let repo = open().ok();
-            let one = |name: &String| offer::describe(repo.as_ref(), name);
-            Some(names(arguments).and_then(|names| names.iter().map(one).collect()))
-        }
+        "init" => Some(offer::init(directory, cache).map(Value::String)),
+        "describe" => Some(describe(directory, cache, arguments)),
         _ => None,
     }
 }
 
-fn run(open: &impl Fn() -> Result<Repo>, params: &Value) -> Result<Value> {
+/// What each name that is asked of says of itself.
+fn describe(directory: &Path, cache: &Path, arguments: &Value) -> Result<Value> {
+    let repo = Repo::find(directory, cache)?;
+    let one = |name: &String| offer::describe(repo.as_ref(), name);
+    Ok(serde_json::to_value(names(arguments)?.iter().map(one).collect::<Result<Vec<_>>>()?)?)
+}
+
+fn run(directory: &Path, cache: &Path, params: &Value) -> Result<Value> {
     let name = params["name"].as_str().context("which tool?")?;
     let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    if let Some(answer) = offered(open, name, &arguments) {
+    if let Some(answer) = offered(directory, cache, name, &arguments) {
         return answer;
     }
-    let mut repo = open()?;
+    let mut repo = Repo::open(directory, cache)?;
     Ok(match name {
         "lock" => {
             offer::relock(&repo)?;
             json!("locked")
         }
-        "add" => offer::add(&mut repo, &names(&arguments)?)?,
+        "add" => serde_json::to_value(offer::add(&mut repo, &names(&arguments)?)?)?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?
         }
         "check" => {
-            let mut found = repo.judge()?.findings;
+            let mut found = repo.judge(Programs::Run)?.findings;
             let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
             let paths: Vec<String> = serde_json::from_value(paths)?;
             let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;

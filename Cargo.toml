@@ -1,46 +1,46 @@
 [workspace]
 members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
-exclude = ["sdk/packages/package.wit", "sdk/rules/rule.wit"]
+exclude = ["apps/plugin", "sdk/packages/package.wit", "sdk/rules/rule.wit"]
 default-members = ["apps/linter", "apps/view"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.95"
 
 [workspace.dependencies]
 config = { path = "sdk/dsl/config" }
 kind = { path = "sdk/langs/kind" }
-fetch = { path = "packages/fetch" }
 view = { path = "sdk/workspace/view" }
 catalog = { path = "sdk/workspace/catalog" }
 word = { path = "packages/word" }
 graph = { path = "sdk/graph" }
 host = { path = "sdk/rules/host" }
 kit = { path = "sdk/rules/sdk" }
-document = { path = "packages/document" }
 lang = { path = "sdk/langs/lang" }
 packager = { path = "sdk/packages/host" }
 pack = { path = "sdk/packages/sdk" }
-louvain = { path = "packages/louvain" }
-parallel = { path = "packages/parallel" }
-bundle = { path = "packages/bundle" }
 repo = { path = "sdk/workspace/repo" }
 spec = { path = "sdk/dsl/spec" }
 anyhow = "1"
+# 13.1 does not build without an async runtime, of which nothing here has use.
+cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
 include_dir = "0.7"
 kdl = "6.7"
+leiden-rs = { version = "0.8.1", default-features = false }
+rayon = "1.12"
 roxmltree = "0.21"
 nodejs-semver = "8.0.1"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
-sha2 = "0.11"
+simple_txtar = "1.1"
+thread_local = "1"
 tiny_http = "0.12"
 toml = "1"
 saphyr = { version = "0.4.1", default-features = false }

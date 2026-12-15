@@ -8,7 +8,7 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use git2::Repository;
-use host::Finding;
+use host::{Finding, Programs};
 use repo::{Lock, Repo};
 
 /// Languages, spec lines, files as `path: text`, and what is found.
@@ -690,7 +690,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
             fs::write(path, text)?;
         }
         let repo = Repo::open(&place, &cache)?;
-        let checked = repo.check(&repo.current(&Lock::default())?)?;
+        let checked = repo.check(&repo.current(&Lock::default())?, Programs::Run)?;
         let about = checked.findings.findings.iter().filter(|one| one.path != "arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, one.line.unwrap_or_default());
         if about.clone().map(at).ne(expected.iter().copied()) {

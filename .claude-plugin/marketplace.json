@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "arch",
-      "source": "./plugin",
+      "source": "./apps/plugin",
       "description": "Holds what agents write to the repository's arch.spec"
     }
   ],

@@ -3,45 +3,46 @@
 //! Poetry add to it.
 
 use anyhow::Result;
-use document::Value;
 use pack::{Dependency, Manifest, Purpose, Replacement, Source, Version, Workspace};
+use toml::de::{DeTable, DeValue};
 
 /// Lists of requirements. Who takes the package may ask for what is optional.
-const LISTS: [(&str, Purpose); 5] = [
+const LISTS: [(&str, Purpose); 3] = [
     ("build-system.requires", Purpose::Build),
     ("project.dependencies", Purpose::Use),
-    ("project.optional-dependencies.*", Purpose::Use),
-    ("dependency-groups.*", Purpose::Development),
     ("tool.uv.dev-dependencies", Purpose::Development),
 ];
 
+/// Tables of such lists.
+const GROUPS: [(&str, Purpose); 2] =
+    [("project.optional-dependencies", Purpose::Use), ("dependency-groups", Purpose::Development)];
+
 /// Poetry's own tables, from before there was a standard.
-const POETRY: [(&str, Purpose); 3] = [
+const POETRY: [(&str, Purpose); 2] = [
     ("tool.poetry.dependencies", Purpose::Use),
     ("tool.poetry.dev-dependencies", Purpose::Development),
-    ("tool.poetry.group.*.dependencies", Purpose::Development),
 ];
 
 /// What the manifest that is `text` says.
 fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = Value::toml(text)?;
-    let workspace = document.at("tool.uv.workspace").into_iter().next().map(|workspace| {
-        let out = workspace.texts("exclude").map(|path| format!("!{path}"));
-        let mut workspace = Workspace::new(workspace.texts("members").chain(out));
+    let document = DeValue::Table(DeTable::parse(text)?.into_inner());
+    let workspace = at(&document, "tool.uv.workspace").map(|workspace| {
+        let out = texts(workspace, "exclude").map(|path| format!("!{path}"));
+        let mut workspace = Workspace::new(texts(workspace, "members").chain(out));
         // Those of the root are for all that do not say it themselves.
-        let sources = document.rows(SOURCES);
-        let sources = sources.flat_map(|(name, line, how)| sourced(&named(name, line), how));
+        let sources = at(&document, SOURCES).into_iter().flat_map(|all| rows(text, all));
+        let sources = sources.flat_map(|(name, line, how)| sourced(text, &named(name, line), how));
         workspace.instead.extend(sources.map(Replacement::from));
         workspace
     });
-    let instead = document.items("tool.uv.override-dependencies");
-    let instead = instead.filter_map(|(line, one)| Some(dependency(one.text()?, line).into()));
-    let name = document.text_at("project.name").or_else(|| document.text_at("tool.poetry.name"));
+    let instead = at(&document, "tool.uv.override-dependencies").into_iter();
+    let instead = instead.flat_map(|all| listed(text, all)).map(Replacement::from);
+    let name = said(&document, "project.name").or_else(|| said(&document, "tool.poetry.name"));
     Ok(Manifest {
         // `PyYAML` is `yaml` in code, and only an installed one says so.
         called: None,
         roots: vec![String::new(), "src".to_owned()],
-        dependencies: needed(&document),
+        dependencies: needed(text, &document),
         workspace,
         ..Manifest::new(name.map(normal))
     }
@@ -49,31 +50,40 @@ fn read(text: &str, _: &[String]) -> Result<Manifest> {
 }
 
 /// All that `document` needs, in whichever table it is said.
-fn needed(document: &Value) -> Vec<Dependency> {
+fn needed(text: &str, document: &DeValue) -> Vec<Dependency> {
     let mut all = Vec::new();
     for (list, purpose) in LISTS {
-        // What is not text includes another group, which is here itself.
-        let listed = document.items(list).filter_map(|(line, one)| Some((line, one.text()?)));
-        all.extend(listed.map(|(line, one)| dependency(one, line).of(purpose)));
+        let list = at(document, list).into_iter().flat_map(|list| listed(text, list));
+        all.extend(list.map(|one| one.of(purpose)));
+    }
+    for (groups, purpose) in GROUPS {
+        let groups = at(document, groups).into_iter().flat_map(|groups| rows(text, groups));
+        let lists = groups.flat_map(|(.., list)| listed(text, list));
+        all.extend(lists.map(|one| one.of(purpose)));
     }
     let stated = all.len();
-    for (table, purpose) in POETRY {
+    let groups = at(document, "tool.poetry.group").into_iter().flat_map(|all| rows(text, all));
+    // linter:allow once -- each manager has tables of its own, and some share a name
+    let groups = groups.filter_map(|(.., group)| Some((at(group, "dependencies")?, GROUPS[1].1)));
+    let tables = POETRY.iter().filter_map(|(table, of)| Some((at(document, table)?, *of)));
+    for (table, purpose) in tables.chain(groups) {
         // Python itself is no package.
-        for (name, line, how) in document.rows(table).filter(|(name, ..)| *name != "python") {
+        for (name, line, how) in rows(text, table).filter(|(name, ..)| *name != "python") {
             let own = named(name, line).of(purpose);
             let same =
                 |one: &Dependency| (&one.package, one.purpose) == (&own.package, own.purpose);
             match all[..stated].iter().position(same) {
                 // What the standard table has too is only told more of here.
-                Some(at) => all[at] = sourced(&all[at], how).swap_remove(0),
-                None => all.extend(sourced(&own, how)),
+                Some(at) => all[at] = sourced(text, &all[at], how).swap_remove(0),
+                None => all.extend(sourced(text, &own, how)),
             }
         }
     }
     // uv says apart where one is taken from.
-    let source = |name: &str| document.rows(SOURCES).find(|(one, ..)| normal(one) == name);
+    let sources = at(document, SOURCES);
+    let source = |name: &str| rows(text, sources?).find(|(one, ..)| normal(one) == name);
     let each = all.into_iter().flat_map(|one| match source(&one.package) {
-        Some((.., how)) => sourced(&one, how),
+        Some((.., how)) => sourced(text, &one, how),
         None => vec![one],
     });
     each.collect()
@@ -95,30 +105,65 @@ const SOURCES: &str = "tool.uv.sources";
 
 /// `one`, from where `how`, a version or a table, says; from each of several, by where it runs:
 /// one at least.
-fn sourced(one: &Dependency, how: &Value) -> Vec<Dependency> {
-    if let Value::List(several) = how {
-        let each = several
-            .iter()
-            .flat_map(|(line, how)| sourced(&Dependency { line: *line, ..one.clone() }, how));
+fn sourced(text: &str, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
+    if let DeValue::Array(several) = how {
+        let each = several.iter().flat_map(|how| {
+            let line = pack::line(text, how.span().start);
+            sourced(text, &Dependency { line, ..one.clone() }, how.get_ref())
+        });
         let each: Vec<_> =
             each.map(|one| Dependency { version: Version::Unknown, ..one }).collect();
         return if each.is_empty() { vec![one.clone()] } else { each };
     }
-    let said = |key| how.text_at(key);
+    let said = |key| said(how, key);
     let source = match (said("git").or_else(|| said("url")), said("path")) {
-        _ if how.flag_at("workspace") == Some(true) => Source::Project,
+        _ if at(how, "workspace").and_then(DeValue::as_bool) == Some(true) => Source::Project,
         (Some(address), _) => Source::Address(address.to_owned()),
         (_, Some(path)) => Source::Directory(path.to_owned()),
         // Another registry.
         _ => one.source.clone(),
     };
-    let version = match how.text().or_else(|| said("version")) {
+    let version = match how.as_str().or_else(|| said("version")) {
         // Only somewhere: elsewhere it may be another.
         _ if said("markers").or_else(|| said("python")).is_some() => Version::Unknown,
         Some(version) => Version::read(Some(version)),
         None => one.version.clone(),
     };
     vec![Dependency { source, version, ..one.clone() }]
+}
+
+/// What the list `value` says is needed. What is not text includes another group, which is there
+/// itself.
+fn listed<'a>(text: &'a str, value: &'a DeValue<'a>) -> impl Iterator<Item = Dependency> {
+    let list = value.as_array().into_iter().flatten();
+    list.filter_map(|one| {
+        Some(dependency(one.get_ref().as_str()?, pack::line(text, one.span().start)))
+    })
+}
+
+/// What is at `keys`, joined by `.`, in `value`.
+fn at<'a>(value: &'a DeValue<'a>, keys: &str) -> Option<&'a DeValue<'a>> {
+    keys.split('.').try_fold(value, |value, key| Some(value.get(key)?.get_ref()))
+}
+
+/// The text there.
+fn said<'a>(value: &'a DeValue<'a>, keys: &str) -> Option<&'a str> {
+    at(value, keys)?.as_str()
+}
+
+/// What the table `value` has, each key with its line in `text`.
+fn rows<'a>(
+    text: &'a str,
+    value: &'a DeValue<'a>,
+) -> impl Iterator<Item = (&'a str, u32, &'a DeValue<'a>)> {
+    let rows = value.as_table().into_iter().flatten();
+    rows.map(|(key, value)| (&**key.get_ref(), pack::line(text, key.span().start), value.get_ref()))
+}
+
+/// The texts in the list at `keys` in `value`.
+fn texts<'a>(value: &'a DeValue<'a>, keys: &str) -> impl Iterator<Item = String> + use<'a> {
+    let list = at(value, keys).and_then(DeValue::as_array).into_iter().flatten();
+    list.filter_map(|one| Some(one.get_ref().as_str()?.to_owned()))
 }
 
 /// `requests[socks]>=2; os_name == "nt"` or `name @ https://…`:

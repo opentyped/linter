@@ -8,25 +8,20 @@ permissions: { contents: read }
 
 env: { CARGO_TERM_COLOR: always }
 
+# What nothing here wrote is cached: a job takes minutes only after Cargo.lock changed.
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cache/opentyped
-            target
-          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/view/ui/package-lock.json }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with: { cache-directories: ~/.cache/opentyped }
       - run: npm ci
         working-directory: apps/view/ui
-      - run: cargo modules
+      - run: cargo modules --locked
       - run: cargo test --workspace --locked
       # The repository is held to its own spec.
       - run: cargo run --locked -p linter -- check
-      # Every rule and language has what a release says of it.
-      - run: cargo run --locked -p release -- ci --url https://example.com

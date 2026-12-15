@@ -1,27 +1,35 @@
 name: release
 
+# On main all but the last is done too: it is tried, and a tag finds what it needs in the cache.
 on:
-  push: { tags: ["v*"] }
+  push: { branches: [main], tags: ["v*"] }
 
-permissions: { contents: write }
+permissions: { contents: read }
 
 env: { CARGO_TERM_COLOR: always }
 
 jobs:
   modules:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # That the others are the same is in arch.spec.
       - name: The tag is the version
-        run: |
-          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-          grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" plugin/.claude-plugin/plugin.json
-          grep -q "opentyped/linter@$GITHUB_REF_NAME" README.md
-      - run: cargo modules --locked
-      - run: >
-          cargo run --locked -p release -- "$GITHUB_REF_NAME"
-          --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
+        with:
+          primary-key: nix-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-prefixes-first-match: |
+            nix-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
+            nix-
+      - run: nix build .#release && cp -rL result dist && sha256sum dist/*
+      # What `nix run github:opentyped/linter` is.
+      - run: nix build .#linter -o linter
+      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/linter/bin/linter" describe uses rust arch.spec
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: modules, path: dist }
 
   binary:
@@ -37,34 +45,60 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, on: ubuntu-22.04-arm }
     runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: modules, path: dist }
-      # It knows the rules and languages it is released with, and their SHA-256.
       - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with: { key: "${{ matrix.target }}" }
+      # It knows the rules and languages it is released with, and their SHA-256.
       - run: cargo build --locked --release -p linter --target ${{ matrix.target }}
         env: { LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json" }
       # Not here: this repository's own spec names modules that are not built.
       - if: ${{ !matrix.elsewhere }}
         run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/linter" describe uses rust arch.spec
       - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linter-${{ matrix.target }}
           path: linter-${{ matrix.target }}.tar.gz
 
-  publish:
-    needs: binary
+  # The commit passed, or there is no release of it.
+  passed:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: { checks: read }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - run: gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check" --jq '.check_runs[].conclusion' | grep -qx success
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  # Not the latest yet: nobody has it who does not ask for it.
+  publish:
+    needs: [passed, binary]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { path: dist, merge-multiple: true }
-      - run: cp plugin/install.sh dist/ && cd dist && sha256sum * > SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
+      - run: cp apps/plugin/install.sh dist/ && cd dist && sha256sum * > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag --generate-notes dist/*
         env: { GH_TOKEN: "${{ github.token }}" }
 
   try:
     needs: publish
     uses: ./.github/workflows/try.yml
+    with: { version: "${{ github.ref_name }}" }
+
+  latest:
+    needs: try
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: { contents: write }
+    steps:
+      - run: gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }

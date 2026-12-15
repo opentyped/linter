@@ -1,0 +1,23 @@
+-- arch.spec --
+rule "agree"
+
+agree hint="a release is made of all of them" {
+    in "app.toml" "[app]\nversion = \"{}\""
+    in "page.json" "\"version\": \"{}\""
+    in "notes.txt" "app@v{}" "tag v{},"
+    in "lost.txt" "v{}"
+}
+-- app.toml --
+needs = { version = "7" }
+[app]
+version = "1.2.0"
+-- notes.txt --
+Take app@v1.2.0. Not app@v, which is none,
+nor app@v1.2.0-rc.1
+-- page.json --
+{ "version": "1.2.1" }
+-- findings --
+arch.spec:3: no code is in `lost.txt`
+notes.txt: says nothing as `tag v{},`
+notes.txt:2: says `1.2.0-rc.1`, and app.toml says `1.2.0`
+page.json:1: says `1.2.1`, and app.toml says `1.2.0`

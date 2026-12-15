@@ -31,6 +31,8 @@ pub struct Findings {
     pub known: Vec<Finding>,
     /// What the spec lets stand.
     pub excepted: Vec<Finding>,
+    /// The rules that were not asked, as they run programs: whatever they find is not here.
+    pub unasked: Vec<String>,
 }
 
 impl Findings {
@@ -129,7 +131,10 @@ impl Findings {
         let all = std::mem::take(&mut self.findings);
         let (covered, left): (Vec<_>, Vec<_>) = all.into_iter().partition(about);
         self.findings = left;
-        let idle = allow.rules.iter().find(|name| !covered.iter().any(|it| it.rule == **name));
+        let silent = |name: &&String| {
+            !covered.iter().any(|it| it.rule == **name) && !self.unasked.contains(name)
+        };
+        let idle = allow.rules.iter().find(silent);
         self.excepted.extend(covered);
         idle.map(|name| format!("lets `{name}` off, which finds nothing here"))
     }

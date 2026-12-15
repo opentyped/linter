@@ -54,4 +54,8 @@ known: Array<Finding>,
 /**
  * What the spec lets stand.
  */
-excepted: Array<Finding>, };
+excepted: Array<Finding>, 
+/**
+ * The rules that were not asked, as they run programs: whatever they find is not here.
+ */
+unasked: Array<string>, };

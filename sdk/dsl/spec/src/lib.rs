@@ -4,6 +4,7 @@
 mod about;
 mod layer;
 mod lock;
+mod named;
 mod node;
 mod parse;
 mod spec;
@@ -11,4 +12,5 @@ mod spec;
 pub use about::about;
 pub use layer::{Layer, Located, Place, empty, inside, overlap, place};
 pub use lock::Lock;
+pub use named::Named;
 pub use spec::{Check, Paths, Rule, Spec, Spoken};

@@ -1,0 +1,17 @@
+[package]
+name = "rule-agree"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What several files say is the same in all"
+
+[lib]
+name = "agree"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

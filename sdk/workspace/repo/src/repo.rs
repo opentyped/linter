@@ -6,15 +6,17 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use fetch::Cache;
 use graph::{Ecosystem, Graph, Paths};
-use host::{Findings, Project, Runner, engine};
+use host::{Findings, Programs, Project, Runner, engine};
 use lang::{Definition, Language, Packaging, Parser};
 use packager::Packager;
 use spec::{Located, Lock, Spec, Spoken};
 use view::View;
 
-use crate::files::Files;
+use crate::{
+    cache::{Cache, digest, is_remote},
+    files::Files,
+};
 
 /// A repository and what is wrong in it.
 pub struct Checked {
@@ -50,13 +52,22 @@ impl Repo {
     ///
     /// When there is none.
     pub fn open(directory: &Path, cache: &Path) -> Result<Self> {
+        let none = || format!("no {} in {} or above", Spec::FILE, directory.display());
+        Self::find(directory, cache)?.with_context(none)
+    }
+
+    /// The same, or nothing.
+    ///
+    /// # Errors
+    ///
+    /// When its spec cannot be read.
+    pub fn find(directory: &Path, cache: &Path) -> Result<Option<Self>> {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let root = directory.ancestors().find(|above| above.join(Spec::FILE).is_file());
-        let root =
-            root.with_context(|| format!("no {} in {} or above", Spec::FILE, directory.display()))?;
-        let text = fs::read_to_string(root.join(Spec::FILE))?;
-        Ok(Self { root: root.to_owned(), text, cache: Cache::new(cache), directory })
+        let Some(root) = root.map(Path::to_owned) else { return Ok(None) };
+        let text = fs::read_to_string(root.join(Spec::FILE)).context(Spec::FILE)?;
+        Ok(Some(Self { root, text, cache: Cache(cache.to_owned()), directory }))
     }
 
     /// The path from the root of what is at `path`, as written where this was opened from.
@@ -105,15 +116,15 @@ impl Repo {
         Ok(inside)
     }
 
-    /// Runs every check, with the modules as they are in `lock`. Nothing is known yet: see
-    /// [`Self::seen`].
+    /// Runs every check, with the modules as they are in `lock`; those of rules that run
+    /// `programs` too, or not. Nothing is known yet: see [`Self::seen`].
     ///
     /// # Errors
     ///
     /// When the spec does not work, or a module is not what is locked.
-    pub fn check(&self, lock: &Lock) -> Result<Checked> {
+    pub fn check(&self, lock: &Lock, programs: Programs) -> Result<Checked> {
         let project = Arc::new(self.project(lock)?);
-        let mut runner = Runner::new(engine()?);
+        let mut runner = Runner::new(engine()?, programs);
         for rule in &project.spec.rules {
             runner.load(rule, &self.module(&rule.module, lock)?)?;
         }
@@ -126,8 +137,8 @@ impl Repo {
     /// # Errors
     ///
     /// When it is not locked, or a check or `arch.view` does not work.
-    pub fn judge(&self) -> Result<Checked> {
-        let mut checked = self.check(&self.locked()?)?;
+    pub fn judge(&self, programs: Programs) -> Result<Checked> {
+        let mut checked = self.check(&self.locked()?, programs)?;
         if let Some(seen) = self.seen()? {
             let now = checked.view();
             seen.know(&now, &mut checked.findings);
@@ -191,11 +202,11 @@ impl Repo {
     /// When the spec does not read, or a URL does not answer.
     pub fn current(&self, known: &Lock) -> Result<Lock> {
         let spec = self.spec()?;
-        let mut lock = Lock { spec: fetch::digest(self.text.as_bytes()), ..Lock::default() };
-        for module in spec.modules().filter(|module| fetch::is_remote(module)) {
+        let mut lock = Lock { spec: digest(self.text.as_bytes()), ..Lock::default() };
+        for module in spec.modules().filter(|module| is_remote(module)) {
             let sha256 = match known.modules.get(module) {
                 Some(sha256) => sha256.clone(),
-                None => self.cache.download(module)?.sha256,
+                None => self.cache.download(module)?,
             };
             lock.modules.insert(module.to_owned(), sha256);
         }
@@ -234,7 +245,7 @@ impl Repo {
     pub fn locked(&self) -> Result<Lock> {
         let text = fs::read_to_string(self.root.join(Lock::FILE));
         let lock = Lock::parse(&text.context("there is no arch.lock: run `linter lock`")?)?;
-        let same = lock.spec == fetch::digest(self.text.as_bytes());
+        let same = lock.spec == digest(self.text.as_bytes());
         ensure!(same, "arch.spec changed since it was locked: run `linter lock` if it is meant");
         Ok(lock)
     }
@@ -250,10 +261,14 @@ impl Repo {
 
     fn read(&self, spec: &Spec, lock: &Lock, all: Vec<String>) -> Result<Graph> {
         let engine = engine()?;
-        let (mut languages, mut ecosystems) = (Vec::new(), Vec::new());
+        let (mut languages, mut ecosystems) = (Vec::<Arc<Language>>::new(), Vec::new());
         for Spoken { path, .. } in &spec.languages {
+            let definition = self.manifest(path, lock)?;
+            let name = &definition.name;
+            let twice = languages.iter().any(|known| known.name() == name);
+            ensure!(!twice, "arch.spec has `{name}` twice: {path} is another file of it");
             let grammar = |module: &str, sha: &str| self.beside(path, module, Some(sha));
-            let language = Language::new(&engine, self.manifest(path, lock)?, grammar)?;
+            let language = Language::new(&engine, definition, grammar)?;
             if let Some(Packaging { module, sha256, .. }) = language.packaging() {
                 let wasm = self.beside(path, module, sha256.as_deref())?;
                 let packager = Packager::load(&engine, &wasm).with_context(|| module.clone())?;
@@ -285,17 +300,17 @@ impl Repo {
     fn beside(&self, language: &str, module: &str, sha256: Option<&str>) -> Result<Vec<u8>> {
         let beside = language.rsplit_once('/').map_or("", |(directory, _)| directory);
         let full = match beside {
-            _ if fetch::is_remote(module) => module.to_owned(),
+            _ if is_remote(module) => module.to_owned(),
             "" => module.to_owned(),
             _ => format!("{beside}/{module}"),
         };
-        if fetch::is_remote(&full) {
+        if is_remote(&full) {
             let sha256 =
                 sha256.with_context(|| format!("{language} gives no sha256 of {module}"))?;
             return self.cache.get(&full, sha256);
         }
         let bytes = fs::read(self.root.join(&full)).with_context(|| format!("reading {full}"))?;
-        let found = fetch::digest(&bytes);
+        let found = digest(&bytes);
         let is = sha256.is_none_or(|sha256| sha256 == found);
         ensure!(is, "{full} is not {}, but {found}", sha256.unwrap_or_default());
         Ok(bytes)
@@ -303,7 +318,7 @@ impl Repo {
 
     /// The bytes of `module`: a path from the root, or a URL as locked.
     pub(crate) fn module(&self, module: &str, lock: &Lock) -> Result<Vec<u8>> {
-        if !fetch::is_remote(module) {
+        if !is_remote(module) {
             return fs::read(self.root.join(module)).with_context(|| format!("reading {module}"));
         }
         let sha256 = lock.modules.get(module);

@@ -10,9 +10,13 @@ mod place;
 use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
+use catalog::Example;
 use clap::{Parser, Subcommand};
+use host::Programs;
 use repo::{Lock, Repo};
 use serde_json::Value;
+
+use crate::offer::Described;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -49,6 +53,9 @@ enum Command {
     Check {
         /// Only what is wrong in these files or directories, as paths from here.
         paths: Vec<String>,
+        /// Ask no rule that runs a program: nothing of a repository nobody trusts yet runs.
+        #[arg(long)]
+        no_run: bool,
     },
     /// Say which layers a file is in, or would be, and what it is held to there.
     Place { path: String },
@@ -93,15 +100,25 @@ fn run() -> Result<ExitCode> {
         }
         Command::Catalog => list(&offer::list(&offer::catalog()?), arguments.json)?,
         // One of a release can be asked of where there is no spec yet.
-        Command::Describe { names } => names.iter().try_for_each(|name| {
-            tell(&offer::describe(open().ok().as_ref(), name)?, arguments.json)
-        })?,
+        Command::Describe { names } => {
+            let repo = Repo::find(&arguments.directory, &cache)?;
+            let one = |name: &String| offer::describe(repo.as_ref(), name);
+            tell(&names.iter().map(one).collect::<Result<Vec<_>>>()?, arguments.json)?;
+        }
         Command::Add { names } => {
-            for added in offer::add(&mut open()?, &names)?.as_array().into_iter().flatten() {
-                tell(added, arguments.json)?;
+            let added = offer::add(&mut open()?, &names)?;
+            if arguments.json {
+                return show(&serde_json::to_value(&added)?, true).map(|()| ExitCode::SUCCESS);
+            }
+            added.added.iter().for_each(|name| output::line(&format!("added {name}")));
+            if !added.locked {
+                output::line("arch.spec was changed before: `linter lock`, if that is meant");
             }
         }
-        Command::Check { paths } => return check::run(&open()?, &paths, arguments.json),
+        Command::Check { paths, no_run } => {
+            let programs = if no_run { Programs::Leave } else { Programs::Run };
+            return check::run(&open()?, &paths, programs, arguments.json);
+        }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
         Command::Lock { update } => {
             let repo = open()?;
@@ -111,24 +128,27 @@ fn run() -> Result<ExitCode> {
                 offer::relock(&repo)?;
             }
         }
-        Command::View { accept } => {
-            let repo = open()?;
-            let mut checked = repo.check(&repo.locked()?)?;
-            if !accept {
-                let now = checked.view();
-                repo.seen()?.unwrap_or_default().know(&now, &mut checked.findings);
-                checked.findings.findings.clear();
-            }
-            repo.see(&checked.view())?;
-        }
+        Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;
             let answer = ask.answer(&repo.graph(&repo.locked()?)?)?;
             show(&answer, arguments.json)?;
         }
-        Command::Mcp => mcp::serve(open)?,
+        Command::Mcp => mcp::serve(&arguments.directory, &cache)?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Keeps what there is of `repo` now in its arch.view; the new problems too when they are to be
+/// accepted.
+fn keep(repo: &Repo, accept: bool) -> Result<()> {
+    let mut checked = repo.check(&repo.locked()?, Programs::Run)?;
+    if !accept {
+        let now = checked.view();
+        repo.seen()?.unwrap_or_default().know(&now, &mut checked.findings);
+        checked.findings.findings.clear();
+    }
+    repo.see(&checked.view())
 }
 
 /// Each of `offers` on a line.
@@ -144,22 +164,21 @@ fn list(offers: &Value, json: bool) -> Result<()> {
     Ok(())
 }
 
-/// What `answer` says of itself, to be read; the rest of it after that.
-fn tell(answer: &Value, json: bool) -> Result<()> {
-    let (Some(about), false) = (answer["about"].as_str(), json) else { return show(answer, json) };
-    output::line(about);
-    if let Some(example) = answer.get("example") {
-        let said = |key: &str| example[key].as_str().unwrap_or_default().trim().to_owned();
-        output::line(&format!(
-            "\nHeld against its example:\n\n{}\n\nit finds:\n\n{}",
-            said("spec"),
-            said("finds")
-        ));
+/// What each of `all` says of itself, to be read.
+fn tell(all: &[Described], json: bool) -> Result<()> {
+    if json {
+        return show(&serde_json::to_value(all)?, true);
     }
-    if let Some(how) = answer[offer::TO_HAVE].as_str() {
-        output::line(&format!("\nTo have it: {how}"));
+    for Described { about, example, note, .. } in all {
+        output::line(about);
+        if let Some(Example { spec, findings }) = example {
+            let findings = findings.trim();
+            output::line(&format!(
+                "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}"
+            ));
+        }
+        output::line(&note.as_ref().map(|note| format!("\n{note}\n")).unwrap_or_default());
     }
-    output::line("");
     Ok(())
 }
 

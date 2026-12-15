@@ -34,7 +34,7 @@ impl Sent {
     /// What there is to tell of `repo`.
     pub(crate) fn of(repo: &Repo) -> Result<Self> {
         let Project { root, spec, graph, .. } = repo.project(&repo.locked()?)?;
-        let clusters = graph.clusters();
+        let clusters = graph.clusters()?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
             cluster_of.extend(cluster.files.iter().map(|path| (*path, at)));

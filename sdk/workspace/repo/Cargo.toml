@@ -7,18 +7,19 @@ description = "A repository under a spec: opened, checked, locked"
 
 [dependencies]
 anyhow.workspace = true
+cacache.workspace = true
 catalog.workspace = true
-fetch.workspace = true
 git2.workspace = true
 graph.workspace = true
 host.workspace = true
 lang.workspace = true
 packager.workspace = true
 spec.workspace = true
+ureq.workspace = true
 view.workspace = true
 
 [dev-dependencies]
-bundle.workspace = true
+simple_txtar.workspace = true
 
 [lints]
 workspace = true

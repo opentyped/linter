@@ -9,9 +9,10 @@ description = "The code as a graph: what is declared, and what uses what"
 anyhow.workspace = true
 lang.workspace = true
 globset.workspace = true
-louvain.workspace = true
+leiden-rs.workspace = true
 packager.workspace = true
-parallel.workspace = true
+rayon.workspace = true
+thread_local.workspace = true
 word.workspace = true
 
 [lints]

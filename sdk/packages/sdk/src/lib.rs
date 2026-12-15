@@ -14,6 +14,7 @@
 
 #[doc(hidden)]
 pub mod bindings;
+mod line;
 mod manifest;
 mod unsaid;
 
@@ -23,6 +24,7 @@ pub use bindings::opentyped::packages::manifests::{
 };
 #[doc(hidden)]
 pub use bindings::{Guest, export};
+pub use line::line;
 #[doc(hidden)]
 pub use unsaid::{nothing, unknown};
 

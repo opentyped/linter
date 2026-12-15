@@ -3,13 +3,16 @@ description: Holds a repository to its arch.spec
 
 inputs:
   version:
-    description: The release to take, as v0.1.0; the latest when it is not said
+    description: The release to take, as v<version>; the one of this action when it is not said
     default: ""
 
 runs:
   using: composite
   steps:
     - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
       run: |
-        LINTER_BIN="$RUNNER_TEMP/linter" LINTER_VERSION="${{ inputs.version }}" sh "$GITHUB_ACTION_PATH/plugin/install.sh"
+        own=v$(jq -r .version "$GITHUB_ACTION_PATH/apps/plugin/.claude-plugin/plugin.json")
+        LINTER_BIN="$RUNNER_TEMP/linter" LINTER_VERSION="${VERSION:-$own}" sh "$GITHUB_ACTION_PATH/apps/plugin/install.sh"
         "$RUNNER_TEMP/linter/linter" check
