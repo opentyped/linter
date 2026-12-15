@@ -9,7 +9,7 @@
 //! The levels, the most general first; each may use itself and those before it:
 //!
 //! - `std`: it would mean the same in any other project
-//! - `domain-external`: another project of a like domain could use it as it is
+//! - `external`: another project of a like domain could use it as it is
 //! - `domain`: what this project is about
 //! - `entrypoint`: where it is started, and all is put together
 //!
@@ -42,7 +42,7 @@ fn check(_: &Config, project: &Project) -> Result {
             }
         }
     }
-    let levels = "`describe std \"…\"`, or domain-external, domain or entrypoint";
+    let levels = "`describe std \"…\"`, or external, domain or entrypoint";
     found.extend(silent.iter().map(|layer| {
         let message = format!("`{layer}` does not say how general it is");
         kit::unsaid(message).hint(levels)

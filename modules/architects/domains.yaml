@@ -1,0 +1,22 @@
+name: domains
+about: Splits what a project is about into domains, by how general each part is.
+after: [layout]
+reads: ["**"]
+writes: [arch.spec, goal.md]
+tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
+skills: [layers, domains]
+done:
+  rules: [flow, uses, cycles]
+  clean: true
+brief: |
+  A large project is several small ones. Find them, and give each a border the linter holds.
+
+  1. List what the project is about as nouns, from `outline` of its models and public functions: those
+     that change together, and for the same reason, are one domain.
+  2. For each layer that is `domain`, ask of each part: would it mean the same in any project? Then it is
+     `std`. Could a project like this one use it? Then it is `external`. Use `like` to find what
+     two domains have both written: it is often what belongs below them.
+  3. Say which domain may use which. A circle between two means that they are one, or that a third is
+     hidden in them.
+  4. Write each as a layer with a `describe`, and what it may use. What would have to move is a
+     proposal, with every reference that crosses the new border: `show` has them.

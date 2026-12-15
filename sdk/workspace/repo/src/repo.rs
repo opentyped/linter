@@ -6,6 +6,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
+use architect::Architect;
 use graph::{Ecosystem, Graph, Paths};
 use host::{Findings, Programs, Project, Runner, engine};
 use lang::{Definition, Language, Packaging, Parser, Span};
@@ -302,6 +303,30 @@ impl Repo {
         }
         let paths = Paths { all, ignore: &ignore, tests: &tests };
         graph::scan(&|| Parser::new(&engine), &self.root, &languages, &ecosystems, paths)
+    }
+
+    /// The architects its spec names: files of its own, with their skills in `skills` beside the
+    /// directory they are in.
+    ///
+    /// # Errors
+    ///
+    /// When one is not here, or is none.
+    pub fn architects(&self) -> Result<Vec<Architect>> {
+        let read = |Spoken { path, .. }: &Spoken| {
+            ensure!(
+                !is_remote(path),
+                "{path}: an architect of your own is a file of the repository"
+            );
+            let directory = self.root.join(path);
+            let skills = directory.parent().and_then(Path::parent).context("it is in none")?;
+            let skill = |name: &str| {
+                let path = skills.join("skills").join(format!("{name}.md"));
+                fs::read_to_string(&path).with_context(|| path.display().to_string())
+            };
+            let text = fs::read_to_string(&directory).with_context(|| path.clone())?;
+            Architect::parse(&text, skill).with_context(|| path.clone())
+        };
+        self.spec()?.architects.iter().map(read).collect()
     }
 
     /// The model its spec has it searched with, when it has one.

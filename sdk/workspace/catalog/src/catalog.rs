@@ -1,4 +1,7 @@
+use std::collections::BTreeMap;
+
 use anyhow::{Context as _, Result};
+use architect::Architect;
 use lang::Definition;
 use serde::{Deserialize, Serialize};
 use spec::Named;
@@ -28,6 +31,9 @@ pub struct Entry {
     pub example: Option<Example>,
     /// The file of a language, or a model.
     definition: Option<String>,
+    /// The text of each skill of an architect, by its name.
+    #[serde(default)]
+    skills: BTreeMap<String, String>,
     /// What the files of a language end in, without the dot.
     #[serde(skip)]
     pub extensions: Vec<String>,
@@ -53,6 +59,8 @@ pub enum Subject {
     Language,
     /// A model code is searched with.
     Model,
+    /// An agent that judges one thing of an architecture.
+    Architect,
 }
 
 /// A spec, and what is found with it.
@@ -74,6 +82,10 @@ impl Catalog {
         let mut all: Self = serde_json::from_str(text).context("is no catalog")?;
         for entry in &mut all.entries {
             let Some(definition) = &entry.definition else { continue };
+            if entry.subject == Subject::Architect {
+                entry.about = entry.architect()?.definition.about;
+                continue;
+            }
             if entry.subject == Subject::Model {
                 entry.about = model::Definition::parse(definition)?.about();
                 continue;
@@ -102,14 +114,26 @@ impl Entry {
         end.trim_end_matches('.').to_owned()
     }
 
-    /// It as a spec names it.
+    /// The architect it is.
+    ///
+    /// # Errors
+    ///
+    /// When it is none.
+    pub fn architect(&self) -> Result<Architect> {
+        let definition = self.definition.as_ref().context("it is no architect")?;
+        let skill = |name: &str| self.skills.get(name).cloned().context("it is not there");
+        Architect::parse(definition, skill).with_context(|| self.name.clone())
+    }
+
+    /// It as a spec names it; nothing when it is there without that.
     #[must_use]
-    pub fn named(&self) -> Named<'_> {
-        match self.subject {
+    pub fn named(&self) -> Option<Named<'_>> {
+        Some(match self.subject {
+            Subject::Architect => return None,
             Subject::Language => Named::Language(&self.url),
             Subject::Model => Named::Model(&self.url),
             _ => Named::Rule(&self.name, &self.url),
-        }
+        })
     }
 }
 
@@ -129,11 +153,15 @@ mod tests {
             about,
             example: None,
             definition: None,
+            skills: std::collections::BTreeMap::new(),
             extensions: Vec::new(),
             url,
             sha256,
         };
         assert_eq!(entry.summary(), "the layers this one may depend on");
-        assert_eq!(entry.named().to_string(), "rule \"uses\" \"https://x.y/uses.wasm\"");
+        assert_eq!(
+            entry.named().map(|named| named.to_string()).as_deref(),
+            Some("rule \"uses\" \"https://x.y/uses.wasm\"")
+        );
     }
 }

@@ -7,6 +7,7 @@ description = "A repository under a spec: opened, checked, locked"
 
 [dependencies]
 anyhow.workspace = true
+architect.workspace = true
 cacache.workspace = true
 catalog.workspace = true
 git2.workspace = true

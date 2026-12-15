@@ -106,6 +106,19 @@
                 '{ $name, subject: "model", $definition, $url, $sha256 }'
             }
 
+            # With every skill: it knows by name which are its own.
+            architect() {
+              name=$(basename "$1" .yaml)
+              cp "$1" $out/$name.yaml
+              jq -n --arg name "$name" --rawfile definition "$1" --slurpfile skills $skills \
+                --arg url "$url/$name.yaml" --arg sha256 "$(sha "$1")" \
+                '{ $name, subject: "architect", $definition, skills: $skills[0], $url, $sha256 }'
+            }
+            skills=$(mktemp)
+            for it in skills/*.md; do
+              jq -n --arg name "$(basename $it .md)" --rawfile text $it '{ ($name): $text }'
+            done | jq -s add > $skills
+
             {
               for it in rules/arch/*; do rule architecture $it; done
               for it in rules/code/*; do rule code $it; done
@@ -113,6 +126,7 @@
               for it in rules/language/*/*; do rule tool $it; done
               for it in languages/*.toml; do language $it; done
               for it in models/*.toml; do model $it; done
+              for it in architects/*.yaml; do architect $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
         });

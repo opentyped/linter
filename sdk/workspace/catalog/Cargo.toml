@@ -7,6 +7,7 @@ description = "The rules and languages of a release"
 
 [dependencies]
 anyhow.workspace = true
+architect.workspace = true
 lang.workspace = true
 model.workspace = true
 serde.workspace = true

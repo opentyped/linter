@@ -1,7 +1,10 @@
 //! `linter`: holds a codebase to its `arch.spec`.
 
+mod architects;
 mod check;
+mod gaps;
 mod graph;
+mod look;
 mod mcp;
 mod offer;
 mod outline;
@@ -9,6 +12,7 @@ mod output;
 mod overview;
 mod place;
 mod search;
+mod tools;
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -19,7 +23,7 @@ use host::Programs;
 use repo::Repo;
 use serde_json::Value;
 
-use crate::offer::Described;
+use crate::{look::Look, offer::Described};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -62,33 +66,13 @@ enum Command {
     },
     /// Say which layers a file is in, or would be, and what it is held to there.
     Place { path: String },
-    /// Show the whole project at once: its layers, what each is for, how large it is and what it
-    /// uses.
-    Overview,
-    /// Find the code that is about something, in plain words: with what uses it and what it uses.
-    Search {
-        question: String,
-        /// The most to answer.
-        #[arg(long, default_value_t = search::MAX)]
-        max: usize,
-    },
-    /// Find what is like one function or type: before another one is written, or two become one.
-    Like {
-        /// A name, or `path:name`.
-        name: String,
-        /// The most to answer.
-        #[arg(long, default_value_t = search::MAX)]
-        max: usize,
-    },
-    /// Show code without what is inside of it: files, and how what they declare is named, taken
-    /// and returned.
-    Outline {
-        /// A file, a directory, or a layer as `sdk/graph`; everything when it is not said.
-        at: Option<String>,
-        /// Only what can be named from outside.
-        #[arg(long)]
-        public: bool,
-    },
+    /// List the architects, agents that each judge one thing, in the order they work, and whose work
+    /// holds.
+    Architects,
+    /// Say all that one of them is told, once those before it are done: to give to an agent.
+    Architect { name: String },
+    #[command(flatten)]
+    Look(Look),
     /// Accept arch.spec as it is now, and what modules it names that were not locked yet.
     Lock {
         /// Ask every URL again, and take what it answers now.
@@ -112,6 +96,9 @@ enum Command {
         /// This is not started where the repository is: each question has to say where that is.
         #[arg(long)]
         anywhere: bool,
+        /// For this architect alone: only its tools, and only what it is to see.
+        #[arg(long)]
+        architect: Option<String>,
     },
 }
 
@@ -126,16 +113,17 @@ fn main() -> ExitCode {
 fn run() -> Result<ExitCode> {
     let arguments = Arguments::parse();
     let cache = repo::cache()?;
-    let open = || Repo::open(&arguments.directory, &cache);
+    let here = arguments.directory.as_path();
+    let open = || Repo::open(here, &cache);
     match arguments.command {
         Command::Init => {
-            output::line(&offer::init(&arguments.directory, &cache)?);
+            output::line(&offer::init(here, &cache)?);
             output::line("Now `linter check`; `linter view --accept` keeps what is wrong today.");
         }
         Command::Catalog => list(&offer::list(&offer::catalog()?), arguments.json)?,
         // One of a release can be asked of where there is no spec yet.
         Command::Describe { names } => {
-            let repo = Repo::find(&arguments.directory, &cache)?;
+            let repo = Repo::find(here, &cache)?;
             let one = |name: &String| offer::describe(repo.as_ref(), name);
             tell(&names.iter().map(one).collect::<Result<Vec<_>>>()?, arguments.json)?;
         }
@@ -154,33 +142,22 @@ fn run() -> Result<ExitCode> {
             return check::run(&open()?, &paths, programs, arguments.json);
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
-        shown @ (Command::Overview
-        | Command::Outline { .. }
-        | Command::Search { .. }
-        | Command::Like { .. }) => output::line(see(&open()?, &shown)?.trim_end()),
+        Command::Look(look) => output::line(look.answer(&open()?)?.trim_end()),
         Command::Lock { update } => offer::relock(&open()?, update)?,
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;
-            let answer = ask.answer(&repo.graph(&repo.locked()?)?)?;
-            show(&answer, arguments.json)?;
+            show(&ask.answer(&repo.graph(&repo.locked()?)?, look::ALL)?, arguments.json)?;
         }
-        Command::Mcp { anywhere } => {
-            let here = Some(arguments.directory.as_path()).filter(|_| !anywhere);
-            mcp::serve(here, &cache)?;
+        Command::Architects => output::line(architects::list(here, &cache)?.trim_end()),
+        Command::Architect { name } => output::line(&architects::told(here, &cache, &name)?),
+        Command::Mcp { anywhere, architect } => {
+            let architect = architect.map(|name| architects::ready(here, &cache, &name));
+            let here = Some(here).filter(|_| !anywhere);
+            mcp::serve(here, &cache, architect.transpose()?.as_ref())?;
         }
     }
     Ok(ExitCode::SUCCESS)
-}
-
-/// What `shown`, a command that shows code, shows of `repo`.
-fn see(repo: &Repo, shown: &Command) -> Result<String> {
-    match shown {
-        Command::Outline { at, public } => outline::answer(repo, at.as_deref(), *public, None),
-        Command::Search { question, max } => search::about(repo, question, *max),
-        Command::Like { name, max } => search::like(repo, name, *max),
-        _ => overview::answer(repo),
-    }
 }
 
 /// Keeps what there is of `repo` now in its arch.view; the new problems too when they are to be

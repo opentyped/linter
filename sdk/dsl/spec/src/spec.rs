@@ -10,6 +10,8 @@ pub struct Spec {
     pub languages: Vec<Spoken>,
     /// Where the file of the model is that code is searched with, beside its words.
     pub model: Option<Spoken>,
+    /// Where the files of architects are that the project has of its own.
+    pub architects: Vec<Spoken>,
     /// The rules, by the name checks use.
     pub rules: Vec<Rule>,
     /// The outermost layers.
@@ -48,7 +50,7 @@ pub struct Check {
     pub except: Vec<Paths>,
 }
 
-/// A language of the project, or a model.
+/// A file the spec names: of a language, a model or an architect.
 #[derive(Clone, Debug)]
 pub struct Spoken {
     /// Its file: a URL, or a path from the root.

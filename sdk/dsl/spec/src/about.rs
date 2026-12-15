@@ -27,12 +27,14 @@
 //!   writes these lines. A rule runs programs only when `run` says which.
 //! - `model "<url>"` names a file that `linter search` finds code by what is meant with, beside its
 //!   words. Nothing is judged by it.
+//! - `architect "<path>"` names a file of the repository that describes one more architect, or one of
+//!   the release's otherwise. `linter architects` has them all.
 //! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those
 //!   beside each other are written the most generic first: each may use only those before it.
 //!   `describe` says how general it is and what it is for, which `linter overview` shows to who is
-//!   new here. The most general first: `std` would mean the same in any project, `domain-external`
+//!   new here. The most general first: `std` would mean the same in any project, `external`
 //!   in another of a like domain, `domain` is what this one is about, `entrypoint` is where it
 //!   starts. With the rule `flow`, none may use what is more specific. Inside a layer that says it,
 //!   what it is for is enough.

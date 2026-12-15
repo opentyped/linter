@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
-use catalog::{Catalog, Entry, Example};
+use architect::Architect;
+use catalog::{Catalog, Entry, Example, Subject};
 use repo::{Lock, Repo};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -21,6 +22,13 @@ pub(crate) fn catalog() -> Result<Catalog> {
         "this program was built by hand, and knows no release: \
          https://github.com/opentyped/linter/releases has those that do",
     )
+}
+
+/// The architects of the release; none where there is no release.
+pub(crate) fn architects() -> Result<Vec<Architect>> {
+    let entries = offered()?.into_iter().flat_map(|catalog| catalog.entries);
+    let entries = entries.filter(|entry| entry.subject == Subject::Architect);
+    entries.map(|entry| entry.architect()).collect()
 }
 
 /// Every rule and language, each on one line.

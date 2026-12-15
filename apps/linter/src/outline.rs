@@ -8,6 +8,15 @@ use host::located;
 use repo::{Project, Repo};
 use spec::place;
 
+/// Whether what is at a path is to be shown.
+pub(crate) type Sees<'a> = &'a dyn Fn(&str) -> bool;
+
+/// Refuses what is called `name`, at `path`, to who is not to see it.
+pub(crate) fn may_see(sees: Sees, path: &str, name: &str) -> Result<()> {
+    ensure!(sees(path), "`{name}` is not for you to see");
+    Ok(())
+}
+
 /// The most an agent is answered: of more at once it would be given a part, and not know.
 pub(crate) const MOST: usize = 80_000;
 
@@ -18,6 +27,7 @@ pub(crate) fn answer(
     at: Option<&str>,
     public: bool,
     most: Option<usize>,
+    sees: Sees,
 ) -> Result<String> {
     let project = repo.project(&repo.locked()?)?;
     let files = match at.map(str::trim).filter(|at| !at.is_empty()) {
@@ -26,7 +36,7 @@ pub(crate) fn answer(
     };
     let outlines = files
         .into_iter()
-        .filter(|file| !file.test)
+        .filter(|file| !file.test && sees(&file.path))
         .filter_map(|file| Some((file.path.as_str(), project.graph.outline(file, public)?)));
     let outlines: Vec<(&str, String)> = outlines.collect();
     ensure!(!outlines.is_empty(), "nothing is declared there");

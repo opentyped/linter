@@ -22,7 +22,7 @@ impl Level {
     pub const fn word(self) -> &'static str {
         match self {
             Self::Std => "std",
-            Self::External => "domain-external",
+            Self::External => "external",
             Self::Domain => "domain",
             Self::Entrypoint => "entrypoint",
         }

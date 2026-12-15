@@ -37,11 +37,12 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
         entry.subject == Subject::Language && own.any(|end| ends.contains(end.as_str()))
     };
     let languages = catalog.entries.iter().filter(spoken);
-    let languages: Vec<String> = languages.map(|entry| entry.named().to_string()).collect();
+    let languages: Vec<String> =
+        languages.filter_map(|entry| Some(entry.named()?.to_string())).collect();
     ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
     let rule = |(name, _): &(&str, &str)| {
         let entry = catalog.find(name).with_context(|| format!("there is no `{name}`"));
-        entry.map(|entry| entry.named().to_string())
+        entry.map(|entry| entry.named().map(|named| named.to_string()).unwrap_or_default())
     };
     let rules = FIRST.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = FIRST.map(|(_, check)| check).join("\n");
@@ -61,7 +62,10 @@ impl Repo {
     pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
         let (mut text, mut added) = (self.text.clone(), Vec::new());
         for entry in entries {
-            let more = entry.named().within(&text)?;
+            let named = entry.named();
+            let named =
+                named.with_context(|| format!("`{}` is there without a line", entry.name))?;
+            let more = named.within(&text)?;
             added.push(more.is_some());
             text = more.unwrap_or(text);
         }

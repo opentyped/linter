@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// The spec's own nodes that are not about a layer.
-const OUTSIDE: [&str; 5] = ["language", "model", "rule", "ignore", "tests"];
+const OUTSIDE: [&str; 6] = ["language", "model", "architect", "rule", "ignore", "tests"];
 
 /// What says in a layer how general that is, and what it is for.
 const DESCRIBE: &str = "describe";
@@ -78,17 +78,7 @@ impl Reader<'_> {
                 config.spent().map_err(Error::msg)?;
                 return self.layer(node, names).map(Some);
             }
-            "language" => {
-                let path = config.word().map_err(Error::msg)?;
-                let twice = self.spec.languages.iter().any(|one| one.path == path);
-                ensure!(!twice, "language `{path}` is given twice");
-                self.spec.languages.push(Spoken { path, line });
-            }
-            "model" => {
-                let path = config.word().map_err(Error::msg)?;
-                let before = self.spec.model.replace(Spoken { path, line });
-                ensure!(before.is_none(), "there is a model already");
-            }
+            "language" | "architect" | "model" => self.named(name, &config, line)?,
             "rule" => {
                 let rule = rule(&config, line).map_err(Error::msg)?;
                 let twice = self.spec.rules.iter().any(|known| known.name == rule.name);
@@ -108,6 +98,24 @@ impl Reader<'_> {
         }
         config.spent().map_err(Error::msg)?;
         Ok(None)
+    }
+
+    /// A file that the node called `word` names.
+    fn named(&mut self, word: &str, config: &Config, line: usize) -> Result<()> {
+        let path = config.word().map_err(Error::msg)?;
+        let spec = &mut self.spec;
+        let known = match word {
+            "language" => &mut spec.languages,
+            "architect" => &mut spec.architects,
+            _ => {
+                let before = spec.model.replace(Spoken { path, line });
+                ensure!(before.is_none(), "there is a model already");
+                return Ok(());
+            }
+        };
+        ensure!(!known.iter().any(|one| one.path == path), "{word} `{path}` is given twice");
+        known.push(Spoken { path, line });
+        Ok(())
     }
 
     fn check(&self, node: &KdlNode, config: Config, line: usize) -> Result<Check> {
@@ -249,7 +257,7 @@ mod tests {
         for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {
             assert!(error(&described(wrong)).contains("what it is for"), "{wrong}");
         }
-        assert!(error(&described("describe core \"a\"")).contains("std, domain-external, domain"));
+        assert!(error(&described("describe core \"a\"")).contains("std, external, domain"));
         assert!(error(&described("describe \"a\"; describe \"b\"")).contains("twice"));
         let spec = Spec::parse(&described("describe domain \"what it is about\""))?;
         let layer = &spec.layers[0];

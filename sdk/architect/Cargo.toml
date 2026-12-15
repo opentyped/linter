@@ -1,0 +1,15 @@
+[package]
+name = "architect"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Agents that judge an architecture, as files"
+
+[dependencies]
+anyhow.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+
+[lints]
+workspace = true

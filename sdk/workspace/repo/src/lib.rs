@@ -9,3 +9,4 @@ pub use host::{Finding, Findings, Programs, Project, located};
 pub use repo::{Checked, Repo, cache};
 pub use spec::Lock;
 pub use start::start;
+pub use view::View;

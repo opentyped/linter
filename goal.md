@@ -46,6 +46,7 @@ They work in an order, each on what the one before made certain:
 
 The same over MCP and in the terminal, for any agent.
 
+- `gaps`: every file that is not ignored, held against `arch.spec`: only the difference, to work through
 - `overview`: the project's folders, what `arch.spec` says each is, how large it is and what it uses
 - `outline`: a folder or layer as its files and their signatures; about a tenth of the code
 - `search`: code about a question, with what it calls and what calls it

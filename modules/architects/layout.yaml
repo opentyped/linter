@@ -1,0 +1,26 @@
+name: layout
+about: Decides which folders there are, what is in each, and what may use what.
+after: [scope]
+reads: ["**"]
+writes: [arch.spec, goal.md]
+tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
+skills: [layers, rust, typescript, python]
+done:
+  files: [goal.md]
+  rules: [owned, flow, uses, tree]
+  clean: true
+brief: |
+  Give this project a layout that does not have to change when it grows, and rules that hold it there.
+
+  1. Read `overview`, then `outline` of each top folder. Know what the project does before you judge it.
+  2. Write goal.md, at most a page: what this is for, the principles that decide a doubt, and what it
+     will not do. Ask the person where you would have to guess.
+  3. Propose the layers, the most general first, each with a `describe`. Say what would break today, and
+     let the person decide which way things depend before you write it.
+  4. Say what is in each folder with `tree` and `files`: which files every instance has, how they are
+     named, and that nothing else belongs there. `gaps` is your list of work: what no layer has, and
+     what is not described. `owned` then leaves no file without a layer.
+  5. Say where what is built and shipped is: the build, CI, containers, generated clients. They are
+     files like others, and have one place each.
+  6. Write the strictest rules that hold today. For what should hold and does not, ask: fix it first, or
+     keep it as known with `linter view --accept`.

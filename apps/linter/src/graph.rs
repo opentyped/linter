@@ -8,6 +8,8 @@ use graph::{Graph, Kind, Node, Reference, Target};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::outline::{Sees, may_see};
+
 /// How many declarations are answered when nobody says.
 const MAX: usize = 30;
 
@@ -36,13 +38,19 @@ const fn max() -> usize {
 }
 
 impl Ask {
-    pub(crate) fn answer(&self, graph: &Graph) -> Result<Value> {
+    /// The answer, of what `sees` says is to be shown.
+    pub(crate) fn answer(&self, graph: &Graph, sees: Sees) -> Result<Value> {
         Ok(match self {
             Self::Find { query, max } => {
-                let found = graph.find(query).into_iter().take(*max);
+                let found = graph.find(query).into_iter();
+                let found = found.filter(|node| sees(graph.path(node))).take(*max);
                 found.map(|node| describe(graph, node)).collect()
             }
-            Self::Show { name } => show(graph, one(graph, name)?),
+            Self::Show { name } => {
+                let node = one(graph, name)?;
+                may_see(sees, graph.path(node), name)?;
+                show(graph, node)
+            }
             Self::Clusters {} => clusters(graph)?,
         })
     }

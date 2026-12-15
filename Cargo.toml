@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/model", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
+members = ["sdk/architect", "apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/model", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
 exclude = ["sdk/packages/package.wit", "sdk/rules/rule.wit"]
 default-members = ["apps/linter", "apps/view"]
 resolver = "3"
@@ -10,6 +10,7 @@ edition = "2024"
 rust-version = "1.95"
 
 [workspace.dependencies]
+architect = { path = "sdk/architect" }
 config = { path = "sdk/dsl/config" }
 kind = { path = "sdk/langs/kind" }
 view = { path = "sdk/workspace/view" }
@@ -42,6 +43,7 @@ nodejs-semver = "8.0.1"
 rust-stemmers = "1.2"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
+serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1", features = ["raw_value"] }
 simple_txtar = "1.1"
 thread_local = "1"

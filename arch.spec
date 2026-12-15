@@ -5,6 +5,9 @@ language "modules/languages/rust.toml"
 language "modules/languages/typescript.toml"
 
 model "modules/models/potion.toml"
+architect "modules/architects/scope.yaml"
+architect "modules/architects/layout.yaml"
+architect "modules/architects/domains.yaml"
 
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "flow" "target/wasm32-wasip2/release/flow.wasm"
@@ -60,12 +63,12 @@ layer "word" "packages/word" {
     carries
 }
 layer "sdk" "sdk" {
-    describe domain-external "what loads modules and puts together what they say; no terminal, no exit"
+    describe external "what loads modules and puts together what they say; no terminal, no exit"
     uses "word"
     owned
     // A domain, its crates, and the contract between two of them; the graph is one by itself.
     tree {
-        directory "graph" "model" required=#true { any }
+        directory "architect" "graph" "model" required=#true { any }
         directory "dsl" "langs" "packages" "rules" "workspace" required=#true {
             // What two of its crates agree on, and neither owns.
             file "*.wit" case="snake" words=1
@@ -147,6 +150,12 @@ layer "sdk" "sdk" {
         external "anyhow" "globset" "leiden_rs" "rayon" "rust_stemmers" "thread_local"
     }
 
+    layer "architect" "architect" {
+        describe "agents that judge an architecture, as files: what one is told, and in which order they work"
+        uses
+        files { require "Cargo.toml" "src/lib.rs"; only }
+        external "anyhow" "globset" "serde" "serde_saphyr"
+    }
     layer "model" "model" {
         describe "how alike texts are in what they mean, for search"
         uses
@@ -177,7 +186,7 @@ layer "sdk" "sdk" {
 
     layer "workspace" "workspace" {
         describe "a repository under a spec, for any app"
-        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph" "model"
+        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph" "architect" "model"
         files { only "view" "catalog" "repo" }
         layer "view" "view" {
             describe "arch.view: the problems that are known, and what each layer used"
@@ -200,7 +209,7 @@ layer "sdk" "sdk" {
 layer "modules" "modules" {
     describe domain "what is loaded at run time, and may come from anywhere"
     uses "sdk/rules/sdk" "sdk/packs/sdk" "word"
-    files { only "languages" "models" "packs" "rules" }
+    files { only "architects" "languages" "models" "packs" "rules" "skills" }
     // What each says is the same every time, of what it is given.
     deny "std::time" hint="a module is given what it needs"
     deny "kit::bindings" "kit::run" "kit::Guest" "kit::Request" "kit::export" "pack::bindings" "pack::Guest" "pack::export" \
@@ -211,6 +220,14 @@ layer "modules" "modules" {
     layer "languages" "languages" {
         describe "one file, one language"
         tree { file "*.toml" case="snake" words=1 }
+    }
+    layer "architects" "architects" {
+        describe "one file, one agent that judges one thing"
+        tree { file "*.yaml" case="snake" words=1 }
+    }
+    layer "skills" "skills" {
+        describe "what architects should know: generic, or of one language"
+        tree { file "*.md" case="snake" words=1 }
     }
     layer "models" "models" {
         describe "one file, one model to search with"
@@ -268,7 +285,7 @@ layer "modules" "modules" {
 
 layer "apps" "apps" {
     describe entrypoint "what people and agents run"
-    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/model"
+    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/architect" "sdk/model"
     files { only "linter" "view" }
     layer "linter" "linter" {
         describe "the program: in the terminal, and for agents over MCP"

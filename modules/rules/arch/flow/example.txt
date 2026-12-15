@@ -6,7 +6,7 @@ flow
 layer "text" "text" { describe std "x" }
 layer "bank" "bank" {
     describe domain "x"
-    layer "api" "api.rs" { describe domain-external "x" }
+    layer "api" "api.rs" { describe external "x" }
 }
 layer "app" "app" { describe entrypoint "x" }
 layer "lost" "lost"
@@ -49,6 +49,6 @@ use bank::Wallet;
 pub struct Words;
 -- findings --
 arch.spec:4: `lost` does not say how general it is
-bank/api.rs:1: is domain-external, and uses `crate::Wallet` of `bank`, which is domain
+bank/api.rs:1: is external, and uses `crate::Wallet` of `bank`, which is domain
 text/Cargo.toml:4: is std, and uses `bank` of `bank`, which is domain
 text/src/lib.rs:1: is std, and uses `bank::Wallet` of `bank`, which is domain
