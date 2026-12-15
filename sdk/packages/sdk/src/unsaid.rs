@@ -14,3 +14,10 @@ pub const fn unknown(_: Option<&str>, _: &str) -> Option<bool> {
 pub const fn nothing(_: &str) -> Result<Workspace, &'static str> {
     Err("this manager has no such file")
 }
+
+/// `text` without the mark some editors start a file with: it is no part of what is said, and
+/// would put every line in the wrong place.
+#[must_use]
+pub fn unmarked(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}

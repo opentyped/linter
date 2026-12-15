@@ -9,7 +9,7 @@
 //!
 //! `{}` is what has to be the same: letters, digits, `.`, `-`, `_` and `+`, the last of them a
 //! letter or a digit. What is around it is as it is in the file, and is looked for everywhere in
-//! it. One that is nowhere is a finding too.
+//! it: a place that only starts the same is another one. A text that is nowhere is a finding too.
 
 use kit::{Config, Project, Result};
 
@@ -43,7 +43,11 @@ fn check(config: &Config, project: &Project) -> Result {
             all.extend(said);
         }
     }
-    let Some((first, others)) = all.split_first() else { return Ok(found) };
+    let Some((first, others)) = all.split_first().filter(|(_, others)| !others.is_empty()) else {
+        // What is nowhere is told of; but alone, it would agree with whatever it says.
+        let alone = "`agree` takes two places or more, or it has nothing that could differ";
+        return if found.is_empty() { Err(alone.to_owned()) } else { Ok(found) };
+    };
     for Said { path, line, value } in others.iter().filter(|one| one.value != first.value) {
         let message = format!("says `{value}`, and {} says `{}`", first.path, first.value);
         found.push(kit::finding(path, *line, message).hinted(hint.clone()));

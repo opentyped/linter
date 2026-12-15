@@ -13,7 +13,6 @@ crate-type = ["cdylib"]
 [dependencies]
 anyhow.workspace = true
 pack.workspace = true
-saphyr.workspace = true
 
 [lints]
 workspace = true

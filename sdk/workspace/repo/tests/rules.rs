@@ -17,7 +17,7 @@ fn examples_are_found_wrong() -> Result<()> {
     let cache = repo::cache()?;
     let mut wrong = Vec::new();
     for rule in rules(Path::new("modules/rules"))? {
-        let (place, expected) = apart(&rule).with_context(|| rule.clone())?;
+        let (place, expected) = apart("examples", &rule).with_context(|| rule.clone())?;
         let repo = Repo::open(&place, &cache)?;
         let found = repo
             .check(&repo.current(&Lock::default())?, Programs::Run)
@@ -34,6 +34,21 @@ fn examples_are_found_wrong() -> Result<()> {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    Ok(())
+}
+
+/// What runs programs can be left out: that is said, and nothing is concluded from it.
+#[test]
+fn what_runs_programs_can_be_left_out() -> Result<()> {
+    let cache = repo::cache()?;
+    for rule in rules(Path::new("modules/rules/language"))? {
+        let (place, _) = apart("unasked", &rule)?;
+        let repo = Repo::open(&place, &cache)?;
+        let found = repo.check(&repo.current(&Lock::default())?, Programs::Leave)?.findings;
+        let name = rule.rsplit('/').next().unwrap_or_default();
+        assert_eq!(found.unasked, [name]);
+        assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");
+    }
     Ok(())
 }
 
@@ -69,10 +84,10 @@ fn rules(directory: &Path) -> Result<Vec<String>> {
     Ok(found)
 }
 
-/// The example of `rule` as a Git repository of its own, in which nothing is tracked yet; and what
+/// The example of `rule`, for `test` alone, as a Git repository of its own, in which nothing is tracked yet; and what
 /// is to be found in it.
-fn apart(rule: &str) -> Result<(PathBuf, String)> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("examples").join(rule);
+fn apart(test: &str, rule: &str) -> Result<(PathBuf, String)> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test).join(rule);
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }

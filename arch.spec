@@ -118,8 +118,8 @@ layer "sdk" "sdk" {
         // What a pack is written with: compiled into it, so it knows nothing else.
         layer "sdk" "sdk" {
             uses
-            external "wit_bindgen"
-            carries "wit_bindgen"
+            external "anyhow" "jsonc_parser" "wit_bindgen"
+            carries "anyhow" "jsonc_parser" "wit_bindgen"
         }
         layer "host" "host" {
             uses
@@ -196,7 +196,7 @@ layer "modules" "modules" {
             file "lib.rs" required=#true
             file "*.rs" case="snake" words=1
         }
-        external "anyhow" "nodejs_semver" "roxmltree" "saphyr" "semver" "toml"
+        external "anyhow" "jsonc_parser" "nodejs_semver" "roxmltree" "saphyr" "semver" "toml"
         each "file" name="lib" { has "function" name="read" min=1 max=1 }
         deny "kit" hint="a pack is written with `pack`"
     }
@@ -237,43 +237,52 @@ layer "modules" "modules" {
 }
 
 // What people and agents run.
-layer "apps" "apps/linter" "apps/view" {
+layer "apps" "apps" {
     uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
-    files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" "plugin" }
-    layer "code" "src" "Cargo.toml" "build.rs" {
+    files { only "linter" "view" }
+    layer "linter" "linter" {
         uses
-        external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
-    }
-    // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
-    // is in .claude-plugin, where it looks for it.
-    layer "plugin" "plugin" {
-        tree {
-            file "plugin.json" "mcp.json" "install.sh" required=#true
-            directory "bin" required=#true { file "linter" required=#true }
-            directory "hooks" required=#true {
-                file "hooks.json" required=#true
-                file "*.sh" case="snake" words=1
-            }
-            directory "skills" required=#true {
-                directory "*" case="kebab" { file "SKILL.md" required=#true }
+        files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" }
+        external "anyhow" "clap" "serde" "serde_json"
+        // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
+        // is in .claude-plugin, where it looks for it.
+        layer "plugin" "plugin" {
+            tree {
+                file "plugin.json" "mcp.json" "install.sh" required=#true
+                directory "bin" required=#true { file "linter" required=#true }
+                directory "hooks" required=#true {
+                    file "hooks.json" required=#true
+                    file "*.sh" case="snake" words=1
+                }
+                directory "skills" required=#true {
+                    directory "*" case="kebab" { file "SKILL.md" required=#true }
+                }
             }
         }
     }
-    // What a page shows knows nothing of how it is shown.
-    layer "page" "ui" {
+    layer "view" "view" {
         uses
-        owned
-        tsc
-        eslint "src"
-        prettier "src"
-        // The server is asked in one place.
-        confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
-        layer "model" "src/model" { uses; external "d3-hierarchy" }
-        layer "map" "src/map" { uses "model"; external "react" "@deck.gl/*" }
-        layer "panel" "src/panel" { uses "model"; external "react" "@tanstack/*" }
-        layer "root" "src/*.tsx" "*.ts" "*.js" {
-            uses "root" "model" "map" "panel"
-            external "react" "react-dom" "vite" "@vitejs/*"
+        files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
+        layer "code" "src" "Cargo.toml" "build.rs" {
+            uses
+            external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
+        }
+        // What a page shows knows nothing of how it is shown.
+        layer "page" "ui" {
+            uses
+            owned
+            tsc
+            eslint "src"
+            prettier "src"
+            // The server is asked in one place.
+            confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
+            layer "model" "src/model" { uses; external "d3-hierarchy" }
+            layer "map" "src/map" { uses "model"; external "react" "@deck.gl/*" }
+            layer "panel" "src/panel" { uses "model"; external "react" "@tanstack/*" }
+            layer "root" "src/*.tsx" "*.ts" "*.js" {
+                uses "root" "model" "map" "panel"
+                external "react" "react-dom" "vite" "@vitejs/*"
+            }
         }
     }
 }
@@ -282,7 +291,7 @@ layer "apps" "apps/linter" "apps/view" {
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "sdk/rules/host" }
 confine "ureq" "cacache" hint="what is fetched is pinned" { to "sdk/workspace/repo" }
-confine "std::net" hint="only an app has an address" { to "apps" }
+confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/view" }
 confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "sdk/graph" "sdk/rules/sdk" "sdk/workspace/repo" }
 confine "std::env" hint="take it as an argument" { to "sdk/workspace/repo" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
@@ -319,6 +328,14 @@ origins "registry" "directory"
 twins fields=4 members=5
 nesting max=3
 copies lines=8
+agree hint="one runtime runs all modules" {
+    in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = \"{}\""
+}
+agree hint="it is one plugin" {
+    in "apps/linter/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
+    in ".claude-plugin/marketplace.json" "\"name\": \"{}\",\n      \"source\""
+    in "apps/linter/plugin/hooks/start.sh" "skill {}:architecture"
+}
 agree hint="a release is all of them" {
     in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
     in ".claude-plugin/marketplace.json" "\"version\": \"{}\""

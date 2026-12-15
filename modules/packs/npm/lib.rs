@@ -1,11 +1,12 @@
 //! What a `package.json` says: <https://docs.npmjs.com/cli/configuring-npm/package-json>, and
 //! what pnpm and Yarn add to how a dependency is written.
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
 use pack::{
     Dependency, Entry, Manifest, Offer, Parent, Purpose, Reach, Replacement, Source, Version,
     Workspace,
+    json::{self, Value, said},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
@@ -19,29 +20,29 @@ const TABLES: [(&str, Purpose); 4] = [
 
 /// What the manifest that is `text` says.
 fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = parsed(text)?;
+    let document = json::read(text)?;
     let listed = |table: &str| {
-        let rows = document.get(table).into_iter().flat_map(rows);
+        let rows = json::get(&document, table).into_iter().flat_map(|all| json::rows(text, all));
         // What is not text is for what one of them needs: it has some of its own.
         let said =
-            rows.filter_map(|(name, line, how)| Some(dependency(name, line, how.data.as_str()?)));
+            rows.filter_map(|(name, line, how)| Some(dependency(name, line, json::text(how)?)));
         said.collect::<Vec<_>>()
     };
     let needs = |(table, purpose): &(&str, Purpose)| {
         listed(table).into_iter().map(|one| one.of(*purpose)).collect::<Vec<_>>()
     };
-    let root = document.get("workspaces");
-    // A list of them, or a table that has it.
-    let packages = root.into_iter().chain(root.and_then(|root| root.get("packages")));
-    let packages = packages.flat_map(texts);
+    let root = json::get(&document, "workspaces");
+    // A list of them, or an object that has it.
+    let packages = root.into_iter().chain(root.and_then(|root| json::get(root, "packages")));
+    let packages = packages.flat_map(json::items).filter_map(json::text).map(str::to_owned);
     Ok(Manifest {
         roots: vec![String::new()],
-        entries: entries(&document),
+        entries: entries(text, &document),
         dependencies: TABLES.iter().flat_map(needs).collect(),
         version: Version::read(said(&document, "version")),
         // Bun has its catalogs here; those of others are elsewhere.
         workspace: root.map(|root| Workspace {
-            offers: offers(&document).into_iter().chain(offers(root)).collect(),
+            offers: offers(text, &document).chain(offers(text, root)).collect(),
             whole: false,
             ..Workspace::new(packages)
         }),
@@ -50,20 +51,20 @@ fn read(text: &str, _: &[String]) -> Result<Manifest> {
         reach: Reach::Around,
         ..Manifest::new(said(&document, "name").map(str::to_owned))
     }
-    .replacing(instead(&document)))
+    .replacing(instead(text, &document)))
 }
 
 /// What is taken instead of what is asked for; `$name` is as the package itself needs `name`.
-fn instead(document: &MarkedYaml) -> Vec<Replacement> {
+fn instead<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Replacement> {
     let mut instead = Vec::new();
-    let own = ["overrides", "resolutions"].map(|table| document.get(table));
-    let pnpm = document.get("pnpm").and_then(|pnpm| pnpm.get("overrides"));
+    let own = ["overrides", "resolutions"].map(|table| json::get(document, table));
+    let pnpm = json::get(document, "pnpm").and_then(|pnpm| json::get(pnpm, "overrides"));
     for table in own.into_iter().chain([pnpm]).flatten() {
-        replaced(table, None, &mut instead);
+        replaced(text, table, None, &mut instead);
     }
     for one in &mut instead {
         let Some(name) = asked(&one.by) else { continue };
-        let own = |(table, _): &(&str, _)| said(document.get(*table)?, &name);
+        let own = |(table, _): &(&str, _)| said(json::get(document, table)?, &name);
         if let Some(how) = TABLES.iter().find_map(own) {
             one.by = dependency(&one.by.package, one.by.line, how);
         }
@@ -72,19 +73,19 @@ fn instead(document: &MarkedYaml) -> Vec<Replacement> {
 }
 
 /// `exports`, whatever is asked of it, or else `main`.
-fn entries(document: &MarkedYaml) -> Vec<Entry> {
-    let itself = |all: &'_ MarkedYaml| rows(all).all(|(name, ..)| !name.starts_with('.'));
-    let named: Vec<(String, &MarkedYaml)> = match document.get("exports") {
-        None => document.get("main").into_iter().map(|main| (String::new(), main)).collect(),
+fn entries<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Entry> {
+    let itself = |all| json::rows(text, all).all(|(name, ..)| !name.starts_with('.'));
+    let named: Vec<(String, &Value)> = match json::get(document, "exports") {
+        None => json::get(document, "main").map(|main| (String::new(), main)).into_iter().collect(),
         Some(exports) if itself(exports) => vec![(String::new(), exports)],
         Some(exports) => {
             let own = |name: &str| name.trim_start_matches('.').trim_start_matches('/').to_owned();
-            rows(exports).map(|(name, _, value)| (own(name), value)).collect()
+            json::rows(text, exports).map(|(name, _, value)| (own(name), value)).collect()
         }
     };
     let mut entries = Vec::new();
     for (name, value) in named {
-        leaves(value, &mut |path| {
+        leaves(value, &mut |path: &str| {
             // `./features/*` is many, by what is there.
             if !path.contains('*') {
                 entries.push(Entry { name: name.clone(), path: path.to_owned() });
@@ -95,10 +96,13 @@ fn entries(document: &MarkedYaml) -> Vec<Entry> {
 }
 
 /// Gives `take` every text in `value`: under conditions, one name has several files.
-fn leaves(value: &MarkedYaml, take: &mut impl FnMut(&str)) {
-    value.data.as_str().into_iter().for_each(&mut *take);
-    rows(value).for_each(|(.., value)| leaves(value, take));
-    value.data.as_sequence().into_iter().flatten().for_each(|value| leaves(value, take));
+fn leaves(value: &Value, take: &mut impl FnMut(&str)) {
+    match value {
+        Value::StringLit(text) => take(&text.value),
+        Value::Object(all) => all.properties.iter().for_each(|one| leaves(&one.value, take)),
+        Value::Array(all) => all.elements.iter().for_each(|one| leaves(one, take)),
+        _ => {}
+    }
 }
 
 /// `how` is a version, or says where the package is instead:
@@ -147,39 +151,50 @@ fn offered(catalog: &str, package: &str) -> String {
     format!("{catalog}:{package}")
 }
 
-/// The catalogs in `value`: <https://pnpm.io/catalogs>.
-fn offers(value: &MarkedYaml) -> Vec<Offer> {
-    let one = value.get("catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
-    let more = value.get("catalogs").into_iter().flat_map(rows);
-    let more =
-        more.flat_map(|(catalog, _, packages)| rows(packages).map(move |row| (catalog, row)));
-    let offers = one.chain(more).filter_map(|(catalog, (name, line, how))| {
-        Some(Offer {
-            name: offered(catalog, name),
-            what: dependency(name, line, how.data.as_str()?),
-        })
-    });
-    offers.collect()
+/// The catalogs in `value`, as Bun has them: <https://bun.sh/docs/pm/catalogs>.
+fn offers<'a>(text: &'a str, value: &'a Value<'a>) -> impl Iterator<Item = Offer> {
+    let rows = move |all| json::rows(text, all);
+    let one = json::get(value, "catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
+    let more = json::get(value, "catalogs").into_iter().flat_map(rows);
+    let more = more.flat_map(move |(catalog, _, all)| rows(all).map(move |row| (catalog, row)));
+    one.chain(more).filter_map(|(catalog, (name, line, how))| {
+        Some(offer(catalog, name, line, json::text(how)?))
+    })
+}
+
+fn offer(catalog: &str, name: &str, line: u32, how: &str) -> Offer {
+    Offer { name: offered(catalog, name), what: dependency(name, line, how) }
 }
 
 /// Gives `instead` what `table` says is taken instead: everywhere, or for what `of` needs.
 /// <https://docs.npmjs.com/cli/configuring-npm/package-json#overrides>, and the same of others.
-fn replaced(table: &MarkedYaml, of: Option<&str>, instead: &mut Vec<Replacement>) {
-    for (key, line, how) in rows(table) {
-        // `one@1>other@2` and `one/other` are the other, for some.
-        let last = key.rsplit('>').next().unwrap_or(key);
-        let scope = last.rfind('@').filter(|at| *at > 0 && !last[*at..].contains('/'));
-        let name = last[..scope.unwrap_or(last.len())].trim_start_matches("**/");
-        // `.` is what it is inside of.
-        let name = if name == "." { of.unwrap_or(name) } else { name };
-        let everywhere = name == key || key == ".";
-        if let Some(how) = how.data.as_str() {
-            let certain = everywhere && (of.is_none() || key == ".");
-            let of = if certain { Version::Unsaid } else { Version::Unknown };
-            instead.push(Replacement { of, fitting: false, by: dependency(name, line, how) });
-        }
-        replaced(how, Some(name), instead);
+fn replaced<'a>(
+    text: &'a str,
+    table: &'a Value<'a>,
+    of: Option<&str>,
+    instead: &mut Vec<Replacement>,
+) {
+    for (key, line, how) in json::rows(text, table) {
+        instead.extend(json::text(how).map(|how| replacement(key, line, how, of)));
+        replaced(text, how, Some(overridden(key, of)), instead);
     }
+}
+
+/// What the `key` of an override is about: `one@1>other@2` and `one/other` are the other, and `.`
+/// is what it is inside of.
+fn overridden<'a>(key: &'a str, of: Option<&'a str>) -> &'a str {
+    let last = key.rsplit('>').next().unwrap_or(key);
+    let scope = last.rfind('@').filter(|at| *at > 0 && !last[*at..].contains('/'));
+    let name = last[..scope.unwrap_or(last.len())].trim_start_matches("**/");
+    if name == "." { of.unwrap_or(name) } else { name }
+}
+
+fn replacement(key: &str, line: u32, how: &str, of: Option<&str>) -> Replacement {
+    let name = overridden(key, of);
+    // One that is only for some says which in more than its name.
+    let certain = key == "." || (name == key && of.is_none());
+    let of = if certain { Version::Unsaid } else { Version::Unknown };
+    Replacement { of, fitting: false, by: dependency(name, line, how) }
 }
 
 /// What `one`, when it is `$name`, is called.
@@ -188,45 +203,38 @@ fn asked(one: &Dependency) -> Option<String> {
     version.strip_prefix('$').map(str::to_owned)
 }
 
-/// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>.
+/// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>, and
+/// <https://pnpm.io/catalogs>. One that is empty says nothing.
 fn gather(text: &str) -> Result<Workspace> {
-    let document = parsed(text)?;
-    let packages = document.get("packages").into_iter().flat_map(texts);
-    let mut instead = Vec::new();
-    if let Some(table) = document.get("overrides") {
-        replaced(table, None, &mut instead);
-    }
+    let documents = MarkedYaml::load_from_str(text)?;
+    let Some(document) = documents.first() else { return Ok(Workspace::new([])) };
+    let packages = document.get("packages").and_then(|all| all.data.as_sequence());
+    let packages = packages.into_iter().flatten().filter_map(|one| one.data.as_str());
+    let one = document.get("catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
+    let more = document.get("catalogs").and_then(|all| all.data.as_mapping()).into_iter().flatten();
+    let more = more.filter_map(|(catalog, all)| Some((catalog.data.as_str()?, all)));
+    let more = more.flat_map(|(catalog, all)| rows(all).map(move |row| (catalog, row)));
+    let offers = one.chain(more);
+    let instead = document.get("overrides").into_iter().flat_map(rows);
     Ok(Workspace {
         // What it does when nothing is said depends on which pnpm it is.
         links: document.get("linkWorkspacePackages").and_then(|links| {
             if links.data.as_str() == Some("deep") { Some(true) } else { links.data.as_bool() }
         }),
-        offers: offers(&document),
-        instead,
-        ..Workspace::new(packages)
+        offers: offers
+            .map(|(catalog, (name, line, how))| offer(catalog, name, line, how))
+            .collect(),
+        instead: instead.map(|(key, line, how)| replacement(key, line, how, None)).collect(),
+        ..Workspace::new(packages.map(str::to_owned))
     })
 }
 
-/// All that `text` says: JSON is YAML too.
-fn parsed(text: &str) -> Result<MarkedYaml<'_>> {
-    MarkedYaml::load_from_str(text)?.into_iter().next().context("an empty file")
-}
-
-/// What the table `value` has, in order: each key, its line and its value.
-fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (&'a str, u32, &'a MarkedYaml<'a>)> {
+/// What the mapping `value` says in text: each key, its line and that.
+fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (&'a str, u32, &'a str)> {
     let rows = value.data.as_mapping().into_iter().flatten();
-    rows.filter_map(|(key, value)| Some((key.data.as_str()?, key.span.start.line() as u32, value)))
-}
-
-/// The text called `key` in `value`.
-fn said<'a>(value: &'a MarkedYaml, key: &str) -> Option<&'a str> {
-    value.get(key)?.data.as_str()
-}
-
-/// The texts in the list `value`.
-fn texts<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = String> + use<'a> {
-    let list = value.data.as_sequence().into_iter().flatten();
-    list.filter_map(|one| Some(one.data.as_str()?.to_owned()))
+    rows.filter_map(|(key, how)| {
+        Some((key.data.as_str()?, key.span.start.line() as u32, how.data.as_str()?))
+    })
 }
 
 /// Every version, and what has none.

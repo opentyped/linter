@@ -52,7 +52,7 @@ linter describe arch.spec   # how a spec is written; or any rule or language
 linter add nesting          # have the spec name it
 ```
 
-In GitHub Actions: `- uses: opentyped/linter@v0.1.2`
+In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 
 ## A rule of your own
 
@@ -73,6 +73,6 @@ fn check(config: &kit::Config, project: &kit::Project) -> kit::Result {
 kit::rule!(check);
 ```
 
-A crate of type `cdylib`, with `kit = { git = "https://github.com/opentyped/linter", tag = "v0.1.2" }`,
+A crate of type `cdylib`, with `kit = { git = "https://github.com/opentyped/linter", tag = "v0.1.3" }`,
 built for `wasm32-wasip2`. A spec names it by its path or URL: `rule "short" "rules/short.wasm"`.
 What it starts with is what `linter describe short` says. [goal.md](goal.md) has the principles.

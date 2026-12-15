@@ -3,7 +3,9 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 version=v$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$here/plugin.json")
-bin=${XDG_CACHE_HOME:-$HOME/.cache}/opentyped/bin/$version
+# One that is relative is none: it would be in whatever repository this is started in.
+case "${XDG_CACHE_HOME:-}" in /*) cache=$XDG_CACHE_HOME ;; *) cache=$HOME/.cache ;; esac
+bin=$cache/opentyped/bin/$version
 # Stdout is for who speaks to it.
 if [ ! -x "$bin/linter" ] && ! LINTER_BIN=$bin LINTER_VERSION=$version sh "$here/install.sh" > /dev/null; then
   echo "linter $version could not be installed from https://github.com/opentyped/linter/releases" >&2

@@ -28,11 +28,15 @@ pub(crate) struct Cache(pub(crate) PathBuf);
 impl Cache {
     /// The bytes of `url`, which must be `sha256`: kept ones, or downloaded.
     pub(crate) fn get(&self, url: &str, sha256: &str) -> Result<Vec<u8>> {
+        let whole = sha256.len() == 64 && sha256.bytes().all(|letter| letter.is_ascii_hexdigit());
+        ensure!(whole, "`{sha256}`, of {url}, is no SHA-256");
         let wanted = Integrity::from_hex(sha256, Algorithm::Sha256)?;
-        if let Ok(bytes) = read_hash_sync(&self.0, &wanted) {
-            return Ok(bytes);
-        }
-        let found = self.download(url)?;
+        // What is not kept, or not what it was, is had again; why it was not read is told if not.
+        let kept = match read_hash_sync(&self.0, &wanted) {
+            Ok(bytes) => return Ok(bytes),
+            Err(kept) => kept,
+        };
+        let found = self.download(url).with_context(|| format!("it is not kept here: {kept}"))?;
         ensure!(found == sha256, "{url} changed: expected sha256 {sha256}, found {found}");
         Ok(read_hash_sync(&self.0, &wanted)?)
     }

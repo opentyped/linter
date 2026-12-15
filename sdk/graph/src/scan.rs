@@ -52,9 +52,11 @@ pub fn scan(
         Ok::<_, Error>(RefCell::new(scanner))
     };
     let read = |path: &String| scanners.get_or_try(scanner)?.borrow_mut().read(path);
-    let read = paths.par_iter().map(read).collect::<Result<Vec<_>>>()?;
+    let read: Vec<_> = paths.par_iter().map(read).collect();
     drop(scanners);
-    for (file, extract) in read {
+    // The first that fails is told of, and not whichever was read first.
+    for read in read {
+        let (file, extract) = read?;
         let first = graph.nodes.len() as u32;
         names.push(extract.names.after(first));
         types.push(extract.types.after(first));

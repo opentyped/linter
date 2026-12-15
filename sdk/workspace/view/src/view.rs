@@ -45,7 +45,8 @@ impl View {
     /// What there is to see in `graph`, in which `findings` were found.
     #[must_use]
     pub fn new(graph: &Graph, layers: &[Layer], findings: &Findings) -> Self {
-        let mut problems: Vec<Problem> = findings.all().map(Problem::from).collect();
+        let all = findings.all().filter(|found| is_kept(&found.rule));
+        let mut problems: Vec<Problem> = all.map(Problem::from).collect();
         problems.sort();
         Self { problems, layers: uses(graph, layers) }
     }
@@ -54,7 +55,7 @@ impl View {
     /// seen and is gone is a finding: what is kept has to be what is there.
     ///
     /// What does not parse, or is wrong in the spec itself, is never known: nothing was
-    /// checked there. Nor is a layer that uses something else than when it was looked at: what
+    /// checked there. A comment that lets nothing off is not either: it only has to go. Nor is a layer that uses something else than when it was looked at: what
     /// is kept is read by who reviews a change.
     pub fn know(&self, now: &Self, findings: &mut Findings) {
         let mut seen: BTreeMap<&Problem, usize> = BTreeMap::new();
@@ -63,8 +64,7 @@ impl View {
         }
         let mut left = Vec::new();
         for found in std::mem::take(&mut findings.findings) {
-            let checked = !matches!(found.rule.as_str(), "parse" | "spec");
-            match seen.get_mut(&Problem::from(&found)).filter(|times| **times > 0 && checked) {
+            match seen.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
                 Some(times) => {
                     *times -= 1;
                     findings.known.push(found);
@@ -95,6 +95,11 @@ impl View {
         });
         changed.collect()
     }
+}
+
+/// Whether what `rule` says can be known, and left for later.
+fn is_kept(rule: &str) -> bool {
+    !matches!(rule, "parse" | "spec" | "allow")
 }
 
 /// That what is kept is not what there is.

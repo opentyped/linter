@@ -128,11 +128,18 @@ fn looks() -> Vec<Value> {
         ),
         tool(
             "check",
-            "After changing files: what in them is not as arch.spec says, and how to fix it",
-            &json!({ "paths": {
-                "type": "array", "items": text,
-                "description": "Files or directories. All of it without them",
-            } }),
+            "After changing files: what in them is not as arch.spec says, and how to fix it. \
+             `unasked` are the rules that run programs of the repository, as its linters",
+            &json!({
+                "paths": {
+                    "type": "array", "items": text,
+                    "description": "Files or directories. All of it without them",
+                },
+                "run": {
+                    "type": "boolean",
+                    "description": "Ask those too: where the person trusts the repository",
+                },
+            }),
             &[],
         ),
         tool(
@@ -248,13 +255,15 @@ fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> 
             place::answer(&repo, path)?
         }
         "check" => {
-            let mut found = repo.judge(Programs::Run)?.findings;
+            let run = arguments.get("run").and_then(Value::as_bool) == Some(true);
+            let programs = if run { Programs::Run } else { Programs::Leave };
+            let mut found = repo.judge(programs)?.findings;
             let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
             let paths: Vec<String> = serde_json::from_value(paths)?;
             let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;
             found.narrow(&paths);
             // What is known or let off is nothing to do about.
-            json!({ "findings": found.findings, "known": found.known.len() })
+            json!({ "findings": found.findings, "known": found.known.len(), "unasked": found.unasked })
         }
         "find" | "show" => {
             let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;

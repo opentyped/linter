@@ -15,6 +15,33 @@ use repo::{Lock, Repo};
 type Case<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
 const CASES: &[Case] = &[
+    // What npm and pnpm take is taken: a mark at the start, escapes in halves, a key twice, of
+    // which the last counts, and a workspace file that says nothing.
+    (
+        "javascript",
+        "origins \"registry\"",
+        &[
+            (
+                "package.json",
+                "\u{feff}{ \"name\": \"a\", \"description\": \"\\ud83d\\ude80\",\n\"dependencies\": {\n\"far\": \"1\",\n\"far\": \"owner/far\" } }",
+            ),
+            ("pnpm-workspace.yaml", "# nothing yet\n"),
+            ("index.js", "export const one = 1;\n"),
+        ],
+        &["package.json:4"],
+    ),
+    (
+        "php",
+        "origins \"registry\"",
+        &[
+            (
+                "composer.json",
+                "{ \"description\": \"\\ud83d\\ude80\",\n\"repositories\": [\n{ \"type\": \"vcs\", \"url\": \"https://x.y/far\" }],\n\"require\": { \"a/far\": \"1\", \"a/far\": \"2\" } }",
+            ),
+            ("a.php", "<?php\nfunction one() { return 1; }\n"),
+        ],
+        &["composer.json:3"],
+    ),
     // Two languages of one family: one package each, not two of the same name.
     (
         "typescript javascript",

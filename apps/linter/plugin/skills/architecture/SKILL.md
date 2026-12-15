@@ -11,7 +11,8 @@ of `linter`, which is `../../bin/linter` from here.
 
 1. `place` with the path, before a file is written: its layers, what it may use, what it is held to.
 2. `find` and `show` instead of text search: what is declared, and every place that names it.
-3. `check` with the files you changed. Each finding says how to fix it. Fix the code.
+3. `check` with the files you changed. Each finding says how to fix it. Fix the code. `unasked` are
+   rules that run programs of the repository: ask them with `run`, where the person trusts it.
 
 Do not loosen `arch.spec`, add an `except` or run `linter view --accept` to make a finding go away:
 that is for the person to ask for. Where a finding is wrong for one place, say why there, in a
@@ -39,5 +40,5 @@ Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-
 
 ## Also
 
-- In CI: `- uses: opentyped/linter@v0.1.2`, or `linter check`, which ends with 1 when it finds something.
+- In CI: `- uses: opentyped/linter@v0.1.3`, or `linter check`, which ends with 1 when it finds something.
 - `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

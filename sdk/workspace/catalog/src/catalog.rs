@@ -63,9 +63,6 @@ pub struct Example {
 }
 
 impl Catalog {
-    /// Its file's name in a release.
-    pub const FILE: &str = "catalog.json";
-
     /// Reads the text of one.
     ///
     /// # Errors

@@ -120,9 +120,10 @@ impl Runner {
         findings.unused(spec, graph);
         let mut ran: HashMap<&str, Vec<String>> = HashMap::new();
         let found = spec.checks.par_iter().map(|check| self.one(project, check));
-        let found = found.collect::<Result<Vec<_>>>()?;
+        // All of them, and then the first that failed: the same one every time.
+        let found: Vec<_> = found.collect();
         for (check, found) in spec.checks.iter().zip(found) {
-            let Some(found) = found else { continue };
+            let Some(found) = found? else { continue };
             let (found, programs) = found?;
             ran.entry(&check.config.name).or_default().extend(programs);
             findings.add(check, found);

@@ -4,9 +4,7 @@ problems {
 }
 
 layers {
-    layer "apps/linter/Cargo.toml" "package anyhow" "package clap" "package serde" "package serde_json" "sdk/dsl/spec" "sdk/graph" "sdk/rules/host" "sdk/workspace/catalog" "sdk/workspace/repo"
-    layer "apps/linter/build" "package serde_json"
-    layer "apps/linter/src" "package anyhow" "package clap" "package serde" "package serde_json" "sdk/dsl/spec" "sdk/graph" "sdk/rules/host" "sdk/workspace/catalog" "sdk/workspace/repo"
+    layer "apps/linter" "package anyhow" "package clap" "package serde" "package serde_json" "sdk/dsl/spec" "sdk/graph" "sdk/rules/host" "sdk/workspace/catalog" "sdk/workspace/repo"
     layer "apps/view/Cargo.toml" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/workspace/repo"
     layer "apps/view/build"
     layer "apps/view/src" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/workspace/repo"
@@ -18,7 +16,7 @@ layers {
     layer "apps/view/ui/src/panel" "apps/view/ui/src/model" "package @tanstack/react-virtual" "package react"
     layer "apps/view/ui/vite.config.ts" "apps/view/ui/src/model" "package @vitejs/plugin-react" "package vite"
     layer "modules/packs/cargo" "package anyhow" "package semver" "package toml" "sdk/packages/sdk"
-    layer "modules/packs/composer" "package anyhow" "package saphyr" "sdk/packages/sdk"
+    layer "modules/packs/composer" "package anyhow" "sdk/packages/sdk"
     layer "modules/packs/gomod" "package anyhow" "sdk/packages/sdk"
     layer "modules/packs/maven" "package anyhow" "package roxmltree" "sdk/packages/sdk"
     layer "modules/packs/npm" "package anyhow" "package nodejs_semver" "package saphyr" "sdk/packages/sdk"
@@ -66,7 +64,7 @@ layers {
     layer "sdk/graph" "package anyhow" "package globset" "package leiden_rs" "package rayon" "package thread_local" "packages/word" "sdk/langs/lang" "sdk/packages/host"
     layer "sdk/langs/lang" "package anyhow" "package serde" "package toml" "package tree_sitter" "sdk/langs/kind"
     layer "sdk/packages/host" "package anyhow" "package wasmtime" "package wasmtime_wasi"
-    layer "sdk/packages/sdk" "package wit_bindgen"
+    layer "sdk/packages/sdk" "package anyhow" "package jsonc_parser" "package wit_bindgen"
     layer "sdk/rules/host" "package anyhow" "package rayon" "package serde" "package serde_json" "package ts_rs" "package wasmtime" "package wasmtime_wasi" "sdk/dsl/spec" "sdk/graph" "sdk/langs/kind" "sdk/packages/host"
     layer "sdk/rules/sdk" "package serde_json" "package wit_bindgen" "packages/word" "sdk/dsl/config" "sdk/langs/kind"
     layer "sdk/workspace/catalog" "package anyhow" "package serde" "package serde_json" "sdk/dsl/spec" "sdk/langs/lang"

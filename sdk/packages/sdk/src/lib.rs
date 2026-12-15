@@ -14,6 +14,7 @@
 
 #[doc(hidden)]
 pub mod bindings;
+pub mod json;
 mod line;
 mod manifest;
 mod unsaid;
@@ -26,7 +27,7 @@ pub use bindings::opentyped::packages::manifests::{
 pub use bindings::{Guest, export};
 pub use line::line;
 #[doc(hidden)]
-pub use unsaid::{nothing, unknown};
+pub use unsaid::{nothing, unknown, unmarked};
 
 /// Makes a function the packager of its module.
 #[macro_export]
@@ -39,11 +40,11 @@ macro_rules! packager {
                 text: String,
                 above: Vec<String>,
             ) -> Result<$crate::Manifest, String> {
-                $read(&text, &above).map_err(|error| format!("{error:#}"))
+                $read($crate::unmarked(&text), &above).map_err(|error| format!("{error:#}"))
             }
 
             fn gather(text: String) -> Result<$crate::Workspace, String> {
-                $crate::packager!(@given $($gather,)? $crate::nothing)(&text)
+                $crate::packager!(@given $($gather,)? $crate::nothing)($crate::unmarked(&text))
                     .map_err(|error| format!("{error:#}"))
             }
 

@@ -6,6 +6,8 @@ rust-version.workspace = true
 description = "What a language's packager is written with"
 
 [dependencies]
+anyhow.workspace = true
+jsonc-parser.workspace = true
 wit-bindgen.workspace = true
 
 [lints]
