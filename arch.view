@@ -27,6 +27,7 @@ layers {
     layer "modules/rules/arch/cycles" "sdk/rules/sdk"
     layer "modules/rules/arch/deny" "sdk/rules/sdk"
     layer "modules/rules/arch/external" "packages/word" "sdk/rules/sdk"
+    layer "modules/rules/arch/flow" "sdk/rules/sdk"
     layer "modules/rules/arch/inherit" "sdk/rules/sdk"
     layer "modules/rules/arch/opens" "packages/word" "sdk/rules/sdk"
     layer "modules/rules/arch/origins" "sdk/rules/sdk"

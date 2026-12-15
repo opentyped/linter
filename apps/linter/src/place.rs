@@ -5,6 +5,8 @@ use repo::Repo;
 use serde_json::{Value, json};
 use spec::{Check, place};
 
+use crate::overview::shown;
+
 /// The layers of what is at `path`, or would be, and the checks of each, as the spec has them.
 pub(crate) fn answer(repo: &Repo, path: &str) -> Result<Value> {
     let (spec, path) = (repo.spec()?, &repo.path(path)?);
@@ -15,7 +17,8 @@ pub(crate) fn answer(repo: &Repo, path: &str) -> Result<Value> {
         spec.checks.iter().filter(here).map(|check| check.text.as_str()).collect()
     };
     let layers = places.iter().zip(1..).map(|(place, depth)| {
-        json!({ "layer": place.layer, "in": place.instance, "held to": checks(depth) })
+        let layer = format!("{}{}", place.layer, shown(place.level));
+        json!({ "layer": layer, "in": place.instance, "held to": checks(depth) })
     });
     let mut answer = json!({
         "path": path,

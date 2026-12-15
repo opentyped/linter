@@ -24,8 +24,8 @@ pub use bindings::{
     opentyped::linter::{
         process::Output,
         project::{
-            Declared, Kind, Node, Origin, Package, Param, Place, Reference, Shape, Spelled, Syntax,
-            Target,
+            Declared, Kind, Level, Node, Origin, Package, Param, Place, Reference, Shape, Spelled,
+            Syntax, Target,
         },
     },
     opentyped::packages::manifests::{Dependency, Offer, Purpose, Source, Version},
@@ -39,7 +39,7 @@ pub use project::Project;
 #[doc(hidden)]
 pub use rule::run;
 pub use rule::{
-    Allowed, Result, below, failed, finding, homeless, inside, nowhere, stray, unformatted,
+    Allowed, Result, below, failed, finding, homeless, inside, nowhere, stray, unformatted, unsaid,
 };
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.

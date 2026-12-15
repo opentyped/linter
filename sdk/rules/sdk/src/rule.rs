@@ -81,6 +81,12 @@ fn idle(what: &str) -> Finding {
     finding("arch.spec", None, message).hint(hint)
 }
 
+/// Something the spec does not say.
+#[must_use]
+pub fn unsaid(message: impl Into<String>) -> Finding {
+    finding("arch.spec", None, message)
+}
+
 /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the
 /// code is.
 #[must_use]

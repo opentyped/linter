@@ -1,5 +1,5 @@
 use anyhow::{Context as _, Error, Result, ensure};
-use config::Config;
+use config::{Config, Level};
 use globset::{GlobBuilder, GlobMatcher};
 use kdl::{KdlDocument, KdlNode};
 
@@ -12,9 +12,8 @@ use crate::{
 /// The spec's own nodes that are not about a layer.
 const OUTSIDE: [&str; 5] = ["language", "model", "rule", "ignore", "tests"];
 
-/// What says in a layer what that is for.
-// linter:allow once -- a word of the spec, and by chance one of the protocol agents speak
-const DESCRIPTION: &str = "description";
+/// What says in a layer how general that is, and what it is for.
+const DESCRIBE: &str = "describe";
 
 impl Spec {
     /// Reads `text`.
@@ -131,14 +130,21 @@ impl Reader<'_> {
         let name = names.remove(0);
         let inside = node.children().map_or(&[][..], KdlDocument::nodes);
         let (said, inside): (Vec<KdlNode>, Vec<KdlNode>) =
-            inside.iter().cloned().partition(|node| node.name().value() == DESCRIPTION);
-        let description = said.first().map(described).transpose()?;
-        ensure!(said.len() < 2, "`{name}` has two descriptions");
+            inside.iter().cloned().partition(|node| node.name().value() == DESCRIBE);
+        ensure!(said.len() < 2, "`{name}` is described twice");
+        let (level, description) = said.first().map(described).transpose()?.unzip();
         self.around.push(name.clone());
         let layers = self.nodes(&inside);
         self.around.pop();
         let line = line_of(self.text, node);
-        Ok(Layer { name, description, paths: globs(&names)?, layers: layers?, line })
+        Ok(Layer {
+            name,
+            description,
+            level: level.flatten(),
+            paths: globs(&names)?,
+            layers: layers?,
+            line,
+        })
     }
 
     /// The spec, once every rule it uses is known to exist.
@@ -152,19 +158,22 @@ impl Reader<'_> {
     }
 }
 
-/// What `node` says a layer is for.
-fn described(node: &KdlNode) -> Result<String> {
+/// How general `node` says a layer is, when it does, and what it is for.
+fn described(node: &KdlNode) -> Result<(Option<Level>, String)> {
     let config = node::config(node, &|_| true)?;
-    let said = config.word().map_err(Error::msg)?;
+    let mut words = config.words().map_err(Error::msg)?;
     config.spent().map_err(Error::msg)?;
-    ensure!(!said.trim().is_empty(), "`{DESCRIPTION}` says what the layer is for");
-    Ok(said)
+    let said = words.pop().filter(|said| !said.trim().is_empty() && said.parse::<Level>().is_err());
+    let said = said.with_context(|| format!("{DESCRIBE} <level> \"<what it is for>\""))?;
+    ensure!(words.len() < 2, "`{DESCRIBE}` takes a level, and what it is for");
+    let level = words.pop().map(|level| level.parse().map_err(Error::msg)).transpose()?;
+    Ok((level, said))
 }
 
 fn rule(config: &Config, line: usize) -> config::Result<Rule> {
     let words = config.words()?.try_into().ok();
     let [name, module]: [String; 2] = words.ok_or("rule \"<name>\" \"<url>\"")?;
-    if name == "layer" || name == DESCRIPTION || OUTSIDE.contains(&name.as_str()) {
+    if name == "layer" || name == DESCRIBE || OUTSIDE.contains(&name.as_str()) {
         return Err(format!("`{name}` is the spec's own word"));
     }
     let mut run = Vec::new();
@@ -211,7 +220,7 @@ fn line(text: &str, offset: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use crate::Spec;
+    use crate::{Level, Spec};
 
     fn error(text: &str) -> String {
         format!("{:#}", Spec::parse(text).err().unwrap_or_else(|| anyhow::anyhow!("accepted")))
@@ -237,10 +246,15 @@ mod tests {
         assert_eq!((check.layers.as_slice(), check.line), (&["a".into(), "b".into()][..], 4));
         assert_eq!(check.config.children()[0].name, "y");
         let described = |inside: &str| format!("layer \"a\" \"a\" {{ {inside} }}");
-        assert!(error(&described("description \" \"")).contains("what the layer is for"));
-        assert!(error(&described("description \"a\"; description \"b\"")).contains("two"));
-        let spec = Spec::parse(&described("description \"one thing\""))?;
-        assert_eq!(spec.layers[0].description.as_deref(), Some("one thing"));
+        for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {
+            assert!(error(&described(wrong)).contains("what it is for"), "{wrong}");
+        }
+        assert!(error(&described("describe core \"a\"")).contains("std, domain-external, domain"));
+        assert!(error(&described("describe \"a\"; describe \"b\"")).contains("twice"));
+        let spec = Spec::parse(&described("describe domain \"what it is about\""))?;
+        let layer = &spec.layers[0];
+        assert_eq!(layer.description.as_deref(), Some("what it is about"));
+        assert_eq!(layer.level, Some(Level::Domain));
         Ok(())
     }
 }

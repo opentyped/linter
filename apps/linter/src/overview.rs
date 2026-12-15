@@ -6,7 +6,7 @@ use anyhow::Result;
 use graph::File;
 use host::located;
 use repo::{Project, Repo};
-use spec::{Layer, place};
+use spec::{Layer, Level, place};
 
 /// What there is of a layer, or of a directory that is in none.
 #[derive(Default)]
@@ -86,6 +86,11 @@ pub(crate) fn answer(repo: &Repo) -> Result<String> {
     Ok(lines.join("\n") + "\n")
 }
 
+/// How general something is, after its name.
+pub(crate) fn shown(level: Option<Level>) -> String {
+    level.map(|level| format!(" [{level}]")).unwrap_or_default()
+}
+
 /// Adds each of `layers`, which are inside the one called `around`.
 fn told(
     layers: &[Layer],
@@ -101,8 +106,9 @@ fn told(
             if paths == [&layer.name] { String::new() } else { format!(" {}", paths.join(" ")) };
         let several = paths.iter().any(|path| path.contains('*'));
         let size = sizes.get(around).map(|size| format!(" ({})", size.says(several)));
+        let level = shown(layer.level);
         let about = layer.description.as_ref().map(|said| format!(": {said}")).unwrap_or_default();
-        lines.push(format!("{indent}{}{at}{about}{}", layer.name, size.unwrap_or_default()));
+        lines.push(format!("{indent}{}{at}{level}{about}{}", layer.name, size.unwrap_or_default()));
         told(&layer.layers, around, sizes, lines);
         around.pop();
     }

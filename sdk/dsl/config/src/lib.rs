@@ -3,6 +3,8 @@
 
 mod about;
 mod config;
+mod level;
 
 pub use about::about;
 pub use config::{Config, Result};
+pub use level::Level;

@@ -2,12 +2,16 @@ use std::slice::from_ref;
 
 use globset::GlobMatcher;
 
+use config::Level;
+
 /// A name for a set of paths, and the layers inside it.
 pub struct Layer {
     /// What the spec calls it.
     pub name: String,
     /// What it is for, in words.
     pub description: Option<String>,
+    /// How general it is, when it says so itself.
+    pub level: Option<Level>,
     /// Directories or files, relative to the layer around it.
     pub paths: Vec<GlobMatcher>,
     /// The layers inside it.
@@ -24,6 +28,8 @@ pub struct Place {
     /// What the layer's path matched: a directory or a file. One that is one with the directory
     /// of its name is without what it ends in.
     pub instance: String,
+    /// How general it is: as it says, or as the layer around it.
+    pub level: Option<Level>,
 }
 
 /// A file, as layers see it.
@@ -41,11 +47,13 @@ pub struct Located<'a> {
 pub fn place(layers: &[Layer], file: Located) -> Vec<Place> {
     let mut places = Vec::new();
     let (mut layers, mut base, mut rest) = (layers, String::new(), file);
+    let mut level = None;
     while let Some((layer, matched)) =
         layers.iter().find_map(|layer| Some((layer, layer.instance(rest)?)))
     {
         let instance = join(&base, matched);
-        places.push(Place { layer: layer.name.clone(), instance: instance.clone() });
+        level = layer.level.or(level);
+        places.push(Place { layer: layer.name.clone(), instance: instance.clone(), level });
         rest = rest.below(matched);
         (layers, base) = (&layer.layers, instance);
     }

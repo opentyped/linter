@@ -1,0 +1,17 @@
+[package]
+name = "rule-flow"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What is general knows nothing of what is specific"
+
+[lib]
+name = "flow"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

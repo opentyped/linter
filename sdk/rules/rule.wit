@@ -140,12 +140,17 @@ interface project {
         unknown,
     }
 
+    /// How general a layer is, the most general first.
+    enum level { std, external, domain, entrypoint }
+
     /// Where a file belongs, at one depth of the layers.
     record place {
         layer: string,
         /// The directory or file the layer's path matched. A file that its language has be one
         /// with the directory of its name is without what it ends in.
         instance: string,
+        /// As it says, or as the layer around it; nothing when neither does.
+        level: option<level>,
     }
 
     /// What a file declares, itself first, in source order. Test code is left out.

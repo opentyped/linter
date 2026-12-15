@@ -180,8 +180,23 @@ impl project::Host for State {
         let file = file.map_or(Located { path: &path, joined: false }, located);
         let places = spec::place(&self.project.spec.layers, file).into_iter();
         places
-            .map(|place| project::Place { layer: place.layer, instance: place.instance })
+            .map(|place| project::Place {
+                layer: place.layer,
+                instance: place.instance,
+                level: place.level.map(project::Level::from),
+            })
             .collect()
+    }
+}
+
+impl From<spec::Level> for project::Level {
+    fn from(level: spec::Level) -> Self {
+        match level {
+            spec::Level::Std => Self::Std,
+            spec::Level::External => Self::External,
+            spec::Level::Domain => Self::Domain,
+            spec::Level::Entrypoint => Self::Entrypoint,
+        }
     }
 }
 

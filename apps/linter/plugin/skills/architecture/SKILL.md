@@ -27,7 +27,7 @@ comment above it: `linter:allow <rule> -- <why>`.
 3. Read the directories and what they use of each other (`linter graph clusters`, `show`). Propose
    the layers to the person, the most generic first, with what each may use and what would break
    that today. Which way things may depend is theirs to say.
-4. Write them, each with a `description "…"` in a few words: `overview` shows it to who comes next. `lock`,
+4. Write them, each with `describe <level> "…"`: how general it is, and what it is for. `lock`,
    `check`.
 5. What is wrong today and has to stay for now: with their word, `linter view --accept`. Later checks
    tell only what is new.

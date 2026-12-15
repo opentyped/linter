@@ -1,0 +1,54 @@
+-- arch.spec --
+language "rust"
+rule "flow"
+
+flow
+layer "text" "text" { describe std "x" }
+layer "bank" "bank" {
+    describe domain "x"
+    layer "api" "api.rs" { describe domain-external "x" }
+}
+layer "app" "app" { describe entrypoint "x" }
+layer "lost" "lost"
+-- app/Cargo.toml --
+[package]
+name = "app"
+[dependencies]
+bank = { path = "../bank" }
+text = { path = "../text" }
+-- app/src/main.rs --
+use bank::Wallet;
+use text::Words;
+-- bank/Cargo.toml --
+[package]
+name = "bank"
+[lib]
+path = "lib.rs"
+[dependencies]
+text = { path = "../text" }
+-- bank/api.rs --
+use crate::Wallet;
+use text::Words;
+pub struct Answer;
+-- bank/lib.rs --
+mod api;
+use text::Words;
+pub struct Wallet;
+-- lost/Cargo.toml --
+[package]
+name = "lost"
+-- lost/src/lib.rs --
+pub struct Lost;
+-- text/Cargo.toml --
+[package]
+name = "text"
+[dependencies]
+bank = { path = "../bank" }
+-- text/src/lib.rs --
+use bank::Wallet;
+pub struct Words;
+-- findings --
+arch.spec:4: `lost` does not say how general it is
+bank/api.rs:1: is domain-external, and uses `crate::Wallet` of `bank`, which is domain
+text/Cargo.toml:4: is std, and uses `bank` of `bank`, which is domain
+text/src/lib.rs:1: is std, and uses `bank::Wallet` of `bank`, which is domain

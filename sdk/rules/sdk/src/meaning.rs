@@ -1,4 +1,6 @@
-use crate::{Place, Reference, Spelled, Target};
+use std::fmt;
+
+use crate::{Level, Place, Reference, Spelled, Target};
 
 impl Reference {
     /// Whether it names what `glob` is, or something in it: `std::fs` is named by
@@ -52,6 +54,13 @@ impl Spelled {
         let mut around = self.parts.iter().map(|end| &self.text[..*end as usize]);
         all.is_some_and(|start| word::reaches(glob, start))
             || around.any(|outer| word::matches(glob, outer))
+    }
+}
+
+impl fmt::Display for Level {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        // The same words, in the same order.
+        f.write_str(config::Level::ALL[*self as usize].word())
     }
 }
 
