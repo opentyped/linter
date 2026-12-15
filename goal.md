@@ -95,6 +95,7 @@ cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
 linter view                                        # keep arch.view: --accept takes what is wrong now as known
 linter place <path>                                # what a file is held to, before it is written
+linter overview                                    # the whole project: its layers, what each is for and uses
 linter outline <path or layer>                     # code without what is inside of it
 linter graph find|show|clusters                    # look into it
 linter init|catalog|describe <name>|add <name>      # begin a spec, and see and take in what a release has
@@ -116,42 +117,17 @@ A dependency is judged where two layers part. `apps/server/src/api` using `sdk/b
 
 ## Folders
 
-```text
-arch.spec, arch.lock   this repository's architecture, and what it is locked to
-arch.view              what was last seen of it: known problems, and what each layer uses
-apps/                  products: what people and agents run
-  linter/              check, place, lock, view, graph, mcp; plugin/ is how an agent has it
-  view/                a page that shows files, what they use, clusters and problems
-sdk/                   what loads modules, and puts together what they say; no terminal, no exit
-  dsl/                 arch.spec: config/ one node of it, as a rule reads it, and spec/ all of it
-  langs/               reads code: kind/ the words for it, lang/ grammars and queries → one tree
-  packages/            reads manifests: package.wit, sdk/ what a pack is written with, host/ runs it
-  graph/               both together: what is declared, what uses what; search and clusters
-  rules/               runs rules: rule.wit, sdk/ what a rule is written with, host/ runs it
-  workspace/           a repository under a spec, for any app: repo/, view/ (arch.view),
-                       catalog/ (what a release has)
-modules/               what is loaded at run time, and may come from anywhere
-  languages/           one file, one language
-  packs/               one directory, one package manager, one WASM module
-  rules/               one directory, one rule, one WASM module
-    arch/, code/, repo/  of any language: what may use what, what code is like, which files
-    language/<name>/   a tool of that language, and what it says
-packages/              generic, usable in any project: no idea what a spec is
-  word/                case, globs over names
-```
-
-`dsl`, `langs` and `packages` know nothing of each other; `graph` uses the last two, `rules` all
-three, `workspace` everything. A module uses what it is written with and the generic `packages/`.
+`linter overview` says what there is and what each is for: that is written in `arch.spec`, beside what
+it is held to.
 
 ## Next
 
 In this order: an architect is only as good as what it sees.
 
-1. `overview`, with what each folder is for, said in `arch.spec`; `outline` is there
-2. `search`: by the words in the code, then by what is connected to what was found, then by a small
+1. `search`: by the words in the code, then by what is connected to what was found, then by a small
    model; and `like`, by the words too
-3. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
-4. Architects and skills as files; `scope` first, then `layout`, then `domains`
+2. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
+3. Architects and skills as files; `scope` first, then `layout`, then `domains`
 
 Measured first. `search`, by the files that later commits touched: words alone do well where the
 question has the code's own words, and a small model finds up to half as many again where it has not.

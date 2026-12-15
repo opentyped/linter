@@ -9,8 +9,8 @@
 //! ignore "vendor/**" reason="others wrote it"
 //! tests "**/tests/**"
 //!
-//! layer "packages" "packages/*" { uses }
-//! layer "apps" "apps/*" {
+//! layer "packages" "packages/*" about="generic: they know nothing of this project" { uses }
+//! layer "apps" "apps/*" about="what people run" {
 //!     uses "packages"
 //!     each "function" { lines max=50; except "apps/old/**" reason="it goes away in May" }
 //!     layer "models" "src/models" { uses }
@@ -25,6 +25,7 @@
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those
 //!   beside each other are written the most generic first: each may use only those before it.
+//!   `about` says what it is for, which `linter overview` shows to who is new here.
 //! - Any other line is a check: a rule's name, and what that takes. At the top it holds
 //!   everywhere, in a layer for what is in it. `linter describe <rule>` says what it takes.
 //! - `except "<path>"… reason="…"` in a check leaves files out of it. For one place, a comment above

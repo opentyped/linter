@@ -6,6 +6,8 @@ use globset::GlobMatcher;
 pub struct Layer {
     /// What the spec calls it.
     pub name: String,
+    /// What it is for, in words.
+    pub about: Option<String>,
     /// Directories or files, relative to the layer around it.
     pub paths: Vec<GlobMatcher>,
     /// The layers inside it.

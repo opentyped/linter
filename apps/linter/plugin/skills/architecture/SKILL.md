@@ -3,12 +3,13 @@ name: architecture
 description: Works with arch.spec, the file that says which layers a repository has, what each may use, and what its code and files look like; `linter` holds the repository to it. Use it before adding or moving files where there is an arch.spec, when `linter check` finds something, and when someone wants an architecture, layers, boundaries or conventions set up, written down, enforced or changed.
 ---
 
-`linter` is here as tools: `outline`, `place`, `check`, `find`, `show`, `init`, `catalog`, `describe`, `add`, `lock`.
+`linter` is here as tools: `overview`, `outline`, `place`, `check`, `find`, `show`, `init`, `catalog`, `describe`, `add`, `lock`.
 Where one asks for a `directory`, that is the repository's absolute path. The same names are commands
 of `linter`, which is `../../bin/linter` from here.
 
 ## Writing code
 
+0. `overview` once: what the project is made of.
 1. `place` with the path, before a file is written: its layers, what it may use, what it is held to.
 2. `outline` of a folder before its files are opened. `find` and `show` instead of text search: what is declared, and every place that names it.
 3. `check` with the files you changed. Each finding says how to fix it. Fix the code. `unasked` are
@@ -25,7 +26,8 @@ comment above it: `linter:allow <rule> -- <why>`.
 3. Read the directories and what they use of each other (`linter graph clusters`, `show`). Propose
    the layers to the person, the most generic first, with what each may use and what would break
    that today. Which way things may depend is theirs to say.
-4. Write them, `lock`, `check`.
+4. Write them, each with `about="…"` in a few words: `overview` shows it to who comes next. `lock`,
+   `check`.
 5. What is wrong today and has to stay for now: with their word, `linter view --accept`. Later checks
    tell only what is new.
 

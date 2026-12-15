@@ -6,6 +6,7 @@ mod mcp;
 mod offer;
 mod outline;
 mod output;
+mod overview;
 mod place;
 
 use std::{path::PathBuf, process::ExitCode};
@@ -60,6 +61,9 @@ enum Command {
     },
     /// Say which layers a file is in, or would be, and what it is held to there.
     Place { path: String },
+    /// Show the whole project at once: its layers, what each is for, how large it is and what it
+    /// uses.
+    Overview,
     /// Show code without what is inside of it: files, and how what they declare is named, taken
     /// and returned.
     Outline {
@@ -134,6 +138,7 @@ fn run() -> Result<ExitCode> {
             return check::run(&open()?, &paths, programs, arguments.json);
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
+        Command::Overview => output::line(overview::answer(&open()?)?.trim_end()),
         Command::Outline { at, public } => {
             output::line(outline::answer(&open()?, at.as_deref(), public, None)?.trim_end());
         }

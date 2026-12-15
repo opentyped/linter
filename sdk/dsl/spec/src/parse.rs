@@ -72,8 +72,11 @@ impl Reader<'_> {
         match name {
             "layer" => {
                 let names = config.words().map_err(Error::msg)?;
+                let about: Option<String> = config.prop("about").map_err(Error::msg)?;
+                let said = about.as_ref().is_none_or(|about| !about.trim().is_empty());
+                ensure!(said, "`about` says what it is for");
                 config.spent().map_err(Error::msg)?;
-                return self.layer(node, names).map(Some);
+                return self.layer(node, names, about).map(Some);
             }
             "language" => {
                 let path = config.word().map_err(Error::msg)?;
@@ -117,14 +120,19 @@ impl Reader<'_> {
         Ok(Check { config, layers: self.around.clone(), line, text, except })
     }
 
-    fn layer(&mut self, node: &KdlNode, mut names: Vec<String>) -> Result<Layer> {
+    fn layer(
+        &mut self,
+        node: &KdlNode,
+        mut names: Vec<String>,
+        about: Option<String>,
+    ) -> Result<Layer> {
         ensure!(names.len() > 1, "layer \"<name>\" \"<path>\"…");
         let name = names.remove(0);
         self.around.push(name.clone());
         let layers = self.nodes(node.children().map_or(&[][..], KdlDocument::nodes));
         self.around.pop();
         let line = line_of(self.text, node);
-        Ok(Layer { name, paths: globs(&names)?, layers: layers?, line })
+        Ok(Layer { name, about, paths: globs(&names)?, layers: layers?, line })
     }
 
     /// The spec, once every rule it uses is known to exist.
@@ -213,6 +221,9 @@ mod tests {
         let check = &spec.checks[0];
         assert_eq!((check.layers.as_slice(), check.line), (&["a".into(), "b".into()][..], 4));
         assert_eq!(check.config.children()[0].name, "y");
+        assert!(error("layer \"a\" \"a\" about=\" \"").contains("what it is for"));
+        let spec = Spec::parse("layer \"a\" \"a\" about=\"one thing\"")?;
+        assert_eq!(spec.layers[0].about.as_deref(), Some("one thing"));
         Ok(())
     }
 }

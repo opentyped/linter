@@ -11,7 +11,7 @@ use host::Programs;
 use repo::Repo;
 use serde_json::{Value, json};
 
-use crate::{graph::Ask, offer, outline, output, place};
+use crate::{graph::Ask, offer, outline, output, overview, place};
 
 /// The one tool that is about no repository.
 const CATALOG: &str = "catalog";
@@ -24,7 +24,8 @@ const ABOUT: &str = "\
 `linter` holds a repository to the architecture its `arch.spec` writes down: which layers there are, \
 what each may use, what code and files look like. It reads code as a graph.
 
-Where there is an `arch.spec`: call `place` before you add or move a file, `find` and `show` rather \
+Where there is an `arch.spec`: `overview` is the whole project, and `outline` a folder in signatures: \
+read those before files. Call `place` before you add or move a file, `find` and `show` rather \
 than searching text, and `check` with the files you changed before you are done. Fix the code; change \
 the spec only when the person asks for that.
 
@@ -125,6 +126,13 @@ fn looks() -> Vec<Value> {
              every rule it is held to. The file need not exist",
             &json!({ "path": text }),
             &["path"],
+        ),
+        tool(
+            "overview",
+            "Call it first: the whole project at once, as its layers, what each is for, how large it is \
+             and what it uses",
+            &json!({}),
+            &[],
         ),
         outline_tool(),
         tool(
@@ -271,6 +279,7 @@ fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> 
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?
         }
+        "overview" => json!(overview::answer(&repo)?),
         "outline" => {
             let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
             json!(outline::answer(&repo, arguments["at"].as_str(), public, Some(outline::MOST))?)
