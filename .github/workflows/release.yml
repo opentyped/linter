@@ -29,7 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-apple-darwin, on: macos-15 }
+          # Built where there are machines to be had: ones of its own are waited for in vain.
+          - { target: aarch64-apple-darwin, on: macos-15-intel, elsewhere: true }
           - { target: x86_64-apple-darwin, on: macos-15-intel }
           # An old one: what is built here runs where glibc is as old.
           - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
@@ -40,11 +41,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: modules, path: dist }
       # It knows the rules and languages it is released with, and their SHA-256.
-      - run: cargo build --locked --release -p linter
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --locked --release -p linter --target ${{ matrix.target }}
         env: { LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json" }
       # Not here: this repository's own spec names modules that are not built.
-      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/release/linter" describe uses rust arch.spec
-      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C target/release linter
+      - if: ${{ !matrix.elsewhere }}
+        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/linter" describe uses rust arch.spec
+      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter
       - uses: actions/upload-artifact@v4
         with:
           name: linter-${{ matrix.target }}
