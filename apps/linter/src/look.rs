@@ -46,7 +46,7 @@ pub(crate) enum Look {
 impl Look {
     pub(crate) fn answer(&self, repo: &Repo) -> Result<String> {
         match self {
-            Self::Overview => overview::answer(repo),
+            Self::Overview => overview::answer(repo, ALL),
             Self::Gaps => gaps::answer(repo, usize::MAX, ALL),
             Self::Outline { at, public } => {
                 outline::answer(repo, at.as_deref(), *public, None, ALL)

@@ -69,12 +69,12 @@ impl Architect {
     /// When it is not one, or a skill is not to be had.
     pub fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
-        let Definition { name, done, brief, reads, skills, .. } = &definition;
+        let Definition { name, done, brief, reads, writes, skills, .. } = &definition;
         let checked = done.clean || !done.files.is_empty() || !done.rules.is_empty();
         ensure!(checked, "`{name}` does not say when it is done");
         ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
         let mut seen = GlobSetBuilder::new();
-        for path in reads {
+        for path in reads.iter().chain(writes) {
             seen.add(GlobBuilder::new(path).literal_separator(true).build()?);
         }
         let read = |name: &String| {
@@ -85,7 +85,7 @@ impl Architect {
         Ok(Self { knows, seen: seen.build()?, definition })
     }
 
-    /// Whether what is at `path` is for it to see.
+    /// Whether what is at `path` is for it to see: what it reads, and what it may change.
     #[must_use]
     pub fn sees(&self, path: &str) -> bool {
         self.seen.is_match(path)

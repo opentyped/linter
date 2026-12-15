@@ -16,7 +16,7 @@ use crate::{
     architects, gaps,
     graph::Ask,
     offer, outline,
-    outline::Sees,
+    outline::{Sees, may_see},
     output, overview, place, search,
     tools::{self, ARCHITECTS, CATALOG, DIRECTORY},
 };
@@ -61,6 +61,28 @@ impl Asked<'_> {
         let mut all = tools::all(self.directory.is_none());
         all.retain(|tool| tool["name"].as_str().is_some_and(|name| self.has(name)));
         Value::Array(all)
+    }
+
+    /// What is not as the spec says, of what it may see: and how much there is beside that.
+    fn check(&self, repo: &Repo, arguments: &Value) -> Result<Value> {
+        let run = arguments.get("run").and_then(Value::as_bool) == Some(true);
+        let programs = if run { Programs::Run } else { Programs::Leave };
+        let mut found = repo.judge(programs)?.findings;
+        let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
+        let paths: Vec<String> = serde_json::from_value(paths)?;
+        let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;
+        found.narrow(&paths);
+        let all = found.findings.len();
+        found.findings.retain(|one| self.sees(&one.path));
+        // What is known or let off is nothing to do about.
+        let (known, elsewhere) = (found.known.len(), all - found.findings.len());
+        let mut answer = json!({
+            "findings": found.findings, "known": known, "unasked": found.unasked,
+        });
+        if elsewhere > 0 {
+            answer["not for you to see"] = json!(elsewhere);
+        }
+        Ok(answer)
     }
 
     fn sees(&self, path: &str) -> bool {
@@ -184,7 +206,7 @@ fn shown(repo: &Repo, name: &str, arguments: &Value, sees: Sees) -> Option<Resul
         said.with_context(|| format!("`{name}` takes a `{key}`"))
     };
     Some(match name {
-        "overview" => overview::answer(repo),
+        "overview" => overview::answer(repo, sees),
         "gaps" => gaps::answer(repo, most(arguments, gaps::MAX), sees),
         "outline" => {
             let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
@@ -230,19 +252,10 @@ fn run(asked: Asked, params: &Value) -> Result<Value> {
         "add" => serde_json::to_value(offer::add(&mut repo, &names(&arguments)?)?)?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
+            may_see(&|path| asked.sees(path), &repo.path(path)?, path)?;
             place::answer(&repo, path)?
         }
-        "check" => {
-            let run = arguments.get("run").and_then(Value::as_bool) == Some(true);
-            let programs = if run { Programs::Run } else { Programs::Leave };
-            let mut found = repo.judge(programs)?.findings;
-            let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
-            let paths: Vec<String> = serde_json::from_value(paths)?;
-            let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;
-            found.narrow(&paths);
-            // What is known or let off is nothing to do about.
-            json!({ "findings": found.findings, "known": found.known.len(), "unasked": found.unasked })
-        }
+        "check" => asked.check(&repo, &arguments)?,
         "find" | "show" => {
             let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;
             ask.answer(&repo.graph(&repo.locked()?)?, &|path| asked.sees(path))?

@@ -34,7 +34,7 @@ mod tests {
 
     fn one(name: &str, after: &str) -> anyhow::Result<Architect> {
         let text = format!(
-            "name: {name}\nabout: x\nafter: [{after}]\nreads: [\"src/**\"]\nwrites: []\ntools: []\nskills: [a]\ndone: {{ clean: true }}\nbrief: x\n"
+            "name: {name}\nabout: x\nafter: [{after}]\nreads: [\"src/**\"]\nwrites: [arch.spec]\ntools: []\nskills: [a]\ndone: {{ clean: true }}\nbrief: x\n"
         );
         Architect::parse(&text, |name| Ok(format!("all of {name}")))
     }
@@ -46,7 +46,8 @@ mod tests {
             all.iter().map(|one| &*one.definition.name).collect::<Vec<_>>(),
             ["a", "b", "c"]
         );
-        assert!(all[0].sees("src/a/b.rs") && !all[0].sees("docs/a.md"));
+        assert!(all[0].sees("src/a/b.rs") && all[0].sees("arch.spec"));
+        assert!(!all[0].sees("docs/a.md"));
         assert_eq!(all[0].knows[0].text, "all of a");
         let wrong = |all| ordered(all).err().map(|error| error.to_string()).unwrap_or_default();
         assert!(wrong(vec![one("a", "b")?, one("b", "a")?]).contains("waits for another"));

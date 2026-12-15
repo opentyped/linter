@@ -8,6 +8,8 @@ use host::located;
 use repo::{Project, Repo};
 use spec::{Layer, Level, place};
 
+use crate::outline::Sees;
+
 /// What there is of a layer, or of a directory that is in none.
 #[derive(Default)]
 struct Size {
@@ -39,14 +41,14 @@ impl Size {
 }
 
 /// Every layer of `repo`'s spec, those inside it further in, and what is in none.
-pub(crate) fn answer(repo: &Repo) -> Result<String> {
+pub(crate) fn answer(repo: &Repo, sees: Sees) -> Result<String> {
     let project = repo.project(&repo.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
         let places = place(&project.spec.layers, located(file));
         places.into_iter().map(|place| place.layer).collect()
     };
-    for file in &project.graph.files {
+    for file in project.graph.files.iter().filter(|file| sees(&file.path)) {
         let places = place(&project.spec.layers, located(file));
         let mut name = Vec::new();
         for place in &places {
@@ -61,8 +63,11 @@ pub(crate) fn answer(repo: &Repo) -> Result<String> {
         }
     }
     for link in project.graph.links() {
-        let file = |at: u32| names(&project.graph.files[at as usize]);
-        let (from, to) = (file(link.from), file(link.to));
+        let [from, to] = [link.from, link.to].map(|at| &project.graph.files[at as usize]);
+        if !sees(&from.path) || !sees(&to.path) {
+            continue;
+        }
+        let (from, to) = (names(from), names(to));
         // It is for the layers where the two part to say whether that may be.
         let same = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
         if let (Some(_), Some(_)) = (from.get(same), to.get(same)) {
@@ -79,9 +84,9 @@ pub(crate) fn answer(repo: &Repo) -> Result<String> {
             format!("  {top} ({})", size.says(false))
         }));
     }
-    let ignored = &project.graph.ignored;
-    if !ignored.is_empty() {
-        lines.push(format!("not looked at, as arch.spec says: {} files", ignored.len()));
+    let ignored = project.graph.ignored.iter().filter(|path| sees(path)).count();
+    if ignored > 0 {
+        lines.push(format!("not looked at, as arch.spec says: {ignored} files"));
     }
     Ok(lines.join("\n") + "\n")
 }
