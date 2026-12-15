@@ -1,0 +1,16 @@
+[package]
+name = "rule-nesting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "How deep code may nest"
+
+[lib]
+name = "nesting"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

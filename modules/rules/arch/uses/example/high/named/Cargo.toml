@@ -1,0 +1,5 @@
+[package]
+name = "named"
+
+[dependencies]
+mid = { path = "../../mid" }

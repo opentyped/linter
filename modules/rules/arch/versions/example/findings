@@ -1,0 +1,5 @@
+b/Cargo.toml:5: needs `serde` 1.0, and a/Cargo.toml needs 1
+shop/db/pom.xml:5: needs `com.google:guava` 32, and shop/api/pom.xml needs 33
+site/package.json:2: needs `react` ^18, and page/package.json needs ^19
+tool/pyproject.toml:4: needs `requests` >=2, and other/pyproject.toml needs >=3
+two/go.mod:4: needs `github.com/a/b` v1.1.0, and one/go.mod needs v1.0.0

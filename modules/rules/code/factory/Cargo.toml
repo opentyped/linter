@@ -1,0 +1,16 @@
+[package]
+name = "rule-factory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Functions that are a constructor of what they make"
+
+[lib]
+name = "factory"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

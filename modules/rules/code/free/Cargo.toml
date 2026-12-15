@@ -1,0 +1,16 @@
+[package]
+name = "rule-free"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Functions that are a method of what they take"
+
+[lib]
+name = "free"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

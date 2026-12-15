@@ -1,0 +1,17 @@
+[package]
+name = "pack-gomod"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a go.mod says"
+
+[lib]
+name = "gomod"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+pack.workspace = true
+
+[lints]
+workspace = true

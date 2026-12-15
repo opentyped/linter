@@ -17,7 +17,7 @@ pub struct Link {
     /// How often.
     pub count: u32,
     /// Whether it is that file, and not just something in its package or module: a name that
-    /// a macro makes, a Go package.
+    /// a macro makes, a module of many files.
     pub sure: bool,
 }
 
@@ -49,7 +49,7 @@ impl Graph {
     /// What `node` and everything in it names outside itself.
     #[must_use]
     pub fn dependencies(&self, node: &Node) -> Vec<&Reference> {
-        let inside = self.inside(node);
+        let inside = self.below(node);
         let references = self.references_of(&self.files[node.file as usize]).iter();
         once(references.filter(|reference| {
             let within = reference.to.is_some_and(|to| inside.contains(&to));
@@ -60,7 +60,7 @@ impl Graph {
     /// What names `node`, or something in it, from outside.
     #[must_use]
     pub fn dependents(&self, node: &Node) -> Vec<&Reference> {
-        let inside = self.inside(node);
+        let inside = self.below(node);
         let whole = node.parent.is_none();
         once(self.references.iter().filter(|reference| {
             let file = whole && reference.target == Target::File(node.file);
@@ -91,7 +91,7 @@ impl Graph {
     }
 
     /// `node` and everything in it. A type has what its `impl`s in the same file have.
-    fn inside(&self, node: &Node) -> HashSet<u32> {
+    fn below(&self, node: &Node) -> HashSet<u32> {
         let mut inside = HashSet::from([node.id]);
         for other in self.nodes_of(&self.files[node.file as usize]) {
             let beside = other.kind == Kind::Impl && other.parent == node.parent;
@@ -112,5 +112,7 @@ fn missing(words: &[String], name: &[String], path: &[String]) -> bool {
 /// Each text from each node once.
 fn once<'a>(references: impl Iterator<Item = &'a Reference>) -> Vec<&'a Reference> {
     let mut seen = HashSet::new();
-    references.filter(|reference| seen.insert((reference.from, reference.text.as_str()))).collect()
+    references
+        .filter(|reference| seen.insert((reference.from, reference.name.text.as_str())))
+        .collect()
 }

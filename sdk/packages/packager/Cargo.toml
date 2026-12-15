@@ -1,0 +1,14 @@
+[package]
+name = "packager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Runs what reads a language's manifests"
+
+[dependencies]
+anyhow.workspace = true
+wasmtime.workspace = true
+wasmtime-wasi.workspace = true
+
+[lints]
+workspace = true

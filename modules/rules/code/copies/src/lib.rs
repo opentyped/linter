@@ -1,0 +1,94 @@
+//! `copies`: no two functions have the same `lines`, or more, right after one another. Lines are
+//! the same when they say the same, however far in they are; empty ones and comments are left
+//! out, and so is test code.
+//!
+//! ```kdl
+//! copies lines=8
+//! ```
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kit::{Config, Finding, Kind, Project, Result, Shape};
+
+/// The lines of one function, each with its number.
+#[derive(Clone)]
+struct Body<'a> {
+    path: &'a str,
+    name: String,
+    lines: Vec<(u32, String)>,
+}
+
+impl Body<'_> {
+    /// That it has the `length` lines from `at` that `other` has too.
+    fn tell(&self, at: usize, length: usize, other: &Self) -> Finding {
+        let message = format!("has the same {length} lines as `{}` in {}", other.name, other.path);
+        let found = kit::finding(self.path, self.lines[at].0, message);
+        found.hint("have it once, and use it in both")
+    }
+}
+
+/// A body, and a place in it.
+type Start = (usize, usize);
+
+fn check(config: &Config, project: &Project) -> Result {
+    let least: usize = config.prop("lines")?;
+    if least < 2 {
+        return Err("`copies` takes how many lines are a copy: 2 or more".to_owned());
+    }
+    let bodies = project.sources.iter().map(|path| bodies(project, path));
+    let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>>>()?.concat();
+    let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
+    let mut found = Vec::new();
+    for (own, body) in bodies.iter().enumerate() {
+        let mut told = 0;
+        for at in 0..(body.lines.len() + 1).saturating_sub(least) {
+            let run = body.lines[at..at + least].iter().map(|(_, text)| text.as_str()).collect();
+            let starts = seen.entry(run).or_default();
+            let apart = starts.iter().filter(|start| start.0 != own || start.1 + least <= at);
+            let copies = apart
+                .map(|(of, start)| (same(&bodies[*of].lines[*start..], &body.lines[at..]), *of));
+            let longest = copies.max_by_key(|(length, _)| *length).filter(|_| at >= told);
+            if let Some((length, other)) = longest {
+                found.push(body.tell(at, length, &bodies[other]));
+                told = at + length;
+            }
+            starts.push((own, at));
+        }
+    }
+    Ok(found)
+}
+
+/// How many lines `one` and `other` start with that are the same.
+fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
+    one.iter().zip(other).take_while(|(one, other)| one.1 == other.1).count()
+}
+
+/// The functions in the file at `path` that are in no other.
+fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
+    let text = project.text(path)?.unwrap_or_default();
+    let comments = project.code(path).into_iter().filter(|it| it.shape == Shape::Comment);
+    // One that starts after code leaves that code where it is.
+    let comments: BTreeSet<u32> = comments
+        .filter(|it| {
+            let line = text.lines().nth(it.line as usize - 1).unwrap_or_default();
+            it.text.lines().next().is_some_and(|first| line.trim_start().starts_with(first))
+        })
+        .flat_map(|it| it.line..=it.last)
+        .collect();
+    let mut end = 0;
+    let mut bodies = Vec::new();
+    for node in project.nodes(path) {
+        let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
+        if !called || node.line < end {
+            continue;
+        }
+        end = node.line + node.lines;
+        let lines = (1..).zip(text.lines()).skip(node.line as usize - 1).take(node.lines as usize);
+        let lines = lines.map(|(at, line)| (at, line.trim().to_owned()));
+        let lines = lines.filter(|(at, line)| !line.is_empty() && !comments.contains(at));
+        bodies.push(Body { path, name: node.name, lines: lines.collect() });
+    }
+    Ok(bodies)
+}
+
+kit::rule!(check);

@@ -1,0 +1,7 @@
+more/money.go:13: `Parse` makes a `Money` out of nothing else here
+more/money.py:25: `parse` makes a `Money` out of nothing else here
+more/money.ts:11: `parse` makes a `Money` out of nothing else here
+src/lib.rs:5: `open` makes a `Lease` out of nothing else here
+src/lib.rs:9: `find` makes a `Lease` out of nothing else here
+src/lib.rs:13: `read` makes a `Lease` out of nothing else here
+src/lib.rs:47: `from` makes a `Plan` out of nothing else here

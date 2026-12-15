@@ -1,0 +1,6 @@
+[package]
+name = "a"
+
+[dependencies]
+serde.workspace = true
+word.workspace = true

@@ -4,4 +4,4 @@ mod case;
 mod glob;
 
 pub use case::{Case, split};
-pub use glob::{find, matches};
+pub use glob::{matches, reaches, says};

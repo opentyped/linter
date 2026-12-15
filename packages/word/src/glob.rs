@@ -5,10 +5,26 @@ pub fn matches(pattern: &str, text: &str) -> bool {
     pattern.split('|').any(|one| matches_one(one.trim(), text))
 }
 
-/// The first of `patterns` that `text` matches.
+/// Whether something that starts with `start` matches `pattern`. One that starts with `*` is
+/// about how names end: where they start says nothing of it.
 #[must_use]
-pub fn find<'a>(patterns: &'a [String], text: &str) -> Option<&'a String> {
-    patterns.iter().find(|pattern| matches(pattern, text))
+pub fn reaches(pattern: &str, start: &str) -> bool {
+    pattern.split('|').any(|one| match one.trim().split_once('*') {
+        Some((fixed, _)) => {
+            !fixed.is_empty() && (fixed.starts_with(start) || start.starts_with(fixed))
+        }
+        None => one.trim().starts_with(start),
+    })
+}
+
+/// Whether `text` has `word` by itself: `git` is in `run git add`, and not in `digit`.
+#[must_use]
+pub fn says(text: &str, word: &str) -> bool {
+    let part = |letter: Option<char>| letter.is_some_and(|it| it.is_alphanumeric() || it == '_');
+    text.match_indices(word).any(|(at, _)| {
+        let (before, after) = (&text[..at], &text[at + word.len()..]);
+        !part(before.chars().next_back()) && !part(after.chars().next())
+    })
 }
 
 fn matches_one(pattern: &str, text: &str) -> bool {
@@ -31,7 +47,13 @@ fn matches_one(pattern: &str, text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::matches;
+    use super::{matches, reaches, says};
+
+    #[test]
+    fn words_by_themselves() {
+        assert!(says("run git add", "git") && says("a/b.txt", "b.txt"));
+        assert!(!says("digit", "git") && !says("my_git", "git"));
+    }
 
     #[test]
     fn globs() {
@@ -40,5 +62,8 @@ mod tests {
         assert!(matches("*::db::*", "crate::models::wallet::db::get"));
         assert!(matches("&mut *Conn", "&mut dsql::Conn") && matches("*", ""));
         assert!(!matches("a*a", "a") && !matches("get", "get_by"));
+        assert!(reaches("std::io::std*", "std::io::") && reaches("std::fs*", "std::"));
+        assert!(reaches("std::fs*", "std::fs::") && !reaches("std::fs*", "std::io::"));
+        assert!(!reaches("*::db::*", "std::io::"));
     }
 }

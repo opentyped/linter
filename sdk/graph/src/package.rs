@@ -2,86 +2,115 @@
 
 use std::{slice, sync::Arc};
 
-use anyhow::{Context as _, Result};
+use lang::Language;
+use packager::{Dependency, Manifest, Parent, Place, Source, Version};
 
-use crate::{
-    Language,
-    definition::Package as Rules,
-    manifest::{Manifest, Stated},
-    module::{join, parent, within},
-};
+use crate::module::{along, join, parent, within};
 
-/// A package of the project. Names are as code writes them.
-pub(crate) struct Package {
-    pub(crate) language: Arc<Language>,
-    /// Empty when its manifest has none.
-    pub(crate) name: String,
-    /// Where its manifest is.
-    pub(crate) directory: String,
-    /// Where its modules may start.
-    pub(crate) sources: Vec<String>,
-    /// The manifest's path.
-    pub(crate) manifest: String,
-    pub(crate) dependencies: Vec<Stated>,
-    /// What only its tests and tools use.
-    pub(crate) development: Vec<Stated>,
-    /// What packages below it refer to by name.
-    pub(crate) shared: Vec<Stated>,
+/// Makes the directory `one` is taken from, when it is, start at the root: it is said from
+/// `directory`.
+pub(crate) fn rooted(one: &mut Dependency, directory: &str) {
+    if let Source::Directory(path) = &mut one.source {
+        *path = along(directory, path);
+    }
+}
+
+/// A package of the project.
+#[derive(Clone, Debug)]
+pub struct Package {
+    /// The language it is of.
+    pub language: Arc<Language>,
+    /// Its manifest's path.
+    pub path: String,
+    /// What that says. Directories are from the root, and what it has from other manifests is
+    /// filled in.
+    pub manifest: Manifest,
+    /// The workspaces it may inherit from, the nearest first.
+    pub inherits: Vec<usize>,
+    /// The workspaces it is in.
+    pub(crate) workspaces: Vec<usize>,
+    /// Whether one of those is taken where it fits, when that is known.
+    pub(crate) links: Option<bool>,
 }
 
 impl Package {
-    /// The package whose manifest is at `path` and says `text`.
-    pub(crate) fn read(
-        language: &Arc<Language>,
-        rules: &Rules,
-        path: &str,
-        text: &str,
-    ) -> Result<Self> {
-        let stated = Manifest::read(rules, text).with_context(|| path.to_owned())?;
-        let written = |name: &str| match &rules.rename {
-            Some([from, to]) => name.replace(from, to),
-            None => name.to_owned(),
+    /// The package whose manifest is at `path` and says what is in it.
+    pub(crate) fn new(language: &Arc<Language>, path: &str, mut manifest: Manifest) -> Self {
+        let full = |directory: &String| match directory.as_str() {
+            "" => parent(path).to_owned(),
+            _ => join(parent(path), slice::from_ref(directory)),
         };
-        let depends = |one: &Stated| Stated {
-            name: written(&one.name),
-            package: written(&one.package),
-            line: one.line,
-        };
-        let directory = parent(path).to_owned();
-        let source = |source: &String| match source.as_str() {
-            "" => directory.clone(),
-            _ => join(&directory, slice::from_ref(source)),
-        };
-        Ok(Self {
+        manifest.roots = manifest.roots.iter().map(full).collect();
+        manifest.programs = manifest.programs.iter().map(full).collect();
+        let replaced = manifest.instead.iter_mut().map(|one| &mut one.by);
+        for one in manifest.dependencies.iter_mut().chain(replaced) {
+            rooted(one, parent(path));
+        }
+        Self {
             language: Arc::clone(language),
-            name: stated.name.as_deref().map_or_else(String::new, written),
-            sources: rules.sources.iter().map(source).collect(),
-            directory,
-            manifest: path.to_owned(),
-            dependencies: stated.dependencies.iter().map(depends).collect(),
-            development: stated.development.iter().map(depends).collect(),
-            shared: stated.shared.iter().map(depends).collect(),
+            path: path.to_owned(),
+            manifest,
+            inherits: Vec::new(),
+            workspaces: Vec::new(),
+            links: None,
+        }
+    }
+
+    /// Those of `packages` that the one at `at` inherits from by their place, the nearest first.
+    pub(crate) fn above(packages: &[Self], at: usize) -> Vec<usize> {
+        let (mut all, mut next) = (Vec::new(), at);
+        while let Parent::At(place) = &packages[next].manifest.parent {
+            match packages[next].find(packages, place) {
+                Some(above) if above != at && !all.contains(&above) => all.push(above),
+                _ => break,
+            }
+            next = all[all.len() - 1];
+        }
+        all
+    }
+
+    /// Which of `packages` is at `place`, as its manifest says it.
+    pub(crate) fn find(&self, packages: &[Self], place: &Place) -> Option<usize> {
+        let full = along(self.directory(), &place.path);
+        let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
+        let same = |one: &Self| name(&one.path) == name(&self.path);
+        let at = |one: &Self| one.path == full || one.directory() == full && same(one);
+        let called = |one: &Self| place.name.is_none() || one.manifest.name == place.name;
+        let of = |one: &Self| match (&place.version, &one.manifest.version) {
+            (Some(asked), Version::Is(version)) => asked == version,
+            _ => true,
+        };
+        packages.iter().position(|one| at(one) && called(one) && of(one))
+    }
+
+    /// Where its manifest is.
+    pub(crate) fn directory(&self) -> &str {
+        parent(&self.path)
+    }
+
+    /// What code of others calls it; nothing when that is not known.
+    pub(crate) fn called(&self) -> &str {
+        self.manifest.called.as_deref().unwrap_or_default()
+    }
+
+    /// Whether code calls what it needs as its manifest does.
+    #[must_use]
+    pub fn calls_so(&self) -> bool {
+        self.manifest.dependencies.iter().all(|one| one.called.is_some())
+    }
+
+    /// Where the modules of the program at `path` start, when it is one of several here.
+    pub(crate) fn program(&self, path: &str) -> Option<String> {
+        self.manifest.programs.iter().find_map(|programs| {
+            let rest = path.strip_prefix(programs.as_str())?.strip_prefix('/')?;
+            let name = rest.split(['/', '.']).next()?;
+            Some(join(programs, &[name.to_owned()]))
         })
     }
 
-    /// Whether code calls packages what manifests do.
-    pub(crate) fn called_so(&self) -> bool {
-        self.language.manifest.package.as_ref().is_some_and(|rules| rules.called_so)
-    }
-
-    /// Everything it names, whatever for.
-    pub(crate) fn declared(&self) -> impl Iterator<Item = &Stated> {
-        self.dependencies.iter().chain(&self.development)
-    }
-
-    /// Takes what `workspace` around it says its dependencies are.
-    pub(crate) fn share(&mut self, workspace: &[Stated]) {
-        for dependency in self.dependencies.iter_mut().chain(&mut self.development) {
-            let shared = workspace.iter().find(|shared| shared.name == dependency.name);
-            if let Some(shared) = shared.filter(|_| dependency.package == dependency.name) {
-                dependency.package.clone_from(&shared.package);
-            }
-        }
+    /// Whether it is worked on together with `other`.
+    pub(crate) fn is_beside(&self, other: &Self) -> bool {
+        self.workspaces.iter().any(|workspace| other.workspaces.contains(workspace))
     }
 
     /// Whether it is written in `language`.
@@ -91,6 +120,6 @@ impl Package {
 
     /// Whether the file at `path` is in its directory.
     pub(crate) fn holds(&self, path: &str) -> bool {
-        within(&self.directory, path)
+        within(self.directory(), path)
     }
 }

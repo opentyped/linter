@@ -1,0 +1,26 @@
+//! Reads code of any language: a tree-sitter grammar, and a query that says what its syntax
+//! means, make one tree of declarations, code and names. What a name refers to is for who has
+//! all files.
+
+mod allow;
+mod clause;
+mod definition;
+mod extract;
+mod import;
+mod kind;
+mod language;
+mod name;
+mod node;
+mod outline;
+mod parser;
+mod reader;
+mod typed;
+
+pub use definition::{Definition, Here, Imports, Packaging, Root};
+pub use extract::Extract;
+pub use kind::{Kind, Shape};
+pub use language::{Language, Space};
+pub use name::{Binding, Gives, Named, Names, Path};
+pub use node::{Allow, Node, Param, Signature, Span, Syntax};
+pub use parser::Parser;
+pub use typed::{Part, Typed, Types};

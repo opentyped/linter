@@ -1,0 +1,4 @@
+Cargo.toml:7: needs `toml`, which no code here names
+Cargo.toml:8: needs `word`, which no code here names
+Cargo.toml:11: needs `libc`, which no code here names
+word/Cargo.toml:5: needs `serde`, which no code here names

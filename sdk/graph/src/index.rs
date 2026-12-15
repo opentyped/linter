@@ -1,17 +1,14 @@
 //! Every file, package and declaration, ready to look names up in.
 
-use std::{
-    collections::{HashMap, HashSet},
-    iter::once,
-};
+use std::{collections::HashMap, iter::once};
+
+use lang::{Binding, Gives, Here, Kind, Language, Names, Node, Space};
 
 use crate::{
-    File, Graph, Kind, Language, Node,
-    definition::Here,
-    language::Space,
+    File, Graph, Origin, Package, Spelled,
+    declared::Declared,
+    memory::{Memory, Seen},
     module::{Modules, Place, module},
-    name::{Binding, Gives, Names},
-    package::Package,
 };
 
 pub(crate) struct Index<'a> {
@@ -23,10 +20,10 @@ pub(crate) struct Index<'a> {
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
     homes: Vec<String>,
-    /// What each file declares, by its name and the names around it.
-    declared: HashMap<(u32, Vec<&'a str>), u32>,
-    /// What an import calls what it imports, when only the imported file says.
-    called: HashMap<(u32, usize), &'a str>,
+    declared: Declared<'a>,
+    /// The imports that give a name at a node.
+    given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
+    pub(crate) memory: Memory,
 }
 
 /// Where a name is written.
@@ -35,6 +32,8 @@ pub(crate) struct Site<'a> {
     pub(crate) file: &'a File,
     pub(crate) language: &'a Language,
     pub(crate) node: u32,
+    /// Its first byte; 0 is before everything that is known only after something else.
+    pub(crate) at: usize,
     /// What it is the name of; `None` for an import.
     pub(crate) space: Option<Space>,
 }
@@ -46,16 +45,28 @@ impl<'a> Index<'a> {
         for (at, file) in graph.files.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
                 let namespace = names[at].namespace.as_deref();
-                let home = module(&language.manifest.imports, &file.path, namespace);
+                let home = module(language.imports(), &file.path, namespace);
                 modules.entry(language.family()).or_default().insert(home.clone(), at as u32);
                 home
             });
             homes.push(home.unwrap_or_default());
         }
-        let declared = declared(graph);
-        let called = HashMap::new();
-        let mut index = Self { graph, names, packages, modules, homes, declared, called };
-        index.called = index.call();
+        let declared = Declared::new(graph, names);
+        let given = HashMap::new();
+        let memory = Memory::new(graph.files.len());
+        let mut index = Self { graph, names, packages, modules, homes, declared, given, memory };
+        let called = index.call();
+        for (at, names) in names.iter().enumerate() {
+            for (of, binding) in names.bindings.iter().enumerate() {
+                let name = match &binding.gives {
+                    Gives::Name(name) => Some(name.as_str()),
+                    Gives::Inside => called.get(&(at as u32, of)).copied(),
+                    Gives::All => None,
+                };
+                let Some(name) = name else { continue };
+                index.given.entry((binding.within, name)).or_default().push(binding);
+            }
+        }
         index
     }
 
@@ -68,7 +79,7 @@ impl<'a> Index<'a> {
             for (of, binding) in
                 nameless.filter(|(_, binding)| matches!(binding.gives, Gives::Inside))
             {
-                let site = Site { file, language, node: binding.within, space: None };
+                let site = Site { file, language, node: binding.within, at: 0, space: None };
                 let place = self.locate(site, &binding.path, &[]);
                 let namespace =
                     place.and_then(|place| self.names[place.files[0] as usize].namespace.as_ref());
@@ -96,47 +107,119 @@ impl<'a> Index<'a> {
     /// The file `package` is entered by, or its manifest.
     pub(crate) fn entry(&self, package: &Package) -> Option<u32> {
         let modules = self.modules(&package.language)?;
-        let entry = package.sources.iter().find_map(|source| modules.get(source).first());
-        let manifest = || self.graph.files.iter().position(|file| file.path == package.manifest);
+        let entry = package.manifest.roots.iter().find_map(|source| modules.get(source).first());
+        let manifest = || self.graph.files.iter().position(|file| file.path == package.path);
         entry.copied().or_else(|| manifest().map(|at| at as u32))
+    }
+
+    /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
+    /// another.
+    fn inside(&self, at: u32, rest: &[String]) -> Vec<String> {
+        let exports = &self.names[at as usize].exports;
+        let own = rest.first().and_then(|first| exports.get(first));
+        own.into_iter().chain(&rest[usize::from(own.is_some())..]).cloned().collect()
     }
 
     /// The node `place` names in its own files.
     pub(crate) fn within(&self, place: &Place) -> Option<u32> {
-        let names: Vec<&str> = place.rest.iter().map(String::as_str).collect();
         place.files.iter().find_map(|file| {
+            let rest = self.inside(*file, &place.rest);
+            let names: Vec<&str> = rest.iter().map(String::as_str).collect();
             let mut used = (1..=names.len()).rev();
-            used.find_map(|used| self.declared.get(&(*file, names[..used].to_vec())).copied())
+            used.find_map(|used| {
+                self.declared.by_file.get(&(*file, names[..used].to_vec())).copied()
+            })
         })
     }
 
     /// The node `place` names in what its files pass on from others, each looked at once.
     pub(crate) fn through(&self, place: &Place) -> Option<u32> {
-        self.follow(place, &mut HashSet::new())
+        self.follow(place, &mut Seen::default())
     }
 
-    fn follow(&self, place: &Place, seen: &mut HashSet<(u32, Vec<String>)>) -> Option<u32> {
-        let first = place.rest.first()?;
+    fn follow(&self, place: &Place, seen: &mut Seen) -> Option<u32> {
         for at in place.files {
             let file = &self.graph.files[*at as usize];
             let (root, language) = (file.nodes.start, file.language.as_ref()?);
-            if !language.manifest.imports.passes_on || !seen.insert((*at, place.rest.clone())) {
+            if !seen.places.insert((*at, place.rest.clone())) {
                 continue;
             }
-            let mut to = |binding: &Binding, rest: &[String]| {
-                let site = Site { file, language, node: binding.within, space: None };
+            let names = self.inside(*at, &place.rest);
+            let to = |binding: &Binding, rest: &[String], seen: &mut Seen| {
+                let site = Site { file, language, node: binding.within, at: 0, space: None };
                 let place = self.locate(site, &binding.path, rest)?;
                 let whole = || self.graph.files[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
                 whole.or_else(|| self.within(&place)).or_else(|| self.follow(&place, seen))
             };
-            let found = match self.binding(root, first) {
-                Some(binding) => to(binding, &place.rest[1..]),
-                None => only(self.open(root).filter_map(|binding| to(binding, &place.rest))),
+            let mut bindings = self.bindings(root, names.first()?);
+            bindings.retain(|binding| binding.passed);
+            let found: Vec<u32> = if bindings.is_empty() {
+                let opening = self.opening(root, &names[0]).filter(|one| one.passed);
+                let opening: Vec<&Binding> = opening.filter(|one| seen.open(one)).collect();
+                opening.into_iter().filter_map(|one| to(one, &names, seen)).collect()
+            } else {
+                bindings.into_iter().filter_map(|one| to(one, &names[1..], seen)).collect()
             };
+            let found = only(found.into_iter());
             if found.is_some() {
                 return found;
             }
+        }
+        None
+    }
+
+    /// What `place` names that its files only pass on, and that is of no file here: as the last
+    /// of them imports it, or each, when that is one of several. When several give all they have
+    /// and any could have it, none is certain.
+    pub(crate) fn passed(&self, place: &Place, seen: &mut Seen) -> Vec<Origin> {
+        for at in place.files {
+            let file = &self.graph.files[*at as usize];
+            let Some(language) = &file.language else { continue };
+            let (imports, rest) = (&language.imports(), self.inside(*at, &place.rest));
+            let Some((root, rest)) = self.deepest(*at, &rest) else { continue };
+            if !seen.places.insert((*at, place.rest.clone())) {
+                continue;
+            }
+            let from = |binding: &Binding, rest: &[String], seen: &mut Seen| {
+                let site = Site { file, language, node: binding.within, at: 0, space: None };
+                match self.locate(site, &binding.path, rest) {
+                    Some(place) => self.passed(&place, seen),
+                    None => vec![Origin {
+                        name: Spelled::of(imports, &binding.path, rest),
+                        target: self.external(site, &binding.path),
+                    }],
+                }
+            };
+            let mut bindings = self.bindings(root, &rest[0]);
+            bindings.retain(|binding| binding.passed);
+            if !bindings.is_empty() {
+                return bindings.into_iter().flat_map(|one| from(one, &rest[1..], seen)).collect();
+            }
+            let opened = self.opening(root, &rest[0]).filter(|one| one.passed);
+            let opened =
+                opened.map(|one| if seen.open(one) { from(one, rest, seen) } else { Vec::new() });
+            let mut opened = opened.filter(|origins| !origins.is_empty());
+            if let (Some(one), None) = (opened.next(), opened.next()) {
+                return one;
+            }
+        }
+        Vec::new()
+    }
+
+    /// The innermost module written in the file at `at` that `rest` leads into, and what is left
+    /// of that; nothing when all of it is declared there.
+    fn deepest<'r>(&self, at: u32, rest: &'r [String]) -> Option<(u32, &'r [String])> {
+        let names: Vec<&str> = rest.iter().map(String::as_str).collect();
+        let mut root = self.graph.files[at as usize].nodes.start;
+        for used in 1..=names.len() {
+            let Some(node) = self.declared.by_file.get(&(at, names[..used].to_vec())) else {
+                return Some((root, &rest[used - 1..]));
+            };
+            if self.graph.nodes[*node as usize].kind != Kind::Module {
+                return None;
+            }
+            root = *node;
         }
         None
     }
@@ -149,13 +232,23 @@ impl<'a> Index<'a> {
         bindings.filter(move |one| matches!(one.gives, Gives::All) && around.contains(&one.within))
     }
 
+    /// Those of them that may give `name`: what a file exports without a name is not among all it
+    /// has.
+    pub(crate) fn opening(&self, node: u32, name: &str) -> impl Iterator<Item = &'a Binding> {
+        let file = &self.graph.files[self.file(node) as usize];
+        let nameless = file.language.as_ref().and_then(|one| one.imports().names.nameless.as_ref());
+        let is = nameless.is_none_or(|nameless| nameless != name);
+        let name = name.to_owned();
+        self.open(node).filter(move |one| is && !one.but.contains(&name))
+    }
+
     /// What `parts` names around `node` in its file, or beside it in its module.
     pub(crate) fn beside(&self, node: u32, parts: &[String]) -> Option<u32> {
         let file = self.graph.nodes[node as usize].file;
         let mut around = self.scope(node);
         loop {
             let names = around.iter().chain(parts).map(String::as_str).collect();
-            if let Some(node) = self.declared.get(&(file, names)) {
+            if let Some(node) = self.declared.by_file.get(&(file, names)) {
                 return Some(*node);
             }
             if around.pop().is_none() {
@@ -164,21 +257,22 @@ impl<'a> Index<'a> {
         }
         let language = self.graph.files[file as usize].language.as_ref()?;
         let files = self.modules(language)?.get(self.home(file));
-        let nameless =
-            language.manifest.imports.here == Here::Namespace && self.home(file).is_empty();
+        let nameless = language.imports().here == Here::Namespace && self.home(file).is_empty();
         let place = Place { files, rest: parts.to_vec() };
         if nameless { None } else { self.within(&place) }
     }
 
-    /// Whether `name` is one of `node`'s own, or of what is around it: a parameter, a
-    /// variable. It hides what is declared outside.
-    pub(crate) fn is_local(&self, node: u32, space: Space, name: &str) -> bool {
-        let node = &self.graph.nodes[node as usize];
+    /// Whether `name` at `site` is one of its node's own, or of what is around that: a
+    /// parameter, a variable. It hides what is declared outside.
+    pub(crate) fn is_local(&self, site: Site, space: Space, name: &str) -> bool {
+        let node = &self.graph.nodes[site.node as usize];
         let locals = &self.names[node.file as usize].locals;
         self.upward(node).any(|node| {
             let mut params = node.signature.params.iter().filter(|_| space == Space::Value);
             params.any(|param| param.name == name)
-                || locals.contains(&(node.id, space, name.to_owned()))
+                || locals
+                    .get(&(node.id, space, name.to_owned()))
+                    .is_some_and(|known| known.iter().any(|bytes| bytes.contains(&site.at)))
         })
     }
 
@@ -190,8 +284,26 @@ impl<'a> Index<'a> {
             let around = self.upward(of).filter(|node| node.parent.is_some());
             let names = once(name).chain(around.map(|node| node.name.as_str()));
             let names: Vec<&str> = names.collect::<Vec<_>>().into_iter().rev().collect();
-            self.declared.get(&(node.file, names)).copied()
+            self.declared.by_file.get(&(node.file, names)).copied()
         })
+    }
+
+    /// Every node that `name` is the whole name of, where no file is a module.
+    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
+        let name = name.join(&language.imports().separator);
+        self.declared.whole.get(&(language.family(), name)).cloned().unwrap_or_default()
+    }
+
+    /// Whether `name` is a namespace some file is in, or one around that.
+    pub(crate) fn is_space(&self, language: &Language, name: &[String]) -> bool {
+        self.declared
+            .spaces
+            .contains(&(language.family(), name.join(&language.imports().separator)))
+    }
+
+    /// What the type `of` has by `name` itself.
+    pub(crate) fn has(&self, of: u32, name: &str) -> Option<u32> {
+        self.declared.members.get(&(of, name)).copied()
     }
 
     /// The modules written around `node` inside its file, outermost first.
@@ -203,28 +315,26 @@ impl<'a> Index<'a> {
         names
     }
 
+    /// The imports right in `node` that give `name`.
+    pub(crate) fn given(&self, node: u32, name: &str) -> Vec<&'a Binding> {
+        self.given.get(&(node, name)).cloned().unwrap_or_default()
+    }
+
     /// The import that gives `name` its meaning at `node`: the innermost one.
     pub(crate) fn binding(&self, node: u32, name: &str) -> Option<&'a Binding> {
-        let node = &self.graph.nodes[node as usize];
-        let bindings = &self.names[node.file as usize].bindings;
-        let called = |at: usize, binding: &'a Binding| {
-            let inside = || self.called.get(&(node.file, at)).copied();
-            match &binding.gives {
-                Gives::Name(name) => Some(name.as_str()),
-                Gives::Inside => inside(),
-                Gives::All => None,
-            }
-        };
-        let is = |at, binding| called(at, binding) == Some(name);
-        self.upward(node).find_map(|node| {
-            let mut bindings = bindings.iter().enumerate();
-            let found = bindings.find(|(at, one)| one.within == node.id && is(*at, one));
-            found.map(|(_, binding)| binding)
-        })
+        self.bindings(node, name).into_iter().next()
+    }
+
+    /// The imports that do, when one place has several: one of them does, by what is there when
+    /// it runs or is built.
+    fn bindings(&self, node: u32, name: &str) -> Vec<&'a Binding> {
+        let around = self.upward(&self.graph.nodes[node as usize]);
+        let mut here = around.filter_map(|node| self.given.get(&(node.id, name)));
+        here.next().cloned().unwrap_or_default()
     }
 
     /// `node` and what is around it, innermost first.
-    fn upward(&self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
+    pub(crate) fn upward(&self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
         once(node).chain(self.graph.around(node))
     }
 }
@@ -233,21 +343,4 @@ impl<'a> Index<'a> {
 pub(crate) fn only(mut found: impl Iterator<Item = u32>) -> Option<u32> {
     let first = found.next()?;
     found.all(|node| node == first).then_some(first)
-}
-
-/// Every node by its file, its name and those around it. What is in an `impl` is in its
-/// type, and so is a method written outside it.
-fn declared(graph: &Graph) -> HashMap<(u32, Vec<&str>), u32> {
-    let mut declared = HashMap::new();
-    for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File)) {
-        let around = graph.around(node).filter(|node| node.parent.is_some());
-        let mut names: Vec<&str> =
-            once(node).chain(around).map(|node| node.name.as_str()).collect();
-        if let (1, Some(of)) = (names.len(), &node.signature.of) {
-            names.push(of);
-        }
-        names.reverse();
-        declared.entry((node.file, names)).or_insert(node.id);
-    }
-    declared
 }

@@ -1,0 +1,95 @@
+name = "solidity"
+
+# Where npm, and Foundry, put what others wrote.
+installed = ["node_modules"]
+
+[[grammars]]
+extensions = ["sol"]
+module = "https://unpkg.com/tree-sitter-solidity@1.2.13/tree-sitter-solidity.wasm"
+sha256 = "07420813d7668445152a5d5d2017e0fb84cb27342257e1add3cc7462eec7f811"
+
+[imports]
+# Who imports a file has what that imports.
+passes_on = true
+separator = "/"
+# Any other path is from where the compiler is told to look.
+roots = { "." = "here", ".." = "parent" }
+here = "directory"
+endings = [".sol"]
+
+[imports.scope]
+inherited = true
+
+[imports.names]
+member = "."
+
+[query]
+marks = "\"'"
+closing = "*/"
+without = ["union", "trait", "impl", "module", "macro", "variable", "match", "closure"]
+text = '''
+(contract_declaration name: (_) @name) @class
+(library_declaration name: (_) @name) @class
+(interface_declaration name: (_) @name) @interface
+(struct_declaration name: (_) @name) @struct
+(enum_declaration name: (_) @name) @enum
+(enum_body (enum_value) @name @enum-member)
+(user_defined_type_definition name: (_) @name) @type-alias
+(source_file (function_definition name: (_) @name) @function)
+(contract_body (function_definition name: (_) @name) @method)
+(contract_body (modifier_definition name: (_) @name) @method)
+(contract_body (constructor_definition "constructor" @name) @method)
+(contract_body (fallback_receive_definition ["fallback" "receive"] @name) @method)
+(constant_variable_declaration type: (_) @type name: (_) @name) @constant
+(state_variable_declaration type: (_) @type name: (_) @name) @field
+(struct_member type: (_) @type name: (_) @name) @field
+
+; Types and what is in a file are for every other; a member says so itself.
+[
+  (contract_declaration) (library_declaration) (interface_declaration) (struct_declaration)
+  (enum_declaration) (enum_value) (struct_member) (constant_variable_declaration)
+  (user_defined_type_definition) (constructor_definition) (fallback_receive_definition)
+] @public
+(source_file (function_definition) @public)
+(interface_declaration body: (contract_body (function_definition) @public))
+(function_definition (visibility) @public (#any-of? @public "public" "external"))
+((state_variable_declaration visibility: (visibility) @public) (#eq? @public "public"))
+
+(inheritance_specifier ancestor: (_) @implements)
+(function_definition return_type: (return_type_definition (_) @returns))
+(function_definition return_type: (return_type_definition . (parameter type: (type_name . (user_defined_type) @returns.of .)) .))
+(function_definition (parameter type: (_) @type name: (_) @name) @param)
+; One without a name is called as what it is.
+(function_definition (parameter type: (_) @type @name !name) @param)
+(modifier_definition (parameter type: (_) @type name: (_) @name) @param)
+(modifier_definition (parameter type: (_) @type @name !name) @param)
+(constructor_definition (parameter type: (_) @type name: (_) @name) @param)
+(constructor_definition (parameter type: (_) @type @name !name) @param)
+(function_definition (parameter type: (type_name . (user_defined_type) @param.of .)) @param)
+
+(if_statement) @branch
+(ternary_expression) @branch
+(if_statement else: "else" . (statement) @arm)
+(if_statement else: "else" . (statement . (if_statement) @not .))
+[(for_statement) (while_statement) (do_while_statement)] @loop
+(call_expression . function: (_) . (_)? @arguments) @call
+(new_expression) @call
+(emit_statement) @call
+(return_statement) @return
+[(string_literal) (hex_string_literal) (unicode_string_literal) (number_literal) (boolean_literal)] @literal
+(comment) @comment
+
+(variable_declaration name: (_) @local)
+(return_type_definition (parameter name: (_) @local))
+
+(import_directive !import_name !alias source: (_) @import) @open
+(import_directive !import_name source: (_) @import alias: (_) @alias)
+(import_directive !import_name alias: (_) @alias source: (_) @import)
+(import_directive import_name: (_) @name . ["," "}"] source: (_) @import)
+(import_directive import_name: (_) @name . "as" . alias: (_) @alias source: (_) @import)
+
+(user_defined_type) @reference.type
+(expression (identifier) @reference.near)
+(member_expression object: (identifier)) @reference.near
+(modifier_invocation (identifier) @reference.near)
+'''

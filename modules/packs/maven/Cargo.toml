@@ -1,0 +1,18 @@
+[package]
+name = "pack-maven"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a pom.xml says"
+
+[lib]
+name = "maven"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+pack.workspace = true
+roxmltree.workspace = true
+
+[lints]
+workspace = true

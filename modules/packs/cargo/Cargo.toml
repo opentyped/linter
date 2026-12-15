@@ -1,0 +1,19 @@
+[package]
+name = "pack-cargo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a Cargo.toml says"
+
+[lib]
+name = "cargo"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+document.workspace = true
+pack.workspace = true
+semver.workspace = true
+
+[lints]
+workspace = true

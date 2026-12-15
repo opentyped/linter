@@ -1,0 +1,2 @@
+ui/build.config.ts: is not read by `tsc`: it passes whatever it says
+ui/src/bad.ts:1: Type 'string' is not assignable to type 'number'. (TS2322)

@@ -12,6 +12,8 @@ import { curve, type Point } from "./curve";
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */
 const FLOWS = 3000;
 const NAMES = 6000;
+/** The smallest letters that can be read. */
+const SMALLEST = 6;
 
 export type Look = {
   layout: Layout;
@@ -184,13 +186,18 @@ function links({ layout, theme }: Look, file: File) {
 
 type Name = { text: string; x: number; y: number; size: number; strong: boolean };
 
-/** The names of boxes that fit: in a line of their own, or written over what is inside. */
+/** The names of boxes there is room for: in a line of their own, or written over what is inside. */
 function titles({ layout, scale }: Look): { inside: Name[]; over: Name[] } {
   const named = layout.boxes.flatMap((box) => {
-    const [strong, size] = [box.depth === 1, box.depth === 1 ? 13 : 11];
-    const fit = (text: string) => text.length * size * 0.6 <= box.w * scale;
-    const text = [box.name, box.name.split("/").at(-1) ?? ""].find(fit);
-    return text ? [{ box, text, size, strong }] : [];
+    const strong = box.depth === 1;
+    const full = strong ? 13 : 11;
+    const last = box.name.split("/").at(-1) ?? "";
+    // The size its width leaves room for: the whole name at full size, or the last of it at any
+    // that can be read.
+    const room = (text: string) => (box.w * scale) / (text.length * 0.6);
+    const [text, size] =
+      room(box.name) >= full ? [box.name, full] : [last, Math.min(full, room(last))];
+    return size >= SMALLEST ? [{ box, text, size, strong }] : [];
   });
   if (TITLE * scale >= 13) {
     const inside = named.map(({ box, ...name }) => {

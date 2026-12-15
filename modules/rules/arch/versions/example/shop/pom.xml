@@ -1,0 +1,7 @@
+<project>
+  <groupId>shop</groupId><artifactId>all</artifactId><version>1</version>
+  <properties><guava>33</guava></properties>
+  <dependencyManagement><dependencies>
+    <dependency><groupId>com.google</groupId><artifactId>guava</artifactId><version>${guava}</version></dependency>
+  </dependencies></dependencyManagement>
+</project>

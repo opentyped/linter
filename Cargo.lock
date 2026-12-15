@@ -101,6 +101,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "ascii"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -324,18 +330,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
-name = "const-oid"
-version = "0.10.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
-
-[[package]]
-name = "contract"
+name = "config"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "const-oid"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "core_detect"
@@ -632,6 +638,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "document"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "saphyr",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -909,12 +925,11 @@ name = "graph"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "contract",
+ "globset",
+ "lang",
  "louvain",
- "serde",
- "serde_json",
- "toml 1.2.3+spec-1.1.0",
- "tree-sitter",
+ "packager",
+ "parallel",
  "word",
 ]
 
@@ -936,6 +951,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hashlink"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae"
+dependencies = [
+ "hashbrown 0.17.2",
+]
+
+[[package]]
 name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -946,11 +970,14 @@ name = "host"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "contract",
  "graph",
+ "kind",
+ "packager",
+ "parallel",
  "serde",
  "serde_json",
  "spec",
+ "ts-rs",
  "wasmtime",
  "wasmtime-wasi",
 ]
@@ -1230,12 +1257,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kind"
+version = "0.1.0"
+
+[[package]]
 name = "kit"
 version = "0.1.0"
 dependencies = [
- "contract",
+ "config",
+ "kind",
  "serde_json",
  "wit-bindgen",
+ "word",
+]
+
+[[package]]
+name = "lang"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "kind",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
+ "tree-sitter",
 ]
 
 [[package]]
@@ -1306,6 +1350,7 @@ dependencies = [
  "repo",
  "serde",
  "serde_json",
+ "spec",
 ]
 
 [[package]]
@@ -1316,9 +1361,11 @@ dependencies = [
  "clap",
  "include_dir",
  "repo",
+ "serde",
  "serde_json",
  "spec",
  "tiny_http",
+ "ts-rs",
 ]
 
 [[package]]
@@ -1419,6 +1466,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "nodejs-semver"
+version = "8.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63379122a1a60f1e944550c098caadfdb3f102e651c91f652aec9453a905dd18"
+dependencies = [
+ "smallvec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1450,6 +1507,99 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "ordered-float"
+version = "5.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f59006ce1e204c30956638535b74d317bca99477b9356dfaec54c37f6f600ab"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "pack"
+version = "0.1.0"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "pack-cargo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "document",
+ "pack",
+ "semver",
+]
+
+[[package]]
+name = "pack-composer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "document",
+ "pack",
+]
+
+[[package]]
+name = "pack-gomod"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "pack",
+]
+
+[[package]]
+name = "pack-maven"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "pack",
+ "roxmltree",
+]
+
+[[package]]
+name = "pack-npm"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "document",
+ "nodejs-semver",
+ "pack",
+]
+
+[[package]]
+name = "pack-pubspec"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "document",
+ "pack",
+]
+
+[[package]]
+name = "pack-pyproject"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "document",
+ "pack",
+]
+
+[[package]]
+name = "packager"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "wasmtime",
+ "wasmtime-wasi",
+]
+
+[[package]]
+name = "parallel"
+version = "0.1.0"
 
 [[package]]
 name = "percent-encoding"
@@ -1658,9 +1808,10 @@ dependencies = [
  "git2",
  "graph",
  "host",
+ "lang",
+ "packager",
  "spec",
  "view",
- "wasmtime",
 ]
 
 [[package]]
@@ -1678,11 +1829,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rule-calls"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
+ "word",
+]
+
+[[package]]
+name = "rule-carries"
+version = "0.1.0"
+dependencies = [
+ "kit",
  "word",
 ]
 
@@ -1692,6 +1859,20 @@ version = "0.1.0"
 dependencies = [
  "kit",
  "serde_json",
+]
+
+[[package]]
+name = "rule-confine"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
+name = "rule-copies"
+version = "0.1.0"
+dependencies = [
+ "kit",
 ]
 
 [[package]]
@@ -1706,8 +1887,6 @@ name = "rule-deny"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
- "word",
 ]
 
 [[package]]
@@ -1715,7 +1894,14 @@ name = "rule-each"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
+ "word",
+]
+
+[[package]]
+name = "rule-empty"
+version = "0.1.0"
+dependencies = [
+ "kit",
  "word",
 ]
 
@@ -1736,6 +1922,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rule-factory"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
 name = "rule-files"
 version = "0.1.0"
 dependencies = [
@@ -1744,11 +1937,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rule-free"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
+name = "rule-inherit"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
 name = "rule-nesting"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
 ]
 
 [[package]]
@@ -1756,11 +1962,32 @@ name = "rule-once"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
+]
+
+[[package]]
+name = "rule-opens"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "word",
+]
+
+[[package]]
+name = "rule-origins"
+version = "0.1.0"
+dependencies = [
+ "kit",
 ]
 
 [[package]]
 name = "rule-owned"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
+name = "rule-pair"
 version = "0.1.0"
 dependencies = [
  "kit",
@@ -1793,7 +2020,14 @@ name = "rule-siblings"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
+ "word",
+]
+
+[[package]]
+name = "rule-tree"
+version = "0.1.0"
+dependencies = [
+ "kit",
  "word",
 ]
 
@@ -1802,6 +2036,7 @@ name = "rule-tsc"
 version = "0.1.0"
 dependencies = [
  "kit",
+ "word",
 ]
 
 [[package]]
@@ -1809,7 +2044,22 @@ name = "rule-twins"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
+]
+
+[[package]]
+name = "rule-unique"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "word",
+]
+
+[[package]]
+name = "rule-unsaid"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "word",
 ]
 
 [[package]]
@@ -1817,7 +2067,6 @@ name = "rule-untracked"
 version = "0.1.0"
 dependencies = [
  "kit",
- "serde",
 ]
 
 [[package]]
@@ -1829,6 +2078,21 @@ dependencies = [
 
 [[package]]
 name = "rule-uses"
+version = "0.1.0"
+dependencies = [
+ "kit",
+]
+
+[[package]]
+name = "rule-vague"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "word",
+]
+
+[[package]]
+name = "rule-versions"
 version = "0.1.0"
 dependencies = [
  "kit",
@@ -1910,6 +2174,28 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "saphyr"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0f11167c67bce89a26f450f8621bcc6faff72d463a717db7c4f30d9c94a23b55"
+dependencies = [
+ "hashlink",
+ "ordered-float",
+ "saphyr-parser",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "scopeguard"
@@ -2049,7 +2335,7 @@ name = "spec"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "contract",
+ "config",
  "globset",
  "kdl",
  "serde",
@@ -2327,6 +2613,28 @@ name = "tree-sitter-language"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
+
+[[package]]
+name = "ts-rs"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "756050066659291d47a554a9f558125db17428b073c5ffce1daf5dcb0f7231d8"
+dependencies = [
+ "thiserror 2.0.21",
+ "ts-rs-macros",
+]
+
+[[package]]
+name = "ts-rs-macros"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d90eea51bc7988ef9e674bf80a85ba6804739e535e9cab48e4bb34a8b652aa"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "termcolor",
+]
 
 [[package]]
 name = "typenum"

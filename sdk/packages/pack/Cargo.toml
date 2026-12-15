@@ -1,0 +1,12 @@
+[package]
+name = "pack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a language's packager is written with"
+
+[dependencies]
+wit-bindgen.workspace = true
+
+[lints]
+workspace = true

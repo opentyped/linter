@@ -1,0 +1,6 @@
+[package]
+name = "b"
+
+[dependencies]
+c = { path = "../c" }
+serde = "1"

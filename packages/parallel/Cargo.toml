@@ -1,0 +1,11 @@
+[package]
+name = "parallel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The same work on many things, on every core"
+
+[dependencies]
+
+[lints]
+workspace = true

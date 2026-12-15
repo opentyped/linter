@@ -1,0 +1,17 @@
+[package]
+name = "rule-tree"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What is in a directory, however deep, and how it is called"
+
+[lib]
+name = "tree"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

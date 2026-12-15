@@ -1,0 +1,15 @@
+[package]
+name = "document"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a TOML or JSON file says, and on which lines"
+
+[dependencies]
+anyhow.workspace = true
+saphyr.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

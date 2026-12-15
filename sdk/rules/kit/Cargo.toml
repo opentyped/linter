@@ -1,0 +1,16 @@
+[package]
+name = "kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a rule is written with"
+
+[dependencies]
+config.workspace = true
+kind.workspace = true
+serde_json.workspace = true
+wit-bindgen.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

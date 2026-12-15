@@ -1,0 +1,124 @@
+name = "elixir"
+
+# Where Mix builds, and what Hex leaves in each package it fetched.
+installed = ["_build", "*/.hex"]
+
+[[grammars]]
+extensions = ["ex", "exs"]
+module = "https://github.com/elixir-lang/tree-sitter-elixir/releases/download/v0.3.5/tree-sitter-elixir.wasm"
+sha256 = "1818ae0d7343f880abb0b7932c9a815f09896ca67b3e126096a2dd7677d1477b"
+
+[imports]
+separator = "."
+# A module has one name, wherever it is written.
+here = "anywhere"
+roots = { __MODULE__ = "here" }
+
+[imports.scope]
+flat = true
+
+[query]
+marks = ":"
+clauses = true
+# A struct may be made of what is elsewhere.
+partial = ["field"]
+without = ["class", "struct", "union", "trait", "enum", "enum-member", "method", "variable", "constant", "return"]
+text = '''
+((call target: (identifier) @_is (arguments . (alias) @name) (do_block)) @module (#eq? @_is "defmodule"))
+((call target: (identifier) @_is (arguments . (alias) @name) (do_block)) @interface (#eq? @_is "defprotocol"))
+; It is of the type it is for, or of the one around it.
+((call target: (identifier) @_is (arguments . (alias) @implements (keywords (pair key: (keyword) @_for value: (alias) @name))) (do_block)) @impl
+  (#eq? @_is "defimpl") (#match? @_for "^for:"))
+((call target: (identifier) @_is (arguments . (alias) @implements .) (do_block)) @impl (#eq? @_is "defimpl"))
+((call target: (identifier) @_is (arguments . [(identifier) @name (call target: (identifier) @name)])) @function @public
+  (#eq? @_is "defdelegate"))
+((call target: (identifier) @_is (arguments . [
+  (identifier) @name
+  (call target: (identifier) @name)
+  (binary_operator left: (identifier) @name operator: "when")
+  (binary_operator left: (call target: (identifier) @name) operator: "when")
+])) @function (#any-of? @_is "def" "defp"))
+((call target: (identifier) @_is (arguments . [
+  (identifier) @name
+  (call target: (identifier) @name)
+  (binary_operator left: (identifier) @name operator: "when")
+  (binary_operator left: (call target: (identifier) @name) operator: "when")
+])) @macro (#any-of? @_is "defmacro" "defmacrop"))
+((call target: (identifier) @_is (arguments (keywords (pair key: (keyword) @name) @field)))
+  (#eq? @_is "defstruct"))
+((call target: (identifier) @_is (arguments (list (keywords (pair key: (keyword) @name) @field))))
+  (#eq? @_is "defstruct"))
+((call target: (identifier) @_is (arguments (list (atom) @name @field))) (#eq? @_is "defstruct"))
+((unary_operator operator: "@" operand: (call target: (identifier) @_is
+  (arguments (binary_operator left: [(identifier) @name (call target: (identifier) @name)] operator: "::")))) @type-alias
+  (#any-of? @_is "type" "typep" "opaque"))
+
+((call target: (identifier) @_is) @public (#any-of? @_is "defmodule" "defprotocol" "def" "defmacro"))
+((unary_operator operator: "@" operand: (call target: (identifier) @_is)) @public (#any-of? @_is "type" "opaque"))
+((call target: (identifier) @_is (arguments [(keywords (pair) @public) (list (keywords (pair) @public)) (list (atom) @public)]))
+  (#eq? @_is "defstruct"))
+((unary_operator operator: "@" operand: (call target: (identifier) @_is)) @attribute
+  (#any-of? @_is "spec" "impl" "deprecated" "doc"))
+((unary_operator operator: "@" operand: (call target: (identifier) @_is (arguments (alias) @implements)))
+  (#eq? @_is "behaviour"))
+
+; What is no name is taken apart where it is taken, and called as it is written.
+((call target: (identifier) @_is (arguments . (call (arguments [
+  (identifier) @name
+  (binary_operator left: (identifier) @name operator: ["\\\\" "="])
+  (binary_operator left: [(map) (list) (tuple) (string) (bitstring) (atom) (integer) (alias) (nil) (boolean)] operator: "=" right: (identifier) @name)
+] @param))))
+  (#any-of? @_is "def" "defp" "defmacro" "defmacrop" "defdelegate"))
+((call target: (identifier) @_is (arguments . (binary_operator left: (call (arguments [
+  (identifier) @name
+  (binary_operator left: (identifier) @name operator: ["\\\\" "="])
+  (binary_operator left: [(map) (list) (tuple) (string) (bitstring) (atom) (integer) (alias) (nil) (boolean)] operator: "=" right: (identifier) @name)
+] @param)) operator: "when")))
+  (#any-of? @_is "def" "defp" "defmacro" "defmacrop"))
+((call target: (identifier) @_is (arguments . (call (arguments [
+  (map) (list) (tuple) (string) (charlist) (bitstring) (atom) (quoted_atom) (integer) (float) (char) (boolean) (nil)
+  (alias) (unary_operator) (call) (sigil) (keywords) (binary_operator operator: ["<>" "++" "|" "::" "in"])
+] @param @name))))
+  (#any-of? @_is "def" "defp" "defmacro" "defmacrop" "defdelegate"))
+((call target: (identifier) @_is (arguments . (binary_operator left: (call (arguments [
+  (map) (list) (tuple) (string) (charlist) (bitstring) (atom) (quoted_atom) (integer) (float) (char) (boolean) (nil)
+  (alias) (unary_operator) (call) (sigil) (keywords) (binary_operator operator: ["<>" "++" "|" "::" "in"])
+] @param @name)) operator: "when")))
+  (#any-of? @_is "def" "defp" "defmacro" "defmacrop"))
+
+((call target: (identifier) @_is) @branch (#any-of? @_is "if" "unless"))
+((call target: (identifier) @_is (do_block (else_block) @arm)) (#any-of? @_is "if" "unless"))
+; `else if`, which ends twice.
+((else_block . (call target: (identifier) @_is) @not .) (#eq? @_is "if"))
+((call target: (identifier) @_is) @match (#any-of? @_is "case" "cond" "receive" "with"))
+((call target: (identifier) @_is (do_block (stab_clause) @arm)) (#any-of? @_is "case" "cond" "receive"))
+((call target: (identifier) @_is) @loop (#eq? @_is "for"))
+(anonymous_function) @closure
+((call target: (identifier) @_is (arguments)? @arguments) @call
+  (#not-any-of? @_is "defmodule" "defprotocol" "defimpl" "def" "defp" "defmacro" "defmacrop" "defstruct"
+    "defguard" "defguardp" "defdelegate" "defexception" "if" "unless" "case" "cond" "receive" "with" "for"
+    "alias" "import" "require" "use"))
+(call target: (dot) (arguments)? @arguments) @call
+; `@spec` and `@limit` are written as calls, and what a `def` starts with too.
+(unary_operator operator: "@" operand: (call) @not)
+((call target: (identifier) @_is (arguments . [(call) @not (binary_operator left: (call) @not operator: "when")]))
+  (#any-of? @_is "def" "defp" "defmacro" "defmacrop" "defguard" "defguardp" "defdelegate"))
+[(string) (charlist) (sigil) (integer) (float) (boolean) (nil) (char)] @literal
+(comment) @comment
+
+((call target: (identifier) @_is (arguments . [(alias) (dot left: (identifier) right: (alias))] @import .)) (#eq? @_is "alias"))
+((call target: (identifier) @_is (arguments . [(alias) (dot left: (identifier) right: (alias))] @import (keywords (pair key: (keyword) @_as value: (alias) @alias))))
+  (#any-of? @_is "alias" "require") (#match? @_as "^as:"))
+((call target: (identifier) @_is (arguments . (dot left: [(alias) (dot left: (identifier) right: (alias))] @import right: (tuple (alias) @name)))) (#eq? @_is "alias"))
+((call target: (identifier) @_is (arguments . [(alias) (dot left: (identifier) right: (alias))] @import) @open) (#eq? @_is "import"))
+
+; `__MODULE__.Error`
+((dot left: (identifier) @_here right: (alias)) @reference.type (#eq? @_here "__MODULE__"))
+(alias) @reference.type
+(call target: (dot left: (alias) right: (identifier)) @reference)
+((call target: (dot left: (identifier) @_here right: (identifier)) @reference) (#eq? @_here "__MODULE__"))
+((call target: (identifier) @reference)
+  (#not-any-of? @reference "defmodule" "defprotocol" "defimpl" "def" "defp" "defmacro" "defmacrop" "defstruct"
+    "defguard" "defguardp" "defdelegate" "defexception" "if" "unless" "case" "cond" "receive" "with" "for"
+    "alias" "import" "require" "use"))
+'''

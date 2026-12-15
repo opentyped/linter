@@ -1,0 +1,6 @@
+src/a: is in a circle: src/a → src/b → src/c → src/a
+src/a.rs: is in a circle: src/a.rs → src/b.rs → src/c.rs → src/a.rs
+src/b: is in a circle: src/b → src/c → src/a → src/b
+src/b.rs: is in a circle: src/b.rs → src/c.rs → src/a.rs → src/b.rs
+src/c: is in a circle: src/c → src/a → src/b → src/c
+src/c.rs: is in a circle: src/c.rs → src/a.rs → src/b.rs → src/c.rs

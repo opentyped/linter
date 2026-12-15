@@ -1,0 +1,16 @@
+use crate::bindings::opentyped::packages::manifests::Workspace;
+
+/// What a pack that does not say `fits` says.
+#[must_use]
+pub const fn unknown(_: Option<&str>, _: &str) -> Option<bool> {
+    None
+}
+
+/// What a pack that does not say `gather` says.
+///
+/// # Errors
+///
+/// Always.
+pub const fn nothing(_: &str) -> Result<Workspace, &'static str> {
+    Err("this manager has no such file")
+}

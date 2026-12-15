@@ -1,99 +1,25 @@
-use std::{ops::Range, sync::Arc};
+use std::{collections::HashMap, ops::Range, sync::Arc};
 
-use serde::Serialize;
+use lang::{Allow, Language, Node, Syntax};
 
-use crate::{
-    Kind, Language, Shape,
-    module::{parent, within},
-};
+use crate::{Package, Workspace};
 
-/// Something declared.
-#[derive(Clone, Debug, Default, Serialize)]
-pub struct Node {
-    /// Its index in [`Graph::nodes`].
-    pub id: u32,
-    /// What it is declared in; `None` for a file.
-    pub parent: Option<u32>,
-    /// The file it is in, an index into [`Graph::files`].
-    #[serde(skip)]
-    pub file: u32,
-    /// What it is.
-    pub kind: Kind,
-    /// Its name; a file's is without its extension.
-    pub name: String,
-    /// The lines it is on.
-    pub span: Span,
-    /// Whether it can be named from outside.
-    pub public: bool,
-    /// Whether it is test code.
-    pub test: bool,
-    /// How it is declared.
-    pub signature: Signature,
-}
-
-/// The lines of a file something is on, from 1.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
-pub struct Span {
-    /// The first.
-    pub first: u32,
-    /// The last.
-    pub last: u32,
-    /// How many of them are test code inside something that is not.
-    pub test: u32,
-}
-
-/// What a declaration says beside its name, as written.
-#[derive(Clone, Debug, Default, Serialize)]
-pub struct Signature {
-    /// What it takes, the receiver excluded.
-    pub params: Vec<Param>,
-    /// What it returns, or the type of a field.
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
-    /// The type it is a member of, wherever it is written.
-    pub of: Option<String>,
-    /// Its attributes, decorators or annotations.
-    pub attributes: Vec<String>,
-}
-
-/// One piece of code inside a declaration.
+/// A name in full.
 #[derive(Clone, Debug)]
-pub struct Syntax {
-    /// What it is.
-    pub shape: Shape,
-    /// The piece around it, an index into its file's.
-    pub parent: Option<u32>,
-    /// The node it is in.
-    pub node: u32,
-    /// The lines it is on.
-    pub span: Span,
-    /// What is called, or a literal or comment, as written.
+pub struct Spelled {
+    /// All of it.
     pub text: String,
+    /// How much of it is as an import writes it; after it are members.
+    pub(crate) path: usize,
 }
 
-/// A parameter.
-#[derive(Clone, Debug, Serialize)]
-pub struct Param {
-    /// Its name or pattern.
-    pub name: String,
-    /// Its type, as written.
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
-}
-
-impl Node {
-    /// A `kind` called `name`, of which nothing else is known yet.
-    pub(crate) fn new(kind: Kind, name: &str, span: Span) -> Self {
-        Self { kind, name: name.to_owned(), span, ..Self::default() }
-    }
-}
-
-impl Span {
-    /// How many lines it has, test code excluded.
-    #[must_use]
-    pub fn lines(self) -> u32 {
-        (self.last + 1).saturating_sub(self.first + self.test)
-    }
+/// What a name is outside the project.
+#[derive(Clone, Debug)]
+pub struct Origin {
+    /// Its name there.
+    pub name: Spelled,
+    /// The package it is in, when that is known.
+    pub target: Target,
 }
 
 /// One place naming something.
@@ -104,7 +30,9 @@ pub struct Reference {
     /// Its line, from 1.
     pub line: u32,
     /// What is named, an imported alias replaced by its import.
-    pub text: String,
+    pub name: Spelled,
+    /// What that is outside the project, when a file of it only passes it on: one of these.
+    pub origins: Vec<Origin>,
     /// Where that is.
     pub target: Target,
     /// The node named, when it is known.
@@ -124,28 +52,6 @@ pub enum Target {
     External(String),
     /// Not known: the language's own library, code that is generated, a mistake.
     Unknown,
-}
-
-/// A comment that says some rules do not count in one place.
-#[derive(Clone, Debug)]
-pub struct Allow {
-    /// The line it is on.
-    pub line: u32,
-    /// The rules, by the names the spec gives them.
-    pub rules: Vec<String>,
-    /// Why; empty when it does not say.
-    pub reason: String,
-    /// The lines it is about; `None` is the whole file.
-    pub lines: Option<(u32, u32)>,
-}
-
-impl Allow {
-    /// Whether it is about `line`; what is about no line is about the file.
-    #[must_use]
-    pub fn covers(&self, line: Option<u32>) -> bool {
-        let Some((first, last)) = self.lines else { return true };
-        line.is_some_and(|line| (first..=last).contains(&line))
-    }
 }
 
 /// A file of the project.
@@ -169,17 +75,6 @@ pub struct File {
     pub references: Range<u32>,
 }
 
-/// A package of the project, by its manifest.
-#[derive(Clone, Debug)]
-pub struct Manifest {
-    /// Its path, an index into [`Graph::files`].
-    pub file: u32,
-    /// The language it is of.
-    pub language: Arc<Language>,
-    /// Whether code calls packages what manifests do.
-    pub called_so: bool,
-}
-
 /// Every file, node and reference; those of one file are beside each other.
 #[derive(Debug, Default)]
 pub struct Graph {
@@ -190,9 +85,15 @@ pub struct Graph {
     /// By file, then in source order.
     pub references: Vec<Reference>,
     /// The project's packages.
-    pub packages: Vec<Manifest>,
+    pub packages: Vec<Package>,
+    /// What is read of it, as the spec has them.
+    pub languages: Vec<Arc<Language>>,
+    /// What says which of them are worked on together.
+    pub workspaces: Vec<Workspace>,
     /// The paths that were not looked at, but for what Git ignores.
     pub ignored: Vec<String>,
+    /// What is written for a type outside of it, by the type.
+    pub(crate) owned: HashMap<u32, Vec<u32>>,
 }
 
 impl Graph {
@@ -207,6 +108,30 @@ impl Graph {
     #[must_use]
     pub fn nodes_of(&self, file: &File) -> &[Node] {
         &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
+    }
+
+    /// Where each part of `name`, written at `reference`, ends in its text, as the language
+    /// there joins them: what comes after is in it. `std`, `std::fs` and `std::fs::read`.
+    #[must_use]
+    pub fn parts(&self, reference: &Reference, name: &Spelled) -> Vec<u32> {
+        let Spelled { text, path } = name;
+        let language = &self.files[self.nodes[reference.from as usize].file as usize].language;
+        let mut ends = Vec::new();
+        if let Some(language) = language {
+            let imports = &language.imports();
+            let (before, after) = text.split_at(*path);
+            let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
+                text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
+            };
+            ends = find(before, &imports.separator, 0);
+            // Code may write all of a name: `\Symfony\Process::run`.
+            ends.extend(find(after, &imports.separator, before.len()));
+            ends.extend(find(after, imports.member(), before.len()));
+            ends.sort_unstable();
+            ends.dedup();
+        }
+        ends.push(text.len());
+        ends.into_iter().map(|end| end as u32).collect()
     }
 
     /// What `file` names.
@@ -230,23 +155,42 @@ impl Graph {
         self.files.push(file);
     }
 
+    /// Says which type each node is a member of: the node, then the type's.
+    pub(crate) fn own(&mut self, mut owners: Vec<(u32, u32)>) {
+        owners.sort_unstable();
+        for (node, owner) in owners {
+            let node = &mut self.nodes[node as usize];
+            node.signature.owner = Some(owner);
+            if node.parent != Some(owner) {
+                self.owned.entry(owner).or_default().push(node.id);
+            }
+        }
+    }
+
     /// The package `file` is in: the nearest manifest of its language above it.
     #[must_use]
-    pub fn package(&self, file: &File) -> Option<&Manifest> {
-        let path = |one: &Manifest| self.files[one.file as usize].path.as_str();
-        let holds = |one: &&Manifest| {
-            let speaks = |language: &Arc<Language>| language.family() == one.language.family();
-            let own = path(one) == file.path;
-            own || file.language.as_ref().is_some_and(speaks)
-                && within(parent(path(one)), &file.path)
+    pub fn package(&self, file: &File) -> Option<&Package> {
+        let holds = |one: &&Package| {
+            let speaks = file.language.as_ref().is_some_and(|language| one.speaks(language));
+            one.path == file.path || speaks && one.holds(&file.path)
         };
-        self.packages.iter().filter(holds).max_by_key(|one| parent(path(one)).len())
+        self.packages.iter().filter(holds).max_by_key(|one| one.directory().len())
     }
 
     /// The path of the file `node` is in.
     #[must_use]
     pub fn path(&self, node: &Node) -> &str {
         &self.files[node.file as usize].path
+    }
+
+    /// What is directly in `node`, and, of a type, what is written for it elsewhere: an `impl`
+    /// and its methods, a method with a receiver.
+    #[must_use]
+    pub fn inside(&self, node: &Node) -> Vec<&Node> {
+        let own = self.nodes_of(&self.files[node.file as usize]).iter();
+        let own = own.filter(|inner| inner.parent == Some(node.id));
+        let elsewhere = self.owned.get(&node.id).into_iter().flatten();
+        own.chain(elsewhere.map(|at| &self.nodes[*at as usize])).collect()
     }
 
     /// What `node` is in, innermost first.

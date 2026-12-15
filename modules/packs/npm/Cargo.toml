@@ -1,0 +1,19 @@
+[package]
+name = "pack-npm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a package.json says"
+
+[lib]
+name = "npm"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+document.workspace = true
+nodejs-semver.workspace = true
+pack.workspace = true
+
+[lints]
+workspace = true

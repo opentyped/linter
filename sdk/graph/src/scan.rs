@@ -1,25 +1,15 @@
-use std::{
-    fs,
-    path::Path,
-    slice,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
-    thread,
-};
+use std::{collections::HashSet, fs, path::Path, slice, sync::Arc};
 
-use anyhow::{Context as _, Result, anyhow};
-use tree_sitter::{Parser, WasmStore, wasmtime::Engine};
+use anyhow::{Context as _, Error, Result};
+
+use lang::{Extract, Kind, Language, Names, Node, Parser, Span};
 
 use crate::{
-    File, Graph, Kind, Language, Manifest, Node, Span,
-    extract::{Facts, extract},
+    Ecosystem, File, Graph, Package, Workspace,
     index::Index,
-    manifest::Stated,
+    installed,
     module::{join, module, within},
-    name::Names,
-    package::Package,
+    settle::settle,
 };
 
 /// Which files there are, and which are special.
@@ -32,72 +22,75 @@ pub struct Paths<'a> {
     pub tests: &'a (dyn Fn(&str) -> bool + Sync),
 }
 
-/// The graph of the code under `root`.
+/// The graph of the code under `root`, read on every core by a `parser` each.
 ///
 /// # Errors
 ///
-/// When a file cannot be read, or a package's manifest is not one.
+/// When a file cannot be read, a package's manifest is not one, or there is installed code
+/// among the files.
 pub fn scan(
-    engine: &Engine,
+    parser: &(dyn Fn() -> Result<Parser> + Sync),
     root: &Path,
     languages: &[Arc<Language>],
+    ecosystems: &[Ecosystem],
     paths: Paths,
 ) -> Result<Graph> {
     let tests = paths.tests;
     let (paths, ignored) = paths.all.into_iter().partition(|path| !(paths.ignore)(path));
     let paths: Vec<String> = paths;
-    let packages = packages(root, &paths, languages)?;
+    installed::refuse(root, &paths, languages)?;
+    let (packages, workspaces) = packages(root, &paths, ecosystems)?;
     let mut graph = Graph { ignored, ..Graph::default() };
-    let mut names = Vec::with_capacity(paths.len());
-    let reader = || Reader::new(engine, root, languages, &packages, tests);
-    for (file, facts) in parallel(&paths, reader, Reader::read)? {
-        names.push(facts.names.after(graph.nodes.len() as u32));
-        graph.push(File { syntax: facts.code, allows: facts.allows, ..file }, facts.nodes);
+    let (mut names, mut types) = (Vec::with_capacity(paths.len()), Vec::new());
+    let reader = || Ok(Scanner::new(parser()?, root, languages, &packages, tests));
+    for (file, extract) in parallel::each(&paths, reader, Scanner::read)? {
+        let first = graph.nodes.len() as u32;
+        names.push(extract.names.after(first));
+        types.push(extract.types.after(first));
+        graph.push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
     }
     test(&mut graph, &names);
-    graph.packages = known(&graph, &packages);
     let files: Vec<u32> = (0..graph.files.len() as u32).collect();
     let index = Index::new(&graph, &names, &packages);
-    let references = parallel(&files, || Ok(&index), |index, file| Ok(index.references(*file)))?;
-    for (file, references) in graph.files.iter_mut().zip(references) {
+    let look = |index: &mut &Index, file: &u32| {
+        Ok((index.references(*file), index.known(*file, &types[*file as usize])))
+    };
+    for (at, (references, known)) in
+        parallel::each(&files, || Ok::<_, Error>(&index), look)?.into_iter().enumerate()
+    {
         let first = graph.references.len() as u32;
         graph.references.extend(references);
-        file.references = first..graph.references.len() as u32;
+        graph.files[at].references = first..graph.references.len() as u32;
+        graph.learn(known);
     }
+    graph.languages = languages.to_vec();
+    graph.packages = packages;
+    graph.workspaces = workspaces;
     Ok(graph)
 }
 
-fn packages(root: &Path, paths: &[String], languages: &[Arc<Language>]) -> Result<Vec<Package>> {
-    let mut packages = Vec::new();
-    for path in paths {
-        let name = path.rsplit('/').next().unwrap_or_default();
-        for language in languages {
-            let Some(rules) =
-                language.manifest.package.as_ref().filter(|rules| rules.manifest == name)
-            else {
-                continue;
-            };
-            let text = fs::read_to_string(root.join(path)).with_context(|| path.clone())?;
-            packages.push(Package::read(language, rules, path, &text)?);
-        }
+/// What the manifests and workspace files among `paths` say, each filled in with the others.
+fn packages(
+    root: &Path,
+    paths: &[String],
+    ecosystems: &[Ecosystem],
+) -> Result<(Vec<Package>, Vec<Workspace>)> {
+    let (mut packages, mut workspaces) = (Vec::new(), Vec::new());
+    // Languages that share files share the manifests too: each is one package.
+    let mut families = HashSet::new();
+    for ecosystem in ecosystems.iter().filter(|one| families.insert(one.language.family())) {
+        let (more, roots) = ecosystem.read(root, paths)?;
+        packages.extend(more);
+        workspaces.extend(roots);
     }
-    let shared: Vec<(String, Vec<Stated>)> = packages
-        .iter_mut()
-        .filter(|package| !package.shared.is_empty())
-        .map(|package| (package.directory.clone(), std::mem::take(&mut package.shared)))
-        .collect();
-    for package in &mut packages {
-        let around = shared.iter().filter(|(directory, _)| within(directory, &package.directory));
-        let nearest = around.max_by_key(|(directory, _)| directory.len());
-        package.share(nearest.map_or(&[], |(_, shared)| shared));
-    }
-    Ok(packages)
+    settle(&mut packages, &workspaces, ecosystems)?;
+    Ok((packages, workspaces))
 }
 
 /// Makes test code of the files that are modules others say are.
 fn test(graph: &mut Graph, names: &[Names]) {
     let home = |(file, names): (&File, &Names)| {
-        let imports = &file.language.as_ref()?.manifest.imports;
+        let imports = file.language.as_ref()?.imports();
         Some(module(imports, &file.path, names.namespace.as_deref()))
     };
     let homes: Vec<Option<String>> = graph.files.iter().zip(names).map(home).collect();
@@ -119,20 +112,8 @@ fn test(graph: &mut Graph, names: &[Names]) {
     }
 }
 
-/// `packages`, as the graph tells them.
-fn known(graph: &Graph, packages: &[Package]) -> Vec<Manifest> {
-    let file = |package: &Package| {
-        graph.files.binary_search_by(|file| file.path.cmp(&package.manifest)).ok()
-    };
-    let known = packages.iter().filter_map(|package| {
-        let (language, called_so) = (Arc::clone(&package.language), package.called_so());
-        Some(Manifest { file: file(package)? as u32, language, called_so })
-    });
-    known.collect()
-}
-
 /// Reads files, one at a time.
-struct Reader<'a> {
+struct Scanner<'a> {
     root: &'a Path,
     languages: &'a [Arc<Language>],
     packages: &'a [Package],
@@ -140,72 +121,44 @@ struct Reader<'a> {
     parser: Parser,
 }
 
-impl<'a> Reader<'a> {
-    fn new(
-        engine: &Engine,
+impl<'a> Scanner<'a> {
+    const fn new(
+        parser: Parser,
         root: &'a Path,
         languages: &'a [Arc<Language>],
         packages: &'a [Package],
         tests: &'a (dyn Fn(&str) -> bool + Sync),
-    ) -> Result<Self> {
-        let mut parser = Parser::new();
-        parser.set_wasm_store(WasmStore::new(engine)?)?;
-        Ok(Self { root, languages, packages, tests, parser })
+    ) -> Self {
+        Self { root, languages, packages, tests, parser }
     }
 
-    fn read(&mut self, path: &String) -> Result<(File, Facts)> {
+    fn read(&mut self, path: &String) -> Result<(File, Extract)> {
         let name = path.rsplit('/').next().unwrap_or_default();
-        let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
-        let mut dialects = self.languages.iter().map(|one| Some((one, one.dialect(extension)?)));
-        let language = dialects.find_map(|found| found);
+        let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
+        let language = self.languages.iter().find(|language| language.speaks(extension));
         let mut file = File { path: path.clone(), test: (self.tests)(path), ..File::default() };
-        let Some((language, dialect)) = language else {
+        let Some(language) = language else {
             // A manifest is a node too: its dependencies are named from it.
-            let package = self.packages.iter().find(|package| package.manifest == *path);
-            let node = package.map(|package| Node::new(Kind::File, &package.name, Span::default()));
-            return Ok((file, Facts { nodes: node.into_iter().collect(), ..Facts::default() }));
+            let package = self.packages.iter().find(|package| package.path == *path);
+            let node = package.map(|package| {
+                Node::new(
+                    Kind::File,
+                    package.manifest.name.as_deref().unwrap_or_default(),
+                    Span::default(),
+                )
+            });
+            return Ok((file, Extract { nodes: node.into_iter().collect(), ..Extract::default() }));
         };
         if self.root.join(path).is_symlink() {
             // What it leads to is read where it is, or is not the repository's.
             let file = File { broken: true, ..file };
-            return Ok((file, Facts::default()));
+            return Ok((file, Extract::default()));
         }
         let bytes = fs::read(self.root.join(path)).with_context(|| path.clone())?;
         let text = String::from_utf8_lossy(&bytes);
-        self.parser.set_language(&dialect.grammar)?;
-        let tree = self.parser.parse(text.as_ref(), None).with_context(|| path.clone())?;
-        let facts = extract((language.as_ref(), dialect), &tree, &text, stem);
+        let extract = self.parser.read(language, name, &text).with_context(|| path.clone())?;
         file.language = Some(Arc::clone(language));
-        file.broken = facts.broken;
-        Ok((file, facts))
+        file.broken = extract.broken;
+        Ok((file, extract))
     }
-}
-
-/// `work` on each of `items`, in their order, on every core; `start` is called once on each.
-fn parallel<I: Sync, S, O: Send>(
-    items: &[I],
-    start: impl Fn() -> Result<S> + Sync,
-    work: impl Fn(&mut S, &I) -> Result<O> + Sync,
-) -> Result<Vec<O>> {
-    let cores =
-        thread::available_parallelism().map_or(1, usize::from).min(items.len().div_ceil(16)).max(1);
-    let next = AtomicUsize::new(0);
-    let run = || -> Result<Vec<(usize, O)>> {
-        let (mut state, mut done) = (start()?, Vec::new());
-        loop {
-            let at = next.fetch_add(1, Ordering::Relaxed);
-            let Some(item) = items.get(at) else { return Ok(done) };
-            done.push((at, work(&mut state, item)?));
-        }
-    };
-    let mut done = Vec::with_capacity(items.len());
-    thread::scope(|scope| -> Result<()> {
-        let threads: Vec<_> = (0..cores).map(|_| scope.spawn(run)).collect();
-        for thread in threads {
-            done.extend(thread.join().map_err(|_| anyhow!("a reader panicked"))??);
-        }
-        Ok(())
-    })?;
-    done.sort_unstable_by_key(|(at, _)| *at);
-    Ok(done.into_iter().map(|(_, output)| output).collect())
 }

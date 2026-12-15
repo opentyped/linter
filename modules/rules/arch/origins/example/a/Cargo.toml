@@ -1,0 +1,7 @@
+[package]
+name = "a"
+
+[dependencies]
+serde.workspace = true
+log = "0.4"
+far = { git = "https://x.y/far" }

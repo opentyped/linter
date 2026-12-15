@@ -1,0 +1,9 @@
+[package]
+name = "kind"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The words for what code is made of"
+
+[lints]
+workspace = true

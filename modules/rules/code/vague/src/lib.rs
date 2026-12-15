@@ -1,0 +1,66 @@
+//! `vague`: words that would fit anything, and so are in no name: of a directory, a file, a
+//! module, a type or a function.
+//!
+//! ```kdl
+//! vague "util" "utils" "core" "shared" hint="name what it does"
+//! ```
+//!
+//! A word is one of a name, however the name joins them: `core` is in `CoreData`, `core_data` and
+//! `core/`, and not in `score`. Each has to be given as it is written: `util` is not `utils`.
+
+use std::collections::BTreeSet;
+
+use kit::{Config, Kind, Node, Project, Result};
+
+fn check(config: &Config, project: &Project) -> Result {
+    let words = config.words()?;
+    let hint: Option<String> = config.prop("hint")?;
+    if words.is_empty() {
+        return Err("`vague` takes the words that say nothing".to_owned());
+    }
+    if let Some(odd) = words.iter().find(|word| word::split(word) != [word.as_str()]) {
+        return Err(format!("`{odd}` is not one word in lower case"));
+    }
+    let vague = |name: &str| word::split(name).into_iter().find(|word| words.contains(word));
+    let tell = |path: &str, line: Option<u32>, name: &str, word: &str| {
+        let message = format!("`{name}` is called `{word}`, which says nothing of it");
+        kit::finding(path, line, message).hinted(hint.clone())
+    };
+    let mut found = Vec::new();
+    for path in project.files.iter().flat_map(|file| parts(project, file)).collect::<BTreeSet<_>>()
+    {
+        let name = path.rsplit('/').next().unwrap_or_default();
+        // What a file ends in says its format.
+        let stem = name.rsplit_once('.').filter(|_| project.files.iter().any(|it| it == path));
+        let stem = stem.map_or(name, |(stem, _)| stem);
+        found.extend(vague(stem).map(|word| tell(path, None, name, &word)));
+    }
+    for path in &project.sources {
+        let nodes = project.nodes(path).into_iter().filter(is_named);
+        found.extend(
+            nodes.filter_map(|node| {
+                Some(tell(path, Some(node.line), &node.name, &vague(&node.name)?))
+            }),
+        );
+    }
+    Ok(found)
+}
+
+/// `path` and every directory it is in that is of the layer: what is above is not called here.
+fn parts<'a>(project: &'a Project, path: &'a str) -> impl Iterator<Item = &'a str> {
+    let instances = || project.instances.iter().filter(|instance| path.starts_with(*instance));
+    let start = instances().map(String::len).max().unwrap_or_default();
+    let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
+    directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
+}
+
+/// Whether `node` is called what its author chose, and others call it. A file is told by its
+/// path, an `impl` is called as its type.
+fn is_named(node: &Node) -> bool {
+    !matches!(
+        node.kind,
+        Kind::File | Kind::Impl | Kind::Field | Kind::EnumMember | Kind::Constant | Kind::Variable
+    )
+}
+
+kit::rule!(check);

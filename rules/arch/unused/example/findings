@@ -1,4 +1,0 @@
-Cargo.toml:7: names `toml`, which no code here does
-Cargo.toml:8: names `word`, which no code here does
-Cargo.toml:11: names `libc`, which no code here does
-word/Cargo.toml:5: names `serde`, which no code here does

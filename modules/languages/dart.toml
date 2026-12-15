@@ -1,0 +1,193 @@
+name = "dart"
+
+# Where Dart keeps what it fetched and built.
+installed = [".dart_tool"]
+
+[[grammars]]
+extensions = ["dart"]
+module = "https://unpkg.com/@lumis-sh/wasm-dart@0.26.8/tree-sitter-dart.wasm"
+sha256 = "a2e3614410c88153dfc22b40b8e324c6b50d0bccbd72aae6ad7baed0b009e9f4"
+
+[imports]
+separator = "/"
+roots = { "." = "here", ".." = "parent", "" = "here" }
+here = "directory"
+endings = [".dart"]
+
+[imports.names]
+member = "."
+generics = "<"
+
+[package]
+manifest = "pubspec.yaml"
+module = "../../target/wasm32-wasip2/release/pubspec.wasm"
+
+[query]
+marks = "\"'"
+closing = "*/"
+without = ["struct", "union", "interface", "module", "macro"]
+text = '''
+(class_definition name: (_) @name) @class
+(extension_type_declaration name: (_) @name) @class
+(mixin_declaration . (_)? . (identifier) @name) @trait
+(enum_declaration name: (_) @name) @enum
+(enum_constant name: (_) @name) @enum-member
+(extension_declaration class: (_) @name) @impl
+(type_alias . (type_identifier) @name) @type-alias
+(program (function_signature name: (_) @name) @function . (function_body) @rest)
+(program (getter_signature name: (_) @name) @function . (function_body) @rest)
+(program (static_final_declaration_list (static_final_declaration . (identifier) @name @constant)))
+(program (initialized_identifier_list (initialized_identifier . (identifier) @name @variable)))
+(class_body (method_signature (function_signature name: (_) @name)) @method . (function_body) @rest)
+(class_body (declaration (function_signature name: (_) @name)) @method)
+(extension_body (method_signature (function_signature name: (_) @name)) @method . (function_body) @rest)
+(extension_body (declaration (function_signature name: (_) @name)) @method)
+(enum_body (method_signature (function_signature name: (_) @name)) @method . (function_body) @rest)
+(enum_body (declaration (function_signature name: (_) @name)) @method)
+(class_body (method_signature (getter_signature name: (_) @name)) @method . (function_body) @rest)
+(class_body (declaration (getter_signature name: (_) @name)) @method)
+(extension_body (method_signature (getter_signature name: (_) @name)) @method . (function_body) @rest)
+(extension_body (declaration (getter_signature name: (_) @name)) @method)
+(enum_body (method_signature (getter_signature name: (_) @name)) @method . (function_body) @rest)
+(enum_body (declaration (getter_signature name: (_) @name)) @method)
+(class_body (method_signature (setter_signature name: (_) @name)) @method . (function_body) @rest)
+(class_body (declaration (setter_signature name: (_) @name)) @method)
+(extension_body (method_signature (setter_signature name: (_) @name)) @method . (function_body) @rest)
+(extension_body (declaration (setter_signature name: (_) @name)) @method)
+(enum_body (method_signature (setter_signature name: (_) @name)) @method . (function_body) @rest)
+(enum_body (declaration (setter_signature name: (_) @name)) @method)
+(class_body (method_signature (constructor_signature . name: (identifier) @name)) @method . (function_body) @rest)
+(class_body (declaration (constructor_signature . name: (identifier) @name)) @method)
+(extension_body (method_signature (constructor_signature . name: (identifier) @name)) @method . (function_body) @rest)
+(extension_body (declaration (constructor_signature . name: (identifier) @name)) @method)
+(enum_body (method_signature (constructor_signature . name: (identifier) @name)) @method . (function_body) @rest)
+(enum_body (declaration (constructor_signature . name: (identifier) @name)) @method)
+(class_body (declaration (constant_constructor_signature name: (identifier) @name)) @method)
+(extension_body (declaration (constant_constructor_signature name: (identifier) @name)) @method)
+(enum_body (declaration (constant_constructor_signature name: (identifier) @name)) @method)
+(class_body (method_signature (factory_constructor_signature . (identifier) @name)) @method . (function_body) @rest)
+(class_body (declaration (factory_constructor_signature . (identifier) @name)) @method)
+(extension_body (method_signature (factory_constructor_signature . (identifier) @name)) @method . (function_body) @rest)
+(extension_body (declaration (factory_constructor_signature . (identifier) @name)) @method)
+(enum_body (method_signature (factory_constructor_signature . (identifier) @name)) @method . (function_body) @rest)
+(enum_body (declaration (factory_constructor_signature . (identifier) @name)) @method)
+(class_body (method_signature (operator_signature (binary_operator) @name)) @method . (function_body) @rest)
+(class_body (declaration (operator_signature (binary_operator) @name)) @method)
+(extension_body (method_signature (operator_signature (binary_operator) @name)) @method . (function_body) @rest)
+(extension_body (declaration (operator_signature (binary_operator) @name)) @method)
+(enum_body (method_signature (operator_signature (binary_operator) @name)) @method . (function_body) @rest)
+(enum_body (declaration (operator_signature (binary_operator) @name)) @method)
+(declaration (static_final_declaration_list (static_final_declaration . (identifier) @name @field)))
+(declaration (initialized_identifier_list (initialized_identifier . (identifier) @name @field)))
+(declaration (type_identifier) @type . (static_final_declaration_list (static_final_declaration . (identifier) @name @field)))
+(declaration (type_identifier) @type . (initialized_identifier_list (initialized_identifier . (identifier) @name @field)))
+
+; `_name` is for its own file.
+((class_definition name: (_) @_name) @public (#not-match? @_name "^_"))
+((extension_type_declaration name: (_) @_name) @public (#not-match? @_name "^_"))
+((mixin_declaration (identifier) @_name) @public (#not-match? @_name "^_"))
+((enum_declaration name: (_) @_name) @public (#not-match? @_name "^_"))
+((type_alias . (type_identifier) @_name) @public (#not-match? @_name "^_"))
+((program (function_signature name: (_) @_name) @public) (#not-match? @_name "^_"))
+((program (getter_signature name: (_) @_name) @public) (#not-match? @_name "^_"))
+((program (_ (_ . (identifier) @public))) (#not-match? @public "^_"))
+(enum_constant) @public
+(extension_declaration) @public
+((method_signature (_ name: (identifier) @_name)) @public (#not-match? @_name "^_"))
+((method_signature (factory_constructor_signature . (identifier) @_name)) @public (#not-match? @_name "^_"))
+(method_signature (operator_signature)) @public
+((declaration (_ name: (identifier) @_name)) @public (#not-match? @_name "^_"))
+((declaration (_ (_ . (identifier) @public))) (#not-match? @public "^_"))
+(annotation) @attribute
+
+(superclass (type_identifier) @implements)
+(interfaces (type_identifier) @implements)
+(mixins (type_identifier) @implements)
+(function_signature . (type_identifier) @returns @returns.of . name: (_))
+(function_signature . (void_type) @returns . name: (_))
+(getter_signature . (type_identifier) @returns @returns.of . "get")
+(formal_parameter (type_identifier) @type @param.of . name: (_) @name) @param
+(formal_parameter name: (_) @name) @param
+(formal_parameter (constructor_param (identifier) @name .)) @param
+; A function that is passed on is of what it is passed to.
+(function_expression parameters: (formal_parameter_list (formal_parameter) @not))
+
+(if_statement) @branch
+(conditional_expression) @branch
+(if_element) @branch
+(if_statement alternative: (_) @arm)
+(if_statement alternative: (if_statement) @arm)
+[(switch_statement) (switch_expression)] @match
+[(switch_statement_case) (switch_statement_default) (switch_expression_case)] @arm
+[(for_statement) (while_statement) (do_statement) (for_element)] @loop
+(function_expression) @closure
+([(identifier) (this) (super)] @call . (selector)* @rest . (selector (argument_part (arguments) @arguments)) @rest)
+((super) @call . (unconditional_assignable_selector) @rest . (selector (argument_part (arguments) @arguments)) @rest)
+(cascade_section (cascade_selector (identifier) @name) (argument_part)) @call
+(new_expression (arguments) @arguments) @call
+(const_object_expression (arguments) @arguments) @call
+(return_statement) @return
+[(string_literal) (decimal_integer_literal) (hex_integer_literal) (decimal_floating_point_literal) (true) (false) (null_literal)] @literal
+(uri (string_literal) @not)
+[(comment) (documentation_comment)] @comment
+
+(initialized_variable_definition name: (identifier) @local)
+(initialized_variable_definition (initialized_identifier . (identifier) @local))
+(for_loop_parts name: (identifier) @local)
+(catch_parameters (identifier) @local)
+(function_expression parameters: (formal_parameter_list (formal_parameter name: (identifier) @local)))
+(function_expression parameters: (formal_parameter_list (optional_formal_parameters (formal_parameter name: (identifier) @local))))
+(lambda_expression parameters: (function_signature name: (_) @local))
+(lambda_expression parameters: (function_signature (formal_parameter_list (formal_parameter name: (identifier) @local))))
+(variable_pattern (identifier) @local)
+(pattern_variable_declaration (record_pattern (constant_pattern (identifier) @local)))
+(pattern_variable_declaration (list_pattern (constant_pattern (identifier) @local)))
+(type_parameter . (type_identifier) @local.type)
+
+(import_specification (configurable_uri . (uri) @import) @open . ";")
+(import_specification (configurable_uri . (uri) @import) (identifier) @alias)
+(import_specification (configurable_uri . (uri) @import) . (combinator "show" (identifier) @name))
+(import_specification (configurable_uri . (uri) @import) @open . (combinator "hide" . (identifier) @but . ("," . (identifier) @but)* .))
+(library_export (configurable_uri . (uri) @import) @open @passed . ";")
+(library_export (configurable_uri . (uri) @import @passed) . (combinator "show" (identifier) @name))
+(library_export (configurable_uri . (uri) @import) @open @passed . (combinator "hide" . (identifier) @but . ("," . (identifier) @but)* .))
+; What is in several files is one library.
+(part_directive (uri) @import) @open @passed
+(part_of_directive (uri) @import) @open
+
+(type_identifier) @reference.type
+((identifier) @reference.near . (selector))
+((identifier) @reference.near . (selector (unconditional_assignable_selector (identifier))) @rest)
+((identifier) @reference.near . (selector (unconditional_assignable_selector (identifier))) . (selector (unconditional_assignable_selector (identifier))) @rest)
+((this) . (selector (unconditional_assignable_selector (identifier) @reference.member)))
+(annotation name: (identifier) @reference)
+(initialized_variable_definition value: (identifier) @reference.near)
+(argument (identifier) @reference.near)
+(return_statement (identifier) @reference.near)
+(expression_statement (identifier) @reference.near)
+(named_argument (identifier) @reference.near)
+(list_literal (identifier) @reference.near)
+(set_or_map_literal (identifier) @reference.near)
+(pair (identifier) @reference.near)
+(parenthesized_expression (identifier) @reference.near)
+(conditional_expression (identifier) @reference.near)
+(logical_and_expression (identifier) @reference.near)
+(logical_or_expression (identifier) @reference.near)
+(equality_expression (identifier) @reference.near)
+(relational_expression (identifier) @reference.near)
+(additive_expression (identifier) @reference.near)
+(multiplicative_expression (identifier) @reference.near)
+(if_null_expression (identifier) @reference.near)
+(unary_expression (identifier) @reference.near)
+(await_expression (identifier) @reference.near)
+(assignable_expression (identifier) @reference.near)
+(function_body (identifier) @reference.near)
+(function_expression_body (identifier) @reference.near)
+(template_substitution (identifier) @reference.near)
+(spread_element (identifier) @reference.near)
+(throw_expression (identifier) @reference.near)
+(yield_statement (identifier) @reference.near)
+(static_final_declaration (identifier) @reference.near)
+(initialized_identifier (identifier) @reference.near)
+(field_initializer (identifier) @reference.near)
+'''

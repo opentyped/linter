@@ -1,0 +1,16 @@
+[package]
+name = "rule-confine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What is used in some layers, and nowhere else"
+
+[lib]
+name = "confine"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

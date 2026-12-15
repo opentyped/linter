@@ -1,0 +1,158 @@
+name = "rust"
+
+# Cargo marks what it builds, as every cache should: https://bford.info/cachedir
+# `cargo vendor` writes the sums of what it put there.
+installed = ["*/CACHEDIR.TAG", "*/.cargo-checksum.json"]
+
+[[grammars]]
+extensions = ["rs"]
+module = "https://github.com/tree-sitter/tree-sitter-rust/releases/download/v0.24.2/tree-sitter-rust.wasm"
+sha256 = "24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738"
+
+[imports]
+passes_on = true
+separator = "::"
+# What a path may start with, and where that is.
+roots = { crate = "package", self = "here", super = "parent" }
+# `self` is the module the file is, not the directory it is in.
+here = "module"
+# Files that are their directory.
+index = ["mod", "lib", "main"]
+
+[imports.names]
+generics = "<"
+# `a::{b, c as d}` in one import.
+groups = ["{", ",", "}"]
+all = ["*"]
+alias = [" as "]
+# `a::self` is `a`.
+itself = "self"
+
+[package]
+manifest = "Cargo.toml"
+module = "../../target/wasm32-wasip2/release/cargo.wasm"
+
+# Every kind and shape of `wit/rule.wit` is captured here, or in `without`. A node's name is
+# `@name` and its type `@type`; when two patterns declare the same syntax, the later one
+# wins, and `@not` takes back an earlier one. The other captures say something of the node
+# around them, of the one they stand before (`@attribute`, `@test`), or of `@of`.
+[query]
+closing = "*/"
+without = ["class", "interface"]
+text = '''
+(mod_item name: (_) @name body: (_)) @module
+(struct_item name: (_) @name) @struct
+(union_item name: (_) @name) @union
+(enum_item name: (_) @name) @enum
+(enum_variant name: (_) @name) @enum-member @public
+(trait_item name: (_) @name) @trait
+(impl_item type: (_) @name) @impl
+; What is for a reference to it is for it.
+(impl_item type: (reference_type type: (_) @name)) @impl
+(type_item name: (_) @name) @type-alias
+(const_item name: (_) @name type: (_) @type) @constant
+(static_item name: (_) @name type: (_) @type) @variable
+(field_declaration name: (_) @name type: (_) @type) @field
+(struct_item body: (ordered_field_declaration_list type: (_) @type @field))
+(macro_definition name: (_) @name) @macro
+(function_item name: (_) @name) @function
+(impl_item body: (declaration_list (function_item name: (_) @name) @method))
+(trait_item body: (declaration_list (function_item name: (_) @name) @method @public))
+(trait_item body: (declaration_list (function_signature_item name: (_) @name) @method @public))
+; What a trait asks for is as public as the trait.
+(impl_item trait: (_) body: (declaration_list (function_item) @public))
+
+((visibility_modifier) @public (#not-eq? @public "pub(self)"))
+(attribute_item (attribute) @attribute)
+(function_item return_type: (_) @returns)
+(function_signature_item return_type: (_) @returns)
+(function_item return_type: [(type_identifier) (scoped_type_identifier)] @returns.of)
+(function_item return_type: (generic_type type: (_) @returns.of))
+; The two the language itself has for one or nothing, and one or an error.
+((function_item return_type: (generic_type
+  type: [(type_identifier) @_either (scoped_type_identifier name: (_) @_either)]
+  type_arguments: (type_arguments . [
+    (type_identifier) @returns.of
+    (scoped_type_identifier) @returns.of
+    (generic_type type: (_) @returns.of)
+  ])))
+  (#any-of? @_either "Option" "Result"))
+(impl_item trait: (_) @implements)
+; All the language itself can derive say how a value is handled, not what it is for.
+((attribute_item (attribute (identifier) @_name arguments: (token_tree (identifier) @derives)))
+  (#eq? @_name "derive")
+  (#not-any-of? @derives "Clone" "Copy" "Debug" "Default" "Eq" "Hash" "Ord" "PartialEq" "PartialOrd"))
+; `_` is a token, not a pattern with a name.
+(function_item parameters: (parameters (parameter pattern: _ @name type: (_) @type) @param))
+(function_item parameters: (parameters (parameter type: [(type_identifier) (scoped_type_identifier)] @param.of) @param))
+(function_item parameters: (parameters (parameter type: (generic_type type: (_) @param.of)) @param))
+(function_item parameters: (parameters (parameter type: (reference_type type: [(type_identifier) (scoped_type_identifier)] @param.of)) @param))
+(function_item parameters: (parameters (parameter type: (reference_type type: (generic_type type: (_) @param.of))) @param))
+(function_signature_item parameters: (parameters (parameter pattern: _ @name type: (_) @type) @param))
+; `cfg(test)`, and `cfg(all(…, test))`: what is only there in a test.
+((attribute_item (attribute (identifier) @_name arguments: (token_tree . (identifier) @_test .))) @test
+  (#eq? @_name "cfg") (#eq? @_test "test"))
+((attribute_item (attribute (identifier) @_name
+  arguments: (token_tree . (identifier) @_all . (token_tree (identifier) @_test) .))) @test
+  (#eq? @_name "cfg") (#eq? @_all "all") (#eq? @_test "test"))
+((attribute_item (attribute) @_name) @test (#eq? @_name "test"))
+
+(if_expression) @branch
+(else_clause) @arm
+(else_clause (if_expression) @not)
+(match_expression) @match
+(match_arm) @arm
+[(for_expression) (while_expression) (loop_expression)] @loop
+(closure_expression) @closure
+(call_expression arguments: (_) @arguments) @call
+; `parse::<u8>` is called `parse`.
+(call_expression function: (generic_function function: (_) @name)) @call
+(macro_invocation (token_tree) @arguments) @call
+(return_expression) @return
+[(string_literal) (raw_string_literal) (char_literal) (integer_literal) (float_literal) (boolean_literal)] @literal
+[(line_comment) (block_comment)] @comment
+
+[
+  (let_declaration pattern: (identifier) @local)
+  (parameter pattern: (identifier) @local)
+  (closure_parameters (identifier) @local)
+  (for_expression pattern: (identifier) @local)
+  (let_condition pattern: (identifier) @local)
+  (match_pattern (identifier) @local)
+  (tuple_pattern (identifier) @local)
+  (slice_pattern (identifier) @local)
+  (tuple_struct_pattern (identifier) @local)
+  (or_pattern (identifier) @local)
+  (ref_pattern (identifier) @local)
+  (mut_pattern (identifier) @local)
+  (reference_pattern (identifier) @local)
+  (captured_pattern . (identifier) @local)
+  (field_pattern (shorthand_field_identifier) @local)
+  (field_pattern pattern: (identifier) @local)
+  (type_parameter name: (type_identifier) @local.type)
+]
+
+; `let view = view();` calls what is declared outside.
+(block (let_declaration pattern: (_) @locals) @locals.since) @locals.until
+
+; `#[cfg(test)] mod tests;`, whose code is in a file of its own.
+(mod_item name: (_) @test.module !body)
+
+((attribute_item (attribute (identifier) @_name value: (string_literal (string_content) @import.file)))
+  (#eq? @_name "path"))
+((macro_invocation macro: (identifier) @_name (token_tree . (string_literal (string_content) @import.file)))
+  (#any-of? @_name "include" "include_str" "include_bytes"))
+(use_declaration argument: (_) @import)
+(extern_crate_declaration name: (_) @import)
+; A path starts with a module or a type: no value hides it.
+(scoped_identifier) @reference.type
+(scoped_type_identifier) @reference.type
+(type_identifier) @reference.type
+; Wherever a value may be: called, passed on, given a name.
+(_expression/identifier) @reference
+(call_expression function: (identifier) @reference)
+(shorthand_field_initializer (identifier) @reference)
+(field_expression value: (self) field: (field_identifier) @reference.member)
+; A macro's arguments are not parsed: the paths in them are read as tokens.
+(token_tree) @tokens
+'''

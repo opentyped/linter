@@ -1,0 +1,17 @@
+[package]
+name = "rule-siblings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Files that share a first word and want a directory"
+
+[lib]
+name = "siblings"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,68 @@
+//! `files`: what is in each directory of a layer, or in the root.
+//!
+//! ```kdl
+//! files {
+//!     require "Cargo.toml" "src/lib.rs"
+//!     only "src" "tests"
+//! }
+//! ```
+//!
+//! `require` takes paths, `only` names of what is directly inside. What is required is
+//! allowed too.
+
+use std::collections::BTreeSet;
+
+use kit::{Allowed, Config, Finding, Project, Result};
+
+struct Files {
+    require: Vec<String>,
+    only: Option<Allowed>,
+}
+
+impl Files {
+    fn read(config: &Config) -> Result<Self> {
+        let mut files = Self { require: Vec::new(), only: None };
+        let mut only: Option<Vec<String>> = None;
+        for child in config.children() {
+            match child.name.as_str() {
+                "require" => files.require.extend(child.words()?),
+                "only" => only.get_or_insert_default().extend(child.words()?),
+                other => return Err(format!("`files` takes `require` and `only`, not `{other}`")),
+            }
+        }
+        if files.require.is_empty() && only.is_none() {
+            return Err("`files` takes `require`, `only` or both".to_owned());
+        }
+        files.only = only.map(Allowed::from);
+        Ok(files)
+    }
+
+    /// Adds what is wrong in `directory`, which has the files `inside`.
+    fn look(&mut self, directory: &str, inside: &[&str], found: &mut Vec<Finding>) {
+        for missing in self.require.iter().filter(|path| !inside.contains(&path.as_str())) {
+            found.push(kit::finding(directory, None, format!("has no `{missing}`")));
+        }
+        let Some(only) = &mut self.only else { return };
+        let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
+        let names: BTreeSet<String> = inside.iter().map(|path| top(path)).collect();
+        for name in &names {
+            let allowed = only.has(|glob| word::matches(glob, name));
+            if !allowed && !self.require.iter().any(|path| top(path) == *name) {
+                found.push(kit::stray(&kit::below(directory, name), &only.names));
+            }
+        }
+    }
+}
+
+fn check(config: &Config, project: &Project) -> Result {
+    let (mut files, mut found) = (Files::read(config)?, Vec::new());
+    for directory in &project.instances {
+        let prefix = if directory.is_empty() { String::new() } else { format!("{directory}/") };
+        let inside = project.files.iter().filter_map(|path| path.strip_prefix(&prefix));
+        files.look(directory, &inside.collect::<Vec<_>>(), &mut found);
+    }
+    found.extend(files.only.iter().flat_map(Allowed::idle));
+    Ok(found)
+}
+
+kit::rule!(check);

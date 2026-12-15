@@ -1,0 +1,17 @@
+[package]
+name = "rule-unique"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Names two things have in one package"
+
+[lib]
+name = "unique"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

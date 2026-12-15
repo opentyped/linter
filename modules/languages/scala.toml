@@ -1,0 +1,151 @@
+name = "scala"
+
+# What sbt, Mill and Metals write.
+installed = []
+
+[[grammars]]
+extensions = ["scala", "sc"]
+module = "https://unpkg.com/@lumis-sh/wasm-scala@0.26.11/tree-sitter-scala.wasm"
+sha256 = "cb28b2de002096cc1ec6f7edf6c1ed067d2ed4b0a1584fa69b46711c40ad8305"
+
+[imports]
+separator = "."
+# What is declared is called by its package, wherever the file is.
+here = "anywhere"
+roots = { _root_ = "package" }
+
+[imports.scope]
+inherited = true
+# What an import of everything gives comes before what is in the package beside the file.
+hides = true
+
+[imports.names]
+keyword = "import "
+groups = ["{", ",", "}"]
+alias = [" => ", " as "]
+all = ["_", "*", "given"]
+generics = "["
+
+[query]
+closing = "*/"
+without = ["struct", "union", "interface", "impl", "macro"]
+text = '''
+(package_clause name: (_) @namespace !body)
+(package_clause name: (_) @name body: (_)) @module
+(package_object name: (_) @name) @module
+; The one there is of it: what is in it is called through its name.
+(object_definition name: (_) @name) @module
+(class_definition name: (_) @name) @class
+(trait_definition name: (_) @name) @trait
+(enum_definition name: (_) @name) @enum
+(simple_enum_case name: (_) @name) @enum-member
+(full_enum_case name: (_) @name) @enum-member
+(template_body (type_definition name: (_) @name) @type-alias)
+(compilation_unit (type_definition name: (_) @name) @type-alias)
+
+(compilation_unit [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function)
+(package_clause body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function))
+(object_definition body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function))
+(package_object body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function))
+(class_definition body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @method))
+(trait_definition body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @method))
+(given_definition body: (with_template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function))
+(given_definition body: (template_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @function))
+(extension_definition body: (function_definition name: (_) @name) @function)
+(enum_definition body: (enum_body [(function_definition name: (_) @name) (function_declaration name: (_) @name)] @method))
+
+(compilation_unit (val_definition pattern: (identifier) @name type: (_)? @type) @constant)
+(compilation_unit (var_definition pattern: (identifier) @name type: (_)? @type) @variable)
+(object_definition body: (template_body (val_definition pattern: (identifier) @name type: (_)? @type) @constant))
+(object_definition body: (template_body (var_definition pattern: (identifier) @name type: (_)? @type) @variable))
+(package_object body: (template_body (val_definition pattern: (identifier) @name type: (_)? @type) @constant))
+(package_object body: (template_body (var_definition pattern: (identifier) @name type: (_)? @type) @variable))
+(class_definition body: (template_body [
+  (val_definition pattern: (identifier) @name type: (_)? @type)
+  (var_definition pattern: (identifier) @name type: (_)? @type)
+  (val_declaration name: (_) @name type: (_) @type)
+  (var_declaration name: (_) @name type: (_) @type)
+] @field))
+(trait_definition body: (template_body [
+  (val_definition pattern: (identifier) @name type: (_)? @type)
+  (var_definition pattern: (identifier) @name type: (_)? @type)
+  (val_declaration name: (_) @name type: (_) @type)
+  (var_declaration name: (_) @name type: (_) @type)
+] @field))
+(enum_definition body: (enum_body [
+  (val_definition pattern: (identifier) @name type: (_)? @type)
+  (var_definition pattern: (identifier) @name type: (_)? @type)
+] @field))
+(object_definition body: (template_body (val_definition pattern: (identifiers (identifier) @name @constant))))
+(package_object body: (template_body (val_definition pattern: (identifiers (identifier) @name @constant))))
+(class_definition body: (template_body (val_definition pattern: (identifiers (identifier) @name @field))))
+(trait_definition body: (template_body (val_definition pattern: (identifiers (identifier) @name @field))))
+(enum_definition body: (enum_body (val_definition pattern: (identifiers (identifier) @name @field))))
+(class_definition (class_parameters (class_parameter name: (_) @name type: (_) @type) @field))
+(enum_definition (class_parameters (class_parameter name: (_) @name type: (_) @type) @field))
+(full_enum_case (class_parameters (class_parameter name: (_) @name type: (_) @type) @field))
+
+; What says nothing is for everyone.
+[
+  (package_clause) (package_object) (object_definition) (class_definition) (trait_definition) (enum_definition)
+  (simple_enum_case) (full_enum_case) (type_definition) (function_definition) (function_declaration)
+  (val_definition) (var_definition) (val_declaration) (var_declaration)
+] @public
+(val_definition pattern: (identifiers (identifier) @public))
+; What a class is made of is its own, unless it says so or is a case.
+(class_parameter ["val" "var"]) @public
+(class_definition "case" (class_parameters (class_parameter) @public))
+(full_enum_case (class_parameters (class_parameter) @public))
+(modifiers (access_modifier) @private)
+(class_parameter (modifiers (access_modifier) @private))
+(annotation) @attribute
+
+(extends_clause type: (_) @implements)
+(extension_definition (parameters (parameter name: (_) @local)))
+(function_definition return_type: (_) @returns)
+(function_declaration return_type: (_) @returns)
+(function_definition return_type: [(type_identifier) (stable_type_identifier)] @returns.of)
+(function_declaration return_type: [(type_identifier) (stable_type_identifier)] @returns.of)
+(function_definition (parameters (parameter name: (_) @name type: (_) @type) @param))
+(function_declaration (parameters (parameter name: (_) @name type: (_) @type) @param))
+(function_definition (parameters (parameter type: [(type_identifier) (stable_type_identifier)] @param.of) @param))
+(function_declaration (parameters (parameter type: [(type_identifier) (stable_type_identifier)] @param.of) @param))
+
+(if_expression) @branch
+(if_expression alternative: (_) @arm)
+(match_expression) @match
+(match_expression body: (_ (case_clause) @arm))
+[(for_expression) (while_expression) (do_while_expression)] @loop
+(lambda_expression) @closure
+(call_expression arguments: (case_block) @closure)
+(call_expression function: (_) arguments: (_) @arguments) @call
+(instance_expression) @call
+(return_expression) @return
+[(string) (interpolated_string_expression) (character_literal) (integer_literal) (floating_point_literal) (boolean_literal) (null_literal)] @literal
+[(comment) (block_comment)] @comment
+
+(block [(val_definition pattern: (identifier) @local) (var_definition pattern: (identifier) @local)])
+(indented_block [(val_definition pattern: (identifier) @local) (var_definition pattern: (identifier) @local)])
+(block [(function_definition name: (_) @local) (function_declaration name: (_) @local)])
+(indented_block (function_definition name: (_) @local))
+(lambda_expression parameters: (identifier) @local)
+(binding name: (_) @local)
+(enumerator . (identifier) @local)
+(case_clause pattern: (identifier) @local)
+(capture_pattern . (identifier) @local)
+(typed_pattern pattern: (identifier) @local)
+(tuple_pattern (identifier) @local)
+(case_class_pattern pattern: (identifier) @local)
+(self_type (identifier) @local)
+(type_parameters name: (_) @local.type)
+
+(import_declaration) @import
+
+(type_identifier) @reference.type
+(stable_type_identifier) @reference.type
+(expression/identifier) @reference
+(field_expression value: (identifier)) @reference
+(field_expression value: (field_expression)) @reference
+(annotation name: (_) @reference.type)
+(case_class_pattern type: (_) @reference.type)
+'''

@@ -1,0 +1,16 @@
+[package]
+name = "rule-inherit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a workspace has is taken from there"
+
+[lib]
+name = "inherit"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

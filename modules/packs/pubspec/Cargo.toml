@@ -1,0 +1,18 @@
+[package]
+name = "pack-pubspec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a pubspec.yaml says"
+
+[lib]
+name = "pubspec"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+document.workspace = true
+pack.workspace = true
+
+[lints]
+workspace = true

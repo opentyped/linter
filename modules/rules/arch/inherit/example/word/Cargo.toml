@@ -1,0 +1,6 @@
+[package]
+name = "word"
+
+[dependencies]
+serde = "1.0"
+libc = "0.2"

@@ -1,7 +1,4 @@
 # Written by `linter lock`.
-spec = "67bb899e29ea298ed0aadb819f1d926fea7fca132616150c8ebe32e3a6396661"
+spec = "2a56403c030c0fd3b84e9578b040b0e4b2e8e55c911efd1ca74e1316ea29ebc3"
 
 [modules]
-"https://github.com/tree-sitter/tree-sitter-rust/releases/download/v0.24.2/tree-sitter-rust.wasm" = "24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738"
-"https://github.com/tree-sitter/tree-sitter-typescript/releases/download/v0.23.2/tree-sitter-tsx.wasm" = "79e5da75ea62855a0cd67177685f0164eac87d5f630b3cbe1e0a099751ad30f8"
-"https://github.com/tree-sitter/tree-sitter-typescript/releases/download/v0.23.2/tree-sitter-typescript.wasm" = "778025db5a8be0e70f8ccc3671e486dfeddd048c25d9e8a70c26de2e1bf6f97d"

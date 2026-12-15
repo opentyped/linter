@@ -1,0 +1,3 @@
+[project]
+name = "other"
+dependencies = ["requests>=3"]

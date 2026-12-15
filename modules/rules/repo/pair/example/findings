@@ -1,0 +1,2 @@
+arch.spec:4: no code is in `sql/*.none`
+sql/two.up.sql: has no `sql/two.down.sql`

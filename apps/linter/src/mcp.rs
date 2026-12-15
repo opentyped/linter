@@ -3,11 +3,11 @@
 
 use std::io::{BufRead as _, stdin};
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, bail};
 use repo::Repo;
 use serde_json::{Value, json};
 
-use crate::{graph::Ask, output};
+use crate::{graph::Ask, output, place};
 
 /// The protocol's version these messages are of.
 const VERSION: &str = "2025-06-18";
@@ -63,26 +63,36 @@ fn tools() -> Value {
         });
         json!({ "name": name, "description": description, "inputSchema": schema })
     };
+    let text = json!({ "type": "string" });
     json!([
         tool(
+            "place",
+            "Before writing or moving a file: the layers it is in, what it may use there, and \
+             every rule it is held to. The file need not exist",
+            json!({ "path": text }),
+            &["path"],
+        ),
+        tool(
             "check",
-            "What in the repository is not as its arch.spec says, and how to fix it",
-            json!({}),
-            &[]
+            "After changing files: what in them is not as arch.spec says, and how to fix it",
+            json!({ "paths": {
+                "type": "array", "items": text,
+                "description": "Files or directories. All of it without them",
+            } }),
+            &[],
         ),
         tool(
             "find",
             "Declarations by name: words in any order, or a glob",
-            json!({ "query": { "type": "string" }, "max": { "type": "integer" } }),
+            json!({ "query": text, "max": { "type": "integer" } }),
             &["query"],
         ),
         tool(
             "show",
-            "What a file or declaration names, and what names it",
+            "What a file or declaration names, and every place that names it, to the line",
             json!({ "name": { "type": "string", "description": "A path, a name, or path:name" } }),
             &["name"],
         ),
-        tool("clusters", "Files that belong together by what they name", json!({}), &[]),
     ])
 }
 
@@ -98,16 +108,26 @@ fn call(open: &impl Fn() -> Result<Repo>, params: &Value) -> Value {
 
 fn run(open: &impl Fn() -> Result<Repo>, params: &Value) -> Result<Value> {
     let name = params["name"].as_str().context("which tool?")?;
-    let repo = open()?;
-    let lock = repo.locked()?;
-    if name == "check" {
-        let mut found = repo.check(&lock)?.findings;
-        if let Some(seen) = repo.seen()? {
-            seen.know(&mut found);
-        }
-        return Ok(serde_json::to_value(found)?);
-    }
     let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;
-    ask.answer(&repo.graph(&lock)?)
+    let repo = open()?;
+    Ok(match name {
+        "place" => {
+            let path = arguments["path"].as_str().context("`place` takes a `path`")?;
+            place::answer(&repo, path)?
+        }
+        "check" => {
+            let mut found = repo.judge()?.findings;
+            let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
+            let paths: Vec<String> = serde_json::from_value(paths)?;
+            let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;
+            found.narrow(&paths);
+            // What is known or let off is nothing to do about.
+            json!({ "findings": found.findings, "known": found.known.len() })
+        }
+        "find" | "show" => {
+            let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;
+            ask.answer(&repo.graph(&repo.locked()?)?)?
+        }
+        other => bail!("there is no tool `{other}`"),
+    })
 }

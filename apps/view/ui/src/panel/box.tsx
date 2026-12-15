@@ -2,6 +2,7 @@ import type { Box } from "../model/box";
 import type { File } from "../model/repo";
 import { type Tie, ties } from "../model/tie";
 import { Files } from "./file";
+import { Head } from "./head";
 import { Swatch } from "./swatch";
 
 type Props = {
@@ -16,16 +17,12 @@ export function Inside({ box, onSelect, onPackage }: Props) {
   const lines = box.files.reduce((sum, file) => sum + file.lines, 0);
   return (
     <section>
-      <div className="title">
-        <h2>{box.name}</h2>
-        <button
-          onClick={() => {
-            onSelect(null);
-          }}
-        >
-          Close
-        </button>
-      </div>
+      <Head
+        title={box.name}
+        onClose={() => {
+          onSelect(null);
+        }}
+      />
       <p>
         {box.layer === null ? "" : `${box.layer}, `}
         {box.files.length.toLocaleString()} files, {lines.toLocaleString()} lines

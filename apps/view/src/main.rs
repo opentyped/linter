@@ -1,7 +1,7 @@
 //! `linter-view`: a page on this machine that shows a codebase: its files, how they depend
 //! and cluster, and what is wrong with them. Each load looks at the code anew.
 
-mod data;
+mod feed;
 
 use std::{io::Write as _, net::Ipv4Addr, path::PathBuf};
 
@@ -9,8 +9,10 @@ use anyhow::{Result, anyhow};
 use clap::Parser;
 use include_dir::{Dir, include_dir};
 use repo::Repo;
-use serde_json::Value;
+use serde::Serialize;
 use tiny_http::{Header, Method, Request, Response, Server};
+
+use crate::feed::Sent;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -37,11 +39,11 @@ fn main() -> Result<()> {
         let open = || Repo::open(&directory, &cache);
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
-            "/data.json" => Answer::json(open().and_then(|repo| data::map(&repo))),
-            "/problems.json" => Answer::json(open().and_then(|repo| data::problems(&repo))),
+            "/map.json" => Answer::json(open().and_then(|repo| Sent::of(&repo))),
+            "/problems.json" => Answer::json(open().and_then(|repo| Ok(repo.judge()?.findings))),
             path => Answer::page(path),
         };
-        // Who asked may be gone: nobody to tell.
+        #[expect(clippy::let_underscore_must_use, reason = "who asked is gone: nobody to tell")]
         let _ = answer.send(request);
     }
     Ok(())
@@ -67,11 +69,9 @@ impl Answer {
         Self { kind: "text/plain; charset=utf-8", status, body: text.as_bytes().to_vec() }
     }
 
-    fn json(data: Result<Value>) -> Self {
-        match data {
-            Ok(data) => {
-                Self { kind: "application/json", status: 200, body: data.to_string().into() }
-            }
+    fn json(value: Result<impl Serialize>) -> Self {
+        match value.and_then(|value| Ok(serde_json::to_vec(&value)?)) {
+            Ok(body) => Self { kind: "application/json", status: 200, body },
             Err(error) => Self::text(500, &format!("{error:#}")),
         }
     }

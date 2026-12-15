@@ -1,13 +1,9 @@
 // The repository as `linter-view` tells it.
 
-export type Problem = {
-  path: string;
-  line: number | null;
-  rule: string;
-  message: string;
-  hint: string | null;
-  new: boolean;
-};
+import type { Finding, Findings, Sent, Told } from "./sent";
+
+/** Something wrong; `new` when it was not known before. */
+export type Problem = Finding & { new: boolean };
 
 /** `sure`: it is that file, and not just something in its package. */
 export type Link = { file: File; count: number; sure: boolean };
@@ -15,48 +11,32 @@ export type Link = { file: File; count: number; sure: boolean };
 /** A layer, and the directory of it a file is in. */
 export type Place = { layer: string; instance: string };
 
-export type File = {
-  path: string;
-  lines: number;
-  test: boolean;
+export type File = Omit<Told, "places"> & {
   /** Outermost first: the package, then what is inside it. */
   places: [Place, ...Place[]];
   /** The innermost layer, with those around it. */
   layer: string;
-  cluster: number | null;
   uses: Link[];
   usedBy: Link[];
 };
 
-export type Repo = {
-  name: string;
-  /** As the spec has them, the most generic first. */
-  layers: string[];
+export type Repo = Omit<Sent, "files" | "links"> & {
   /** The package each is around: the one whose files the others name most. */
   clusters: string[];
   files: File[];
   byPath: Map<string, File>;
 };
 
-type Told = Pick<File, "path" | "lines" | "test" | "cluster"> & { places: [string, string][] };
-
-type Data = Pick<Repo, "name" | "layers"> & {
-  files: Told[];
-  /** From, to, how often, whether it is that very file: flat, for there are many. */
-  links: number[];
-};
-
-// linter:allow once -- the page and its server each name the address between them
 /** Where the server tells it. */
-export const DATA = "/data.json";
-// linter:allow once -- as above
+export const MAP = "/map.json";
+// linter:allow once -- the page and its server each name the address between them
 export const PROBLEMS = "/problems.json";
 
 const NONE = "no layer";
 
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
-  const { links, files: told, layers, ...rest } = (await read(DATA)) as Data;
+  const { links, files: told, layers, ...rest } = (await read(MAP)) as Sent;
   const files = told.map(({ places: pairs, ...file }): File => {
     let around = "";
     const places = pairs.map(([name, instance]) => {
@@ -92,7 +72,9 @@ function centers(files: File[]): string[] {
 
 /** What is wrong with it: this runs every rule, and whatever tools the spec names. */
 export async function check(): Promise<Problem[]> {
-  return (await read(PROBLEMS)) as Problem[];
+  const { findings, known } = (await read(PROBLEMS)) as Findings;
+  const tell = (fresh: boolean) => (one: Finding) => ({ ...one, new: fresh });
+  return [...findings.map(tell(true)), ...known.map(tell(false))];
 }
 
 async function read(path: string): Promise<unknown> {

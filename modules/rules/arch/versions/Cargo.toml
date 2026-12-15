@@ -1,0 +1,16 @@
+[package]
+name = "rule-versions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "One version of a package, wherever it is needed"
+
+[lib]
+name = "versions"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

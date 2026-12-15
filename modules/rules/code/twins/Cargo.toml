@@ -1,0 +1,16 @@
+[package]
+name = "rule-twins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Types that are one type written twice"
+
+[lib]
+name = "twins"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

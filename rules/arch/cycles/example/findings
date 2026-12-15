@@ -1,2 +1,0 @@
-src/a: is in a circle: src/a → src/b → src/c → src/a
-src/a.rs: is in a circle: src/a.rs → src/b.rs → src/c.rs → src/a.rs

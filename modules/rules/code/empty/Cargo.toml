@@ -1,0 +1,17 @@
+[package]
+name = "rule-empty"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Types that hold nothing and are nothing"
+
+[lib]
+name = "empty"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

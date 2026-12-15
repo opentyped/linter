@@ -1,122 +1,258 @@
 // What this repository is held to. After a change: `linter lock`, and a word on why.
 // Where a rule is wrong, the code says so: `linter:allow <rule> -- <why>`.
 
-language "languages/rust.toml"
-language "languages/typescript.toml"
+language "modules/languages/rust.toml"
+language "modules/languages/typescript.toml"
 
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
+rule "inherit" "target/wasm32-wasip2/release/inherit.wasm"
+rule "opens" "target/wasm32-wasip2/release/opens.wasm"
+rule "carries" "target/wasm32-wasip2/release/carries.wasm"
+rule "versions" "target/wasm32-wasip2/release/versions.wasm"
+rule "origins" "target/wasm32-wasip2/release/origins.wasm"
 rule "owned" "target/wasm32-wasip2/release/owned.wasm"
 rule "files" "target/wasm32-wasip2/release/files.wasm"
 rule "deny" "target/wasm32-wasip2/release/deny.wasm"
+rule "confine" "target/wasm32-wasip2/release/confine.wasm"
 rule "external" "target/wasm32-wasip2/release/external.wasm"
 rule "unused" "target/wasm32-wasip2/release/unused.wasm"
 rule "cycles" "target/wasm32-wasip2/release/cycles.wasm"
 rule "each" "target/wasm32-wasip2/release/each.wasm"
+rule "free" "target/wasm32-wasip2/release/free.wasm"
+rule "vague" "target/wasm32-wasip2/release/vague.wasm"
+rule "unique" "target/wasm32-wasip2/release/unique.wasm"
+rule "unsaid" "target/wasm32-wasip2/release/unsaid.wasm"
+rule "factory" "target/wasm32-wasip2/release/factory.wasm"
+rule "empty" "target/wasm32-wasip2/release/empty.wasm"
 rule "calls" "target/wasm32-wasip2/release/calls.wasm"
 rule "once" "target/wasm32-wasip2/release/once.wasm"
+rule "tree" "target/wasm32-wasip2/release/tree.wasm"
 rule "siblings" "target/wasm32-wasip2/release/siblings.wasm"
 rule "twins" "target/wasm32-wasip2/release/twins.wasm"
 rule "resolved" "target/wasm32-wasip2/release/resolved.wasm"
-rule "clippy" "target/wasm32-wasip2/release/clippy.wasm" { run "cargo" }
-rule "rustfmt" "target/wasm32-wasip2/release/rustfmt.wasm" { run "cargo" }
-rule "eslint" "target/wasm32-wasip2/release/eslint.wasm" { run "npx" }
-rule "prettier" "target/wasm32-wasip2/release/prettier.wasm" { run "npx" }
-rule "tsc" "target/wasm32-wasip2/release/tsc.wasm" { run "npx" }
+rule "clippy" "target/wasm32-wasip2/release/clippy.wasm" { run "cargo clippy" }
+rule "rustfmt" "target/wasm32-wasip2/release/rustfmt.wasm" { run "cargo fmt" }
+rule "eslint" "target/wasm32-wasip2/release/eslint.wasm" { run "node_modules/.bin/eslint" }
+rule "prettier" "target/wasm32-wasip2/release/prettier.wasm" { run "node_modules/.bin/prettier" }
+rule "tsc" "target/wasm32-wasip2/release/tsc.wasm" { run "node_modules/.bin/tsc" }
 rule "untracked" "target/wasm32-wasip2/release/untracked.wasm"
 rule "nesting" "target/wasm32-wasip2/release/nesting.wasm"
+rule "copies" "target/wasm32-wasip2/release/copies.wasm"
+rule "pair" "target/wasm32-wasip2/release/pair.wasm"
 
 rustfmt
 clippy
 
-tests "*/*/tests/**"
-ignore "rules/**/example/**" "sdk/repo/tests/languages/**" reason="repositories of their own: what rules and languages are tested on"
+tests "sdk/**/tests/**"
+ignore "modules/rules/**/example/**" "sdk/langs/lang/tests/*/**" reason="repositories of their own: what rules and languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" ".gitignore" ".cargo" ".claude" "apps" "languages" "packages" "rules" "sdk" }
+files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" ".gitignore" ".cargo" ".claude" "apps" "modules" "packages" "sdk" }
 owned
 
 // Generic: nothing here knows what a spec is.
-layer "packages" "packages/*" {
+// Names and globs: compiled into every rule.
+layer "word" "packages/word" {
+    uses
+    external
+    carries
+}
+layer "packages" "packages/document" "packages/fetch" "packages/louvain" "packages/parallel" {
     uses
     cycles "instances"
-    files { require "Cargo.toml" "src/lib.rs"; only }
-    external "anyhow" "sha2" "ureq"
-}
-
-// What the host and a rule say to each other.
-layer "contract" "sdk/contract" "sdk/wit" {
-    uses
-    external "serde" "serde_json"
-}
-
-// What a rule is written with. It is compiled into rules, so it knows nothing of the host.
-layer "kit" "sdk/kit" {
-    uses "contract"
-    external "serde_json" "wit_bindgen"
-    files { require "Cargo.toml" "src/lib.rs"; only }
-    deny "std::fs*" "std::process*" "std::env*" "std::net*"
-}
-
-// What a spec says, and what code is. Neither knows the other, nor runs anything.
-layer "model" "sdk/spec" "sdk/graph" {
-    uses "contract" "packages"
-    cycles "instances"
-    files { require "Cargo.toml" "src/lib.rs"; only }
-    external "anyhow" "globset" "kdl" "serde" "serde_json" "toml" "tree_sitter"
-    deny "std::process*" "std::net*" "std::env*" "std::io::std*"
-}
-
-// Runs rules: the only one that knows what a module may do.
-layer "host" "sdk/host" {
-    uses "model" "contract"
-    files { require "Cargo.toml" "src/lib.rs"; only }
-    deny "std::net*" "std::env*" "std::io::std*"
-    external "anyhow" "serde" "serde_json" "wasmtime" "wasmtime_wasi"
-}
-
-// What was seen of a repository.
-layer "view" "sdk/view" {
-    uses "host" "model"
-    files { require "Cargo.toml" "src/lib.rs"; only }
-    external "anyhow" "kdl"
-    deny "std::process*" "std::net*" "std::env*" "std::io*" "std::fs*"
-}
-
-// All of it together, for any app.
-layer "repo" "sdk/repo" {
-    uses "view" "host" "model" "packages"
-    deny "std::process*" "std::net*" "std::io::std*"
-    external "anyhow" "git2" "wasmtime"
-}
-
-// One directory, one rule, one module; by what it is about.
-layer "rules" "rules" {
-    uses "kit" "packages"
-    files { only "arch" "code" "repo" "language" }
-    owned
-    each "file" name="lib" { has "impl" min=1 }
-    deny "std::fs*" "std::process*" "std::env*" "std::net*" hint="ask kit::Project"
-
-    // Of any language, and so of no tool of one.
-    layer "generic" "arch/*" "code/*" "repo/*" {
-        uses
-        files { require "Cargo.toml" "src/lib.rs"; only }
-        external "serde"
-        calls "*.run" "*.npm" hint="a rule that runs a program is of a language"
+    tree {
+        file "Cargo.toml" required=#true
+        directory "src" required=#true {
+            file "lib.rs" required=#true
+            file "*.rs" case="snake" words=1
+        }
     }
-    layer "language" "language/*/*" {
+    external "anyhow" "saphyr" "serde_json" "sha2" "toml" "ureq"
+}
+
+// What loads modules and puts together what they say. One directory, one job.
+layer "sdk" "sdk" {
+    uses "word" "packages"
+    owned
+    // A domain, its crates, and the contract between two of them; the graph is one by itself.
+    tree {
+        directory "graph" required=#true { any }
+        directory "dsl" "langs" "packages" "rules" "workspace" required=#true {
+            directory "wit" { file "*.wit" }
+            directory "*" case="snake" words=1 {
+                file "Cargo.toml" required=#true
+                directory "src" required=#true {
+                    file "lib.rs" required=#true
+                    file "*.rs" case="snake" words=1
+                }
+                directory "tests" { file "*.rs" case="snake" words=1 }
+            }
+        }
+    }
+
+    // What an arch.spec says. It knows nothing of code.
+    layer "dsl" "dsl" {
         uses
+        files { only "config" "spec" }
+        // A node of it, as a rule reads it: compiled into every rule.
+        layer "config" "config" {
+            uses
+            external "serde" "serde_json"
+            carries "serde" "serde_json"
+        }
+        layer "spec" "spec" {
+            uses "config"
+            external "anyhow" "globset" "kdl" "serde" "serde_json" "toml"
+        }
+    }
+
+    // Reads the code of any language into one tree.
+    layer "langs" "langs" {
+        uses
+        files { only "kind" "lang" }
+        // The words for what is in it: compiled into every rule.
+        layer "kind" "kind" {
+            uses
+            external
+            carries
+        }
+        layer "lang" "lang" {
+            uses "kind"
+            external "anyhow" "serde" "toml" "tree_sitter"
+        }
+    }
+
+    // Reads what a package says of itself, whoever manages it.
+    layer "packs" "packages" {
+        uses
+        files { only "wit" "pack" "packager" }
+        layer "wit" "wit" { files { only "package.wit" } }
+        // What a pack is written with: compiled into it, so it knows nothing else.
+        layer "pack" "pack" {
+            uses
+            external "wit_bindgen"
+            carries "wit_bindgen"
+        }
+        layer "packager" "packager" {
+            uses
+            external "anyhow" "wasmtime" "wasmtime_wasi"
+        }
+    }
+
+    // What both say, as one graph: what is declared, and what uses what.
+    layer "graph" "graph" {
+        uses "langs" "packs/packager"
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "serde_json"
+        external "anyhow" "globset"
+    }
+
+    // Runs rules on it.
+    layer "rules" "rules" {
+        uses "dsl" "langs/kind" "packs/packager" "graph"
+        files { only "wit" "kit" "host" }
+        layer "wit" "wit" { files { only "rule.wit" } }
+        // What a rule is written with: compiled into it.
+        layer "kit" "kit" {
+            uses
+            external "serde_json" "wit_bindgen"
+            carries "serde" "serde_json" "wit_bindgen"
+            deny "spec" "graph" "packager" hint="it is compiled into every rule: `config` and `kind` are all it needs"
+        }
+        // The only one that knows what a rule may do.
+        layer "host" "host" {
+            uses
+            external "anyhow" "serde" "serde_json" "ts_rs" "wasmtime" "wasmtime_wasi"
+        }
+    }
+
+    // A repository under a spec: all of it together, for any app.
+    layer "workspace" "workspace" {
+        uses "rules/host" "dsl/spec" "langs/lang" "packs/packager" "graph"
+        files { only "view" "repo" }
+        // What was seen of it.
+        layer "view" "view" {
+            uses
+            external "anyhow" "kdl"
+        }
+        layer "repo" "repo" {
+            uses "view"
+            external "anyhow" "git2"
+        }
+    }
+}
+
+// What is loaded at run time, and may come from anywhere: the sdk knows none of it.
+layer "modules" "modules" {
+    uses "sdk/rules/kit" "sdk/packs/pack" "word" "packages"
+    files { only "languages" "packs" "rules" }
+    // What each says is the same every time, of what it is given.
+    deny "std::time" "fetch" "louvain" "parallel" hint="a module is given what it needs"
+    deny "kit::bindings" "kit::run" "kit::Guest" "kit::Request" "kit::export" "pack::bindings" "pack::Guest" "pack::export" \
+        hint="only the macro's"
+
+    deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
+
+    // One file, one language.
+    layer "languages" "languages" { tree { file "*.toml" case="snake" words=1 } }
+
+    // One directory, one package manager, one WASM module.
+    layer "packs" "packs/*" {
+        uses
+        tree {
+            file "Cargo.toml" required=#true
+            directory "src" required=#true {
+                file "lib.rs" required=#true
+                file "*.rs" case="snake" words=1
+            }
+        }
+        external "anyhow" "nodejs_semver" "roxmltree" "semver"
+        each "file" name="lib" { has "function" name="read" min=1 max=1 }
+        deny "kit" hint="a pack is written with `pack`"
+    }
+
+    // One directory, one rule, one WASM module; by what it is about.
+    layer "rules" "rules" {
+        uses
+        deny "pack" "document" hint="a rule is written with `kit`"
+        files { only "arch" "code" "repo" "language" }
+        owned
+        each "file" name="lib" { has "function" name="check" min=1 max=1 }
+
+        // Of any language, and so of no tool of one.
+        layer "generic" "arch/*" "code/*" "repo/*" {
+            uses
+            tree {
+                file "Cargo.toml" required=#true
+                directory "src" required=#true {
+                    file "lib.rs" required=#true
+                    file "*.rs" case="snake" words=1
+                }
+            }
+            external
+            carries "serde" "serde_json" "wit_bindgen"
+            calls "*.run" "*::run" hint="a rule that runs a program is of a language"
+            deny "kit::Project::run" hint="a rule that runs a program is of a language"
+        }
+        layer "language" "language/*/*" {
+            uses
+            tree {
+                file "Cargo.toml" required=#true
+                directory "src" required=#true {
+                    file "lib.rs" required=#true
+                    file "*.rs" case="snake" words=1
+                }
+            }
+            external "serde_json"
+        }
     }
 }
 
 // What people and agents run.
 layer "apps" "apps/*" {
-    uses "repo" "host" "model"
+    uses "sdk/workspace/repo" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
     files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
     layer "code" "src" "Cargo.toml" "build.rs" {
         uses
-        external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http"
+        external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
     }
     // What a page shows knows nothing of how it is shown.
     layer "page" "ui" {
@@ -125,15 +261,29 @@ layer "apps" "apps/*" {
         tsc
         eslint "src"
         prettier "src"
+        // The server is asked in one place.
+        confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
         layer "model" "src/model" { uses; external "d3-hierarchy" }
         layer "map" "src/map" { uses "model"; external "react" "@deck.gl/*" }
         layer "panel" "src/panel" { uses "model"; external "react" "@tanstack/*" }
-        layer "root" "src/*.tsx" "*.ts" "*.js" { uses "root" "model" "map" "panel" }
+        layer "root" "src/*.tsx" "*.ts" "*.js" {
+            uses "root" "model" "map" "panel"
+            external "react" "react-dom" "vite" "@vitejs/*"
+        }
     }
 }
 
-// One file, one language.
-layer "languages" "languages" { files { only "*.toml" } }
+
+// What reaches out of the program, and the only places that do. Anything new starts without.
+confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "sdk/rules/host" }
+confine "ureq" hint="what is fetched is pinned: ask packages/fetch" { to "packages" }
+confine "std::net" hint="only an app has an address" { to "apps" }
+confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "packages" "sdk/graph" "sdk/rules/kit" "sdk/workspace/repo" }
+confine "std::env" hint="take it as an argument" { to "sdk/workspace/repo" }
+confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
+confine "std::thread" hint="ask packages/parallel" { to "packages" }
+confine "tree_sitter" hint="syntax is for `lang` to read" { to "sdk/langs/lang" }
+confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "sdk/rules/host" "sdk/packs/packager" }
 
 untracked max=20
 unused
@@ -141,15 +291,42 @@ resolved "std::*"
 cycles "files"
 siblings max=2
 once length=12
+free "struct|enum|union" path="*.rs"
+free "class" path="*.ts"
+factory "struct|enum|union" path="*.rs"
+empty "struct|enum|union|class"
+// The sdk knows no language, no package manager and no tool: modules do.
+unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" \
+    "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
+    "pubspec" "mix.exs" "build.sbt" "foundry.toml" \
+    "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
+    path="sdk/*.rs|sdk/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in modules/"
+// What would fit anything says nothing of what it is.
+vague "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
+    "misc" "stuff" "thing" "things" "data" "info" "manager" "various" "general" "base" \
+    hint="name what it does, or what it is of"
+unique "struct|enum|trait|union|class"
+versions
+inherit
+opens
+calls "*fs::read*.ok" hint="not there and not readable are two things"
+origins "registry" "directory"
 twins fields=4 members=5
 nesting max=3
+copies lines=8
+pair "modules/rules/arch/*/src/lib.rs" "modules/rules/arch/*/example/findings"
+pair "modules/rules/code/*/src/lib.rs" "modules/rules/code/*/example/findings"
+pair "modules/rules/repo/*/src/lib.rs" "modules/rules/repo/*/example/findings"
+pair "modules/languages/*.toml" "sdk/langs/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {
-    name words=2 not="util|utils|helper|helpers|common|shared|misc|types|constants"
+    name words=2 not="types|constants"
     lines max=400
 }
 each "file" path="*.rs" { name case="snake" }
 each "file" path="*/src/*.ts*" { name case="kebab" }
+// The front door of a crate says what is in it, and has nothing of its own.
+each "file" name="lib" path="sdk/*" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
 each "function|method" {
     name words=3
     lines max=80
@@ -166,5 +343,6 @@ each "struct" {
 }
 each "struct|enum|trait|type-alias" { name case="pascal" }
 
-// Nothing may stop the program but `main`.
-calls "*.unwrap" "*::unwrap" "*.expect" "*::expect" "panic!" "unreachable!" "todo!" "unimplemented!" "std::process::exit" hint="answer an error"
+// Clippy sees a call that stops the program. Passed on as a function, or named by an import, it
+// does not.
+deny "*Option::unwrap" "*Result::unwrap" "*Option::expect" "*Result::expect" "std::process::exit" hint="answer an error"

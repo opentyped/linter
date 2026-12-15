@@ -1,4 +1,5 @@
 import type { File, Link } from "../model/repo";
+import { Head } from "./head";
 import { List } from "./list";
 import { Swatch } from "./swatch";
 
@@ -8,16 +9,12 @@ type Props = { file: File; onSelect: (file: File | null) => void };
 export function About({ file, onSelect }: Props) {
   return (
     <section>
-      <div className="title">
-        <h2>{file.path}</h2>
-        <button
-          onClick={() => {
-            onSelect(null);
-          }}
-        >
-          Close
-        </button>
-      </div>
+      <Head
+        title={file.path}
+        onClose={() => {
+          onSelect(null);
+        }}
+      />
       <p>
         {file.layer}, {file.lines.toLocaleString()} lines
       </p>

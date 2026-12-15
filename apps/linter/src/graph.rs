@@ -58,7 +58,12 @@ fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
     let (nodes, name) =
         within.map_or((graph.nodes.as_slice(), name), |(file, name)| (graph.nodes_of(file), name));
     let called = nodes.iter().filter(|node| node.name == name && node.kind != Kind::Impl);
-    match called.collect::<Vec<_>>().as_slice() {
+    let mut called: Vec<&Node> = called.collect();
+    if called.len() > 1 {
+        // A file is often called as what it declares, and has a path to be asked for by.
+        called.retain(|node| node.kind != Kind::File);
+    }
+    match called.as_slice() {
         [node] => Ok(node),
         [] => bail!("nothing is called `{name}`"),
         many => {
@@ -68,23 +73,29 @@ fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
     }
 }
 
+/// `line` in the file `node` is in.
+fn at(graph: &Graph, node: &Node, line: u32) -> String {
+    format!("{}:{line}", graph.path(node))
+}
+
 fn describe(graph: &Graph, node: &Node) -> Value {
-    let place = format!("{}:{}", graph.path(node), node.span.first);
+    let place = at(graph, node, node.span.first);
     json!({ "name": node.name, "kind": node.kind.as_str(), "at": place })
 }
 
 fn show(graph: &Graph, node: &Node) -> Value {
     let names = |reference: &Reference| {
-        let place = match &reference.target {
-            Target::File(file) => graph.files[*file as usize].path.clone(),
-            Target::External(name) => format!("the package {name}"),
-            Target::Unknown => return None,
-        };
-        Some(format!("{} in {place}", reference.text))
+        let text = &reference.name.text;
+        Some(match (&reference.target, reference.to.map(|to| &graph.nodes[to as usize])) {
+            (_, Some(to)) => format!("{text} in {}", at(graph, to, to.span.first)),
+            (Target::File(file), None) => format!("{text} in {}", graph.files[*file as usize].path),
+            (Target::External(name), None) => format!("{text} in the package {name}"),
+            (Target::Unknown, None) => return None,
+        })
     };
     let named_by = |reference: &Reference| {
         let from = &graph.nodes[reference.from as usize];
-        format!("{} {} in {}", from.kind, from.name, graph.path(from))
+        format!("{} {} in {}", from.kind, from.name, at(graph, from, reference.line))
     };
     let names: BTreeSet<_> = graph.dependencies(node).into_iter().filter_map(names).collect();
     let named_by: BTreeSet<_> = graph.dependents(node).into_iter().map(named_by).collect();

@@ -1,0 +1,10 @@
+[package]
+name = "b"
+
+[dependencies]
+serde = "1.0"
+a = { path = "../a" }
+lost.workspace = true
+
+[dev-dependencies]
+log = "0.4"

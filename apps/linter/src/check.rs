@@ -6,11 +6,9 @@ use repo::Repo;
 
 use crate::output;
 
-pub(crate) fn run(repo: &Repo, json: bool) -> Result<ExitCode> {
-    let mut found = repo.check(&repo.locked()?)?.findings;
-    if let Some(seen) = repo.seen()? {
-        seen.know(&mut found);
-    }
+pub(crate) fn run(repo: &Repo, paths: &[String], json: bool) -> Result<ExitCode> {
+    let mut found = repo.judge()?.findings;
+    found.narrow(&paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?);
     if json {
         output::line(&serde_json::to_string_pretty(&found)?);
     } else {

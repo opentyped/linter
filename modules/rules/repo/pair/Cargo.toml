@@ -1,0 +1,16 @@
+[package]
+name = "rule-pair"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Each file of one kind has its other"
+
+[lib]
+name = "pair"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+
+[lints]
+workspace = true

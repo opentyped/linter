@@ -1,0 +1,3 @@
+Cargo.toml:5: uses the package `diesel`
+src/lib.rs:1: uses the package `diesel`
+src/lib.rs:5: uses the package `ureq`

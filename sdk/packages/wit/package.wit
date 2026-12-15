@@ -1,0 +1,173 @@
+package opentyped:packages@0.1.0;
+
+/// What a package says of itself, whatever its manifest is written in. Something that is not
+/// certain is said to be so: nothing is concluded from it.
+interface manifests {
+    /// What a package needs another for.
+    enum purpose {
+        /// To be what it is.
+        %use,
+        /// To be built.
+        build,
+        /// Who takes the package has to have it: these are versions that will do, and none is
+        /// taken.
+        peer,
+        /// To be tested and worked on: who takes the package does not take this.
+        development,
+        /// For nothing of its own: what it needs needs it. Code can name it all the same.
+        indirect,
+    }
+
+    /// Where a dependency is taken from.
+    variant source {
+        /// Where packages are published.
+        registry,
+        /// The package of this project that has that name, whatever its version.
+        project,
+        /// One worked on together with this one, when it has that name and its version `fits`;
+        /// published when none has.
+        together,
+        /// This directory, from the manifest's.
+        directory(string),
+        /// A repository or a file elsewhere, by its address.
+        address(string),
+        /// Where the workspace this one inherits from says, which calls it so.
+        inherited(string),
+        unknown,
+    }
+
+    variant version {
+        /// Not here: what this one inherits from may.
+        unsaid,
+        /// It depends on something that is not here.
+        unknown,
+        /// As written.
+        %is(string),
+    }
+
+    /// Another package that is needed.
+    record dependency {
+        /// What code calls it, when the manifest decides that. Where it is the package's own
+        /// name that code uses, `renamed` says whether it is another one here.
+        called: option<string>,
+        renamed: bool,
+        /// What manifests call it.
+        %package: string,
+        version: version,
+        /// When it is not said, it is as inherited, or else `use`.
+        purpose: option<purpose>,
+        source: source,
+        /// What it is called in the workspace it was inherited from, when it was: filled in by
+        /// who reads all manifests.
+        inherited: option<string>,
+        line: u32,
+    }
+
+    /// Where a manifest is.
+    record place {
+        /// From this one's directory: the file, or the directory it is in.
+        path: string,
+        /// What the package there is called. When another is there, it is not the one.
+        name: option<string>,
+        /// And which version of it, when that is known.
+        version: option<string>,
+    }
+
+    /// What a package inherits from.
+    variant parent {
+        none,
+        /// The nearest workspace around it.
+        nearest,
+        /// Another package: its workspace, and what that inherits.
+        at(place),
+        /// Something that is not in the project: what it says is not known.
+        elsewhere,
+    }
+
+    /// What a workspace has for its packages to inherit.
+    record offer {
+        /// What it is called there.
+        name: string,
+        what: dependency,
+    }
+
+    /// What is taken instead of what is asked for.
+    record replacement {
+        /// Which version of it: all of them when not said.
+        of: version,
+        /// Whether only where the version of what is taken `fits` what is asked for.
+        fitting: bool,
+        by: dependency,
+    }
+
+    /// Packages that are worked on together.
+    record workspace {
+        /// Where they are: directories from its own, or manifests. `*` is any name and `**` any
+        /// number of them; one after `!` is not, unless one after that says so again.
+        packages: list<string>,
+        /// Whether one is taken where a version that fits it is asked for; nothing when that is
+        /// not said.
+        links: option<bool>,
+        offers: list<offer>,
+        /// Whether that is all: some of it may be taken from elsewhere.
+        whole: bool,
+        /// For all of its packages.
+        instead: list<replacement>,
+        /// Whether what one of its packages takes instead is for all of them too.
+        joint: bool,
+    }
+
+    /// A file code gets by a name in the package.
+    record entry {
+        /// The name after the package's; empty for the package itself.
+        name: string,
+        /// From the manifest's directory. One name may have several, by who asks.
+        path: string,
+    }
+
+    /// What packages code can name besides its own.
+    enum reach {
+        /// Those its manifest needs.
+        needed,
+        /// Those of its workspace too.
+        together,
+        /// Those that manifests above it need too.
+        around,
+    }
+
+    record manifest {
+        /// What other manifests call the package.
+        name: option<string>,
+        version: version,
+        /// What code of others calls it, when that is known.
+        called: option<string>,
+        parent: parent,
+        /// When it is the root of one.
+        workspace: option<workspace>,
+        /// The directories its modules start in, from its own.
+        roots: list<string>,
+        /// The directories where each file or directory is a program, with modules of its own.
+        programs: list<string>,
+        entries: list<entry>,
+        dependencies: list<dependency>,
+        reach: reach,
+        /// For itself, and what it needs.
+        instead: list<replacement>,
+    }
+}
+
+/// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,
+/// as what a lock file says, is another world: a module that does not answer it still loads.
+world packager {
+    use manifests.{manifest, workspace};
+
+    /// What the manifest that is `text` says. An error is a mistake in it. `above` are those it
+    /// inherits from by their place, the nearest first, as far as they are in the project: none
+    /// when it is asked the first time. Not `read`: built for a test, that would be everybody's.
+    export describe: func(text: string, above: list<string>) -> result<manifest, string>;
+    /// What the file that is `text`, and only says what a workspace is, says.
+    export gather: func(text: string) -> result<workspace, string>;
+    /// Whether a package of `version`, if it says one, is what `needed` asks for; nothing when
+    /// that is not known.
+    export fits: func(version: option<string>, needed: string) -> option<bool>;
+}

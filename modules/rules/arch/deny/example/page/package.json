@@ -1,0 +1,1 @@
+{ "name": "page", "dependencies": { "lodash": "4", "lodash.get": "4" } }

@@ -1,0 +1,109 @@
+//! What the page is told. `ui/src/model/sent.ts` is written from these types.
+
+use std::collections::HashMap;
+
+use anyhow::Result;
+use repo::{Project, Repo, located};
+use serde::Serialize;
+use spec::{Layer, place};
+use ts_rs::TS;
+
+/// A repository: its files, where they belong and what they use.
+#[derive(Serialize, TS)]
+pub(crate) struct Sent {
+    name: String,
+    /// As the spec has them, the most generic first.
+    layers: Vec<String>,
+    files: Vec<Told>,
+    /// From, to, how often, whether it is that very file: flat, for there are many.
+    links: Vec<usize>,
+}
+
+/// A file with code.
+#[derive(Serialize, TS)]
+struct Told {
+    path: String,
+    lines: u32,
+    test: bool,
+    /// Each layer it is in, outermost first, and which of its directories.
+    places: Vec<(String, String)>,
+    cluster: Option<usize>,
+}
+
+impl Sent {
+    /// What there is to tell of `repo`.
+    pub(crate) fn of(repo: &Repo) -> Result<Self> {
+        let Project { root, spec, graph, .. } = repo.project(&repo.locked()?)?;
+        let clusters = graph.clusters();
+        let mut cluster_of = HashMap::new();
+        for (at, cluster) in clusters.iter().enumerate() {
+            cluster_of.extend(cluster.files.iter().map(|path| (*path, at)));
+        }
+        // The page counts files from 0: only those with code.
+        let shown = (0..graph.files.len()).filter(|at| graph.files[*at].language.is_some());
+        let shown: Vec<usize> = shown.filter(|at| !graph.files[*at].nodes.is_empty()).collect();
+        let number: HashMap<u32, usize> =
+            shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
+        let file = |file: &usize| {
+            let file = &graph.files[*file];
+            let places = place(&spec.layers, located(file)).into_iter();
+            Told {
+                path: file.path.clone(),
+                lines: graph.nodes_of(file)[0].span.lines(),
+                test: file.test,
+                places: places.map(|place| (place.layer, place.instance)).collect(),
+                cluster: cluster_of.get(file.path.as_str()).copied(),
+            }
+        };
+        let links = graph.links().into_iter().filter_map(|link| {
+            let (from, to) = (*number.get(&link.from)?, *number.get(&link.to)?);
+            Some([from, to, link.count as usize, usize::from(link.sure)])
+        });
+        let name = root.file_name().map(|name| name.to_string_lossy().into_owned());
+        Ok(Self {
+            name: name.unwrap_or_default(),
+            layers: names(&spec.layers, ""),
+            files: shown.iter().map(file).collect(),
+            links: links.flatten().collect(),
+        })
+    }
+}
+
+/// The names of `layers` and those inside them, as the spec has them, under `around`.
+fn names(layers: &[Layer], around: &str) -> Vec<String> {
+    let of = |layer: &Layer| {
+        let name = format!("{around}{}", layer.name);
+        let inside = names(&layer.layers, &format!("{name} / "));
+        std::iter::once(name).chain(inside).collect::<Vec<_>>()
+    };
+    layers.iter().flat_map(of).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use repo::{Finding, Findings};
+    use ts_rs::{Config, TS as _};
+
+    use super::{Sent, Told};
+
+    #[test]
+    fn the_page_knows_what_it_is_told() -> anyhow::Result<()> {
+        let config = Config::new().with_large_int("number");
+        let types = [
+            Told::decl(&config),
+            Sent::decl(&config),
+            Finding::decl(&config),
+            Findings::decl(&config),
+        ];
+        let types = types.map(|one| format!("\nexport {one}\n")).concat();
+        let text =
+            format!("// Written by the tests of `linter-view`, from its Rust types.\n{types}");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/src/model/sent.ts");
+        let before = fs::read_to_string(&path).unwrap_or_default();
+        fs::write(&path, &text)?;
+        assert_eq!(before, text, "it was old, and is written anew: build the page again");
+        Ok(())
+    }
+}

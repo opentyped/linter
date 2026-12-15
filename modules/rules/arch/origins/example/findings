@@ -1,0 +1,4 @@
+a/Cargo.toml:7: takes `far` from https://x.y/far
+b/Cargo.toml:7: takes `lost` from a manifest above, which does not say
+page/package.json:5: takes `fork` from owner/fork
+tool/pyproject.toml:5: takes `far` from https://x.y/far.zip

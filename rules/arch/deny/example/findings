@@ -1,3 +1,0 @@
-Cargo.toml:5: names `diesel`, denied as `diesel`
-src/lib.rs:1: names `crate::wallet::db::get`, denied as `*::db::*`
-src/lib.rs:2: names `diesel::prelude`, denied as `diesel`

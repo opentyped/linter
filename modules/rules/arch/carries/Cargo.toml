@@ -1,0 +1,17 @@
+[package]
+name = "rule-carries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a package brings with it"
+
+[lib]
+name = "carries"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

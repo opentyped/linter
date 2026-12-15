@@ -1,0 +1,4 @@
+more/wallet.py:14: `active` takes a `Wallet` and nothing else
+more/wallet.ts:7: `active` takes a `Wallet` and nothing else
+src/lib.rs:5: `active` takes a `Wallet` and nothing else
+src/lib.rs:9: `close` takes a `Wallet` and nothing else

@@ -3,12 +3,12 @@
 
 use std::collections::HashMap;
 
-use crate::definition::{Here, Imports};
+use lang::{Here, Imports};
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
 pub(crate) struct Modules {
-    /// A module may be several files: a Go package is all of its directory.
+    /// A module may be several files: some languages have one be all of a directory.
     files: HashMap<String, Vec<u32>>,
 }
 
@@ -94,4 +94,17 @@ pub(crate) fn within(directory: &str, path: &str) -> bool {
 pub(crate) fn join(base: &str, parts: &[String]) -> String {
     let base = Some(base).filter(|base| !base.is_empty());
     base.into_iter().chain(parts.iter().map(String::as_str)).collect::<Vec<_>>().join("/")
+}
+
+/// `path` from `directory`, its `.` and `..` followed: out of the project too, where nothing is.
+pub(crate) fn along(directory: &str, path: &str) -> String {
+    let mut parts: Vec<&str> = directory.split('/').filter(|part| !part.is_empty()).collect();
+    for part in path.split('/').filter(|part| !matches!(*part, "" | ".")) {
+        if part == ".." && parts.last().is_some_and(|last| *last != "..") {
+            parts.pop();
+        } else {
+            parts.push(part);
+        }
+    }
+    parts.join("/")
 }

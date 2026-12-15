@@ -10,9 +10,10 @@ agent to fix it. The spec changes when the architecture does, on purpose and in 
 
 1. **The core knows no language and no rule.** It reads the spec, builds the graph, runs
    modules, prints findings. Everything else is a module loaded at run time.
-2. **A language is data.** One TOML file: the URL of a tree-sitter grammar (WASM), one
-   query that names declarations and references, and how imports become files.
-   Supporting a language writes no Rust.
+2. **A language is a file.** One TOML: a tree-sitter grammar (WASM), by URL and SHA-256, one
+   query that names declarations and references, and how imports become files. What a package
+   says of itself is read by a pack: one WASM module for one package manager, given the text.
+   Supporting either changes nothing in `sdk/`.
 3. **Every language is the same to a rule.** Declarations are a closed set of kinds, code a
    closed set of shapes, one tree. A language file covers each one or says the language
    has none; a grammar's own names never reach a rule.
@@ -39,11 +40,12 @@ agent to fix it. The spec changes when the architecture does, on purpose and in 
 
 ```sh
 nix develop                                        # or: cmake, node, the toolchain in rust-toolchain.toml
-cargo rules                                        # the rules, as WASM
+cargo modules                                      # rules and packs, as WASM
 npm --prefix apps/view/ui install && npm --prefix apps/view/ui run build
 cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
 linter view                                        # keep arch.view: --accept takes what is wrong now as known
+linter place <path>                                # what a file is held to, before it is written
 linter graph find|show|clusters                    # look into it
 linter mcp                                         # the same, for agents
 linter-view                                        # the same, as a page
@@ -67,42 +69,45 @@ A dependency is judged where two layers part. `apps/server/src/api` using `sdk/b
 arch.spec, arch.lock   this repository's architecture, and what it is locked to
 arch.view              what was last seen of it: known problems, uses, clusters
 apps/                  products: what people and agents run
-  linter/              check, lock, view, graph, mcp
+  linter/              check, place, lock, view, graph, mcp
   view/                a page that shows files, what they use, clusters and problems
-sdk/                   the linter's own concepts, no terminal and no process exit
-  spec/                arch.spec and arch.lock: layers, modules, exceptions
-  graph/               files + languages → nodes and references; search and clusters
-  host/                runs rule modules: sandbox, permissions, what they may ask
-  repo/                a repository under a spec: opened, checked, locked
-  view/                arch.view: what was seen before, to tell what is new
-  kit/                 what a rule is written with (compiled into the module)
-  contract/, wit/      what the host and a rule agree on
+sdk/                   what loads modules, and puts together what they say; no terminal, no exit
+  dsl/                 arch.spec: config/ one node of it, as a rule reads it, and spec/ all of it
+  langs/               reads code: kind/ the words for it, lang/ grammars and queries → one tree
+  packages/            reads manifests: wit/, pack/ what a pack is written with, packager/ runs it
+  graph/               both together: what is declared, what uses what; search and clusters
+  rules/               runs rules: wit/, kit/ what a rule is written with, host/ runs it
+  workspace/           a repository under a spec, for any app: repo/, view/ (arch.view)
+modules/               what is loaded at run time, and may come from anywhere
+  languages/           one file, one language
+  packs/               one directory, one package manager, one WASM module
+  rules/               one directory, one rule, one WASM module
+    arch/, code/, repo/  of any language: what may use what, what code is like, which files
+    language/<name>/   a tool of that language, and what it says
 packages/              generic, usable in any project: no idea what a spec is
   word/                case, globs over names
   louvain/             communities in a graph
   fetch/               a URL or path → bytes, pinned by SHA-256, cached
-rules/                 one directory, one rule, one WASM module
-  arch/, code/, repo/  of any language: what may use what, what code is like, which files
-  language/<name>/     a tool of that language, and what it says
-languages/             one file, one language
+  document/            what a TOML or JSON file says, and on which lines
 ```
 
-`packages` use `packages`. `sdk` uses `sdk` and `packages`. `rules` use `kit` and
-`packages`. `apps` use `sdk` and `packages`. Nothing uses `apps` or `rules`.
+`dsl`, `langs` and `packages` know nothing of each other; `graph` uses the last two, `rules` all
+three, `workspace` everything. A module uses what it is written with and the generic `packages/`.
 
 ## First version
 
 - [x] `linter check` passes on this repository with this repository's spec
 - [x] `linter graph` finds symbols, dependencies, dependents and clusters
-- [x] Rust, TypeScript, JavaScript, Python, Go, Java, PHP. One program in each gives the same
-      nodes, code and references, and a large repository of each is read but for a file in a
-      hundred: Django, VS Code, Laravel, Guava, Express, Kubernetes, hashinbox
-- [x] hashinbox's layers, checked against its own `scripts/server-layers.py`
+- [x] Rust, TypeScript, JavaScript, Python, Go, Java, PHP, Elixir, Solidity, Scala, Dart. One program
+      in each gives the same nodes, code and references, but for what a language says it has not,
+      and a large repository of each is read but for a file in a hundred: Django, VS Code,
+      Laravel, Guava, Express, Kubernetes, Phoenix, OpenZeppelin, Play, Flutter's packages
 
 ## Next
 
-- C# and Kotlin, when their grammars read ordinary code: today's miss a file in twelve of EF
-  Core and OkHttp. Not C: what its macros mean is for its compiler to know
+- C# and Kotlin, when their grammars read ordinary code: today's miss a file in twelve of EF Core
+  and OkHttp. Not C: what its macros mean is for its compiler to know. Not Ruby: whether `class A`
+  makes a class or adds to one that is there is known only when it runs
 - Path aliases (`@/…`) for TypeScript
 - Presets: starting specs for a server, a library, a React app, an ML project
 - An agent that reads a codebase and proposes its spec

@@ -1,6 +1,7 @@
 //! The page is built by `npm run build` in `ui`. Without it, this still compiles, and says so
 //! when it is asked for the page.
 
+// linter:allow-file confine -- cargo says where to build by the environment, before anything runs
 use std::{env, fs, io, path::Path};
 
 fn main() -> io::Result<()> {

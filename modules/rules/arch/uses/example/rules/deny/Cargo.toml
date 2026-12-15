@@ -1,0 +1,6 @@
+[package]
+name = "deny"
+
+[dependencies]
+kit = { path = "../../runtime/kit" }
+host = { path = "../../runtime/host" }

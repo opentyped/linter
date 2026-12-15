@@ -1,0 +1,13 @@
+app/(shop)/product-list/[product-id]: `product-id` is not called `productId`
+app/(shop)/product-list/[productId]/_components/PriceTag.tsx: `PriceTag` is not called `price_tag`
+app/(shop)/product-list/[productId]/_components/deep: does not belong here
+app/(shop)/product-list/[productId]/_components/very_long_price_tag.tsx: `very_long_price_tag` is 4 words, more than 2
+app/Bad_Folder: `Bad_Folder` is not called `bad-folder`
+app/Bad_Folder/deeper/Other: `Other` is not called `other`
+app/Bad_Folder/deeper/Other/style.css: does not belong here
+app/blog/[...slug]/helpers.ts: does not belong here
+crates/one/src/bare: has no `mod.rs`
+crates/one/src/deep/er/way_too_many.rs: `way_too_many` is 3 words, more than 2
+crates/three: has no `src/`
+crates/three/build.rs: does not belong here
+crates/two: has no `Cargo.toml`
