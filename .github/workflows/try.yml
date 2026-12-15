@@ -24,7 +24,7 @@ jobs:
           echo 'import { rows } from "../db/client"; export const all = rows;' > src/domain/order.ts
           linter init
           linter add uses
-          printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses "domain" }\n' >> arch.spec
+          printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses }\n' >> arch.spec
           linter lock
           # What is wrong is found, and it is this.
           code=0; linter check > found || code=$?
