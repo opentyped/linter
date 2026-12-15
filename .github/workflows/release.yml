@@ -18,30 +18,29 @@ jobs:
       - name: The tag is the version
         if: github.ref_type == 'tag'
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
-          primary-key: nix-modules-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
-          restore-prefixes-first-match: |
-            nix-modules-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
-            nix-
+          # What others wrote, once for what is asked of it: a commit changes nothing of that.
+          primary-key: nix-modules-${{ hashFiles('**/Cargo.toml', 'Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-modules-
       - run: nix build .#release && cp -rL result dist && sha256sum dist/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: modules, path: dist }
 
-  # What `nix run github:opentyped/linter` is. Nothing waits for it but the release.
+  # What `nix run github:opentyped/linter` is. A tag is of a commit for which that was done.
   flake:
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
-          primary-key: nix-linter-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
-          restore-prefixes-first-match: |
-            nix-linter-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
-            nix-linter-
+          # What others wrote, once for what is asked of it: a commit changes nothing of that.
+          primary-key: nix-linter-${{ hashFiles('**/Cargo.toml', 'Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-linter-
       - run: nix build .#linter -o linter
       - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/linter/bin/linter" describe uses rust arch.spec
 
@@ -85,12 +84,15 @@ jobs:
     timeout-minutes: 1
     permissions: { checks: read }
     steps:
-      - run: gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check" --jq '.check_runs[].conclusion' | grep -qx success
+      - run: |
+          for name in check flake; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name" --jq '.check_runs[].conclusion' | grep -qx success || { echo "$name has not passed"; exit 1; }
+          done
         env: { GH_TOKEN: "${{ github.token }}" }
 
   # Not the latest yet: nobody has it who does not ask for it.
   publish:
-    needs: [passed, flake, binary]
+    needs: [passed, binary]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: { contents: write }
