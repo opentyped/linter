@@ -9,6 +9,7 @@ use anyhow::{Context as _, Result, bail, ensure};
 use graph::{Ecosystem, Graph, Paths};
 use host::{Findings, Programs, Project, Runner, engine};
 use lang::{Definition, Language, Packaging, Parser, Span};
+use model::Model;
 use packager::Packager;
 use spec::{Located, Lock, Spec, Spoken};
 use view::View;
@@ -301,6 +302,22 @@ impl Repo {
         }
         let paths = Paths { all, ignore: &ignore, tests: &tests };
         graph::scan(&|| Parser::new(&engine), &self.root, &languages, &ecosystems, paths)
+    }
+
+    /// The model its spec has it searched with, when it has one.
+    ///
+    /// # Errors
+    ///
+    /// When it is not locked, or not to be had.
+    pub fn model(&self, lock: &Lock) -> Result<Option<Model>> {
+        let Some(Spoken { path, .. }) = self.spec()?.model else { return Ok(None) };
+        let definition = self.described(&path, lock)?;
+        Model::new(&definition, |part| self.cache.get(&part.url, &part.sha256)).map(Some)
+    }
+
+    pub(crate) fn described(&self, model: &str, lock: &Lock) -> Result<model::Definition> {
+        let text = String::from_utf8(self.module(model, lock)?)?;
+        model::Definition::parse(&text).with_context(|| model.to_owned())
     }
 
     pub(crate) fn manifest(&self, language: &str, lock: &Lock) -> Result<Definition> {

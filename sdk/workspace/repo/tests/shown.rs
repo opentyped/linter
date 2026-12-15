@@ -109,7 +109,7 @@ mod tests {
 #[test]
 fn finds_code_by_its_words() -> Result<()> {
     let (place, graph) = made("words", &FILES)?;
-    let words = Words::of(&graph, &place)?;
+    let words = Words::of(&graph.texts(&place)?);
     let name =
         |found: Vec<(u32, f64)>| found.first().map(|it| graph.nodes[it.0 as usize].name.clone());
     // By another form of a word, and by the comment above it; not in what is a test.

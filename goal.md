@@ -125,20 +125,19 @@ it is held to.
 
 In this order: an architect is only as good as what it sees.
 
-1. `search` by a small model too, beside the words: a file of its own, pinned as a language is
-2. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
-3. Architects and skills as files; `scope` first, then `layout`, then `domains`
+1. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
+2. Architects and skills as files; `scope` first, then `layout`, then `domains`
 
 Measured first, over 930 titles of commits, by the files they touched, and 240 of them asked in other
 words; the right file among the first five:
 
 | | as written | in other words |
 |---|---|---|
-| words, as `search` has them | 81% | 49% |
-| and a model of 64 MB | 82% | 67% |
-| and one of 195 MB, a hundred times slower | 89% | 70% |
+| by the words | 82% | 50% |
+| and by `model`, a file of 64 MB | 84% | 61% |
 
-To rank by what is connected changed nothing. For `like`, no model did better than words.
+A model of 195 MB did better still, a hundred times slower. To rank by what is connected changed
+nothing. For `like`, no model did better than words.
 
 Later:
 

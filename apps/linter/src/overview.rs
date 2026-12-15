@@ -101,7 +101,7 @@ fn told(
             if paths == [&layer.name] { String::new() } else { format!(" {}", paths.join(" ")) };
         let several = paths.iter().any(|path| path.contains('*'));
         let size = sizes.get(around).map(|size| format!(" ({})", size.says(several)));
-        let about = layer.about.as_ref().map(|about| format!(": {about}")).unwrap_or_default();
+        let about = layer.description.as_ref().map(|said| format!(": {said}")).unwrap_or_default();
         lines.push(format!("{indent}{}{at}{about}{}", layer.name, size.unwrap_or_default()));
         told(&layer.layers, around, sizes, lines);
         around.pop();

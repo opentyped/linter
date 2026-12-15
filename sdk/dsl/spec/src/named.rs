@@ -10,6 +10,8 @@ use crate::parse::document;
 pub enum Named<'a> {
     /// A language's file, by its URL.
     Language(&'a str),
+    /// A model's file, by its URL.
+    Model(&'a str),
     /// A rule: what checks call it, and its URL.
     Rule(&'a str, &'a str),
 }
@@ -19,6 +21,7 @@ impl fmt::Display for Named<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Language(url) => write!(f, "language {url:?}"),
+            Self::Model(url) => write!(f, "model {url:?}"),
             Self::Rule(name, url) => write!(f, "rule {name:?} {url:?}"),
         }
     }
@@ -39,7 +42,8 @@ impl Named<'_> {
         let last = |word| before.nodes().iter().rfind(|node| node.name().value() == word);
         let last = match self {
             Self::Language(_) => last("language"),
-            Self::Rule(..) => last("rule").or_else(|| last("language")),
+            Self::Model(_) => last("model").or_else(|| last("language")),
+            Self::Rule(..) => last("rule").or_else(|| last("model")).or_else(|| last("language")),
         };
         let more = match last.map(|node| end(text, node)) {
             Some(end) => format!("{}\n{self}{}", &text[..end], &text[end..]),
@@ -56,6 +60,7 @@ impl Named<'_> {
         let said: Vec<_> = said.map(|entry| entry.value().as_string()).collect();
         match self {
             Self::Language(url) => node.name().value() == "language" && said == [Some(*url)],
+            Self::Model(url) => node.name().value() == "model" && said == [Some(*url)],
             Self::Rule(name, url) => {
                 node.name().value() == "rule" && said == [Some(*name), Some(*url)]
             }

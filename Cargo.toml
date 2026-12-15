@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
+members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/model", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
 exclude = ["sdk/packages/package.wit", "sdk/rules/rule.wit"]
 default-members = ["apps/linter", "apps/view"]
 resolver = "3"
@@ -19,6 +19,7 @@ graph = { path = "sdk/graph" }
 host = { path = "sdk/rules/host" }
 kit = { path = "sdk/rules/sdk" }
 lang = { path = "sdk/langs/lang" }
+model = { path = "sdk/model" }
 packager = { path = "sdk/packages/host" }
 pack = { path = "sdk/packages/sdk" }
 repo = { path = "sdk/workspace/repo" }
@@ -36,6 +37,7 @@ kdl = "6.7"
 leiden-rs = { version = "0.8.1", default-features = false }
 rayon = "1.12"
 roxmltree = "0.21"
+model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }
 nodejs-semver = "8.0.1"
 rust-stemmers = "1.2"
 semver = "1"

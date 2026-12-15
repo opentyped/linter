@@ -1,0 +1,15 @@
+[package]
+name = "model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "How alike texts are in what they mean"
+
+[dependencies]
+anyhow.workspace = true
+model2vec-rs.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

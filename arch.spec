@@ -4,6 +4,8 @@
 language "modules/languages/rust.toml"
 language "modules/languages/typescript.toml"
 
+model "modules/models/potion.toml"
+
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "inherit" "target/wasm32-wasip2/release/inherit.wasm"
 rule "opens" "target/wasm32-wasip2/release/opens.wasm"
@@ -50,17 +52,19 @@ ignore "sdk/langs/lang/tests/*/**" reason="repositories of their own: what langu
 files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "modules" "packages" "sdk" }
 owned
 
-layer "word" "packages/word" about="names and globs, generic: compiled into every rule" {
+layer "word" "packages/word" {
+    description "names and globs, generic: compiled into every rule"
     uses
     external
     carries
 }
-layer "sdk" "sdk" about="what loads modules and puts together what they say; no terminal, no exit" {
+layer "sdk" "sdk" {
+    description "what loads modules and puts together what they say; no terminal, no exit"
     uses "word"
     owned
     // A domain, its crates, and the contract between two of them; the graph is one by itself.
     tree {
-        directory "graph" required=#true { any }
+        directory "graph" "model" required=#true { any }
         directory "dsl" "langs" "packages" "rules" "workspace" required=#true {
             // What two of its crates agree on, and neither owns.
             file "*.wit" case="snake" words=1
@@ -76,99 +80,126 @@ layer "sdk" "sdk" about="what loads modules and puts together what they say; no 
     }
 
     // What an arch.spec says. It knows nothing of code.
-    layer "dsl" "dsl" about="arch.spec, read" {
+    layer "dsl" "dsl" {
+        description "arch.spec, read"
         uses
         files { only "config" "spec" }
         // A node of it, as a rule reads it: compiled into every rule.
-        layer "config" "config" about="one node of it, as a rule gets it" {
+        layer "config" "config" {
+            description "one node of it, as a rule gets it"
             uses
             external "serde" "serde_json"
             carries "serde" "serde_json"
         }
-        layer "spec" "spec" about="all of it: modules, layers, checks" {
+        layer "spec" "spec" {
+            description "all of it: modules, layers, checks"
             uses "config"
             external "anyhow" "globset" "kdl" "serde" "serde_json" "toml"
         }
     }
 
     // Reads the code of any language into one tree.
-    layer "langs" "langs" about="reads code" {
+    layer "langs" "langs" {
+        description "reads code"
         uses
         files { only "kind" "lang" }
         // The words for what is in it: compiled into every rule.
-        layer "kind" "kind" about="the words for what code is made of" {
+        layer "kind" "kind" {
+            description "the words for what code is made of"
             uses
             external
             carries
         }
-        layer "lang" "lang" about="grammars and queries, into the same tree for every language" {
+        layer "lang" "lang" {
+            description "grammars and queries, into the same tree for every language"
             uses "kind"
             external "anyhow" "serde" "toml" "tree_sitter"
         }
     }
 
     // Reads what a package says of itself, whoever manages it.
-    layer "packs" "packages" about="reads manifests" {
+    layer "packs" "packages" {
+        description "reads manifests"
         uses
         files { only "package.wit" "sdk" "host" }
-        layer "wit" "package.wit" about="what a pack is asked, and answers"
-        layer "sdk" "sdk" about="what a pack is written with: compiled into it, so it knows nothing else" {
+        layer "wit" "package.wit" {
+            description "what a pack is asked, and answers"
+        }
+        layer "sdk" "sdk" {
+            description "what a pack is written with: compiled into it, so it knows nothing else"
             uses
             external "anyhow" "jsonc_parser" "wit_bindgen"
             carries "anyhow" "jsonc_parser" "wit_bindgen"
         }
-        layer "host" "host" about="runs packs" {
+        layer "host" "host" {
+            description "runs packs"
             uses
             external "anyhow" "wasmtime" "wasmtime_wasi"
         }
     }
 
     // What both say, as one graph: what is declared, and what uses what.
-    layer "graph" "graph" about="code and manifests together: what is declared and what uses what; search, outlines, clusters" {
+    layer "graph" "graph" {
+        description "code and manifests together: what is declared and what uses what; search, outlines, clusters"
         uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
         external "anyhow" "globset" "leiden_rs" "rayon" "rust_stemmers" "thread_local"
     }
 
-    // Runs rules on it.
-    layer "rules" "rules" about="runs rules on the graph" {
+    layer "model" "model" {
+        description "how alike texts are in what they mean, for search"
+        uses
+        files { require "Cargo.toml" "src/lib.rs"; only }
+        external "anyhow" "model2vec_rs" "serde" "toml"
+    }
+    layer "rules" "rules" {
+        description "runs rules on the graph"
         uses "dsl" "langs/kind" "packs/host" "graph"
         files { only "rule.wit" "sdk" "host" }
-        layer "wit" "rule.wit" about="what a rule is given, and answers"
-        layer "sdk" "sdk" about="what a rule is written with: compiled into it" {
+        layer "wit" "rule.wit" {
+            description "what a rule is given, and answers"
+        }
+        layer "sdk" "sdk" {
+            description "what a rule is written with: compiled into it"
             uses
             external "serde_json" "wit_bindgen"
             carries "serde" "serde_json" "wit_bindgen"
             deny "spec" "graph" "packager" hint="it is compiled into every rule: `config` and `kind` are all it needs"
         }
         // The only one that knows what a rule may do.
-        layer "host" "host" about="runs rules, and the programs a spec lets them run" {
+        layer "host" "host" {
+            description "runs rules, and the programs a spec lets them run"
             uses
             external "anyhow" "rayon" "serde" "serde_json" "ts_rs" "wasmtime" "wasmtime_wasi"
         }
     }
 
-    layer "workspace" "workspace" about="a repository under a spec, for any app" {
-        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph"
+    layer "workspace" "workspace" {
+        description "a repository under a spec, for any app"
+        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph" "model"
         files { only "view" "catalog" "repo" }
-        layer "view" "view" about="arch.view: the problems that are known, and what each layer used" {
+        layer "view" "view" {
+            description "arch.view: the problems that are known, and what each layer used"
             uses
             external "anyhow" "kdl"
         }
-        layer "catalog" "catalog" about="the rules and languages a release has" {
+        layer "catalog" "catalog" {
+            description "the rules and languages a release has"
             uses
             external "anyhow" "serde" "serde_json"
         }
-        layer "repo" "repo" about="opens, checks and locks a repository" {
+        layer "repo" "repo" {
+            description "opens, checks and locks a repository"
             uses "view" "catalog"
             external "anyhow" "cacache" "git2" "ureq"
         }
     }
 }
 
-layer "modules" "modules" about="what is loaded at run time, and may come from anywhere" {
+layer "modules" "modules" {
+    description "what is loaded at run time, and may come from anywhere"
     uses "sdk/rules/sdk" "sdk/packs/sdk" "word"
-    files { only "languages" "packs" "rules" }
+    files { only "languages" "models" "packs" "rules" }
     // What each says is the same every time, of what it is given.
     deny "std::time" hint="a module is given what it needs"
     deny "kit::bindings" "kit::run" "kit::Guest" "kit::Request" "kit::export" "pack::bindings" "pack::Guest" "pack::export" \
@@ -176,9 +207,17 @@ layer "modules" "modules" about="what is loaded at run time, and may come from a
 
     deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
 
-    layer "languages" "languages" about="one file, one language" { tree { file "*.toml" case="snake" words=1 } }
+    layer "languages" "languages" {
+        description "one file, one language"
+        tree { file "*.toml" case="snake" words=1 }
+    }
+    layer "models" "models" {
+        description "one file, one model to search with"
+        tree { file "*.toml" case="snake" words=1 }
+    }
 
-    layer "packs" "packs/*" about="one directory, one package manager, one WASM module" {
+    layer "packs" "packs/*" {
+        description "one directory, one package manager, one WASM module"
         uses
         tree {
             file "Cargo.toml" required=#true
@@ -190,14 +229,16 @@ layer "modules" "modules" about="what is loaded at run time, and may come from a
         deny "kit" hint="a pack is written with `pack`"
     }
 
-    layer "rules" "rules" about="one directory, one rule, one WASM module" {
+    layer "rules" "rules" {
+        description "one directory, one rule, one WASM module"
         uses
         deny "pack" hint="a rule is written with `kit`"
         files { only "arch" "code" "repo" "language" }
         owned
         each "file" name="lib" { has "function" name="check" min=1 max=1 }
 
-        layer "generic" "arch/*" "code/*" "repo/*" about="for any language: what may use what, what code is like, which files there are" {
+        layer "generic" "arch/*" "code/*" "repo/*" {
+            description "for any language: what may use what, what code is like, which files there are"
             uses
             tree {
                 file "Cargo.toml" required=#true
@@ -210,7 +251,8 @@ layer "modules" "modules" about="what is loaded at run time, and may come from a
             calls "*.run" "*::run" hint="a rule that runs a program is of a language"
             deny "kit::Project::run" hint="a rule that runs a program is of a language"
         }
-        layer "language" "language/*/*" about="what a tool of one language says" {
+        layer "language" "language/*/*" {
+            description "what a tool of one language says"
             uses
             tree {
                 file "Cargo.toml" required=#true
@@ -223,16 +265,19 @@ layer "modules" "modules" about="what is loaded at run time, and may come from a
     }
 }
 
-layer "apps" "apps" about="what people and agents run" {
-    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
+layer "apps" "apps" {
+    description "what people and agents run"
+    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/model"
     files { only "linter" "view" }
-    layer "linter" "linter" about="the program: in the terminal, and for agents over MCP" {
+    layer "linter" "linter" {
+        description "the program: in the terminal, and for agents over MCP"
         uses
         files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" }
         external "anyhow" "clap" "serde" "serde_json"
         // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
         // is in .claude-plugin, where it looks for it.
-        layer "plugin" "plugin" about="how an agent has it: the Agent Plugins format, for any of them" {
+        layer "plugin" "plugin" {
+            description "how an agent has it: the Agent Plugins format, for any of them"
             tree {
                 file "plugin.json" "mcp.json" "install.sh" required=#true
                 directory "bin" required=#true { file "linter" required=#true }
@@ -246,14 +291,17 @@ layer "apps" "apps" about="what people and agents run" {
             }
         }
     }
-    layer "view" "view" about="a page that shows files, what they use and what is wrong" {
+    layer "view" "view" {
+        description "a page that shows files, what they use and what is wrong"
         uses
         files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
-        layer "code" "src" "Cargo.toml" "build.rs" about="the server, which knows no page" {
+        layer "code" "src" "Cargo.toml" "build.rs" {
+            description "the server, which knows no page"
             uses
             external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
         }
-        layer "page" "ui" about="the page, which knows nothing of how it is served" {
+        layer "page" "ui" {
+            description "the page, which knows nothing of how it is served"
             uses
             owned
             tsc
@@ -261,10 +309,23 @@ layer "apps" "apps" about="what people and agents run" {
             prettier "src"
             // The server is asked in one place.
             confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
-            layer "model" "src/model" about="what is shown, and asking the server for it" { uses; external "d3-hierarchy" }
-            layer "map" "src/map" about="files as a map" { uses "model"; external "react" "@deck.gl/*" }
-            layer "panel" "src/panel" about="what is beside the map" { uses "model"; external "react" "@tanstack/*" }
-            layer "root" "src/*.tsx" "*.ts" "*.js" about="puts the page together" {
+            layer "model" "src/model" {
+                description "what is shown, and asking the server for it"
+                uses
+                external "d3-hierarchy"
+            }
+            layer "map" "src/map" {
+                description "files as a map"
+                uses "model"
+                external "react" "@deck.gl/*"
+            }
+            layer "panel" "src/panel" {
+                description "what is beside the map"
+                uses "model"
+                external "react" "@tanstack/*"
+            }
+            layer "root" "src/*.tsx" "*.ts" "*.js" {
+                description "puts the page together"
                 uses "root" "model" "map" "panel"
                 external "react" "react-dom" "vite" "@vitejs/*"
             }

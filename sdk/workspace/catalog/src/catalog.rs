@@ -26,7 +26,7 @@ pub struct Entry {
     pub about: String,
     /// What it finds in a small repository, when it is a rule.
     pub example: Option<Example>,
-    /// The file of a language.
+    /// The file of a language, or a model.
     definition: Option<String>,
     /// What the files of a language end in, without the dot.
     #[serde(skip)]
@@ -51,6 +51,8 @@ pub enum Subject {
     Tool,
     /// A language files are read in.
     Language,
+    /// A model code is searched with.
+    Model,
 }
 
 /// A spec, and what is found with it.
@@ -72,6 +74,10 @@ impl Catalog {
         let mut all: Self = serde_json::from_str(text).context("is no catalog")?;
         for entry in &mut all.entries {
             let Some(definition) = &entry.definition else { continue };
+            if entry.subject == Subject::Model {
+                entry.about = model::Definition::parse(definition)?.about();
+                continue;
+            }
             let language = Definition::parse(definition).with_context(|| entry.name.clone())?;
             entry.about = language.about();
             entry.extensions = language.grammars.into_iter().flat_map(|it| it.extensions).collect();
@@ -101,6 +107,7 @@ impl Entry {
     pub fn named(&self) -> Named<'_> {
         match self.subject {
             Subject::Language => Named::Language(&self.url),
+            Subject::Model => Named::Model(&self.url),
             _ => Named::Rule(&self.name, &self.url),
         }
     }

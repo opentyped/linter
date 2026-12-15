@@ -27,7 +27,7 @@ comment above it: `linter:allow <rule> -- <why>`.
 3. Read the directories and what they use of each other (`linter graph clusters`, `show`). Propose
    the layers to the person, the most generic first, with what each may use and what would break
    that today. Which way things may depend is theirs to say.
-4. Write them, each with `about="…"` in a few words: `overview` shows it to who comes next. `lock`,
+4. Write them, each with a `description "…"` in a few words: `overview` shows it to who comes next. `lock`,
    `check`.
 5. What is wrong today and has to stay for now: with their word, `linter view --accept`. Later checks
    tell only what is new.
@@ -43,5 +43,7 @@ Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-
 
 ## Also
 
+- `add` with `potion` has `search` find code by what is meant too, and not only by its words: it helps
+  who does not know the words of the code. It is a file of 64 MB, fetched once.
 - In CI: `- uses: opentyped/linter@v0.1.3`, or `linter check`, which ends with 1 when it finds something.
 - `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

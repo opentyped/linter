@@ -1,21 +1,13 @@
 //! Code by the words in it: what is about a question, and what is like something.
 //!
-//! Every line is of one declaration, the innermost it is in, with the comment right above it. How
-//! alike two texts are is a ranking and no fact: it is shown, and nothing is judged by it.
+//! How alike two texts are is a ranking and no fact: it is shown, and nothing is judged by it.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    fs,
-    ops::Range,
-    path::Path,
-};
+use std::collections::{BTreeMap, HashMap};
 
-use anyhow::{Context as _, Result};
-use lang::{Kind, Node, Shape, Span};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use rust_stemmers::{Algorithm, Stemmer};
 
-use crate::{File, Graph};
+use crate::Text;
 
 /// How soon more of one word says no more, and how much a long text is held to be about less:
 /// <https://en.wikipedia.org/wiki/Okapi_BM25>, as it is commonly used.
@@ -40,19 +32,16 @@ pub struct Words {
 }
 
 impl Words {
-    /// Those of the code of `graph`, which is under `root`; not of tests.
-    ///
-    /// # Errors
-    ///
-    /// When a file cannot be read.
-    pub fn of(graph: &Graph, root: &Path) -> Result<Self> {
-        let files: Vec<&File> =
-            graph.files.iter().filter(|file| !file.test && !file.nodes.is_empty()).collect();
-        let read = |file: &&File| -> Result<Vec<(u32, BTreeMap<String, u32>)>> {
-            let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
-            Ok(texts(graph, file, &String::from_utf8_lossy(&text)))
+    /// Those of `texts`.
+    #[must_use]
+    pub fn of(texts: &[Text]) -> Self {
+        let words = |text: &Text| {
+            let mut words = BTreeMap::new();
+            count(&text.text, 1, &mut words);
+            count(&text.name, NAMED, &mut words);
+            words
         };
-        let read: Vec<_> = files.par_iter().map(read).collect();
+        let counted: Vec<BTreeMap<String, u32>> = texts.par_iter().map(words).collect();
         let mut all = Self {
             texts: Vec::new(),
             lengths: Vec::new(),
@@ -60,12 +49,10 @@ impl Words {
             numbers: HashMap::new(),
             places: Vec::new(),
         };
-        for texts in read {
-            for (node, words) in texts? {
-                all.add(node, words);
-            }
+        for (text, words) in texts.iter().zip(counted) {
+            all.add(text.node, words);
         }
-        Ok(all)
+        all
     }
 
     fn add(&mut self, node: u32, words: BTreeMap<String, u32>) {
@@ -136,57 +123,6 @@ impl Words {
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         ranked
     }
-}
-
-/// What has a text of its own: a file, and what is declared in it but not in a function.
-fn has_text(nodes: &[Node], first: u32, node: &Node) -> bool {
-    let part = matches!(node.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
-    let within = |parent: u32| {
-        matches!(nodes[(parent - first) as usize].kind, Kind::Function | Kind::Method)
-    };
-    !node.test && !part && !node.parent.is_some_and(within)
-}
-
-/// The words of each declaration of `file`, which says `text`.
-fn texts(graph: &Graph, file: &File, text: &str) -> Vec<(u32, BTreeMap<String, u32>)> {
-    let nodes = graph.nodes_of(file);
-    let lines: Vec<&str> = text.lines().collect();
-    let first = file.nodes.start;
-    let own: Vec<&Node> = nodes.iter().filter(|node| has_text(nodes, first, node)).collect();
-    // Those inside others come after them: the last that takes a line has it.
-    let mut of: Vec<Option<usize>> = vec![None; lines.len()];
-    let mut is_above = vec![false; lines.len()];
-    for piece in file.syntax.iter().filter(|it| it.attribute || it.shape == Shape::Comment) {
-        is_above[range(piece.span, lines.len())].fill(true);
-    }
-    for (at, node) in own.iter().enumerate() {
-        let Range { start, end } = range(node.span, lines.len());
-        let above = is_above[..start].iter().rev().take_while(|is| **is).count();
-        of[start - above..end].fill(Some(at));
-    }
-    for node in nodes.iter().filter(|node| node.test) {
-        of[range(node.span, lines.len())].fill(None);
-    }
-    let mut words: Vec<BTreeMap<String, u32>> = vec![BTreeMap::new(); own.len()];
-    for (line, of) in lines.iter().zip(of) {
-        if let Some(of) = of {
-            count(line, 1, &mut words[of]);
-        }
-    }
-    for (node, words) in own.iter().zip(&mut words) {
-        count(&file.path, 1, words);
-        count(&node.name, NAMED, words);
-        if let Some(around) = node.parent.map(|parent| &nodes[(parent - first) as usize]) {
-            count(&around.name, 1, words);
-        }
-    }
-    own.iter().map(|node| node.id).zip(words).collect()
-}
-
-/// Where the lines of `span` are among `all` of them.
-fn range(span: Span, all: usize) -> Range<usize> {
-    let end = (span.last as usize).min(all);
-    (span.first.max(1) as usize - 1).min(end)..end
 }
 
 /// Adds the words of `text`, each `times`: a name by its parts, and as a whole.

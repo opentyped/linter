@@ -1,0 +1,33 @@
+use anyhow::Result;
+use model2vec_rs::model::StaticModel;
+
+use crate::{Definition, Part};
+
+/// How many texts are read together.
+const TOGETHER: usize = 64;
+
+/// A model, read.
+pub struct Model(StaticModel);
+
+impl Model {
+    /// The one `definition` describes, whose parts `fetch` gets.
+    ///
+    /// # Errors
+    ///
+    /// When a part is not to be had, or is not of such a model.
+    pub fn new(definition: &Definition, fetch: impl Fn(&Part) -> Result<Vec<u8>>) -> Result<Self> {
+        let Definition { weights, words, config, .. } = definition;
+        let model =
+            StaticModel::from_bytes(fetch(words)?, fetch(weights)?, fetch(config)?, Some(true))?;
+        Ok(Self(model))
+    }
+
+    /// How alike `question` and each of `texts` are: 1 means the same.
+    #[must_use]
+    pub fn alike(&self, question: &str, texts: &[String]) -> Vec<f64> {
+        let encode = |texts: &[String]| self.0.encode_with_args(texts, None, TOGETHER, None);
+        let asked = encode(&[question.to_owned()]).pop().unwrap_or_default();
+        let alike = |text: Vec<f32>| text.iter().zip(&asked).map(|(a, b)| f64::from(a * b)).sum();
+        encode(texts).into_iter().map(alike).collect()
+    }
+}

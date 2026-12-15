@@ -96,6 +96,12 @@ impl Repo {
                 return Ok(Some(definition.about()));
             }
         }
+        if let Some(model) = &spec.model {
+            let definition = self.described(&model.path, &lock)?;
+            if definition.name == name {
+                return Ok(Some(definition.about()));
+            }
+        }
         Ok(None)
     }
 }

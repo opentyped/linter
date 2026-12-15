@@ -13,6 +13,7 @@ git2.workspace = true
 graph.workspace = true
 host.workspace = true
 lang.workspace = true
+model.workspace = true
 packager.workspace = true
 spec.workspace = true
 ureq.workspace = true

@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, ensure};
-use graph::{Graph, Kind, Node, Words};
+use graph::{Graph, Kind, Node, Text, Words};
+use model::Model;
 use repo::{Project, Repo};
 
 use crate::graph::{one, place};
@@ -19,14 +20,29 @@ const AROUND: usize = 8;
 
 /// What is about `question`, the most first.
 pub(crate) fn about(repo: &Repo, question: &str, max: usize) -> Result<String> {
-    let project = repo.project(&repo.locked()?)?;
-    let found = Words::of(&project.graph, &project.root)?.about(question);
-    let found = found.iter().map(|(node, _)| &project.graph.nodes[*node as usize]);
+    let lock = repo.locked()?;
+    let project = repo.project(&lock)?;
+    let texts = project.graph.texts(&project.root)?;
+    let mut rankings = vec![Words::of(&texts).about(question)];
+    if let Some(model) = repo.model(&lock)? {
+        rankings.push(meant(&model, &texts, question));
+    }
+    let found = project.graph.fused(&rankings);
+    let found = found.iter().map(|node| &project.graph.nodes[*node as usize]);
     // A file or an `impl` is shown by what is in it.
     let found = found.filter(|node| !matches!(node.kind, Kind::File | Kind::Impl)).take(max);
     let found: Vec<(&Node, String)> = found.map(|node| (node, String::new())).collect();
     ensure!(!found.is_empty(), "no code here has a word of that: ask in other words");
     told(repo, &project, &found)
+}
+
+/// The nodes of `texts` by how near `model` has them to `question`, the nearest first.
+fn meant(model: &Model, texts: &[Text], question: &str) -> Vec<(u32, f64)> {
+    let written: Vec<String> = texts.iter().map(|text| text.text.clone()).collect();
+    let alike = model.alike(question, &written);
+    let mut ranked: Vec<(u32, f64)> = texts.iter().map(|text| text.node).zip(alike).collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ranked
 }
 
 /// What is like the one thing called `name`, and how much, the most first.
@@ -37,7 +53,7 @@ pub(crate) fn like(repo: &Repo, name: &str, max: usize) -> Result<String> {
         other.kind == node.kind
             || [other, node].iter().all(|it| matches!(it.kind, Kind::Function | Kind::Method))
     };
-    let found = Words::of(&project.graph, &project.root)?.like(node.id);
+    let found = Words::of(&project.graph.texts(&project.root)?).like(node.id);
     let found = found.iter().map(|(node, how)| (&project.graph.nodes[*node as usize], how));
     let found = found.filter(|(other, _)| same(other)).take(max);
     let found: Vec<(&Node, String)> =

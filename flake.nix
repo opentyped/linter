@@ -98,12 +98,21 @@
                 '{ $name, subject: "language", $definition, $url, $sha256 }'
             }
 
+            model() {
+              name=$(basename "$1" .toml)
+              cp "$1" $out/$name.toml
+              jq -n --arg name "$name" --rawfile definition "$1" \
+                --arg url "$url/$name.toml" --arg sha256 "$(sha "$1")" \
+                '{ $name, subject: "model", $definition, $url, $sha256 }'
+            }
+
             {
               for it in rules/arch/*; do rule architecture $it; done
               for it in rules/code/*; do rule code $it; done
               for it in rules/repo/*; do rule files $it; done
               for it in rules/language/*/*; do rule tool $it; done
               for it in languages/*.toml; do language $it; done
+              for it in models/*.toml; do model $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
         });
