@@ -61,7 +61,13 @@ pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Described> {
     let entry = offered()?.and_then(|catalog| catalog.find(&name).cloned());
     let own = repo.map(|repo| repo.about(&name)).transpose();
     let (own, note) = match (own.map(Option::flatten), &entry) {
-        (Ok(None), Some(_)) => (None, Some(format!("to have it: linter add {name}"))),
+        (Ok(None), Some(entry)) => {
+            let how = match entry.named() {
+                Some(_) => "to have it: linter add",
+                None => "it is there already, and is told: linter architect",
+            };
+            (None, Some(format!("{how} {name}")))
+        }
         (Ok(own), _) => (own, None),
         (Err(error), Some(_)) => (
             None,
