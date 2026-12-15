@@ -1,0 +1,35 @@
+# The latest release as someone has it who has nothing else: it installs, and fetches its modules.
+name: try
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel]
+    runs-on: ${{ matrix.on }}
+    steps:
+      - run: curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: |
+          mkdir -p shop/src/domain shop/src/db && cd shop && git init -q
+          echo '{ "name": "shop" }' > package.json
+          echo 'export const rows = 1;' > src/db/client.ts
+          echo 'import { rows } from "../db/client"; export const all = rows;' > src/domain/order.ts
+          linter init
+          linter add uses
+          printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses "domain" }\n' >> arch.spec
+          linter lock
+          # What is wrong is found, and it is this.
+          code=0; linter check > found || code=$?
+          cat found
+          test "$code" = 1
+          grep -q "src/domain/order.ts" found
+          echo 'export const all = 1;' > src/domain/order.ts
+          linter check

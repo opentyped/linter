@@ -64,3 +64,7 @@ jobs:
       - run: cp plugin/install.sh dist/ && cd dist && sha256sum * > SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
         env: { GH_TOKEN: "${{ github.token }}" }
+
+  try:
+    needs: publish
+    uses: ./.github/workflows/try.yml
