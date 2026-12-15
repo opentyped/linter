@@ -1,0 +1,42 @@
+---
+name: architecture
+description: Works with arch.spec, the file that says which layers a repository has, what each may use, and what its code and files look like; `linter` holds the repository to it. Use it before adding or moving files where there is an arch.spec, when `linter check` finds something, and when someone wants an architecture, layers, boundaries or conventions set up, written down, enforced or changed.
+---
+
+`linter` is here as tools and as a command, with the same names: `place`, `check`, `find`, `show`, `init`,
+`catalog`, `describe`, `add`, `lock`. There is nothing to install.
+
+## Writing code
+
+1. `place` with the path, before a file is written: its layers, what it may use, what it is held to.
+2. `find` and `show` instead of text search: what is declared, and every place that names it.
+3. `check` with the files you changed. Each finding says how to fix it. Fix the code.
+
+Do not loosen `arch.spec`, add an `except` or run `linter view --accept` to make a finding go away:
+that is for the person to ask for. Where a finding is wrong for one place, say why there, in a
+comment above it: `linter:allow <rule> -- <why>`.
+
+## Setting it up
+
+1. `describe` with `arch.spec`: how one is written. Do not guess its syntax.
+2. `init` writes one for the languages that are here, with two rules that hold anywhere.
+3. Read the directories and what they use of each other (`linter graph clusters`, `show`). Propose
+   the layers to the person, the most generic first, with what each may use and what would break
+   that today. Which way things may depend is theirs to say.
+4. Write them, `lock`, `check`.
+5. What is wrong today and has to stay for now: with their word, `linter view --accept`. Later checks
+   tell only what is new.
+
+## Adding a rule
+
+`catalog` lists all there are, each on a line. `describe` gives one whole: what it is for, how the spec
+says it, and an example with what it finds. `add` has the spec name it. Then write its line, in the
+layer it is for or at the top, `lock` and `check`. Start with what the repository keeps already, or
+nearly: a rule that finds two hundred things at once is turned off again.
+
+Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-of-your-own
+
+## Also
+
+- In CI: `- uses: opentyped/linter@v0.1.0`, or `linter check`, which ends with 1 when it finds something.
+- `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

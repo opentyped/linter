@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+env: { CARGO_TERM_COLOR: always }
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cache/opentyped
+            target
+          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: npm ci
+        working-directory: apps/view/ui
+      - run: cargo modules
+      - run: cargo test --workspace --locked
+      # The repository is held to its own spec.
+      - run: cargo run --locked -p linter -- check
+      # Every rule and language has what a release says of it.
+      - run: cargo run --locked -p release -- ci --url https://example.com

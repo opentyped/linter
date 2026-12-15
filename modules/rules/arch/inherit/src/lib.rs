@@ -1,6 +1,10 @@
 //! `inherit`: what a workspace has for its packages, as `[workspace.dependencies]` and pnpm's
 //! catalogs, one of them takes; and none says for itself what it could take from there.
 //!
+//! ```kdl
+//! inherit
+//! ```
+//!
 //! What Maven manages is for whatever others need too: nothing is said of it.
 
 use std::collections::{BTreeMap, BTreeSet};

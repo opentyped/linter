@@ -1,0 +1,71 @@
+# linter
+
+Holds a repository to an architecture that is written down. `arch.spec` says which layers there are,
+what each may use and what its code looks like; the linter says where that is not so.
+
+```kdl
+layer "packages" "packages/*" { uses }
+layer "apps" "apps/*" {
+    uses "packages"
+    each "function" { lines max=50 }
+}
+confine "std::process::Command" { to "apps" }
+cycles "files"
+```
+
+Rust, TypeScript, JavaScript, Python, Go, Java, PHP, Elixir, Solidity, Scala and Dart. Every rule is a
+WASM module of its own, pinned by its SHA-256. A name it cannot be sure of is unknown, and nothing is
+said of it.
+
+## With an agent
+
+In Claude Code, this is all there is to install:
+
+```
+/plugin marketplace add opentyped/linter
+/plugin install arch@opentyped
+```
+
+It brings the program, tools to ask it, a skill, and a check before the agent says it is done. Then
+ask for what you want: *"set up an architecture for this repository"*, *"domain code may not use the
+database"*, *"why does `linter check` complain?"*
+
+Any other agent that speaks MCP: install the program as below, and give it the command `linter mcp`.
+For Codex, `codex mcp add linter -- linter mcp`.
+
+## By hand
+
+```sh
+curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+linter init                 # a spec for the languages that are here
+linter check                # ends with 1 when something is not as it says
+linter view --accept        # keep what is wrong today: later checks tell what is new
+linter catalog              # every rule and language
+linter describe arch.spec   # how a spec is written; or any rule or language
+linter add nesting          # have the spec name it
+```
+
+In GitHub Actions: `- uses: opentyped/linter@v0.1.0`
+
+## A rule of your own
+
+```rust
+//! `short`: no function is longer than this.
+//!
+//! ```kdl
+//! short max=20
+//! ```
+
+fn check(config: &kit::Config, project: &kit::Project) -> kit::Result {
+    let max: u32 = config.prop("max")?;
+    let nodes = project.sources.iter().flat_map(|path| project.nodes(path));
+    let long = nodes.filter(|node| node.kind == kit::Kind::Function && node.lines > max);
+    Ok(long.map(|node| kit::finding(&node.path, node.line, "is too long")).collect())
+}
+
+kit::rule!(check);
+```
+
+A crate of type `cdylib`, with `kit = { git = "https://github.com/opentyped/linter", tag = "v0.1.0" }`,
+built for `wasm32-wasip2`. A spec names it by its path or URL: `rule "short" "rules/short.wasm"`.
+What it starts with is what `linter describe short` says. [goal.md](goal.md) has the principles.

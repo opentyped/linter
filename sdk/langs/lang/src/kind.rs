@@ -54,7 +54,7 @@ macro_rules! kinds {
 macro_rules! shapes {
     ($($words:tt)*) => {
         words! {
-            /// What code inside a declaration is. `wit/rule.wit` says what each one means.
+            /// What code inside a declaration is. `rule.wit` says what each one means.
             #[allow(missing_docs, reason = "each is its own name")]
             Shape { $($words)* }
         }

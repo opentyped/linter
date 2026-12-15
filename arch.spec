@@ -46,7 +46,7 @@ clippy
 tests "sdk/**/tests/**"
 ignore "modules/rules/**/example/**" "sdk/langs/lang/tests/*/**" reason="repositories of their own: what rules and languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" ".gitignore" ".cargo" ".claude" "apps" "modules" "packages" "sdk" }
+files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" "plugin" ".gitignore" ".github" ".cargo" ".claude" ".claude-plugin" "apps" "modules" "packages" "sdk" }
 owned
 
 // Generic: nothing here knows what a spec is.
@@ -77,7 +77,8 @@ layer "sdk" "sdk" {
     tree {
         directory "graph" required=#true { any }
         directory "dsl" "langs" "packages" "rules" "workspace" required=#true {
-            directory "wit" { file "*.wit" }
+            // What two of its crates agree on, and neither owns.
+            file "*.wit" case="snake" words=1
             directory "*" case="snake" words=1 {
                 file "Cargo.toml" required=#true
                 directory "src" required=#true {
@@ -124,15 +125,15 @@ layer "sdk" "sdk" {
     // Reads what a package says of itself, whoever manages it.
     layer "packs" "packages" {
         uses
-        files { only "wit" "pack" "packager" }
-        layer "wit" "wit" { files { only "package.wit" } }
+        files { only "package.wit" "sdk" "host" }
+        layer "wit" "package.wit"
         // What a pack is written with: compiled into it, so it knows nothing else.
-        layer "pack" "pack" {
+        layer "sdk" "sdk" {
             uses
             external "wit_bindgen"
             carries "wit_bindgen"
         }
-        layer "packager" "packager" {
+        layer "host" "host" {
             uses
             external "anyhow" "wasmtime" "wasmtime_wasi"
         }
@@ -140,18 +141,18 @@ layer "sdk" "sdk" {
 
     // What both say, as one graph: what is declared, and what uses what.
     layer "graph" "graph" {
-        uses "langs" "packs/packager"
+        uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
         external "anyhow" "globset"
     }
 
     // Runs rules on it.
     layer "rules" "rules" {
-        uses "dsl" "langs/kind" "packs/packager" "graph"
-        files { only "wit" "kit" "host" }
-        layer "wit" "wit" { files { only "rule.wit" } }
+        uses "dsl" "langs/kind" "packs/host" "graph"
+        files { only "rule.wit" "sdk" "host" }
+        layer "wit" "rule.wit"
         // What a rule is written with: compiled into it.
-        layer "kit" "kit" {
+        layer "sdk" "sdk" {
             uses
             external "serde_json" "wit_bindgen"
             carries "serde" "serde_json" "wit_bindgen"
@@ -166,15 +167,20 @@ layer "sdk" "sdk" {
 
     // A repository under a spec: all of it together, for any app.
     layer "workspace" "workspace" {
-        uses "rules/host" "dsl/spec" "langs/lang" "packs/packager" "graph"
-        files { only "view" "repo" }
+        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph"
+        files { only "view" "catalog" "repo" }
         // What was seen of it.
         layer "view" "view" {
             uses
             external "anyhow" "kdl"
         }
+        // What a release has: made of what modules say of themselves.
+        layer "catalog" "catalog" {
+            uses
+            external "anyhow" "serde" "serde_json"
+        }
         layer "repo" "repo" {
-            uses "view"
+            uses "view" "catalog"
             external "anyhow" "git2"
         }
     }
@@ -182,7 +188,7 @@ layer "sdk" "sdk" {
 
 // What is loaded at run time, and may come from anywhere: the sdk knows none of it.
 layer "modules" "modules" {
-    uses "sdk/rules/kit" "sdk/packs/pack" "word" "packages"
+    uses "sdk/rules/sdk" "sdk/packs/sdk" "word" "packages"
     files { only "languages" "packs" "rules" }
     // What each says is the same every time, of what it is given.
     deny "std::time" "fetch" "louvain" "parallel" hint="a module is given what it needs"
@@ -248,7 +254,7 @@ layer "modules" "modules" {
 
 // What people and agents run.
 layer "apps" "apps/*" {
-    uses "sdk/workspace/repo" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
+    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/langs/lang" "packages"
     files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
     layer "code" "src" "Cargo.toml" "build.rs" {
         uses
@@ -278,12 +284,12 @@ layer "apps" "apps/*" {
 confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "sdk/rules/host" }
 confine "ureq" hint="what is fetched is pinned: ask packages/fetch" { to "packages" }
 confine "std::net" hint="only an app has an address" { to "apps" }
-confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "packages" "sdk/graph" "sdk/rules/kit" "sdk/workspace/repo" }
+confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "packages" "sdk/graph" "sdk/rules/sdk" "sdk/workspace/repo" }
 confine "std::env" hint="take it as an argument" { to "sdk/workspace/repo" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 confine "std::thread" hint="ask packages/parallel" { to "packages" }
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "sdk/langs/lang" }
-confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "sdk/rules/host" "sdk/packs/packager" }
+confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "sdk/rules/host" "sdk/packs/host" }
 
 untracked max=20
 unused

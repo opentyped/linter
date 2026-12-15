@@ -47,6 +47,7 @@ linter lock && linter check                        # hold a repository to its ar
 linter view                                        # keep arch.view: --accept takes what is wrong now as known
 linter place <path>                                # what a file is held to, before it is written
 linter graph find|show|clusters                    # look into it
+linter init|catalog|describe <name>|add <name>      # begin a spec, and see and take in what a release has
 linter mcp                                         # the same, for agents
 linter-view                                        # the same, as a page
 ```
@@ -74,9 +75,9 @@ apps/                  products: what people and agents run
 sdk/                   what loads modules, and puts together what they say; no terminal, no exit
   dsl/                 arch.spec: config/ one node of it, as a rule reads it, and spec/ all of it
   langs/               reads code: kind/ the words for it, lang/ grammars and queries → one tree
-  packages/            reads manifests: wit/, pack/ what a pack is written with, packager/ runs it
+  packages/            reads manifests: package.wit, sdk/ what a pack is written with, host/ runs it
   graph/               both together: what is declared, what uses what; search and clusters
-  rules/               runs rules: wit/, kit/ what a rule is written with, host/ runs it
+  rules/               runs rules: rule.wit, sdk/ what a rule is written with, host/ runs it
   workspace/           a repository under a spec, for any app: repo/, view/ (arch.view)
 modules/               what is loaded at run time, and may come from anywhere
   languages/           one file, one language

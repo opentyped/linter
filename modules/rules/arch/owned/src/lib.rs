@@ -1,5 +1,10 @@
 //! `owned`: every source file here is in one of the layers here. At the top of the spec, in
 //! any layer; inside a layer, in one inside it.
+//!
+//! ```kdl
+//! owned
+//! layer "sdk" "sdk/*" { owned }
+//! ```
 
 use kit::{Config, Project, Result};
 

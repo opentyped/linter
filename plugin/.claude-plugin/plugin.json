@@ -1,0 +1,9 @@
+{
+  "name": "arch",
+  "version": "0.1.0",
+  "description": "Holds what agents write to the repository's arch.spec",
+  "repository": "https://github.com/opentyped/linter",
+  "author": {
+    "name": "opentyped"
+  }
+}

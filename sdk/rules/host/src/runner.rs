@@ -30,6 +30,22 @@ pub fn engine() -> Result<Engine> {
     engine().map_err(|error| anyhow!("starting wasmtime: {error:#}"))
 }
 
+/// What the rule that is `wasm` says of itself. It is given nothing of any repository.
+///
+/// # Errors
+///
+/// When it is not a rule.
+pub fn about(engine: &Engine, wasm: &[u8]) -> Result<String> {
+    let ask = || -> wasmtime::Result<String> {
+        let component = Component::new(engine, wasm)?;
+        let mut linker = Linker::new(engine);
+        linker.define_unknown_imports_as_traps(&component)?;
+        let mut store = Store::new(engine, ());
+        Module::instantiate(&mut store, &component, &linker)?.call_about(&mut store)
+    };
+    ask().map_err(|error| anyhow!("{error:#}")).context("is not a rule")
+}
+
 /// Every rule of a spec, loaded.
 pub struct Runner {
     engine: Engine,

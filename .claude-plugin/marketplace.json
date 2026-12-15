@@ -1,0 +1,14 @@
+{
+  "name": "opentyped",
+  "owner": {
+    "name": "opentyped"
+  },
+  "plugins": [
+    {
+      "name": "arch",
+      "source": "./plugin",
+      "description": "Holds what agents write to the repository's arch.spec"
+    }
+  ],
+  "description": "Architecture that is written down, and held to"
+}

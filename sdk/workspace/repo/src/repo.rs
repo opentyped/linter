@@ -38,7 +38,7 @@ pub struct Repo {
     /// Where it was opened from: in there, or below.
     directory: PathBuf,
     /// The spec's text, as it is locked.
-    text: String,
+    pub(crate) text: String,
     cache: Cache,
 }
 
@@ -171,7 +171,7 @@ impl Repo {
     ///
     /// When `arch.view` cannot be written.
     pub fn see(&self, view: &View) -> Result<()> {
-        fs::write(self.root.join(View::FILE), view.text()).with_context(|| View::FILE.to_owned())
+        self.write(View::FILE, &view.text())
     }
 
     /// The graph of its code, with the languages as they are in `lock`.
@@ -212,6 +212,11 @@ impl Repo {
         Ok(text.as_deref().map(Lock::parse).transpose()?.unwrap_or_default())
     }
 
+    /// Writes `text` as its file called `name`.
+    pub(crate) fn write(&self, name: &str, text: &str) -> Result<()> {
+        fs::write(self.root.join(name), text).with_context(|| name.to_owned())
+    }
+
     /// The text of its file called `name`; nothing when there is none.
     fn kept(&self, name: &str) -> Result<Option<String>> {
         match fs::read_to_string(self.root.join(name)) {
@@ -240,7 +245,7 @@ impl Repo {
     ///
     /// When `arch.lock` cannot be written.
     pub fn lock(&self, lock: &Lock) -> Result<()> {
-        fs::write(self.root.join(Lock::FILE), lock.text()?).with_context(|| Lock::FILE.to_owned())
+        self.write(Lock::FILE, &lock.text()?)
     }
 
     fn read(&self, spec: &Spec, lock: &Lock, all: Vec<String>) -> Result<Graph> {
@@ -270,7 +275,7 @@ impl Repo {
         graph::scan(&|| Parser::new(&engine), &self.root, &languages, &ecosystems, paths)
     }
 
-    fn manifest(&self, language: &str, lock: &Lock) -> Result<Definition> {
+    pub(crate) fn manifest(&self, language: &str, lock: &Lock) -> Result<Definition> {
         let text = String::from_utf8(self.module(language, lock)?)?;
         Definition::parse(&text).with_context(|| language.to_owned())
     }
@@ -297,7 +302,7 @@ impl Repo {
     }
 
     /// The bytes of `module`: a path from the root, or a URL as locked.
-    fn module(&self, module: &str, lock: &Lock) -> Result<Vec<u8>> {
+    pub(crate) fn module(&self, module: &str, lock: &Lock) -> Result<Vec<u8>> {
         if !fetch::is_remote(module) {
             return fs::read(self.root.join(module)).with_context(|| format!("reading {module}"));
         }

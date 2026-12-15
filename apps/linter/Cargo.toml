@@ -7,6 +7,7 @@ description = "Holds a codebase to its arch.spec"
 
 [dependencies]
 anyhow.workspace = true
+catalog.workspace = true
 clap.workspace = true
 graph.workspace = true
 host.workspace = true

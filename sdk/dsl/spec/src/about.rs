@@ -1,0 +1,46 @@
+//! `arch.spec`: what a repository is held to, in [KDL](https://kdl.dev), at its root.
+//!
+//! ```kdl
+//! language "https://…/rust.toml"
+//! rule "uses" "https://…/uses.wasm"
+//! rule "each" "https://…/each.wasm"
+//! rule "answers" "rules/answers.wasm" { run "scripts/answers" }
+//!
+//! ignore "vendor/**" reason="others wrote it"
+//! tests "**/tests/**"
+//!
+//! layer "packages" "packages/*" { uses }
+//! layer "apps" "apps/*" {
+//!     uses "packages"
+//!     each "function" { lines max=50; except "apps/old/**" reason="it goes away in May" }
+//!     layer "models" "src/models" { uses }
+//!     layer "api" "src/api" { uses "models" }
+//! }
+//! answers
+//! ```
+//!
+//! - `language` and `rule` name modules, by a URL or a path from the root. `linter add <name>`
+//!   writes these lines. A rule runs programs only when `run` says which.
+//! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
+//!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
+//!   app is one. Layers nest, and those inside have paths from the instance around them. Those
+//!   beside each other are written the most generic first: each may use only those before it.
+//! - Any other line is a check: a rule's name, and what that takes. At the top it holds
+//!   everywhere, in a layer for what is in it. `linter describe <rule>` says what it takes.
+//! - `except "<path>"… reason="…"` in a check leaves files out of it. For one place, a comment above
+//!   it does, and has to say why: `linter:allow <rule> -- <why>`, or `linter:allow-file` for a file.
+//! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what is test
+//!   code as a whole; what a language marks as a test is known already.
+//!
+//! Whatever is written and means nothing is an error or a finding: a misspelled property, a path
+//! that matches no file, an allowance nothing needs.
+//!
+//! `linter lock` accepts the spec as it is, and pins every module by its SHA-256 in `arch.lock`;
+//! `check` refuses a spec that changed since. `arch.view`, when it is kept, has what was wrong when
+//! `linter view --accept` was last run: later checks tell only what is new.
+
+/// What a spec is and how it is written, in Markdown: what this file starts with.
+#[must_use]
+pub fn about() -> String {
+    config::about(include_str!("about.rs"))
+}

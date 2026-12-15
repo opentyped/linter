@@ -1,16 +1,33 @@
 //! The same commands for agents, over the Model Context Protocol: one JSON-RPC message on
 //! each line of standard input and output.
 
-use std::io::{BufRead as _, stdin};
+use std::{
+    io::{BufRead as _, stdin},
+    path::Path,
+};
 
 use anyhow::{Context as _, Result, bail};
 use repo::Repo;
 use serde_json::{Value, json};
 
-use crate::{graph::Ask, output, place};
+use crate::{graph::Ask, offer, output, place};
 
 /// The protocol's version these messages are of.
 const VERSION: &str = "2025-06-18";
+
+/// What an agent is told of all this before it asks for anything.
+const ABOUT: &str = "\
+`linter` holds a repository to the architecture its `arch.spec` writes down: which layers there are, \
+what each may use, what code and files look like. It reads the code of eleven languages as a graph.
+
+Where there is an `arch.spec`: call `place` before you add or move a file, `find` and `show` rather \
+than searching text, and `check` with the files you changed before you are done. Fix the code; change \
+the spec only when the person asks for that.
+
+Where there is none, and the person wants structure held: `describe` with `arch.spec` says how one is \
+written, `init` writes one to begin with, `catalog` lists every rule, `describe` gives one whole and \
+`add` takes it in. Propose the layers to the person before you write them. After each change of the \
+spec, `lock`.";
 
 /// Answers until the input ends. `open` is called for each question: the code and the spec
 /// change between them.
@@ -29,6 +46,7 @@ pub(crate) fn serve(open: impl Fn() -> Result<Repo>) -> Result<()> {
             "initialize" => success(&json!({
                 "protocolVersion": VERSION,
                 "capabilities": { "tools": {} },
+                "instructions": ABOUT,
                 "serverInfo": { "name": "linter", "version": env!("CARGO_PKG_VERSION") },
             })),
             "ping" => success(&json!({})),
@@ -57,25 +75,29 @@ fn failure(code: i32, message: &str) -> Value {
 }
 
 fn tools() -> Value {
-    let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
-        let schema = json!({
-            "type": "object", "properties": properties, "required": required,
-        });
-        json!({ "name": name, "description": description, "inputSchema": schema })
-    };
+    Value::Array([looks(), offers()].concat())
+}
+
+fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Value {
+    let schema = json!({ "type": "object", "properties": properties, "required": required });
+    json!({ "name": name, "description": description, "inputSchema": schema })
+}
+
+/// What can be asked of the repository.
+fn looks() -> Vec<Value> {
     let text = json!({ "type": "string" });
-    json!([
+    vec![
         tool(
             "place",
             "Before writing or moving a file: the layers it is in, what it may use there, and \
              every rule it is held to. The file need not exist",
-            json!({ "path": text }),
+            &json!({ "path": text }),
             &["path"],
         ),
         tool(
             "check",
             "After changing files: what in them is not as arch.spec says, and how to fix it",
-            json!({ "paths": {
+            &json!({ "paths": {
                 "type": "array", "items": text,
                 "description": "Files or directories. All of it without them",
             } }),
@@ -84,16 +106,56 @@ fn tools() -> Value {
         tool(
             "find",
             "Declarations by name: words in any order, or a glob",
-            json!({ "query": text, "max": { "type": "integer" } }),
+            &json!({ "query": text, "max": { "type": "integer" } }),
             &["query"],
         ),
         tool(
             "show",
             "What a file or declaration names, and every place that names it, to the line",
-            json!({ "name": { "type": "string", "description": "A path, a name, or path:name" } }),
+            &json!({ "name": { "type": "string", "description": "A path, a name, or path:name" } }),
             &["name"],
         ),
-    ])
+    ]
+}
+
+/// What can be asked of the release, and had from it.
+fn offers() -> Vec<Value> {
+    let text = json!({ "type": "string" });
+    vec![
+        tool(
+            "init",
+            "Writes an arch.spec to begin with, for the languages that are here, where there is none",
+            &json!({}),
+            &[],
+        ),
+        tool(
+            "lock",
+            "After arch.spec was changed, as the person asked: accepts it as it is. Until then \
+             `check` refuses it",
+            &json!({}),
+            &[],
+        ),
+        tool(
+            "catalog",
+            "Every rule and language a spec can have, each on one line: to choose from when the \
+             spec should hold something it does not yet",
+            &json!({}),
+            &[],
+        ),
+        tool(
+            "describe",
+            "All that a rule or language says of itself: what it is for, how arch.spec says it, \
+             and what it finds. Read it before writing its line. `arch.spec` is how a spec is written",
+            &json!({ "name": text }),
+            &["name"],
+        ),
+        tool(
+            "add",
+            "Has arch.spec name rules or languages of the catalog, so that lines can use them",
+            &json!({ "names": { "type": "array", "items": text } }),
+            &["names"],
+        ),
+    ]
 }
 
 /// The result of a tool; its failure is one too, for the agent to read.
@@ -106,11 +168,42 @@ fn call(open: &impl Fn() -> Result<Repo>, params: &Value) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": answer.is_err() })
 }
 
+/// What can be asked where there is no spec yet: of the release, and for one to begin with.
+fn offered(
+    open: &impl Fn() -> Result<Repo>,
+    name: &str,
+    arguments: &Value,
+) -> Option<Result<Value>> {
+    match name {
+        "catalog" => Some(offer::catalog().map(|catalog| offer::list(&catalog))),
+        "init" => {
+            let made = repo::cache().and_then(|cache| offer::init(Path::new("."), &cache));
+            Some(made.map(Value::String))
+        }
+        "describe" => {
+            let name = arguments["name"].as_str().context("`describe` takes a `name`");
+            Some(name.and_then(|name| offer::describe(open().ok().as_ref(), name)))
+        }
+        _ => None,
+    }
+}
+
 fn run(open: &impl Fn() -> Result<Repo>, params: &Value) -> Result<Value> {
     let name = params["name"].as_str().context("which tool?")?;
     let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    let repo = open()?;
+    if let Some(answer) = offered(open, name, &arguments) {
+        return answer;
+    }
+    let mut repo = open()?;
     Ok(match name {
+        "lock" => {
+            offer::relock(&repo)?;
+            json!("locked")
+        }
+        "add" => offer::add(
+            &mut repo,
+            &serde_json::from_value::<Vec<String>>(arguments["names"].clone())?,
+        )?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?

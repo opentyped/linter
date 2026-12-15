@@ -1,5 +1,6 @@
 [workspace]
-members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/packages/pack", "sdk/packages/packager", "sdk/rules/host", "sdk/rules/kit", "sdk/workspace/*"]
+members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
+exclude = ["sdk/packages/package.wit", "sdk/rules/rule.wit"]
 default-members = ["apps/linter", "apps/view"]
 resolver = "3"
 
@@ -13,14 +14,15 @@ config = { path = "sdk/dsl/config" }
 kind = { path = "sdk/langs/kind" }
 fetch = { path = "packages/fetch" }
 view = { path = "sdk/workspace/view" }
+catalog = { path = "sdk/workspace/catalog" }
 word = { path = "packages/word" }
 graph = { path = "sdk/graph" }
 host = { path = "sdk/rules/host" }
-kit = { path = "sdk/rules/kit" }
+kit = { path = "sdk/rules/sdk" }
 document = { path = "packages/document" }
 lang = { path = "sdk/langs/lang" }
-packager = { path = "sdk/packages/packager" }
-pack = { path = "sdk/packages/pack" }
+packager = { path = "sdk/packages/host" }
+pack = { path = "sdk/packages/sdk" }
 louvain = { path = "packages/louvain" }
 parallel = { path = "packages/parallel" }
 repo = { path = "sdk/workspace/repo" }

@@ -230,6 +230,8 @@ world rule {
         hint: option<string>,
     }
 
+    /// What it is for and how a spec says it, in Markdown: `` `name`: … ``, then a ```kdl block.
+    export about: func() -> string;
     /// An error is a mistake in the configuration, not in the code.
     export check: func(request: request) -> result<list<finding>, string>;
 }

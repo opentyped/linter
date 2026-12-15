@@ -1,6 +1,10 @@
 //! `unused`: every dependency a package's manifest names is named by its code too. One that
 //! is there for another reason, to be linked or turned on, is an `except`.
 //!
+//! ```kdl
+//! unused
+//! ```
+//!
 //! A package may call its library something else, and only it says so: give it that name where
 //! it is needed, as in `md5 = { package = "md-5" }`.
 //!

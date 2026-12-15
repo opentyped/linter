@@ -32,7 +32,7 @@ itself = "self"
 manifest = "Cargo.toml"
 module = "../../target/wasm32-wasip2/release/cargo.wasm"
 
-# Every kind and shape of `wit/rule.wit` is captured here, or in `without`. A node's name is
+# Every kind and shape of `rule.wit` is captured here, or in `without`. A node's name is
 # `@name` and its type `@type`; when two patterns declare the same syntax, the later one
 # wins, and `@not` takes back an earlier one. The other captures say something of the node
 # around them, of the one they stand before (`@attribute`, `@test`), or of `@of`.

@@ -1,0 +1,9 @@
+#!/bin/sh
+# The linter of this plugin's version, as GitHub built it: fetched the first time, and checked.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+version=v$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$here/.claude-plugin/plugin.json")
+bin=${XDG_CACHE_HOME:-$HOME/.cache}/opentyped/bin/$version
+# What it says goes to stderr: stdout is for who speaks to it.
+[ -x "$bin/linter" ] || LINTER_BIN=$bin LINTER_VERSION=$version sh "$here/install.sh" >&2
+exec "$bin/linter" "$@"

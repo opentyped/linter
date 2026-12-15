@@ -1,0 +1,60 @@
+name: release
+
+on:
+  push: { tags: ["v*"] }
+
+permissions: { contents: write }
+
+env: { CARGO_TERM_COLOR: always }
+
+jobs:
+  modules:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version
+        run: |
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+          grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" plugin/.claude-plugin/plugin.json
+      - run: cargo modules --locked
+      - run: >
+          cargo run --locked -p release -- "$GITHUB_REF_NAME"
+          --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with: { name: modules, path: dist }
+
+  binary:
+    needs: modules
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, on: macos-15 }
+          - { target: x86_64-apple-darwin, on: macos-15-intel }
+          # An old one: what is built here runs where glibc is as old.
+          - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, on: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: modules, path: dist }
+      # It knows the rules and languages it is released with, and their SHA-256.
+      - run: cargo build --locked --release -p linter
+        env: { LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json" }
+      - run: target/release/linter describe uses rust
+      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C target/release linter
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linter-${{ matrix.target }}
+          path: linter-${{ matrix.target }}.tar.gz
+
+  publish:
+    needs: binary
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: cp plugin/install.sh dist/ && cd dist && sha256sum * > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
+        env: { GH_TOKEN: "${{ github.token }}" }

@@ -1,0 +1,1 @@
+{ "mcpServers": { "linter": { "command": "${CLAUDE_PLUGIN_ROOT}/bin/linter", "args": ["mcp"] } } }

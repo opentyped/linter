@@ -243,6 +243,41 @@ impl Definition {
         end.is_some_and(|end| known.into_iter().any(|known| known == end))
     }
 
+    /// The kinds and shapes it has not: a rule that asks for one of them is refused.
+    #[must_use]
+    pub fn lacks(&self) -> &[String] {
+        &self.query.without
+    }
+
+    /// What it is for who writes a spec, in Markdown.
+    #[must_use]
+    pub fn about(&self) -> String {
+        let ends = self.grammars.iter().flat_map(|grammar| &grammar.extensions);
+        let ends: Vec<String> = ends.map(|end| format!("`.{end}`")).collect();
+        let mut lines = vec![format!("`{}`: files that end in {}.", self.name, ends.join(", "))];
+        lines.push(match &self.package {
+            Some(Packaging { manifest, workspace: Some(workspace), .. }) => {
+                format!("Its packages are read from `{manifest}` and `{workspace}`.")
+            }
+            Some(Packaging { manifest, .. }) => format!("Its packages are read from `{manifest}`."),
+            None => {
+                "Nothing says what its packages are: what is from outside is unknown.".to_owned()
+            }
+        });
+        if !self.query.without.is_empty() {
+            let without = self.query.without.join(", ");
+            lines.push(format!("It has no {without}: a rule that asks for one is refused."));
+        }
+        if !self.query.partial.is_empty() {
+            let partial: Vec<&str> = self.query.partial.iter().map(|kind| kind.as_str()).collect();
+            let partial = partial.join(", ");
+            lines.push(format!(
+                "Not every {partial} can be seen: a rule that counts them is refused."
+            ));
+        }
+        lines.join("\n")
+    }
+
     /// Whether a file is one with the directory of its name.
     #[must_use]
     pub fn joins(&self) -> bool {

@@ -8,7 +8,9 @@
 //! kit::rule!(check);
 //! ```
 //!
-//! An error of it is a mistake in `config`: said once, not per file.
+//! An error of it is a mistake in `config`: said once, not per file. What its file starts with, in
+//! `//!`, is what `linter describe` says of it: its name, what it is for, and a block of
+//! `kdl` with how a spec says it.
 
 #[doc(hidden)]
 pub mod bindings;
@@ -31,6 +33,8 @@ pub use bindings::{
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use config::Config;
+#[doc(hidden)]
+pub use config::about;
 pub use project::Project;
 #[doc(hidden)]
 pub use rule::run;
@@ -45,6 +49,11 @@ macro_rules! rule {
         struct Module;
 
         impl $crate::Guest for Module {
+            fn about() -> String {
+                // linter:allow once -- it is what who builds it is told it by
+                $crate::about(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs")))
+            }
+
             fn check(request: $crate::Request) -> $crate::Result {
                 $crate::run($check, request)
             }
