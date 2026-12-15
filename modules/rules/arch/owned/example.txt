@@ -1,0 +1,15 @@
+-- arch.spec --
+language "rust"
+rule "owned"
+
+owned
+layer "models" "models" {
+    owned
+    layer "wallet" "wallet"
+}
+-- lost.rs --
+-- models/other.rs --
+-- models/wallet.rs --
+-- findings --
+lost.rs: is in no layer
+models/other.rs: is in no layer

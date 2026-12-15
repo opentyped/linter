@@ -1,0 +1,22 @@
+-- arch.spec --
+language "rust"
+rule "once"
+
+once length=8
+-- one.rs --
+const FILE: &str = "arch.spec";
+const KEY: &str = "key";
+
+#[serde(rename_all = "snake_case")]
+struct SaidO;
+-- other.rs --
+const KEY: &str = "key";
+
+fn name() -> &'static str {
+    "arch.spec"
+}
+
+#[serde(rename_all = "snake_case")]
+struct SaidO;
+-- findings --
+other.rs:4: writes "arch.spec" again, after one.rs

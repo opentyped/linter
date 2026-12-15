@@ -1,0 +1,135 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "python"
+language "go"
+rule "factory"
+
+factory "struct|enum|class"
+-- Cargo.toml --
+[package]
+name = "app"
+-- more/go.mod --
+module more
+-- more/money.go --
+package more
+
+type Money struct{ n int }
+
+type Wallet struct{ n int }
+
+func Total(wallets []Wallet) Money { return Money{} }
+
+func Sum(wallets ...Wallet) Money { return Money{} }
+
+func ByName(wallets map[string]Wallet) (*Money, error) { return nil, nil }
+
+func Parse(text string) (*Money, error) { return nil, nil }
+-- more/money.py --
+class Money:
+    pass
+
+
+class Wallet:
+    pass
+
+
+def total(wallets: list[Wallet]) -> Money:
+    return Money()
+
+
+def quoted(wallet: "Wallet") -> Money:
+    return Money()
+
+
+def unsaid(wallet) -> Money:
+    return Money()
+
+
+def maybe(wallet: Wallet | None) -> Money:
+    return Money()
+
+
+def parse(text: str) -> Money:
+    return Money()
+-- more/money.ts --
+export class Money {}
+
+export class Wallet {}
+
+export function total(wallets: Wallet[]): Money {
+  return new Money();
+}
+
+export const maybe = (wallet: Wallet | null): Money => new Money();
+
+export const parse = (text: string): Money => new Money();
+-- more/package.json --
+{ "name": "more" }
+-- more/pyproject.toml --
+[project]
+name = "more"
+-- src/lease.rs --
+pub struct Lease;
+
+pub struct Plan;
+
+pub enum Error {}
+-- src/lib.rs --
+mod lease;
+
+use lease::{Error, Lease, Plan};
+
+fn open(path: &str) -> Lease {
+    Lease
+}
+
+fn find(path: &str) -> Option<Lease> {
+    None
+}
+
+fn read(path: &str) -> std::result::Result<lease::Lease, Error> {
+    Ok(Lease)
+}
+
+fn turn(plan: &Plan) -> Lease {
+    Lease
+}
+
+fn all() -> Vec<Lease> {
+    Vec::new()
+}
+
+fn count() -> usize {
+    0
+}
+
+fn any() -> impl Send {
+    Lease
+}
+
+impl Lease {
+    fn new() -> Lease {
+        Lease
+    }
+}
+
+fn merge(leases: &[Lease]) -> Plan {
+    Plan
+}
+
+fn pick(lease: Option<Lease>) -> Plan {
+    Plan
+}
+
+fn from(path: &std::path::Path, name: String) -> Plan {
+    Plan
+}
+-- findings --
+more/money.go:13: `Parse` makes a `Money` out of nothing else here
+more/money.py:25: `parse` makes a `Money` out of nothing else here
+more/money.ts:11: `parse` makes a `Money` out of nothing else here
+src/lib.rs:5: `open` makes a `Lease` out of nothing else here
+src/lib.rs:9: `find` makes a `Lease` out of nothing else here
+src/lib.rs:13: `read` makes a `Lease` out of nothing else here
+src/lib.rs:47: `from` makes a `Plan` out of nothing else here

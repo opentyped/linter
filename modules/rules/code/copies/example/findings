@@ -1,2 +1,0 @@
-b.rs:5: has the same 6 lines as `one` in a.rs
-c.rs:4: has the same 9 lines as `other` in b.rs

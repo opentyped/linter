@@ -1,6 +1,0 @@
-[package]
-name = "c"
-
-[dependencies]
-ureq = "3"
-b = { path = "../b" }

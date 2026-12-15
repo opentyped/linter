@@ -1,0 +1,24 @@
+-- arch.spec --
+language "rust"
+rule "resolved"
+
+resolved "std::*" "core::*"
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+serde = "1"
+-- src/lib.rs --
+mod wallet;
+
+use serde::Serialize;
+use std::fmt;
+use wallet::Wallet;
+
+use toml::Value;
+-- src/wallet.rs --
+pub struct Wallet;
+-- findings --
+arch.spec:4: allows `core::*`, which nothing here needs
+src/lib.rs:7: imports `toml::Value`, which is neither here nor declared

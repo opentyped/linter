@@ -1,0 +1,18 @@
+-- arch.spec --
+rule "clippy" { run "cargo clippy" }
+
+clippy "--offline"
+-- Cargo.toml --
+[package]
+name = "app"
+edition = "2024"
+
+# Not of the workspace around the place it is tested in.
+[workspace]
+-- src/lib.rs --
+#[must_use]
+pub fn same(text: &str) -> bool {
+    text.len() == 0
+}
+-- findings --
+src/lib.rs:3: length comparison to zero (clippy::len_zero)

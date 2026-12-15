@@ -1,1 +1,0 @@
-const PROGRAM: &str = "npm";

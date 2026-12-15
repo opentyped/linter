@@ -1,0 +1,120 @@
+-- arch.spec --
+language "rust"
+rule "uses"
+
+layer "packages" "packages/*" { uses }
+layer "runtime" "runtime" {
+    uses
+    layer "kit" "kit" { uses }
+    layer "host" "host" { uses "kit" }
+}
+layer "rules" "rules/*" { uses "runtime/kit" }
+layer "apps" "apps/*" {
+    uses "packages"
+    layer "models" "src/models" { uses }
+    layer "api" "src/api" { uses "models" }
+}
+layer "low" "low" { uses }
+layer "mid" "mid" { uses "low" }
+layer "high" "high/*" { uses "mid" }
+-- apps/shop/Cargo.toml --
+[package]
+name = "shop"
+
+[dependencies]
+word = { path = "../../packages/word" }
+-- apps/shop/src/api.rs --
+use crate::models::Order;
+use word::Word;
+-- apps/shop/src/main.rs --
+mod api;
+mod models;
+-- apps/shop/src/models.rs --
+pub struct Order;
+
+fn log() {
+    trace!(target: crate::api::NAME);
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::api::anything;
+}
+-- high/all/Cargo.toml --
+[package]
+name = "all"
+
+[dependencies]
+mid = { path = "../../mid" }
+-- high/all/src/lib.rs --
+use mid::*;
+
+fn all(_: Thing) {}
+-- high/named/Cargo.toml --
+[package]
+name = "named"
+
+[dependencies]
+mid = { path = "../../mid" }
+-- high/named/src/lib.rs --
+use mid::Thing;
+
+fn named(_: Thing) {}
+-- low/Cargo.toml --
+[package]
+name = "low"
+-- low/src/lib.rs --
+pub struct Thing;
+-- mid/Cargo.toml --
+[package]
+name = "mid"
+
+[dependencies]
+low = { path = "../low" }
+-- mid/src/lib.rs --
+pub use low::*;
+-- packages/mail/Cargo.toml --
+[package]
+name = "mail"
+
+[dependencies]
+word = { path = "../word" }
+-- packages/mail/src/lib.rs --
+use word::Word;
+-- packages/word/Cargo.toml --
+[package]
+name = "word"
+-- packages/word/src/lib.rs --
+pub struct Word;
+-- rules/deny/Cargo.toml --
+[package]
+name = "deny"
+
+[dependencies]
+kit = { path = "../../runtime/kit" }
+host = { path = "../../runtime/host" }
+-- rules/deny/src/lib.rs --
+use kit::Kit;
+
+pub fn check(kit: Kit) {
+    host::run(kit)
+}
+-- runtime/host/Cargo.toml --
+[package]
+name = "host"
+
+[dependencies]
+kit = { path = "../kit" }
+-- runtime/host/src/lib.rs --
+pub fn run(_: kit::Kit) {}
+-- runtime/kit/Cargo.toml --
+[package]
+name = "kit"
+-- runtime/kit/src/lib.rs --
+pub struct Kit;
+-- findings --
+apps/shop/src/models.rs:4: `models` uses `api`: `crate::api::NAME`
+packages/mail/Cargo.toml:5: `packages` uses `packages`: `word`
+packages/mail/src/lib.rs:1: `packages` uses `packages`: `word::Word`
+rules/deny/Cargo.toml:6: `rules` uses `runtime/host`: `host`
+rules/deny/src/lib.rs:4: `rules` uses `runtime/host`: `host::run`

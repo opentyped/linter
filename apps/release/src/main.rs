@@ -65,8 +65,12 @@ impl Arguments {
         // Who adds it has this, and nothing else, to write its line by.
         ensure!(about.starts_with(&format!("`{name}`: ")), "`{name}` does not start with its name");
         ensure!(about.contains("```kdl\n"), "`{name}` does not say how a spec says it");
-        let example = path.join("example");
-        let text = |file: &str| fs::read_to_string(example.join(file));
+        let example = fs::read_to_string(path.join("example.txt")).with_context(|| name.clone())?;
+        let files = bundle::files(&example);
+        let text = |called: &str| {
+            let text = files.iter().find(|(path, _)| *path == called).map(|(_, text)| text.clone());
+            text.with_context(|| format!("the example of `{name}` has no `{called}`"))
+        };
         let checks = text("arch.spec")?;
         let names = |line: &&str| !line.starts_with("language ") && !line.starts_with("rule ");
         let example = Example {

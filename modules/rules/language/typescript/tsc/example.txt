@@ -1,0 +1,29 @@
+-- arch.spec --
+language "typescript"
+ignore "ui/node_modules/**" reason="stands in for what npm installs"
+rule "tsc" { run "node_modules/.bin/tsc" }
+
+layer "page" "ui" { tsc }
+-- ui/build.config.ts --
+export const here = true;
+-- ui/node_modules/.bin/tsc --
+#!/bin/sh
+# Says what tsc said of these files, without installing it.
+sed "s|@HERE@|$PWD|" node_modules/tsc.out
+exit 2
+-- ui/node_modules/tsc.out --
+src/bad.ts(1,5): error TS2322: Type 'string' is not assignable to type 'number'.
+@HERE@/node_modules/typescript/lib/lib.d.ts
+@HERE@/src/bad.ts
+@HERE@/src/good.ts
+-- ui/package.json --
+{ "name": "page", "type": "module" }
+-- ui/src/bad.ts --
+var count: number = "one";
+let   kept = count;
+export { kept };
+-- ui/src/good.ts --
+export const good = 1;
+-- findings --
+ui/build.config.ts: is not read by `tsc`: it passes whatever it says
+ui/src/bad.ts:1: Type 'string' is not assignable to type 'number'. (TS2322)

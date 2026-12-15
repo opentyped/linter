@@ -1,0 +1,232 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "python"
+language "go"
+language "php"
+language "java"
+rule "confine"
+
+confine "std::process::Command" "child_process" "node:child_process" "subprocess" "os.system" "os/exec" "exec" "ProcessBuilder" "eval" {
+    to "runtime/host" "unused"
+}
+
+layer "runtime" "runtime" {
+    layer "host" "host"
+    layer "kit" "kit"
+}
+layer "unused" "unused"
+layer "app" "app"
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+host = { path = "runtime/host" }
+-- app/Later.java --
+import java.util.function.Supplier;
+
+class Later {
+    Supplier<Object> make = ProcessBuilder::new;
+}
+-- app/Run.java --
+class Run {
+    void run() {
+        new ProcessBuilder("ls");
+    }
+}
+-- app/all.rs --
+use std::process::*;
+
+fn id() -> u32 {
+    std::process::id()
+}
+-- app/calls.ts --
+import { exec } from "./mine";
+
+exec("mine");
+-- app/either.py --
+from ..runtime.host.either import subprocess
+
+subprocess.run(["ls"])
+-- app/full.rs --
+fn run() {
+    std::process::Command::new("ls");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+}
+
+fn rooted() {
+    ::std::process::Command::new("ls");
+}
+-- app/glob.rs --
+use host::*;
+
+fn run(_: Own) {
+    Command::new("ls");
+}
+-- app/mine.ts --
+export function exec(text: string) {
+  return text;
+}
+-- app/own.php --
+<?php
+
+namespace App;
+
+function exec(string $text) {}
+
+exec("mine");
+-- app/own.ts --
+export function own(eval: string) {
+  return eval;
+}
+
+export const last = (eval: string) => eval;
+
+export const all = { eval: 1 };
+-- app/passed.rs --
+use host::{Command, Own};
+
+fn run(_: Own) {
+    Command::new("ls");
+    host::all::Command::new("ls");
+    host::deep::Renamed::new("ls");
+}
+-- app/passed.ts --
+import { own, start } from "../runtime/host/proc";
+import { exec } from "../runtime/host/proc";
+
+start("ls", own);
+exec("ls");
+-- app/renamed.ts --
+import { renamed, run } from "../runtime/host/proc";
+import proc from "../runtime/host/proc";
+
+run("ls");
+renamed();
+proc.spawn();
+-- app/rooted.php --
+<?php
+
+namespace App;
+
+function exec(string $text) {}
+
+\exec("ls");
+exec("mine");
+-- app/rooted.rs --
+use ::std::process::Command;
+
+mod std {}
+-- app/run.go --
+package app
+
+import "os/exec"
+
+func Run() { exec.Command("ls") }
+-- app/run.php --
+<?php
+
+exec("ls");
+-- app/run.py --
+import os
+import subprocess as sub
+
+os.system("ls")
+sub.run(["ls"])
+os.getcwd()
+-- app/run.ts --
+import { spawn } from "node:child_process";
+
+spawn("ls");
+-- app/value.ts --
+export const get = eval;
+
+export const later = () => eval;
+
+export const all = { eval };
+
+(eval)("x");
+
+export function own(eval: string) {
+  return eval;
+}
+-- runtime/host/Cargo.toml --
+[package]
+name = "host"
+-- runtime/host/either.py --
+try:
+    import subprocess32 as subprocess
+except ImportError:
+    import subprocess
+-- runtime/host/proc.ts --
+export { spawn as start } from "node:child_process";
+export * from "node:child_process";
+
+export const own = 1;
+
+import { spawn } from "node:child_process";
+export { spawn as run };
+
+function local() {}
+export { local as renamed };
+
+export default { spawn: () => 1 };
+-- runtime/host/run.rs --
+use std::process::Command;
+
+fn run() {
+    Command::new("ls");
+}
+-- runtime/host/src/deep.rs --
+pub use crate::Command as Renamed;
+-- runtime/host/src/lib.rs --
+pub mod deep;
+
+pub use std::process::Command;
+
+pub mod all {
+    pub use std::process::*;
+}
+
+pub struct Own;
+-- runtime/kit/run.rs --
+use std::process::Command;
+
+fn run() {
+    Command::new("ls");
+}
+-- unused/a.rs --
+fn nothing() {}
+-- findings --
+app/Later.java:4: uses `ProcessBuilder`: only runtime/host, unused may
+app/Run.java:3: uses `ProcessBuilder`: only runtime/host, unused may
+app/all.rs:1: uses `std::process::*`: only runtime/host, unused may
+app/either.py:1: uses `..runtime.host.either.subprocess`, which is `subprocess` or `subprocess32`: only runtime/host, unused may
+app/either.py:3: uses `..runtime.host.either.subprocess.run`, which is `subprocess.run` or `subprocess32.run`: only runtime/host, unused may
+app/full.rs:2: uses `std::process::Command::new`: only runtime/host, unused may
+app/glob.rs:4: uses `Command::new`, which is `std::process::Command::new`: only runtime/host, unused may
+app/passed.rs:1: uses `host::Command`, which is `std::process::Command`: only runtime/host, unused may
+app/passed.rs:4: uses `host::Command::new`, which is `std::process::Command::new`: only runtime/host, unused may
+app/passed.rs:5: uses `host::all::Command::new`, which is `std::process::Command::new`: only runtime/host, unused may
+app/passed.rs:6: uses `host::deep::Renamed::new`, which is `std::process::Command::new`: only runtime/host, unused may
+app/passed.ts:1: uses `../runtime/host/proc.start`, which is `node:child_process.spawn`: only runtime/host, unused may
+app/passed.ts:2: uses `../runtime/host/proc.exec`, which is `node:child_process.exec`: only runtime/host, unused may
+app/renamed.ts:1: uses `../runtime/host/proc.run`, which is `node:child_process.spawn`: only runtime/host, unused may
+app/rooted.php:7: uses `exec`: only runtime/host, unused may
+app/rooted.rs:1: uses `std::process::Command`: only runtime/host, unused may
+app/run.go:3: uses `os/exec`: only runtime/host, unused may
+app/run.go:5: uses `exec.Command`: only runtime/host, unused may
+app/run.php:3: uses `exec`: only runtime/host, unused may
+app/run.py:2: uses `subprocess`: only runtime/host, unused may
+app/run.py:4: uses `os.system`: only runtime/host, unused may
+app/run.py:5: uses `subprocess.run`: only runtime/host, unused may
+app/run.ts:1: uses `node:child_process.spawn`: only runtime/host, unused may
+app/value.ts:1: uses `eval`: only runtime/host, unused may
+arch.spec:9: allows `unused`, which nothing here needs
+runtime/kit/run.rs:1: uses `std::process::Command`: only runtime/host, unused may
+runtime/kit/run.rs:4: uses `std::process::Command::new`: only runtime/host, unused may

@@ -1,0 +1,41 @@
+-- arch.spec --
+language "rust"
+rule "unused"
+
+unused
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+serde = "1"
+short = { package = "long-name", version = "1" }
+toml = "1"
+word = { path = "word" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+-- src/lib.rs --
+use serde::Serialize;
+
+fn run() {
+    short::go();
+}
+
+#[cfg(test)]
+mod tests {
+    use toml::Value;
+}
+-- word/Cargo.toml --
+[package]
+name = "word"
+
+[dependencies]
+serde = "1"
+-- word/src/lib.rs --
+pub struct Word;
+-- findings --
+Cargo.toml:7: needs `toml`, which no code here names
+Cargo.toml:8: needs `word`, which no code here names
+Cargo.toml:11: needs `libc`, which no code here names
+word/Cargo.toml:5: needs `serde`, which no code here names

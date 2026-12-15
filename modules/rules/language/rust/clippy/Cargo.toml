@@ -7,6 +7,7 @@ description = "What clippy and the Rust compiler say"
 
 [lib]
 name = "clippy"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

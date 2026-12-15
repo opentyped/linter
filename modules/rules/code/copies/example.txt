@@ -1,0 +1,64 @@
+-- arch.spec --
+language "rust"
+rule "copies"
+
+copies lines=4
+-- a.rs --
+fn one(list: &[u32]) -> u32 {
+    let mut sum = 0;
+    for one in list {
+        sum += start(*one);
+    }
+    end(sum)
+}
+-- b.rs --
+fn other(list: &[u32]) -> u32 {
+    before();
+    if list.len() > 1 {
+        // Further in, and with a comment.
+        let mut sum = 0;
+
+        for one in list {
+            sum += start(*one);
+        }
+        end(sum)
+    }
+    after();
+    and_then();
+    at_last()
+}
+
+fn alike(list: &[u32]) -> u32 {
+    let mut sum = 1;
+    for one in list {
+        sum -= start(*one);
+    }
+    end(sum)
+}
+
+#[cfg(test)]
+mod tests {
+    fn again(list: &[u32]) -> u32 {
+        let mut sum = 0;
+        for one in list {
+            sum += start(*one);
+        }
+        end(sum)
+    }
+}
+-- c.rs --
+// What `b.rs` has in common with this starts in what both have in common with `a.rs`.
+fn longer(list: &[u32]) -> u32 {
+    {
+        for one in list {
+            sum += start(*one);
+        }
+        end(sum)
+    }
+    after();
+    and_then();
+    at_last()
+}
+-- findings --
+b.rs:5: has the same 6 lines as `one` in a.rs
+c.rs:4: has the same 9 lines as `other` in b.rs

@@ -1,0 +1,66 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "php"
+rule "deny"
+
+deny "diesel" "*::db::*"
+deny "std::io::std*" "std::env*"
+deny "std::fs"
+deny "lodash"
+deny "Symfony\\Component\\Process"
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+diesel = "2"
+serde = "1"
+-- page/a.ts --
+import get from "lodash.get";
+import { map } from "lodash";
+import fp from "lodash/fp";
+
+get(map, fp);
+-- page/package.json --
+{ "name": "page", "dependencies": { "lodash": "4", "lodash.get": "4" } }
+-- run.php --
+<?php
+
+new \Symfony\Component\Process\Process([]);
+-- src/lib.rs --
+use crate::wallet::db::get;
+use diesel::prelude::*;
+use serde::Serialize;
+
+use std::collections::*;
+use std::io::*;
+
+#[cfg(test)]
+use std::env;
+
+#[cfg(all(unix, test))]
+fn home() {
+    std::env::vars();
+}
+
+#[cfg(all(unix, not(test)))]
+fn temp() {
+    std::env::temp_dir();
+}
+
+fn read() {
+    std::fs::read("a");
+    std::fsync();
+}
+-- findings --
+Cargo.toml:5: names `diesel`, denied as `diesel`
+page/a.ts:2: names `lodash.map`, denied as `lodash`
+page/a.ts:3: names `lodash/fp.default`, denied as `lodash`
+page/package.json:1: names `lodash`, denied as `lodash`
+run.php:3: names `Symfony\Component\Process\Process`, denied as `Symfony\Component\Process`
+src/lib.rs:1: names `crate::wallet::db::get`, denied as `*::db::*`
+src/lib.rs:2: names `diesel::prelude::*`, denied as `diesel`
+src/lib.rs:6: names `std::io::*`, denied as `std::io::std*`
+src/lib.rs:18: names `std::env::temp_dir`, denied as `std::env*`
+src/lib.rs:22: names `std::fs::read`, denied as `std::fs`

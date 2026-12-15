@@ -1,12 +1,12 @@
-//! Every rule's `example/`: a small repository, and in `findings` what the rule says of it.
+//! Every rule's `example.txt`: a small repository, and last, in `findings`, what the rule says of it.
 
 use std::{
-    fs,
-    os::unix::fs::symlink,
+    fs::{self, Permissions},
+    os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use repo::{Lock, Repo};
 
@@ -15,7 +15,7 @@ fn examples_are_found_wrong() -> Result<()> {
     let cache = repo::cache()?;
     let mut wrong = Vec::new();
     for rule in rules(Path::new("modules/rules"))? {
-        let place = apart(&rule).with_context(|| rule.clone())?;
+        let (place, expected) = apart(&rule).with_context(|| rule.clone())?;
         let repo = Repo::open(&place, &cache)?;
         let found = repo
             .check(&repo.current(&Lock::default())?)
@@ -26,10 +26,9 @@ fn examples_are_found_wrong() -> Result<()> {
             let line = one.line.map(|line| format!(":{line}")).unwrap_or_default();
             format!("{}{line}: {}\n", one.path, one.message)
         });
-        let expected = fs::read_to_string(place.join("findings"))?;
         let found = found.collect::<String>();
         if found != expected {
-            wrong.push(format!("{rule}/example\n--- expected\n{expected}--- found\n{found}"));
+            wrong.push(format!("{rule}/example.txt\n--- expected\n{expected}--- found\n{found}"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -54,34 +53,42 @@ fn rules(directory: &Path) -> Result<Vec<String>> {
     Ok(found)
 }
 
-/// The example of `rule` as a Git repository of its own, in which nothing is tracked yet.
-fn apart(rule: &str) -> Result<PathBuf> {
-    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join("examples");
-    let place = top.join(rule).join("example");
+/// The example of `rule` as a Git repository of its own, in which nothing is tracked yet; and what
+/// is to be found in it.
+fn apart(rule: &str) -> Result<(PathBuf, String)> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("examples").join(rule);
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }
-    copy(&root().join(rule).join("example"), &place)?;
-    // What its spec names by a path from where it was.
-    for name in ["modules/languages", "target"] {
-        if !top.join(name).exists() {
-            symlink(root().canonicalize()?.join(name), top.join(name))?;
+    let example = fs::read_to_string(root().join(rule).join("example.txt"))?;
+    let mut files = bundle::files(&example);
+    let (last, expected) = files.pop().context("it is empty")?;
+    ensure!(last == "findings", "it does not end with its findings");
+    for (path, text) in files {
+        let full = place.join(path);
+        fs::create_dir_all(full.parent().context("it has no directory")?)?;
+        let text = if path == "arch.spec" { named(&text)? } else { text };
+        fs::write(&full, &text)?;
+        // A program of its own stands for the one that is installed.
+        if text.starts_with("#!") {
+            fs::set_permissions(&full, Permissions::from_mode(0o755))?;
         }
     }
     Repository::init(&place)?;
-    Ok(place)
+    Ok((place, expected))
 }
 
-fn copy(from: &Path, to: &Path) -> Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let to = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy(&entry.path(), &to)?;
-        } else {
-            fs::copy(entry.path(), &to)?;
+/// `spec`, where languages and rules are called by their names alone, with where each is.
+fn named(spec: &str) -> Result<String> {
+    let root = root().canonicalize()?;
+    let root = root.display();
+    let line = |line: &str| match line.split('"').collect::<Vec<_>>().as_slice() {
+        ["language ", name, _] => format!("language \"{root}/modules/languages/{name}.toml\""),
+        ["rule ", name, rest @ ..] => {
+            let rest = rest.join("\"");
+            format!("rule \"{name}\" \"{root}/target/wasm32-wasip2/release/{name}.wasm\"{rest}")
         }
-    }
-    Ok(())
+        _ => line.to_owned(),
+    };
+    Ok(spec.lines().map(line).collect::<Vec<_>>().join("\n") + "\n")
 }

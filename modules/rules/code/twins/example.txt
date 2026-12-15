@@ -1,0 +1,35 @@
+-- arch.spec --
+language "rust"
+rule "twins"
+
+twins fields=2 members=2
+-- lib.rs --
+struct One {
+    id: u32,
+    name: String,
+}
+
+struct Other {
+    id: u32,
+    name: String,
+    size: u8,
+}
+
+struct Third {
+    id: u32,
+    name: u8,
+}
+
+enum Job {
+    Queued,
+    Done,
+    Failed,
+}
+
+enum Task {
+    Queued,
+    Done,
+}
+-- findings --
+lib.rs:6: `Other` has 2 fields of `One` in lib.rs
+lib.rs:23: `Task` has 2 members of `Job` in lib.rs

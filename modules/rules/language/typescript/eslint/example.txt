@@ -1,0 +1,22 @@
+-- arch.spec --
+rule "eslint" { run "node_modules/.bin/eslint" }
+
+layer "page" "ui" { eslint "src" }
+-- ui/node_modules/.bin/eslint --
+#!/bin/sh
+# Says what eslint said of these files, without installing it.
+sed "s|@HERE@|$PWD|" node_modules/eslint.out
+exit 1
+-- ui/node_modules/eslint.out --
+[{"filePath":"@HERE@/src/bad.ts","messages":[{"ruleId":"no-var","severity":2,"message":"Unexpected var, use let or const instead.","line":1,"column":1,"messageId":"unexpectedVar","endLine":1,"endColumn":27,"fix":{"range":[0,26],"text":"let count: number = \"one\";"}},{"ruleId":"prefer-const","severity":1,"message":"'kept' is never reassigned. Use 'const' instead.","line":2,"column":7,"messageId":"useConst","endLine":2,"endColumn":11,"fix":{"range":[27,46],"text":"const   kept = count;"}}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":1,"fixableErrorCount":1,"fixableWarningCount":1,"source":"var count: number = \"one\";\nlet   kept = count;\nexport { kept };\n","usedDeprecatedRules":[]},{"filePath":"@HERE@/src/good.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[]}]
+-- ui/package.json --
+{ "name": "page", "type": "module" }
+-- ui/src/bad.ts --
+var count: number = "one";
+let   kept = count;
+export { kept };
+-- ui/src/good.ts --
+export const good = 1;
+-- findings --
+ui/src/bad.ts:1: Unexpected var, use let or const instead. (no-var)
+ui/src/bad.ts:2: 'kept' is never reassigned. Use 'const' instead. (prefer-const)

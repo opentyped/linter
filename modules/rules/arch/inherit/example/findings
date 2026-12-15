@@ -1,3 +1,0 @@
-Cargo.toml:4: has `idle`, which no package takes
-pnpm-workspace.yaml:5: has `idle`, which no package takes
-word/Cargo.toml:5: says for itself what `serde` is, which Cargo.toml has

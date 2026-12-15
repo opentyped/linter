@@ -1,9 +1,0 @@
-[package]
-name = "a"
-
-[dependencies]
-serde = "1"
-b = { path = "../b" }
-
-[dev-dependencies]
-tests = "1"

@@ -1,0 +1,86 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "python"
+rule "free"
+
+free "struct|enum|class"
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+word = { path = "word" }
+-- more/package.json --
+{ "name": "more" }
+-- more/pyproject.toml --
+[project]
+name = "more"
+-- more/wallet.py --
+class Base:
+    class Kind:
+        pass
+
+
+class Wallet(Base):
+    pass
+
+
+def show(kind: Wallet.Kind):
+    pass
+
+
+def active(wallet: Wallet):
+    pass
+-- more/wallet.ts --
+export class Wallet {}
+
+export function maybe(wallet?: Wallet) {}
+
+export function other(wallet: Wallet = new Wallet()) {}
+
+export const active = (wallet: Wallet) => wallet;
+-- src/lib.rs --
+mod wallet;
+
+use wallet::{Saves, Wallet};
+
+fn active(wallet: &Wallet) -> bool {
+    true
+}
+
+fn close(wallet: wallet::Wallet) {}
+
+fn compare(one: &Wallet, other: &Wallet) {}
+
+fn all(wallets: &[Wallet], maybe: Option<Wallet>) {}
+
+fn many(wallets: Vec<Wallet>) {}
+
+fn text(text: &str) {}
+
+fn elsewhere(word: &word::Word) {}
+
+fn anything(saves: &dyn Saves) {}
+
+impl Wallet {
+    fn own(&self) {}
+
+    fn join(other: &Wallet) {}
+}
+
+fn second(wallet: &Wallet, _: u32) {}
+-- src/wallet.rs --
+pub struct Wallet;
+
+pub trait Saves {}
+-- word/Cargo.toml --
+[package]
+name = "word"
+-- word/src/lib.rs --
+pub struct Word;
+-- findings --
+more/wallet.py:14: `active` takes a `Wallet` and nothing else
+more/wallet.ts:7: `active` takes a `Wallet` and nothing else
+src/lib.rs:5: `active` takes a `Wallet` and nothing else
+src/lib.rs:9: `close` takes a `Wallet` and nothing else

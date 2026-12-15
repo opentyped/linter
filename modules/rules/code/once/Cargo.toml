@@ -7,6 +7,7 @@ description = "Literals written in more than one file"
 
 [lib]
 name = "once"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

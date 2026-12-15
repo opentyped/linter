@@ -1,3 +1,0 @@
-struct Wallet;
-
-trait Kind {}

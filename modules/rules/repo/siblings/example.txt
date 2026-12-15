@@ -1,0 +1,12 @@
+-- arch.spec --
+language "rust"
+rule "siblings"
+
+siblings max=2
+-- models/user.rs --
+-- models/user_key.rs --
+-- models/user_role.rs --
+-- models/wallet.rs --
+-- models/wallet_index.rs --
+-- findings --
+models: has 3 files of `user`: user.rs, user_key.rs, user_role.rs

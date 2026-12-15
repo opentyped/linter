@@ -1,0 +1,123 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "php"
+language "go"
+language "java"
+rule "empty"
+
+empty "struct|enum|class"
+-- Cargo.toml --
+[package]
+name = "app"
+-- more/Point.java --
+record Point(int x, int y) {}
+
+record Nothing() {}
+-- more/store.go --
+package more
+
+import "sync"
+
+type Store struct {
+	sync.Mutex
+}
+
+type Other struct {
+	*Store
+}
+
+type Nothing struct{}
+-- more/store.php --
+<?php
+
+class Store {
+    public function __construct(private string $db) {}
+}
+
+class Nothing {
+    public function __construct(string $db) {}
+}
+-- more/store.ts --
+export class Store {
+  constructor(private db: string) {}
+}
+
+export class Reads {
+  constructor(readonly db: string) {}
+}
+
+export class Nothing {
+  constructor(db: string) {}
+}
+
+export class Missing extends Error {}
+-- src/lib.rs --
+mod says;
+
+struct Nothing;
+
+struct Braces {}
+
+struct Parens();
+
+enum Never {}
+
+struct Functions;
+
+impl Functions {
+    fn add(a: u8, b: u8) -> u8 {
+        a + b
+    }
+}
+
+struct Email(String);
+
+struct Wallet {
+    id: u64,
+}
+
+pub struct Deny;
+
+struct Clock;
+
+impl Iterator for Clock {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        None
+    }
+}
+
+// linter:allow empty -- the state of a connection, told apart by the compiler
+struct Open;
+
+#[cfg(test)]
+struct Fake;
+
+#[derive(Clone, Debug, Default)]
+struct Handled;
+
+/// The document.
+#[derive(Debug, OpenApi)]
+#[openapi(info(title = "x"))]
+struct Document;
+
+struct Out;
+
+impl std::io::Write for &Out {}
+-- src/says.rs --
+use crate::Deny;
+
+impl std::fmt::Display for Deny {}
+-- findings --
+more/Point.java:3: `Nothing` holds nothing, and is made for nothing
+more/store.go:13: `Nothing` holds nothing, and is made for nothing
+more/store.php:7: `Nothing` holds nothing, and is made for nothing
+more/store.ts:9: `Nothing` holds nothing, and is made for nothing
+src/lib.rs:3: `Nothing` holds nothing, and is made for nothing
+src/lib.rs:5: `Braces` holds nothing, and is made for nothing
+src/lib.rs:7: `Parens` holds nothing, and is made for nothing
+src/lib.rs:9: `Never` holds nothing, and is made for nothing
+src/lib.rs:11: `Functions` holds nothing, and is made for nothing
+src/lib.rs:44: `Handled` holds nothing, and is made for nothing

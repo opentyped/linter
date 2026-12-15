@@ -1,5 +1,0 @@
-packages:
-  - page
-catalog:
-  react: ^19
-  idle: ^1

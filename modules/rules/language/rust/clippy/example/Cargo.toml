@@ -1,6 +1,0 @@
-[package]
-name = "app"
-edition = "2024"
-
-# Not of the workspace around the place it is tested in.
-[workspace]

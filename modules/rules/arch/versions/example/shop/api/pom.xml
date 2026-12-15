@@ -1,8 +1,0 @@
-<project>
-  <parent><groupId>shop</groupId><artifactId>all</artifactId><version>1</version></parent>
-  <artifactId>api</artifactId>
-  <dependencies>
-    <dependency><groupId>com.google</groupId><artifactId>guava</artifactId></dependency>
-    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>${junit.version}</version></dependency>
-  </dependencies>
-</project>

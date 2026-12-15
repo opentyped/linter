@@ -7,6 +7,7 @@ description = "What a workspace has is taken from there"
 
 [lib]
 name = "inherit"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

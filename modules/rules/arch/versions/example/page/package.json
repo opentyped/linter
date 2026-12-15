@@ -1,7 +1,0 @@
-{
-  "dependencies": {
-    "serde": "9",
-    "react": "^19",
-    "fork": "owner/fork"
-  }
-}

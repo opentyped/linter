@@ -1,5 +1,0 @@
-[package]
-name = "host"
-
-[dependencies]
-kit = { path = "../kit" }

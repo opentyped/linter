@@ -1,0 +1,37 @@
+-- arch.spec --
+language "rust"
+rule "external"
+
+layer "app" "src" "Cargo.toml" { external "serde" }
+layer "net" "net" { external "ureq" }
+-- Cargo.toml --
+[package]
+name = "app"
+
+[dependencies]
+diesel = "2"
+serde = "1"
+net = { path = "net" }
+-- net/Cargo.toml --
+[package]
+name = "net"
+
+[dependencies]
+web = { package = "ureq", version = "3" }
+-- net/src/lib.rs --
+pub use web;
+pub use web::Agent;
+
+pub struct Own;
+-- src/lib.rs --
+use diesel::prelude::*;
+use serde::Serialize;
+use std::fmt;
+
+fn ask(_: net::Agent, _: net::Own) {
+    net::web::get("x");
+}
+-- findings --
+Cargo.toml:5: uses the package `diesel`
+src/lib.rs:1: uses the package `diesel`
+src/lib.rs:5: uses the package `ureq`

@@ -1,5 +1,0 @@
-[package]
-name = "app"
-
-[dependencies]
-host = { path = "runtime/host" }

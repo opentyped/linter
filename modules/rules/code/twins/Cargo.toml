@@ -7,6 +7,7 @@ description = "Types that are one type written twice"
 
 [lib]
 name = "twins"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

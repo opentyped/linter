@@ -7,6 +7,7 @@ description = "One version of a package, wherever it is needed"
 
 [lib]
 name = "versions"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

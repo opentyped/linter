@@ -7,6 +7,7 @@ description = "Functions that are a constructor of what they make"
 
 [lib]
 name = "factory"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

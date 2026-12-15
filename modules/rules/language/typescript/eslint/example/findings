@@ -1,2 +1,0 @@
-ui/src/bad.ts:1: Unexpected var, use let or const instead. (no-var)
-ui/src/bad.ts:2: 'kept' is never reassigned. Use 'const' instead. (prefer-const)

@@ -7,6 +7,7 @@ description = "What is in a directory, however deep, and how it is called"
 
 [lib]
 name = "tree"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

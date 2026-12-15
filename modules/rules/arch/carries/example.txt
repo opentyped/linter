@@ -1,0 +1,33 @@
+-- arch.spec --
+language "rust"
+rule "carries"
+
+layer "a" "a" { carries "serde" "idle" }
+layer "rest" "b" "c"
+-- a/Cargo.toml --
+[package]
+name = "a"
+
+[dependencies]
+serde = "1"
+b = { path = "../b" }
+
+[dev-dependencies]
+tests = "1"
+-- b/Cargo.toml --
+[package]
+name = "b"
+
+[dependencies]
+c = { path = "../c" }
+serde = "1"
+-- c/Cargo.toml --
+[package]
+name = "c"
+
+[dependencies]
+ureq = "3"
+b = { path = "../b" }
+-- findings --
+a/Cargo.toml:6: carries `ureq`, by `b` and `c`
+arch.spec:4: allows `idle`, which nothing here needs

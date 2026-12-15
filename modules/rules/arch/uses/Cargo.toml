@@ -7,6 +7,7 @@ description = "Which layers a layer may depend on"
 
 [lib]
 name = "uses"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

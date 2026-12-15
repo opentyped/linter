@@ -1,5 +1,0 @@
-[package]
-name = "app"
-
-[dependencies]
-word = { path = "word" }

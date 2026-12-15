@@ -25,6 +25,7 @@ packager = { path = "sdk/packages/host" }
 pack = { path = "sdk/packages/sdk" }
 louvain = { path = "packages/louvain" }
 parallel = { path = "packages/parallel" }
+bundle = { path = "packages/bundle" }
 repo = { path = "sdk/workspace/repo" }
 spec = { path = "sdk/dsl/spec" }
 anyhow = "1"

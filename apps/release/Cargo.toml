@@ -7,6 +7,7 @@ description = "Puts rules, languages and their catalog together for a release"
 
 [dependencies]
 anyhow.workspace = true
+bundle.workspace = true
 catalog.workspace = true
 clap.workspace = true
 fetch.workspace = true

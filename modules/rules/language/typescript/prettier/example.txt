@@ -1,0 +1,21 @@
+-- arch.spec --
+rule "prettier" { run "node_modules/.bin/prettier" }
+
+layer "page" "ui" { prettier "src" }
+-- ui/node_modules/.bin/prettier --
+#!/bin/sh
+# Says what prettier said of these files, without installing it.
+sed "s|@HERE@|$PWD|" node_modules/prettier.out
+exit 1
+-- ui/node_modules/prettier.out --
+src/bad.ts
+-- ui/package.json --
+{ "name": "page", "type": "module" }
+-- ui/src/bad.ts --
+var count: number = "one";
+let   kept = count;
+export { kept };
+-- ui/src/good.ts --
+export const good = 1;
+-- findings --
+ui/src/bad.ts: is not formatted

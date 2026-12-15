@@ -7,6 +7,7 @@ description = "Words code has no business knowing"
 
 [lib]
 name = "unsaid"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

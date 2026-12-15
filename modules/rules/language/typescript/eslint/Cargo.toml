@@ -7,6 +7,7 @@ description = "What ESLint says"
 
 [lib]
 name = "eslint"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

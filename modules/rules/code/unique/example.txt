@@ -1,0 +1,38 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+rule "unique"
+
+unique "struct|enum|class"
+-- a/Cargo.toml --
+[package]
+name = "a"
+-- a/src/lib.rs --
+mod other;
+
+struct Wallet;
+
+enum Kind {}
+
+fn wallet() {}
+
+#[cfg(test)]
+struct Kind;
+-- a/src/other.rs --
+struct Wallet;
+
+trait Kind {}
+-- b/Cargo.toml --
+[package]
+name = "b"
+-- b/src/lib.rs --
+struct Wallet;
+-- page/a.ts --
+export class Wallet {}
+-- page/b.ts --
+export class Wallet {}
+-- page/package.json --
+{ "name": "page" }
+-- findings --
+a/src/other.rs:1: `Wallet` is in a/src/lib.rs too
+page/b.ts:1: `Wallet` is in page/a.ts too

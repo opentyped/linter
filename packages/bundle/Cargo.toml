@@ -1,0 +1,11 @@
+[package]
+name = "bundle"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Many small text files in one"
+
+[dependencies]
+
+[lints]
+workspace = true

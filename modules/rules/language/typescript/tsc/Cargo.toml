@@ -7,6 +7,7 @@ description = "What the TypeScript compiler says"
 
 [lib]
 name = "tsc"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

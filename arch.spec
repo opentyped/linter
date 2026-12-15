@@ -44,7 +44,7 @@ rustfmt
 clippy
 
 tests "sdk/**/tests/**"
-ignore "modules/rules/**/example/**" "sdk/langs/lang/tests/*/**" reason="repositories of their own: what rules and languages are tested on"
+ignore "sdk/langs/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
 files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" "plugin" ".gitignore" ".github" ".cargo" ".claude" ".claude-plugin" "apps" "modules" "packages" "sdk" }
 owned
@@ -56,7 +56,7 @@ layer "word" "packages/word" {
     external
     carries
 }
-layer "packages" "packages/document" "packages/fetch" "packages/louvain" "packages/parallel" {
+layer "packages" "packages/document" "packages/fetch" "packages/louvain" "packages/parallel" "packages/bundle" {
     uses
     cycles "instances"
     tree {
@@ -205,10 +205,8 @@ layer "modules" "modules" {
         uses
         tree {
             file "Cargo.toml" required=#true
-            directory "src" required=#true {
-                file "lib.rs" required=#true
-                file "*.rs" case="snake" words=1
-            }
+            file "lib.rs" required=#true
+            file "*.rs" case="snake" words=1
         }
         external "anyhow" "nodejs_semver" "roxmltree" "semver"
         each "file" name="lib" { has "function" name="read" min=1 max=1 }
@@ -228,10 +226,9 @@ layer "modules" "modules" {
             uses
             tree {
                 file "Cargo.toml" required=#true
-                directory "src" required=#true {
-                    file "lib.rs" required=#true
-                    file "*.rs" case="snake" words=1
-                }
+                file "lib.rs" required=#true
+                file "example.txt" required=#true
+                file "*.rs" case="snake" words=1
             }
             external
             carries "serde" "serde_json" "wit_bindgen"
@@ -242,10 +239,9 @@ layer "modules" "modules" {
             uses
             tree {
                 file "Cargo.toml" required=#true
-                directory "src" required=#true {
-                    file "lib.rs" required=#true
-                    file "*.rs" case="snake" words=1
-                }
+                file "lib.rs" required=#true
+                file "example.txt" required=#true
+                file "*.rs" case="snake" words=1
             }
             external "serde_json"
         }
@@ -320,9 +316,6 @@ origins "registry" "directory"
 twins fields=4 members=5
 nesting max=3
 copies lines=8
-pair "modules/rules/arch/*/src/lib.rs" "modules/rules/arch/*/example/findings"
-pair "modules/rules/code/*/src/lib.rs" "modules/rules/code/*/example/findings"
-pair "modules/rules/repo/*/src/lib.rs" "modules/rules/repo/*/example/findings"
 pair "modules/languages/*.toml" "sdk/langs/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {

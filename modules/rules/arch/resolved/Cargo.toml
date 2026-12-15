@@ -7,6 +7,7 @@ description = "Every import is of something known"
 
 [lib]
 name = "resolved"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

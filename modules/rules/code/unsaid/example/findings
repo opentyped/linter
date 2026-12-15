@@ -1,7 +1,0 @@
-core/notes.txt:2: speaks of `npm`
-core/page.tsx:1: speaks of `npm`
-core/read.py:1: speaks of `go.mod`
-core/read.py:1: speaks of `npm`
-core/read.rs:1: speaks of `npm`
-core/read.rs:3: speaks of `go.mod`
-core/says.rs:1: speaks of `npm`

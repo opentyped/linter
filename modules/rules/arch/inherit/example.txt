@@ -1,0 +1,39 @@
+-- arch.spec --
+language "rust"
+language "javascript"
+rule "inherit"
+
+inherit
+-- Cargo.toml --
+[workspace.dependencies]
+serde = "1"
+word = { path = "word" }
+idle = "2"
+-- a/Cargo.toml --
+[package]
+name = "a"
+
+[dependencies]
+serde.workspace = true
+word.workspace = true
+-- page/package.json --
+{ "name": "page", "dependencies": {
+  "react": "catalog:"
+} }
+-- pnpm-workspace.yaml --
+packages:
+  - page
+catalog:
+  react: ^19
+  idle: ^1
+-- word/Cargo.toml --
+[package]
+name = "word"
+
+[dependencies]
+serde = "1.0"
+libc = "0.2"
+-- findings --
+Cargo.toml:4: has `idle`, which no package takes
+pnpm-workspace.yaml:5: has `idle`, which no package takes
+word/Cargo.toml:5: says for itself what `serde` is, which Cargo.toml has

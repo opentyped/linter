@@ -26,6 +26,7 @@ jobs:
   binary:
     needs: modules
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { target: aarch64-apple-darwin, on: macos-15 }
@@ -41,7 +42,8 @@ jobs:
       # It knows the rules and languages it is released with, and their SHA-256.
       - run: cargo build --locked --release -p linter
         env: { LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json" }
-      - run: target/release/linter describe uses rust
+      # Not here: this repository's own spec names modules that are not built.
+      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/release/linter" describe uses rust arch.spec
       - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C target/release linter
       - uses: actions/upload-artifact@v4
         with:

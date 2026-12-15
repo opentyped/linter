@@ -7,6 +7,7 @@ description = "What a go.mod says"
 
 [lib]
 name = "gomod"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

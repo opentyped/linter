@@ -207,6 +207,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "bundle"
+version = "0.1.0"
+
+[[package]]
 name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1814,6 +1818,7 @@ name = "release"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bundle",
  "catalog",
  "clap",
  "fetch",
@@ -1827,6 +1832,7 @@ name = "repo"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bundle",
  "catalog",
  "fetch",
  "git2",

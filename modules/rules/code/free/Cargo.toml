@@ -7,6 +7,7 @@ description = "Functions that are a method of what they take"
 
 [lib]
 name = "free"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

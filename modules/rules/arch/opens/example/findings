@@ -1,4 +1,0 @@
-arch.spec:5: allows `idle`, which nothing here needs
-b.py:1: imports everything of `os`
-b.py:2: imports everything of `.`
-src/a.rs:2: imports everything of `std::io`

@@ -1,2 +1,0 @@
-arch.spec:4: allows `core::*`, which nothing here needs
-src/lib.rs:7: imports `toml::Value`, which is neither here nor declared

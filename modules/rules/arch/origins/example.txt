@@ -1,0 +1,68 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "python"
+language "go"
+rule "origins"
+
+origins "registry" "directory"
+-- Cargo.toml --
+[workspace.dependencies]
+serde = "1"
+-- a/Cargo.toml --
+[package]
+name = "a"
+
+[dependencies]
+serde.workspace = true
+log = "0.4"
+far = { git = "https://x.y/far" }
+-- b/Cargo.toml --
+[package]
+name = "b"
+
+[dependencies]
+serde = "1.0"
+a = { path = "../a" }
+lost.workspace = true
+
+[dev-dependencies]
+log = "0.4"
+-- one/go.mod --
+module one
+
+require github.com/a/b v1.0.0
+-- other/pyproject.toml --
+[project]
+name = "other"
+dependencies = ["requests>=3"]
+-- page/package.json --
+{
+  "dependencies": {
+    "serde": "9",
+    "react": "^19",
+    "fork": "owner/fork"
+  }
+}
+-- site/package.json --
+{
+  "devDependencies": { "react": "^18" }
+}
+-- tool/pyproject.toml --
+[project]
+name = "tool"
+dependencies = [
+  "requests>=2",
+  "far @ https://x.y/far.zip",
+]
+-- two/go.mod --
+module two
+
+require (
+	github.com/a/b v1.1.0
+)
+-- findings --
+a/Cargo.toml:7: takes `far` from https://x.y/far
+b/Cargo.toml:7: takes `lost` from a manifest above, which does not say
+page/package.json:5: takes `fork` from owner/fork
+tool/pyproject.toml:5: takes `far` from https://x.y/far.zip

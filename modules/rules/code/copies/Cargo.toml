@@ -7,6 +7,7 @@ description = "The same code is in one place"
 
 [lib]
 name = "copies"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

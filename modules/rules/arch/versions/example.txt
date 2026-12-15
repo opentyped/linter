@@ -1,0 +1,96 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+language "python"
+language "go"
+language "java"
+rule "versions"
+
+versions
+-- Cargo.toml --
+[workspace.dependencies]
+serde = "1"
+-- a/Cargo.toml --
+[package]
+name = "a"
+
+[dependencies]
+serde.workspace = true
+log = "0.4"
+far = { git = "https://x.y/far" }
+-- b/Cargo.toml --
+[package]
+name = "b"
+
+[dependencies]
+serde = "1.0"
+a = { path = "../a" }
+lost.workspace = true
+
+[dev-dependencies]
+log = "0.4"
+-- one/go.mod --
+module one
+
+require github.com/a/b v1.0.0
+-- other/pyproject.toml --
+[project]
+name = "other"
+dependencies = ["requests>=3"]
+-- page/package.json --
+{
+  "dependencies": {
+    "serde": "9",
+    "react": "^19",
+    "fork": "owner/fork"
+  }
+}
+-- shop/api/pom.xml --
+<project>
+  <parent><groupId>shop</groupId><artifactId>all</artifactId><version>1</version></parent>
+  <artifactId>api</artifactId>
+  <dependencies>
+    <dependency><groupId>com.google</groupId><artifactId>guava</artifactId></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>${junit.version}</version></dependency>
+  </dependencies>
+</project>
+-- shop/db/pom.xml --
+<project>
+  <parent><groupId>shop</groupId><artifactId>all</artifactId><version>1</version></parent>
+  <artifactId>db</artifactId>
+  <dependencies>
+    <dependency><groupId>com.google</groupId><artifactId>guava</artifactId><version>32</version></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4</version></dependency>
+  </dependencies>
+</project>
+-- shop/pom.xml --
+<project>
+  <groupId>shop</groupId><artifactId>all</artifactId><version>1</version>
+  <properties><guava>33</guava></properties>
+  <dependencyManagement><dependencies>
+    <dependency><groupId>com.google</groupId><artifactId>guava</artifactId><version>${guava}</version></dependency>
+  </dependencies></dependencyManagement>
+</project>
+-- site/package.json --
+{
+  "devDependencies": { "react": "^18" }
+}
+-- tool/pyproject.toml --
+[project]
+name = "tool"
+dependencies = [
+  "requests>=2",
+  "far @ https://x.y/far.zip",
+]
+-- two/go.mod --
+module two
+
+require (
+	github.com/a/b v1.1.0
+)
+-- findings --
+b/Cargo.toml:5: needs `serde` 1.0, and a/Cargo.toml needs 1
+shop/db/pom.xml:5: needs `com.google:guava` 32, and shop/api/pom.xml needs 33
+site/package.json:2: needs `react` ^18, and page/package.json needs ^19
+tool/pyproject.toml:4: needs `requests` >=2, and other/pyproject.toml needs >=3
+two/go.mod:4: needs `github.com/a/b` v1.1.0, and one/go.mod needs v1.0.0

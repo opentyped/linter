@@ -1,5 +1,0 @@
-[package]
-name = "mail"
-
-[dependencies]
-word = { path = "../word" }

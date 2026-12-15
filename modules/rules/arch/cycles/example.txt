@@ -1,0 +1,39 @@
+-- arch.spec --
+language "rust"
+rule "cycles"
+
+cycles "files"
+layer "parts" "src/*" { cycles "instances" }
+-- Cargo.toml --
+[package]
+name = "app"
+-- src/a.rs --
+use crate::b::Two;
+
+pub struct One;
+-- src/b.rs --
+use crate::c::Three;
+
+pub struct Two;
+-- src/c.rs --
+use crate::One;
+
+pub struct Three;
+
+#[cfg(test)]
+mod tests {
+    use crate::b::Two;
+}
+-- src/lib.rs --
+mod a;
+mod b;
+mod c;
+
+pub use a::One;
+-- findings --
+src/a: is in a circle: src/a → src/b → src/c → src/a
+src/a.rs: is in a circle: src/a.rs → src/b.rs → src/c.rs → src/a.rs
+src/b: is in a circle: src/b → src/c → src/a → src/b
+src/b.rs: is in a circle: src/b.rs → src/c.rs → src/a.rs → src/b.rs
+src/c: is in a circle: src/c → src/a → src/b → src/c
+src/c.rs: is in a circle: src/c.rs → src/a.rs → src/b.rs → src/c.rs

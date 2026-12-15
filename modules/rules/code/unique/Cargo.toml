@@ -7,6 +7,7 @@ description = "Names two things have in one package"
 
 [lib]
 name = "unique"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

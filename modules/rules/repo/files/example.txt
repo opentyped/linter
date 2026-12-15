@@ -1,0 +1,14 @@
+-- arch.spec --
+language "rust"
+rule "files"
+
+layer "rules" "rules/*" {
+    files { require "mod.rs"; only "*.rs" }
+}
+-- rules/bad/a.rs --
+-- rules/bad/notes/b.rs --
+-- rules/good/extra.rs --
+-- rules/good/mod.rs --
+-- findings --
+rules/bad: has no `mod.rs`
+rules/bad/notes: does not belong here

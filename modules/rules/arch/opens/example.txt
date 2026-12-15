@@ -1,0 +1,24 @@
+-- arch.spec --
+language "rust"
+language "python"
+rule "opens"
+
+opens "std::fmt" "idle"
+-- b.py --
+from os import *
+from . import *
+from os import path
+-- src/a.rs --
+use std::fmt::*;
+use std::io::*;
+use std::fs;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+}
+-- findings --
+arch.spec:5: allows `idle`, which nothing here needs
+b.py:1: imports everything of `os`
+b.py:2: imports everything of `.`
+src/a.rs:2: imports everything of `std::io`

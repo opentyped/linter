@@ -7,6 +7,7 @@ description = "What a Cargo.toml says"
 
 [lib]
 name = "cargo"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

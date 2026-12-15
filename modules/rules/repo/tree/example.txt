@@ -1,0 +1,57 @@
+-- arch.spec --
+rule "tree"
+
+tree "app" {
+    file "page.tsx" "layout.tsx" "route.ts"
+    directory "_components" { file "*.tsx" case="snake" words=2 }
+    directory "*" "(*)" case="kebab" { again }
+    directory "[*]" "[...*]" case="camel" { again }
+}
+layer "crates" "crates/*" {
+    tree {
+        file "Cargo.toml" required=#true
+        directory "src" required=#true {
+            file "*.rs" case="snake" words=2
+            directory "*" case="snake" { again; file "mod.rs" required=#true }
+        }
+        directory "assets" { any }
+    }
+}
+-- app/(shop)/product-list/[product-id]/page.tsx --
+-- app/(shop)/product-list/[productId]/_components/PriceTag.tsx --
+-- app/(shop)/product-list/[productId]/_components/deep/a.tsx --
+-- app/(shop)/product-list/[productId]/_components/price_tag.tsx --
+-- app/(shop)/product-list/[productId]/_components/very_long_price_tag.tsx --
+-- app/(shop)/product-list/[productId]/page.tsx --
+-- app/(shop)/product-list/page.tsx --
+-- app/Bad_Folder/deeper/Other/style.css --
+-- app/Bad_Folder/deeper/route.ts --
+-- app/Bad_Folder/page.tsx --
+-- app/blog/[...slug]/helpers.ts --
+-- app/blog/[...slug]/page.tsx --
+-- app/layout.tsx --
+-- app/page.tsx --
+-- crates/one/Cargo.toml --
+-- crates/one/assets/What Ever/x.PNG --
+-- crates/one/src/bare/a.rs --
+-- crates/one/src/deep/er/mod.rs --
+-- crates/one/src/deep/er/way_too_many.rs --
+-- crates/one/src/deep/mod.rs --
+-- crates/one/src/lib.rs --
+-- crates/three/Cargo.toml --
+-- crates/three/build.rs --
+-- crates/two/src/lib.rs --
+-- findings --
+app/(shop)/product-list/[product-id]: `product-id` is not called `productId`
+app/(shop)/product-list/[productId]/_components/PriceTag.tsx: `PriceTag` is not called `price_tag`
+app/(shop)/product-list/[productId]/_components/deep: does not belong here
+app/(shop)/product-list/[productId]/_components/very_long_price_tag.tsx: `very_long_price_tag` is 4 words, more than 2
+app/Bad_Folder: `Bad_Folder` is not called `bad-folder`
+app/Bad_Folder/deeper/Other: `Other` is not called `other`
+app/Bad_Folder/deeper/Other/style.css: does not belong here
+app/blog/[...slug]/helpers.ts: does not belong here
+crates/one/src/bare: has no `mod.rs`
+crates/one/src/deep/er/way_too_many.rs: `way_too_many` is 3 words, more than 2
+crates/three: has no `src/`
+crates/three/build.rs: does not belong here
+crates/two: has no `Cargo.toml`

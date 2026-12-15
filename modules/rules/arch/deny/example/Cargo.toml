@@ -1,6 +1,0 @@
-[package]
-name = "app"
-
-[dependencies]
-diesel = "2"
-serde = "1"

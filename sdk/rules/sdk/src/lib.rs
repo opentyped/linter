@@ -42,7 +42,7 @@ pub use rule::{
     Allowed, Result, below, failed, finding, homeless, inside, nowhere, stray, unformatted,
 };
 
-/// Makes a function the rule of its module.
+/// Makes a function the rule of its module. It is said in `lib.rs`.
 #[macro_export]
 macro_rules! rule {
     ($check:path) => {
@@ -50,8 +50,7 @@ macro_rules! rule {
 
         impl $crate::Guest for Module {
             fn about() -> String {
-                // linter:allow once -- it is what who builds it is told it by
-                $crate::about(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs")))
+                $crate::about(include_str!("lib.rs"))
             }
 
             fn check(request: $crate::Request) -> $crate::Result {

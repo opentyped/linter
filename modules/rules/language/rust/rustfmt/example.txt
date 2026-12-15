@@ -1,0 +1,19 @@
+-- arch.spec --
+rule "rustfmt" { run "cargo fmt" }
+
+rustfmt
+-- Cargo.toml --
+[package]
+name = "app"
+edition = "2024"
+
+# Not of the workspace around the place it is tested in.
+[workspace]
+-- src/good.rs --
+pub fn good() {}
+-- src/lib.rs --
+mod good;
+
+pub fn   wide( ) {}
+-- findings --
+src/lib.rs: is not formatted

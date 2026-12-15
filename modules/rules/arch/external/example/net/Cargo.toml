@@ -1,5 +1,0 @@
-[package]
-name = "net"
-
-[dependencies]
-web = { package = "ureq", version = "3" }

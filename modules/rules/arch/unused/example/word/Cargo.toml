@@ -1,5 +1,0 @@
-[package]
-name = "word"
-
-[dependencies]
-serde = "1"

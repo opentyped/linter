@@ -1,0 +1,42 @@
+-- arch.spec --
+language "rust"
+rule "vague"
+
+vague "core" "util" "utils" "facts" "shared" "info" hint="name what it does"
+
+layer "core" "core/in" { vague "core" }
+-- core/in/core.rs --
+-- http-utils.rs --
+-- lcov.info --
+-- shared/score.rs --
+pub struct Facts;
+
+pub struct CoreData;
+
+pub struct Score;
+
+pub trait Utility {}
+
+impl Facts {
+    fn shared_state(&self) {}
+}
+
+fn util() {}
+
+fn utilise() {}
+
+mod core {}
+
+// linter:allow vague -- what the protocol calls it
+struct SharedSecret;
+-- findings --
+core: `core` is called `core`, which says nothing of it
+core/in/core.rs: `core.rs` is called `core`, which says nothing of it
+core/in/core.rs: `core.rs` is called `core`, which says nothing of it
+http-utils.rs: `http-utils.rs` is called `utils`, which says nothing of it
+shared: `shared` is called `shared`, which says nothing of it
+shared/score.rs:1: `Facts` is called `facts`, which says nothing of it
+shared/score.rs:3: `CoreData` is called `core`, which says nothing of it
+shared/score.rs:10: `shared_state` is called `shared`, which says nothing of it
+shared/score.rs:13: `util` is called `util`, which says nothing of it
+shared/score.rs:17: `core` is called `core`, which says nothing of it

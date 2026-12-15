@@ -7,6 +7,7 @@ description = "What is used in some layers, and nowhere else"
 
 [lib]
 name = "confine"
+path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

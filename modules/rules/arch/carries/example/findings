@@ -1,2 +1,0 @@
-a/Cargo.toml:6: carries `ureq`, by `b` and `c`
-arch.spec:4: allows `idle`, which nothing here needs
