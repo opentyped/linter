@@ -109,7 +109,9 @@ pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = offered()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
-        known.modules.entry(url).or_insert(sha256);
+        if let Some(sha256) = sha256 {
+            known.modules.entry(url).or_insert(sha256);
+        }
     }
     repo.lock(&repo.current(&known)?)
 }

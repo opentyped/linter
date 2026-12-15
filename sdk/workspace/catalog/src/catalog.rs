@@ -33,8 +33,8 @@ pub struct Entry {
     pub extensions: Vec<String>,
     /// Where its module or file is.
     pub url: String,
-    /// What that is, in hex.
-    pub sha256: String,
+    /// What that is, in hex; nothing when who built this did not build the release too.
+    pub sha256: Option<String>,
 }
 
 /// What an [`Entry`] is.
@@ -117,7 +117,7 @@ mod tests {
     fn says_it_on_one_line() {
         let about =
             "`uses`: the layers this one may\ndepend on. And more.\n\nA paragraph.".to_owned();
-        let (url, sha256) = ("https://x.y/uses.wasm".to_owned(), String::new());
+        let (url, sha256) = ("https://x.y/uses.wasm".to_owned(), None);
         let name = "uses".to_owned();
         let entry = Entry {
             name,

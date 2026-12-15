@@ -30,8 +30,7 @@
                 src = self;
                 strictDeps = true;
                 doCheck = false;
-                # The same bytes wherever they are built: a catalog has the SHA-256 of modules that
-                # a release has once.
+                # Nothing of who built it is in what is built.
                 preBuild = ''export RUSTFLAGS="--remap-path-prefix=$NIX_BUILD_TOP=/build"'';
               } // args;
             in
@@ -42,13 +41,16 @@
         rec {
           default = linter;
 
-          # It knows the rules and languages it is released with, and their SHA-256.
+          # It knows the rules and languages of its release. Not their SHA-256: the same code is other
+          # bytes on another system, and the release has those of one.
           linter = package {
             pname = "linter";
             cargoExtraArgs = "--locked -p linter";
             nativeBuildInputs = [ pkgs.cmake ];
             dontUseCmakeConfigure = true;
-            LINTER_CATALOG = "${release}/catalog.json";
+            LINTER_CATALOG = pkgs.runCommand "catalog.json" { } ''
+              ${pkgs.jq}/bin/jq 'del(.entries[].sha256)' ${release}/catalog.json > $out
+            '';
             meta.mainProgram = "linter";
           };
 
