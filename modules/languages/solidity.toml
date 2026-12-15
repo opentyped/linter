@@ -23,6 +23,11 @@ inherited = true
 [imports.names]
 member = "."
 
+[package]
+# Foundry has no packages, and names for where files are.
+aliases = ["remappings.txt", "foundry.toml"]
+module = "../../target/wasm32-wasip2/release/foundry.wasm"
+
 [query]
 marks = "\"'"
 closing = "*/"

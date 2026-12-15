@@ -123,6 +123,46 @@ const CASES: &[Case] = &[
         ],
         &["b/one.ts:1", "b/two.ts:1"],
     ),
+    // Where Foundry is told to look, and from the project itself.
+    (
+        "solidity",
+        r#"layer "token" "src/token" { uses }
+        layer "vault" "src/vault" { uses }
+        layer "other" "src/other" { uses }"#,
+        &[
+            ("remappings.txt", "@own/=src/\nlib/far:@far/=src/\n"),
+            ("src/token/Token.sol", "contract Token {}\n"),
+            (
+                "src/vault/Vault.sol",
+                "import {Token} from \"@own/token/Token.sol\";\ncontract Vault is Token {}\n",
+            ),
+            (
+                "src/vault/Near.sol",
+                "import {Token} from \"src/token/Token.sol\";\ncontract Near is Token {}\n",
+            ),
+            (
+                "src/other/Far.sol",
+                "import {Token} from \"@far/token/Token.sol\";\ncontract Far {}\n",
+            ),
+        ],
+        &["src/vault/Near.sol:1", "src/vault/Vault.sol:1"],
+    ),
+    // What only says what is in another file is that one, where there is none.
+    (
+        "typescript javascript",
+        r#"layer "types" "types" { uses }
+        layer "code" "code" { uses }
+        layer "page" "page" { uses }"#,
+        &[
+            ("tsconfig.json", r#"{ "compilerOptions": { "baseUrl": "." } }"#),
+            ("types/index.d.ts", "export type One = string;\n"),
+            ("code/two.js", "export const two = 1;\n"),
+            ("code/two.d.ts", "export const two: number;\n"),
+            ("page/one.ts", "import { One } from \"types\";\nexport const one: One = \"\";\n"),
+            ("page/two.ts", "export { two } from \"../code/two\";\n"),
+        ],
+        &["page/one.ts:1", "page/two.ts:1"],
+    ),
     // Names for files of the project: taken from another file, found below `baseUrl`, said by those
     // a file refers to. Not those of a file nearer, nor where two do not agree.
     (

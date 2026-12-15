@@ -13,6 +13,10 @@ use crate::Kind;
 pub struct Definition {
     /// What it is called.
     pub name: String,
+    /// What the name of a file ends in, before its extension, that only says what is in another:
+    /// `wallet.d.ts`. It is the module `wallet` where nothing else is.
+    #[serde(default)]
+    pub aside: Vec<String>,
     /// Languages of one family import each other's files; its own name if not said.
     pub family: Option<String>,
     /// Its grammars: more than one when some files are written in a dialect.
@@ -200,8 +204,8 @@ pub enum Here {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Packaging {
-    /// What the file is called that makes a directory a package.
-    pub manifest: String,
+    /// What the file is called that makes a directory a package, when there is one.
+    pub manifest: Option<String>,
     /// What the file is called that says which packages are worked on together, when that is not
     /// in a manifest.
     pub workspace: Option<String>,
@@ -259,13 +263,13 @@ impl Definition {
         let ends: Vec<String> = ends.map(|end| format!("`.{end}`")).collect();
         let mut lines = vec![format!("`{}`: files that end in {}.", self.name, ends.join(", "))];
         lines.push(match &self.package {
-            Some(Packaging { manifest, workspace: Some(workspace), .. }) => {
+            Some(Packaging { manifest: Some(manifest), workspace: Some(workspace), .. }) => {
                 format!("Its packages are read from `{manifest}` and `{workspace}`.")
             }
-            Some(Packaging { manifest, .. }) => format!("Its packages are read from `{manifest}`."),
-            None => {
-                "Nothing says what its packages are: what is from outside is unknown.".to_owned()
+            Some(Packaging { manifest: Some(manifest), .. }) => {
+                format!("Its packages are read from `{manifest}`.")
             }
+            _ => "Nothing says what its packages are: what is from outside is unknown.".to_owned(),
         });
         if !self.query.without.is_empty() {
             let without = self.query.without.join(", ");

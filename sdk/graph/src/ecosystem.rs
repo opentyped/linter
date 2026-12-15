@@ -31,7 +31,7 @@ impl Ecosystem {
             };
             paths.iter().filter(called).map(read).collect::<Result<Vec<_>>>()
         };
-        let manifests = called(&packaging.manifest)?;
+        let manifests = packaging.manifest.as_deref().map(called).transpose()?.unwrap_or_default();
         let packages = self.packages(&manifests)?;
         let roots = packages.iter().filter_map(|package| {
             let says = package.manifest.workspace.clone()?;

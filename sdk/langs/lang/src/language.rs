@@ -190,6 +190,12 @@ impl Language {
         &self.definition.installed
     }
 
+    /// What its files' names end in that only say what is in another.
+    #[must_use]
+    pub fn aside(&self) -> &[String] {
+        &self.definition.aside
+    }
+
     /// How its packages are known, when any say so.
     #[must_use]
     pub fn packaging(&self) -> Option<&Packaging> {

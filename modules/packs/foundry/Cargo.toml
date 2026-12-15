@@ -1,0 +1,19 @@
+[package]
+name = "pack-foundry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What Foundry calls files"
+
+[lib]
+name = "foundry"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow.workspace = true
+pack.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

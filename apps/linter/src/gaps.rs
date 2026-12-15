@@ -59,7 +59,7 @@ pub(crate) fn answer(repo: &Repo, max: usize, sees: Sees) -> Result<String> {
         parts.push(("in no language of arch.spec".to_owned(), vec![endings(&unread)]));
     }
     let lost = lost_imports(&project.graph, sees);
-    let title = "imported, and neither here nor in a manifest: no rule knows what it is of";
+    let title = "imported, and by that name neither here nor in a manifest";
     parts.push((title.to_owned(), lost));
     parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
     let said = parts.iter().map(|(title, lines)| section(title, lines, max));
@@ -96,14 +96,22 @@ fn whole<'a>(files: &[Placed<'a>]) -> BTreeMap<String, BTreeMap<String, Vec<&'a 
     found
 }
 
-/// What is imported that leads nowhere, by how much of it there is; `resolved` holds each.
+/// What is imported that leads nowhere, by how much of it there is; `resolved` holds each. What is
+/// of one package is told of once, by what its name starts with.
 fn lost_imports(graph: &Graph, sees: Sees) -> Vec<String> {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for file in graph.files.iter().filter(|file| sees(&file.path)) {
         let named = &graph.references[file.references.start as usize..file.references.end as usize];
+        let Some(language) = &file.language else { continue };
+        let imports = language.imports();
+        let start = |name: &'_ str| -> usize {
+            let end = name.find(&imports.separator).filter(|end| *end > 0);
+            end.filter(|end| !imports.roots.contains_key(&name[..*end])).unwrap_or(name.len())
+        };
         let lost = named.iter().filter(|one| one.imported && one.target == Target::Unknown);
         for one in lost {
-            *counts.entry(one.name.whole()).or_default() += 1;
+            let name = one.name.whole();
+            *counts.entry(&name[..start(name)]).or_default() += 1;
         }
     }
     let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();

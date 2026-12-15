@@ -17,6 +17,7 @@ layers {
     layer "apps/view/ui/vite.config.ts" "apps/view/ui/src/model" "package @vitejs/plugin-react" "package vite"
     layer "modules/packs/cargo" "package anyhow" "package semver" "package toml" "sdk/packages/sdk"
     layer "modules/packs/composer" "package anyhow" "sdk/packages/sdk"
+    layer "modules/packs/foundry" "package anyhow" "package toml" "sdk/packages/sdk"
     layer "modules/packs/gomod" "package anyhow" "sdk/packages/sdk"
     layer "modules/packs/maven" "package anyhow" "package roxmltree" "sdk/packages/sdk"
     layer "modules/packs/npm" "package anyhow" "package nodejs_semver" "package saphyr" "sdk/packages/sdk"

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Here, Imports};
+use lang::{Here, Imports, Language};
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
@@ -86,6 +86,13 @@ pub(crate) fn module(imports: &Imports, path: &str, namespace: Option<&str>) -> 
     let stem = path[name..].rfind('.').map_or(path, |at| &path[..name + at]);
     let index = imports.index.iter().any(|index| index == "*" || *index == stem[name..]);
     if index { parent(stem).to_owned() } else { stem.to_owned() }
+}
+
+/// The module the file at `path` is where it has none of its own, as `wallet.d.ts`.
+pub(crate) fn aside(language: &Language, path: &str) -> Option<String> {
+    let (stem, extension) = path.rsplit_once('.')?;
+    let stem = language.aside().iter().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
+    Some(module(language.imports(), &format!("{stem}.{extension}"), None))
 }
 
 pub(crate) fn parent(path: &str) -> &str {

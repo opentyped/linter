@@ -1,5 +1,7 @@
 name = "javascript"
 family = "ecmascript"
+# `wallet.d.ts` says what is in `wallet.js`.
+aside = [".d"]
 
 # Where Node looks for packages: by definition nothing else is called so.
 installed = ["node_modules"]

@@ -9,7 +9,7 @@ use crate::{
     aliases::Aliases,
     declared::Declared,
     memory::{Memory, Seen},
-    module::{Modules, Place, module},
+    module::{Modules, Place, aside, module},
 };
 
 pub(crate) struct Index<'a> {
@@ -58,6 +58,14 @@ impl<'a> Index<'a> {
                 home
             });
             homes.push(home.unwrap_or_default());
+        }
+        for (at, file) in graph.files.iter().enumerate() {
+            let Some(language) = &file.language else { continue };
+            let Some(home) = aside(language, &file.path) else { continue };
+            let modules = modules.entry(language.family()).or_default();
+            if modules.get(&home).is_empty() {
+                modules.insert(home, at as u32);
+            }
         }
         let declared = Declared::new(graph, names);
         let given = HashMap::new();
