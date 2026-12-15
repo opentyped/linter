@@ -70,9 +70,8 @@ A dependency is judged where two layers part. `apps/server/src/api` using `sdk/b
 arch.spec, arch.lock   this repository's architecture, and what it is locked to
 arch.view              what was last seen of it: known problems, and what each layer uses
 apps/                  products: what people and agents run
-  linter/              check, place, lock, view, graph, mcp
+  linter/              check, place, lock, view, graph, mcp; plugin/ is how an agent has it
   view/                a page that shows files, what they use, clusters and problems
-  plugin/              what Claude Code installs: the program of one release, and how it is used
 sdk/                   what loads modules, and puts together what they say; no terminal, no exit
   dsl/                 arch.spec: config/ one node of it, as a rule reads it, and spec/ all of it
   langs/               reads code: kind/ the words for it, lang/ grammars and queries → one tree

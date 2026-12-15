@@ -47,7 +47,7 @@ clippy
 tests "sdk/**/tests/**"
 ignore "sdk/langs/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude" ".claude-plugin" "apps" "modules" "packages" "sdk" }
+files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "modules" "packages" "sdk" }
 owned
 
 // Generic: nothing here knows what a spec is.
@@ -236,29 +236,28 @@ layer "modules" "modules" {
     }
 }
 
-// What an agent has of it all: it brings the program of one release, and says how it is used.
-layer "plugin" "apps/plugin" {
-    tree {
-        file ".mcp.json" "install.sh" required=#true
-        directory ".claude-plugin" required=#true { file "plugin.json" required=#true }
-        directory "bin" required=#true { file "linter" required=#true }
-        directory "hooks" required=#true {
-            file "hooks.json" required=#true
-            file "*.sh" case="snake" words=1
-        }
-        directory "skills" required=#true {
-            directory "*" case="kebab" { file "SKILL.md" required=#true }
-        }
-    }
-}
-
 // What people and agents run.
 layer "apps" "apps/linter" "apps/view" {
     uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph"
-    files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
+    files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" "plugin" }
     layer "code" "src" "Cargo.toml" "build.rs" {
         uses
         external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
+    }
+    // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
+    // is in .claude-plugin, where it looks for it.
+    layer "plugin" "plugin" {
+        tree {
+            file "plugin.json" "mcp.json" "install.sh" required=#true
+            directory "bin" required=#true { file "linter" required=#true }
+            directory "hooks" required=#true {
+                file "hooks.json" required=#true
+                file "*.sh" case="snake" words=1
+            }
+            directory "skills" required=#true {
+                directory "*" case="kebab" { file "SKILL.md" required=#true }
+            }
+        }
     }
     // What a page shows knows nothing of how it is shown.
     layer "page" "ui" {
@@ -322,8 +321,9 @@ nesting max=3
 copies lines=8
 agree hint="a release is all of them" {
     in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
-    in "apps/plugin/.claude-plugin/plugin.json" "\"version\": \"{}\""
-    in "apps/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
+    in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
+    in "apps/linter/plugin/plugin.json" "\"version\": \"{}\""
+    in "apps/linter/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
 pair "modules/languages/*.toml" "sdk/langs/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"

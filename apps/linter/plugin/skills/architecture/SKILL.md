@@ -3,8 +3,9 @@ name: architecture
 description: Works with arch.spec, the file that says which layers a repository has, what each may use, and what its code and files look like; `linter` holds the repository to it. Use it before adding or moving files where there is an arch.spec, when `linter check` finds something, and when someone wants an architecture, layers, boundaries or conventions set up, written down, enforced or changed.
 ---
 
-`linter` is here as tools and as a command, with the same names: `place`, `check`, `find`, `show`, `init`,
-`catalog`, `describe`, `add`, `lock`. There is nothing to install.
+`linter` is here as tools: `place`, `check`, `find`, `show`, `init`, `catalog`, `describe`, `add`, `lock`.
+Where one asks for a `directory`, that is the repository's absolute path. The same names are commands
+of `linter`, which is `../../bin/linter` from here.
 
 ## Writing code
 

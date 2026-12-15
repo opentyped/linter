@@ -1,6 +1,5 @@
 #!/bin/sh
 # What an agent should know of the repository before it is asked for anything.
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 . "$(dirname "$0")/spec.sh"
 if has_spec; then
   echo "This repository is held to its arch.spec by \`linter\`. Before you add or move a file, ask its"

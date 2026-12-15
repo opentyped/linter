@@ -1,6 +1,6 @@
 [workspace]
 members = ["apps/*", "packages/*", "modules/packs/*", "modules/rules/arch/*", "modules/rules/code/*", "modules/rules/repo/*", "modules/rules/language/*/*", "sdk/dsl/*", "sdk/graph", "sdk/langs/*", "sdk/packages/*", "sdk/rules/*", "sdk/workspace/*"]
-exclude = ["apps/plugin", "sdk/packages/package.wit", "sdk/rules/rule.wit"]
+exclude = ["sdk/packages/package.wit", "sdk/rules/rule.wit"]
 default-members = ["apps/linter", "apps/view"]
 resolver = "3"
 

@@ -3,15 +3,18 @@
 
 use std::{
     io::{BufRead as _, stdin},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result, bail, ensure};
 use host::Programs;
 use repo::Repo;
 use serde_json::{Value, json};
 
 use crate::{graph::Ask, offer, output, place};
+
+/// The one tool that is about no repository.
+const CATALOG: &str = "catalog";
 
 /// The protocol's version these messages are of.
 const VERSION: &str = "2025-06-18";
@@ -30,9 +33,9 @@ written, `init` writes one to begin with, `catalog` lists every rule, `describe`
 `add` takes it in. Propose the layers to the person before you write them. After each change of the \
 spec, `lock`.";
 
-/// Answers until the input ends, of the repository `directory` is in. It is opened for each
-/// question: the code and the spec change between them.
-pub(crate) fn serve(directory: &Path, cache: &Path) -> Result<()> {
+/// Answers until the input ends, of the repository `directory` is in; without one, each question
+/// has to say which. It is opened for each: the code and the spec change between them.
+pub(crate) fn serve(directory: Option<&Path>, cache: &Path) -> Result<()> {
     for line in stdin().lock().lines() {
         let message: Value = match serde_json::from_str(&line?) {
             Ok(message) => message,
@@ -52,7 +55,7 @@ pub(crate) fn serve(directory: &Path, cache: &Path) -> Result<()> {
                 "serverInfo": { "name": "linter", "version": env!("CARGO_PKG_VERSION") },
             })),
             "ping" => success(&json!({})),
-            "tools/list" => success(&json!({ "tools": tools() })),
+            "tools/list" => success(&json!({ "tools": tools(directory.is_none()) })),
             "tools/call" => success(&call(directory, cache, &message["params"])),
             other => failure(-32601, &format!("no method `{other}`")),
         };
@@ -76,8 +79,35 @@ fn failure(code: i32, message: &str) -> Value {
     json!({ "error": { "code": code, "message": message } })
 }
 
-fn tools() -> Value {
-    Value::Array([looks(), offers()].concat())
+/// What a question can say of where it is asked.
+const DIRECTORY: &str = "directory";
+
+/// Every tool; whether each has to be `told` where the repository is.
+fn tools(told: bool) -> Value {
+    let mut tools = [looks(), offers()].concat();
+    for tool in tools.iter_mut().filter(|tool| tool["name"] != CATALOG) {
+        let schema = &mut tool["inputSchema"];
+        schema["properties"][DIRECTORY] = json!({
+            "type": "string",
+            "description": "The repository, or a directory in it: an absolute path",
+        });
+        if let Some(required) = schema["required"].as_array_mut().filter(|_| told) {
+            required.push(json!(DIRECTORY));
+        }
+    }
+    Value::Array(tools)
+}
+
+/// The directory `arguments` say, which is no longer in them; or else `directory`.
+fn located(directory: Option<&Path>, arguments: &mut Value) -> Result<PathBuf> {
+    let said = arguments.as_object_mut().and_then(|all| all.remove(DIRECTORY));
+    let Some(said) = said else {
+        let here = directory.context("which repository? `directory` is its absolute path")?;
+        return Ok(here.to_owned());
+    };
+    let said = PathBuf::from(said.as_str().context("`directory` is a path")?);
+    ensure!(said.is_absolute(), "`{}` is not an absolute path", said.display());
+    Ok(said)
 }
 
 fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Value {
@@ -138,7 +168,7 @@ fn offers() -> Vec<Value> {
             &[],
         ),
         tool(
-            "catalog",
+            CATALOG,
             "Every rule and language a spec can have, each on one line: to choose from when the \
              spec should hold something it does not yet",
             &json!({}),
@@ -162,7 +192,7 @@ fn offers() -> Vec<Value> {
 }
 
 /// The result of a tool; its failure is one too, for the agent to read.
-fn call(directory: &Path, cache: &Path, params: &Value) -> Value {
+fn call(directory: Option<&Path>, cache: &Path, params: &Value) -> Value {
     let answer = run(directory, cache, params);
     let text = match &answer {
         Ok(answer) => answer.to_string(),
@@ -183,7 +213,6 @@ fn names(arguments: &Value) -> Result<Vec<String>> {
 /// What can be asked where there is no spec yet: of the release, and for one to begin with.
 fn offered(directory: &Path, cache: &Path, name: &str, arguments: &Value) -> Option<Result<Value>> {
     match name {
-        "catalog" => Some(offer::catalog().map(|catalog| offer::list(&catalog))),
         "init" => Some(offer::init(directory, cache).map(Value::String)),
         "describe" => Some(describe(directory, cache, arguments)),
         _ => None,
@@ -197,16 +226,20 @@ fn describe(directory: &Path, cache: &Path, arguments: &Value) -> Result<Value> 
     Ok(serde_json::to_value(names(arguments)?.iter().map(one).collect::<Result<Vec<_>>>()?)?)
 }
 
-fn run(directory: &Path, cache: &Path, params: &Value) -> Result<Value> {
+fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> {
     let name = params["name"].as_str().context("which tool?")?;
-    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    if name == CATALOG {
+        return Ok(offer::list(&offer::catalog()?));
+    }
+    let mut arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let directory = &located(directory, &mut arguments)?;
     if let Some(answer) = offered(directory, cache, name, &arguments) {
         return answer;
     }
     let mut repo = Repo::open(directory, cache)?;
     Ok(match name {
         "lock" => {
-            offer::relock(&repo)?;
+            offer::relock(&repo, false)?;
             json!("locked")
         }
         "add" => serde_json::to_value(offer::add(&mut repo, &names(&arguments)?)?)?,

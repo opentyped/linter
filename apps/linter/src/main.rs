@@ -13,7 +13,7 @@ use anyhow::Result;
 use catalog::Example;
 use clap::{Parser, Subcommand};
 use host::Programs;
-use repo::{Lock, Repo};
+use repo::Repo;
 use serde_json::Value;
 
 use crate::offer::Described;
@@ -78,7 +78,11 @@ enum Command {
         ask: graph::Ask,
     },
     /// Serve the same to agents, over the Model Context Protocol.
-    Mcp,
+    Mcp {
+        /// This is not started where the repository is: each question has to say where that is.
+        #[arg(long)]
+        anywhere: bool,
+    },
 }
 
 /// 0: nothing found. 1: findings. 2: the check itself did not work.
@@ -120,21 +124,17 @@ fn run() -> Result<ExitCode> {
             return check::run(&open()?, &paths, programs, arguments.json);
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
-        Command::Lock { update } => {
-            let repo = open()?;
-            if update {
-                repo.lock(&repo.current(&Lock::default())?)?;
-            } else {
-                offer::relock(&repo)?;
-            }
-        }
+        Command::Lock { update } => offer::relock(&open()?, update)?,
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;
             let answer = ask.answer(&repo.graph(&repo.locked()?)?)?;
             show(&answer, arguments.json)?;
         }
-        Command::Mcp => mcp::serve(&arguments.directory, &cache)?,
+        Command::Mcp { anywhere } => {
+            let here = Some(arguments.directory.as_path()).filter(|_| !anywhere);
+            mcp::serve(here, &cache)?;
+        }
     }
     Ok(ExitCode::SUCCESS)
 }

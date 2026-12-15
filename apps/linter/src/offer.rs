@@ -89,7 +89,7 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Added> {
     let locked = repo.locked().is_ok();
     let new = repo.add(&entries)?;
     if locked {
-        relock(repo)?;
+        relock(repo, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     Ok(Added { added: added.map(|(name, _)| name.clone()).collect(), locked })
@@ -98,15 +98,17 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Added> {
 /// Writes a spec to begin with in `directory`, and locks it; its text.
 pub(crate) fn init(directory: &Path, cache: &Path) -> Result<String> {
     let text = repo::start(directory, &catalog()?)?;
-    relock(&Repo::open(directory, cache)?)?;
+    relock(&Repo::open(directory, cache)?, false)?;
     Ok(text)
 }
 
-/// Locks `repo` to its spec as it is: what is of the release, to what that was released with.
-pub(crate) fn relock(repo: &Repo) -> Result<()> {
-    let mut known: Lock = repo.last()?;
+/// Locks `repo` to its spec as it is: what is of the release, to what that was released with; what
+/// was locked already stays so, unless all is asked for `anew`.
+pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
+    let mut known = if anew { Lock::default() } else { repo.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
-    for Entry { url, sha256, .. } in offered()?.into_iter().flat_map(|all| all.entries) {
+    let offered = offered()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
+    for Entry { url, sha256, .. } in offered {
         known.modules.entry(url).or_insert(sha256);
     }
     repo.lock(&repo.current(&known)?)

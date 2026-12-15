@@ -3,8 +3,7 @@
 # for this, so no program the repository names is run: `check` itself does that.
 input=$(cat)
 case "$input" in *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;; esac
-hooks=$(cd "$(dirname "$0")" && pwd)
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+hooks=$(dirname "$0")
 . "$hooks/spec.sh"
 has_spec || exit 0
 found=$("$hooks/../bin/linter" check --no-run 2>&1)

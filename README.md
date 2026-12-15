@@ -19,19 +19,26 @@ said of it.
 
 ## With an agent
 
-In Claude Code, this is all there is to install:
+This is all there is to install. In Claude Code:
 
 ```
 /plugin marketplace add opentyped/linter
 /plugin install arch@opentyped
 ```
 
+In Codex:
+
+```sh
+codex plugin marketplace add opentyped/linter
+codex plugin add arch@opentyped
+```
+
 It brings the program, tools to ask it, a skill, and a check before the agent says it is done. Then
 ask for what you want: *"set up an architecture for this repository"*, *"domain code may not use the
 database"*, *"why does `linter check` complain?"*
 
-Any other agent that speaks MCP: install the program as below, and give it the command `linter mcp`.
-For Codex, `codex mcp add linter -- linter mcp`.
+`apps/linter/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
+too. For one that only speaks MCP, install the program as below and give it the command `linter mcp`.
 
 ## By hand
 

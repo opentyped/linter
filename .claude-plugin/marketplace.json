@@ -1,14 +1,23 @@
 {
   "name": "opentyped",
+  "description": "Architecture that is written down, and held to",
   "owner": {
     "name": "opentyped"
   },
   "plugins": [
     {
       "name": "arch",
-      "source": "./apps/plugin",
-      "description": "Holds what agents write to the repository's arch.spec"
+      "source": "./apps/linter/plugin",
+      "version": "0.1.2",
+      "description": "Holds what agents write to the repository's arch.spec",
+      "mcpServers": {
+        "linter": {
+          "command": "${CLAUDE_PLUGIN_ROOT}/bin/linter",
+          "args": [
+            "mcp"
+          ]
+        }
+      }
     }
-  ],
-  "description": "Architecture that is written down, and held to"
+  ]
 }

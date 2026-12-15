@@ -13,6 +13,6 @@ runs:
       env:
         VERSION: ${{ inputs.version }}
       run: |
-        own=v$(jq -r .version "$GITHUB_ACTION_PATH/apps/plugin/.claude-plugin/plugin.json")
-        LINTER_BIN="$RUNNER_TEMP/linter" LINTER_VERSION="${VERSION:-$own}" sh "$GITHUB_ACTION_PATH/apps/plugin/install.sh"
+        own=v$(jq -r .version "$GITHUB_ACTION_PATH/apps/linter/plugin/plugin.json")
+        LINTER_BIN="$RUNNER_TEMP/linter" LINTER_VERSION="${VERSION:-$own}" sh "$GITHUB_ACTION_PATH/apps/linter/plugin/install.sh"
         "$RUNNER_TEMP/linter/linter" check
