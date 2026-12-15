@@ -1,12 +1,61 @@
 # Goal
 
-One tool that holds any codebase, in any language, to a written architecture.
+Agents that build software well need three things they do not have: to see a codebase whole, to have
+its architecture written down, and to be judged by it. This is those three, for any language.
 
-`arch.spec` says what the layers are, what may depend on what, and what the code in each
-layer looks like. The linter checks it and says what is wrong, precisely enough for an
-agent to fix it. The spec changes when the architecture does, on purpose and in review.
+1. **See.** Tools that give an agent the code as context: what is there, in signatures; what is about
+   a question; what uses what; what is like this already.
+2. **Describe.** `arch.spec` says what each folder is, what is in it and what it may use. It is what an
+   agent reads first, and the linter holds every change to it.
+3. **Judge.** *Architects*: agents that each know one thing, as layout or domains, and say what to
+   improve. What one of them decides goes into `arch.spec`, so that it stays decided.
+
+## Architects
+
+One file each, as a language is one: `modules/architects/<name>.yaml`. It is data: no architect is
+known to the program, and a project may bring its own.
+
+```yaml
+name: layout
+about: Decides which folders there are, what is in each and what it may use.
+after: [scope]                  # whose work has to hold before this one starts
+reads: ["**"]                   # what its tools show it
+writes: [arch.spec, goal.md]    # and what it may change
+tools: [overview, outline, search, show, place, check, catalog, describe, add, lock]
+skills: [layers, rust, typescript]
+done:                           # held by the linter, not by what the agent says of itself
+  files: [goal.md]
+  rules: [owned, uses, tree]
+  check: clean
+brief: |
+  Propose the layers, the most generic first, and what each may use. Ask the person which way
+  things depend. Write the strictest rules that hold today.
+```
+
+`skills` are in `modules/skills/<name>/SKILL.md`: generic ones, and those of one language.
+
+They work in an order, each on what the one before made certain:
+
+1. **scope**: only what the project wrote is read. No dependency, no build, nothing generated.
+2. **layout**: the folders, what is in each, what may use what, where what is built and shipped is
+   said; `goal.md`; the rules that cannot be broken.
+3. **domains**: what a large project is split into, by how generic each part is.
+4. Then those that judge one thing each, in any order: duplicates, names, size, tests, delivery.
+
+## Tools
+
+The same over MCP and in the terminal, for any agent.
+
+- `overview`: the project's folders, what `arch.spec` says each is, how large it is and what it uses
+- `outline`: a folder or layer as its files and their signatures; a twentieth of the code
+- `search`: code about a question, with what it calls and what calls it
+- `show`: one thing, what it names and what names it
+- `like`: what does the same as this function already
+- `place`, `check`, and those that write a spec: `catalog`, `describe`, `add`, `lock`
 
 ## Principles
+
+What is *shown* may be ranked, and says that it is. What is *judged* by a rule is exact.
 
 1. **The core knows no language and no rule.** It reads the spec, builds the graph, runs
    modules, prints findings. Everything else is a module loaded at run time.
@@ -93,24 +142,27 @@ packages/              generic, usable in any project: no idea what a spec is
 `dsl`, `langs` and `packages` know nothing of each other; `graph` uses the last two, `rules` all
 three, `workspace` everything. A module uses what it is written with and the generic `packages/`.
 
-## First version
-
-- [x] `linter check` passes on this repository with this repository's spec
-- [x] `linter graph` finds symbols, dependencies, dependents and clusters
-- [x] Rust, TypeScript, JavaScript, Python, Go, Java, PHP, Elixir, Solidity, Scala, Dart. One program
-      in each gives the same nodes, code and references, but for what a language says it has not,
-      and a large repository of each is read but for a file in a hundred: Django, VS Code,
-      Laravel, Guava, Express, Kubernetes, Phoenix, OpenZeppelin, Play, Flutter's packages
-
 ## Next
+
+In this order: an architect is only as good as what it sees.
+
+1. `outline`, and `overview` with what each folder is for, said in `arch.spec`
+2. `search`: by the words in the code, then by what is connected to what was found, then by a small
+   model; and `like`, by the words too
+3. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
+4. Architects and skills as files; `scope` first, then `layout`, then `domains`
+
+Measured first. `search`, by the files that later commits touched: words alone do well where the
+question has the code's own words, and a small model finds up to half as many again where it has not.
+`like`, by known twins and blind grading: no model did better than words.
+
+Later:
 
 - C# and Kotlin, when their grammars read ordinary code: today's miss a file in twelve of EF Core
   and OkHttp. Not C: what its macros mean is for its compiler to know. Not Ruby: whether `class A`
   makes a class or adds to one that is there is known only when it runs
 - Path aliases (`@/…`) for TypeScript
-- Presets: starting specs for a server, a library, a React app, an ML project
-- An agent that reads a codebase and proposes its spec
-- Receiver types, so that `wallet.save()` becomes an edge
+- What one architect found, kept for the next
 
 ## Not doing
 
