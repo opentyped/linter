@@ -4,6 +4,7 @@ mod check;
 mod graph;
 mod mcp;
 mod offer;
+mod outline;
 mod output;
 mod place;
 
@@ -59,6 +60,15 @@ enum Command {
     },
     /// Say which layers a file is in, or would be, and what it is held to there.
     Place { path: String },
+    /// Show code without what is inside of it: files, and how what they declare is named, taken
+    /// and returned.
+    Outline {
+        /// A file, a directory, or a layer as `sdk/graph`; everything when it is not said.
+        at: Option<String>,
+        /// Only what can be named from outside.
+        #[arg(long)]
+        public: bool,
+    },
     /// Accept arch.spec as it is now, and what modules it names that were not locked yet.
     Lock {
         /// Ask every URL again, and take what it answers now.
@@ -124,6 +134,9 @@ fn run() -> Result<ExitCode> {
             return check::run(&open()?, &paths, programs, arguments.json);
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
+        Command::Outline { at, public } => {
+            output::line(outline::answer(&open()?, at.as_deref(), public, None)?.trim_end());
+        }
         Command::Lock { update } => offer::relock(&open()?, update)?,
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {

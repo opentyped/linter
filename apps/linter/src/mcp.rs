@@ -11,7 +11,7 @@ use host::Programs;
 use repo::Repo;
 use serde_json::{Value, json};
 
-use crate::{graph::Ask, offer, output, place};
+use crate::{graph::Ask, offer, outline, output, place};
 
 /// The one tool that is about no repository.
 const CATALOG: &str = "catalog";
@@ -126,6 +126,7 @@ fn looks() -> Vec<Value> {
             &json!({ "path": text }),
             &["path"],
         ),
+        outline_tool(),
         tool(
             "check",
             "After changing files: what in them is not as arch.spec says, and how to fix it. \
@@ -155,6 +156,21 @@ fn looks() -> Vec<Value> {
             &["name"],
         ),
     ]
+}
+
+/// The one that is asked first: what there is, before any of it is read.
+fn outline_tool() -> Value {
+    tool(
+        "outline",
+        "Code without what is inside of it, about a tenth of its size: files, and every type and \
+         function in them with its line, what it takes and what it returns. Read a folder so \
+         before you open its files",
+        &json!({
+            "at": { "type": "string", "description": "A file, a directory, or a layer of arch.spec" },
+            "public": { "type": "boolean", "description": "Only what can be named from outside" },
+        }),
+        &["at"],
+    )
 }
 
 /// What can be asked of the release, and had from it.
@@ -202,6 +218,7 @@ fn offers() -> Vec<Value> {
 fn call(directory: Option<&Path>, cache: &Path, params: &Value) -> Value {
     let answer = run(directory, cache, params);
     let text = match &answer {
+        Ok(Value::String(text)) => text.clone(),
         Ok(answer) => answer.to_string(),
         Err(error) => format!("{error:#}"),
     };
@@ -253,6 +270,10 @@ fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> 
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?
+        }
+        "outline" => {
+            let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
+            json!(outline::answer(&repo, arguments["at"].as_str(), public, Some(outline::MOST))?)
         }
         "check" => {
             let run = arguments.get("run").and_then(Value::as_bool) == Some(true);

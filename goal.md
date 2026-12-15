@@ -47,7 +47,7 @@ They work in an order, each on what the one before made certain:
 The same over MCP and in the terminal, for any agent.
 
 - `overview`: the project's folders, what `arch.spec` says each is, how large it is and what it uses
-- `outline`: a folder or layer as its files and their signatures; a twentieth of the code
+- `outline`: a folder or layer as its files and their signatures; about a tenth of the code
 - `search`: code about a question, with what it calls and what calls it
 - `show`: one thing, what it names and what names it
 - `like`: what does the same as this function already
@@ -95,6 +95,7 @@ cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
 linter view                                        # keep arch.view: --accept takes what is wrong now as known
 linter place <path>                                # what a file is held to, before it is written
+linter outline <path or layer>                     # code without what is inside of it
 linter graph find|show|clusters                    # look into it
 linter init|catalog|describe <name>|add <name>      # begin a spec, and see and take in what a release has
 linter mcp                                         # the same, for agents
@@ -146,7 +147,7 @@ three, `workspace` everything. A module uses what it is written with and the gen
 
 In this order: an architect is only as good as what it sees.
 
-1. `outline`, and `overview` with what each folder is for, said in `arch.spec`
+1. `overview`, with what each folder is for, said in `arch.spec`; `outline` is there
 2. `search`: by the words in the code, then by what is connected to what was found, then by a small
    model; and `like`, by the words too
 3. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes

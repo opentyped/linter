@@ -16,6 +16,7 @@ mod memory;
 mod model;
 mod module;
 mod needs;
+mod outline;
 mod package;
 mod resolve;
 mod scan;
