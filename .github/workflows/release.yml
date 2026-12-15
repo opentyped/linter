@@ -21,16 +21,29 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
-          primary-key: nix-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
+          primary-key: nix-modules-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
           restore-prefixes-first-match: |
-            nix-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
+            nix-modules-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
             nix-
       - run: nix build .#release && cp -rL result dist && sha256sum dist/*
-      # What `nix run github:opentyped/linter` is.
-      - run: nix build .#linter -o linter
-      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/linter/bin/linter" describe uses rust arch.spec
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: modules, path: dist }
+
+  # What `nix run github:opentyped/linter` is. Nothing waits for it but the release.
+  flake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
+        with:
+          primary-key: nix-linter-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-prefixes-first-match: |
+            nix-linter-${{ hashFiles('Cargo.lock', 'flake.*', 'rust-toolchain.toml') }}-
+            nix-linter-
+      - run: nix build .#linter -o linter
+      - run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/linter/bin/linter" describe uses rust arch.spec
 
   binary:
     needs: modules
@@ -77,7 +90,7 @@ jobs:
 
   # Not the latest yet: nobody has it who does not ask for it.
   publish:
-    needs: [passed, binary]
+    needs: [passed, flake, binary]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: { contents: write }
