@@ -1,6 +1,9 @@
 //! What a `package.json` says: <https://docs.npmjs.com/cli/configuring-npm/package-json>, and
 //! what pnpm and Yarn add to how a dependency is written.
 
+mod aliases;
+
+use aliases::aliases;
 use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
 use pack::{
@@ -279,7 +282,7 @@ fn other(own: Dependency, rest: &str) -> Dependency {
     }
 }
 
-pack::packager!(read, fits = fits, gather = gather);
+pack::packager!(read, fits = fits, gather = gather, aliases = aliases);
 
 #[cfg(test)]
 mod tests {

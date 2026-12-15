@@ -29,8 +29,8 @@ pub struct Extract {
     pub types: Types,
     /// What its comments let off.
     pub allows: Vec<Allow>,
-    /// Whether part of it did not parse.
-    pub broken: bool,
+    /// The line of the first part of it that did not parse.
+    pub broken: Option<u32>,
 }
 
 impl Extract {
@@ -61,15 +61,18 @@ impl Extract {
         let (names, types) = (reader.names(&matches), reader.types(&matches, &placed));
         let code = reader.code(&matches);
         let allows = reader.allows(&matches);
-        Self {
-            nodes: reader.nodes,
-            code,
-            names,
-            types,
-            allows,
-            broken: tree.root_node().has_error(),
-        }
+        Self { nodes: reader.nodes, code, names, types, allows, broken: broken(tree.root_node()) }
     }
+}
+
+/// The line of the first thing in `node` that did not parse.
+fn broken(node: tree_sitter::Node) -> Option<u32> {
+    if !node.has_error() {
+        return None;
+    }
+    let mut cursor = node.walk();
+    let inside = node.children(&mut cursor).find_map(broken);
+    inside.or_else(|| Some(node.start_position().row as u32 + 1))
 }
 
 impl Reader<'_> {

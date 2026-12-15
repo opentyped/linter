@@ -54,7 +54,7 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
 
 impl Repo {
     /// Has the spec name each of `entries`, beside what it names already; which it did not yet. It
-    /// may use them before: then this is what it lacks.
+    /// may use them before, and others it still lacks.
     ///
     /// # Errors
     ///
@@ -69,7 +69,7 @@ impl Repo {
             added.push(more.is_some());
             text = more.unwrap_or(text);
         }
-        let spec = Spec::parse(&text)?;
+        let spec = Spec::draft(&text)?;
         let languages = entries.iter().filter(|entry| entry.subject == Subject::Language);
         for entry in languages {
             for other in spec.languages.iter().filter(|other| other.path != entry.url) {
@@ -80,6 +80,16 @@ impl Repo {
         self.write(Spec::FILE, &text)?;
         self.text = text;
         Ok(added)
+    }
+
+    /// The rules its spec uses, and does not name.
+    ///
+    /// # Errors
+    ///
+    /// When it does not read.
+    pub fn lacking(&self) -> Result<BTreeSet<String>> {
+        let spec = Spec::draft(&self.text)?;
+        Ok(spec.lacking().map(|check| check.config.name.clone()).collect())
     }
 
     /// What the rule or language that its spec calls `name` says of itself; nothing when it has

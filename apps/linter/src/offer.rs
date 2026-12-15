@@ -1,6 +1,6 @@
 //! What a release offers a spec: its rules and languages, and what each says of itself.
 
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use architect::Architect;
@@ -86,15 +86,35 @@ pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Described> {
 
 /// What became of a spec.
 #[derive(Serialize)]
-pub(crate) struct Added {
+pub(crate) struct Taken {
     /// What it names now and did not before.
     pub(crate) added: Vec<String>,
     /// Whether it is locked. One that was changed before this is not: that is for who changed it.
     pub(crate) locked: bool,
+    /// The rules it uses, and still does not name.
+    pub(crate) lacking: BTreeSet<String>,
+}
+
+impl Taken {
+    /// It in words, and what is to be done next.
+    pub(crate) fn says(&self) -> String {
+        let mut says: Vec<String> =
+            self.added.iter().map(|name| format!("arch.spec names `{name}` now")).collect();
+        if self.added.is_empty() {
+            says.push("arch.spec names that already".to_owned());
+        }
+        let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
+        if !lacking.is_empty() {
+            says.push(format!("it uses others it does not name: linter add {}", lacking.join(" ")));
+        } else if !self.locked {
+            says.push("it is not locked, as it was changed before: linter lock".to_owned());
+        }
+        says.join("\n")
+    }
 }
 
 /// Has the spec of `repo` name each of `names`: all of them, or none.
-pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Added> {
+pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
     let catalog = catalog()?;
     let entry = |name: &String| {
         catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
@@ -106,7 +126,8 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Added> {
         relock(repo, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
-    Ok(Added { added: added.map(|(name, _)| name.clone()).collect(), locked })
+    let lacking = repo.lacking()?;
+    Ok(Taken { added: added.map(|(name, _)| name.clone()).collect(), locked, lacking })
 }
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.

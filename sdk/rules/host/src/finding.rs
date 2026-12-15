@@ -139,13 +139,13 @@ impl Findings {
         idle.map(|name| format!("lets `{name}` off, which finds nothing here"))
     }
 
-    /// Adds that part of `path` does not parse: no rule saw that part.
-    pub(crate) fn unread(&mut self, path: &str) {
+    /// Adds that part of `path`, from `line`, does not parse: no rule saw that part.
+    pub(crate) fn unread(&mut self, path: &str, line: u32) {
         self.findings.push(Finding {
             path: path.to_owned(),
-            line: None,
+            line: Some(line).filter(|line| *line > 0),
             rule: "parse".to_owned(),
-            message: "part of it does not parse, and is not checked".to_owned(),
+            message: "does not parse from here: that part is not checked".to_owned(),
             hint: Some("fix it, or `ignore` it in arch.spec".to_owned()),
             spec: 0,
         });

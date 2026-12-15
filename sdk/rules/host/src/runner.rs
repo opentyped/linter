@@ -108,8 +108,9 @@ impl Runner {
             unasked: left.map(|rule| rule.name.clone()).collect(),
             ..Findings::default()
         };
-        for file in project.graph.files.iter().filter(|file| file.broken) {
-            findings.unread(&file.path);
+        for file in &project.graph.files {
+            let Some(line) = file.broken else { continue };
+            findings.unread(&file.path, line);
         }
         let (spec, graph) = (&project.spec, &project.graph);
         for file in &graph.files {

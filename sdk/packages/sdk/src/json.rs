@@ -27,6 +27,16 @@ pub fn read(text: &str) -> Result<Value<'_>> {
     parse_to_ast(text, &CollectOptions::default(), &STRICT)?.value.context("an empty file")
 }
 
+/// What `text` says, with comments and commas after the last: what some have their settings in.
+///
+/// # Errors
+///
+/// When it is not that either.
+pub fn relaxed(text: &str) -> Result<Value<'_>> {
+    let options = ParseOptions { allow_comments: true, allow_trailing_commas: true, ..STRICT };
+    parse_to_ast(text, &CollectOptions::default(), &options)?.value.context("an empty file")
+}
+
 /// What `value` is, when it is text.
 #[must_use]
 pub fn text<'a>(value: &'a Value<'a>) -> Option<&'a str> {

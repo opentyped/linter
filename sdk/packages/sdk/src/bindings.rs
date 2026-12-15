@@ -5,7 +5,7 @@
 wit_bindgen::generate!({
     additional_derives: [PartialEq, Eq],
     path: "../package.wit",
-    world: "packager",
+    world: "pack",
     pub_export_macro: true,
     default_bindings_module: "pack::bindings",
 });

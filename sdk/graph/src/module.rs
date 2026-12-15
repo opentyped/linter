@@ -57,8 +57,15 @@ impl Modules {
         if imports.submodules {
             return self.find(base, &all, parts.len());
         }
-        let exact =
-            |parts: &[String]| Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
+        let exact = |parts: &[String]| {
+            let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
+            files.or_else(|| {
+                // `../index` is the module `..`, when that is no file beside the directory too.
+                let (last, outer) = parts.split_last()?;
+                let inner = self.get(&join(base, outer));
+                (imports.index.contains(last) && inner.len() == 1).then_some(inner)
+            })
+        };
         let files = exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
             let (last, outer) = parts.split_last()?;

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
+use graph::{Graph, Target};
 use host::located;
 use repo::{Lock, Repo, View};
 use spec::{Layer, Located, Spec, empty, place};
@@ -57,6 +58,9 @@ pub(crate) fn answer(repo: &Repo, max: usize, sees: Sees) -> Result<String> {
     if !unread.is_empty() {
         parts.push(("in no language of arch.spec".to_owned(), vec![endings(&unread)]));
     }
+    let lost = lost_imports(&project.graph, sees);
+    let title = "imported, and neither here nor in a manifest: no rule knows what it is of";
+    parts.push((title.to_owned(), lost));
     parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
     let said = parts.iter().map(|(title, lines)| section(title, lines, max));
     let said = said.collect::<String>();
@@ -90,6 +94,21 @@ fn whole<'a>(files: &[Placed<'a>]) -> BTreeMap<String, BTreeMap<String, Vec<&'a 
         found.entry(layer.clone()).or_default().entry(at.to_owned()).or_default().push(path);
     }
     found
+}
+
+/// What is imported that leads nowhere, by how much of it there is; `resolved` holds each.
+fn lost_imports(graph: &Graph, sees: Sees) -> Vec<String> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for file in graph.files.iter().filter(|file| sees(&file.path)) {
+        let named = &graph.references[file.references.start as usize..file.references.end as usize];
+        let lost = named.iter().filter(|one| one.imported && one.target == Target::Unknown);
+        for one in lost {
+            *counts.entry(one.name.whole()).or_default() += 1;
+        }
+    }
+    let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    counts.iter().map(|(name, count)| format!("{name} ({count})")).collect()
 }
 
 /// Tells `each` of every one of `layers` and those inside, with the names down to it, and whether

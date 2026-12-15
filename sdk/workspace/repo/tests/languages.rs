@@ -49,7 +49,7 @@ fn lacks(graph: &Graph, node: &Node, word: &str) -> bool {
 fn declarations_are_the_same() -> Result<()> {
     for (language, graph) in graphs()? {
         let save = node(&graph, "save")?;
-        assert!(graph.files.iter().all(|file| !file.broken), "{language}");
+        assert!(graph.files.iter().all(|file| file.broken.is_none()), "{language}");
         let plain = lacks(&graph, save, "method");
         let of = Some("Wallet").filter(|_| !plain);
         let kind = if plain { Kind::Function } else { Kind::Method };

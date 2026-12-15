@@ -7,6 +7,7 @@ use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_l
 
 use crate::bindings::{
     self, PackagerPre,
+    aliaser::{Aliaser, AliaserPre, opentyped::packages::aliases::Aliasing},
     opentyped::packages::manifests::{Manifest, Workspace},
 };
 
@@ -14,6 +15,8 @@ use crate::bindings::{
 pub struct Packager {
     engine: Engine,
     module: PackagerPre<Nothing>,
+    /// The same, when it knows of aliases too.
+    aliaser: Option<AliaserPre<Nothing>>,
 }
 
 /// What it may reach: nothing but its own memory.
@@ -35,14 +38,16 @@ impl Packager {
     ///
     /// When it is none.
     pub fn load(engine: &Engine, wasm: &[u8]) -> Result<Self> {
-        let load = || -> wasmtime::Result<PackagerPre<Nothing>> {
+        let load = || -> wasmtime::Result<_> {
             let component = Component::new(engine, wasm)?;
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
-            PackagerPre::new(linker.instantiate_pre(&component)?)
+            let module = linker.instantiate_pre(&component)?;
+            Ok((PackagerPre::new(module.clone())?, AliaserPre::new(module).ok()))
         };
-        let module = load().map_err(|error| anyhow!("{error:#}")).context("is not a packager")?;
-        Ok(Self { engine: engine.clone(), module })
+        let (module, aliaser) =
+            load().map_err(|error| anyhow!("{error:#}")).context("is not a packager")?;
+        Ok(Self { engine: engine.clone(), module, aliaser })
     }
 
     /// What the manifest that is `text`, and inherits from those `above`, says.
@@ -74,12 +79,25 @@ impl Packager {
         self.call(|module, store| module.call_fits(store, version, needed))
     }
 
+    /// What the file that is `text` calls others; nothing when it does not read, or this one does
+    /// not know of such files.
+    #[must_use]
+    pub fn aliases(&self, text: &str) -> Option<Aliasing> {
+        let mut store = self.store();
+        let module: Aliaser = self.aliaser.as_ref()?.instantiate(&mut store).ok()?;
+        module.call_aliases(&mut store, text).ok()?.ok()
+    }
+
+    fn store(&self) -> Store<Nothing> {
+        let wasi = WasiCtxBuilder::new().build();
+        Store::new(&self.engine, Nothing { wasi, table: ResourceTable::new() })
+    }
+
     fn call<T>(
         &self,
         ask: impl Fn(&bindings::Packager, &mut Store<Nothing>) -> wasmtime::Result<T>,
     ) -> Result<T> {
-        let wasi = WasiCtxBuilder::new().build();
-        let mut store = Store::new(&self.engine, Nothing { wasi, table: ResourceTable::new() });
+        let mut store = self.store();
         let module = self.module.instantiate(&mut store);
         module.and_then(|module| ask(&module, &mut store)).map_err(|error| anyhow!("{error:#}"))
     }

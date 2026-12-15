@@ -205,6 +205,9 @@ pub struct Packaging {
     /// What the file is called that says which packages are worked on together, when that is not
     /// in a manifest.
     pub workspace: Option<String>,
+    /// What the files are called that have names for files of the project, for what is below each.
+    #[serde(default)]
+    pub aliases: Vec<String>,
     /// What reads them: the URL of a WASM module, or its path from the language's file.
     pub module: String,
     /// What that is, in hex: needed when it is not here.

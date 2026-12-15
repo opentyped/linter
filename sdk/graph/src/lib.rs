@@ -5,6 +5,7 @@
 //! called on a value is not an edge. A name that cannot be placed is [`Target::Unknown`].
 
 mod above;
+mod aliases;
 mod anywhere;
 mod cluster;
 mod declared;

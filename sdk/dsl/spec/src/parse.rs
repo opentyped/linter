@@ -1,4 +1,4 @@
-use anyhow::{Context as _, Error, Result, ensure};
+use anyhow::{Context as _, Error, Result, bail, ensure};
 use config::{Config, Level};
 use globset::{GlobBuilder, GlobMatcher};
 use kdl::{KdlDocument, KdlNode};
@@ -22,10 +22,32 @@ impl Spec {
     ///
     /// When it is not KDL, or says something a spec cannot; the line is in the message.
     pub fn parse(text: &str) -> Result<Self> {
+        let spec = Self::draft(text)?;
+        if let Some(check) = spec.lacking().next() {
+            let (name, line) = (&check.config.name, check.line);
+            bail!(
+                "arch.spec:{line}: no `rule \"{name}\" \"<url>\"` is declared: linter add {name}"
+            );
+        }
+        Ok(spec)
+    }
+
+    /// Reads `text`, which may use rules it does not name yet.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::parse`] otherwise.
+    pub fn draft(text: &str) -> Result<Self> {
         let document = document(text)?;
         let mut reader = Reader { text, spec: Self::default(), around: Vec::new() };
         reader.spec.layers = reader.nodes(document.nodes())?;
-        reader.finish()
+        Ok(reader.spec)
+    }
+
+    /// The checks of rules it does not name.
+    pub fn lacking(&self) -> impl Iterator<Item = &Check> {
+        let known = |check: &Check| self.rules.iter().any(|rule| rule.name == check.config.name);
+        self.checks.iter().filter(move |check| !known(check))
     }
 }
 
@@ -153,16 +175,6 @@ impl Reader<'_> {
             layers: layers?,
             line,
         })
-    }
-
-    /// The spec, once every rule it uses is known to exist.
-    fn finish(self) -> Result<Spec> {
-        for check in &self.spec.checks {
-            let (name, line) = (&check.config.name, check.line);
-            let known = self.spec.rules.iter().any(|rule| rule.name == *name);
-            ensure!(known, "arch.spec:{line}: no `rule \"{name}\" \"<url>\"` is declared");
-        }
-        Ok(self.spec)
     }
 }
 

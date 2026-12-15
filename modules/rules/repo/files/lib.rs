@@ -7,7 +7,7 @@
 //! }
 //! ```
 //!
-//! `require` takes paths, `only` names of what is directly inside. What is required is
+//! `require` takes paths of files, `only` names of what is directly inside. What is required is
 //! allowed too.
 
 use std::collections::BTreeSet;
@@ -40,7 +40,13 @@ impl Files {
     /// Adds what is wrong in `directory`, which has the files `inside`.
     fn look(&mut self, directory: &str, inside: &[&str], found: &mut Vec<Finding>) {
         for missing in self.require.iter().filter(|path| !inside.contains(&path.as_str())) {
-            found.push(kit::finding(directory, None, format!("has no `{missing}`")));
+            let below = format!("{missing}/");
+            let message = if inside.iter().any(|path| path.starts_with(&below)) {
+                format!("`{missing}` is a directory: `require` takes files, as `{below}…`")
+            } else {
+                format!("has no `{missing}`")
+            };
+            found.push(kit::finding(directory, None, message));
         }
         let Some(only) = &mut self.only else { return };
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();

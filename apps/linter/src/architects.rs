@@ -5,7 +5,7 @@ use std::path::Path;
 use anyhow::{Context as _, Result, ensure};
 use architect::{Architect, Definition, Done, ordered};
 use host::Programs;
-use repo::Repo;
+use repo::{Repo, View};
 
 use crate::offer;
 
@@ -53,7 +53,7 @@ pub(crate) fn list(directory: &Path, cache: &Path) -> Result<String> {
     let mut lines = Vec::new();
     for Architect { definition: one, .. } in all(repo.as_ref())? {
         let missing = missing(repo.as_ref(), &one.done);
-        let state = if missing.is_empty() { "done" } else { "not done" };
+        let state = if missing.is_empty() { "holds" } else { "to do" };
         let after = if one.after.is_empty() {
             String::new()
         } else {
@@ -61,6 +61,12 @@ pub(crate) fn list(directory: &Path, cache: &Path) -> Result<String> {
         };
         lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
         lines.extend(missing.iter().map(|missing| format!("  {missing}")));
+    }
+    // It holds because somebody said that it may: who reads this is to know.
+    let known =
+        repo.map(|repo| repo.seen()).transpose()?.flatten().map_or(0, |seen| seen.problems.len());
+    if known > 0 {
+        lines.push(format!("{known} problems are accepted in {}, and still there", View::FILE));
     }
     Ok(lines.join("\n") + "\n")
 }

@@ -75,9 +75,7 @@ impl Index<'_> {
         let entries = entries.filter(|entry| entry.name == after.join(&imports.separator));
         let files = entries.filter_map(|entry| self.path(&along(package.directory(), &entry.path)));
         if let Some(file) = only(files) {
-            let files = modules.get(self.home(file));
-            let at = files.iter().position(|one| *one == file)?;
-            return Some(Place { files: &files[at..=at], rest: rest.to_vec() });
+            return Some(Place { files: self.alone(modules, file)?, rest: rest.to_vec() });
         }
         let mut sources = package.manifest.roots.iter();
         let place = sources.find_map(|source| modules.under(imports, source, &after, rest));
@@ -91,7 +89,7 @@ impl Index<'_> {
 
     /// The package of the project `text`, at `site`, starts with, and how long its name is. What
     /// a manifest around `site` needs comes first: it says which one it means.
-    fn meant(&self, site: Site, text: &str) -> Option<(&Package, usize)> {
+    pub(crate) fn meant(&self, site: Site, text: &str) -> Option<(&Package, usize)> {
         let separator = &site.language.imports().separator;
         let speaks = |package: &&Package| package.speaks(site.language);
         if let Some((called, one)) = self.needed(site, text) {

@@ -1,4 +1,4 @@
-use crate::bindings::opentyped::packages::manifests::Workspace;
+use crate::bindings::opentyped::packages::{aliases::Aliasing, manifests::Workspace};
 
 /// What a pack that does not say `fits` says.
 #[must_use]
@@ -13,6 +13,15 @@ pub const fn unknown(_: Option<&str>, _: &str) -> Option<bool> {
 /// Always.
 pub const fn nothing(_: &str) -> Result<Workspace, &'static str> {
     Err("this manager has no such file")
+}
+
+/// What a pack that does not say `aliases` says.
+///
+/// # Errors
+///
+/// Always.
+pub const fn none(_: &str) -> Result<Aliasing, &'static str> {
+    Err("nothing here has such names")
 }
 
 /// `text` without the mark some editors start a file with: it is no part of what is said, and

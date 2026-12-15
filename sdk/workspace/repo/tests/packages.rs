@@ -89,6 +89,89 @@ const CASES: &[Case] = &[
         ],
         &["in/b/index.js:1", "in/b/package.json:1", "in/d/index.js:1"],
     ),
+    // What a package offers is there only once it is built: which package it is of is certain.
+    (
+        "typescript",
+        r#"layer "a" "in/a" { uses }
+        layer "b" "in/b" { uses }"#,
+        &[
+            ("package.json", r#"{ "workspaces": ["in/*"] }"#),
+            (
+                "in/a/package.json",
+                r#"{ "name": "@x/a", "exports": { ".": "./dist/index.js", "./*": { "types": "./dist/*.d.ts" } } }"#,
+            ),
+            ("in/a/src/one.ts", "export const one = 1;\n"),
+            ("in/b/package.json", r#"{ "name": "b" }"#),
+            ("in/b/index.ts", "export { one } from \"@x/a/one\";\n"),
+            ("in/b/whole.ts", "export { two } from \"@x/a\";\n"),
+        ],
+        &["in/b/index.ts:1", "in/b/whole.ts:1"],
+    ),
+    // The file a directory is entered by, by its own name; not where a file is called as that is.
+    (
+        "typescript",
+        r#"layer "a" "a" { uses }
+        layer "b" "b" { uses }
+        layer "c" "c.ts" { uses }"#,
+        &[
+            ("a/index.ts", "export const one = 1;\n"),
+            ("c.ts", "export const one = 1;\n"),
+            ("c/index.ts", "export const one = 1;\n"),
+            ("b/one.ts", "export { one } from \"../a/index\";\n"),
+            ("b/two.ts", "export { one } from \"../a/index.js\";\n"),
+            ("b/not.ts", "export { one } from \"../c/index\";\n"),
+        ],
+        &["b/one.ts:1", "b/two.ts:1"],
+    ),
+    // Names for files of the project: taken from another file, found below `baseUrl`, said by those
+    // a file refers to. Not those of a file nearer, nor where two do not agree.
+    (
+        "typescript javascript",
+        r#"layer "ui" "app/ui" { uses }
+        layer "page" "app/page" { uses }
+        layer "near" "app/near" { uses }
+        layer "split" "split/main" { uses }
+        layer "parts" "split/parts" { uses }"#,
+        &[
+            (
+                "tsconfig.base.json",
+                "{ // for all\n\"compilerOptions\": { \"paths\": { \"@/*\": [\"./gone/*\", \"./app/*\"], } } }",
+            ),
+            (
+                "app/tsconfig.json",
+                r#"{ "extends": "../tsconfig.base", "compilerOptions": { "strict": true } }"#,
+            ),
+            ("app/ui/button.tsx", "export const button = 1;\n"),
+            (
+                "app/page/index.ts",
+                "import { button } from \"@/ui/button\";\nimport { far } from \"@/ui/none\";\nexport const b = button + far;\n",
+            ),
+            ("app/near/jsconfig.json", r#"{ "compilerOptions": { "baseUrl": ".." } }"#),
+            (
+                "app/near/index.js",
+                "import { button } from \"@/ui/button\";\nimport { button as two } from \"ui/button\";\nexport const b = button + two;\n",
+            ),
+            (
+                "split/tsconfig.json",
+                r#"{ "files": [], "references": [{ "path": "./one.json" }, { "path": "./two.json" }] }"#,
+            ),
+            (
+                "split/one.json",
+                r##"{ "compilerOptions": { "paths": { "~/*": ["./parts/*"], "#/*": ["./parts/*"] } } }"##,
+            ),
+            (
+                "split/two.json",
+                r##"{ "compilerOptions": { "paths": { "~/*": ["./parts/*"], "#/*": ["./main/*"] } } }"##,
+            ),
+            ("split/parts/a.ts", "export const a = 1;\n"),
+            ("split/main/a.ts", "export const a = 1;\n"),
+            (
+                "split/main/index.ts",
+                "import { a } from \"~/a\";\nimport { a as b } from \"#/a\";\nexport const c = a + b;\n",
+            ),
+        ],
+        &["app/near/index.js:2", "app/page/index.ts:1", "split/main/index.ts:1"],
+    ),
     (
         "java php",
         r#"origins "registry""#,

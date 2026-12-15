@@ -156,6 +156,41 @@ interface manifests {
     }
 }
 
+/// Names a project has for its own files.
+interface aliases {
+    record alias {
+        /// `*` is any text, once.
+        name: string,
+        /// Where what is called so may be, the first that is there counts. `*` is that text.
+        paths: list<string>,
+    }
+
+    /// What a file says of them. Paths are from its directory.
+    record aliasing {
+        /// The files it takes from what it does not say itself, the last before others.
+        extends: list<string>,
+        /// The files that speak for parts of what is below it.
+        refers: list<string>,
+        /// Where `names` are from instead, and where every other name is looked for.
+        base: option<string>,
+        names: option<list<alias>>,
+    }
+}
+
+/// Reads what calls files by names of its own.
+world aliaser {
+    use aliases.{aliasing};
+
+    /// What the file that is `text` says. An error is a mistake in it.
+    export aliases: func(text: string) -> result<aliasing, string>;
+}
+
+/// All that a pack may answer.
+world pack {
+    include packager;
+    include aliaser;
+}
+
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,
 /// as what a lock file says, is another world: a module that does not answer it still loads.
 world packager {

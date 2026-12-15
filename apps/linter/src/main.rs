@@ -132,10 +132,7 @@ fn run() -> Result<ExitCode> {
             if arguments.json {
                 return show(&serde_json::to_value(&added)?, true).map(|()| ExitCode::SUCCESS);
             }
-            added.added.iter().for_each(|name| output::line(&format!("added {name}")));
-            if !added.locked {
-                output::line("arch.spec was changed before: `linter lock`, if that is meant");
-            }
+            output::line(&added.says());
         }
         Command::Check { paths, no_run } => {
             let programs = if no_run { Programs::Leave } else { Programs::Run };

@@ -6,6 +6,7 @@ use lang::{Binding, Gives, Here, Kind, Language, Names, Node, Space};
 
 use crate::{
     File, Graph, Origin, Package, Spelled,
+    aliases::Aliases,
     declared::Declared,
     memory::{Memory, Seen},
     module::{Modules, Place, module},
@@ -16,6 +17,8 @@ pub(crate) struct Index<'a> {
     /// By file.
     pub(crate) names: &'a [Names],
     pub(crate) packages: &'a [Package],
+    /// By family of languages too.
+    aliases: &'a HashMap<&'a str, Aliases>,
     /// By family of languages.
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
@@ -39,7 +42,12 @@ pub(crate) struct Site<'a> {
 }
 
 impl<'a> Index<'a> {
-    pub(crate) fn new(graph: &'a Graph, names: &'a [Names], packages: &'a [Package]) -> Self {
+    pub(crate) fn new(
+        graph: &'a Graph,
+        names: &'a [Names],
+        packages: &'a [Package],
+        aliases: &'a HashMap<&'a str, Aliases>,
+    ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
         let mut homes = Vec::with_capacity(graph.files.len());
         for (at, file) in graph.files.iter().enumerate() {
@@ -54,7 +62,8 @@ impl<'a> Index<'a> {
         let declared = Declared::new(graph, names);
         let given = HashMap::new();
         let memory = Memory::new(graph.files.len());
-        let mut index = Self { graph, names, packages, modules, homes, declared, given, memory };
+        let mut index =
+            Self { graph, names, packages, aliases, modules, homes, declared, given, memory };
         let called = index.call();
         for (at, names) in names.iter().enumerate() {
             for (of, binding) in names.bindings.iter().enumerate() {
@@ -108,8 +117,24 @@ impl<'a> Index<'a> {
     pub(crate) fn entry(&self, package: &Package) -> Option<u32> {
         let modules = self.modules(&package.language)?;
         let entry = package.manifest.roots.iter().find_map(|source| modules.get(source).first());
-        let manifest = || self.graph.files.iter().position(|file| file.path == package.path);
-        entry.copied().or_else(|| manifest().map(|at| at as u32))
+        entry.copied().or_else(|| self.path(&package.path))
+    }
+
+    /// What `find` has where `text`, named at `site`, is by a name the project has for it.
+    pub(crate) fn aliased<T: PartialEq>(
+        &self,
+        site: Site,
+        text: &str,
+        find: impl Fn(&str) -> Option<T>,
+    ) -> Option<T> {
+        self.aliases.get(site.language.family())?.find(&site.file.path, text, find)
+    }
+
+    /// The module that the file at `at` is, of that file alone.
+    pub(crate) fn alone(&self, modules: &'a Modules, at: u32) -> Option<&[u32]> {
+        let files = modules.get(self.home(at));
+        let at = files.iter().position(|one| *one == at)?;
+        Some(&files[at..=at])
     }
 
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by

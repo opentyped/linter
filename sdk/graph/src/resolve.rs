@@ -211,7 +211,11 @@ impl Index<'_> {
             return Some(Found::at(Target::File(self.file(node)), Some(node)));
         }
         let rooted = imports.here == Here::Directory && imports.roots.contains_key(parts.first()?);
-        let file = rooted.then(|| self.file_at(site.file, &path.text))??;
+        let file = if rooted {
+            self.file_at(site.file, &path.text)
+        } else {
+            self.aliased(site, &path.text, |path| self.path(path))
+        }?;
         Some(Found::at(Target::File(file), None))
     }
 
@@ -230,7 +234,14 @@ impl Index<'_> {
     fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Found {
         let imports = &site.language.imports();
         let Some(place) = self.locate(site, path, more) else {
-            return Found::at(self.external(site, path), None);
+            // Which package of the project it is of is certain, where what it names there is not:
+            // what that package offers may be there only once it is built.
+            let Some(own) = self.meant(site, &path.text) else {
+                return Found::at(self.external(site, path), None);
+            };
+            let file = self.entry(own.0);
+            let node = file.map(|file| self.graph.files[file as usize].nodes.start);
+            return Found::at(file.map_or(Target::Unknown, Target::File), node);
         };
         if place.rest.is_empty() && imports.here != Here::Namespace {
             let file = self.own(site, &place);
@@ -300,7 +311,16 @@ impl Index<'_> {
             }
             Here::Directory | Here::Anywhere => None,
         };
-        beside.or_else(|| self.packaged(site, &parts, &rest))
+        let aliased = || {
+            let find = |path: &str| {
+                let own = self.path(path).and_then(|at| self.alone(modules, at));
+                let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
+                own.or_else(|| Some(modules.under(imports, "", &parts, &[])?.files))
+            };
+            let files = self.aliased(site, &path.text, find)?;
+            Some(Place { files, rest: rest.clone() })
+        };
+        beside.or_else(aliased).or_else(|| self.packaged(site, &parts, &rest))
     }
 
     /// Where the modules of `site`'s package start, when it is one of them.
@@ -324,6 +344,12 @@ pub(crate) fn starts(text: &str, name: &str, separator: &str) -> bool {
 }
 
 impl Spelled {
+    /// What an import is of, without what it takes from there.
+    #[must_use]
+    pub fn whole(&self) -> &str {
+        &self.text[..self.path]
+    }
+
     /// `path`, as an import has it, and `more` inside it.
     pub(crate) fn of(imports: &Imports, path: &Path, more: &[String]) -> Self {
         let names = path.member.iter().chain(more);
