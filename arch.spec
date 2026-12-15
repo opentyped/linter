@@ -127,7 +127,7 @@ layer "sdk" "sdk" about="what loads modules and puts together what they say; no 
     layer "graph" "graph" about="code and manifests together: what is declared and what uses what; search, outlines, clusters" {
         uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "anyhow" "globset" "leiden_rs" "rayon" "thread_local"
+        external "anyhow" "globset" "leiden_rs" "rayon" "rust_stemmers" "thread_local"
     }
 
     // Runs rules on it.

@@ -11,7 +11,7 @@ use host::Programs;
 use repo::Repo;
 use serde_json::{Value, json};
 
-use crate::{graph::Ask, offer, outline, output, overview, place};
+use crate::{graph::Ask, offer, outline, output, overview, place, search};
 
 /// The one tool that is about no repository.
 const CATALOG: &str = "catalog";
@@ -25,7 +25,8 @@ const ABOUT: &str = "\
 what each may use, what code and files look like. It reads code as a graph.
 
 Where there is an `arch.spec`: `overview` is the whole project, and `outline` a folder in signatures: \
-read those before files. Call `place` before you add or move a file, `find` and `show` rather \
+read those before files. `search` finds code by what it does, and `like` what does the same already: \
+ask before you write it again. Call `place` before you add or move a file, `find` and `show` rather \
 than searching text, and `check` with the files you changed before you are done. Fix the code; change \
 the spec only when the person asks for that.
 
@@ -135,6 +136,8 @@ fn looks() -> Vec<Value> {
             &[],
         ),
         outline_tool(),
+        search_tool(),
+        like_tool(),
         tool(
             "check",
             "After changing files: what in them is not as arch.spec says, and how to fix it. \
@@ -164,6 +167,29 @@ fn looks() -> Vec<Value> {
             &["name"],
         ),
     ]
+}
+
+fn search_tool() -> Value {
+    tool(
+        "search",
+        "Code about something, asked in plain words: the best matches first, each with its code, what \
+         uses it and what it uses. Words the code may have find more than others",
+        &json!({ "question": { "type": "string" }, "max": { "type": "integer" } }),
+        &["question"],
+    )
+}
+
+fn like_tool() -> Value {
+    tool(
+        "like",
+        "What is like a function or type already, and how much: ask before you write another, and \
+         to find what could be one. The least of them may have only some words in common",
+        &json!({
+            "name": { "type": "string", "description": "A name, or path:name" },
+            "max": { "type": "integer" },
+        }),
+        &["name"],
+    )
 }
 
 /// The one that is asked first: what there is, before any of it is read.
@@ -258,6 +284,30 @@ fn describe(directory: &Path, cache: &Path, arguments: &Value) -> Result<Value> 
     Ok(serde_json::to_value(names(arguments)?.iter().map(one).collect::<Result<Vec<_>>>()?)?)
 }
 
+/// What the tool called `name` shows of the code of `repo`, when it is one that does.
+fn shown(repo: &Repo, name: &str, arguments: &Value) -> Option<Result<String>> {
+    let said = |key: &str| {
+        let said = arguments.get(key).and_then(Value::as_str);
+        said.with_context(|| format!("`{name}` takes a `{key}`"))
+    };
+    Some(match name {
+        "overview" => overview::answer(repo),
+        "outline" => {
+            let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
+            said("at").and_then(|at| outline::answer(repo, Some(at), public, Some(outline::MOST)))
+        }
+        "search" => said("question").and_then(|it| search::about(repo, it, most(arguments))),
+        "like" => said("name").and_then(|it| search::like(repo, it, most(arguments))),
+        _ => return None,
+    })
+}
+
+/// The most that is asked for.
+fn most(arguments: &Value) -> usize {
+    let max = arguments.get("max").and_then(Value::as_u64);
+    max.map_or(search::MAX, |max| max as usize)
+}
+
 fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> {
     let name = params["name"].as_str().context("which tool?")?;
     if name == CATALOG {
@@ -269,6 +319,9 @@ fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> 
         return answer;
     }
     let mut repo = Repo::open(directory, cache)?;
+    if let Some(shown) = shown(&repo, name, &arguments) {
+        return shown.map(Value::String);
+    }
     Ok(match name {
         "lock" => {
             offer::relock(&repo, false)?;
@@ -278,11 +331,6 @@ fn run(directory: Option<&Path>, cache: &Path, params: &Value) -> Result<Value> 
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?
-        }
-        "overview" => json!(overview::answer(&repo)?),
-        "outline" => {
-            let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
-            json!(outline::answer(&repo, arguments["at"].as_str(), public, Some(outline::MOST))?)
         }
         "check" => {
             let run = arguments.get("run").and_then(Value::as_bool) == Some(true);

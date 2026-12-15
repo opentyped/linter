@@ -49,7 +49,7 @@ impl Ask {
 }
 
 /// The node `name` is of: a path, a name, or both when several share the name.
-fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
+pub(crate) fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
     let file = |path: &str| graph.file(path).filter(|file| !file.nodes.is_empty());
     if let Some(file) = file(name) {
         return Ok(&graph.nodes_of(file)[0]);
@@ -73,14 +73,18 @@ fn one<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
     }
 }
 
+/// Where `node` starts.
+pub(crate) fn place(graph: &Graph, node: &Node) -> String {
+    at(graph, node, node.span.first)
+}
+
 /// `line` in the file `node` is in.
 fn at(graph: &Graph, node: &Node, line: u32) -> String {
     format!("{}:{line}", graph.path(node))
 }
 
 fn describe(graph: &Graph, node: &Node) -> Value {
-    let place = at(graph, node, node.span.first);
-    json!({ "name": node.name, "kind": node.kind.as_str(), "at": place })
+    json!({ "name": node.name, "kind": node.kind.as_str(), "at": place(graph, node) })
 }
 
 fn show(graph: &Graph, node: &Node) -> Value {

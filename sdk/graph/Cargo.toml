@@ -12,6 +12,7 @@ globset.workspace = true
 leiden-rs.workspace = true
 packager.workspace = true
 rayon.workspace = true
+rust-stemmers.workspace = true
 thread_local.workspace = true
 word.workspace = true
 

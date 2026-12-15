@@ -14,6 +14,16 @@ impl Graph {
         if lines.is_empty() { None } else { Some(format!("{}\n{}\n", file.path, lines.join("\n"))) }
     }
 
+    /// What `node` is in one line: its kind and name, what it takes and returns, and what is in it.
+    #[must_use]
+    pub fn says(&self, node: &Node) -> String {
+        let nodes = self.nodes_of(&self.files[node.file as usize]);
+        let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
+        let parts: Vec<String> = parts.filter(|part| is_part(part.kind)).map(Node::typed).collect();
+        let seen = if node.public { "pub " } else { "" };
+        format!("{seen}{}{}", node.says(), braced(&parts))
+    }
+
     fn outlined(&self, around: &Node, depth: usize, public: bool) -> Vec<String> {
         let nodes = self.nodes_of(&self.files[around.file as usize]);
         let inside = nodes.iter().filter(|node| node.parent == Some(around.id) && !node.test);
@@ -26,12 +36,8 @@ impl Graph {
             if public && !node.public && within.is_empty() {
                 continue;
             }
-            let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
-            let parts: Vec<String> =
-                parts.filter(|part| is_part(part.kind)).map(Node::typed).collect();
             let (indent, line) = ("  ".repeat(depth), node.span.first);
-            let seen = if node.public { "pub " } else { "" };
-            lines.push(format!("{indent}{line} {seen}{}{}", node.says(), braced(&parts)));
+            lines.push(format!("{indent}{line} {}", self.says(node)));
             lines.extend(within);
         }
         lines

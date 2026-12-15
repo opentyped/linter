@@ -96,6 +96,7 @@ linter lock && linter check                        # hold a repository to its ar
 linter view                                        # keep arch.view: --accept takes what is wrong now as known
 linter place <path>                                # what a file is held to, before it is written
 linter overview                                    # the whole project: its layers, what each is for and uses
+linter search "<question>" | like <name>          # code about something, and what is like something
 linter outline <path or layer>                     # code without what is inside of it
 linter graph find|show|clusters                    # look into it
 linter init|catalog|describe <name>|add <name>      # begin a spec, and see and take in what a release has
@@ -124,14 +125,20 @@ it is held to.
 
 In this order: an architect is only as good as what it sees.
 
-1. `search`: by the words in the code, then by what is connected to what was found, then by a small
-   model; and `like`, by the words too
+1. `search` by a small model too, beside the words: a file of its own, pinned as a language is
 2. Calls on a field or a value, as `self.cache.get()`: without them what is shown has holes
 3. Architects and skills as files; `scope` first, then `layout`, then `domains`
 
-Measured first. `search`, by the files that later commits touched: words alone do well where the
-question has the code's own words, and a small model finds up to half as many again where it has not.
-`like`, by known twins and blind grading: no model did better than words.
+Measured first, over 930 titles of commits, by the files they touched, and 240 of them asked in other
+words; the right file among the first five:
+
+| | as written | in other words |
+|---|---|---|
+| words, as `search` has them | 81% | 49% |
+| and a model of 64 MB | 82% | 67% |
+| and one of 195 MB, a hundred times slower | 89% | 70% |
+
+To rank by what is connected changed nothing. For `like`, no model did better than words.
 
 Later:
 

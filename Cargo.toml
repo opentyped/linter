@@ -37,6 +37,7 @@ leiden-rs = { version = "0.8.1", default-features = false }
 rayon = "1.12"
 roxmltree = "0.21"
 nodejs-semver = "8.0.1"
+rust-stemmers = "1.2"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

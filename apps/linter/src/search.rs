@@ -1,0 +1,86 @@
+//! Code about a question, and code that is like some: ranked, and with what is around it.
+
+use std::collections::BTreeSet;
+
+use anyhow::{Result, ensure};
+use graph::{Graph, Kind, Node, Words};
+use repo::{Project, Repo};
+
+use crate::graph::{one, place};
+
+/// How many are answered when nobody says.
+pub(crate) const MAX: usize = 8;
+
+/// How many letters of code come with them: an agent is given no more at once.
+const CODE: usize = 24_000;
+
+/// How many of what uses something, or is used by it, are named.
+const AROUND: usize = 8;
+
+/// What is about `question`, the most first.
+pub(crate) fn about(repo: &Repo, question: &str, max: usize) -> Result<String> {
+    let project = repo.project(&repo.locked()?)?;
+    let found = Words::of(&project.graph, &project.root)?.about(question);
+    let found = found.iter().map(|(node, _)| &project.graph.nodes[*node as usize]);
+    // A file or an `impl` is shown by what is in it.
+    let found = found.filter(|node| !matches!(node.kind, Kind::File | Kind::Impl)).take(max);
+    let found: Vec<(&Node, String)> = found.map(|node| (node, String::new())).collect();
+    ensure!(!found.is_empty(), "no code here has a word of that: ask in other words");
+    told(repo, &project, &found)
+}
+
+/// What is like the one thing called `name`, and how much, the most first.
+pub(crate) fn like(repo: &Repo, name: &str, max: usize) -> Result<String> {
+    let project = repo.project(&repo.locked()?)?;
+    let node = one(&project.graph, name)?;
+    let same = |other: &Node| {
+        other.kind == node.kind
+            || [other, node].iter().all(|it| matches!(it.kind, Kind::Function | Kind::Method))
+    };
+    let found = Words::of(&project.graph, &project.root)?.like(node.id);
+    let found = found.iter().map(|(node, how)| (&project.graph.nodes[*node as usize], how));
+    let found = found.filter(|(other, _)| same(other)).take(max);
+    let found: Vec<(&Node, String)> =
+        found.map(|(node, how)| (node, format!("{:.0}% ", how * 100.0))).collect();
+    ensure!(!found.is_empty(), "nothing else here shares a word with `{name}`");
+    told(repo, &project, &found)
+}
+
+/// Each of `found` after what is said of it, with what is around it; and the code of the first,
+/// as far as there is room.
+fn told(repo: &Repo, project: &Project, found: &[(&Node, String)]) -> Result<String> {
+    let graph = &project.graph;
+    let (mut parts, mut room) = (Vec::new(), CODE);
+    for (node, how) in found {
+        let mut lines = vec![format!("{how}{} {}", place(graph, node), graph.says(node))];
+        lines.extend(around("used by", &users(graph, node)));
+        lines.extend(around("uses", &used(graph, node)));
+        let code = repo.code(graph.path(node), node.span)?;
+        if code.len() <= room {
+            room -= code.len();
+            lines.push(code);
+        } else {
+            lines.push(format!("  {} lines, not shown: there is no room", node.span.lines()));
+        }
+        parts.push(lines.join("\n"));
+    }
+    Ok(parts.join("\n\n") + "\n")
+}
+
+fn around(what: &str, names: &BTreeSet<String>) -> Option<String> {
+    let more = names.len().saturating_sub(AROUND);
+    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    let names: Vec<&str> = names.iter().take(AROUND).map(String::as_str).collect();
+    (!names.is_empty()).then(|| format!("  {what}: {}{more}", names.join(", ")))
+}
+
+fn users(graph: &Graph, node: &Node) -> BTreeSet<String> {
+    let from = graph.dependents(node).into_iter().map(|it| &graph.nodes[it.from as usize]);
+    from.map(|from| format!("{} {}", from.name, place(graph, from))).collect()
+}
+
+fn used(graph: &Graph, node: &Node) -> BTreeSet<String> {
+    let to = graph.dependencies(node).into_iter().filter_map(|it| it.to);
+    let to = to.map(|to| &graph.nodes[to as usize]);
+    to.map(|to| format!("{} {}", to.name, place(graph, to))).collect()
+}

@@ -8,6 +8,7 @@ mod outline;
 mod output;
 mod overview;
 mod place;
+mod search;
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -64,6 +65,21 @@ enum Command {
     /// Show the whole project at once: its layers, what each is for, how large it is and what it
     /// uses.
     Overview,
+    /// Find the code that is about something, in plain words: with what uses it and what it uses.
+    Search {
+        question: String,
+        /// The most to answer.
+        #[arg(long, default_value_t = search::MAX)]
+        max: usize,
+    },
+    /// Find what is like one function or type: before another one is written, or two become one.
+    Like {
+        /// A name, or `path:name`.
+        name: String,
+        /// The most to answer.
+        #[arg(long, default_value_t = search::MAX)]
+        max: usize,
+    },
     /// Show code without what is inside of it: files, and how what they declare is named, taken
     /// and returned.
     Outline {
@@ -138,10 +154,10 @@ fn run() -> Result<ExitCode> {
             return check::run(&open()?, &paths, programs, arguments.json);
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
-        Command::Overview => output::line(overview::answer(&open()?)?.trim_end()),
-        Command::Outline { at, public } => {
-            output::line(outline::answer(&open()?, at.as_deref(), public, None)?.trim_end());
-        }
+        shown @ (Command::Overview
+        | Command::Outline { .. }
+        | Command::Search { .. }
+        | Command::Like { .. }) => output::line(see(&open()?, &shown)?.trim_end()),
         Command::Lock { update } => offer::relock(&open()?, update)?,
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
@@ -155,6 +171,16 @@ fn run() -> Result<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// What `shown`, a command that shows code, shows of `repo`.
+fn see(repo: &Repo, shown: &Command) -> Result<String> {
+    match shown {
+        Command::Outline { at, public } => outline::answer(repo, at.as_deref(), *public, None),
+        Command::Search { question, max } => search::about(repo, question, *max),
+        Command::Like { name, max } => search::like(repo, name, *max),
+        _ => overview::answer(repo),
+    }
 }
 
 /// Keeps what there is of `repo` now in its arch.view; the new problems too when they are to be

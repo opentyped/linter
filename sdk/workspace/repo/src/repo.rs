@@ -8,7 +8,7 @@ use std::{
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::{Ecosystem, Graph, Paths};
 use host::{Findings, Programs, Project, Runner, engine};
-use lang::{Definition, Language, Packaging, Parser};
+use lang::{Definition, Language, Packaging, Parser, Span};
 use packager::Packager;
 use spec::{Located, Lock, Spec, Spoken};
 use view::View;
@@ -221,6 +221,19 @@ impl Repo {
     pub fn last(&self) -> Result<Lock> {
         let text = self.kept(Lock::FILE)?;
         Ok(text.as_deref().map(Lock::parse).transpose()?.unwrap_or_default())
+    }
+
+    /// What is on the lines of `span` in the file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When that cannot be read.
+    pub fn code(&self, path: &str, span: Span) -> Result<String> {
+        let text = fs::read(self.root.join(path)).with_context(|| path.to_owned())?;
+        let text = String::from_utf8_lossy(&text);
+        let before = span.first.saturating_sub(1) as usize;
+        let lines = text.lines().skip(before).take(span.last as usize - before);
+        Ok(lines.collect::<Vec<_>>().join("\n"))
     }
 
     /// Writes `text` as its file called `name`.

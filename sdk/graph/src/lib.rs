@@ -23,6 +23,7 @@ mod scan;
 mod search;
 mod settle;
 mod typed;
+mod words;
 mod workspace;
 
 pub use cluster::Cluster;
@@ -32,4 +33,5 @@ pub use model::{File, Graph, Origin, Reference, Spelled, Target};
 pub use package::Package;
 pub use scan::{Paths, scan};
 pub use search::Link;
+pub use words::Words;
 pub use workspace::Workspace;
