@@ -84,10 +84,10 @@ fn rules(directory: &Path) -> Result<Vec<String>> {
     Ok(found)
 }
 
-/// The example of `rule`, for `test` alone, as a Git repository of its own, in which nothing is tracked yet; and what
+/// The example of `rule`, in `under` for one test alone, as a Git repository of its own, in which nothing is tracked yet; and what
 /// is to be found in it.
-fn apart(test: &str, rule: &str) -> Result<(PathBuf, String)> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test).join(rule);
+fn apart(under: &str, rule: &str) -> Result<(PathBuf, String)> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(under).join(rule);
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }
