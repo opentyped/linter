@@ -333,6 +333,8 @@ impl Repo {
 /// When neither `XDG_CACHE_HOME` nor `HOME` says where.
 pub fn cache() -> Result<PathBuf> {
     let home = || Some(PathBuf::from(env::var_os("HOME")?).join(".cache"));
-    let cache = env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(home);
+    // One that is empty or relative is none: https://specifications.freedesktop.org/basedir-spec
+    let cache = env::var_os("XDG_CACHE_HOME").map(PathBuf::from);
+    let cache = cache.filter(|cache| cache.is_absolute()).or_else(home);
     Ok(cache.context("neither XDG_CACHE_HOME nor HOME is set")?.join("opentyped/linter"))
 }
