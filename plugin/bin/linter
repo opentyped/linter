@@ -4,8 +4,8 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 version=v$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$here/.claude-plugin/plugin.json")
 bin=${XDG_CACHE_HOME:-$HOME/.cache}/opentyped/bin/$version
-# What it says goes to stderr: stdout is for who speaks to it.
-if [ ! -x "$bin/linter" ] && ! LINTER_BIN=$bin LINTER_VERSION=$version sh "$here/install.sh" >&2; then
+# Stdout is for who speaks to it.
+if [ ! -x "$bin/linter" ] && ! LINTER_BIN=$bin LINTER_VERSION=$version sh "$here/install.sh" > /dev/null; then
   echo "linter $version could not be fetched from https://github.com/opentyped/linter/releases" >&2
   exit 69
 fi

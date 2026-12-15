@@ -16,6 +16,7 @@ jobs:
         run: |
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
           grep -q "\"version\": \"${GITHUB_REF_NAME#v}\"" plugin/.claude-plugin/plugin.json
+          grep -q "opentyped/linter@$GITHUB_REF_NAME" README.md
       - run: cargo modules --locked
       - run: >
           cargo run --locked -p release -- "$GITHUB_REF_NAME"

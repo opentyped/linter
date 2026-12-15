@@ -3,6 +3,8 @@
 //! ```kdl
 //! external "serde" "toml"
 //! ```
+//!
+//! What no manifest names is not known to be a package: `resolved` finds what is imported so.
 
 use std::collections::BTreeMap;
 

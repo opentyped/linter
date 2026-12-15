@@ -86,13 +86,23 @@ impl Entry {
         end.trim_end_matches('.').to_owned()
     }
 
+    /// What the line of a spec that names it starts with.
+    #[must_use]
+    pub const fn word(&self) -> &'static str {
+        match self.subject {
+            Subject::Language => "language ",
+            _ => "rule ",
+        }
+    }
+
     /// The line of a spec that names it.
     #[must_use]
     pub fn line(&self) -> String {
-        match self.subject {
-            Subject::Language => format!("language \"{}\"", self.url),
-            _ => format!("rule \"{}\" \"{}\"", self.name, self.url),
-        }
+        let name = match self.subject {
+            Subject::Language => String::new(),
+            _ => format!("\"{}\" ", self.name),
+        };
+        format!("{}{name}\"{}\"", self.word(), self.url)
     }
 }
 

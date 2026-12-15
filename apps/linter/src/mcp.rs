@@ -146,8 +146,8 @@ fn offers() -> Vec<Value> {
             "describe",
             "All that a rule or language says of itself: what it is for, how arch.spec says it, \
              and what it finds. Read it before writing its line. `arch.spec` is how a spec is written",
-            &json!({ "name": text }),
-            &["name"],
+            &json!({ "names": { "type": "array", "items": text } }),
+            &["names"],
         ),
         tool(
             "add",
@@ -168,6 +168,15 @@ fn call(open: &impl Fn() -> Result<Repo>, params: &Value) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": answer.is_err() })
 }
 
+/// The names that are asked of; one by itself, as `name`, will do.
+fn names(arguments: &Value) -> Result<Vec<String>> {
+    let names = arguments.get("names").or_else(|| arguments.get("name"));
+    let names = names.context("which? `names` is a list of them")?;
+    Ok(names
+        .as_str()
+        .map_or_else(|| serde_json::from_value(names.clone()), |name| Ok(vec![name.to_owned()]))?)
+}
+
 /// What can be asked where there is no spec yet: of the release, and for one to begin with.
 fn offered(
     open: &impl Fn() -> Result<Repo>,
@@ -181,8 +190,9 @@ fn offered(
             Some(made.map(Value::String))
         }
         "describe" => {
-            let name = arguments["name"].as_str().context("`describe` takes a `name`");
-            Some(name.and_then(|name| offer::describe(open().ok().as_ref(), name)))
+            let repo = open().ok();
+            let one = |name: &String| offer::describe(repo.as_ref(), name);
+            Some(names(arguments).and_then(|names| names.iter().map(one).collect()))
         }
         _ => None,
     }
@@ -200,10 +210,7 @@ fn run(open: &impl Fn() -> Result<Repo>, params: &Value) -> Result<Value> {
             offer::relock(&repo)?;
             json!("locked")
         }
-        "add" => offer::add(
-            &mut repo,
-            &serde_json::from_value::<Vec<String>>(arguments["names"].clone())?,
-        )?,
+        "add" => offer::add(&mut repo, &names(&arguments)?)?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
             place::answer(&repo, path)?

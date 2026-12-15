@@ -32,17 +32,25 @@ pub(crate) fn list(catalog: &Catalog) -> Value {
 }
 
 /// All that what is called `name` says of itself: as the spec of `repo` has it, or the release;
-/// `arch.spec` is how a spec is written.
+/// `arch.spec` is how a spec is written. One that does not read yet is when this is asked most:
+/// then it is the release's, and why.
 pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Value> {
     if name == Spec::FILE {
         return Ok(json!({ "name": name, "about": spec::about() }));
     }
-    let own = repo.map(|repo| repo.about(name)).transpose()?.flatten();
     let offered = catalog().ok().and_then(|catalog| catalog.find(name).cloned());
+    let own = repo.map(|repo| repo.about(name)).transpose();
+    let (own, unread) = match own {
+        Ok(own) => (own.flatten(), None),
+        Err(error) if offered.is_some() => (None, Some(format!("{error:#}"))),
+        Err(error) => return Err(error),
+    };
     let about = own.clone().or_else(|| offered.as_ref().map(|entry| entry.about.clone()));
     let about = about.with_context(|| format!("no rule or language is called `{name}`"))?;
     let mut answer = json!({ "name": name, "about": about });
-    if own.is_some() {
+    if let Some(unread) = unread {
+        answer["not read"] = json!(unread);
+    } else if own.is_some() {
         answer["in this spec"] = json!(true);
     } else {
         answer[TO_HAVE] = json!(format!("linter add {name}"));
@@ -61,13 +69,13 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Value> {
     };
     // All of them, or none.
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let mut answer = Vec::new();
-    for entry in entries {
-        let added = repo.add(entry)?;
-        answer.push(json!({ "name": entry.name, "added": added, "about": entry.about }));
-    }
+    let added = repo.add(&entries)?;
+    let answer = entries.into_iter().zip(added);
+    let answer = answer
+        .map(|(entry, added)| json!({ "name": entry.name, "added": added, "about": entry.about }));
+    let answer = answer.collect();
     relock(repo)?;
-    Ok(Value::Array(answer))
+    Ok(answer)
 }
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.

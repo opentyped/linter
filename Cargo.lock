@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "bundle"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "bytes"
@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "catalog"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "serde",
@@ -344,7 +344,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "config"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "document"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "saphyr",
@@ -722,7 +722,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fetch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "sha2 0.11.3",
@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "graph"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "globset",
@@ -980,7 +980,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "host"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "graph",
@@ -1271,11 +1271,11 @@ dependencies = [
 
 [[package]]
 name = "kind"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "config",
  "kind",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "lang"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "kind",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "linter"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "catalog",
@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "linter-view"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1402,7 +1402,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "louvain"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "mach2"
@@ -1533,14 +1533,14 @@ dependencies = [
 
 [[package]]
 name = "pack"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "pack-cargo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "document",
@@ -1550,7 +1550,7 @@ dependencies = [
 
 [[package]]
 name = "pack-composer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "document",
@@ -1559,7 +1559,7 @@ dependencies = [
 
 [[package]]
 name = "pack-gomod"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "pack",
@@ -1567,7 +1567,7 @@ dependencies = [
 
 [[package]]
 name = "pack-maven"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "pack",
@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "pack-npm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "document",
@@ -1586,7 +1586,7 @@ dependencies = [
 
 [[package]]
 name = "pack-pubspec"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "document",
@@ -1595,7 +1595,7 @@ dependencies = [
 
 [[package]]
 name = "pack-pyproject"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "document",
@@ -1604,7 +1604,7 @@ dependencies = [
 
 [[package]]
 name = "packager"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "wasmtime",
@@ -1613,7 +1613,7 @@ dependencies = [
 
 [[package]]
 name = "parallel"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "percent-encoding"
@@ -1815,7 +1815,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "release"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "bundle",
@@ -1829,7 +1829,7 @@ dependencies = [
 
 [[package]]
 name = "repo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "bundle",
@@ -1869,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "rule-calls"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1877,7 +1877,7 @@ dependencies = [
 
 [[package]]
 name = "rule-carries"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "rule-clippy"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "serde_json",
@@ -1893,35 +1893,35 @@ dependencies = [
 
 [[package]]
 name = "rule-confine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-copies"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-cycles"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-deny"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-each"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "rule-empty"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1937,7 +1937,7 @@ dependencies = [
 
 [[package]]
 name = "rule-eslint"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "serde_json",
@@ -1945,7 +1945,7 @@ dependencies = [
 
 [[package]]
 name = "rule-external"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1953,14 +1953,14 @@ dependencies = [
 
 [[package]]
 name = "rule-factory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-files"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -1968,35 +1968,35 @@ dependencies = [
 
 [[package]]
 name = "rule-free"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-inherit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-nesting"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-once"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-opens"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2004,35 +2004,35 @@ dependencies = [
 
 [[package]]
 name = "rule-origins"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-owned"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-pair"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-prettier"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-resolved"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2040,14 +2040,14 @@ dependencies = [
 
 [[package]]
 name = "rule-rustfmt"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-siblings"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2055,7 +2055,7 @@ dependencies = [
 
 [[package]]
 name = "rule-tree"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2063,7 +2063,7 @@ dependencies = [
 
 [[package]]
 name = "rule-tsc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2071,14 +2071,14 @@ dependencies = [
 
 [[package]]
 name = "rule-twins"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-unique"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2086,7 +2086,7 @@ dependencies = [
 
 [[package]]
 name = "rule-unsaid"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2094,28 +2094,28 @@ dependencies = [
 
 [[package]]
 name = "rule-untracked"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-unused"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-uses"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
 
 [[package]]
 name = "rule-vague"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
  "word",
@@ -2123,7 +2123,7 @@ dependencies = [
 
 [[package]]
 name = "rule-versions"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kit",
 ]
@@ -2362,7 +2362,7 @@ dependencies = [
 
 [[package]]
 name = "spec"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "config",
@@ -2788,7 +2788,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "view"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "graph",
@@ -3622,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "word"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "writeable"

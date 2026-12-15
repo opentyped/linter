@@ -51,34 +51,35 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
 }
 
 impl Repo {
-    /// Has the spec name `entry`, beside what it names already; whether it did not.
+    /// Has the spec name each of `entries`, beside what it names already; which it did not yet. It
+    /// may use them before: then this is what it lacks.
     ///
     /// # Errors
     ///
-    /// When the spec does not read, names another by that name, or cannot be written.
-    pub fn add(&mut self, entry: &Entry) -> Result<bool> {
-        let spec = self.spec()?;
-        if spec.modules().any(|module| module == entry.url) {
-            return Ok(false);
+    /// When the spec does not read with them, names another by that name, or cannot be written.
+    pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
+        let mut text: Vec<String> = self.text.lines().map(str::to_owned).collect();
+        let mut added = Vec::new();
+        for entry in entries {
+            let (line, word) = (entry.line(), entry.word());
+            let names = |text: &str| text.contains(&format!("\"{}\"", entry.url));
+            added.push(!text.iter().any(|text| names(text)));
+            if added.last() == Some(&false) {
+                continue;
+            }
+            // A rule may have more lines, of what it may run: it ends where that does.
+            let last = text.iter().rposition(|text| text.starts_with(word));
+            let mut at = last.map_or(0, |last| last + 1);
+            while at > 0 && at < text.len() && open(&text[..at]) {
+                at += 1;
+            }
+            text.insert(at, line);
         }
-        let known = spec.rules.iter().any(|rule| rule.name == entry.name);
-        ensure!(!known, "the spec has a rule `{}` from elsewhere", entry.name);
-        let lines = match entry.subject {
-            Subject::Language => spec.languages.iter().map(|one| one.line).max(),
-            _ => spec.rules.iter().map(|rule| rule.line).max(),
-        };
-        // A rule may have more lines, of what it may run: it ends where that does.
-        let mut text: Vec<&str> = self.text.lines().collect();
-        let mut at = lines.unwrap_or_default();
-        while at > 0 && at < text.len() && open(&text[..at]) {
-            at += 1;
-        }
-        let line = entry.line();
-        text.insert(at, &line);
-        self.text = text.join("\n") + "\n";
-        self.spec()?;
-        self.write(Spec::FILE, &self.text)?;
-        Ok(true)
+        let text = text.join("\n") + "\n";
+        Spec::parse(&text)?;
+        self.write(Spec::FILE, &text)?;
+        self.text = text;
+        Ok(added)
     }
 
     /// What the rule or language that its spec calls `name` says of itself; nothing when it has
@@ -104,7 +105,7 @@ impl Repo {
 }
 
 /// Whether a brace of the last of `lines` is not closed in it.
-fn open(lines: &[&str]) -> bool {
+fn open(lines: &[String]) -> bool {
     let count = |brace: char| lines.join("\n").matches(brace).count();
     count('{') > count('}')
 }
