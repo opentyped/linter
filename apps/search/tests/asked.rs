@@ -8,7 +8,6 @@ use std::{
 
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
-use repo::{Lock, Repo};
 
 const BANK: &str = "def save(amount):
     \"\"\"Keeps what is left for later.\"\"\"
@@ -26,14 +25,10 @@ fn made(name: &str) -> Result<PathBuf> {
     if place.exists() {
         remove_dir_all(&place)?;
     }
-    create_dir_all(place.join("arch"))?;
+    create_dir_all(&place)?;
     Repository::init(&place)?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
-    let spec = format!("language \"{}/domain/parsing/languages/python.toml\"\n", root.display());
-    write(place.join("arch/arch.spec"), spec)?;
     write(place.join("bank.py"), BANK)?;
-    let repo = Repo::open(&place, &repo::cache()?)?;
-    repo.kept.lock(&repo.current(&Lock::default())?)?;
+    ask(&place, &["init"])?;
     Ok(place)
 }
 

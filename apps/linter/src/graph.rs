@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
+use arch::Arch;
 use clap::Subcommand;
 use graph::{Clusters, Graph, Kind, Node, Reference, Search, Target, Uses};
 use serde::Deserialize;
@@ -38,8 +39,13 @@ const fn max() -> usize {
 }
 
 impl Ask {
+    /// What the code of `arch` answers.
+    pub(crate) fn of(&self, arch: &Arch, sees: Sees) -> Result<Value> {
+        self.answer(&arch.project(&arch.kept.locked()?)?.graph, sees)
+    }
+
     /// The answer, of what `sees` says is to be shown.
-    pub(crate) fn answer(&self, graph: &Graph, sees: Sees) -> Result<Value> {
+    fn answer(&self, graph: &Graph, sees: Sees) -> Result<Value> {
         Ok(match self {
             Self::Find { query, max } => {
                 let found = Search(graph).find(query).into_iter();

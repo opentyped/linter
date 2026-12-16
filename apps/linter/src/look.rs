@@ -1,8 +1,8 @@
 //! The commands that show code.
 
 use anyhow::Result;
+use arch::Arch;
 use clap::Subcommand;
-use repo::Repo;
 
 use crate::{gaps, outline, overview, search};
 
@@ -44,15 +44,15 @@ pub(crate) enum Look {
 }
 
 impl Look {
-    pub(crate) fn answer(&self, repo: &Repo) -> Result<String> {
+    pub(crate) fn answer(&self, arch: &Arch) -> Result<String> {
         match self {
-            Self::Overview => overview::answer(repo, ALL),
-            Self::Gaps => gaps::answer(repo, usize::MAX, ALL),
+            Self::Overview => overview::answer(arch, ALL),
+            Self::Gaps => gaps::answer(arch, usize::MAX, ALL),
             Self::Outline { at, public } => {
-                outline::answer(repo, at.as_deref(), *public, None, ALL)
+                outline::answer(arch, at.as_deref(), *public, None, ALL)
             }
-            Self::Search { question, max } => search::about(repo, question, *max, ALL),
-            Self::Like { name, max } => search::like(repo, name, *max, ALL),
+            Self::Search { question, max } => search::about(arch, question, *max, ALL),
+            Self::Like { name, max } => search::like(arch, name, *max, ALL),
         }
     }
 }

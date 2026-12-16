@@ -7,7 +7,8 @@ use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use repo::Repo;
+use index::Index;
+use source::Cache;
 
 use crate::answer::Ask;
 
@@ -27,6 +28,8 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Make an index of the repository: it is kept in `arch/`, and follows the code from then on.
+    Init,
     #[command(flatten)]
     Ask(Ask),
 }
@@ -42,9 +45,14 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
-    let Arguments { directory, json, ask: Command::Ask(ask) } = Arguments::parse();
-    let repo = Repo::open(&directory, &repo::cache()?)?;
-    let found = ask.answer(&repo)?;
+    let Arguments { directory, json, ask } = Arguments::parse();
+    let cache = Cache::own()?;
+    let Command::Ask(ask) = ask else {
+        let index = Index::init(&directory, &cache)?;
+        output::line(&format!("{} is indexed", index.folder.root.display()));
+        return Ok(());
+    };
+    let found = ask.answer(&Index::open(&directory, &cache)?)?;
     output::line(&if json { serde_json::to_string_pretty(&found)? } else { found.says() });
     Ok(())
 }

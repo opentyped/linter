@@ -16,7 +16,7 @@ of `linter`, which is `../../bin/linter` from here.
 3. `check` with the files you changed. Each finding says how to fix it. Fix the code. `unasked` are
    rules that run programs of the repository: ask them with `run`, where the person trusts it.
 
-Do not loosen `arch.spec`, add an `except` or run `linter view --accept` to make a finding go away:
+Do not loosen `arch.spec`, add an `except` or run `linter accept` to make a finding go away:
 that is for the person to ask for. Where a finding is wrong for one place, say why there, in a
 comment above it: `linter:allow <rule> -- <why>`.
 
@@ -33,7 +33,7 @@ library would have to edit is a list of what is there today, and does not belong
    that today. Which way things may depend is theirs to say.
 4. Write them, each with `describe <level> "…"`: how general it is, and what it is for. `lock`,
    `check`.
-5. What is wrong today and has to stay for now: with their word, `linter view --accept`. Later checks
+5. What is wrong today and has to stay for now: with their word, `linter accept`. Later checks
    tell only what is new.
 
 ## Adding a rule

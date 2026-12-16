@@ -1,19 +1,19 @@
 use std::process::ExitCode;
 
 use anyhow::Result;
+use arch::Arch;
 use host::{Finding, Programs};
-use repo::Repo;
 
 use crate::output;
 
 pub(crate) fn run(
-    repo: &Repo,
+    arch: &Arch,
     paths: &[String],
     programs: Programs,
     json: bool,
 ) -> Result<ExitCode> {
-    let mut found = repo.judge(programs)?.findings;
-    found.narrow(&paths.iter().map(|path| repo.folder.existing(path)).collect::<Result<Vec<_>>>()?);
+    let mut found = arch.judge(programs)?.findings;
+    found.narrow(&paths.iter().map(|path| arch.folder.existing(path)).collect::<Result<Vec<_>>>()?);
     if json {
         output::line(&serde_json::to_string_pretty(&found)?);
     } else {

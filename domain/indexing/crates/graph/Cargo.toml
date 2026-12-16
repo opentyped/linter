@@ -11,13 +11,17 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 lang.workspace = true
-globset.workspace = true
 leiden-rs.workspace = true
+manifest.workspace = true
 packager.workspace = true
+path.workspace = true
 rayon.workspace = true
 rust-stemmers.workspace = true
-thread_local.workspace = true
+source.workspace = true
 word.workspace = true
+
+[dev-dependencies]
+git2.workspace = true
 
 [lints]
 workspace = true

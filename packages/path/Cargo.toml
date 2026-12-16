@@ -1,0 +1,14 @@
+[package]
+name = "path"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Paths as text: from a root, with `/`"
+
+[lib]
+doctest = false
+
+[dependencies]
+
+[lints]
+workspace = true

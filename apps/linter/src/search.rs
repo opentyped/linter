@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, ensure};
+use arch::{Arch, Project};
 use graph::{Graph, Kind, Node, Outline, Reference, Search, Text, Uses, Words};
 use model::Model;
-use repo::{Project, Repo};
 
 use crate::{
     graph::{leads, one, place, seen},
@@ -22,12 +22,12 @@ const CODE: usize = 24_000;
 const AROUND: usize = 8;
 
 /// What is about `question`, the most first.
-pub(crate) fn about(repo: &Repo, question: &str, max: usize, sees: Sees) -> Result<String> {
-    let lock = repo.kept.locked()?;
-    let project = repo.project(&lock)?;
+pub(crate) fn about(arch: &Arch, question: &str, max: usize, sees: Sees) -> Result<String> {
+    let lock = arch.kept.locked()?;
+    let project = arch.project(&lock)?;
     let texts = Search(&project.graph).texts(&project.root)?;
     let mut rankings = vec![Words::of(&texts).about(question)];
-    if let Some(model) = repo.model(&lock)? {
+    if let Some(model) = arch.equipment(&lock)?.model()? {
         rankings.push(meant(&model, &texts, question));
     }
     let found = Search(&project.graph).fused(&rankings);
@@ -37,7 +37,7 @@ pub(crate) fn about(repo: &Repo, question: &str, max: usize, sees: Sees) -> Resu
     let found = found.filter(|node| sees(project.graph.path(node))).take(max);
     let found: Vec<(&Node, String)> = found.map(|node| (node, String::new())).collect();
     ensure!(!found.is_empty(), "no code here has a word of that: ask in other words");
-    told(repo, &project, &found, sees)
+    told(arch, &project, &found, sees)
 }
 
 /// The nodes of `texts` by how near `model` has them to `question`, the nearest first.
@@ -50,8 +50,8 @@ fn meant(model: &Model, texts: &[Text], question: &str) -> Vec<(u32, f64)> {
 }
 
 /// What is like the one thing called `name`, and how much, the most first.
-pub(crate) fn like(repo: &Repo, name: &str, max: usize, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.kept.locked()?)?;
+pub(crate) fn like(arch: &Arch, name: &str, max: usize, sees: Sees) -> Result<String> {
+    let project = arch.project(&arch.kept.locked()?)?;
     let node = one(&project.graph, name)?;
     may_see(sees, project.graph.path(node), name)?;
     let same = |other: &Node| {
@@ -65,12 +65,12 @@ pub(crate) fn like(repo: &Repo, name: &str, max: usize, sees: Sees) -> Result<St
     let found: Vec<(&Node, String)> =
         found.map(|(node, how)| (node, format!("{:.0}% ", how * 100.0))).collect();
     ensure!(!found.is_empty(), "nothing else here shares a word with `{name}`");
-    told(repo, &project, &found, sees)
+    told(arch, &project, &found, sees)
 }
 
 /// Each of `found` after what is said of it, with what is around it; and the code of the first,
 /// as far as there is room.
-fn told(repo: &Repo, project: &Project, found: &[(&Node, String)], sees: Sees) -> Result<String> {
+fn told(arch: &Arch, project: &Project, found: &[(&Node, String)], sees: Sees) -> Result<String> {
     let graph = &project.graph;
     let (mut parts, mut room) = (Vec::new(), CODE);
     for (node, how) in found {
@@ -86,7 +86,7 @@ fn told(repo: &Repo, project: &Project, found: &[(&Node, String)], sees: Sees) -
         lines.extend(around("uses", &used(graph, &to)));
         let hidden = hidden_by + hidden_maybe + hidden_to;
         lines.extend((hidden > 0).then(|| format!("  {HIDDEN}: {hidden} more")));
-        let code = repo.folder.code(graph.path(node), node.span)?;
+        let code = arch.folder.code(graph.path(node), node.span)?;
         if code.len() <= room {
             room -= code.len();
             lines.push(code);

@@ -112,7 +112,7 @@ cargo modules                                      # rules and packs, as WASM
 npm --prefix apps/view/ui install && npm --prefix apps/view/ui run build
 cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
-linter view --accept                               # accept what is wrong now: later checks tell what is new
+linter accept                                      # accept what is wrong now: later checks tell what is new
 linter place <path>                                # what a file is held to, before it is written
 linter overview                                    # the whole project: its layers, what each is for and uses
 linter search "<question>" | like <name>          # code about something, and what is like something

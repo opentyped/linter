@@ -9,20 +9,23 @@ edition = "2024"
 rust-version = "1.95"
 
 [workspace.dependencies]
+arch = { path = "domain/linting/crates/arch" }
 architect = { path = "domain/architects/crates/architect" }
 config = { path = "domain/linting/crates/config" }
-view = { path = "domain/linting/crates/view" }
 catalog = { path = "domain/linting/crates/catalog" }
+path = { path = "packages/path" }
 word = { path = "packages/word" }
+manifest = { path = "domain/parsing/crates/manifest" }
+source = { path = "domain/parsing/crates/source" }
 graph = { path = "domain/indexing/crates/graph" }
 host = { path = "domain/linting/crates/host" }
 sdk = { path = "domain/linting/crates/sdk" }
 lang = { path = "domain/parsing/crates/lang" }
 model = { path = "domain/indexing/crates/model" }
+index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 packager = { path = "domain/parsing/crates/packager" }
 pack = { path = "domain/parsing/crates/pack" }
-repo = { path = "domain/linting/crates/repo" }
 spec = { path = "domain/linting/crates/spec" }
 anyhow = "1"
 # 13.1 does not build without an async runtime, of which nothing here has use.

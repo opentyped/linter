@@ -1,0 +1,19 @@
+[package]
+name = "manifest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What the manifests of a project say together"
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+globset.workspace = true
+lang.workspace = true
+packager.workspace = true
+path.workspace = true
+
+[lints]
+workspace = true

@@ -6,10 +6,11 @@ mod feed;
 use std::{io::Write as _, net::Ipv4Addr, path::PathBuf};
 
 use anyhow::{Result, anyhow};
+use arch::{Arch, Programs};
 use clap::Parser;
 use include_dir::{Dir, include_dir};
-use repo::{Programs, Repo};
 use serde::Serialize;
+use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use crate::feed::Sent;
@@ -30,18 +31,18 @@ static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
 
 fn main() -> Result<()> {
     let Arguments { directory, port } = Arguments::parse();
-    let cache = repo::cache()?;
-    Repo::open(&directory, &cache)?;
+    let cache = Cache::own()?;
+    Arch::open(&directory, &cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     writeln!(std::io::stdout(), "http://localhost:{port}")?;
     for request in server.incoming_requests() {
-        let open = || Repo::open(&directory, &cache);
+        let open = || Arch::open(&directory, &cache);
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
-            "/map.json" => Answer::json(open().and_then(|repo| Sent::of(&repo))),
+            "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
             "/problems.json" => {
-                Answer::json(open().and_then(|repo| Ok(repo.judge(Programs::Run)?.findings)))
+                Answer::json(open().and_then(|arch| Ok(arch.judge(Programs::Run)?.findings)))
             }
             path => Answer::page(path),
         };

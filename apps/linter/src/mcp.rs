@@ -7,10 +7,11 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
+use arch::Arch;
 use architect::Architect;
 use host::Programs;
-use repo::Repo;
 use serde_json::{Value, json};
+use source::Cache;
 
 use crate::{
     architects, gaps,
@@ -46,7 +47,7 @@ spec, `lock`. `gaps` is what is left to describe, and empty of files when all ha
 struct Asked<'a> {
     /// The repository is the one this is in; without it, each question has to say which.
     directory: Option<&'a Path>,
-    cache: &'a Path,
+    cache: &'a Cache,
     /// Who it is for alone: it has its own tools and no other.
     architect: Option<&'a Architect>,
 }
@@ -64,14 +65,14 @@ impl Asked<'_> {
     }
 
     /// What is not as the spec says, of what it may see: and how much there is beside that.
-    fn check(&self, repo: &Repo, arguments: &Value) -> Result<Value> {
+    fn check(&self, arch: &Arch, arguments: &Value) -> Result<Value> {
         let run = arguments.get("run").and_then(Value::as_bool) == Some(true);
         let programs = if run { Programs::Run } else { Programs::Leave };
-        let mut found = repo.judge(programs)?.findings;
+        let mut found = arch.judge(programs)?.findings;
         let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
         let paths: Vec<String> = serde_json::from_value(paths)?;
         let paths =
-            paths.iter().map(|path| repo.folder.existing(path)).collect::<Result<Vec<_>>>()?;
+            paths.iter().map(|path| arch.folder.existing(path)).collect::<Result<Vec<_>>>()?;
         found.narrow(&paths);
         let all = found.findings.len();
         found.findings.retain(|one| self.sees(&one.path));
@@ -92,7 +93,7 @@ impl Asked<'_> {
 }
 
 /// The same as [`serve`], for the architect called `name` alone when there is one.
-pub(crate) fn start(directory: Option<&Path>, cache: &Path, name: Option<&str>) -> Result<()> {
+pub(crate) fn start(directory: Option<&Path>, cache: &Cache, name: Option<&str>) -> Result<()> {
     let Some(name) = name else { return serve(directory, cache, None) };
     let team = architects::team(directory.unwrap_or_else(|| Path::new(".")), cache)?;
     serve(directory, cache, Some(team.ready(name)?))
@@ -101,7 +102,7 @@ pub(crate) fn start(directory: Option<&Path>, cache: &Path, name: Option<&str>) 
 /// Answers until the input ends, of the repository `directory` is in; without one, each question
 /// has to say which. It is opened for each: the code and the spec change between them. For an
 /// `architect` alone, that has its tools and no others.
-fn serve(directory: Option<&Path>, cache: &Path, architect: Option<&Architect>) -> Result<()> {
+fn serve(directory: Option<&Path>, cache: &Cache, architect: Option<&Architect>) -> Result<()> {
     let asked = Asked { directory, cache, architect };
     let all = tools::all(false);
     for tool in architect.iter().flat_map(|one| &one.definition.tools) {
@@ -183,7 +184,12 @@ fn names(arguments: &Value) -> Result<Vec<String>> {
 }
 
 /// What can be asked where there is no spec yet: of the release, and for one to begin with.
-fn offered(directory: &Path, cache: &Path, name: &str, arguments: &Value) -> Option<Result<Value>> {
+fn offered(
+    directory: &Path,
+    cache: &Cache,
+    name: &str,
+    arguments: &Value,
+) -> Option<Result<Value>> {
     match name {
         "init" => Some(offer::init(directory, cache).map(Value::String)),
         ARCHITECTS => Some(architects::list(directory, cache).map(Value::String)),
@@ -197,30 +203,30 @@ fn offered(directory: &Path, cache: &Path, name: &str, arguments: &Value) -> Opt
 }
 
 /// What each name that is asked of says of itself.
-fn describe(directory: &Path, cache: &Path, arguments: &Value) -> Result<Value> {
-    let repo = Repo::find(directory, cache)?;
-    let one = |name: &String| offer::describe(repo.as_ref(), name);
+fn describe(directory: &Path, cache: &Cache, arguments: &Value) -> Result<Value> {
+    let arch = Arch::find(directory, cache)?;
+    let one = |name: &String| offer::describe(arch.as_ref(), name);
     Ok(serde_json::to_value(names(arguments)?.iter().map(one).collect::<Result<Vec<_>>>()?)?)
 }
 
-/// What the tool called `name` shows of the code of `repo`, when it is one that does.
-fn shown(repo: &Repo, name: &str, arguments: &Value, sees: Sees) -> Option<Result<String>> {
+/// What the tool called `name` shows of the code of `arch`, when it is one that does.
+fn shown(arch: &Arch, name: &str, arguments: &Value, sees: Sees) -> Option<Result<String>> {
     let said = |key: &str| {
         let said = arguments.get(key).and_then(Value::as_str);
         said.with_context(|| format!("`{name}` takes a `{key}`"))
     };
     Some(match name {
-        "overview" => overview::answer(repo, sees),
-        "gaps" => gaps::answer(repo, most(arguments, gaps::MAX), sees),
+        "overview" => overview::answer(arch, sees),
+        "gaps" => gaps::answer(arch, most(arguments, gaps::MAX), sees),
         "outline" => {
             let public = arguments.get("public").and_then(Value::as_bool) == Some(true);
             said("at")
-                .and_then(|at| outline::answer(repo, Some(at), public, Some(outline::MOST), sees))
+                .and_then(|at| outline::answer(arch, Some(at), public, Some(outline::MOST), sees))
         }
         "search" => said("question")
-            .and_then(|it| search::about(repo, it, most(arguments, search::MAX), sees)),
+            .and_then(|it| search::about(arch, it, most(arguments, search::MAX), sees)),
         "like" => {
-            said("name").and_then(|it| search::like(repo, it, most(arguments, search::MAX), sees))
+            said("name").and_then(|it| search::like(arch, it, most(arguments, search::MAX), sees))
         }
         _ => return None,
     })
@@ -244,25 +250,25 @@ fn run(asked: Asked, params: &Value) -> Result<Value> {
     if let Some(answer) = offered(directory, cache, name, &arguments) {
         return answer;
     }
-    let mut repo = Repo::open(directory, cache)?;
-    if let Some(shown) = shown(&repo, name, &arguments, &|path| asked.sees(path)) {
+    let mut arch = Arch::open(directory, cache)?;
+    if let Some(shown) = shown(&arch, name, &arguments, &|path| asked.sees(path)) {
         return shown.map(Value::String);
     }
     Ok(match name {
         "lock" => {
-            offer::relock(&repo, false)?;
+            offer::relock(&arch, false)?;
             json!("locked")
         }
-        "add" => serde_json::to_value(offer::add(&mut repo, &names(&arguments)?)?)?,
+        "add" => serde_json::to_value(offer::add(&mut arch, &names(&arguments)?)?)?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
-            may_see(&|path| asked.sees(path), &repo.folder.path(path)?, path)?;
-            place::answer(&repo, path)?
+            may_see(&|path| asked.sees(path), &arch.folder.path(path)?, path)?;
+            place::answer(&arch, path)?
         }
-        "check" => asked.check(&repo, &arguments)?,
+        "check" => asked.check(&arch, &arguments)?,
         "find" | "show" => {
             let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;
-            ask.answer(&repo.graph(&repo.kept.locked()?)?, &|path| asked.sees(path))?
+            ask.of(&arch, &|path| asked.sees(path))?
         }
         other => bail!("there is no tool `{other}`"),
     })

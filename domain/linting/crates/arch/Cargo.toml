@@ -1,0 +1,26 @@
+[package]
+name = "arch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What is kept of a repository in `arch/`, and holding it to that"
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+catalog.workspace = true
+graph.workspace = true
+host.workspace = true
+kdl.workspace = true
+model.workspace = true
+source.workspace = true
+spec.workspace = true
+
+[dev-dependencies]
+git2.workspace = true
+simple_txtar.workspace = true
+
+[lints]
+workspace = true

@@ -4,12 +4,13 @@ use std::collections::{HashMap, HashSet};
 
 use lang::{Here, Language, Names};
 
+use manifest::Settings;
+
 use crate::{
     Graph, Package,
     module::{Modules, Place, aside, module},
     packages::Packages,
     scope::Site,
-    settings::Settings,
 };
 
 /// What code calls each file: by the module it is, by what its package offers, and by what
@@ -18,7 +19,7 @@ pub(crate) struct Addresses<'a> {
     graph: &'a Graph,
     pub(crate) packages: Packages<'a>,
     /// By family of languages, as `modules`.
-    settings: &'a HashMap<&'a str, Settings>,
+    settings: &'a HashMap<String, Settings>,
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
     of_files: Vec<String>,
@@ -41,7 +42,7 @@ impl<'a> Addresses<'a> {
         graph: &'a Graph,
         names: &'a [Names],
         packages: Packages<'a>,
-        settings: &'a HashMap<&'a str, Settings>,
+        settings: &'a HashMap<String, Settings>,
     ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
         let mut homes = Vec::with_capacity(graph.files.len());
@@ -99,7 +100,7 @@ impl<'a> Addresses<'a> {
     /// not here, or it has none by that; nothing when it does not say what it has.
     pub(crate) fn offered(&self, package: &Package, name: &str) -> Option<Vec<u32>> {
         let modules = self.modules(&package.language)?;
-        let paths = package.offers.lead(name).unwrap_or_default();
+        let paths = package.offered(name);
         let found = paths.iter().filter_map(|path| self.at(&package.language, modules, path));
         let mut files: Vec<u32> = found.flatten().copied().collect();
         let mut seen = HashSet::new();

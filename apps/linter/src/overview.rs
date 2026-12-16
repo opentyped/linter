@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
+use arch::{Arch, Project};
 use graph::{File, Uses};
 use host::located;
-use repo::{Project, Repo};
 use spec::{Layer, Level, place};
 
 use crate::outline::Sees;
@@ -40,9 +40,9 @@ impl Size {
     }
 }
 
-/// Every layer of `repo`'s spec, those inside it further in, and what is in none.
-pub(crate) fn answer(repo: &Repo, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.kept.locked()?)?;
+/// Every layer of `arch`'s spec, those inside it further in, and what is in none.
+pub(crate) fn answer(arch: &Arch, sees: Sees) -> Result<String> {
+    let project = arch.project(&arch.kept.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
         let places = place(&project.spec.layers, located(file));

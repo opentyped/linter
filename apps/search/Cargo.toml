@@ -6,9 +6,10 @@ rust-version.workspace = true
 description = "Finds its way in a codebase: what is about a question, what uses what, what was noted"
 
 [dependencies]
+index.workspace = true
+source.workspace = true
 anyhow.workspace = true
 clap.workspace = true
-repo.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 store.workspace = true

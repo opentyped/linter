@@ -4,7 +4,7 @@ use graph::{Clusters, Uses};
 use std::collections::HashMap;
 
 use anyhow::Result;
-use repo::{Project, Repo, located};
+use arch::{Arch, Project, located};
 use serde::Serialize;
 use spec::{Layer, place};
 use ts_rs::TS;
@@ -32,9 +32,9 @@ struct Told {
 }
 
 impl Sent {
-    /// What there is to tell of `repo`.
-    pub(crate) fn of(repo: &Repo) -> Result<Self> {
-        let Project { root, spec, graph, .. } = repo.project(&repo.kept.locked()?)?;
+    /// What there is to tell of `arch`.
+    pub(crate) fn of(arch: &Arch) -> Result<Self> {
+        let Project { root, spec, graph, .. } = arch.project(&arch.kept.locked()?)?;
         let clusters = Clusters(&graph).clusters()?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
@@ -84,7 +84,7 @@ fn names(layers: &[Layer], around: &str) -> Vec<String> {
 mod tests {
     use std::{fs, path::Path};
 
-    use repo::{Finding, Findings};
+    use arch::{Finding, Findings};
     use ts_rs::{Config, TS as _};
 
     use super::{Sent, Told};

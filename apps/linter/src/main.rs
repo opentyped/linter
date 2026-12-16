@@ -17,11 +17,12 @@ mod tools;
 use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
+use arch::Arch;
 use catalog::Example;
 use clap::{Parser, Subcommand};
 use host::Programs;
-use repo::Repo;
 use serde_json::Value;
+use source::Cache;
 
 use crate::{look::Look, offer::Described};
 
@@ -56,7 +57,7 @@ enum Command {
         #[arg(required = true)]
         names: Vec<String>,
     },
-    /// Say what is not as the spec says, and is not in arch.view. Exits 1 when something is.
+    /// Say what is not as the spec says, and was not accepted. Exits 1 when something is.
     Check {
         /// Only what is wrong in these files or directories, as paths from here.
         paths: Vec<String>,
@@ -81,12 +82,10 @@ enum Command {
         #[arg(long)]
         update: bool,
     },
-    /// Keep in arch.view the accepted problems that are left.
-    View {
-        /// Know the new problems too: later checks fail only for others.
-        #[arg(long)]
-        accept: bool,
-    },
+    /// Accept all that is wrong now: later checks tell only what is new.
+    Accept,
+    /// Forget the accepted problems that are gone.
+    Forget,
     /// Look into the code.
     Graph {
         #[command(subcommand)]
@@ -113,19 +112,19 @@ fn main() -> ExitCode {
 
 fn run() -> Result<ExitCode> {
     let arguments = Arguments::parse();
-    let cache = repo::cache()?;
+    let cache = Cache::own()?;
     let here = arguments.directory.as_path();
-    let open = || Repo::open(here, &cache);
+    let open = || Arch::open(here, &cache);
     match arguments.command {
         Command::Init => {
             output::line(&offer::init(here, &cache)?);
-            output::line("Now `linter check`; `linter view --accept` keeps what is wrong today.");
+            output::line("Now `linter check`; `linter accept` keeps what is wrong today.");
         }
         Command::Catalog => list(&offer::list(&offer::catalog()?), arguments.json)?,
         // One of a release can be asked of where there is no spec yet.
         Command::Describe { names } => {
-            let repo = Repo::find(here, &cache)?;
-            let one = |name: &String| offer::describe(repo.as_ref(), name);
+            let arch = Arch::find(here, &cache)?;
+            let one = |name: &String| offer::describe(arch.as_ref(), name);
             tell(&names.iter().map(one).collect::<Result<Vec<_>>>()?, arguments.json)?;
         }
         Command::Add { names } => {
@@ -146,11 +145,9 @@ fn run() -> Result<ExitCode> {
             output::line("locked");
         }
         Command::Upgrade => output::line(&offer::upgrade(here, &cache)?),
-        Command::View { accept } => keep(&open()?, accept)?,
-        Command::Graph { ask } => {
-            let repo = open()?;
-            show(&ask.answer(&repo.graph(&repo.kept.locked()?)?, look::ALL)?, arguments.json)?;
-        }
+        Command::Accept => keep(&open()?, true)?,
+        Command::Forget => keep(&open()?, false)?,
+        Command::Graph { ask } => show(&ask.of(&open()?, look::ALL)?, arguments.json)?,
         Command::Architects => output::line(architects::list(here, &cache)?.trim_end()),
         Command::Architect { name } => output::line(&architects::told(here, &cache, &name)?),
         Command::Mcp { anywhere, architect } => {
@@ -160,15 +157,15 @@ fn run() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Keeps in the arch.view of `repo` those accepted problems that are left; the new ones too when
+/// Keeps in the arch.accepted of `arch` those accepted problems that are left; the new ones too when
 /// they are to be accepted.
-fn keep(repo: &Repo, accept: bool) -> Result<()> {
-    let mut checked = repo.check(&repo.kept.locked()?, Programs::Run)?;
+fn keep(arch: &Arch, accept: bool) -> Result<()> {
+    let mut checked = arch.check(&arch.kept.locked()?, Programs::Run)?;
     if !accept {
-        repo.kept.seen()?.unwrap_or_default().know(&mut checked.findings);
+        arch.kept.accepted()?.unwrap_or_default().know(&mut checked.findings);
         checked.findings.findings.clear();
     }
-    repo.kept.see(&checked.view())
+    arch.kept.accept(&checked.accepted())
 }
 
 /// Each of `offers` on a line.

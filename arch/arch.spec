@@ -44,7 +44,6 @@ rule "tsc" "target/wasm32-wasip2/release/tsc.wasm" { run "node_modules/.bin/tsc"
 rule "untracked" "target/wasm32-wasip2/release/untracked.wasm"
 rule "nesting" "target/wasm32-wasip2/release/nesting.wasm"
 rule "copies" "target/wasm32-wasip2/release/copies.wasm"
-rule "pair" "target/wasm32-wasip2/release/pair.wasm"
 rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 
 rustfmt
@@ -58,7 +57,7 @@ owned
 
 layer "arch" "arch" {
     describe std "this file, what it is locked to, and what was accepted"
-    files { only "*.spec" "*.lock" "*.view" ".gitignore" }
+    files { only "*.spec" "*.lock" "*.accepted" ".gitignore" }
 }
 layer "packages" "packages" {
     describe std "would mean the same in any project"
@@ -82,6 +81,7 @@ layer "domain" "domain" {
             directory "crates" required=#true {
                 directory "*" case="snake" words=1 {
                     file "Cargo.toml" required=#true
+                    file "build.rs"
                     directory "src" required=#true {
                         file "lib.rs" required=#true
                         file "*.rs" "init.sql" case="snake" words=1
@@ -212,10 +212,10 @@ layer "apps" "apps" {
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
-confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/linting" }
+confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
 confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/view" }
-confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "domain/indexing" "domain/linting" }
-confine "std::env" hint="take it as an argument" { to "domain/linting" }
+confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
+confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 deny "std::thread" hint="rayon has the threads"
 confine "rusqlite" "honker" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
@@ -268,7 +268,6 @@ agree hint="a release is all of them" {
     in "apps/linter/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
-pair "domain/parsing/languages/*.toml" "domain/parsing/crates/lang/tests/*/arch/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {
     name words=2 not="types|constants"

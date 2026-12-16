@@ -48,7 +48,7 @@ export type Findings = {
  */
 findings: Array<Finding>, 
 /**
- * What was wrong already when it was last looked at: see `arch.view`.
+ * What is wrong, and was accepted: see `arch.accepted`.
  */
 known: Array<Finding>, 
 /**

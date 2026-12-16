@@ -27,7 +27,19 @@ pub struct Part {
     pub sha256: String,
 }
 
+/// The one that is used where nobody names another.
+const OWN: &str = include_str!("../../../models/potion.toml");
+
 impl Definition {
+    /// The one that is used where nobody names another.
+    ///
+    /// # Errors
+    ///
+    /// Never, when this was built as it was tested.
+    pub fn own() -> Result<Self> {
+        Self::parse(OWN)
+    }
+
     /// Reads a model's file.
     ///
     /// # Errors

@@ -1,9 +1,10 @@
 //! Where files are as modules: `src/models/wallet.rs` is the module `src/models/wallet`,
 //! and `src/models/mod.rs` is `src/models`. A namespace `App\Models` is `App/Models`.
 
-use std::{borrow::Cow, collections::HashMap, iter::successors};
+use std::{borrow::Cow, collections::HashMap};
 
 use lang::{Here, Imports, Language};
+use path::{join, parent};
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
@@ -105,37 +106,4 @@ pub(crate) fn aside(language: &Language, path: &str) -> Option<String> {
     let (stem, extension) = path.rsplit_once('.')?;
     let stem = language.aside().iter().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
     Some(module(language.imports(), &format!("{stem}.{extension}"), None))
-}
-
-pub(crate) fn parent(path: &str) -> &str {
-    path.rsplit_once('/').map_or("", |(parent, _)| parent)
-}
-
-/// The directories `path` is in, the nearest first.
-pub(crate) fn above(path: &str) -> impl Iterator<Item = &str> {
-    successors(Some(parent(path)), |one| (!one.is_empty()).then(|| parent(one)))
-}
-
-/// Whether `path` is `directory` or in it.
-pub(crate) fn within(directory: &str, path: &str) -> bool {
-    let rest = path.strip_prefix(directory);
-    directory.is_empty() || rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-pub(crate) fn join(base: &str, parts: &[String]) -> String {
-    let base = Some(base).filter(|base| !base.is_empty());
-    base.into_iter().chain(parts.iter().map(String::as_str)).collect::<Vec<_>>().join("/")
-}
-
-/// `path` from `directory`, its `.` and `..` followed: out of the project too, where nothing is.
-pub(crate) fn along(directory: &str, path: &str) -> String {
-    let mut parts: Vec<&str> = directory.split('/').filter(|part| !part.is_empty()).collect();
-    for part in path.split('/').filter(|part| !matches!(*part, "" | ".")) {
-        if part == ".." && parts.last().is_some_and(|last| *last != "..") {
-            parts.pop();
-        } else {
-            parts.push(part);
-        }
-    }
-    parts.join("/")
 }

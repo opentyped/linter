@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use lang::{Binding, Gives, Here, Inherited, Named, Names, Path, Space, Stand};
 use packager::{Dependency, Purpose, Source};
 
+use manifest::Settings;
+
 use crate::{
     File, Graph, Package, Reference, Spelled, Target,
     addresses::Addresses,
@@ -18,7 +20,6 @@ use crate::{
     memory::Memory,
     packages::Packages,
     scope::{Scope, Site, only},
-    settings::Settings,
     symbols::Symbols,
 };
 
@@ -35,7 +36,7 @@ impl<'a> Index<'a> {
         graph: &'a Graph,
         names: &'a [Names],
         packages: &'a [Package],
-        settings: &'a HashMap<&'a str, Settings>,
+        settings: &'a HashMap<String, Settings>,
     ) -> Self {
         let (declarations, given) = (Declarations::new(graph, names), HashMap::new());
         let borders = Borders::new(graph, packages);

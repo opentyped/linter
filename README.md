@@ -46,7 +46,7 @@ too. For one that only speaks MCP, install the program as below and give it the 
 curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
 linter init                 # a spec for the languages that are here
 linter check                # ends with 1 when something is not as it says
-linter view --accept        # keep what is wrong today: later checks tell what is new
+linter accept               # keep what is wrong today: later checks tell what is new
 linter catalog              # every rule and language
 linter describe arch.spec   # how a spec is written; or any rule or language
 linter add nesting          # have the spec name it

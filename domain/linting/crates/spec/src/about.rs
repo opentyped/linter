@@ -53,8 +53,8 @@
 //! that matches no file, an allowance nothing needs.
 //!
 //! `linter lock` accepts the spec as it is, and pins every module by its SHA-256 in `arch.lock`;
-//! `check` refuses a spec that changed since. `arch.view`, when it is kept, has what was wrong when
-//! `linter view --accept` was last run: later checks tell only what is new.
+//! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
+//! `linter accept` was last run: later checks tell only what is new.
 
 /// What a spec is and how it is written, in Markdown: what this file starts with.
 #[must_use]

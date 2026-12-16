@@ -2,9 +2,9 @@
 
 use anyhow::{Result, ensure};
 use clap::Subcommand;
-use repo::Repo;
+use index::Index;
 use serde::Serialize;
-use store::{Note, Store, Symbol, Usage, about, note, symbol, usage};
+use store::{Note, Symbol, Usage, note, symbol, usage};
 
 /// How many are answered when nobody says.
 const MAX: u32 = 8;
@@ -76,40 +76,36 @@ impl From<&Symbol> for Place {
 }
 
 impl Ask {
-    pub(crate) fn answer(&self, repo: &Repo) -> Result<Found> {
-        let lock = repo.kept.locked()?;
-        let store = repo.index(&lock)?;
+    pub(crate) fn answer(&self, index: &Index) -> Result<Found> {
+        let store = &index.store;
         let places = |found: &[Symbol]| Found::Symbols(found.iter().map(Place::from).collect());
         Ok(match self {
             Self::About { question, max } => {
                 let question = question.join(" ");
-                let vector = repo
-                    .model(&lock)?
-                    .and_then(|model| model.vectors(std::slice::from_ref(&question)).pop());
-                let found = about(&store, &question, vector.as_deref(), *max as usize)?;
+                let found = index.about(&question, *max as usize)?;
                 ensure!(!found.is_empty(), "nothing here is about that: ask in other words");
                 places(&found)
             }
             Self::Find { name, max } => {
-                let found = symbol::db::named(&store, name, *max)?;
+                let found = symbol::db::named(store, name, *max)?;
                 ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
                 places(&found)
             }
             Self::Outline { file } => {
-                let found = symbol::db::within(&store, &repo.folder.existing(file)?)?;
+                let found = symbol::db::within(store, &index.folder.existing(file)?)?;
                 ensure!(!found.is_empty(), "nothing is declared in {file}");
                 places(&found)
             }
             Self::Show { name } => {
-                Found::One(Box::new(shown(repo, &store, &symbol::db::one(&store, name)?)?))
+                Found::One(Box::new(shown(index, &symbol::db::one(store, name)?)?))
             }
             Self::Note { name, text, by } => {
-                let one = symbol::db::one(&store, name)?;
+                let one = symbol::db::one(store, name)?;
                 let symbol = if one.kind == "file" { String::new() } else { one.name.clone() };
                 let text = text.join(" ");
                 ensure!(!text.trim().is_empty(), "there is nothing to note");
                 note::db::add(
-                    &store,
+                    store,
                     &Note { path: one.path.clone(), symbol, author: by.clone(), text },
                 )?;
                 Found::Said { noted: one.place() }
@@ -118,7 +114,8 @@ impl Ask {
     }
 }
 
-fn shown(repo: &Repo, store: &Store, one: &Symbol) -> Result<Shown> {
+fn shown(index: &Index, one: &Symbol) -> Result<Shown> {
+    let store = &index.store;
     let file = one.kind == "file";
     let notes = note::db::of(store, &one.path)?
         .0
@@ -136,7 +133,7 @@ fn shown(repo: &Repo, store: &Store, one: &Symbol) -> Result<Shown> {
     };
     Ok(Shown {
         place: Place::from(one),
-        code: if file { String::new() } else { repo.folder.lines(&one.path, one.lines)? },
+        code: if file { String::new() } else { index.folder.lines(&one.path, one.lines)? },
         used_by: usage::db::of(store, one)?.iter().map(by).collect(),
         uses: usage::db::by(store, one)?
             .iter()

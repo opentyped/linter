@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use packager::{Reach, Source};
 
-use crate::{Graph, Package, module::above};
+use path::above;
+
+use crate::{Graph, Package};
 
 /// The packages with code that sees only those they refer to.
 pub(crate) struct Borders {

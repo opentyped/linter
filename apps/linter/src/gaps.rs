@@ -4,9 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
+use arch::{Accepted, Arch, Lock};
 use graph::{Graph, Target};
 use host::located;
-use repo::{Lock, Repo, View};
 use spec::{Layer, Located, Spec, empty, place};
 
 use crate::outline::{Sees, most};
@@ -18,12 +18,12 @@ pub(crate) const MAX: usize = 100;
 /// is empty. Nothing when it has one.
 type Placed<'a> = (&'a str, Option<String>);
 
-/// All that the spec of `repo` does not say of its files, and what it says of none.
-pub(crate) fn answer(repo: &Repo, max: usize, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.kept.locked()?)?;
+/// All that the spec of `arch` does not say of its files, and what it says of none.
+pub(crate) fn answer(arch: &Arch, max: usize, sees: Sees) -> Result<String> {
+    let project = arch.project(&arch.kept.locked()?)?;
     let (spec, files) = (&project.spec, &project.graph.files);
     // What the spec itself is kept in is nothing to describe.
-    let own = [Spec::FILE, Lock::FILE, View::FILE];
+    let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
     let listed = || files.iter().filter(|file| !own.contains(&&*file.path) && sees(&file.path));
     let placed: Vec<Placed> =
         listed().map(|file| (file.path.as_str(), lost(&spec.layers, located(file)))).collect();

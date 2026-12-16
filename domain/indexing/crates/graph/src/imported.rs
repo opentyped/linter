@@ -2,13 +2,15 @@
 
 use lang::{Binding, Here, Kind, Path, Root};
 
+use path::{along, join, parent, within};
+
 use crate::{
     File, Origin, Spelled, Target,
     addresses::Addresses,
     code::Code,
     found::Found,
     memory::Trail,
-    module::{Place, along, join, parent, within},
+    module::Place,
     scope::{Scope, Site, only},
 };
 

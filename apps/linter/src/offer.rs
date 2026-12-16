@@ -3,10 +3,11 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
+use arch::{Arch, Lock};
 use catalog::{Catalog, Entry, Example};
-use repo::{Lock, Repo};
 use serde::Serialize;
 use serde_json::{Value, json};
+use source::Cache;
 
 /// The catalog this program was released with; one that was built by hand has none.
 pub(crate) fn offered() -> Result<Option<Catalog>> {
@@ -42,15 +43,15 @@ pub(crate) struct Described {
     pub(crate) note: Option<String>,
 }
 
-/// All that what is called `name` says of itself: as the spec of `repo` has it, or the release.
+/// All that what is called `name` says of itself: as the spec of `arch` has it, or the release.
 /// A spec that does not read yet is when this is asked most: then it is the release's, and why.
-pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Described> {
+pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
     let name = name.to_owned();
     if name == "arch.spec" {
         return Ok(Described { name, about: spec::about(), example: None, note: None });
     }
     let entry = offered()?.and_then(|catalog| catalog.find(&name).cloned());
-    let own = repo.map(|repo| repo.about(&name)).transpose();
+    let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
     let (own, note) = match (own.map(Option::flatten), &entry) {
         (Ok(None), Some(entry)) => {
             let how = match entry.named() {
@@ -110,33 +111,33 @@ impl Taken {
     }
 }
 
-/// Has the spec of `repo` name each of `names`: all of them, or none.
-pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
+/// Has the spec of `arch` name each of `names`: all of them, or none.
+pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
     let catalog = catalog()?;
     let entry = |name: &String| {
         catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let locked = repo.kept.locked().is_ok();
-    let new = repo.draft().add(&entries)?;
+    let locked = arch.kept.locked().is_ok();
+    let new = arch.draft()?.add(&entries)?;
     if locked {
-        relock(repo, false)?;
+        relock(arch, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
-    let (lacking, idle) = (repo.draft().lacking()?, repo.draft().idle()?);
+    let (lacking, idle) = (arch.draft()?.lacking()?, arch.draft()?.idle()?);
     let idle = added.iter().filter(|name| idle.contains(*name)).cloned().collect();
     Ok(Taken { added, locked, lacking, idle })
 }
 
-/// Has the spec of `repo` name what it has of another release as it is in this one, and locks it.
+/// Has the spec of `arch` name what it has of another release as it is in this one, and locks it.
 /// Says what it did.
-pub(crate) fn upgrade(directory: &Path, cache: &Path) -> Result<String> {
-    let moved = repo::settle(directory)?;
-    let mut repo = Repo::open(directory, cache)?;
-    repo.kept.locked()?;
+pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
+    let moved = arch::settle(directory)?;
+    let mut arch = Arch::open(directory, cache)?;
+    arch.kept.locked()?;
     let Catalog { version, entries } = catalog()?;
-    let spec = repo.kept.spec()?;
+    let spec = arch.kept.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
     for url in spec.modules() {
         // `<releases>/<version>/<file>`.
@@ -153,8 +154,8 @@ pub(crate) fn upgrade(directory: &Path, cache: &Path) -> Result<String> {
             gone.insert(format!("{version} has no {file}: {url} stays"));
         }
     }
-    repo.draft().replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
-    relock(&repo, false)?;
+    arch.draft()?.replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
+    relock(&arch, false)?;
     let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
     says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
     says.extend(gone);
@@ -162,16 +163,16 @@ pub(crate) fn upgrade(directory: &Path, cache: &Path) -> Result<String> {
 }
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
-pub(crate) fn init(directory: &Path, cache: &Path) -> Result<String> {
-    let text = repo::start(directory, &catalog()?)?;
-    relock(&Repo::open(directory, cache)?, false)?;
+pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
+    let text = arch::start(directory, &catalog()?)?;
+    relock(&Arch::open(directory, cache)?, false)?;
     Ok(text)
 }
 
-/// Locks `repo` to its spec as it is: what is of the release, to what that was released with; what
+/// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
-pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
-    let mut known = if anew { Lock::default() } else { repo.kept.last()? };
+pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
+    let mut known = if anew { Lock::default() } else { arch.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = offered()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
@@ -179,5 +180,5 @@ pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
             known.modules.entry(url).or_insert(sha256);
         }
     }
-    repo.kept.lock(&repo.current(&known)?)
+    arch.kept.lock(&arch.current(&known)?)
 }

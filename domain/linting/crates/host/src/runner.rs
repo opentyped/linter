@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result, anyhow};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule, inside, overlap, place};
 use wasmtime::{
-    Cache, CacheConfig, Config, Engine, Store,
+    Engine, Store,
     component::{Component, Linker},
 };
 use wasmtime_wasi::{FsPerms, WasiCtxBuilder, p2::add_to_linker_sync};
@@ -16,20 +16,6 @@ use crate::{
     project::Project,
     state::State,
 };
-
-/// An engine for rules and grammars, which keeps what it compiled in wasmtime's own cache.
-///
-/// # Errors
-///
-/// When there is no place for that cache.
-pub fn engine() -> Result<Engine> {
-    let engine = || {
-        let mut config = Config::new();
-        config.cache(Some(Cache::new(CacheConfig::new())?));
-        Engine::new(&config)
-    };
-    engine().map_err(|error| anyhow!("starting wasmtime: {error:#}"))
-}
 
 /// What the rule that is `wasm` says of itself. It is given nothing of any repository.
 ///

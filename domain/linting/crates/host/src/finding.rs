@@ -27,7 +27,7 @@ pub struct Finding {
 pub struct Findings {
     /// What has to be fixed, by path.
     pub findings: Vec<Finding>,
-    /// What was wrong already when it was last looked at: see `arch.view`.
+    /// What is wrong, and was accepted: see `arch.accepted`.
     pub known: Vec<Finding>,
     /// What the spec lets stand.
     pub excepted: Vec<Finding>,

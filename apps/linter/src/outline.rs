@@ -3,9 +3,9 @@
 use std::{cmp::Reverse, collections::BTreeMap};
 
 use anyhow::{Result, ensure};
+use arch::{Arch, Project};
 use graph::{File, Outline};
 use host::located;
-use repo::{Project, Repo};
 use spec::place;
 
 /// Whether what is at a path is to be shown.
@@ -26,15 +26,15 @@ pub(crate) const MOST: usize = 80_000;
 /// What the files at `at` declare: a file, a directory, a layer by its name, or all. More than
 /// `most` letters are refused, with how much there is of each part.
 pub(crate) fn answer(
-    repo: &Repo,
+    arch: &Arch,
     at: Option<&str>,
     public: bool,
     most: Option<usize>,
     sees: Sees,
 ) -> Result<String> {
-    let project = repo.project(&repo.kept.locked()?)?;
+    let project = arch.project(&arch.kept.locked()?)?;
     let files = match at.map(str::trim).filter(|at| !at.is_empty()) {
-        Some(at) => within(repo, &project, at)?,
+        Some(at) => within(arch, &project, at)?,
         None => project.graph.files.iter().collect(),
     };
     let outlines =
@@ -49,9 +49,9 @@ pub(crate) fn answer(
 }
 
 /// The files at `at`: in that directory, or else in the layer of that name.
-fn within<'a>(repo: &Repo, project: &'a Project, at: &str) -> Result<Vec<&'a File>> {
+fn within<'a>(arch: &Arch, project: &'a Project, at: &str) -> Result<Vec<&'a File>> {
     let files = project.graph.files.iter();
-    if let Ok(path) = repo.folder.existing(at) {
+    if let Ok(path) = arch.folder.existing(at) {
         let below = if path.is_empty() { String::new() } else { format!("{path}/") };
         let is = |file: &&File| file.path == path || file.path.starts_with(&below);
         return Ok(files.filter(is).collect());

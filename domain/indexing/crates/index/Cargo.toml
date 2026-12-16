@@ -1,0 +1,19 @@
+[package]
+name = "index"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What is known of a codebase, kept as its code is"
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+graph.workspace = true
+model.workspace = true
+source.workspace = true
+store.workspace = true
+
+[lints]
+workspace = true

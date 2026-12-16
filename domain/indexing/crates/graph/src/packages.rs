@@ -5,7 +5,9 @@ use std::cmp::Reverse;
 use lang::{Language, Path};
 use packager::{Dependency, Reach, Source};
 
-use crate::{Package, Target, pattern::starts, scope::Site};
+use path::starts;
+
+use crate::{Package, Target, scope::Site};
 
 /// All of them.
 #[derive(Clone, Copy)]

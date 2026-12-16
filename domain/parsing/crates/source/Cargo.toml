@@ -1,0 +1,26 @@
+[package]
+name = "source"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Gets a codebase, and reads all of it"
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+cacache.workspace = true
+git2.workspace = true
+include_dir.workspace = true
+lang.workspace = true
+manifest.workspace = true
+packager.workspace = true
+path.workspace = true
+rayon.workspace = true
+thread_local.workspace = true
+ureq.workspace = true
+wasmtime.workspace = true
+
+[lints]
+workspace = true
