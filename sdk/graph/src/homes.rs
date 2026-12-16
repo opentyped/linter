@@ -7,7 +7,7 @@ use lang::{Language, Names};
 use crate::{
     Graph, Package,
     module::{Modules, aside, module},
-    scopes::Site,
+    scope::Site,
     settings::Settings,
 };
 
@@ -73,7 +73,7 @@ impl<'a> Homes<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.settings.get(site.language.family())?.find(&site.file.path, text, find)
+        self.settings.get(site.language.family())?.find(&site.scope.file().path, text, find)
     }
 
     /// The file at `path`, from the root.

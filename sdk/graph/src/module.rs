@@ -19,6 +19,13 @@ pub(crate) struct Place<'a> {
     pub(crate) rest: Vec<String>,
 }
 
+impl Place<'_> {
+    /// Its file: `own`, when that is among them.
+    pub(crate) fn file(&self, own: u32) -> u32 {
+        if self.files.contains(&own) { own } else { self.files[0] }
+    }
+}
+
 impl Modules {
     pub(crate) fn insert(&mut self, module: String, file: u32) {
         self.files.entry(module).or_default().push(file);

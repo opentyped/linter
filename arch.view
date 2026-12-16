@@ -1,6 +1,31 @@
 // What `linter view` saw. `linter check` tells what is new since.
 
 problems {
+    entities "sdk/graph/src/above.rs" "`Above` stands for nothing the spec names"
+    entities "sdk/graph/src/above.rs" "`Heirs` stands for nothing the spec names"
+    entities "sdk/graph/src/anywhere.rs" "`Anywhere` stands for nothing the spec names"
+    entities "sdk/graph/src/declared.rs" "`Declared` stands for nothing the spec names"
+    entities "sdk/graph/src/declared.rs" "`Declaring` stands for nothing the spec names"
+    entities "sdk/graph/src/declared.rs" "`Spaced` stands for nothing the spec names"
+    entities "sdk/graph/src/found.rs" "`Found` stands for nothing the spec names"
+    entities "sdk/graph/src/homes.rs" "`Homes` stands for nothing the spec names"
+    entities "sdk/graph/src/imported.rs" "`Imported` stands for nothing the spec names"
+    entities "sdk/graph/src/index.rs" "`Index` stands for nothing the spec names"
+    entities "sdk/graph/src/memory.rs" "`Memory` stands for nothing the spec names"
+    entities "sdk/graph/src/memory.rs" "`Seen` stands for nothing the spec names"
+    entities "sdk/graph/src/needs.rs" "`Needs` stands for nothing the spec names"
+    entities "sdk/graph/src/outline.rs" "`Says` stands for nothing the spec names"
+    entities "sdk/graph/src/scan.rs" "`Scanner` stands for nothing the spec names"
+    entities "sdk/graph/src/settings.rs" "`Covered` stands for nothing the spec names"
+    entities "sdk/graph/src/settings.rs" "`Given` stands for nothing the spec names"
+    entities "sdk/graph/src/settings.rs" "`Nearest` stands for nothing the spec names"
+    entities "sdk/graph/src/settings.rs" "`Reader` stands for nothing the spec names"
+    entities "sdk/graph/src/settings.rs" "`Said` stands for nothing the spec names"
+    entities "sdk/graph/src/settle.rs" "`Inherited` stands for nothing the spec names"
+    entities "sdk/graph/src/settle.rs" "`Others` stands for nothing the spec names"
+    entities "sdk/graph/src/typed.rs" "`Known` stands for nothing the spec names"
+    entities "sdk/graph/src/typed.rs" "`Typing` stands for nothing the spec names"
+    entities "sdk/graph/src/whole.rs" "`Whole` stands for nothing the spec names"
 }
 
 layers {

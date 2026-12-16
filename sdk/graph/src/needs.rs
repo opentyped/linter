@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use lang::{Here, Path};
 use packager::{Dependency, Reach, Source};
 
-use crate::{Package, Target, homes::Homes, module::Place, pattern::starts, scopes::Site};
+use crate::{Package, Target, homes::Homes, module::Place, pattern::starts, scope::Site};
 
 /// What the packages of the project need.
 pub(crate) struct Needs<'i, 'a> {
@@ -22,7 +22,8 @@ impl<'i> Needs<'i, '_> {
 
     /// The packages whose directory `site` is in, the nearest first.
     fn nesting(&self, site: Site) -> Vec<&Package> {
-        let holds = |one: &&Package| one.speaks(site.language) && one.holds(&site.file.path);
+        let holds =
+            |one: &&Package| one.speaks(site.language) && one.holds(&site.scope.file().path);
         let mut around: Vec<&Package> = self.homes.packages.iter().filter(holds).collect();
         around.sort_by_key(|package| Reverse(package.directory().len()));
         around
@@ -55,7 +56,7 @@ impl<'i> Needs<'i, '_> {
             || self.homes.packages.iter().filter(|package| package.speaks(site.language));
         if imports.here == Here::Directory && imports.submodules {
             let under = |source: &str| modules.under(imports, source, parts, rest);
-            let own = packages().filter(|package| package.holds(&site.file.path));
+            let own = packages().filter(|package| package.holds(&site.scope.file().path));
             let own = own.max_by_key(|package| package.directory().len());
             let near =
                 own.and_then(|own| own.manifest.roots.iter().find_map(|source| under(source)));

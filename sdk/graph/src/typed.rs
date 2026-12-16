@@ -4,7 +4,12 @@ use std::{collections::HashMap, ops::Range};
 
 use lang::{Kind, Named, Node, Part, Path, Space, Types};
 
-use crate::{Graph, Spelled, Target, found::Found, index::Index, scopes::Site};
+use crate::{
+    Graph, Spelled, Target,
+    found::Found,
+    index::Index,
+    scope::{Scope, Site},
+};
 
 /// The types of a file's declarations, looked up.
 pub(crate) struct Known {
@@ -36,10 +41,10 @@ impl Typing<'_, '_> {
     /// The parameters in the file at `at` whose type is known to name nothing of the project:
     /// the node, and which of its parameters.
     fn outside(&self, at: u32, types: &Types) -> Vec<(u32, usize)> {
-        let file = &self.index.scopes.graph.files[at as usize];
+        let file = &self.index.code.graph.files[at as usize];
         let Some(language) = &file.language else { return Vec::new() };
-        let named = &self.index.scopes.names[at as usize].named;
-        let site = Site::new(file, language, 0);
+        let named = &self.index.code.names[at as usize].named;
+        let site = Site::new(Scope::of(&self.index.code, file.nodes.start), language);
         let roots = &language.imports().roots;
         let ours = |named: &Named| {
             let Some(found) = self.index.find(site, named) else { return false };
@@ -59,8 +64,8 @@ impl Typing<'_, '_> {
     /// The types of the project that what is in the file at `at` is a member of.
     fn owners(&self, at: u32) -> Vec<(u32, u32)> {
         let mut owners: HashMap<u32, u32> = HashMap::new();
-        for node in self.index.scopes.graph.nodes_of(&self.index.scopes.graph.files[at as usize]) {
-            let parent = node.parent.map(|parent| &self.index.scopes.graph.nodes[parent as usize]);
+        for node in self.index.code.graph.nodes_of(&self.index.code.graph.files[at as usize]) {
+            let parent = node.parent.map(|parent| &self.index.code.graph.nodes[parent as usize]);
             let owner = match parent {
                 _ if node.kind == Kind::Impl => self.kind(node.id, &node.name),
                 Some(parent) if parent.kind.is_type() => Some(parent.id),
@@ -77,9 +82,11 @@ impl Typing<'_, '_> {
 
     /// The type of the project called `name` at `node`.
     fn kind(&self, node: u32, name: &str) -> Option<u32> {
-        let file = &self.index.scopes.graph.files[self.index.scopes.file(node) as usize];
-        let site =
-            Site { space: Some(Space::Type), ..Site::new(file, file.language.as_ref()?, node) };
+        let file = &self.index.code.graph.files[self.index.code.file(node) as usize];
+        let site = Site {
+            space: Some(Space::Type),
+            ..Site::new(Scope::of(&self.index.code, node), file.language.as_ref()?)
+        };
         let (name, rooted) = site.language.imports().unrooted(name);
         let path = Path { text: name.to_owned(), member: None, rooted };
         let (Spelled { text, .. }, Found { to, .. }) = self.index.look(site, &path)?;
@@ -88,7 +95,7 @@ impl Typing<'_, '_> {
             let rest = text.strip_suffix(node.name.as_str());
             rest.is_some_and(|rest| !rest.ends_with(|it: char| it.is_alphanumeric() || it == '_'))
         };
-        let node = &self.index.scopes.graph.nodes[to? as usize];
+        let node = &self.index.code.graph.nodes[to? as usize];
         Some(node.id).filter(|_| node.kind.is_type() && whole(node))
     }
 }

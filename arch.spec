@@ -13,6 +13,7 @@ architect "modules/architects/domains.yaml"
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "flow" "target/wasm32-wasip2/release/flow.wasm"
 rule "cohesive" "target/wasm32-wasip2/release/cohesive.wasm"
+rule "entities" "target/wasm32-wasip2/release/entities.wasm"
 rule "inherit" "target/wasm32-wasip2/release/inherit.wasm"
 rule "opens" "target/wasm32-wasip2/release/opens.wasm"
 rule "carries" "target/wasm32-wasip2/release/carries.wasm"
@@ -150,6 +151,43 @@ layer "sdk" "sdk" {
         uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
         external "anyhow" "globset" "leiden_rs" "rayon" "rust_stemmers" "thread_local"
+        // What is not here is in arch.view until it is gone: add a thing, and not a helper.
+        entities {
+            Graph "everything there is: files, what they declare, and what that uses"
+            File "one file of the project, in a language or in none"
+            Reference "one place where something is used by its name"
+            Spelled "a name in full, and how much of it is the path"
+            Target "where a name leads: a file, several, a package from outside, or not known"
+            Origin "what something is outside, when the project only passes it on"
+            Paths "which files of a directory are read"
+
+            Code "all files read, with what is declared and given in each"
+            Scope "a place with names of its own: a file, a module, a type, a function"
+            Site "a name where it is written, and what is expected there"
+            Symbols "types as one thing each, however many files they are in"
+            Sight "what can be seen of the project from one place"
+            Borders "which packages the code of a package sees"
+            Alias "a name that stands for others, as a path of the project"
+            Aliases "those that are looked through together"
+            Pattern "a text with one star for any other"
+            Fit "how a text is as a pattern says"
+            Modules "the files of a language, by the module each is"
+            Place "where a path leads: the files of a module, and what is left of the path"
+
+            Package "what a manifest is of: a name, a directory, and what it needs"
+            Workspace "packages that are worked on together"
+            Ecosystem "what reads the manifests of one language"
+            Settings "what files as tsconfig.json say of the names below them"
+
+            Uses "who uses what, asked of a graph"
+            Link "two files, and how often one uses the other"
+            Outline "code without what is inside of it"
+            Search "finding what is called as some words are"
+            Text "the words of one declaration, for a search by what it is about"
+            Words "how telling each word is in a project"
+            Cluster "declarations that use each other more than others"
+            Clusters "a project taken apart into those"
+        }
     }
 
     layer "architect" "architect" {

@@ -5,40 +5,39 @@ use lang::Kind;
 use crate::{
     borders::Borders,
     declared::{Declared, Spaced},
-    scopes::{Scopes, Site},
+    scope::Site,
 };
 
 /// The project from where a name is written.
-pub(crate) struct Sight<'i, 'a> {
-    scopes: &'i Scopes<'a>,
+pub(crate) struct Sight<'i> {
     borders: &'i Borders,
     site: Site<'i>,
 }
 
-impl<'i, 'a> Sight<'i, 'a> {
-    pub(crate) const fn new(scopes: &'i Scopes<'a>, borders: &'i Borders, site: Site<'i>) -> Self {
-        Self { scopes, borders, site }
+impl<'i> Sight<'i> {
+    pub(crate) const fn new(borders: &'i Borders, site: Site<'i>) -> Self {
+        Self { borders, site }
     }
 
-    const fn declared(&self) -> &Declared<'a> {
-        &self.scopes.declared
+    const fn declared(&self) -> &Declared<'i> {
+        &self.site.scope.code.declared
     }
 
     fn sees(&self, file: u32) -> bool {
-        self.borders.sees(self.scopes.file(self.site.node), file)
+        self.borders.sees(self.site.scope.node.file, file)
     }
 
     /// Every node that `name` is the whole name of.
     pub(crate) fn named(&self, name: &[String]) -> Vec<u32> {
         let mut named = self.declared().named(self.site.language, name);
-        named.retain(|node| self.sees(self.scopes.file(*node)));
+        named.retain(|node| self.sees(self.site.scope.code.file(*node)));
         named
     }
 
     /// Those of them that can be what is named at the site.
     pub(crate) fn fitting(&self, name: &[String]) -> Vec<u32> {
         let mut named = self.named(name);
-        named.retain(|node| self.site.fits(self.scopes.graph.nodes[*node as usize].kind));
+        named.retain(|node| self.site.fits(self.site.scope.code.graph.nodes[*node as usize].kind));
         self.counted(named, self.site.arity)
     }
 
@@ -49,7 +48,7 @@ impl<'i, 'a> Sight<'i, 'a> {
 
     /// Those of `nodes` that are no type of another number of others than `arity`.
     fn counted(&self, mut nodes: Vec<u32>, arity: Option<usize>) -> Vec<u32> {
-        let (graph, symbols) = (self.scopes.graph, &self.scopes.symbols);
+        let (graph, symbols) = (self.site.scope.code.graph, &self.site.scope.code.symbols);
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
         nodes.retain(|node| {
             let counts = arity.filter(|_| is_type(graph.nodes[*node as usize].kind));
