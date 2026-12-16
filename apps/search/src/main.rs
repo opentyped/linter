@@ -28,6 +28,8 @@ struct Arguments {
 enum Command {
     /// Make an index of the repository: it is kept in `arch/`, and follows the code from then on.
     Init,
+    /// Keep the index as the code is for as long as this runs: every answer is quick then.
+    Watch,
     #[command(flatten)]
     Ask(Ask),
 }
@@ -45,12 +47,24 @@ fn main() -> ExitCode {
 fn run() -> Result<()> {
     let Arguments { directory, json, ask } = Arguments::parse();
     let cache = Cache::own()?;
-    let Command::Ask(ask) = ask else {
-        let index = Index::init(&directory, &cache)?;
-        output::line(&format!("{} is indexed", index.folder.root.display()));
-        return Ok(());
-    };
-    let found = ask.answer(&Index::open(&directory, &cache)?)?;
-    output::line(&if json { serde_json::to_string_pretty(&found)? } else { found.to_string() });
+    match ask {
+        Command::Init => {
+            let index = Index::init(&directory, &cache)?;
+            output::line(&format!("{} is indexed", index.folder.root.display()));
+        }
+        Command::Watch => {
+            let index = Index::open(&directory, &cache)?;
+            output::line(&format!("{} is watched", index.folder.root.display()));
+            index.watch(|| output::line("the code changed, and is indexed"))?;
+        }
+        Command::Ask(ask) => {
+            let found = ask.answer(&Index::open(&directory, &cache)?)?;
+            output::line(&if json {
+                serde_json::to_string_pretty(&found)?
+            } else {
+                found.to_string()
+            });
+        }
+    }
     Ok(())
 }

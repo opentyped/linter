@@ -2,8 +2,9 @@
 
 use std::{
     fs::{create_dir_all, read_dir, remove_dir_all, write},
+    io::{BufRead as _, BufReader},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
 use anyhow::{Context as _, Result, ensure};
@@ -123,5 +124,20 @@ fn another_repository_is_not_asked() -> Result<()> {
     assert!(
         ask(&inner, &["status"]).is_err_and(|error| error.to_string().contains("`init` makes one"))
     );
+    Ok(())
+}
+
+#[test]
+fn watches_the_code() -> Result<()> {
+    let place = made("watched")?;
+    let mut watch = Command::new(env!("CARGO_BIN_EXE_search"));
+    let mut watch = watch.arg("-C").arg(&place).arg("watch").stdout(Stdio::piped()).spawn()?;
+    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
+    let first = says.next().context("it ended")??;
+    write(place.join("bank.py"), format!("import os\n{BANK}"))?;
+    let second = says.next().context("it ended")??;
+    watch.kill()?;
+    watch.wait()?;
+    assert!(first.ends_with("is watched") && second.contains("changed"), "{first}\n{second}");
     Ok(())
 }

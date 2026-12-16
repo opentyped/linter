@@ -2,9 +2,9 @@
 
 use std::io::{Write as _, stderr, stdout};
 
-#[expect(clippy::let_underscore_must_use, reason = "who read it went away")]
-pub(crate) fn line(text: &str) {
-    let _ = writeln!(stdout(), "{}", text.trim_end());
+/// Whether somebody still reads it.
+pub(crate) fn line(text: &str) -> bool {
+    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }
 
 #[expect(clippy::let_underscore_must_use, reason = "who read it went away")]

@@ -12,6 +12,7 @@ doctest = false
 anyhow.workspace = true
 graph.workspace = true
 model.workspace = true
+notify.workspace = true
 source.workspace = true
 store.workspace = true
 

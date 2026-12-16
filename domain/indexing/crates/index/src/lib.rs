@@ -2,5 +2,6 @@
 //! finds what is there now.
 
 mod index;
+mod watch;
 
 pub use index::Index;

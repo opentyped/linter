@@ -44,6 +44,7 @@ leiden-rs = { version = "0.8.1", default-features = false }
 rayon = "1.12"
 roxmltree = "0.21"
 model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }
+notify = "8.2"
 nodejs-semver = "8.0.1"
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 rust-stemmers = "1.2"
