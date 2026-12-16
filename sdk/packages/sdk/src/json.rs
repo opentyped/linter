@@ -1,7 +1,7 @@
 //! JSON as `JSON.parse` takes it, with the lines things are on.
 
 use anyhow::{Context as _, Result};
-pub use jsonc_parser::ast::Value;
+pub use jsonc_parser::ast::{ObjectProp, Value};
 use jsonc_parser::{CollectOptions, ParseOptions, parse_to_ast};
 
 /// What is JSON, and nothing of what others add to it.

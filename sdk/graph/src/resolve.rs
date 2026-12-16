@@ -239,7 +239,7 @@ impl Index<'_> {
             let Some(own) = self.meant(site, &path.text) else {
                 return Found::at(self.external(site, path), None);
             };
-            let file = self.entry(own.0);
+            let file = self.path(&own.0.path);
             let node = file.map(|file| self.graph.files[file as usize].nodes.start);
             return Found::at(file.map_or(Target::Unknown, Target::File), node);
         };
@@ -312,13 +312,9 @@ impl Index<'_> {
             Here::Directory | Here::Anywhere => None,
         };
         let aliased = || {
-            let find = |path: &str| {
-                let own = self.path(path).and_then(|at| self.alone(modules, at));
-                let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
-                own.or_else(|| Some(modules.under(imports, "", &parts, &[])?.files))
-            };
+            let find = |path: &str| self.at(site.language, modules, path);
             let files = self.aliased(site, &path.text, find)?;
-            Some(Place { files, rest: rest.clone() })
+            Some(Place { files: files.into(), rest: rest.clone() })
         };
         beside.or_else(aliased).or_else(|| self.packaged(site, &parts, &rest))
     }
@@ -336,11 +332,6 @@ impl Index<'_> {
 /// `path` from the directory of `file`.
 fn from(file: &str, path: &str) -> String {
     along(parent(file), path)
-}
-
-pub(crate) fn starts(text: &str, name: &str, separator: &str) -> bool {
-    let rest = text.strip_prefix(name).filter(|_| !name.is_empty());
-    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(separator))
 }
 
 impl Spelled {

@@ -1,7 +1,7 @@
 //! Where files are as modules: `src/models/wallet.rs` is the module `src/models/wallet`,
 //! and `src/models/mod.rs` is `src/models`. A namespace `App\Models` is `App/Models`.
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use lang::{Here, Imports, Language};
 
@@ -15,7 +15,7 @@ pub(crate) struct Modules {
 /// Where a path leads: the files of one module, and the names left over inside them.
 #[derive(Debug)]
 pub(crate) struct Place<'a> {
-    pub(crate) files: &'a [u32],
+    pub(crate) files: Cow<'a, [u32]>,
     pub(crate) rest: Vec<String>,
 }
 
@@ -32,8 +32,8 @@ impl Modules {
     /// The module of the longest start of `parts` under `base`, at least `least` of them.
     pub(crate) fn find(&self, base: &str, parts: &[String], least: usize) -> Option<Place<'_>> {
         (least..=parts.len()).rev().find_map(|used| {
-            let files = self.files.get(&join(base, &parts[..used]))?;
-            Some(Place { files, rest: parts[used..].to_vec() })
+            let files = self.files.get(&join(base, &parts[..used]))?.as_slice();
+            Some(Place { files: files.into(), rest: parts[used..].to_vec() })
         })
     }
 
@@ -57,6 +57,12 @@ impl Modules {
         if imports.submodules {
             return self.find(base, &all, parts.len());
         }
+        let files = self.exact(imports, base, parts)?;
+        Some(Place { files: files.into(), rest: rest.to_vec() })
+    }
+
+    /// The files of the module at `parts` under `base`, all of them.
+    pub(crate) fn exact(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
         let exact = |parts: &[String]| {
             let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
             files.or_else(|| {
@@ -66,14 +72,13 @@ impl Modules {
                 (imports.index.contains(last) && inner.len() == 1).then_some(inner)
             })
         };
-        let files = exact(parts).or_else(|| {
+        exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
             let (last, outer) = parts.split_last()?;
             let stem =
                 imports.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
             exact(&[outer, &[stem.to_owned()]].concat())
-        })?;
-        Some(Place { files, rest: rest.to_vec() })
+        })
     }
 }
 

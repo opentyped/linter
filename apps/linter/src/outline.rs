@@ -1,6 +1,6 @@
 //! A folder or layer in signatures.
 
-use std::collections::BTreeMap;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use anyhow::{Result, ensure};
 use graph::File;
@@ -11,9 +11,12 @@ use spec::place;
 /// Whether what is at a path is to be shown.
 pub(crate) type Sees<'a> = &'a dyn Fn(&str) -> bool;
 
+/// What says how much there is that is not shown to who asks.
+pub(crate) const HIDDEN: &str = "not for you to see";
+
 /// Refuses what is called `name`, at `path`, to who is not to see it.
 pub(crate) fn may_see(sees: Sees, path: &str, name: &str) -> Result<()> {
-    ensure!(sees(path), "`{name}` is not for you to see");
+    ensure!(sees(path), "`{name}` is {HIDDEN}");
     Ok(())
 }
 
@@ -64,6 +67,14 @@ fn within<'a>(repo: &Repo, project: &'a Project, at: &str) -> Result<Vec<&'a Fil
     Ok(files)
 }
 
+/// Each of `counts`, the most first, and then by name.
+pub(crate) fn most<T: Ord>(counts: BTreeMap<T, usize>) -> Vec<(T, usize)> {
+    let mut counts: Vec<(T, usize)> = counts.into_iter().collect();
+    // As they are by name already, those that are as many stay so.
+    counts.sort_by_key(|(_, count)| Reverse(*count));
+    counts
+}
+
 /// How much there is of each directory below what all of `outlines` are in, the most first.
 fn too_much(outlines: &[(&str, String)], size: usize, public: bool) -> String {
     let first: Vec<&str> = outlines[0].0.split('/').collect();
@@ -77,8 +88,7 @@ fn too_much(outlines: &[(&str, String)], size: usize, public: bool) -> String {
         let part = path.split('/').take(depth).collect::<Vec<_>>().join("/");
         *parts.entry(part).or_default() += text.len();
     }
-    let mut parts: Vec<(String, usize)> = parts.into_iter().collect();
-    parts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let parts = most(parts);
     let parts = parts.iter().map(|(part, size)| format!("  {part}: {size}"));
     let less = if public { "" } else { ", or only what is public" };
     format!(

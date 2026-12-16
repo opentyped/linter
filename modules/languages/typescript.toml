@@ -40,7 +40,7 @@ member = "."
 [package]
 manifest = "package.json"
 workspace = "pnpm-workspace.yaml"
-aliases = ["tsconfig.json", "jsconfig.json"]
+aliases = [["tsconfig.json", "jsconfig.json"], ["package.json"]]
 module = "../../target/wasm32-wasip2/release/npm.wasm"
 
 [query]

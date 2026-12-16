@@ -130,6 +130,7 @@ const CASES: &[Case] = &[
         layer "vault" "src/vault" { uses }
         layer "other" "src/other" { uses }"#,
         &[
+            ("foundry.toml", "[profile.default]\nsrc = 'src'\n"),
             ("remappings.txt", "@own/=src/\nlib/far:@far/=src/\n"),
             ("src/token/Token.sol", "contract Token {}\n"),
             (
@@ -162,6 +163,293 @@ const CASES: &[Case] = &[
             ("page/two.ts", "export { two } from \"../code/two\";\n"),
         ],
         &["page/one.ts:1", "page/two.ts:1"],
+    ),
+    // `exports` by a pattern, and nothing else the package has.
+    (
+        "typescript javascript",
+        r#"layer "internal" "packages/ui/src/internal" { uses }
+        layer "web" "apps/web" { uses }"#,
+        &[
+            (
+                "apps/web/a.ts",
+                r#"import {b} from "@repo/ui/button"; export const a=b;
+"#,
+            ),
+            (
+                "apps/web/package.json",
+                r#"{"name":"web","dependencies":{"@repo/ui":"workspace:*"}}
+"#,
+            ),
+            (
+                "apps/web/tsconfig.json",
+                r#"{"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler"}}
+"#,
+            ),
+            (
+                "package.json",
+                r#"{"name":"root","private":true,"workspaces":["apps/*","packages/*"]}
+"#,
+            ),
+            (
+                "packages/ui/package.json",
+                r#"{"name":"@repo/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
+"#,
+            ),
+            ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
+        ],
+        &["apps/web/a.ts:1"],
+    ),
+    // What is only called as that is not it.
+    (
+        "typescript javascript",
+        r#"layer "internal" "packages/ui/button.ts" { uses }
+        layer "web" "apps/web" { uses }"#,
+        &[
+            (
+                "apps/web/a.ts",
+                r#"import {b} from "@repo/ui/button"; export const a=b;
+"#,
+            ),
+            (
+                "apps/web/package.json",
+                r#"{"name":"web","dependencies":{"@repo/ui":"workspace:*"}}
+"#,
+            ),
+            (
+                "apps/web/tsconfig.json",
+                r#"{"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler"}}
+"#,
+            ),
+            (
+                "package.json",
+                r#"{"name":"root","private":true,"workspaces":["apps/*","packages/*"]}
+"#,
+            ),
+            ("packages/ui/button.ts", "export const b=2;\n"),
+            (
+                "packages/ui/package.json",
+                r#"{"name":"@repo/ui","version":"1.0.0","exports":{"./*":"./src/internal/*.ts"}}
+"#,
+            ),
+            ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
+        ],
+        &[],
+    ),
+    // By who asks: what says the types is what is in it.
+    (
+        "typescript javascript",
+        r#"layer "lib" "packages/ui/lib" { uses }
+        layer "old" "packages/ui/index.ts" { uses }
+        layer "web" "apps/web" { uses }"#,
+        &[
+            (
+                "apps/web/a.ts",
+                r#"import {b} from "@repo/ui"; export const a=b;
+"#,
+            ),
+            (
+                "apps/web/package.json",
+                r#"{"name":"web","dependencies":{"@repo/ui":"workspace:*"}}
+"#,
+            ),
+            (
+                "apps/web/tsconfig.json",
+                r#"{"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler"}}
+"#,
+            ),
+            (
+                "package.json",
+                r#"{"name":"root","private":true,"workspaces":["apps/*","packages/*"]}
+"#,
+            ),
+            ("packages/ui/index.ts", "export const b=1;\n"),
+            ("packages/ui/lib/main.ts", "export const b=1;\n"),
+            ("packages/ui/lib/types.ts", "export const b=1;\n"),
+            (
+                "packages/ui/package.json",
+                r#"{"name":"@repo/ui","version":"1.0.0","exports":{".":{"types":"./lib/types.ts","default":"./lib/main.ts"}}}
+"#,
+            ),
+            ("packages/ui/src/internal/button.ts", "export const b=1;\n"),
+        ],
+        &["apps/web/a.ts:1", "apps/web/package.json:1"],
+    ),
+    // Where an alias is meant, nothing is looked for below `baseUrl`.
+    (
+        "typescript javascript",
+        r#"layer "ui" "src/ui" { uses }
+        layer "db" "src/db" { uses }"#,
+        &[
+            (
+                "package.json",
+                r#"{ "name":"t", "private":true }
+"#,
+            ),
+            ("src/db/q.ts", "export const q = 1;\n"),
+            (
+                "src/ui/a.ts",
+                r#"import { q } from "db/q"; export const a = q;
+"#,
+            ),
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "noEmit":true,"module":"esnext","moduleResolution":"bundler","ignoreDeprecations":"5.0", "baseUrl": "src", "paths": { "db/*": ["../generated/*"] } } }
+"#,
+            ),
+        ],
+        &[],
+    ),
+    // Of two aliases that say as much, the first is meant.
+    (
+        "typescript javascript",
+        r#"layer "ui" "src/ui" { uses }
+        layer "db" "src/db" { uses }"#,
+        &[
+            ("lib/db/q.ts", "export const q = 1;\n"),
+            (
+                "package.json",
+                r#"{ "name":"t", "private":true }
+"#,
+            ),
+            ("src/db/q.ts", "export const q = 1;\n"),
+            (
+                "src/ui/a.ts",
+                r#"import { q } from "@/db/q.js"; export const a = q;
+"#,
+            ),
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "noEmit":true,"module":"esnext","moduleResolution":"bundler","ignoreDeprecations":"5.0", "paths": { "@/*": ["./src/*"], "@/*.js": ["./lib/*"] } } }
+"#,
+            ),
+        ],
+        &["src/ui/a.ts:1"],
+    ),
+    // From the directory of who takes another.
+    (
+        "typescript javascript",
+        r#"layer "ui" "src/ui" { uses }
+        layer "db" "src/db" { uses }"#,
+        &[
+            (
+                "package.json",
+                r#"{ "name":"t", "private":true }
+"#,
+            ),
+            ("src/db/q.ts", "export const q = 1;\n"),
+            (
+                "src/ui/a.ts",
+                r#"import { q } from "@/db/q"; export const a = q;
+"#,
+            ),
+            (
+                "tsconfig.json",
+                r#"{ "compilerOptions": { "noEmit":true,"module":"esnext","moduleResolution":"bundler","ignoreDeprecations":"5.0", "paths": { "@/*": ["${configDir}/src/*"] } } }
+"#,
+            ),
+        ],
+        &["src/ui/a.ts:1"],
+    ),
+    // What is taken from a package of the workspace.
+    (
+        "typescript javascript",
+        r#"layer "ui" "apps/web/ui" { uses }
+        layer "db" "apps/web/db" { uses }"#,
+        &[
+            ("apps/web/db/q.ts", "export const q=1;\n"),
+            (
+                "apps/web/package.json",
+                r#"{"name":"web","devDependencies":{"@repo/tsconfig":"workspace:*"}}
+"#,
+            ),
+            (
+                "apps/web/tsconfig.json",
+                r#"{"extends":"@repo/tsconfig/base.json"}
+"#,
+            ),
+            (
+                "apps/web/ui/a.ts",
+                r#"import {q} from "~/db/q"; export const a=q;
+"#,
+            ),
+            (
+                "package.json",
+                r#"{"name":"root","private":true,"workspaces":["apps/*","packages/*"]}
+"#,
+            ),
+            (
+                "packages/tsconfig/base.json",
+                r#"{"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler","paths":{"~/*":["../../apps/web/*"]}}}
+"#,
+            ),
+            (
+                "packages/tsconfig/package.json",
+                r#"{"name":"@repo/tsconfig","version":"1.0.0"}
+"#,
+            ),
+        ],
+        &["apps/web/ui/a.ts:1"],
+    ),
+    // Of several files that are referred to, the one that covers it.
+    (
+        "typescript javascript",
+        r#"layer "ui" "src/ui" { uses }
+        layer "db" "src/db" { uses }"#,
+        &[
+            (
+                "package.json",
+                r#"{ "name":"t", "private":true }
+"#,
+            ),
+            ("src/db/q.ts", "export const q = 1;\n"),
+            (
+                "src/ui/a.ts",
+                r#"import { q } from "@/db/q"; export const a = q;
+"#,
+            ),
+            ("test/db/q.ts", "export const q=2;\n"),
+            (
+                "tsconfig.app.json",
+                r#"{"include":["src"],"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler","paths":{"@/*":["./src/*"]}}}
+"#,
+            ),
+            (
+                "tsconfig.json",
+                r#"{"files":[],"references":[{"path":"./tsconfig.app.json"},{"path":"./tsconfig.test.json"}]}
+"#,
+            ),
+            (
+                "tsconfig.test.json",
+                r#"{"include":["test"],"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler","paths":{"@/*":["./test/*"]}}}
+"#,
+            ),
+        ],
+        &["src/ui/a.ts:1"],
+    ),
+    // Names only a package itself has.
+    (
+        "typescript javascript",
+        r#"layer "ui" "src/ui" { uses }
+        layer "db" "src/db" { uses }"#,
+        &[
+            (
+                "package.json",
+                r##"{"name":"t","imports":{"#db/*":"./src/db/*.ts"}}
+"##,
+            ),
+            ("src/db/q.ts", "export const q = 1;\n"),
+            (
+                "src/ui/a.ts",
+                r##"import {q} from "#db/q"; export const a=q;
+"##,
+            ),
+            (
+                "tsconfig.json",
+                r#"{"compilerOptions":{"noEmit":true,"module":"esnext","moduleResolution":"bundler"}}
+"#,
+            ),
+        ],
+        &["src/ui/a.ts:1"],
     ),
     // Names for files of the project: taken from another file, found below `baseUrl`, said by those
     // a file refers to. Not those of a file nearer, nor where two do not agree.

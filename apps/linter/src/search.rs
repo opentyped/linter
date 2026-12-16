@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, ensure};
-use graph::{Graph, Kind, Node, Text, Words};
+use graph::{Graph, Kind, Node, Reference, Text, Words};
 use model::Model;
 use repo::{Project, Repo};
 
 use crate::{
-    graph::{one, place},
-    outline::{Sees, may_see},
+    graph::{leads, one, place, seen},
+    outline::{HIDDEN, Sees, may_see},
 };
 
 /// How many are answered when nobody says.
@@ -37,7 +37,7 @@ pub(crate) fn about(repo: &Repo, question: &str, max: usize, sees: Sees) -> Resu
     let found = found.filter(|node| sees(project.graph.path(node))).take(max);
     let found: Vec<(&Node, String)> = found.map(|node| (node, String::new())).collect();
     ensure!(!found.is_empty(), "no code here has a word of that: ask in other words");
-    told(repo, &project, &found)
+    told(repo, &project, &found, sees)
 }
 
 /// The nodes of `texts` by how near `model` has them to `question`, the nearest first.
@@ -65,19 +65,26 @@ pub(crate) fn like(repo: &Repo, name: &str, max: usize, sees: Sees) -> Result<St
     let found: Vec<(&Node, String)> =
         found.map(|(node, how)| (node, format!("{:.0}% ", how * 100.0))).collect();
     ensure!(!found.is_empty(), "nothing else here shares a word with `{name}`");
-    told(repo, &project, &found)
+    told(repo, &project, &found, sees)
 }
 
 /// Each of `found` after what is said of it, with what is around it; and the code of the first,
 /// as far as there is room.
-fn told(repo: &Repo, project: &Project, found: &[(&Node, String)]) -> Result<String> {
+fn told(repo: &Repo, project: &Project, found: &[(&Node, String)], sees: Sees) -> Result<String> {
     let graph = &project.graph;
     let (mut parts, mut room) = (Vec::new(), CODE);
     for (node, how) in found {
         let mut lines = vec![format!("{how}{} {}", place(graph, node), graph.says(node))];
-        lines.extend(around("used by", &users(graph, node)));
-        lines.extend(around("may be used by", &maybe(graph, node)));
-        lines.extend(around("uses", &used(graph, node)));
+        let from = |node: u32| sees(graph.path(&graph.nodes[node as usize]));
+        let (by, hidden_by) = seen(graph.dependents(node), |it| from(it.from));
+        let (maybe, hidden_maybe) = seen(graph.maybe(node), |(from, _)| sees(graph.path(from)));
+        let (to, hidden_to) =
+            seen(graph.dependencies(node), |it| leads(graph, it).is_none_or(sees));
+        lines.extend(around("used by", &users(graph, &by)));
+        lines.extend(around("may be used by", &unsure(graph, &maybe)));
+        lines.extend(around("uses", &used(graph, &to)));
+        let hidden = hidden_by + hidden_maybe + hidden_to;
+        lines.extend((hidden > 0).then(|| format!("  {HIDDEN}: {hidden} more")));
         let code = repo.code(graph.path(node), node.span)?;
         if code.len() <= room {
             room -= code.len();
@@ -97,16 +104,15 @@ fn around(what: &str, names: &[String]) -> Option<String> {
     (!names.is_empty()).then(|| format!("  {what}: {}{more}", names.join(", ")))
 }
 
-fn users(graph: &Graph, node: &Node) -> Vec<String> {
-    let from = graph.dependents(node).into_iter().map(|it| &graph.nodes[it.from as usize]);
+fn users(graph: &Graph, by: &[&Reference]) -> Vec<String> {
+    let from = by.iter().map(|it| &graph.nodes[it.from as usize]);
     once(from.map(|from| format!("{} {}", from.name, place(graph, from))))
 }
 
 /// By its name alone: what it is called on is of a type nobody says.
-fn maybe(graph: &Graph, node: &Node) -> Vec<String> {
+fn unsure(graph: &Graph, maybe: &[(&Node, u32)]) -> Vec<String> {
     let path = |from: &Node| graph.path(from).to_owned();
-    let maybe = graph.maybe(node).into_iter();
-    maybe.map(|(from, line)| format!("{} {}:{line}", from.name, path(from))).collect()
+    maybe.iter().map(|(from, line)| format!("{} {}:{line}", from.name, path(from))).collect()
 }
 
 /// Each of `names` once, in order.
@@ -114,8 +120,7 @@ fn once(names: impl Iterator<Item = String>) -> Vec<String> {
     names.collect::<BTreeSet<_>>().into_iter().collect()
 }
 
-fn used(graph: &Graph, node: &Node) -> Vec<String> {
-    let to = graph.dependencies(node).into_iter().filter_map(|it| it.to);
-    let to = to.map(|to| &graph.nodes[to as usize]);
+fn used(graph: &Graph, to: &[&Reference]) -> Vec<String> {
+    let to = to.iter().filter_map(|it| it.to).map(|to| &graph.nodes[to as usize]);
     once(to.map(|to| format!("{} {}", to.name, place(graph, to))))
 }

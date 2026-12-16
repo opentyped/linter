@@ -79,13 +79,19 @@ impl Packager {
         self.call(|module, store| module.call_fits(store, version, needed))
     }
 
-    /// What the file that is `text` calls others; nothing when it does not read, or this one does
-    /// not know of such files.
-    #[must_use]
-    pub fn aliases(&self, text: &str) -> Option<Aliasing> {
+    /// What the file called `name`, that is `text`, calls others; nothing when this one does not
+    /// know of such files.
+    ///
+    /// # Errors
+    ///
+    /// When it is not one.
+    pub fn aliases(&self, name: &str, text: &str) -> Result<Option<Aliasing>> {
+        let Some(aliaser) = &self.aliaser else { return Ok(None) };
         let mut store = self.store();
-        let module: Aliaser = self.aliaser.as_ref()?.instantiate(&mut store).ok()?;
-        module.call_aliases(&mut store, text).ok()?.ok()
+        let module = aliaser.instantiate(&mut store);
+        let said = module.and_then(|module: Aliaser| module.call_aliases(&mut store, name, text));
+        let said = said.map_err(|error| anyhow!("{error:#}"))?;
+        said.map(Some).map_err(|error| anyhow!(error))
     }
 
     fn store(&self) -> Store<Nothing> {

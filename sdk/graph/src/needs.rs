@@ -7,9 +7,9 @@ use packager::{Dependency, Reach, Source};
 
 use crate::{
     Package, Target,
-    index::{Index, Site, only},
-    module::{Place, along},
-    resolve::starts,
+    index::{Index, Site},
+    module::Place,
+    pattern::starts,
 };
 
 impl Index<'_> {
@@ -70,12 +70,9 @@ impl Index<'_> {
         let text = parts.join(&imports.separator);
         let (package, name) = self.meant(site, &text)?;
         let after = imports.split(&text[name..], &imports.separator);
-        // What the package itself says is at that name.
-        let entries = package.manifest.entries.iter();
-        let entries = entries.filter(|entry| entry.name == after.join(&imports.separator));
-        let files = entries.filter_map(|entry| self.path(&along(package.directory(), &entry.path)));
-        if let Some(file) = only(files) {
-            return Some(Place { files: self.alone(modules, file)?, rest: rest.to_vec() });
+        if let Some(files) = self.offered(package, &after.join(&imports.separator)) {
+            let files = Some(files).filter(|files| !files.is_empty())?;
+            return Some(Place { files: files.into(), rest: rest.to_vec() });
         }
         let mut sources = package.manifest.roots.iter();
         let place = sources.find_map(|source| modules.under(imports, source, &after, rest));
@@ -83,7 +80,7 @@ impl Index<'_> {
         place.or_else(|| {
             let entry = package.manifest.roots.iter().map(|source| modules.get(source));
             let files = entry.into_iter().find(|files| !files.is_empty())?;
-            Some(Place { files, rest: Vec::new() })
+            Some(Place { files: files.into(), rest: Vec::new() })
         })
     }
 

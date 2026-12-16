@@ -16,7 +16,7 @@ use crate::{
     architects, gaps,
     graph::Ask,
     offer, outline,
-    outline::{Sees, may_see},
+    outline::{HIDDEN, Sees, may_see},
     output, overview, place, search,
     tools::{self, ARCHITECTS, CATALOG, DIRECTORY},
 };
@@ -80,7 +80,7 @@ impl Asked<'_> {
             "findings": found.findings, "known": known, "unasked": found.unasked,
         });
         if elsewhere > 0 {
-            answer["not for you to see"] = json!(elsewhere);
+            answer[HIDDEN] = json!(elsewhere);
         }
         Ok(answer)
     }

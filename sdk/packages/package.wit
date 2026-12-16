@@ -119,9 +119,11 @@ interface manifests {
 
     /// A file code gets by a name in the package.
     record entry {
-        /// The name after the package's; empty for the package itself.
+        /// The name after the package's; empty for the package itself. `*` is any text, once: the
+        /// name that says most is meant.
         name: string,
-        /// From the manifest's directory. One name may have several, by who asks.
+        /// From the manifest's directory; `*` is that text. One name may have several, by who asks:
+        /// the first that is there says what is in it. Empty when nothing is offered by that name.
         path: string,
     }
 
@@ -158,22 +160,49 @@ interface manifests {
 
 /// Names a project has for its own files.
 interface aliases {
+    /// Where something is.
+    record spot {
+        /// From the directory of the file that says it.
+        path: string,
+        /// From that of the file that is asked for instead, when it is another that takes this one.
+        asker: bool,
+    }
+
     record alias {
         /// `*` is any text, once.
         name: string,
-        /// Where what is called so may be, the first that is there counts. `*` is that text.
-        paths: list<string>,
+        /// Where what is called so may be, the first that is there counts. `*` is that text. None
+        /// when it is nothing of the project.
+        paths: list<spot>,
     }
 
-    /// What a file says of them. Paths are from its directory.
+    /// Another such file, by what it may be called: the first that is there.
+    variant other {
+        /// From the directory of this one.
+        beside(list<string>),
+        /// In a package, by its name.
+        packaged(list<string>),
+    }
+
+    /// The files it speaks for: those named, and those of `include` that are not of `exclude`, as
+    /// globs. All that is below it when it says neither `files` nor `include`.
+    record covers {
+        files: option<list<spot>>,
+        %include: option<list<spot>>,
+        exclude: option<list<spot>>,
+    }
+
+    /// What a file says of them.
     record aliasing {
         /// The files it takes from what it does not say itself, the last before others.
-        extends: list<string>,
+        extends: list<other>,
         /// The files that speak for parts of what is below it.
-        refers: list<string>,
-        /// Where `names` are from instead, and where every other name is looked for.
-        base: option<string>,
+        refers: list<other>,
+        /// Where `names` are from instead, and where every name is looked for that is none of them.
+        base: option<spot>,
+        /// Of two that say as much of a name, the first is meant.
         names: option<list<alias>>,
+        covers: covers,
     }
 }
 
@@ -181,8 +210,8 @@ interface aliases {
 world aliaser {
     use aliases.{aliasing};
 
-    /// What the file that is `text` says. An error is a mistake in it.
-    export aliases: func(text: string) -> result<aliasing, string>;
+    /// What the file called `name`, that is `text`, says. An error is a mistake in it.
+    export aliases: func(name: string, text: string) -> result<aliasing, string>;
 }
 
 /// All that a pack may answer.

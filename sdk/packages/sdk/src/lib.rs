@@ -10,7 +10,8 @@
 //! ```
 //!
 //! `packager!(read, fits = fits)` says which versions will do as well, and `gather = gather` what
-//! a file that is only a workspace says. `aliases = aliases` is what one calls files of the project.
+//! a file that is only a workspace says. `aliases = aliases` is what one calls
+//! files of the project: alone, where a language has no manifests.
 
 #[doc(hidden)]
 pub mod bindings;
@@ -19,7 +20,7 @@ mod line;
 mod manifest;
 mod unsaid;
 
-pub use bindings::opentyped::packages::aliases::{Alias, Aliasing};
+pub use bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
 pub use bindings::opentyped::packages::manifests::{
     Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
     Version, Workspace,
@@ -28,7 +29,7 @@ pub use bindings::opentyped::packages::manifests::{
 pub use bindings::{Guest, export};
 pub use line::line;
 #[doc(hidden)]
-pub use unsaid::{none, nothing, unknown, unmarked};
+pub use unsaid::{none, nothing, unknown, unmarked, unread};
 
 /// Makes a function the packager of its module.
 #[macro_export]
@@ -49,8 +50,9 @@ macro_rules! packager {
                     .map_err(|error| format!("{error:#}"))
             }
 
-            fn aliases(text: String) -> Result<$crate::Aliasing, String> {
-                $crate::packager!(@given $($aliases,)? $crate::none)($crate::unmarked(&text))
+            fn aliases(name: String, text: String) -> Result<$crate::Aliasing, String> {
+                let text = $crate::unmarked(&text);
+                $crate::packager!(@given $($aliases,)? $crate::none)(&name, text)
                     .map_err(|error| format!("{error:#}"))
             }
 
@@ -60,6 +62,9 @@ macro_rules! packager {
         }
 
         $crate::export!(Module with_types_in $crate::bindings);
+    };
+    (aliases = $aliases:path) => {
+        $crate::packager!($crate::unread, aliases = $aliases);
     };
     (@given $given:path, $other:path) => { $given };
     (@given $other:path) => { $other };

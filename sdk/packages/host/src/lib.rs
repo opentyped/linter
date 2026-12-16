@@ -4,7 +4,7 @@
 mod bindings;
 mod packager;
 
-pub use bindings::aliaser::opentyped::packages::aliases::{Alias, Aliasing};
+pub use bindings::aliaser::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
 #[doc(hidden)]
 pub use bindings::opentyped::packages::manifests;
 pub use bindings::opentyped::packages::manifests::{

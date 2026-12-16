@@ -8,7 +8,7 @@ use graph::{Graph, Kind, Node, Reference, Target};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::outline::{Sees, may_see};
+use crate::outline::{HIDDEN, Sees, may_see};
 
 /// How many declarations are answered when nobody says.
 const MAX: usize = 30;
@@ -49,7 +49,7 @@ impl Ask {
             Self::Show { name } => {
                 let node = one(graph, name)?;
                 may_see(sees, graph.path(node), name)?;
-                show(graph, node)
+                show(graph, node, sees)
             }
             Self::Clusters {} => clusters(graph)?,
         })
@@ -95,7 +95,23 @@ fn describe(graph: &Graph, node: &Node) -> Value {
     json!({ "name": node.name, "kind": node.kind.as_str(), "at": place(graph, node) })
 }
 
-fn show(graph: &Graph, node: &Node) -> Value {
+/// The path of the file `reference` leads to, when that is here.
+pub(crate) fn leads<'a>(graph: &'a Graph, reference: &Reference) -> Option<&'a str> {
+    match reference.target {
+        Target::File(file) => Some(&graph.files[file as usize].path),
+        Target::External(_) | Target::Unknown => None,
+    }
+}
+
+/// Those of `all` that `is` says may be seen, and how many others there are.
+pub(crate) fn seen<T>(all: Vec<T>, is: impl Fn(&T) -> bool) -> (Vec<T>, usize) {
+    let count = all.len();
+    let seen: Vec<T> = all.into_iter().filter(is).collect();
+    let hidden = count - seen.len();
+    (seen, hidden)
+}
+
+fn show(graph: &Graph, node: &Node, sees: Sees) -> Value {
     let names = |reference: &Reference| {
         let text = &reference.name.text;
         Some(match (&reference.target, reference.to.map(|to| &graph.nodes[to as usize])) {
@@ -109,16 +125,24 @@ fn show(graph: &Graph, node: &Node) -> Value {
         let from = &graph.nodes[reference.from as usize];
         format!("{} {} in {}", from.kind, from.name, at(graph, from, reference.line))
     };
-    let names: BTreeSet<_> = graph.dependencies(node).into_iter().filter_map(names).collect();
-    let named_by: BTreeSet<_> = graph.dependents(node).into_iter().map(named_by).collect();
+    let (to, hidden_to) = seen(graph.dependencies(node), |it| leads(graph, it).is_none_or(sees));
+    let from = |node: u32| sees(graph.path(&graph.nodes[node as usize]));
+    let (by, hidden_by) = seen(graph.dependents(node), |it| from(it.from));
+    let (maybe, hidden_maybe) = seen(graph.maybe(node), |(from, _)| sees(graph.path(from)));
+    let names: BTreeSet<_> = to.into_iter().filter_map(names).collect();
+    let named_by: BTreeSet<_> = by.into_iter().map(named_by).collect();
     let mut answer = describe(graph, node);
     answer["names"] = json!(names);
     answer["named by"] = json!(named_by);
-    let maybe = graph.maybe(node).into_iter();
+    let maybe = maybe.into_iter();
     let maybe = maybe.map(|(from, line)| format!("{} in {}", from.name, at(graph, from, line)));
     let maybe: Vec<String> = maybe.collect();
     if !maybe.is_empty() {
         answer["may be named by"] = json!(maybe);
+    }
+    let hidden = hidden_to + hidden_by + hidden_maybe;
+    if hidden > 0 {
+        answer[HIDDEN] = json!(hidden);
     }
     answer
 }

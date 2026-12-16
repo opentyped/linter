@@ -16,7 +16,7 @@ use lang::{Extract, Kind, Language, Names, Node, Parser, Span};
 
 use crate::{
     Ecosystem, File, Graph, Package, Workspace,
-    aliases::Aliases,
+    aliases::{Aliases, Reader},
     index::Index,
     installed,
     module::{join, module, within},
@@ -71,7 +71,7 @@ pub fn scan(
         graph.push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
     }
     test(&mut graph, &names);
-    let aliases = aliases(root, &paths, ecosystems)?;
+    let aliases = aliases(root, &paths, ecosystems, &packages)?;
     let index = Index::new(&graph, &names, &packages, &aliases);
     let look = |file: u32| (index.references(file), index.known(file, &types[file as usize]));
     let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
@@ -92,10 +92,12 @@ fn aliases<'a>(
     root: &Path,
     paths: &[String],
     ecosystems: &'a [Ecosystem],
+    packages: &[Package],
 ) -> Result<HashMap<&'a str, Aliases>> {
     let read = |one: &'a Ecosystem| {
         let called = &one.language.packaging()?.aliases;
-        let read = Aliases::read(&one.packager, root, paths, called);
+        let reader = Reader { packager: &one.packager, root, paths, packages };
+        let read = Aliases::read(&reader, called);
         Some(read.map(|read| (one.language.family(), read)))
     };
     ecosystems.iter().filter_map(read).collect()

@@ -121,13 +121,6 @@ impl<'a> Index<'a> {
         &self.homes[file as usize]
     }
 
-    /// The file `package` is entered by, or its manifest.
-    pub(crate) fn entry(&self, package: &Package) -> Option<u32> {
-        let modules = self.modules(&package.language)?;
-        let entry = package.manifest.roots.iter().find_map(|source| modules.get(source).first());
-        entry.copied().or_else(|| self.path(&package.path))
-    }
-
     /// What `find` has where `text`, named at `site`, is by a name the project has for it.
     pub(crate) fn aliased<T: PartialEq>(
         &self,
@@ -136,13 +129,6 @@ impl<'a> Index<'a> {
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
         self.aliases.get(site.language.family())?.find(&site.file.path, text, find)
-    }
-
-    /// The module that the file at `at` is, of that file alone.
-    pub(crate) fn alone(&self, modules: &'a Modules, at: u32) -> Option<&[u32]> {
-        let files = modules.get(self.home(at));
-        let at = files.iter().position(|one| *one == at)?;
-        Some(&files[at..=at])
     }
 
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
@@ -171,7 +157,7 @@ impl<'a> Index<'a> {
     }
 
     fn follow(&self, place: &Place, seen: &mut Seen) -> Option<u32> {
-        for at in place.files {
+        for at in place.files.iter() {
             let file = &self.graph.files[*at as usize];
             let (root, language) = (file.nodes.start, file.language.as_ref()?);
             if !seen.places.insert((*at, place.rest.clone())) {
@@ -206,7 +192,7 @@ impl<'a> Index<'a> {
     /// of them imports it, or each, when that is one of several. When several give all they have
     /// and any could have it, none is certain.
     pub(crate) fn passed(&self, place: &Place, seen: &mut Seen) -> Vec<Origin> {
-        for at in place.files {
+        for at in place.files.iter() {
             let file = &self.graph.files[*at as usize];
             let Some(language) = &file.language else { continue };
             let (imports, rest) = (&language.imports(), self.inside(*at, &place.rest));
@@ -291,7 +277,7 @@ impl<'a> Index<'a> {
         let language = self.graph.files[file as usize].language.as_ref()?;
         let files = self.modules(language)?.get(self.home(file));
         let nameless = language.imports().here == Here::Namespace && self.home(file).is_empty();
-        let place = Place { files, rest: parts.to_vec() };
+        let place = Place { files: files.into(), rest: parts.to_vec() };
         if nameless { None } else { self.within(&place) }
     }
 

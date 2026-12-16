@@ -2,13 +2,14 @@
 //! what pnpm and Yarn add to how a dependency is written.
 
 mod aliases;
+mod offered;
 
 use aliases::aliases;
 use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
+use offered::entries;
 use pack::{
-    Dependency, Entry, Manifest, Offer, Parent, Purpose, Reach, Replacement, Source, Version,
-    Workspace,
+    Dependency, Manifest, Offer, Parent, Purpose, Reach, Replacement, Source, Version, Workspace,
     json::{self, Value, said},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
@@ -73,39 +74,6 @@ fn instead<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Replacement> {
         }
     }
     instead
-}
-
-/// `exports`, whatever is asked of it, or else `main`.
-fn entries<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Entry> {
-    let itself = |all| json::rows(text, all).all(|(name, ..)| !name.starts_with('.'));
-    let named: Vec<(String, &Value)> = match json::get(document, "exports") {
-        None => json::get(document, "main").map(|main| (String::new(), main)).into_iter().collect(),
-        Some(exports) if itself(exports) => vec![(String::new(), exports)],
-        Some(exports) => {
-            let own = |name: &str| name.trim_start_matches('.').trim_start_matches('/').to_owned();
-            json::rows(text, exports).map(|(name, _, value)| (own(name), value)).collect()
-        }
-    };
-    let mut entries = Vec::new();
-    for (name, value) in named {
-        leaves(value, &mut |path: &str| {
-            // `./features/*` is many, by what is there.
-            if !path.contains('*') {
-                entries.push(Entry { name: name.clone(), path: path.to_owned() });
-            }
-        });
-    }
-    entries
-}
-
-/// Gives `take` every text in `value`: under conditions, one name has several files.
-fn leaves(value: &Value, take: &mut impl FnMut(&str)) {
-    match value {
-        Value::StringLit(text) => take(&text.value),
-        Value::Object(all) => all.properties.iter().for_each(|one| leaves(&one.value, take)),
-        Value::Array(all) => all.elements.iter().for_each(|one| leaves(one, take)),
-        _ => {}
-    }
 }
 
 /// `how` is a version, or says where the package is instead:
@@ -348,7 +316,7 @@ mod tests {
         let entries = said.entries.iter().map(|one| (&*one.name, &*one.path));
         assert_eq!(
             entries.collect::<Vec<_>>(),
-            [("", "./a.d.ts"), ("", "./a.js"), ("b", "./src/b.js")]
+            [("*", ""), ("", "./a.d.ts"), ("", "./a.js"), ("b", "./src/b.js"), ("c/*", "./c/*.js")]
         );
         assert_eq!(said.dependencies[0].purpose, Some(Purpose::Peer));
         let instead = said.instead.iter().map(|one| (&*one.by.package, one.of == Version::Unsaid));

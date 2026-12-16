@@ -9,7 +9,7 @@ use host::located;
 use repo::{Lock, Repo, View};
 use spec::{Layer, Located, Spec, empty, place};
 
-use crate::outline::Sees;
+use crate::outline::{Sees, most};
 
 /// The most lines of one kind an agent is answered, when it does not say how many.
 pub(crate) const MAX: usize = 100;
@@ -61,6 +61,8 @@ pub(crate) fn answer(repo: &Repo, max: usize, sees: Sees) -> Result<String> {
     let lost = lost_imports(&project.graph, sees);
     let title = "imported, and by that name neither here nor in a manifest";
     parts.push((title.to_owned(), lost));
+    let title = "of a package here, and which file of it is not known: only its package is";
+    parts.push((title.to_owned(), unsure_imports(&project.graph, sees)));
     parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
     let said = parts.iter().map(|(title, lines)| section(title, lines, max));
     let said = said.collect::<String>();
@@ -114,9 +116,25 @@ fn lost_imports(graph: &Graph, sees: Sees) -> Vec<String> {
             *counts.entry(&name[..start(name)]).or_default() += 1;
         }
     }
-    let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();
-    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    let counts = most(counts);
     counts.iter().map(|(name, count)| format!("{name} ({count})")).collect()
+}
+
+/// What is imported of a package of the project that leads to its manifest: it offers what is not
+/// there, as before it is built.
+fn unsure_imports(graph: &Graph, sees: Sees) -> Vec<String> {
+    let manifests: BTreeSet<&str> = graph.packages.iter().map(|one| one.path.as_str()).collect();
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for file in graph.files.iter().filter(|file| file.language.is_some() && sees(&file.path)) {
+        let named = &graph.references[file.references.start as usize..file.references.end as usize];
+        for one in named.iter().filter(|one| one.imported) {
+            let Target::File(to) = one.target else { continue };
+            if manifests.contains(&*graph.files[to as usize].path) {
+                *counts.entry(one.name.whole()).or_default() += 1;
+            }
+        }
+    }
+    most(counts).iter().map(|(name, count)| format!("{name} ({count})")).collect()
 }
 
 /// Tells `each` of every one of `layers` and those inside, with the names down to it, and whether
@@ -153,8 +171,7 @@ fn endings(files: &[&str]) -> String {
         let name = path.rsplit('/').next().unwrap_or(path);
         *counts.entry(name.rfind('.').map_or(name, |at| &name[at..])).or_default() += 1;
     }
-    let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();
-    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    let counts = most(counts);
     let counts = counts.iter().map(|(ending, count)| format!("{count} {ending}"));
     counts.collect::<Vec<_>>().join(", ")
 }
