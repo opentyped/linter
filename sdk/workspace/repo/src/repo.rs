@@ -37,6 +37,7 @@ impl Checked {
 }
 
 /// A directory with an `arch.spec`.
+// linter:allow each -- 31 methods, to be taken apart: the spec, the lock, the cache, the checks
 pub struct Repo {
     root: PathBuf,
     /// Where it was opened from: in there, or below.

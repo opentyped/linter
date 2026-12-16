@@ -11,6 +11,7 @@ use crate::bindings::{
 
 /// What a rule applies to, and what it may ask.
 #[derive(Debug)]
+// linter:allow each -- 18 methods, one for each question of the contract
 pub struct Project {
     /// The layers around the check, outermost first; none at the top of the spec.
     pub layers: Vec<String>,

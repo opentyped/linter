@@ -12,6 +12,7 @@ use crate::{
     module::{Modules, Place, aside, module},
 };
 
+// linter:allow each -- 74 methods, to be taken apart: by file, by whole name, by package, by type
 pub(crate) struct Index<'a> {
     pub(crate) graph: &'a Graph,
     /// By file.

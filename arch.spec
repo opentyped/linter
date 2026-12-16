@@ -432,6 +432,7 @@ each "struct" {
     name words=2
     has "field" max=9 hint="a type this wide is several: group what belongs together"
 }
+each "struct|enum|class" { has "method" max=12 hint="what does this much is several: give each part a type of its own" }
 each "struct|enum|trait|type-alias" { name case="pascal" }
 
 // Clippy sees a call that stops the program. Passed on as a function, or named by an import, it

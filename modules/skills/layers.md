@@ -11,3 +11,5 @@
 - `"apps/*"` is better than a list of apps: the next one is held to the same without a change.
 - A rule with no exception is worth ten with some. An `except` says that the layout is wrong, or the rule.
 - Say what every instance has: `files { require "entity.rs" "queries.rs" }` makes the next one like the last.
+- A type with more than 12 functions is several: `each "struct|enum|class" { has "method" max=12 }`. Give each
+  part of what it does a type of its own, and have the parts know as little of each other as they can.

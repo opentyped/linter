@@ -25,6 +25,7 @@ use crate::{
 };
 
 /// One run of one rule.
+// linter:allow each -- the contract asks all 18 of one type
 pub(crate) struct State {
     pub(crate) wasi: WasiCtx,
     pub(crate) table: ResourceTable,

@@ -6,6 +6,7 @@ use tree_sitter::Node as Piece;
 
 use crate::{Language, Node};
 
+// linter:allow each -- 29 methods, to be taken apart: declarations, code, names, types
 pub(crate) struct Reader<'a> {
     pub(crate) language: &'a Language,
     pub(crate) source: &'a str,
