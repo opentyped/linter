@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Place, Project, Result};
+use sdk::{Config, Place, Project, Result};
 
 fn check(_: &Config, project: &Project) -> Result {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
@@ -30,7 +30,7 @@ fn check(_: &Config, project: &Project) -> Result {
         };
         // A file is told once of each layer it should not use.
         let mut told = BTreeSet::new();
-        for reference in kit::code::references(path) {
+        for reference in sdk::code::references(path) {
             // Of all that it may be, the most general.
             let all = reference.target.files().iter().map(|to| project.places(to));
             let all = all.map(|there| Some((there.last()?.level?, there)));
@@ -41,14 +41,14 @@ fn check(_: &Config, project: &Project) -> Result {
                 let (name, there) = (&reference.name.text, names(&there));
                 let message = format!("is {own}, and uses `{name}` of `{there}`, which is {level}");
                 let hint = format!("move what both need to where {own} may use it, or pass it in");
-                found.push(kit::finding(path, reference.line, message).hint(hint));
+                found.push(sdk::finding(path, reference.line, message).hint(hint));
             }
         }
     }
     let levels = "`describe std \"…\"`, or external, domain or entrypoint";
     found.extend(silent.iter().map(|layer| {
         let message = format!("`{layer}` does not say how general it is");
-        kit::unsaid(message).hint(levels)
+        sdk::unsaid(message).hint(levels)
     }));
     Ok(found)
 }
@@ -57,4 +57,4 @@ fn names(places: &[Place]) -> String {
     places.iter().map(|place| place.layer.as_str()).collect::<Vec<_>>().join("/")
 }
 
-kit::rule!(check);
+sdk::rule!(check);

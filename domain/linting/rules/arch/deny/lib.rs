@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let denied = config.words()?;
@@ -17,16 +17,16 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for path in &project.files {
         let mut told = BTreeSet::new();
-        for reference in kit::code::references(path) {
+        for reference in sdk::code::references(path) {
             let Some(glob) = denied.iter().find(|glob| reference.names(glob)) else { continue };
             if !told.insert(reference.name.text.clone()) {
                 continue;
             }
             let message = format!("names {}, denied as `{glob}`", reference.said());
-            found.push(kit::finding(path, reference.line, message).hinted(hint.clone()));
+            found.push(sdk::finding(path, reference.line, message).hinted(hint.clone()));
         }
     }
     Ok(found)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

@@ -50,7 +50,7 @@ rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 rustfmt
 clippy
 
-tests "domain/**/tests/**"
+tests "domain/*/crates/*/tests/**" "apps/*/tests/**"
 ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
 files { only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }
@@ -58,7 +58,7 @@ owned
 
 layer "arch" "arch" {
     describe std "this file, what it is locked to, and what was accepted"
-    files { only "*.spec" "*.lock" "*.view" "*.db" }
+    files { only "*.spec" "*.lock" "*.view" ".gitignore" }
 }
 layer "packages" "packages" {
     describe std "would mean the same in any project"
@@ -84,7 +84,9 @@ layer "domain" "domain" {
                     file "Cargo.toml" required=#true
                     directory "src" required=#true {
                         file "lib.rs" required=#true
-                        file "*.rs" case="snake" words=1
+                        file "*.rs" "init.sql" case="snake" words=1
+                        // One file, one thing that is kept: it, several of it, and in `db` how.
+                        directory "models" { file "*.rs" case="snake" words=1 }
                     }
                     directory "tests" { file "*.rs" case="snake" words=1 }
                 }
@@ -102,7 +104,7 @@ layer "domain" "domain" {
                 file "*.rs" case="snake" words=1
             }
             each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
-            deny "kit" hint="a pack is written with `pack`"
+            deny "sdk" hint="a pack is written with `pack`"
             deny "std::time" hint="a module is given what it needs"
             deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
         }
@@ -119,7 +121,7 @@ layer "domain" "domain" {
             files { only "arch" "code" "repo" "language" }
             owned
             each "file" name="lib" { has "function" name="check" min=1 max=1 }
-            deny "pack" hint="a rule is written with `kit`"
+            deny "pack" hint="a rule is written with `sdk`"
             deny "std::time" hint="a module is given what it needs"
             deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
             layer "generic" "arch/*" "code/*" "repo/*" {
@@ -129,7 +131,7 @@ layer "domain" "domain" {
                     file "*.rs" case="snake" words=1
                 }
                 calls "*.run" "*::run" hint="a rule that runs a program is of a language"
-                deny "kit::programs::run" hint="a rule that runs a program is of a language"
+                deny "sdk::programs::run" hint="a rule that runs a program is of a language"
             }
             layer "language" "language/*/*" {
                 describe "what a tool of one language says"
@@ -149,7 +151,7 @@ layer "domain" "domain" {
 layer "apps" "apps" {
     describe entrypoint "what people and agents run"
     uses "packages" "domain"
-    files { only "linter" "view" }
+    files { only "linter" "view" "search" "architect" "mcp" }
     layer "linter" "linter" {
         describe "the program: in the terminal, and for agents over MCP"
         uses
@@ -210,13 +212,14 @@ layer "apps" "apps" {
 
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
-confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "domain/linting" }
+confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
 confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/linting" }
 confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/view" }
 confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "domain/indexing" "domain/linting" }
 confine "std::env" hint="take it as an argument" { to "domain/linting" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 deny "std::thread" hint="rayon has the threads"
+confine "rusqlite" "honker" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
 confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
 
@@ -227,7 +230,7 @@ resolved "std::*"
 cycles "files"
 siblings max=2
 once length=12
-free "struct|enum|union" path="*.rs"
+free "struct|enum|union" path="*.rs" { except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions" }
 free "class" path="*.ts"
 factory "struct|enum|union" path="*.rs"
 empty "struct|enum|union|class"
@@ -237,8 +240,9 @@ unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lo
     "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
     "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
     path="domain/*/crates/*.rs|domain/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in a language, a pack or a rule"
+unsaid "fact" "facts" path="domain/**|apps/**|packages/**|*.md" hint="say what it is"
 // What would fit anything says nothing of what it is.
-vague "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
+vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
     "misc" "stuff" "thing" "things" "data" "info" "manager" "various" "general" "base" \
     hint="name what it does, or what it is of"
 unique "struct|enum|trait|union|class"
@@ -274,6 +278,7 @@ each "file" {
 each "file" path="*.rs" { name case="snake" }
 each "file" path="*/src/*.ts*" { name case="kebab" }
 // The front door of a crate says what is in it, and has nothing of its own.
+each "file" path="domain/*/crates/*/src/models/*.rs" { has "module" name="db" min=1 max=1 }
 each "file" name="lib" path="domain/*/crates/*" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
 each "function|method" {
     name words=3

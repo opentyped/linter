@@ -8,19 +8,19 @@
 //! Its argument is the kinds of types that can have methods. One that takes several things, a
 //! list of them, or a type from elsewhere, belongs to none of them.
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
-    kit::homeless(
+    sdk::homeless(
         config,
         project,
         |node| if let [param] = node.params.as_slice() { param.of.as_ref() } else { None },
         |node, of| {
             let message = format!("`{}` takes a `{}` and nothing else", node.name, of.name);
             let hint = format!("make it a method of `{}`, in {}", of.name, of.path);
-            kit::finding(&node.path, node.line, message).hint(hint)
+            sdk::finding(&node.path, node.line, message).hint(hint)
         },
     )
 }
 
-kit::rule!(check);
+sdk::rule!(check);

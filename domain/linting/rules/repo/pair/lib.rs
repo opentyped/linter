@@ -6,7 +6,7 @@
 //!
 //! `*` is one name, or part of one. The other may be a file that is ignored.
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let (words, hint) = (config.words()?, config.prop::<Option<String>>("hint")?);
@@ -26,14 +26,14 @@ fn check(config: &Config, project: &Project) -> Result {
     let named = project.files.iter().filter_map(|path| Some((path, name(path)?)));
     let named: Vec<(&String, String)> = named.collect();
     if named.is_empty() {
-        return Ok(vec![kit::nowhere(one)]);
+        return Ok(vec![sdk::nowhere(one)]);
     }
     let pairs = named.into_iter().map(|(path, name)| (path, other.replace('*', &name)));
     let alone = pairs.filter(|(_, other)| !project.exists(other));
     let tell = |(path, other): (&String, String)| {
-        kit::finding(path, None, format!("has no `{other}`")).hinted(hint.clone())
+        sdk::finding(path, None, format!("has no `{other}`")).hinted(hint.clone())
     };
     Ok(alone.map(tell).collect())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

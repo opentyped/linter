@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let kinds = project.kinds(config.word()?)?;
@@ -15,7 +15,7 @@ fn check(config: &Config, project: &Project) -> Result {
     for path in &project.sources {
         // What no manifest has is together in what is checked.
         let package = project.packages.of(path).map(|package| package.manifest).unwrap_or_default();
-        let nodes = kit::code::nodes(path).into_iter();
+        let nodes = sdk::code::nodes(path).into_iter();
         for node in nodes.filter(|node| word::matches(&kinds, node.kind.word())) {
             let key = (package.clone(), node.name.clone());
             let (there, line) = *first.entry(key).or_insert((path, node.line));
@@ -24,7 +24,7 @@ fn check(config: &Config, project: &Project) -> Result {
             }
             let message = format!("`{}` is in {there} too", node.name);
             found.push(
-                kit::finding(path, node.line, message)
+                sdk::finding(path, node.line, message)
                     .hint("name each for what it is, or make them one"),
             );
         }
@@ -32,4 +32,4 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

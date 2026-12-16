@@ -34,6 +34,12 @@ impl Found {
 }
 
 impl Spelled {
+    /// What is called `text`, as it is.
+    #[must_use]
+    pub fn new(text: &str) -> Self {
+        Self { text: text.to_owned(), path: 0 }
+    }
+
     /// What an import is of, without what it takes from there.
     #[must_use]
     pub fn whole(&self) -> &str {

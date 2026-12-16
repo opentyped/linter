@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let max: usize = config.prop("max")?;
@@ -22,9 +22,9 @@ fn check(config: &Config, project: &Project) -> Result {
     let many = families.into_iter().filter(|(_, files)| files.len() > max);
     let tell = |((directory, word), files): ((&str, String), Vec<&str>)| {
         let message = format!("has {} files of `{word}`: {}", files.len(), files.join(", "));
-        kit::finding(directory, None, message).hint(format!("make `{word}` a directory"))
+        sdk::finding(directory, None, message).hint(format!("make `{word}` a directory"))
     };
     Ok(many.map(tell).collect())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

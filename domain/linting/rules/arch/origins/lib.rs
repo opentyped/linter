@@ -5,7 +5,7 @@
 //! origins "registry" "directory"
 //! ```
 
-use kit::{Allowed, Config, Dependency, Project, Result, Source};
+use sdk::{Allowed, Config, Dependency, Project, Result, Source};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
@@ -20,7 +20,7 @@ fn check(config: &Config, project: &Project) -> Result {
         if !allowed.has(|allowed| allowed == origin) {
             let message = format!("takes `{}` from {place}", one.package);
             let hint = format!("from here: {}", allowed.listed());
-            found.push(kit::finding(path, one.line, message).hint(hint));
+            found.push(sdk::finding(path, one.line, message).hint(hint));
         }
     }
     Ok(found)
@@ -44,4 +44,4 @@ fn place(source: &Source) -> Option<(&'static str, &str)> {
     }
 }
 
-kit::rule!(check);
+sdk::rule!(check);

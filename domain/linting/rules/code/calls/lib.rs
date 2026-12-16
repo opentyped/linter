@@ -6,7 +6,7 @@
 //!
 //! Where a language has macros, a call inside a macro's arguments is not seen.
 
-use kit::{Config, Project, Result, Shape};
+use sdk::{Config, Project, Result, Shape};
 
 fn check(config: &Config, project: &Project) -> Result {
     let denied = config.words()?;
@@ -16,13 +16,13 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let mut found = Vec::new();
     for path in &project.sources {
-        let code = kit::code::tree(path);
+        let code = sdk::code::tree(path);
         for call in code.iter().filter(|piece| piece.shape == Shape::Call) {
             let Some(glob) = denied.iter().find(|glob| word::matches(glob, &call.text)) else {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));
-            found.push(kit::finding(path, call.line, message).hinted(hint.clone()));
+            found.push(sdk::finding(path, call.line, message).hinted(hint.clone()));
         }
     }
     Ok(found)
@@ -35,4 +35,4 @@ fn last(text: &str) -> &str {
     &text[start..]
 }
 
-kit::rule!(check);
+sdk::rule!(check);

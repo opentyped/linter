@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// Where what is kept of a repository is.
-const HOME: &str = "arch";
+pub(crate) const HOME: &str = "arch";
 
 /// What was beside the code up to 0.1.3.
 const OLD: [&str; 3] = ["arch.spec", "arch.lock", "arch.view"];

@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kit::{Config, Dependency, Offer, Project, Purpose, Result, Source};
+use sdk::{Config, Dependency, Offer, Project, Purpose, Result, Source};
 
 fn check(_: &Config, project: &Project) -> Result {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
@@ -25,14 +25,14 @@ fn check(_: &Config, project: &Project) -> Result {
                 continue;
             }
             let message = format!("says for itself what `{}` is, which {root} has", one.package);
-            found.push(kit::finding(path, one.line, message).hint("inherit it from there"));
+            found.push(sdk::finding(path, one.line, message).hint("inherit it from there"));
         }
         offered.extend(offers.into_iter().map(|(root, it)| ((root, it.name), it.what)));
     }
     let idle = offered.into_iter().filter(|(offer, _)| !taken.contains(offer));
     found.extend(idle.map(|((root, _), what)| {
         let message = format!("has `{}`, which no package takes", what.package);
-        kit::finding(&root, what.line, message).hint("remove it")
+        sdk::finding(&root, what.line, message).hint("remove it")
     }));
     Ok(found)
 }
@@ -47,4 +47,4 @@ fn has<'a>(offers: &'a [(String, Offer)], one: &Dependency) -> Option<&'a (Strin
     })
 }
 
-kit::rule!(check);
+sdk::rule!(check);

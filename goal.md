@@ -93,7 +93,7 @@ What is *shown* may be ranked, and says that it is. What is *judged* by a rule i
    `each "trait" { has "method" max=10 }`. Unknown settings are errors, not ignored.
 6. **The graph is shared.** Built once per run, read by every rule, and searchable by
    agents: symbols, dependencies, dependents, clusters. 
-7. **Exact or absent.** A fact comes from syntax, a manifest or the spec. No lists of known
+7. **Exact or absent.** What is known comes from syntax, a manifest or the spec. No lists of known
    names, no conventions taken for granted, no nearest match: what is not certain is
    `unknown`, and no rule concludes anything from it.
 8. **What is let off says why, where it is.** `linter:allow nesting -- <why>` in a comment, in

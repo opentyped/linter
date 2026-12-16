@@ -19,6 +19,7 @@ lang.workspace = true
 model.workspace = true
 packager.workspace = true
 spec.workspace = true
+store.workspace = true
 ureq.workspace = true
 view.workspace = true
 

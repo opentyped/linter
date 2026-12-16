@@ -11,33 +11,33 @@
 //! `own=#true` asks for something of its own: one that has nothing but a reference to another type
 //! of the project is functions about that one, and they are its.
 
-use kit::{Config, Kind, Node, Project, Reference, Result};
+use sdk::{Config, Kind, Node, Project, Reference, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let kinds = project.kinds(config.word()?)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
-    let (paths, mut found) = kit::inside(&project.sources, path.as_deref());
+    let (paths, mut found) = sdk::inside(&project.sources, path.as_deref());
     for path in paths {
-        let nodes = kit::code::nodes(path).into_iter();
+        let nodes = sdk::code::nodes(path).into_iter();
         let nodes = nodes.filter(|node| word::matches(&kinds, node.kind.word()));
         let nodes: Vec<Node> = nodes.collect();
         if nodes.is_empty() {
             continue;
         }
-        kit::code::tells(path, Kind::Field)?;
-        let named = if own { kit::code::references(path) } else { Vec::new() };
+        sdk::code::tells(path, Kind::Field)?;
+        let named = if own { sdk::code::references(path) } else { Vec::new() };
         let borrowed =
             nodes.iter().filter(|_| own).filter_map(|node| Some((node, only(node, &named)?)));
         found.extend(borrowed.map(|(node, other)| {
             let message = format!("`{}` has nothing but a reference to `{other}`", node.name);
             let hint =
                 format!("what it does is for `{other}` to do, or give it something of its own");
-            kit::finding(path, node.line, message).hint(hint)
+            sdk::finding(path, node.line, message).hint(hint)
         }));
         found.extend(nodes.iter().filter(|node| is_empty(node)).map(|node| {
             let message = format!("`{}` holds nothing, and is made for nothing", node.name);
-            kit::finding(path, node.line, message)
+            sdk::finding(path, node.line, message)
                 .hint("make its functions a module's, or remove it")
         }));
     }
@@ -46,7 +46,7 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// The type of the project that all `node` has is a reference to: one of those `named` in its file.
 fn only(node: &Node, named: &[Reference]) -> Option<String> {
-    let inside = kit::code::inside(node);
+    let inside = sdk::code::inside(node);
     let mut fields = inside.iter().filter(|inner| inner.kind == Kind::Field);
     let field = fields.next().filter(|_| fields.next().is_none())?;
     let kind = field.returns.as_deref()?.strip_prefix('&')?;
@@ -63,7 +63,7 @@ fn only(node: &Node, named: &[Reference]) -> Option<String> {
 fn is_empty(node: &Node) -> bool {
     let holds = |inner: &Node| matches!(inner.kind, Kind::Field | Kind::EnumMember);
     node.implements.is_empty()
-        && kit::code::inside(node).iter().all(|inner| !holds(inner) && inner.implements.is_empty())
+        && sdk::code::inside(node).iter().all(|inner| !holds(inner) && inner.implements.is_empty())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

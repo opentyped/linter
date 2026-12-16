@@ -1,6 +1,6 @@
 //! Code by the words in it: what is about a question, and what is like something.
 //!
-//! How alike two texts are is a ranking and no fact: it is shown, and nothing is judged by it.
+//! How alike two texts are is a ranking: it is shown, and nothing is judged by it.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -125,17 +125,35 @@ impl Words {
     }
 }
 
-/// Adds the words of `text`, each `times`: a name by its parts, and as a whole.
+/// Adds the words of `text`, each `times`.
 fn count(text: &str, times: u32, words: &mut BTreeMap<String, u32>) {
+    for word in spoken(text) {
+        *words.entry(word).or_default() += times;
+    }
+}
+
+/// The words of `text`, as they are looked for: a name by its parts, and as a whole.
+#[must_use]
+pub fn spoken(text: &str) -> Vec<String> {
     let stemmer = Stemmer::create(Algorithm::English);
     let is_part = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let mut words = Vec::new();
     for name in text.split(|letter| !is_part(letter)).filter(|name| !name.is_empty()) {
         let parts = word::split(name);
         if parts.len() > 1 {
-            *words.entry(name.to_lowercase()).or_default() += times;
+            words.push(name.to_lowercase());
         }
-        for part in parts {
-            *words.entry(stemmer.stem(&part).into_owned()).or_default() += times;
-        }
+        words.extend(parts.iter().map(|part| stemmer.stem(part).into_owned()));
+    }
+    words
+}
+
+impl Text {
+    /// Its words, those of its name as often as that counts.
+    #[must_use]
+    pub fn words(&self) -> Vec<String> {
+        let name = spoken(&self.name);
+        let name = (0..NAMED).flat_map(|_| name.iter().cloned());
+        name.chain(spoken(&self.text)).collect()
     }
 }

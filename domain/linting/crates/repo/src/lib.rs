@@ -4,6 +4,7 @@ mod cache;
 mod draft;
 mod files;
 mod folder;
+mod index;
 mod kept;
 mod modules;
 mod repo;

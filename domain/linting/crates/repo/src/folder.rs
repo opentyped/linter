@@ -60,10 +60,19 @@ impl Folder {
     ///
     /// When that cannot be read.
     pub fn code(&self, path: &str, span: Span) -> Result<String> {
+        self.lines(path, (span.first, span.last))
+    }
+
+    /// What is on the lines from the first to the last of `lines` in the file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When that cannot be read.
+    pub fn lines(&self, path: &str, lines: (u32, u32)) -> Result<String> {
         let text = fs::read(self.root.join(path)).with_context(|| path.to_owned())?;
         let text = String::from_utf8_lossy(&text);
-        let before = span.first.saturating_sub(1) as usize;
-        let lines = text.lines().skip(before).take(span.last as usize - before);
+        let before = lines.0.saturating_sub(1) as usize;
+        let lines = text.lines().skip(before).take(lines.1 as usize - before);
         Ok(lines.collect::<Vec<_>>().join("\n"))
     }
 }

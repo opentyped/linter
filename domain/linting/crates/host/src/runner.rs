@@ -147,7 +147,8 @@ impl Runner {
         for file in &graph.files {
             findings.allow(file, &spec.rules);
             let excepts = spec.checks.iter().flat_map(|check| &check.except);
-            for paths in excepts.filter(|paths| file.language.is_some() && paths.has(&file.path)) {
+            for paths in excepts.filter(|paths| file.language.is_some() && paths.names(&file.path))
+            {
                 let message = format!("excepts {}, which can say so itself", file.path);
                 findings.about_spec(
                     paths.line,

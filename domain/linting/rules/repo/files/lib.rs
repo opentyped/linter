@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Allowed, Config, Finding, Project, Result};
+use sdk::{Allowed, Config, Finding, Project, Result};
 
 struct Files {
     require: Vec<String>,
@@ -46,7 +46,7 @@ impl Files {
             } else {
                 format!("has no `{missing}`")
             };
-            found.push(kit::finding(directory, None, message));
+            found.push(sdk::finding(directory, None, message));
         }
         let Some(only) = &mut self.only else { return };
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
@@ -54,7 +54,7 @@ impl Files {
         for name in &names {
             let allowed = only.has(|glob| word::matches(glob, name));
             if !allowed && !self.require.iter().any(|path| top(path) == *name) {
-                found.push(kit::stray(&kit::below(directory, name), &only.names));
+                found.push(sdk::stray(&sdk::below(directory, name), &only.names));
             }
         }
     }
@@ -70,4 +70,4 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

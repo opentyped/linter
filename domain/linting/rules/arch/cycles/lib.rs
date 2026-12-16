@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use kit::{Config, Project, Reference, Result, Target};
+use sdk::{Config, Project, Reference, Result, Target};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
@@ -30,7 +30,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut uses = Uses::new();
     for path in &project.sources {
         let from = name(path).unwrap_or_else(|| path.clone());
-        let to = kit::code::references(path).into_iter().filter_map(declares);
+        let to = sdk::code::references(path).into_iter().filter_map(declares);
         let to = to.map(|to| name(&to).unwrap_or(to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -41,7 +41,7 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let tell = |circle: Vec<String>| {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
-        kit::finding(&circle[0], None, message).hint("move what both need to a place below them")
+        sdk::finding(&circle[0], None, message).hint("move what both need to a place below them")
     };
     Ok(circles(uses).into_iter().map(tell).collect())
 }
@@ -50,7 +50,7 @@ fn check(config: &Config, project: &Project) -> Result {
 /// what others do, it is not known which.
 fn declares(reference: Reference) -> Option<String> {
     let Target::File(target) = reference.target else { return None };
-    reference.declared.or_else(|| Some(target).filter(|it| kit::code::nodes(it).len() > 1))
+    reference.declared.or_else(|| Some(target).filter(|it| sdk::code::nodes(it).len() > 1))
 }
 
 /// A shortest circle through each name that is in one. Letting one of them off says nothing of
@@ -92,4 +92,4 @@ fn circle(uses: &Uses, start: &str) -> Option<Vec<String>> {
     None
 }
 
-kit::rule!(check);
+sdk::rule!(check);

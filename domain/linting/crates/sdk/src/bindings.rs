@@ -7,5 +7,5 @@ wit_bindgen::generate!({
     world: "opentyped:linter/rule",
     generate_all,
     pub_export_macro: true,
-    default_bindings_module: "kit::bindings",
+    default_bindings_module: "sdk::bindings",
 });

@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Allowed, Config, Place, Project, Result};
+use sdk::{Allowed, Config, Place, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let globs = config.words()?;
@@ -34,7 +34,7 @@ fn check(config: &Config, project: &Project) -> Result {
         }
         found.extend(uses.into_iter().map(|(line, text)| {
             let message = format!("uses {text}: only {} may", layers.listed());
-            kit::finding(path, line, message).hinted(hint.clone())
+            sdk::finding(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -45,7 +45,7 @@ const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 /// What `path` uses that one of `globs` is, each once, where it first does.
 fn uses(path: &str, globs: &[String]) -> Vec<(u32, String)> {
     let mut told = BTreeSet::new();
-    let confined = kit::code::references(path).into_iter().filter(|reference| {
+    let confined = sdk::code::references(path).into_iter().filter(|reference| {
         // `exec` may be the project's own.
         let is = !reference.is_own() && globs.iter().any(|glob| reference.names(glob));
         is && told.insert(reference.name.text.clone())
@@ -53,4 +53,4 @@ fn uses(path: &str, globs: &[String]) -> Vec<(u32, String)> {
     confined.map(|reference| (reference.line, reference.said())).collect()
 }
 
-kit::rule!(check);
+sdk::rule!(check);

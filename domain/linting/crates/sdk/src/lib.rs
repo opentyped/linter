@@ -1,11 +1,11 @@
 //! What a rule is written with. A rule is a function and one line:
 //!
 //! ```ignore
-//! fn check(config: &kit::Config, project: &kit::Project) -> kit::Result {
+//! fn check(config: &sdk::Config, project: &sdk::Project) -> sdk::Result {
 //!     …
 //! }
 //!
-//! kit::rule!(check);
+//! sdk::rule!(check);
 //! ```
 //!
 //! An error of it is a mistake in `config`: said once, not per file. What its file starts with, in

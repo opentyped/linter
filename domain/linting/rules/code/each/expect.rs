@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use kit::{Config, Node, Project, Result};
+use sdk::{Config, Node, Project, Result};
 use word::Case;
 
 use crate::{
@@ -119,7 +119,7 @@ impl Expect {
             Self::Public(public) => (*public != node.public)
                 .then(|| format!("{what} is {}public", if node.public { "" } else { "not " })),
             Self::Has { select, min, max, .. } => {
-                let inside = kit::code::inside(node);
+                let inside = sdk::code::inside(node);
                 let meant = |inner: &&Node| select.is(inner, file, Some(node));
                 let count = inside.iter().filter(meant).count();
                 let wanted = select.describe(file, node);

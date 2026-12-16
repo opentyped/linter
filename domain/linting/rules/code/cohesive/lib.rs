@@ -11,15 +11,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kit::{Config, Kind, Node, Project, Result};
+use sdk::{Config, Kind, Node, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let but: Option<String> = config.prop("but")?;
     let mut found = Vec::new();
     for path in &project.sources {
-        let nodes = kit::code::nodes(path);
+        let nodes = sdk::code::nodes(path);
         for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {
-            kit::code::tells(path, Kind::Field)?;
+            sdk::code::tells(path, Kind::Field)?;
             let groups = groups(project, node, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
@@ -27,7 +27,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
             let message = format!("`{}` is {} types: {}", node.name, parts.len(), parts.join("; "));
             found.push(
-                kit::finding(path, node.line, message)
+                sdk::finding(path, node.line, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -59,7 +59,7 @@ impl Group {
 
 /// The groups the functions of `node` are in, of those that make one.
 fn groups(project: &Project, node: &Node, but: Option<&str>) -> Result<Vec<Group>> {
-    let inside = kit::code::inside(node);
+    let inside = sdk::code::inside(node);
     let names = |kind: Kind| inside.iter().filter(move |one| one.kind == kind);
     let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.name.as_str()).collect();
     let makes = |one: &Node| one.makes.as_ref().is_some_and(|it| it.name == node.name);
@@ -105,4 +105,4 @@ fn groups(project: &Project, node: &Node, but: Option<&str>) -> Result<Vec<Group
     Ok(groups)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

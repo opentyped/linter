@@ -74,6 +74,12 @@ impl Paths {
         self.globs.iter().any(|glob| glob.is_match(path))
     }
 
+    /// Whether `path` is written there itself, and not only like one of them.
+    #[must_use]
+    pub fn names(&self, path: &str) -> bool {
+        self.globs.iter().any(|glob| glob.glob().glob() == path)
+    }
+
     /// The globs that are none of `paths`: they say something of nothing.
     pub fn idle<'a>(&self, paths: &(impl Iterator<Item = &'a str> + Clone)) -> Vec<&str> {
         let idle = |glob: &&GlobMatcher| !paths.clone().any(|path| glob.is_match(path));

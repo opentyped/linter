@@ -11,7 +11,7 @@
 //! letter or a digit. What is around it is as it is in the file, and is looked for everywhere in
 //! it: a place that only starts the same is another one. A text that is nowhere is a finding too.
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 /// What is said somewhere.
 struct Said {
@@ -31,14 +31,14 @@ fn check(config: &Config, project: &Project) -> Result {
         };
         let text = if project.exists(path) { project.text(path)? } else { None };
         let Some(text) = text else {
-            found.push(kit::nowhere(path));
+            found.push(sdk::nowhere(path));
             continue;
         };
         for pattern in patterns {
             let said = said(path, &text, pattern)?;
             if said.is_empty() {
                 let message = format!("says nothing as `{}`", pattern.escape_debug());
-                found.push(kit::finding(path, None, message).hinted(hint.clone()));
+                found.push(sdk::finding(path, None, message).hinted(hint.clone()));
             }
             all.extend(said);
         }
@@ -50,7 +50,7 @@ fn check(config: &Config, project: &Project) -> Result {
     };
     for Said { path, line, value } in others.iter().filter(|one| one.value != first.value) {
         let message = format!("says `{value}`, and {} says `{}`", first.path, first.value);
-        found.push(kit::finding(path, *line, message).hinted(hint.clone()));
+        found.push(sdk::finding(path, *line, message).hinted(hint.clone()));
     }
     Ok(found)
 }
@@ -74,4 +74,4 @@ fn said(path: &str, text: &str, pattern: &str) -> Result<Vec<Said>> {
     Ok(text.match_indices(before).filter_map(one).collect())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

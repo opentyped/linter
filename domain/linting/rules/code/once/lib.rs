@@ -6,13 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kit::{Config, Project, Result, Shape};
+use sdk::{Config, Project, Result, Shape};
 
 fn check(config: &Config, project: &Project) -> Result {
     let length: usize = config.prop("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&String, u32)>> = BTreeMap::new();
     for path in &project.sources {
-        let literals = kit::code::tree(path).into_iter().filter(|piece| {
+        let literals = sdk::code::tree(path).into_iter().filter(|piece| {
             // An attribute takes a literal, and no name for one.
             let is = piece.shape == Shape::Literal && !piece.attribute;
             is && piece.text.chars().count() >= length
@@ -29,7 +29,7 @@ fn check(config: &Config, project: &Project) -> Result {
         for (path, at) in places.iter().filter(|(path, _)| told.insert(path)) {
             let message = format!("writes {text} again, after {first}");
             found.push(
-                kit::finding(path, *at, message)
+                sdk::finding(path, *at, message)
                     .hint("say it in one place: a constant, or a function"),
             );
         }
@@ -37,4 +37,4 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

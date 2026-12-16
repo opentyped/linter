@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Project, Result};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
@@ -16,22 +16,22 @@ fn check(_: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for directory in &project.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let output = kit::programs::run(PROGRAM, &args, directory)?;
+        let output = sdk::programs::run(PROGRAM, &args, directory)?;
         let errors: Vec<Finding> = output.stdout.lines().filter_map(read).collect();
         if output.status != 0 && errors.is_empty() {
-            found.push(kit::failed(directory, "tsc", &output));
+            found.push(sdk::failed(directory, "tsc", &output));
         }
-        let seen = output.stdout.lines().map(|line| kit::programs::from_root(directory, line));
+        let seen = output.stdout.lines().map(|line| sdk::programs::from_root(directory, line));
         let seen: BTreeSet<String> = seen.collect();
         // Where it did not run at all, that is what is wrong.
         let ran = output.status == 0 || !errors.is_empty();
         let own = project.sources.iter().filter(|path| ran && is_own(directory, path));
         found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
-            kit::finding(path, None, message).hint("have the `include` of tsconfig.json have it")
+            sdk::finding(path, None, message).hint("have the `include` of tsconfig.json have it")
         }));
         found.extend(errors.into_iter().map(|error| Finding {
-            path: kit::programs::from_root(directory, &error.path),
+            path: sdk::programs::from_root(directory, &error.path),
             ..error
         }));
     }
@@ -52,10 +52,10 @@ fn read(line: &str) -> Option<Finding> {
     let message = format!("{message} (TS{code})");
     let Some((path, at)) = place.strip_suffix("): ").and_then(|place| place.rsplit_once('('))
     else {
-        return Some(kit::finding("tsconfig.json", None, message));
+        return Some(sdk::finding("tsconfig.json", None, message));
     };
     let line = at.split(',').next().and_then(|line| line.parse::<u32>().ok());
-    Some(kit::finding(path, line, message))
+    Some(sdk::finding(path, line, message))
 }
 
-kit::rule!(check);
+sdk::rule!(check);

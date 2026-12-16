@@ -4,17 +4,17 @@
 //! nesting max=3
 //! ```
 
-use kit::{Config, Project, Result, Shape, Syntax};
+use sdk::{Config, Project, Result, Shape, Syntax};
 
 fn check(config: &Config, project: &Project) -> Result {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
     for path in &project.sources {
-        let code = kit::code::tree(path);
+        let code = sdk::code::tree(path);
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|piece| nests(piece) && depth(&code, piece) == max + 1);
         found.extend(deep.map(|piece| {
-            let found = kit::finding(path, piece.line, format!("nests deeper than {max}"));
+            let found = sdk::finding(path, piece.line, format!("nests deeper than {max}"));
             found.hint("return early, or give the inner part a name")
         }));
     }
@@ -32,4 +32,4 @@ fn depth(code: &[Syntax], piece: &Syntax) -> usize {
     around.take_while(|outer| outer.node == piece.node).filter(|outer| nests(outer)).count()
 }
 
-kit::rule!(check);
+sdk::rule!(check);

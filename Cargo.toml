@@ -17,9 +17,10 @@ catalog = { path = "domain/linting/crates/catalog" }
 word = { path = "packages/word" }
 graph = { path = "domain/indexing/crates/graph" }
 host = { path = "domain/linting/crates/host" }
-kit = { path = "domain/linting/crates/kit" }
+sdk = { path = "domain/linting/crates/sdk" }
 lang = { path = "domain/parsing/crates/lang" }
 model = { path = "domain/indexing/crates/model" }
+store = { path = "domain/indexing/crates/store" }
 packager = { path = "domain/parsing/crates/packager" }
 pack = { path = "domain/parsing/crates/pack" }
 repo = { path = "domain/linting/crates/repo" }
@@ -31,6 +32,8 @@ clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
+# Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
+honker = { version = "0.5.0", features = ["bundled-sqlite"] }
 include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }
 kdl = "6.7"
@@ -39,12 +42,16 @@ rayon = "1.12"
 roxmltree = "0.21"
 model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }
 nodejs-semver = "8.0.1"
+rusqlite = { version = "0.40.1", features = ["bundled"] }
 rust-stemmers = "1.2"
+sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
 simple_txtar = "1.1"
+sqlite-vec = "0.1.9"
 thread_local = "1"
 tiny_http = "0.12"
 toml = "1"

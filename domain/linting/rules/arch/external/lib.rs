@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use kit::{Allowed, Config, Project, Result};
+use sdk::{Allowed, Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
@@ -22,7 +22,7 @@ fn check(config: &Config, project: &Project) -> Result {
         let outside = outside(path).into_iter();
         let wrong = outside.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
         found.extend(wrong.map(|(name, line)| {
-            kit::finding(path, line, format!("uses the package `{name}`")).hint(&hint)
+            sdk::finding(path, line, format!("uses the package `{name}`")).hint(&hint)
         }));
     }
     Ok(found)
@@ -31,7 +31,7 @@ fn check(config: &Config, project: &Project) -> Result {
 /// The packages from outside that `path` names, each where it first does.
 fn outside(path: &str) -> BTreeMap<String, u32> {
     let mut names = BTreeMap::new();
-    for reference in kit::code::references(path) {
+    for reference in sdk::code::references(path) {
         for name in reference.packages() {
             names.entry(name.clone()).or_insert(reference.line);
         }
@@ -39,4 +39,4 @@ fn outside(path: &str) -> BTreeMap<String, u32> {
     names
 }
 
-kit::rule!(check);
+sdk::rule!(check);

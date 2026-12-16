@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Project, Result, Shape};
+use sdk::{Config, Project, Result, Shape};
 
 fn check(config: &Config, project: &Project) -> Result {
     let words = config.words()?;
@@ -18,7 +18,7 @@ fn check(config: &Config, project: &Project) -> Result {
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".to_owned());
     }
-    let (files, mut found) = kit::inside(&project.files, path.as_deref());
+    let (files, mut found) = sdk::inside(&project.files, path.as_deref());
     for path in files {
         let mut said = BTreeSet::new();
         for (line, text) in texts(project, path)? {
@@ -26,7 +26,7 @@ fn check(config: &Config, project: &Project) -> Result {
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            kit::finding(path, line, message).hinted(hint.clone())
+            sdk::finding(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -39,9 +39,9 @@ fn texts(project: &Project, path: &str) -> Result<Vec<(u32, String)>> {
         let text = project.text(path)?.unwrap_or_default();
         return Ok((1..).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = kit::code::tree(path).into_iter();
+    let code = sdk::code::tree(path).into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

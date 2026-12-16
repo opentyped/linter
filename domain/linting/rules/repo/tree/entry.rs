@@ -1,4 +1,4 @@
-use kit::{Config, Result};
+use sdk::{Config, Result};
 use word::Case;
 
 /// What may be in a directory.

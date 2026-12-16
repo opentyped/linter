@@ -1,0 +1,241 @@
+//! Something declared: a function, a type, a file.
+
+use std::ops::Deref;
+
+/// One.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Symbol {
+    /// What it is known by until the code is read again.
+    pub id: u32,
+    /// The path of its file, from the root.
+    pub path: String,
+    /// What it is: a function, a class.
+    pub kind: String,
+    /// What it is called.
+    pub name: String,
+    /// It in one line: what it takes and returns.
+    pub says: String,
+    /// Its first line, from 1, and its last.
+    pub lines: (u32, u32),
+    /// Whether it is test code.
+    pub test: bool,
+}
+
+impl Symbol {
+    /// Where it is: its path, and its first line.
+    #[must_use]
+    pub fn place(&self) -> String {
+        format!("{}:{}", self.path, self.lines.0)
+    }
+}
+
+/// Several, in the order they were asked for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Symbols(pub Vec<Symbol>);
+
+impl Deref for Symbols {
+    type Target = [Symbol];
+
+    fn deref(&self) -> &[Symbol] {
+        &self.0
+    }
+}
+
+/// How they are kept.
+pub mod db {
+    use std::collections::HashMap;
+
+    use anyhow::{Result, bail};
+    use graph::{Graph, Kind, Node, Outline};
+    use rusqlite::{Connection, Row};
+    use sea_query::{
+        Alias, DynIden, Expr, ExprTrait as _, Func, IntoIden as _, Order, Query, SelectStatement,
+        extension::sqlite::SqliteBinOper,
+    };
+
+    use super::{Symbol, Symbols};
+    use crate::{
+        Store,
+        query::{all, fill, run},
+        tables::SymbolColumn as Column,
+        tables::{FileColumn as File, UsedColumn as Used},
+    };
+
+    /// The parts of a symbol, of the tables that are called `symbol` and `file` in a query, as
+    /// [`Symbol::read`] takes them.
+    pub(crate) fn parts(symbol: &DynIden, file: &DynIden) -> [(DynIden, DynIden); 8] {
+        let of = |column: Column| (symbol.clone(), column.into_iden());
+        [
+            of(Column::Id),
+            (file.clone(), File::Path.into_iden()),
+            of(Column::Kind),
+            of(Column::Name),
+            of(Column::Says),
+            of(Column::First),
+            of(Column::Last),
+            of(Column::Test),
+        ]
+    }
+
+    impl Symbol {
+        /// The one whose [`parts`] start at `at` in `row`.
+        pub(crate) fn read(row: &Row, at: usize) -> rusqlite::Result<Self> {
+            Ok(Self {
+                id: row.get(at)?,
+                path: row.get(at + 1)?,
+                kind: row.get(at + 2)?,
+                name: row.get(at + 3)?,
+                says: row.get(at + 4)?,
+                lines: (row.get(at + 5)?, row.get(at + 6)?),
+                test: row.get(at + 7)?,
+            })
+        }
+    }
+
+    /// Every one, in the order of the code.
+    fn query() -> SelectStatement {
+        let of_file = Expr::col((File::Table, File::Id)).equals((Column::Table, Column::File));
+        Query::select()
+            .columns(parts(&Column::Table.into_iden(), &File::Table.into_iden()))
+            .from(Column::Table)
+            .inner_join(File::Table, of_file)
+            .take()
+    }
+
+    fn get(store: &Store, query: &SelectStatement) -> Result<Symbols> {
+        store.read(|on| all(on, query, |row| Symbol::read(row, 0))).map(Symbols)
+    }
+
+    fn is(kinds: &[Kind]) -> Expr {
+        let kinds = kinds.iter().map(|kind| kind.as_str());
+        Expr::col((Column::Table, Column::Kind)).is_in(kinds)
+    }
+
+    /// What has `name` in what it is called, or is called as that says where it has a `*` for any text: what
+    /// is called just so first, and then the most used. Large and small letters are the same.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn named(store: &Store, name: &str, max: u32) -> Result<Symbols> {
+        let name = name.to_lowercase();
+        let glob = name.replace('[', "[[]").replace('?', "[?]");
+        let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
+        let own = || Expr::from(Func::lower(Expr::col((Column::Table, Column::Name))));
+        let times = Query::select()
+            .expr(Func::count(Expr::col((Used::Table, Used::Symbol))))
+            .from(Used::Table)
+            .and_where(Expr::col((Used::Table, Used::Symbol)).equals((Column::Table, Column::Id)))
+            .take();
+        let mut query = query();
+        query
+            .and_where(own().binary(SqliteBinOper::Glob, glob))
+            .and_where(is(&[Kind::Impl]).not())
+            .order_by_expr(own().ne(name), Order::Asc)
+            .order_by_expr(Expr::SubQuery(None, Box::new(times.into())), Order::Desc)
+            .order_by((Column::Table, Column::Id), Order::Asc)
+            .limit(max.into());
+        get(store, &query)
+    }
+
+    /// The one that `name` is of: a path, a name, or `path:name` where several are called so.
+    ///
+    /// # Errors
+    ///
+    /// When there is none, or several.
+    pub fn one(store: &Store, name: &str) -> Result<Symbol> {
+        let at = |path: &str| Expr::col((File::Table, File::Path)).eq(path);
+        let mut file = query();
+        file.and_where(at(name)).and_where(is(&[Kind::File]));
+        if let Some(file) = get(store, &file)?.0.pop() {
+            return Ok(file);
+        }
+        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
+        let mut query = query();
+        query
+            .and_where(Expr::col((Column::Table, Column::Name)).eq(own))
+            .and_where(is(&[Kind::Impl, Kind::File]).not())
+            .and_where_option((!path.is_empty()).then(|| at(path)))
+            .order_by((Column::Table, Column::Id), Order::Asc);
+        let mut found = get(store, &query)?.0;
+        match found.len() {
+            0 => bail!("`{name}` is nothing that is declared here"),
+            1 => Ok(found.remove(0)),
+            _ => {
+                let places = found.iter().map(|one| format!("{}:{}", one.path, one.name));
+                bail!("`{name}` is several:\n{}", places.collect::<Vec<_>>().join("\n"))
+            }
+        }
+    }
+
+    /// What the file at `path` declares, in its order: what is a part of something is said with that.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn within(store: &Store, path: &str) -> Result<Symbols> {
+        let mut query = query();
+        query
+            .and_where(Expr::col((File::Table, File::Path)).eq(path))
+            .and_where(is(&[Kind::File, Kind::Field, Kind::EnumMember]).not())
+            .order_by((Column::Table, Column::Id), Order::Asc);
+        get(store, &query)
+    }
+
+    /// The one with this `id`.
+    ///
+    /// # Errors
+    ///
+    /// When there is none.
+    pub fn with(store: &Store, id: u32) -> Result<Symbol> {
+        let mut query = query();
+        query.and_where(Expr::col((Column::Table, Column::Id)).eq(id));
+        match get(store, &query)?.0.pop() {
+            Some(one) => Ok(one),
+            None => bail!("the code was read again: ask once more"),
+        }
+    }
+
+    /// Forgets all of them.
+    pub(crate) fn clear(on: &Connection) -> Result<()> {
+        run(on, Query::delete().from_table(Column::Table))
+    }
+
+    /// Keeps what `graph` declares; `texts` has what the text of each is known by.
+    pub(crate) fn add(on: &Connection, graph: &Graph, texts: &HashMap<u32, Vec<u8>>) -> Result<()> {
+        let row = |node: &Node| {
+            [
+                node.id.into(),
+                node.file.into(),
+                node.parent.into(),
+                node.kind.as_str().into(),
+                node.name.as_str().into(),
+                Outline(graph).says(node).into(),
+                node.span.first.into(),
+                node.span.last.into(),
+                node.public.into(),
+                node.test.into(),
+                texts.get(&node.id).cloned().into(),
+            ]
+        };
+        let columns = [
+            Column::Id,
+            Column::File,
+            Column::Parent,
+            Column::Kind,
+            Column::Name,
+            Column::Says,
+            Column::First,
+            Column::Last,
+            Column::Public,
+            Column::Test,
+            Column::Text,
+        ];
+        fill(on, Column::Table, columns, graph.nodes.iter().map(row))
+    }
+
+    /// What another symbol is called in a query that has one already, and its file.
+    pub(crate) fn other() -> (DynIden, DynIden) {
+        (Alias::new("other").into_iden(), Alias::new("place").into_iden())
+    }
+}

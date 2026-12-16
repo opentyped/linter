@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use kit::{Config, Finding, Kind, Node, Project, Result};
+use sdk::{Config, Finding, Kind, Node, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let fields: Option<usize> = config.prop("fields")?;
@@ -16,7 +16,7 @@ fn check(config: &Config, project: &Project) -> Result {
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".to_owned());
     }
-    let nodes: Vec<Node> = project.sources.iter().flat_map(|path| kit::code::nodes(path)).collect();
+    let nodes: Vec<Node> = project.sources.iter().flat_map(|path| sdk::code::nodes(path)).collect();
     let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
     let members = members.map(|least| twins(&nodes, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
@@ -47,10 +47,10 @@ fn twins(nodes: &[Node], kind: Kind, least: usize) -> Vec<Finding> {
         let parts = if kind == Kind::Field { "fields" } else { "members" };
         let message =
             format!("`{}` has {count} {parts} of `{}` in {}", other.name, one.name, one.path);
-        kit::finding(&other.path, other.line, message)
+        sdk::finding(&other.path, other.line, message)
             .hint("keep one, or put what they share in a type both have")
     };
     twins.map(tell).collect()
 }
 
-kit::rule!(check);
+sdk::rule!(check);

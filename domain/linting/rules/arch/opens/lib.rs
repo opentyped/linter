@@ -5,17 +5,17 @@
 //! opens "react"
 //! ```
 
-use kit::{Allowed, Config, Project, Result};
+use sdk::{Allowed, Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
     let mut found = Vec::new();
     for path in &project.sources {
-        let all = kit::code::references(path).into_iter().filter(|one| one.imported);
+        let all = sdk::code::references(path).into_iter().filter(|one| one.imported);
         let of = all.filter_map(|one| Some((one.line, of(&one.name.text)?)));
         let wrong = of.filter(|(_, of)| !allowed.has(|glob| word::matches(glob, of)));
         found.extend(wrong.map(|(line, of)| {
-            kit::finding(path, line, format!("imports everything of `{of}`"))
+            sdk::finding(path, line, format!("imports everything of `{of}`"))
                 .hint("name what it uses")
         }));
     }
@@ -29,4 +29,4 @@ fn of(text: &str) -> Option<String> {
     Some(joined.unwrap_or(of).to_owned())
 }
 
-kit::rule!(check);
+sdk::rule!(check);

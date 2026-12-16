@@ -50,5 +50,5 @@ pub use scan::{Paths, scan};
 pub use search::Search;
 pub use texts::Text;
 pub use uses::{Link, Uses};
-pub use words::Words;
+pub use words::{Words, spoken};
 pub use workspace::Workspace;

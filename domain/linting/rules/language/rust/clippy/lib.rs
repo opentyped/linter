@@ -6,7 +6,7 @@
 //! clippy "--all-features"
 //! ```
 
-use kit::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Project, Result};
 use serde_json::Value;
 
 const COMMAND: [&str; 6] =
@@ -17,7 +17,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
     for directory in &project.instances {
-        let output = kit::programs::run("cargo", &args, directory)?;
+        let output = sdk::programs::run("cargo", &args, directory)?;
         let lines = output.stdout.lines().filter(|line| line.starts_with('{'));
         let lines: Vec<Value> = lines
             .map(|line| serde_json::from_str(line).map_err(|error| format!("cargo: {error}")))
@@ -27,10 +27,10 @@ fn check(config: &Config, project: &Project) -> Result {
         let errors = messages.iter().any(|line| line["message"]["level"] == "error");
         // Cargo fails for an error it told, or for something else entirely.
         if output.status != 0 && !errors {
-            found.push(kit::failed(directory, "cargo clippy", &output));
+            found.push(sdk::failed(directory, "cargo clippy", &output));
         }
         found.extend(read(&messages).map(|finding| Finding {
-            path: kit::programs::from_root(directory, &finding.path),
+            path: sdk::programs::from_root(directory, &finding.path),
             ..finding
         }));
     }
@@ -49,7 +49,7 @@ fn read<'a>(messages: &'a [&Value]) -> impl Iterator<Item = Finding> + 'a {
         let told = messages.iter().any(|other| placed(other) && other["target"] == line["target"]);
         let stopped = message["level"] == "error" && !told;
         let text = message["message"].as_str().filter(|_| stopped)?;
-        Some(kit::finding("", None, text.to_owned()))
+        Some(sdk::finding("", None, text.to_owned()))
     })
 }
 
@@ -66,7 +66,7 @@ fn said(message: &Value, span: &Value) -> Option<Finding> {
     let mut helps = helps.filter(|help| help["level"] == "help" && place(help).is_some());
     let hint = helps.find_map(|help| help["message"].as_str().map(str::to_owned));
     let line = span["line_start"].as_u64().and_then(|line| u32::try_from(line).ok());
-    Some(Finding { hint, ..kit::finding(span["file_name"].as_str()?, line, text) })
+    Some(Finding { hint, ..sdk::finding(span["file_name"].as_str()?, line, text) })
 }
 
-kit::rule!(check);
+sdk::rule!(check);

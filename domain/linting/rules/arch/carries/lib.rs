@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Allowed, Config, Project, Purpose, Result, Source};
+use sdk::{Allowed, Config, Project, Purpose, Result, Source};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -27,7 +27,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
             let by =
                 if by.is_empty() { String::new() } else { format!(", by {}", by.join(" and ")) };
-            kit::finding(path, way.line, format!("carries `{name}`{by}")).hint(&hint)
+            sdk::finding(path, way.line, format!("carries `{name}`{by}")).hint(&hint)
         }));
     }
     Ok(found)
@@ -49,7 +49,7 @@ fn carried(project: &Project, path: &str) -> Vec<(String, Way)> {
                 all.extend(seen.insert(format!("{} ", one.package)).then_some((one.package, way)));
                 continue;
             };
-            let manifest = kit::below(directory, &name);
+            let manifest = sdk::below(directory, &name);
             through.push(one.package);
             next.extend(seen.insert(manifest.clone()).then_some(Way { manifest, line, through }));
         }
@@ -57,4 +57,4 @@ fn carried(project: &Project, path: &str) -> Vec<(String, Way)> {
     all
 }
 
-kit::rule!(check);
+sdk::rule!(check);

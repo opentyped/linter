@@ -9,10 +9,10 @@
 //! an error are all one `T`. What takes something of the project turns one thing into another, and
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
-use kit::{Config, Project, Result};
+use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
-    kit::homeless(
+    sdk::homeless(
         config,
         project,
         // It is known to take nothing of the project.
@@ -20,9 +20,9 @@ fn check(config: &Config, project: &Project) -> Result {
         |node, of| {
             let message = format!("`{}` makes a `{}` out of nothing else here", node.name, of.name);
             let hint = format!("make it a constructor of `{}`, in {}", of.name, of.path);
-            kit::finding(&node.path, node.line, message).hint(hint)
+            sdk::finding(&node.path, node.line, message).hint(hint)
         },
     )
 }
 
-kit::rule!(check);
+sdk::rule!(check);

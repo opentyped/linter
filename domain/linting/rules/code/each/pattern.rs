@@ -1,4 +1,4 @@
-use kit::Result;
+use sdk::Result;
 use word::Case;
 
 /// A glob over names that may speak of the file or the declaration around it:

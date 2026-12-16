@@ -11,7 +11,7 @@ path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-kit.workspace = true
+sdk.workspace = true
 
 [lints]
 workspace = true

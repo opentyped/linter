@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Allowed, Config, Place, Project, Reference, Result};
+use sdk::{Allowed, Config, Place, Project, Reference, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
@@ -35,7 +35,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let any: BTreeSet<String> = all.iter().map(|to| format!("`{}`", names(to))).collect();
             let any = any.into_iter().collect::<Vec<_>>().join(" or ");
             let message = format!("`{layer}` uses {any}: `{}`", reference.name.text);
-            found.push(kit::finding(path, reference.line, message).hint(&hint));
+            found.push(sdk::finding(path, reference.line, message).hint(&hint));
         }
     }
     Ok(found)
@@ -81,7 +81,7 @@ fn used(project: &Project, path: &str) -> Vec<(Vec<Vec<Place>>, Reference)> {
         let all: Option<Vec<Vec<Place>>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
-    kit::code::references(path).into_iter().filter_map(all).collect()
+    sdk::code::references(path).into_iter().filter_map(all).collect()
 }
 
-kit::rule!(check);
+sdk::rule!(check);

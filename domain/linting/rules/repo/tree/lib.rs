@@ -22,7 +22,7 @@ mod entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use entry::{Contents, Entry};
-use kit::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Project, Result};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -52,7 +52,7 @@ fn check(config: &Config, project: &Project) -> Result {
             // A layer may have files of its own, beside its directories.
             let is_file = below.is_empty() && project.files.iter().any(|path| is_file(path, &root));
             if !is_file {
-                found.push(kit::nowhere(&root));
+                found.push(sdk::nowhere(&root));
             }
             continue;
         }
@@ -83,15 +83,15 @@ impl<'a> Scope<'a> {
             let name = file.split('/').next().unwrap_or_default();
             names.insert((name, file.contains('/')));
         }
-        let at = |name: &str| kit::below(directory, name);
+        let at = |name: &str| sdk::below(directory, name);
         for (name, is_directory) in &names {
             let Some((entry, scope)) = self.find(name, *is_directory) else {
                 if !self.any() {
-                    found.push(kit::stray(&at(name), &self.all()));
+                    found.push(sdk::stray(&at(name), &self.all()));
                 }
                 continue;
             };
-            found.extend(entry.misnamed(name).map(|wrong| kit::finding(&at(name), None, wrong)));
+            found.extend(entry.misnamed(name).map(|wrong| sdk::finding(&at(name), None, wrong)));
             if let Some(inside) = directories.get(name).filter(|_| *is_directory) {
                 let inner = Scope { contents: &entry.contents, outer: Some(scope) };
                 inner.check(&at(name), inside, found);
@@ -104,7 +104,7 @@ impl<'a> Scope<'a> {
             };
             if !names.iter().any(is) {
                 let message = format!("has no {}", entry.said());
-                found.push(kit::finding(directory, None, message));
+                found.push(sdk::finding(directory, None, message));
             }
         }
     }
@@ -136,4 +136,4 @@ impl<'a> Scope<'a> {
     }
 }
 
-kit::rule!(check);
+sdk::rule!(check);

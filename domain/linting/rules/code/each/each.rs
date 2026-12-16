@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use kit::{Config, Finding, Kind, Node, Project, Result};
+use sdk::{Config, Finding, Kind, Node, Project, Result};
 
 use crate::{
     expect::Expect,
@@ -56,14 +56,14 @@ impl Each {
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in kit::code::inside(node) {
+                for inner in sdk::code::inside(node) {
                     each.look(file, &inner, found);
                 }
                 continue;
             }
             found.extend(expect.fails(file, node).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                kit::finding(&node.path, node.line, message).hinted(hint)
+                sdk::finding(&node.path, node.line, message).hinted(hint)
             }));
         }
     }

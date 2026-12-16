@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kit::{Config, Finding, Kind, Project, Result, Shape};
+use sdk::{Config, Finding, Kind, Project, Result, Shape};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
@@ -22,7 +22,7 @@ impl Body<'_> {
     /// That it has the `length` lines from `at` that `other` has too.
     fn tell(&self, at: usize, length: usize, other: &Self) -> Finding {
         let message = format!("has the same {length} lines as `{}` in {}", other.name, other.path);
-        let found = kit::finding(self.path, self.lines[at].0, message);
+        let found = sdk::finding(self.path, self.lines[at].0, message);
         found.hint("have it once, and use it in both")
     }
 }
@@ -66,7 +66,7 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
 /// The functions in the file at `path` that are in no other.
 fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
     let text = project.text(path)?.unwrap_or_default();
-    let comments = kit::code::tree(path).into_iter().filter(|it| it.shape == Shape::Comment);
+    let comments = sdk::code::tree(path).into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<u32> = comments
         .filter(|it| {
@@ -77,7 +77,7 @@ fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for node in kit::code::nodes(path) {
+    for node in sdk::code::nodes(path) {
         let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
         if !called || node.line < end {
             continue;
@@ -91,4 +91,4 @@ fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
     Ok(bodies)
 }
 
-kit::rule!(check);
+sdk::rule!(check);

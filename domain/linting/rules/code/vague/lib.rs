@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Kind, Node, Project, Result};
+use sdk::{Config, Kind, Node, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let words = config.words()?;
@@ -24,7 +24,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let vague = |name: &str| word::split(name).into_iter().find(|word| words.contains(word));
     let tell = |path: &str, line: Option<u32>, name: &str, word: &str| {
         let message = format!("`{name}` is called `{word}`, which says nothing of it");
-        kit::finding(path, line, message).hinted(hint.clone())
+        sdk::finding(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
     for path in project.files.iter().flat_map(|file| parts(project, file)).collect::<BTreeSet<_>>()
@@ -36,7 +36,7 @@ fn check(config: &Config, project: &Project) -> Result {
         found.extend(vague(stem).map(|word| tell(path, None, name, &word)));
     }
     for path in &project.sources {
-        let nodes = kit::code::nodes(path).into_iter().filter(is_named);
+        let nodes = sdk::code::nodes(path).into_iter().filter(is_named);
         found.extend(
             nodes.filter_map(|node| {
                 Some(tell(path, Some(node.line), &node.name, &vague(&node.name)?))
@@ -63,4 +63,4 @@ fn is_named(node: &Node) -> bool {
     )
 }
 
-kit::rule!(check);
+sdk::rule!(check);

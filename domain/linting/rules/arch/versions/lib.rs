@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use kit::{Config, Project, Purpose, Result, Source, Version};
+use sdk::{Config, Project, Purpose, Result, Source, Version};
 
 fn check(_: &Config, project: &Project) -> Result {
     // A name is of one registry: manifests called the same share theirs.
@@ -32,7 +32,7 @@ fn check(_: &Config, project: &Project) -> Result {
             }
             let message = format!("needs `{}` {version}, and {there} needs {other}", one.package);
             found.push(
-                kit::finding(path, one.line, message)
+                sdk::finding(path, one.line, message)
                     .hint("ask for one version, in one place if the language has one"),
             );
         }
@@ -40,4 +40,4 @@ fn check(_: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-kit::rule!(check);
+sdk::rule!(check);
