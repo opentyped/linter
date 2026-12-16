@@ -65,6 +65,8 @@ pub struct Named {
     pub test: bool,
     /// What it is looked up from.
     pub stand: Stand,
+    /// Of how many others it is, where that tells it from one of the same name.
+    pub arity: Option<usize>,
 }
 
 /// Where a name stands to the node it is in.
@@ -103,6 +105,14 @@ pub struct Binding {
     pub passed: bool,
     /// Whether every file of the package has it.
     pub shared: bool,
+}
+
+impl Named {
+    /// `path`, imported in `from`.
+    const fn import(from: u32, line: u32, at: usize, path: Path) -> Self {
+        let (all, test, stand) = (false, false, Stand::Inside);
+        Self { from, line, at, path, space: None, all, test, stand, arity: None }
+    }
 }
 
 impl Names {
@@ -256,6 +266,7 @@ impl Namer<'_, '_> {
             arguments => self.reader.source.called(syntax, arguments),
         };
         let imports = &self.reader.source.language.definition.imports;
+        let arity = imports.arity(&text);
         let text: String = imports.plain(&text).split_whitespace().collect();
         let (text, rooted) = imports.unrooted(text.trim_end_matches(imports.member()));
         let path = Path { text: text.to_owned(), member: None, rooted };
@@ -268,6 +279,7 @@ impl Namer<'_, '_> {
             all: false,
             test: false,
             stand: Stand::Inside,
+            arity,
         }
     }
 
@@ -301,7 +313,7 @@ impl Namer<'_, '_> {
             let path = Path { text, member: None, rooted: false };
             let space = Some(Space::Type);
             let stand = Stand::Inside;
-            Named { from, line, at, path, space, all: false, test: false, stand }
+            Named { from, line, at, path, space, all: false, test: false, stand, arity: None }
         };
         paths.iter().filter(|path| path.len() > 1).map(named).collect()
     }
@@ -332,8 +344,7 @@ impl Namer<'_, '_> {
             let mut to = Path { text, member: member.clone(), rooted };
             let (all, path) = (import.all || open, to.clone());
             let at = syntax.start_byte();
-            let (space, stand) = (None, Stand::Inside);
-            names.named.push(Named { from, line, at, path, space, all, test: hidden, stand });
+            names.named.push(Named { all, test: hidden, ..Named::import(from, line, at, path) });
             let gives = match (name, imports.names.default) {
                 _ if all => Gives::All,
                 (Some(name), _) => Gives::Name(name),

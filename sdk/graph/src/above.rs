@@ -2,13 +2,14 @@
 
 use std::collections::HashSet;
 
-use lang::{Path, Space};
+use lang::{Inherited, Kind, Path, Space};
 
 use crate::scopes::{Scopes, Site};
 
 /// What a name is among what a type inherits.
 pub(crate) enum Above {
-    Is(u32),
+    /// These: all of one name, as methods are that take other things.
+    Is(Vec<u32>),
     /// Something it extends is not here, and may have it.
     Unknown,
     Nothing,
@@ -41,18 +42,35 @@ impl Heirs<'_, '_> {
         if !seen.insert(of) {
             return Above::Nothing;
         }
+        let mut unknown = false;
+        for part in self.scopes.symbols.parts(&of) {
+            match self.extended(*part, name, seen) {
+                Above::Nothing => {}
+                Above::Unknown => unknown = true,
+                found @ Above::Is(_) => return found,
+            }
+        }
+        if unknown { Above::Unknown } else { Above::Nothing }
+    }
+
+    /// The same, of what the part of it at `of` says it extends.
+    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Above {
         let node = &self.scopes.graph.nodes[of as usize];
         let file = &self.scopes.graph.files[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
             return Above::Nothing;
         };
         let mut unknown = false;
-        for above in &node.signature.implements {
-            let above = language.imports().plain(above.split('(').next().unwrap_or_default());
+        let inherited = language.imports().scope.inherited;
+        for above in inherited.of(node.kind, &node.signature.implements) {
+            let above = above.split('(').next().unwrap_or_default();
+            let arity = language.imports().arity(above);
+            let above = language.imports().plain(above);
             let (text, rooted) = language.imports().unrooted(above.trim());
             let path = Path { text: text.to_owned(), member: None, rooted };
             // What it extends is said outside it.
-            let site = Site { space: Some(Space::Type), ..Site::new(file, language, parent) };
+            let site =
+                Site { space: Some(Space::Type), arity, ..Site::new(file, language, parent) };
             let above = (self.look)(site, &path);
             let above =
                 above.filter(|above| self.scopes.graph.nodes[*above as usize].kind.is_type());
@@ -60,9 +78,18 @@ impl Heirs<'_, '_> {
                 unknown = true;
                 continue;
             };
-            let own = self.scopes.declared.has(above, name);
-            let fits = |own: &u32| self.site.fits(self.scopes.graph.nodes[*own as usize].kind);
-            if let Some(own) = own.filter(fits) {
+            let is = |id: u32| self.scopes.graph.nodes[id as usize].kind;
+            if inherited == Inherited::First
+                && node.kind == Kind::Class
+                && is(above) == Kind::Interface
+            {
+                continue;
+            }
+            let fits = |own: &u32| self.site.fits(is(*own));
+            let parts = self.scopes.symbols.parts(&above).iter();
+            let own = parts.filter_map(|part| self.scopes.declared.has(*part, name));
+            let own: Vec<u32> = own.filter(fits).collect();
+            if !own.is_empty() {
                 return Above::Is(own);
             }
             match self.inherits(above, name, seen) {

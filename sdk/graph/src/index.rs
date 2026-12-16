@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding, Gives, Here, Named, Names, Path, Space, Stand};
+use lang::{Binding, Gives, Here, Inherited, Named, Names, Path, Space, Stand};
 use packager::{Dependency, Purpose, Source};
 
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
     memory::Memory,
     scopes::{Scopes, Site, only},
     settings::Settings,
+    symbols::Symbols,
     whole::Whole,
 };
 
@@ -36,10 +37,12 @@ impl<'a> Index<'a> {
         settings: &'a HashMap<&'a str, Settings>,
     ) -> Self {
         let (declared, given) = (Declared::new(graph, names), HashMap::new());
+        let borders = Borders::new(graph, packages);
+        let symbols = Symbols::new(graph, names, &declared, &borders);
         let mut index = Self {
-            scopes: Scopes { graph, names, declared, given },
+            scopes: Scopes { graph, names, declared, given, symbols },
             homes: Homes::new(graph, names, packages, settings),
-            borders: Borders::new(graph, packages),
+            borders,
             memory: Memory::new(graph.files.len()),
         };
         let called = index.call();
@@ -174,6 +177,7 @@ impl<'a> Index<'a> {
             at: named.at,
             space: named.space,
             outside: named.stand == Stand::Outside,
+            arity: named.arity,
             ..site
         };
         let (mut name, found) = self.look(site, &named.path)?;
@@ -183,6 +187,8 @@ impl<'a> Index<'a> {
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
+        // Which part of one that is in several is meant nobody says.
+        let to = to.filter(|_| matches!(target, Target::File(_)));
         let from = &self.scopes.graph.nodes[named.from as usize];
         let (line, imported) = (named.line, named.space.is_none());
         let hidden = from.test || named.test;
@@ -252,13 +258,13 @@ impl<'a> Index<'a> {
         if let Some(own) = self.scopes.member(site.node, &first) {
             return Some(at(own));
         }
-        if !names.scope.inherited {
+        if names.scope.inherited == Inherited::Nothing {
             return None;
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
         let heirs = Heirs { scopes: &self.scopes, site, look: &look };
         match heirs.above(site.node, &first) {
-            Above::Is(node) => Some(at(node)),
+            Above::Is(nodes) => Some(self.scopes.symbols.found(&nodes)),
             Above::Unknown => Some(Found::at(Target::Unknown, None)),
             Above::Nothing => None,
         }

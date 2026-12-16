@@ -42,11 +42,15 @@ impl Borders {
         }
     }
 
+    /// Which of them `file` is in.
+    pub(crate) fn of(&self, file: u32) -> Option<usize> {
+        self.of_files[file as usize]
+    }
+
     /// Whether code in the file `from` sees what is in `to`. What is in no package is seen by all:
     /// which it is built into is not said.
     pub(crate) fn sees(&self, from: u32, to: u32) -> bool {
-        let of = |file: u32| self.of_files[file as usize];
-        let (Some(from), Some(to)) = (of(from), of(to)) else { return true };
+        let (Some(from), Some(to)) = (self.of(from), self.of(to)) else { return true };
         self.sees[from].contains(&to)
     }
 }

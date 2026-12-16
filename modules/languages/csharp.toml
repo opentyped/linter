@@ -14,12 +14,23 @@ separator = "."
 here = "anywhere"
 
 [imports.scope]
-inherited = true
+# Only the first may be a class: what is in an interface has no name in who has it.
+inherited = "first"
 # What is in `Shop.Models` has what is in `Shop`.
 around = "all"
+# `partial`.
+parts = true
 
 [imports.names]
 generics = "<"
+
+[imports.scope.types]
+# `Wallet<T>` is another than `Wallet`.
+arity = true
+# A constructor: nothing else is called as its type.
+makes = true
+# With `State State`, `State.Open` may be of either.
+either = true
 
 [package]
 manifest = "*.csproj"
@@ -67,10 +78,11 @@ text = '''
 (method_declaration (attribute_list (attribute) @attribute)) @of
 (property_declaration (attribute_list (attribute) @attribute)) @of
 
-(class_declaration (base_list [(identifier) (generic_name) (qualified_name)] @implements))
-(record_declaration (base_list [(identifier) (generic_name) (qualified_name)] @implements))
-(struct_declaration (base_list [(identifier) (generic_name) (qualified_name)] @implements))
-(interface_declaration (base_list [(identifier) (generic_name) (qualified_name)] @implements))
+(class_declaration (base_list [(identifier) (generic_name) (qualified_name) (alias_qualified_name)] @implements))
+(record_declaration (base_list [(identifier) (generic_name) (qualified_name) (alias_qualified_name)] @implements))
+(record_declaration (base_list (primary_constructor_base_type type: (_) @implements)))
+(struct_declaration (base_list [(identifier) (generic_name) (qualified_name) (alias_qualified_name)] @implements))
+(interface_declaration (base_list [(identifier) (generic_name) (qualified_name) (alias_qualified_name)] @implements))
 (method_declaration returns: (_) @returns)
 (method_declaration parameters: (parameter_list (parameter type: (_) @type name: (_) @name) @param))
 (constructor_declaration parameters: (parameter_list (parameter type: (_) @type name: (_) @name) @param))

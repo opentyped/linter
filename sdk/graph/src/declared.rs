@@ -108,7 +108,9 @@ impl<'a> Declaring<'a> {
             let around: Vec<&Node> =
                 self.graph.around(node).filter(|node| node.parent.is_some()).collect();
             // What is written for something is called through that.
-            if around.iter().any(|node| node.kind == Kind::Impl) {
+            let makes = language.imports().scope.types.makes && node.kind == Kind::Method;
+            let made = around.first().filter(|of| makes && of.name == node.name);
+            if made.is_some() || around.iter().any(|node| node.kind == Kind::Impl) {
                 continue;
             }
             let mut names: Vec<&'a str> =

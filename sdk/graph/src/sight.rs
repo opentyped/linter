@@ -1,5 +1,7 @@
 //! What is declared by its whole name, as far as the code of one file sees it.
 
+use lang::Kind;
+
 use crate::{
     borders::Borders,
     declared::{Declared, Spaced},
@@ -37,7 +39,23 @@ impl<'i, 'a> Sight<'i, 'a> {
     pub(crate) fn fitting(&self, name: &[String]) -> Vec<u32> {
         let mut named = self.named(name);
         named.retain(|node| self.site.fits(self.scopes.graph.nodes[*node as usize].kind));
-        named
+        self.counted(named, self.site.arity)
+    }
+
+    /// Those of them that what is named may be a member of.
+    pub(crate) fn around(&self, name: &[String]) -> Vec<u32> {
+        self.counted(self.named(name), self.site.arity.map(|_| 0))
+    }
+
+    /// Those of `nodes` that are no type of another number of others than `arity`.
+    fn counted(&self, mut nodes: Vec<u32>, arity: Option<usize>) -> Vec<u32> {
+        let (graph, symbols) = (self.scopes.graph, &self.scopes.symbols);
+        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
+        nodes.retain(|node| {
+            let counts = arity.filter(|_| is_type(graph.nodes[*node as usize].kind));
+            counts.is_none_or(|arity| symbols.arity(*node) == arity)
+        });
+        nodes
     }
 
     /// Whether `name` is a namespace some file is in, or one around that.

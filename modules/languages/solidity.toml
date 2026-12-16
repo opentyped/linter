@@ -18,7 +18,7 @@ here = "directory"
 endings = [".sol"]
 
 [imports.scope]
-inherited = true
+inherited = "all"
 
 [imports.names]
 member = "."

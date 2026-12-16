@@ -84,15 +84,34 @@ pub struct Imports {
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scope {
-    /// Whether what a type has from those it extends comes before what is outside it.
+    /// From which of those it extends a type has what comes before what is outside it.
     #[serde(default)]
-    pub inherited: bool,
+    pub inherited: Inherited,
     /// What a module called `a.b` has of `a`.
     #[serde(default)]
     pub around: Around,
     /// Whether what is imported with everything of something hides what is beside the file.
     #[serde(default)]
     pub hides: bool,
+    /// Whether one type may be written in parts, in several files.
+    #[serde(default)]
+    pub parts: bool,
+    /// What types are called.
+    #[serde(default)]
+    pub types: Typing,
+}
+
+/// From which of those it extends a type has names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Inherited {
+    /// None.
+    #[default]
+    Nothing,
+    /// Each.
+    All,
+    /// A class the first, and a struct none: the others are interfaces. An interface each.
+    First,
 }
 
 /// What a module called `a.b` has of `a`.
@@ -136,6 +155,21 @@ pub struct Naming {
     pub nameless: Option<String>,
 }
 
+/// What types are called.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Typing {
+    /// Whether `Wallet<T>` is another thing than `Wallet`.
+    #[serde(default)]
+    pub arity: bool,
+    /// Whether a method called as its type is what makes it, and nothing that is named.
+    #[serde(default)]
+    pub makes: bool,
+    /// Whether a name may mean the type of what is called so, too.
+    #[serde(default)]
+    pub either: bool,
+}
+
 /// What an import without an alias is called.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,6 +181,18 @@ pub enum Called {
     First,
     /// What the imported file's `@namespace` says.
     Inside,
+}
+
+impl Inherited {
+    /// Those of `all`, what something of `kind` extends, that it has names from.
+    #[must_use]
+    pub fn of<T>(self, kind: Kind, all: &[T]) -> &[T] {
+        match (self, kind) {
+            (Self::Nothing, _) | (Self::First, Kind::Struct | Kind::Enum) => &[],
+            (Self::First, Kind::Class) => &all[..all.len().min(1)],
+            _ => all,
+        }
+    }
 }
 
 impl Imports {
@@ -161,6 +207,23 @@ impl Imports {
     pub fn plain<'a>(&self, name: &'a str) -> &'a str {
         let start = self.names.generics.as_ref();
         start.and_then(|start| name.split_once(start.as_str())).map_or(name, |(name, _)| name)
+    }
+
+    /// Of how many others the generic `name` is as written, where that tells it from others.
+    #[must_use]
+    pub fn arity(&self, name: &str) -> Option<usize> {
+        let start = self.names.generics.as_ref().filter(|_| self.scope.types.arity)?;
+        let Some((_, rest)) = name.split_once(start.as_str()) else { return Some(0) };
+        let mut depth = 0;
+        let parts = rest.chars().filter(|letter| {
+            match letter {
+                '<' | '(' | '[' => depth += 1,
+                '>' | ')' | ']' => depth -= 1,
+                _ => {}
+            }
+            *letter == ',' && depth == 0
+        });
+        Some(parts.count() + 1)
     }
 
     /// The parts of `path`, which `joint` joins. Where that is a root too, each one `path`

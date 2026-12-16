@@ -27,13 +27,21 @@ impl<'a> Whole<'_, 'a> {
     /// something of it that is not known.
     pub(crate) fn right_inside(&self, site: Site, around: &Node, parts: &[String]) -> Option<Led> {
         let base = self.name(around);
+        let around_is = self.scopes.symbols.parts(&around.id);
         let is = |node: &&u32| {
-            let node = &self.scopes.graph.nodes[**node as usize];
-            let mut outer = self.scopes.upward(node);
-            node.file == around.file
-                && (around.parent.is_none() || outer.any(|it| it.id == around.id))
+            let mut outer = self.scopes.upward(&self.scopes.graph.nodes[**node as usize]);
+            match around.parent {
+                None => self.scopes.file(**node) == around.file,
+                Some(_) => outer.any(|it| around_is.contains(&it.id)),
+            }
         };
         self.longest(site, &base, parts, |nodes| nodes.iter().filter(is).copied().collect())
+    }
+
+    /// `nodes`, all of one name, and their whole name with `rest` inside them.
+    pub(crate) fn led(&self, nodes: &[u32], rest: &[String]) -> Led {
+        let name = nodes.first().map(|node| self.name(&self.scopes.graph.nodes[*node as usize]));
+        (self.scopes.symbols.found(nodes).to, [name.unwrap_or_default().as_slice(), rest].concat())
     }
 
     /// The same as [`Self::one`], or that it is not known.
@@ -44,9 +52,7 @@ impl<'a> Whole<'_, 'a> {
     /// What `parts` is in `base`, whichever file that is in; nothing when several have it.
     pub(crate) fn one(&self, site: Site, base: &[String], parts: &[String]) -> Option<Led> {
         self.longest(site, base, parts, |nodes| {
-            let file = nodes.first().map(|node| self.scopes.file(*node));
-            let one = nodes.iter().all(|node| Some(self.scopes.file(*node)) == file);
-            if one { nodes.to_vec() } else { Vec::new() }
+            if self.scopes.symbols.found(nodes).to.is_some() { nodes.to_vec() } else { Vec::new() }
         })
     }
 
@@ -67,8 +73,11 @@ impl<'a> Whole<'_, 'a> {
         let sight = self.sight(site);
         (least..=parts.len()).rev().find_map(|used| {
             let name = [base, &parts[..used]].concat();
-            let nodes = of(&sight.named(&name));
             let left = used < parts.len();
+            let nodes = of(&if left { sight.around(&name) } else { sight.fitting(&name) });
+            if !left && !nodes.is_empty() && self.scopes.symbols.found(&nodes).to.is_none() {
+                return Some((None, name));
+            }
             let node = self.pick(site, &nodes, left)?;
             let known = !left || site.space != Some(Space::Type);
             Some((Some(node).filter(|_| known), [base, parts].concat()))
@@ -86,7 +95,7 @@ impl<'a> Whole<'_, 'a> {
             parent.is_none_or(|parent| !parent.kind.is_type())
         };
         if site.space == Some(Space::Type) && !left {
-            return nodes.iter().copied().find(|id| site.fits(node(*id).kind));
+            return nodes.first().copied();
         }
         let mut others = nodes.iter().filter(|id| !types(id));
         let found = others.clone().find(alone).or_else(|| others.next());

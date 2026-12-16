@@ -4,7 +4,7 @@ use std::{collections::HashMap, iter::once};
 
 use lang::{Binding, Gives, Kind, Language, Names, Node, Space};
 
-use crate::{File, Graph, declared::Declared};
+use crate::{File, Graph, declared::Declared, symbols::Symbols};
 
 /// The code, and what its names are given by.
 pub(crate) struct Scopes<'a> {
@@ -14,6 +14,7 @@ pub(crate) struct Scopes<'a> {
     pub(crate) declared: Declared<'a>,
     /// The imports that give a name at a node.
     pub(crate) given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
+    pub(crate) symbols: Symbols<'a>,
 }
 
 /// Where a name is written.
@@ -28,12 +29,14 @@ pub(crate) struct Site<'a> {
     pub(crate) space: Option<Space>,
     /// Whether it is meant as outside of its node.
     pub(crate) outside: bool,
+    /// Of how many others what is named is, when that is known and counts.
+    pub(crate) arity: Option<usize>,
 }
 
 impl<'a> Site<'a> {
     /// `node` itself, where something is imported.
     pub(crate) const fn new(file: &'a File, language: &'a Language, node: u32) -> Self {
-        Self { file, language, node, at: 0, space: None, outside: false }
+        Self { file, language, node, at: 0, space: None, outside: false, arity: None }
     }
 
     /// Whether what is named here can be something of `kind`: where a type is meant, one. A language

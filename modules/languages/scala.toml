@@ -15,7 +15,7 @@ here = "anywhere"
 roots = { _root_ = "package" }
 
 [imports.scope]
-inherited = true
+inherited = "all"
 # What an import of everything gives comes before what is in the package beside the file.
 hides = true
 

@@ -31,6 +31,7 @@ mod search;
 mod settings;
 mod settle;
 mod sight;
+mod symbols;
 mod texts;
 mod typed;
 mod uses;

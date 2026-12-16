@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use lang::{Around, Binding, Gives, Path, Root, Space};
+use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root, Space};
 
 use crate::{
     Package, Spelled, Target,
@@ -38,7 +38,7 @@ impl<'i> Anywhere<'i, '_> {
                 [file] => Target::File(*file),
                 files => Target::Several(files.to_vec()),
             },
-            |node| Target::File(self.whole.scopes.file(node)),
+            |node| self.whole.scopes.symbols.found(&[node]).target,
         );
         let text = name.join(&site.language.imports().separator);
         let path = if site.space.is_none() { text.len() } else { 0 };
@@ -57,7 +57,7 @@ impl<'i> Anywhere<'i, '_> {
         let mut unknown = false;
         for around in self.whole.scopes.outward(site) {
             if let Some(found) = self.whole.right_inside(site, around, parts) {
-                return found;
+                return self.either(site, parts, found, used);
             }
             let given = self.gives(around.id, first);
             let itself = |one: &Binding| site.space.is_none() && split(site, &one.path) == parts;
@@ -71,9 +71,15 @@ impl<'i> Anywhere<'i, '_> {
                     used,
                 );
             }
-            if imports.scope.inherited && site.space.is_some() && around.kind.is_type() {
+            if imports.scope.inherited != Inherited::Nothing
+                && site.space.is_some()
+                && around.kind.is_type()
+            {
                 match self.inherited(site, around.id, first) {
-                    Above::Is(node) => return (Some(node), parts.to_vec()),
+                    Above::Is(nodes) => {
+                        let found = self.whole.led(&nodes, &parts[1..]);
+                        return self.either(site, parts, found, used);
+                    }
                     Above::Unknown => unknown = true,
                     Above::Nothing => {}
                 }
@@ -86,6 +92,30 @@ impl<'i> Anywhere<'i, '_> {
             return self.whole.whole(site, &[], &[&path, &parts[1..]].concat());
         }
         self.elsewhere(site, parts, used)
+    }
+
+    /// `found`, what `parts` are; unless that is a field called as its type, of which the name may
+    /// mean either: what is in an enum is of the type, and of others that is not known.
+    fn either(&self, site: Site, parts: &[String], found: Led, used: &mut Vec<usize>) -> Led {
+        let imports = site.language.imports();
+        let nodes = &self.whole.scopes.graph.nodes;
+        let is = |id: &u32| {
+            let node = &nodes[*id as usize];
+            let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
+            let kind = kind.map(|kind| kind.trim_end_matches('?'));
+            let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
+            node.kind == Kind::Field && node.name == parts[0] && last == Some(&node.name)
+        };
+        if !imports.scope.types.either || parts.len() == 1 || !found.0.is_some_and(|id| is(&id)) {
+            return found;
+        }
+        let site = Site { space: Some(Space::Type), arity: None, ..site };
+        let (of, _) = self.lead(site, &parts[..1], used);
+        let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
+        match of.and_then(|of| self.whole.scopes.declared.has(of, &parts[1])) {
+            Some(member) => self.whole.led(&[member], &parts[2..]),
+            None => (None, parts.to_vec()),
+        }
     }
 
     /// What `name`, written at `site`, is of what the type `of` inherits.

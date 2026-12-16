@@ -147,6 +147,34 @@ fn a_type_is_meant_where_one_is_expected() -> Result<()> {
     Ok(())
 }
 
+/// A type is one thing in however many files; of another number of others it is another one; and
+/// what is called as its type may be either.
+#[test]
+fn a_type_is_one_thing() -> Result<()> {
+    let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "csharp").context("csharp")?;
+    let lines = |from: &str| -> Result<Vec<String>> {
+        let place = |id: u32| {
+            let node = &graph.nodes[id as usize];
+            let file = graph.files[node.file as usize].path.rsplit('/').next();
+            format!("{}:{}", file.unwrap_or_default(), node.span.first)
+        };
+        let found = Uses(&graph).dependencies(node(&graph, from)?);
+        Ok(found
+            .iter()
+            .map(|it| match (&it.target, it.to) {
+                (_, Some(to)) => place(to),
+                (Target::Several(files), _) => format!("{} in {} files", it.name.text, files.len()),
+                _ => it.name.text.clone(),
+            })
+            .collect())
+    };
+    // In the other file of its type, and not in the generic one.
+    assert_eq!(lines("first")?, ["Rest.cs:5"]);
+    assert_eq!(lines("take")?, ["Parts.cs:11", "System.Console.Write", "Parts.cs:3"]);
+    assert_eq!(lines("plain")?, ["App.Db.Part in 2 files"]);
+    Ok(())
+}
+
 /// A value that is taken apart gives each of its names to others.
 #[test]
 fn what_is_taken_apart_is_declared() -> Result<()> {

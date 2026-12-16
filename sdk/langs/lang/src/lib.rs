@@ -16,7 +16,7 @@ mod parser;
 mod reader;
 mod typed;
 
-pub use definition::{Around, Definition, Here, Imports, Packaging, Root};
+pub use definition::{Around, Definition, Here, Imports, Inherited, Packaging, Root};
 pub use extract::Extract;
 pub use kind::{Kind, Shape};
 pub use language::{Language, Space};
