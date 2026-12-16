@@ -1,5 +1,6 @@
 //! What the page is told. `ui/src/model/sent.ts` is written from these types.
 
+use graph::{Clusters, Uses};
 use std::collections::HashMap;
 
 use anyhow::Result;
@@ -33,8 +34,8 @@ struct Told {
 impl Sent {
     /// What there is to tell of `repo`.
     pub(crate) fn of(repo: &Repo) -> Result<Self> {
-        let Project { root, spec, graph, .. } = repo.project(&repo.locked()?)?;
-        let clusters = graph.clusters()?;
+        let Project { root, spec, graph, .. } = repo.project(&repo.kept.locked()?)?;
+        let clusters = Clusters(&graph).clusters()?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
             cluster_of.extend(cluster.files.iter().map(|path| (*path, at)));
@@ -55,7 +56,7 @@ impl Sent {
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
-        let links = graph.links().into_iter().filter_map(|link| {
+        let links = Uses(&graph).links().into_iter().filter_map(|link| {
             let (from, to) = (*number.get(&link.from)?, *number.get(&link.to)?);
             Some([from, to, link.count as usize, usize::from(link.sure)])
         });

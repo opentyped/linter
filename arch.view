@@ -5,9 +5,9 @@ problems {
 
 layers {
     layer "apps/linter" "package anyhow" "package clap" "package serde" "package serde_json" "sdk/architect" "sdk/dsl/spec" "sdk/graph" "sdk/model" "sdk/rules/host" "sdk/workspace/catalog" "sdk/workspace/repo"
-    layer "apps/view/Cargo.toml" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/workspace/repo"
+    layer "apps/view/Cargo.toml" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/graph" "sdk/workspace/repo"
     layer "apps/view/build"
-    layer "apps/view/src" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/workspace/repo"
+    layer "apps/view/src" "package anyhow" "package clap" "package include_dir" "package serde" "package serde_json" "package tiny_http" "package ts_rs" "sdk/dsl/spec" "sdk/graph" "sdk/workspace/repo"
     layer "apps/view/ui" "package @deck.gl/core" "package @deck.gl/layers" "package @deck.gl/react" "package @tanstack/react-virtual" "package d3-hierarchy" "package react" "package react-dom"
     layer "apps/view/ui/src/app.tsx" "apps/view/ui/src/map" "apps/view/ui/src/model" "apps/view/ui/src/panel" "package react"
     layer "apps/view/ui/src/main.tsx" "apps/view/ui" "apps/view/ui/src/app.tsx" "package react" "package react-dom"

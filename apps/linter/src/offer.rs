@@ -126,14 +126,14 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
         catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let locked = repo.locked().is_ok();
-    let new = repo.add(&entries)?;
+    let locked = repo.kept.locked().is_ok();
+    let new = repo.draft().add(&entries)?;
     if locked {
         relock(repo, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
-    let (lacking, idle) = (repo.lacking()?, repo.idle()?);
+    let (lacking, idle) = (repo.draft().lacking()?, repo.draft().idle()?);
     let idle = added.iter().filter(|name| idle.contains(*name)).cloned().collect();
     Ok(Taken { added, locked, lacking, idle })
 }
@@ -141,9 +141,9 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
 /// Has the spec of `repo` name what it has of another release as it is in this one, and locks it.
 /// Says what it did.
 pub(crate) fn upgrade(repo: &mut Repo) -> Result<String> {
-    repo.locked()?;
+    repo.kept.locked()?;
     let Catalog { version, entries } = catalog()?;
-    let spec = repo.spec()?;
+    let spec = repo.kept.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
     for url in spec.modules() {
         // `<releases>/<version>/<file>`.
@@ -160,7 +160,7 @@ pub(crate) fn upgrade(repo: &mut Repo) -> Result<String> {
             gone.insert(format!("{version} has no {file}: {url} stays"));
         }
     }
-    repo.replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
+    repo.draft().replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
     relock(repo, false)?;
     let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
     says.extend(gone);
@@ -177,7 +177,7 @@ pub(crate) fn init(directory: &Path, cache: &Path) -> Result<String> {
 /// Locks `repo` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
 pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
-    let mut known = if anew { Lock::default() } else { repo.last()? };
+    let mut known = if anew { Lock::default() } else { repo.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = offered()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
@@ -185,5 +185,5 @@ pub(crate) fn relock(repo: &Repo, anew: bool) -> Result<()> {
             known.modules.entry(url).or_insert(sha256);
         }
     }
-    repo.lock(&repo.current(&known)?)
+    repo.kept.lock(&repo.current(&known)?)
 }

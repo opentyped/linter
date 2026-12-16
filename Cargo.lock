@@ -1628,6 +1628,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "clap",
+ "graph",
  "include_dir",
  "repo",
  "serde",

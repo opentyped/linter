@@ -5,19 +5,22 @@ use lang::{Kind, Node, Param};
 
 use crate::{File, Graph};
 
-impl Graph {
+/// Code in signatures.
+pub struct Outline<'a>(pub &'a Graph);
+
+impl Outline<'_> {
     /// What `file` declares, each on a line after its own, what is in it further in; nothing when
     /// that is nothing. Test code is left out, and what is not `public` when only that is asked.
     #[must_use]
     pub fn outline(&self, file: &File, public: bool) -> Option<String> {
-        let lines = self.outlined(self.nodes_of(file).first()?, 1, public);
+        let lines = self.outlined(self.0.nodes_of(file).first()?, 1, public);
         if lines.is_empty() { None } else { Some(format!("{}\n{}\n", file.path, lines.join("\n"))) }
     }
 
     /// What `node` is in one line: its kind and name, what it takes and returns, and what is in it.
     #[must_use]
     pub fn says(&self, node: &Node) -> String {
-        let nodes = self.nodes_of(&self.files[node.file as usize]);
+        let nodes = self.0.nodes_of(&self.0.files[node.file as usize]);
         let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
         let parts: Vec<String> = parts.filter(|part| is_part(part.kind)).map(Node::typed).collect();
         let seen = if node.public { "pub " } else { "" };
@@ -25,7 +28,7 @@ impl Graph {
     }
 
     fn outlined(&self, around: &Node, depth: usize, public: bool) -> Vec<String> {
-        let nodes = self.nodes_of(&self.files[around.file as usize]);
+        let nodes = self.0.nodes_of(&self.0.files[around.file as usize]);
         let inside = nodes.iter().filter(|node| node.parent == Some(around.id) && !node.test);
         let mut lines = Vec::new();
         for node in inside.filter(|node| !is_part(node.kind)) {

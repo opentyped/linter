@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use graph::{Graph, Kind, Node, Reference, Target};
+use graph::{Clusters, Graph, Kind, Node, Reference, Search, Target, Uses};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -42,7 +42,7 @@ impl Ask {
     pub(crate) fn answer(&self, graph: &Graph, sees: Sees) -> Result<Value> {
         Ok(match self {
             Self::Find { query, max } => {
-                let found = graph.find(query).into_iter();
+                let found = Search(graph).find(query).into_iter();
                 let found = found.filter(|node| sees(graph.path(node))).take(*max);
                 found.map(|node| describe(graph, node)).collect()
             }
@@ -126,10 +126,11 @@ fn show(graph: &Graph, node: &Node, sees: Sees) -> Value {
         let from = &graph.nodes[reference.from as usize];
         format!("{} {} in {}", from.kind, from.name, at(graph, from, reference.line))
     };
-    let (to, hidden_to) = seen(graph.dependencies(node), |it| leads(graph, it).is_none_or(sees));
+    let (to, hidden_to) =
+        seen(Uses(graph).dependencies(node), |it| leads(graph, it).is_none_or(sees));
     let from = |node: u32| sees(graph.path(&graph.nodes[node as usize]));
-    let (by, hidden_by) = seen(graph.dependents(node), |it| from(it.from));
-    let (maybe, hidden_maybe) = seen(graph.maybe(node), |(from, _)| sees(graph.path(from)));
+    let (by, hidden_by) = seen(Uses(graph).dependents(node), |it| from(it.from));
+    let (maybe, hidden_maybe) = seen(Uses(graph).maybe(node), |(from, _)| sees(graph.path(from)));
     let names: BTreeSet<_> = to.into_iter().filter_map(names).collect();
     let named_by: BTreeSet<_> = by.into_iter().map(named_by).collect();
     let mut answer = describe(graph, node);
@@ -149,7 +150,7 @@ fn show(graph: &Graph, node: &Node, sees: Sees) -> Value {
 }
 
 fn clusters(graph: &Graph) -> Result<Value> {
-    let clusters = graph.clusters()?;
+    let clusters = Clusters(graph).clusters()?;
     let one = |(at, cluster): (usize, &graph::Cluster)| {
         let central: Vec<&str> = cluster.central.iter().map(|node| &*node.name).collect();
         let uses: Vec<&usize> = cluster.uses.keys().collect();

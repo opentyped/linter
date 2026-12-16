@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, ensure};
-use graph::{Graph, Kind, Node, Reference, Text, Words};
+use graph::{Graph, Kind, Node, Outline, Reference, Search, Text, Uses, Words};
 use model::Model;
 use repo::{Project, Repo};
 
@@ -23,14 +23,14 @@ const AROUND: usize = 8;
 
 /// What is about `question`, the most first.
 pub(crate) fn about(repo: &Repo, question: &str, max: usize, sees: Sees) -> Result<String> {
-    let lock = repo.locked()?;
+    let lock = repo.kept.locked()?;
     let project = repo.project(&lock)?;
-    let texts = project.graph.texts(&project.root)?;
+    let texts = Search(&project.graph).texts(&project.root)?;
     let mut rankings = vec![Words::of(&texts).about(question)];
     if let Some(model) = repo.model(&lock)? {
         rankings.push(meant(&model, &texts, question));
     }
-    let found = project.graph.fused(&rankings);
+    let found = Search(&project.graph).fused(&rankings);
     let found = found.iter().map(|node| &project.graph.nodes[*node as usize]);
     // A file or an `impl` is shown by what is in it.
     let found = found.filter(|node| !matches!(node.kind, Kind::File | Kind::Impl));
@@ -51,14 +51,14 @@ fn meant(model: &Model, texts: &[Text], question: &str) -> Vec<(u32, f64)> {
 
 /// What is like the one thing called `name`, and how much, the most first.
 pub(crate) fn like(repo: &Repo, name: &str, max: usize, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.locked()?)?;
+    let project = repo.project(&repo.kept.locked()?)?;
     let node = one(&project.graph, name)?;
     may_see(sees, project.graph.path(node), name)?;
     let same = |other: &Node| {
         other.kind == node.kind
             || [other, node].iter().all(|it| matches!(it.kind, Kind::Function | Kind::Method))
     };
-    let found = Words::of(&project.graph.texts(&project.root)?).like(node.id);
+    let found = Words::of(&Search(&project.graph).texts(&project.root)?).like(node.id);
     let found = found.iter().map(|(node, how)| (&project.graph.nodes[*node as usize], how));
     let found = found.filter(|(other, _)| same(other) && sees(project.graph.path(other)));
     let found = found.take(max);
@@ -74,18 +74,19 @@ fn told(repo: &Repo, project: &Project, found: &[(&Node, String)], sees: Sees) -
     let graph = &project.graph;
     let (mut parts, mut room) = (Vec::new(), CODE);
     for (node, how) in found {
-        let mut lines = vec![format!("{how}{} {}", place(graph, node), graph.says(node))];
+        let mut lines = vec![format!("{how}{} {}", place(graph, node), Outline(graph).says(node))];
         let from = |node: u32| sees(graph.path(&graph.nodes[node as usize]));
-        let (by, hidden_by) = seen(graph.dependents(node), |it| from(it.from));
-        let (maybe, hidden_maybe) = seen(graph.maybe(node), |(from, _)| sees(graph.path(from)));
+        let (by, hidden_by) = seen(Uses(graph).dependents(node), |it| from(it.from));
+        let (maybe, hidden_maybe) =
+            seen(Uses(graph).maybe(node), |(from, _)| sees(graph.path(from)));
         let (to, hidden_to) =
-            seen(graph.dependencies(node), |it| leads(graph, it).is_none_or(sees));
+            seen(Uses(graph).dependencies(node), |it| leads(graph, it).is_none_or(sees));
         lines.extend(around("used by", &users(graph, &by)));
         lines.extend(around("may be used by", &unsure(graph, &maybe)));
         lines.extend(around("uses", &used(graph, &to)));
         let hidden = hidden_by + hidden_maybe + hidden_to;
         lines.extend((hidden > 0).then(|| format!("  {HIDDEN}: {hidden} more")));
-        let code = repo.code(graph.path(node), node.span)?;
+        let code = repo.folder.code(graph.path(node), node.span)?;
         if code.len() <= room {
             room -= code.len();
             lines.push(code);

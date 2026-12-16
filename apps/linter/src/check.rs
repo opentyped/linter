@@ -13,7 +13,7 @@ pub(crate) fn run(
     json: bool,
 ) -> Result<ExitCode> {
     let mut found = repo.judge(programs)?.findings;
-    found.narrow(&paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?);
+    found.narrow(&paths.iter().map(|path| repo.folder.existing(path)).collect::<Result<Vec<_>>>()?);
     if json {
         output::line(&serde_json::to_string_pretty(&found)?);
     } else {

@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use git2::Repository;
-use graph::{Graph, Words};
+use graph::{Graph, Outline, Search, Uses, Words};
 use repo::{Lock, Repo};
 
 const CODE: &str = "use std::fmt;
@@ -72,8 +72,8 @@ fn made(name: &str, files: &[(&str, &str)]) -> Result<(PathBuf, Graph)> {
 fn says_what_is_declared() -> Result<()> {
     let (_, graph) = made("outline", &[("src/lib.rs", CODE)])?;
     let file = graph.file("src/lib.rs").context("it is not read")?;
-    assert_eq!(graph.outline(file, false).as_deref(), Some(ALL));
-    assert_eq!(graph.outline(file, true).as_deref(), Some(PUBLIC));
+    assert_eq!(Outline(&graph).outline(file, false).as_deref(), Some(ALL));
+    assert_eq!(Outline(&graph).outline(file, true).as_deref(), Some(PUBLIC));
     Ok(())
 }
 
@@ -109,7 +109,7 @@ mod tests {
 #[test]
 fn finds_code_by_its_words() -> Result<()> {
     let (place, graph) = made("words", &FILES)?;
-    let words = Words::of(&graph.texts(&place)?);
+    let words = Words::of(&Search(&graph).texts(&place)?);
     let name =
         |found: Vec<(u32, f64)>| found.first().map(|it| graph.nodes[it.0 as usize].name.clone());
     // By another form of a word, and by the comment above it; not in what is a test.
@@ -144,9 +144,9 @@ fn says_what_may_use_it() -> Result<()> {
     let fetch = graph.nodes.iter().find(|node| node.name == "fetch").context("it is not read")?;
     // What is known is no guess, and what only ends in its name is another.
     let maybe: Vec<(&str, u32)> =
-        graph.maybe(fetch).into_iter().map(|(from, line)| (&*from.name, line)).collect();
+        Uses(&graph).maybe(fetch).into_iter().map(|(from, line)| (&*from.name, line)).collect();
     assert_eq!(maybe, [("open", 11)]);
-    let known: Vec<u32> = graph.dependents(fetch).iter().map(|it| it.line).collect();
+    let known: Vec<u32> = Uses(&graph).dependents(fetch).iter().map(|it| it.line).collect();
     assert_eq!(known, [5]);
     Ok(())
 }

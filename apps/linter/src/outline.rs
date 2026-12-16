@@ -3,7 +3,7 @@
 use std::{cmp::Reverse, collections::BTreeMap};
 
 use anyhow::{Result, ensure};
-use graph::File;
+use graph::{File, Outline};
 use host::located;
 use repo::{Project, Repo};
 use spec::place;
@@ -32,15 +32,15 @@ pub(crate) fn answer(
     most: Option<usize>,
     sees: Sees,
 ) -> Result<String> {
-    let project = repo.project(&repo.locked()?)?;
+    let project = repo.project(&repo.kept.locked()?)?;
     let files = match at.map(str::trim).filter(|at| !at.is_empty()) {
         Some(at) => within(repo, &project, at)?,
         None => project.graph.files.iter().collect(),
     };
-    let outlines = files
-        .into_iter()
-        .filter(|file| !file.test && sees(&file.path))
-        .filter_map(|file| Some((file.path.as_str(), project.graph.outline(file, public)?)));
+    let outlines =
+        files.into_iter().filter(|file| !file.test && sees(&file.path)).filter_map(|file| {
+            Some((file.path.as_str(), Outline(&project.graph).outline(file, public)?))
+        });
     let outlines: Vec<(&str, String)> = outlines.collect();
     ensure!(!outlines.is_empty(), "nothing is declared there");
     let size = outlines.iter().map(|(_, text)| text.len()).sum();
@@ -51,7 +51,7 @@ pub(crate) fn answer(
 /// The files at `at`: in that directory, or else in the layer of that name.
 fn within<'a>(repo: &Repo, project: &'a Project, at: &str) -> Result<Vec<&'a File>> {
     let files = project.graph.files.iter();
-    if let Ok(path) = repo.existing(at) {
+    if let Ok(path) = repo.folder.existing(at) {
         let below = if path.is_empty() { String::new() } else { format!("{path}/") };
         let is = |file: &&File| file.path == path || file.path.starts_with(&below);
         return Ok(files.filter(is).collect());

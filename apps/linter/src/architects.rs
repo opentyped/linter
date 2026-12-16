@@ -26,9 +26,9 @@ fn all(repo: Option<&Repo>) -> Result<Vec<Architect>> {
 /// What `done` asks for and is not so in `repo`.
 fn missing(repo: Option<&Repo>, done: &Done) -> Vec<String> {
     let Some(repo) = repo else { return vec!["there is no arch.spec".to_owned()] };
-    let files = done.files.iter().filter(|file| repo.existing(file).is_err());
+    let files = done.files.iter().filter(|file| repo.folder.existing(file).is_err());
     let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
-    match repo.spec() {
+    match repo.kept.spec() {
         Ok(spec) => {
             let is_used = |rule: &str| spec.checks.iter().any(|it| it.config.name == rule);
             let rules = done.rules.iter().filter(|rule| !is_used(rule));
@@ -63,7 +63,7 @@ pub(crate) fn list(directory: &Path, cache: &Path) -> Result<String> {
         lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
         lines.extend(missing.iter().map(|missing| format!("  {missing}")));
     }
-    let spec = repo.as_ref().map(Repo::spec).transpose().ok().flatten();
+    let spec = repo.as_ref().map(|repo| repo.kept.spec()).transpose().ok().flatten();
     let runs = |rule: &&Rule| !rule.run.is_empty();
     let unasked: Vec<&str> =
         spec.iter().flat_map(|spec| &spec.rules).filter(runs).map(|rule| &*rule.name).collect();
@@ -72,8 +72,11 @@ pub(crate) fn list(directory: &Path, cache: &Path) -> Result<String> {
         lines.push(format!("not asked, as they run programs: {unasked}; `linter check` does"));
     }
     // It holds because somebody said that it may: who reads this is to know.
-    let known =
-        repo.map(|repo| repo.seen()).transpose()?.flatten().map_or(0, |seen| seen.problems.len());
+    let known = repo
+        .map(|repo| repo.kept.seen())
+        .transpose()?
+        .flatten()
+        .map_or(0, |seen| seen.problems.len());
     if known > 0 {
         lines.push(format!("{known} problems are accepted in {}, and still there", View::FILE));
     }

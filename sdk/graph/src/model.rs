@@ -79,7 +79,6 @@ pub struct File {
 
 /// Every file, node and reference; those of one file are beside each other.
 #[derive(Debug, Default)]
-// linter:allow each -- 30 methods, to be taken apart: the graph, and what it is asked
 pub struct Graph {
     /// Sorted by path.
     pub files: Vec<File>,

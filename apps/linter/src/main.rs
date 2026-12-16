@@ -150,7 +150,7 @@ fn run() -> Result<ExitCode> {
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;
-            show(&ask.answer(&repo.graph(&repo.locked()?)?, look::ALL)?, arguments.json)?;
+            show(&ask.answer(&repo.graph(&repo.kept.locked()?)?, look::ALL)?, arguments.json)?;
         }
         Command::Architects => output::line(architects::list(here, &cache)?.trim_end()),
         Command::Architect { name } => output::line(&architects::told(here, &cache, &name)?),
@@ -166,13 +166,13 @@ fn run() -> Result<ExitCode> {
 /// Keeps what there is of `repo` now in its arch.view; the new problems too when they are to be
 /// accepted.
 fn keep(repo: &Repo, accept: bool) -> Result<()> {
-    let mut checked = repo.check(&repo.locked()?, Programs::Run)?;
+    let mut checked = repo.check(&repo.kept.locked()?, Programs::Run)?;
     if !accept {
         let now = checked.view();
-        repo.seen()?.unwrap_or_default().know(&now, &mut checked.findings);
+        repo.kept.seen()?.unwrap_or_default().know(&now, &mut checked.findings);
         checked.findings.findings.clear();
     }
-    repo.see(&checked.view())
+    repo.kept.see(&checked.view())
 }
 
 /// Each of `offers` on a line.

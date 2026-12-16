@@ -9,7 +9,7 @@ use crate::overview::shown;
 
 /// The layers of what is at `path`, or would be, and the checks of each, as the spec has them.
 pub(crate) fn answer(repo: &Repo, path: &str) -> Result<Value> {
-    let (spec, path) = (repo.spec()?, &repo.path(path)?);
+    let (spec, path) = (repo.kept.spec()?, &repo.folder.path(path)?);
     let places = place(&spec.layers, repo.located(&spec, path)?);
     let names: Vec<&String> = places.iter().map(|place| &place.layer).collect();
     let checks = |depth: usize| -> Vec<&str> {

@@ -9,8 +9,10 @@ use tree_sitter::{Node as Piece, Tree};
 
 use crate::{
     Allow, Kind, Node, Param, Shape, Signature, Span, Syntax,
+    allow::allows,
+    clause::join,
     language::{Dialect, Language, Role},
-    name::Names,
+    name::{Namer, Names},
     outline::{Match, matches, outline},
     reader::Reader,
     typed::{Placed, Types},
@@ -53,14 +55,17 @@ impl Extract {
             bytes: std::iter::once(0..usize::MAX).collect(),
             tested: Vec::new(),
         };
-        reader.declare(&matches);
-        let placed = reader.describe(&matches);
-        let placed = if language.definition.query.clauses { reader.join(placed) } else { placed };
-        reader.own();
-        reader.count();
-        let (names, types) = (reader.names(&matches), reader.types(&matches, &placed));
-        let code = reader.code(&matches);
-        let allows = reader.allows(&matches);
+        let mut declaring = Declaring { reader: &mut reader };
+        declaring.declare(&matches);
+        let placed = declaring.describe(&matches);
+        let placed =
+            if language.definition.query.clauses { join(&mut reader, placed) } else { placed };
+        let mut declaring = Declaring { reader: &mut reader };
+        declaring.own();
+        declaring.count();
+        let names = Namer { reader: &reader }.names(&matches);
+        let types = Types::read(&reader, &matches, &placed);
+        let (code, allows) = (code(&reader, &matches), allows(&reader, &matches));
         let broken = broken(tree.root_node()).or_else(|| misread(&matches));
         Self { nodes: reader.nodes, code, names, types, allows, broken }
     }
@@ -87,7 +92,12 @@ fn misread(matches: &[Match]) -> Option<u32> {
     lines.map(|syntax| syntax.start_position().row as u32 + 1).min()
 }
 
-impl Reader<'_> {
+/// Finds what a file declares, and what is said of each.
+struct Declaring<'r, 'a> {
+    reader: &'r mut Reader<'a>,
+}
+
+impl Declaring<'_, '_> {
     /// Makes a node of everything declared.
     fn declare(&mut self, matches: &[Match]) {
         let declared = outline(matches, |role, _| match role {
@@ -100,59 +110,22 @@ impl Reader<'_> {
             // A field without a name is called by its place: `.0`.
             let placed = one.is == Kind::Field && one.name.is_none();
             let place = if placed { before().count().to_string() } else { String::new() };
-            let name = one.name.map_or(place.as_str(), |it| self.text(it));
-            let name = self.unmarked(name);
-            let name = self.language.definition.imports.plain(name);
+            let name = one.name.map_or(place.as_str(), |it| self.reader.text(it));
+            let name = self.reader.unmarked(name);
+            let name = self.reader.language.definition.imports.plain(name);
             // The file is the first node, so what is declared is one further.
-            self.nodes.push(Node {
+            self.reader.nodes.push(Node {
                 id: at as u32 + 1,
                 parent: Some(one.parent.map_or(0, |parent| parent + 1)),
                 signature: Signature {
-                    kind: one.kind.map(|kind| self.line(kind)),
+                    kind: one.kind.map(|kind| self.reader.line(kind)),
                     ..Signature::default()
                 },
                 ..Node::new(one.is, name, Span::of(one.syntax, one.last))
             });
-            self.index.insert(one.syntax.id(), at as u32 + 1);
-            self.bytes.push(one.syntax.start_byte()..one.last.end_byte());
+            self.reader.index.insert(one.syntax.id(), at as u32 + 1);
+            self.reader.bytes.push(one.syntax.start_byte()..one.last.end_byte());
         }
-    }
-
-    /// The code inside what is declared.
-    fn code(&self, matches: &[Match]) -> Vec<Syntax> {
-        let mut said: Vec<Range<usize>> =
-            matches.iter().filter_map(|one| Some(one.get(Role::Attribute)?.byte_range())).collect();
-        said.sort_by_key(|bytes| bytes.start);
-        // What an attribute says is said of a node, and not by its code.
-        let in_attribute = |syntax: Piece| {
-            let before = said.partition_point(|bytes| bytes.start <= syntax.start_byte());
-            before.checked_sub(1).is_some_and(|at| syntax.end_byte() <= said[at].end)
-        };
-        let shaped = outline(matches, |role, _| match role {
-            Role::Shapes(shape) => Some(shape),
-            _ => None,
-        });
-        let arm = |at: u32| shaped[at as usize].is == Shape::Arm;
-        let code = shaped.iter().map(|one| Syntax {
-            shape: one.is,
-            // In some languages an `else if` is inside the `else` before it, in others
-            // beside it. Here, every arm is right under its branch.
-            parent: std::iter::successors(one.parent, |at| shaped[*at as usize].parent)
-                .find(|at| one.is != Shape::Arm || !arm(*at)),
-            node: self.around(one.syntax),
-            span: Span::of(one.syntax, one.last),
-            attribute: in_attribute(one.syntax),
-            text: match one.is {
-                Shape::Call => one.name.map_or_else(
-                    || self.call(one.syntax, one.arguments),
-                    |name| self.call(name, None),
-                ),
-                // Text between tags has what indents it around it.
-                Shape::Literal | Shape::Comment => self.text(one.syntax).trim().to_owned(),
-                _ => String::new(),
-            },
-        });
-        code.collect()
     }
 
     /// Adds what is said of each node elsewhere in its syntax; every parameter there is.
@@ -169,7 +142,7 @@ impl Reader<'_> {
         let mut inside = 0;
         for (one, (role, syntax)) in captures {
             if role == Role::Test {
-                self.tested.extend(Self::next(syntax).map(|next| next.byte_range()));
+                self.reader.tested.extend(Reader::next(syntax).map(|next| next.byte_range()));
             }
             if role == Role::Param {
                 // What a parameter that is a function takes, the function around it does not.
@@ -185,7 +158,7 @@ impl Reader<'_> {
             let key = (what.unwrap_or(syntax).id(), role);
             let Some(node) = node.filter(|node| said.insert((*node, key))) else { continue };
             self.say(node, one, role, syntax);
-            let params = &self.nodes[node as usize].signature.params;
+            let params = &self.reader.nodes[node as usize].signature.params;
             let at = what.map(|_| params.len() - 1);
             placed.extend(at.map(|at| (node, at, one, syntax)));
         }
@@ -195,15 +168,15 @@ impl Reader<'_> {
     /// The node `syntax` says something of.
     fn said_of(&self, one: &Match, role: Role, syntax: Piece) -> Option<u32> {
         match (one.get(Role::Of), role) {
-            (Some(of), _) => self.index.get(&of.id()).copied(),
-            (None, Role::Attribute | Role::Derives | Role::Test) => self.after(syntax),
-            _ => Some(self.around(syntax)),
+            (Some(of), _) => self.reader.index.get(&of.id()).copied(),
+            (None, Role::Attribute | Role::Derives | Role::Test) => self.reader.after(syntax),
+            _ => Some(self.reader.around(syntax)),
         }
     }
 
     fn say(&mut self, node: u32, one: &Match, role: Role, syntax: Piece) {
-        let (text, param) = (self.line(syntax), self.param(one));
-        let node = &mut self.nodes[node as usize];
+        let (text, param) = (self.reader.line(syntax), self.param(one));
+        let node = &mut self.reader.nodes[node as usize];
         match role {
             Role::Attribute => node.signature.attributes.push(text),
             Role::Returns => node.signature.kind = Some(text),
@@ -219,20 +192,21 @@ impl Reader<'_> {
 
     /// Says of each member which type it is of: the one it is in.
     fn own(&mut self) {
-        for at in 1..self.nodes.len() {
-            let parent = self.nodes[at].parent.map(|parent| &self.nodes[parent as usize]);
+        for at in 1..self.reader.nodes.len() {
+            let parent =
+                self.reader.nodes[at].parent.map(|parent| &self.reader.nodes[parent as usize]);
             let of = parent.filter(|parent| parent.kind.is_type() || parent.kind == Kind::Impl);
             let of = of.map(|of| of.name.clone());
-            let own = &mut self.nodes[at].signature.of;
+            let own = &mut self.reader.nodes[at].signature.of;
             *own = own.take().or(of);
         }
     }
 
     fn param(&self, one: &Match) -> Option<Param> {
-        let name = self.line(one.get(Role::Name)?);
+        let name = self.reader.line(one.get(Role::Name)?);
         Some(Param {
             name,
-            kind: one.get(Role::Type).map(|kind| self.line(kind)),
+            kind: one.get(Role::Type).map(|kind| self.reader.line(kind)),
             of: None,
             outside: false,
         })
@@ -240,12 +214,12 @@ impl Reader<'_> {
 
     /// Takes test code out of what it is in: its lines, and whatever is inside it is test.
     fn count(&mut self) {
-        for at in 1..self.nodes.len() {
-            let Some(parent) = self.nodes[at].parent else { continue };
-            if self.nodes[parent as usize].test {
-                self.nodes[at].test = true;
-            } else if self.nodes[at].test {
-                self.leave_out(parent, self.nodes[at].span.lines());
+        for at in 1..self.reader.nodes.len() {
+            let Some(parent) = self.reader.nodes[at].parent else { continue };
+            if self.reader.nodes[parent as usize].test {
+                self.reader.nodes[at].test = true;
+            } else if self.reader.nodes[at].test {
+                self.leave_out(parent, self.reader.nodes[at].span.lines());
             }
         }
     }
@@ -253,9 +227,46 @@ impl Reader<'_> {
     /// Takes `lines` out of `node` and all around it.
     fn leave_out(&mut self, node: u32, lines: u32) {
         let mut outer = Some(node);
-        while let Some(node) = outer.map(|outer| &mut self.nodes[outer as usize]) {
+        while let Some(node) = outer.map(|outer| &mut self.reader.nodes[outer as usize]) {
             node.span.test += lines;
             outer = node.parent;
         }
     }
+}
+
+/// The code inside what is declared.
+fn code(reader: &Reader, matches: &[Match]) -> Vec<Syntax> {
+    let mut said: Vec<Range<usize>> =
+        matches.iter().filter_map(|one| Some(one.get(Role::Attribute)?.byte_range())).collect();
+    said.sort_by_key(|bytes| bytes.start);
+    // What an attribute says is said of a node, and not by its code.
+    let in_attribute = |syntax: Piece| {
+        let before = said.partition_point(|bytes| bytes.start <= syntax.start_byte());
+        before.checked_sub(1).is_some_and(|at| syntax.end_byte() <= said[at].end)
+    };
+    let shaped = outline(matches, |role, _| match role {
+        Role::Shapes(shape) => Some(shape),
+        _ => None,
+    });
+    let arm = |at: u32| shaped[at as usize].is == Shape::Arm;
+    let code = shaped.iter().map(|one| Syntax {
+        shape: one.is,
+        // In some languages an `else if` is inside the `else` before it, in others
+        // beside it. Here, every arm is right under its branch.
+        parent: std::iter::successors(one.parent, |at| shaped[*at as usize].parent)
+            .find(|at| one.is != Shape::Arm || !arm(*at)),
+        node: reader.around(one.syntax),
+        span: Span::of(one.syntax, one.last),
+        attribute: in_attribute(one.syntax),
+        text: match one.is {
+            Shape::Call => one.name.map_or_else(
+                || reader.call(one.syntax, one.arguments),
+                |name| reader.call(name, None),
+            ),
+            // Text between tags has what indents it around it.
+            Shape::Literal | Shape::Comment => reader.text(one.syntax).trim().to_owned(),
+            _ => String::new(),
+        },
+    });
+    code.collect()
 }

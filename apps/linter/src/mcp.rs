@@ -70,7 +70,8 @@ impl Asked<'_> {
         let mut found = repo.judge(programs)?.findings;
         let paths = arguments.get("paths").cloned().unwrap_or_else(|| json!([]));
         let paths: Vec<String> = serde_json::from_value(paths)?;
-        let paths = paths.iter().map(|path| repo.existing(path)).collect::<Result<Vec<_>>>()?;
+        let paths =
+            paths.iter().map(|path| repo.folder.existing(path)).collect::<Result<Vec<_>>>()?;
         found.narrow(&paths);
         let all = found.findings.len();
         found.findings.retain(|one| self.sees(&one.path));
@@ -252,13 +253,13 @@ fn run(asked: Asked, params: &Value) -> Result<Value> {
         "add" => serde_json::to_value(offer::add(&mut repo, &names(&arguments)?)?)?,
         "place" => {
             let path = arguments["path"].as_str().context("`place` takes a `path`")?;
-            may_see(&|path| asked.sees(path), &repo.path(path)?, path)?;
+            may_see(&|path| asked.sees(path), &repo.folder.path(path)?, path)?;
             place::answer(&repo, path)?
         }
         "check" => asked.check(&repo, &arguments)?,
         "find" | "show" => {
             let ask: Ask = serde_json::from_value(json!({ name: arguments }))?;
-            ask.answer(&repo.graph(&repo.locked()?)?, &|path| asked.sees(path))?
+            ask.answer(&repo.graph(&repo.kept.locked()?)?, &|path| asked.sees(path))?
         }
         other => bail!("there is no tool `{other}`"),
     })

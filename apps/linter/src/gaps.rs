@@ -20,7 +20,7 @@ type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `repo` does not say of its files, and what it says of none.
 pub(crate) fn answer(repo: &Repo, max: usize, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.locked()?)?;
+    let project = repo.project(&repo.kept.locked()?)?;
     let (spec, files) = (&project.spec, &project.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, View::FILE];

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
-use graph::File;
+use graph::{File, Uses};
 use host::located;
 use repo::{Project, Repo};
 use spec::{Layer, Level, place};
@@ -42,7 +42,7 @@ impl Size {
 
 /// Every layer of `repo`'s spec, those inside it further in, and what is in none.
 pub(crate) fn answer(repo: &Repo, sees: Sees) -> Result<String> {
-    let project = repo.project(&repo.locked()?)?;
+    let project = repo.project(&repo.kept.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
         let places = place(&project.spec.layers, located(file));
@@ -62,7 +62,7 @@ pub(crate) fn answer(repo: &Repo, sees: Sees) -> Result<String> {
             rest.entry(top).or_insert_with(Size::default).add(&project, file);
         }
     }
-    for link in project.graph.links() {
+    for link in Uses(&project.graph).links() {
         let [from, to] = [link.from, link.to].map(|at| &project.graph.files[at as usize]);
         if !sees(&from.path) || !sees(&to.path) {
             continue;

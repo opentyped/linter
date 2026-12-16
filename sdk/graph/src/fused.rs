@@ -1,16 +1,16 @@
 use std::collections::{BTreeMap, HashSet};
 
-use crate::Graph;
+use crate::search::Search;
 
 /// How little the first places of a ranking differ: <https://dl.acm.org/doi/10.1145/1571941.1572114>.
 const EVEN: f64 = 20.0;
 
-impl Graph {
+impl Search<'_> {
     /// One ranking of nodes out of several, the first first. A node counts for where it is in each,
     /// and for where its file first is: two that are found in one file speak for both.
     #[must_use]
     pub fn fused(&self, rankings: &[Vec<(u32, f64)>]) -> Vec<u32> {
-        let file = |node: u32| self.nodes[node as usize].file;
+        let file = |node: u32| self.0.nodes[node as usize].file;
         let (mut nodes, mut files) = (BTreeMap::new(), BTreeMap::new());
         for ranking in rankings {
             let mut seen = HashSet::new();

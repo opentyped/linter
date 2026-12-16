@@ -39,20 +39,10 @@ pub enum Part {
 pub(crate) type Placed<'m, 't> = (u32, usize, &'m Match<'t>, Piece<'t>);
 
 impl Types {
-    /// The same, when the file's first node is `first` rather than 0.
-    #[must_use]
-    pub fn after(mut self, first: u32) -> Self {
-        self.named.iter_mut().for_each(|typed| typed.node += first);
-        self.params.iter_mut().for_each(|(node, ..)| *node += first);
-        self
-    }
-}
-
-impl Reader<'_> {
     /// The types `matches` say declarations are of, `placed` the parameters among them.
-    pub(crate) fn types(&self, matches: &[Match], placed: &[Placed]) -> Types {
+    pub(crate) fn read(reader: &Reader, matches: &[Match], placed: &[Placed]) -> Self {
         let one_of =
-            |one: &Match| Some((one.get(Role::Param)?.id(), self.line(one.get(Role::ParamOf)?)));
+            |one: &Match| Some((one.get(Role::Param)?.id(), reader.line(one.get(Role::ParamOf)?)));
         let of: HashMap<usize, String> = matches.iter().filter_map(one_of).collect();
         let literals: Vec<Range<usize>> = matches
             .iter()
@@ -64,9 +54,9 @@ impl Reader<'_> {
         };
         let returned = matches.iter().filter_map(|one| one.get(Role::ReturnsOf));
         let returned = returned.map(|name| Typed {
-            node: self.around(name),
+            node: reader.around(name),
             part: Part::Returns,
-            name: self.line(name),
+            name: reader.line(name),
         });
         let taken = placed.iter().filter_map(|(node, at, _, syntax)| {
             let name = of.get(&syntax.id())?.clone();
@@ -76,6 +66,14 @@ impl Reader<'_> {
             let bytes = one.get(Role::Type)?.byte_range();
             Some((*node, *at, bytes)).filter(|(.., bytes)| plain(bytes))
         });
-        Types { named: returned.chain(taken).collect(), params: params.collect() }
+        Self { named: returned.chain(taken).collect(), params: params.collect() }
+    }
+
+    /// The same, when the file's first node is `first` rather than 0.
+    #[must_use]
+    pub fn after(mut self, first: u32) -> Self {
+        self.named.iter_mut().for_each(|typed| typed.node += first);
+        self.params.iter_mut().for_each(|(node, ..)| *node += first);
+        self
     }
 }

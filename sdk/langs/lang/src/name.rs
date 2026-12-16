@@ -109,25 +109,30 @@ impl Names {
     }
 }
 
-impl Reader<'_> {
+/// Finds what a file names.
+pub(crate) struct Namer<'r, 'a> {
+    pub(crate) reader: &'r Reader<'a>,
+}
+
+impl Namer<'_, '_> {
     /// Everything named, in source order.
     pub(crate) fn names(&self, matches: &[Match]) -> Names {
         let of = |role| all(matches, role);
-        let nameless = self.language.definition.imports.names.nameless.as_deref();
+        let nameless = self.reader.language.definition.imports.names.nameless.as_deref();
         let exported = |(one, own): (&Match, Piece)| {
-            let name = one.get(Role::Alias).map(|alias| self.text(alias));
+            let name = one.get(Role::Alias).map(|alias| self.reader.text(alias));
             let name = name.or_else(|| one.get(Role::Nameless).and(nameless))?;
-            Some((name.to_owned(), self.text(own).to_owned()))
+            Some((name.to_owned(), self.reader.text(own).to_owned()))
         };
-        let separator = &self.language.definition.imports.separator;
+        let separator = &self.reader.language.definition.imports.separator;
         let mut spaces: Vec<String> = Vec::new();
         // Where a file is in one namespace, the first is it.
-        let nest = self.language.definition.imports.here == Here::Anywhere;
+        let nest = self.reader.language.definition.imports.here == Here::Anywhere;
         let most = if nest { usize::MAX } else { 1 };
         for (_, syntax) in of(Role::Namespace).into_iter().take(most) {
             let outer =
                 spaces.last().map(|outer| format!("{outer}{separator}")).unwrap_or_default();
-            spaces.push(outer + &self.line(syntax));
+            spaces.push(outer + &self.reader.line(syntax));
         }
         let mut names = Names {
             namespace: spaces.last().cloned(),
@@ -136,12 +141,12 @@ impl Reader<'_> {
             exports: of(Role::Export).into_iter().filter_map(exported).collect(),
             files: of(Role::File)
                 .into_iter()
-                .map(|(_, path)| (self.around(path), row(path), self.line(path)))
+                .map(|(_, path)| (self.reader.around(path), row(path), self.reader.line(path)))
                 .collect(),
             tests: of(Role::TestModule)
                 .into_iter()
-                .filter(|(_, name)| self.is_tested(*name))
-                .map(|(_, name)| self.line(name))
+                .filter(|(_, name)| self.reader.is_tested(*name))
+                .map(|(_, name)| self.reader.line(name))
                 .collect(),
             ..Names::default()
         };
@@ -172,7 +177,7 @@ impl Reader<'_> {
             let scope = before.checked_sub(1).map(|at| &scopes[at]);
             let scope = scope.filter(|(names, _)| name.end_byte() <= names.end);
             let known = scope.map_or(0..usize::MAX, |(_, known)| known.clone());
-            let local = (self.around(*name), *space, self.line(*name));
+            let local = (self.reader.around(*name), *space, self.reader.line(*name));
             locals.entry(local).or_default().push(known);
         }
         locals
@@ -227,15 +232,17 @@ impl Reader<'_> {
     fn reference(&self, space: Space, one: &Match, syntax: Piece) -> Named {
         // `Wallet.open()` names `Wallet.open`, `Wallet<T>` names `Wallet`.
         let text = match one.get(Role::Arguments) {
-            None if one.get(Role::Rest).is_some() => self.source[one.bytes(syntax)].to_owned(),
-            arguments => self.called(syntax, arguments),
+            None if one.get(Role::Rest).is_some() => {
+                self.reader.source[one.bytes(syntax)].to_owned()
+            }
+            arguments => self.reader.called(syntax, arguments),
         };
-        let imports = &self.language.definition.imports;
+        let imports = &self.reader.language.definition.imports;
         let text: String = imports.plain(&text).split_whitespace().collect();
         let (text, rooted) = imports.unrooted(text.trim_end_matches(imports.member()));
         let path = Path { text: text.to_owned(), member: None, rooted };
         Named {
-            from: self.around(syntax),
+            from: self.reader.around(syntax),
             line: row(syntax),
             at: syntax.start_byte(),
             path,
@@ -248,11 +255,11 @@ impl Reader<'_> {
 
     /// The paths directly in `tree`: names joined by the separator, two or more.
     fn tokens(&self, tree: Piece) -> Vec<Named> {
-        let separator = self.language.definition.imports.member();
+        let separator = self.reader.language.definition.imports.member();
         let (mut paths, mut path): (Vec<Vec<Piece>>, Vec<Piece>) = (Vec::new(), Vec::new());
         let mut joined = false;
         for token in tree.children(&mut tree.walk()) {
-            let text = self.text(token);
+            let text = self.reader.text(token);
             let name = text.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
             if text == separator && !path.is_empty() {
                 joined = true;
@@ -266,8 +273,10 @@ impl Reader<'_> {
         }
         paths.push(path);
         let named = |path: &Vec<Piece>| {
-            let text = path.iter().map(|part| self.text(*part)).collect::<Vec<_>>().join(separator);
-            let (from, line, at) = (self.around(path[0]), row(path[0]), path[0].start_byte());
+            let text =
+                path.iter().map(|part| self.reader.text(*part)).collect::<Vec<_>>().join(separator);
+            let (from, line, at) =
+                (self.reader.around(path[0]), row(path[0]), path[0].start_byte());
             let path = Path { text, member: None, rooted: false };
             let space = Some(Space::Type);
             Named { from, line, at, path, space, all: false, test: false, unsure: false }
@@ -276,13 +285,13 @@ impl Reader<'_> {
     }
 
     fn import(&self, one: &Match, syntax: Piece, names: &mut Names) {
-        let imports = &self.language.definition.imports;
-        let (from, line) = (self.around(syntax), row(syntax));
-        let text = self.unmarked(&self.line(syntax)).to_owned();
-        let said = |role| one.get(role).map(|name| self.text(name).to_owned());
+        let imports = &self.reader.language.definition.imports;
+        let (from, line) = (self.reader.around(syntax), row(syntax));
+        let text = self.reader.unmarked(&self.reader.line(syntax)).to_owned();
+        let said = |role| one.get(role).map(|name| self.reader.text(name).to_owned());
         let nameless = one.get(Role::Nameless).and_then(|_| imports.names.nameless.clone());
         let (member, alias) = (said(Role::Name).or(nameless), said(Role::Alias));
-        let (open, hidden) = (one.get(Role::Open).is_some(), self.is_tested(syntax));
+        let (open, hidden) = (one.get(Role::Open).is_some(), self.reader.is_tested(syntax));
         // `a.{b => _, _}` is all of `a` but `b`.
         let (out, read): (Vec<_>, Vec<_>) = imports.read(&text).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| imports.names.all.contains(name))
@@ -290,7 +299,7 @@ impl Reader<'_> {
         let last = |path: &str| path.rsplit(imports.separator.as_str()).next().map(str::to_owned);
         let but = out.iter().filter_map(|one| last(&one.path));
         let left = one.captures.iter().filter(|(role, _)| *role == Role::But);
-        let but: Vec<String> = but.chain(left.map(|(_, name)| self.line(*name))).collect();
+        let but: Vec<String> = but.chain(left.map(|(_, name)| self.reader.line(*name))).collect();
         let passed = imports.passes_on || one.get(Role::Passed).is_some();
         let shared = one.get(Role::Shared).is_some();
         for import in read {

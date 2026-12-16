@@ -5,7 +5,10 @@ use std::{cmp::Reverse, collections::BTreeMap};
 use anyhow::Result;
 use leiden_rs::{GraphDataBuilder, Leiden, LeidenConfig};
 
-use crate::{Graph, Node, search::Link};
+use crate::{
+    Graph, Node,
+    uses::{Link, Uses},
+};
 
 /// How many of its nodes a cluster is told by.
 const CENTRAL: usize = 5;
@@ -23,15 +26,18 @@ pub struct Cluster<'a> {
     pub uses: BTreeMap<usize, u32>,
 }
 
-impl Graph {
+/// Files that belong together, by what uses what.
+pub struct Clusters<'a>(pub &'a Graph);
+
+impl<'a> Clusters<'a> {
     /// Every cluster of two files or more, the largest first.
     ///
     /// # Errors
     ///
     /// When the links are too many to weigh.
-    pub fn clusters(&self) -> Result<Vec<Cluster<'_>>> {
-        let links: Vec<Link> = self.links().into_iter().filter(|link| link.sure).collect();
-        let mut ties = GraphDataBuilder::new(self.files.len());
+    pub fn clusters(&self) -> Result<Vec<Cluster<'a>>> {
+        let links: Vec<Link> = Uses(self.0).links().into_iter().filter(|link| link.sure).collect();
+        let mut ties = GraphDataBuilder::new(self.0.files.len());
         for Link { from, to, count, .. } in &links {
             // The tenth mention says less than the first.
             ties.add_edge(*from as usize, *to as usize, f64::from(*count).sqrt())?;
@@ -61,11 +67,11 @@ impl Graph {
         Ok(clusters)
     }
 
-    fn cluster(&self, files: &[usize], named: &[u32]) -> Cluster<'_> {
+    fn cluster(&self, files: &[usize], named: &[u32]) -> Cluster<'a> {
         let times = |node: &Node| named[node.id as usize];
-        let mut files: Vec<_> = files.iter().map(|file| &self.files[*file]).collect();
-        files.sort_by_key(|file| Reverse(self.nodes_of(file).iter().map(times).sum::<u32>()));
-        let nodes = files.iter().flat_map(|file| self.nodes_of(file));
+        let mut files: Vec<_> = files.iter().map(|file| &self.0.files[*file]).collect();
+        files.sort_by_key(|file| Reverse(self.0.nodes_of(file).iter().map(times).sum::<u32>()));
+        let nodes = files.iter().flat_map(|file| self.0.nodes_of(file));
         let mut central: Vec<&Node> =
             nodes.filter(|node| node.parent.is_some() && times(node) > 0).collect();
         central.sort_by_key(|node| Reverse(times(node)));
@@ -78,9 +84,9 @@ impl Graph {
 
     /// How many times each node is named from another file, tests left out.
     fn named(&self) -> Vec<u32> {
-        let mut named = vec![0; self.nodes.len()];
-        let file = |node: u32| self.nodes[node as usize].file;
-        for reference in self.references.iter().filter(|reference| !reference.test) {
+        let mut named = vec![0; self.0.nodes.len()];
+        let file = |node: u32| self.0.nodes[node as usize].file;
+        for reference in self.0.references.iter().filter(|reference| !reference.test) {
             if let Some(to) = reference.to.filter(|to| file(*to) != file(reference.from)) {
                 named[to as usize] += 1;
             }

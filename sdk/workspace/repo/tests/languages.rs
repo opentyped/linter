@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use graph::{Graph, Kind, Node, Shape, Target};
+use graph::{Graph, Kind, Node, Shape, Target, Uses};
 use repo::{Lock, Repo};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
@@ -106,7 +106,7 @@ fn references_are_the_same() -> Result<()> {
                 continue; // It has no types to name it with.
             }
             let to = node(&graph, to)?;
-            let found = graph.dependencies(node(&graph, from)?);
+            let found = Uses(&graph).dependencies(node(&graph, from)?);
             let found = found.iter().find(|reference| reference.to == Some(to.id));
             let target = found.map(|reference| reference.target.clone());
             assert_eq!(target, Some(Target::File(to.file)), "{language}: {from} uses {}", to.name);
@@ -124,7 +124,7 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
         }
         let open = node(&graph, "open")?;
         for (from, uses) in [("again", true), ("never", false)] {
-            let found = graph.dependencies(node(&graph, from)?);
+            let found = Uses(&graph).dependencies(node(&graph, from)?);
             let found = found.iter().any(|reference| reference.to == Some(open.id));
             assert_eq!(found, uses, "{language}: {from}");
         }
@@ -139,7 +139,7 @@ fn a_name_is_open_where_something_is_given() -> Result<()> {
     let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "kotlin").context("kotlin")?;
     let note = node(&graph, "note")?;
     for (from, uses) in [("sure", true), ("lambda", false), ("receiver", false)] {
-        let found = graph.dependencies(node(&graph, from)?);
+        let found = Uses(&graph).dependencies(node(&graph, from)?);
         assert_eq!(found.iter().any(|it| it.to == Some(note.id)), uses, "{from}");
         assert!(found.iter().any(|it| it.name.text.ends_with("note")), "{from}");
     }
