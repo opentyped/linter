@@ -21,6 +21,7 @@ use crate::{
     installed,
     module::{join, module, within},
     settle::settle,
+    typed::Typing,
 };
 
 /// Which files there are, and which are special.
@@ -73,7 +74,8 @@ pub fn scan(
     test(&mut graph, &names);
     let aliases = aliases(root, &paths, ecosystems, &packages)?;
     let index = Index::new(&graph, &names, &packages, &aliases);
-    let look = |file: u32| (index.references(file), index.known(file, &types[file as usize]));
+    let typing = Typing { index: &index };
+    let look = |file: u32| (index.references(file), typing.known(file, &types[file as usize]));
     let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
     for (at, (references, known)) in found.into_iter().enumerate() {
         let first = graph.references.len() as u32;

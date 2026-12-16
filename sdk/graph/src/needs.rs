@@ -5,14 +5,14 @@ use std::cmp::Reverse;
 use lang::{Here, Path};
 use packager::{Dependency, Reach, Source};
 
-use crate::{
-    Package, Target,
-    index::{Index, Site},
-    module::Place,
-    pattern::starts,
-};
+use crate::{Package, Target, homes::Homes, module::Place, pattern::starts, scopes::Site};
 
-impl Index<'_> {
+/// What the packages of the project need.
+pub(crate) struct Needs<'i, 'a> {
+    pub(crate) homes: &'i Homes<'a>,
+}
+
+impl<'i> Needs<'i, '_> {
     /// The package from outside that `path` is in, when a manifest around `site` names it.
     pub(crate) fn external(&self, site: Site, path: &Path) -> Target {
         let one = self.needed(site, &path.text).map(|(_, one)| one);
@@ -23,7 +23,7 @@ impl Index<'_> {
     /// The packages whose directory `site` is in, the nearest first.
     fn nesting(&self, site: Site) -> Vec<&Package> {
         let holds = |one: &&Package| one.speaks(site.language) && one.holds(&site.file.path);
-        let mut around: Vec<&Package> = self.packages.iter().filter(holds).collect();
+        let mut around: Vec<&Package> = self.homes.packages.iter().filter(holds).collect();
         around.sort_by_key(|package| Reverse(package.directory().len()));
         around
     }
@@ -48,10 +48,11 @@ impl Index<'_> {
         site: Site,
         parts: &[String],
         rest: &[String],
-    ) -> Option<Place<'_>> {
+    ) -> Option<Place<'i>> {
         let imports = &site.language.imports();
-        let modules = self.modules(site.language)?;
-        let packages = || self.packages.iter().filter(|package| package.speaks(site.language));
+        let modules = self.homes.modules(site.language)?;
+        let packages =
+            || self.homes.packages.iter().filter(|package| package.speaks(site.language));
         if imports.here == Here::Directory && imports.submodules {
             let under = |source: &str| modules.under(imports, source, parts, rest);
             let own = packages().filter(|package| package.holds(&site.file.path));
@@ -70,7 +71,7 @@ impl Index<'_> {
         let text = parts.join(&imports.separator);
         let (package, name) = self.meant(site, &text)?;
         let after = imports.split(&text[name..], &imports.separator);
-        if let Some(files) = self.offered(package, &after.join(&imports.separator)) {
+        if let Some(files) = self.homes.offered(package, &after.join(&imports.separator)) {
             let files = Some(files).filter(|files| !files.is_empty())?;
             return Some(Place { files: files.into(), rest: rest.to_vec() });
         }
@@ -86,12 +87,12 @@ impl Index<'_> {
 
     /// The package of the project `text`, at `site`, starts with, and how long its name is. What
     /// a manifest around `site` needs comes first: it says which one it means.
-    pub(crate) fn meant(&self, site: Site, text: &str) -> Option<(&Package, usize)> {
+    pub(crate) fn meant(&self, site: Site, text: &str) -> Option<(&'i Package, usize)> {
         let separator = &site.language.imports().separator;
         let speaks = |package: &&Package| package.speaks(site.language);
         if let Some((called, one)) = self.needed(site, text) {
             let Source::Directory(directory) = &one.source else { return None };
-            let mut all = self.packages.iter().filter(speaks);
+            let mut all = self.homes.packages.iter().filter(speaks);
             return Some((all.find(|one| one.directory() == directory)?, called.len()));
         }
         let near = self.nesting(site).into_iter().next();
@@ -104,7 +105,7 @@ impl Index<'_> {
                 }
             })
         };
-        let named = self.packages.iter().filter(speaks).filter(reached);
+        let named = self.homes.packages.iter().filter(speaks).filter(reached);
         let named = named.filter(|one| starts(text, one.called(), separator));
         let named: Vec<&Package> = named.collect();
         let longest = named.iter().map(|package| package.called().len()).max()?;

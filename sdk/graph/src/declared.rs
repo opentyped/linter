@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, iter::once};
 
-use lang::{Around, Binding, Here, Kind, Names, Node};
+use lang::{Around, Binding, Here, Kind, Language, Names, Node};
 
 use crate::Graph;
 
@@ -45,6 +45,29 @@ impl<'a> Declared<'a> {
             spaces: graph.spaces(said),
             shared: given_to_all(said),
         }
+    }
+
+    /// Every node that `name` is the whole name of, where no file is a module.
+    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
+        let name = name.join(&language.imports().separator);
+        self.whole.get(&(language.family(), name)).cloned().unwrap_or_default()
+    }
+
+    /// Whether `name` is a namespace some file is in, or one around that.
+    pub(crate) fn is_space(&self, language: &Language, name: &[String]) -> bool {
+        self.spaces.contains_key(&(language.family(), name.join(&language.imports().separator)))
+    }
+
+    /// The files right in the namespace `name`; those in any inside it, when none are.
+    pub(crate) fn spaced(&self, language: &Language, name: &str) -> Vec<u32> {
+        let spaced = self.spaces.get(&(language.family(), name.to_owned()));
+        let Some(Spaced { own, inside }) = spaced else { return Vec::new() };
+        if own.is_empty() { inside.clone() } else { own.clone() }
+    }
+
+    /// What the type `of` has by `name` itself.
+    pub(crate) fn has(&self, of: u32, name: &str) -> Option<u32> {
+        self.members.get(&(of, name)).copied()
     }
 }
 

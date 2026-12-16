@@ -4,11 +4,7 @@ use std::{collections::HashMap, ops::Range};
 
 use lang::{Kind, Named, Node, Part, Path, Space, Types};
 
-use crate::{
-    Graph, Spelled, Target,
-    found::Found,
-    index::{Index, Site},
-};
+use crate::{Graph, Spelled, Target, found::Found, index::Index, scopes::Site};
 
 /// The types of a file's declarations, looked up.
 pub(crate) struct Known {
@@ -17,7 +13,12 @@ pub(crate) struct Known {
     outside: Vec<(u32, usize)>,
 }
 
-impl Index<'_> {
+/// Looks the types of declarations up.
+pub(crate) struct Typing<'i, 'a> {
+    pub(crate) index: &'i Index<'a>,
+}
+
+impl Typing<'_, '_> {
     /// What is known of `types`, those of declarations in the file at `at`.
     pub(crate) fn known(&self, at: u32, types: &Types) -> Known {
         let (owners, outside) = (self.owners(at), self.outside(at, types));
@@ -35,13 +36,13 @@ impl Index<'_> {
     /// The parameters in the file at `at` whose type is known to name nothing of the project:
     /// the node, and which of its parameters.
     fn outside(&self, at: u32, types: &Types) -> Vec<(u32, usize)> {
-        let file = &self.graph.files[at as usize];
+        let file = &self.index.scopes.graph.files[at as usize];
         let Some(language) = &file.language else { return Vec::new() };
-        let named = &self.names[at as usize].named;
+        let named = &self.index.scopes.names[at as usize].named;
         let site = Site { file, language, node: 0, at: 0, space: None };
         let roots = &language.imports().roots;
         let ours = |named: &Named| {
-            let Some(found) = self.find(site, named) else { return false };
+            let Some(found) = self.index.find(site, named) else { return false };
             let imports = &language.imports();
             let start = imports.split(&found.name.text, &imports.separator);
             let rooted = start.first().is_some_and(|start| roots.contains_key(start));
@@ -58,8 +59,8 @@ impl Index<'_> {
     /// The types of the project that what is in the file at `at` is a member of.
     fn owners(&self, at: u32) -> Vec<(u32, u32)> {
         let mut owners: HashMap<u32, u32> = HashMap::new();
-        for node in self.graph.nodes_of(&self.graph.files[at as usize]) {
-            let parent = node.parent.map(|parent| &self.graph.nodes[parent as usize]);
+        for node in self.index.scopes.graph.nodes_of(&self.index.scopes.graph.files[at as usize]) {
+            let parent = node.parent.map(|parent| &self.index.scopes.graph.nodes[parent as usize]);
             let owner = match parent {
                 _ if node.kind == Kind::Impl => self.kind(node.id, &node.name),
                 Some(parent) if parent.kind.is_type() => Some(parent.id),
@@ -76,18 +77,18 @@ impl Index<'_> {
 
     /// The type of the project called `name` at `node`.
     fn kind(&self, node: u32, name: &str) -> Option<u32> {
-        let file = &self.graph.files[self.file(node) as usize];
+        let file = &self.index.scopes.graph.files[self.index.scopes.file(node) as usize];
         let site =
             Site { file, language: file.language.as_ref()?, node, at: 0, space: Some(Space::Type) };
         let (name, rooted) = site.language.imports().unrooted(name);
         let path = Path { text: name.to_owned(), member: None, rooted };
-        let (Spelled { text, .. }, Found { to, .. }) = self.look(site, &path)?;
+        let (Spelled { text, .. }, Found { to, .. }) = self.index.look(site, &path)?;
         // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
         let whole = |node: &Node| {
             let rest = text.strip_suffix(node.name.as_str());
             rest.is_some_and(|rest| !rest.ends_with(|it: char| it.is_alphanumeric() || it == '_'))
         };
-        let node = &self.graph.nodes[to? as usize];
+        let node = &self.index.scopes.graph.nodes[to? as usize];
         Some(node.id).filter(|_| node.kind.is_type() && whole(node))
     }
 }

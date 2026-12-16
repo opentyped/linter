@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use lang::{Path, Space};
 
-use crate::index::{Index, Site};
+use crate::scopes::{Scopes, Site};
 
 /// What a name is among what a type inherits.
 pub(crate) enum Above {
@@ -14,10 +14,17 @@ pub(crate) enum Above {
     Nothing,
 }
 
-impl Index<'_> {
+/// What types inherit.
+pub(crate) struct Heirs<'i, 'a> {
+    pub(crate) scopes: &'i Scopes<'a>,
+    /// What a path is at a site.
+    pub(crate) look: &'i dyn Fn(Site, &Path) -> Option<u32>,
+}
+
+impl Heirs<'_, '_> {
     /// What `name` is of what the types around `node` inherit, the innermost first.
     pub(crate) fn above(&self, node: u32, name: &str) -> Above {
-        let around = self.upward(&self.graph.nodes[node as usize]);
+        let around = self.scopes.upward(&self.scopes.graph.nodes[node as usize]);
         for of in around.filter(|node| node.kind.is_type()) {
             match self.inherits(of.id, name, &mut HashSet::new()) {
                 Above::Nothing => {}
@@ -32,8 +39,8 @@ impl Index<'_> {
         if !seen.insert(of) {
             return Above::Nothing;
         }
-        let node = &self.graph.nodes[of as usize];
-        let file = &self.graph.files[node.file as usize];
+        let node = &self.scopes.graph.nodes[of as usize];
+        let file = &self.scopes.graph.files[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
             return Above::Nothing;
         };
@@ -44,13 +51,14 @@ impl Index<'_> {
             let path = Path { text: text.to_owned(), member: None, rooted };
             // What it extends is said outside it.
             let site = Site { file, language, node: parent, at: 0, space: Some(Space::Type) };
-            let above = self.look(site, &path).and_then(|(_, found)| found.to);
-            let above = above.filter(|above| self.graph.nodes[*above as usize].kind.is_type());
+            let above = (self.look)(site, &path);
+            let above =
+                above.filter(|above| self.scopes.graph.nodes[*above as usize].kind.is_type());
             let Some(above) = above else {
                 unknown = true;
                 continue;
             };
-            if let Some(own) = self.has(above, name) {
+            if let Some(own) = self.scopes.declared.has(above, name) {
                 return Above::Is(own);
             }
             match self.inherits(above, name, seen) {
