@@ -60,6 +60,33 @@ text = '''
 (program (variable_declaration (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable))
 (program (export_statement (lexical_declaration kind: "const" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @constant)))
 (program (export_statement (lexical_declaration kind: "let" (variable_declarator name: (identifier) @name type: (type_annotation (_) @type)?) @variable)))
+; Each name of a value that is taken apart.
+(program (lexical_declaration kind: "const" (variable_declarator name: [
+  (object_pattern [
+    (shorthand_property_identifier_pattern) @name @constant
+    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant)
+    (pair_pattern value: [(identifier) @name @constant (assignment_pattern left: (identifier) @name @constant)])
+    (rest_pattern (identifier) @name @constant)
+  ])
+  (array_pattern [
+    (identifier) @name @constant
+    (assignment_pattern left: (identifier) @name @constant)
+    (rest_pattern (identifier) @name @constant)
+  ])
+])))
+(program (export_statement (lexical_declaration kind: "const" (variable_declarator name: [
+  (object_pattern [
+    (shorthand_property_identifier_pattern) @name @constant @public
+    (object_assignment_pattern left: (shorthand_property_identifier_pattern) @name @constant @public)
+    (pair_pattern value: [(identifier) @name @constant @public (assignment_pattern left: (identifier) @name @constant @public)])
+    (rest_pattern (identifier) @name @constant @public)
+  ])
+  (array_pattern [
+    (identifier) @name @constant @public
+    (assignment_pattern left: (identifier) @name @constant @public)
+    (rest_pattern (identifier) @name @constant @public)
+  ])
+]))))
 (variable_declarator name: (identifier) @name value: [(arrow_function) (function_expression)]) @function
 (function_declaration name: (_) @name) @function
 (generator_function_declaration name: (_) @name) @function

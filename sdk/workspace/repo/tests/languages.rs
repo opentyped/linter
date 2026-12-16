@@ -132,6 +132,23 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
     Ok(())
 }
 
+/// A value that is taken apart gives each of its names to others.
+#[test]
+fn what_is_taken_apart_is_declared() -> Result<()> {
+    for (language, graph) in graphs()? {
+        if !["javascript", "typescript"].contains(&language.as_str()) {
+            continue;
+        }
+        let found = Uses(&graph).dependencies(node(&graph, "all")?);
+        for name in ["near", "far", "size", "rest", "first"] {
+            let given = node(&graph, name)?;
+            assert!(given.public && given.kind == Kind::Constant, "{language}: {name}");
+            assert!(found.iter().any(|it| it.to == Some(given.id)), "{language}: {name}");
+        }
+    }
+    Ok(())
+}
+
 /// A lambda or a function that is given something has that one's members before what is around it:
 /// what a name is there, only a type says.
 #[test]
