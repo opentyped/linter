@@ -7,10 +7,12 @@ language "modules/languages/typescript.toml"
 model "modules/models/potion.toml"
 architect "modules/architects/scope.yaml"
 architect "modules/architects/layout.yaml"
+architect "modules/architects/entities.yaml"
 architect "modules/architects/domains.yaml"
 
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "flow" "target/wasm32-wasip2/release/flow.wasm"
+rule "cohesive" "target/wasm32-wasip2/release/cohesive.wasm"
 rule "inherit" "target/wasm32-wasip2/release/inherit.wasm"
 rule "opens" "target/wasm32-wasip2/release/opens.wasm"
 rule "carries" "target/wasm32-wasip2/release/carries.wasm"
@@ -432,6 +434,8 @@ each "struct" {
     name words=2
     has "field" max=9 hint="a type this wide is several: group what belongs together"
 }
+// Each type is one thing.
+cohesive
 each "struct|enum|class" { has "method" max=12 hint="what does this much is several: give each part a type of its own" }
 each "struct|enum|trait|type-alias" { name case="pascal" }
 

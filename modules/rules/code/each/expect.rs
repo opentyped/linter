@@ -18,6 +18,8 @@ pub(crate) enum Expect {
     Params { max: usize },
     /// `returns "Result<*"`
     Returns(String),
+    /// `avoids "(*" "&[[]String]"`: no type it takes or returns is so.
+    Avoids(Vec<String>),
     /// `attribute "must_use"`
     Attribute(String),
     /// `lines max=50`
@@ -63,6 +65,7 @@ impl Expect {
             "params" => Self::Params { max: config.prop("max")? },
             "lines" => Self::Lines { max: config.prop("max")? },
             "returns" => Self::Returns(config.word()?),
+            "avoids" => Self::Avoids(config.words()?),
             "attribute" => Self::Attribute(config.word()?),
             "public" => match config.args() {
                 [public] => Self::Public(public.as_bool().ok_or("`public` takes #true or #false")?),
@@ -90,19 +93,7 @@ impl Expect {
         let what = format!("`{}`", node.name);
         match self {
             Self::Name { .. } => self.misnamed(node, file),
-            Self::Param { at, name, kind } => {
-                let mut wanted: Vec<String> = name.iter().map(|name| format!("`{name}`")).collect();
-                wanted.extend(kind.iter().map(|kind| format!("a `{kind}`")));
-                let like = |glob: &Option<String>, text: &str| {
-                    glob.as_ref().is_none_or(|glob| word::matches(glob, text))
-                };
-                let param = node.params.get(at - 1);
-                let is = param.is_some_and(|param| {
-                    like(name, &param.name)
-                        && like(kind, param.type_.as_deref().unwrap_or_default())
-                });
-                (!is).then(|| format!("parameter {at} of {what} is not {}", wanted.join(", ")))
-            }
+            Self::Param { .. } => self.wrong(node),
             Self::Params { max } => {
                 let count = node.params.len();
                 (count > *max).then(|| format!("{what} takes {count} parameters, more than {max}"))
@@ -114,6 +105,13 @@ impl Expect {
             Self::Returns(glob) => {
                 let returns = node.returns.as_deref().unwrap_or_default();
                 (!word::matches(glob, returns)).then(|| format!("{what} does not return `{glob}`"))
+            }
+            Self::Avoids(globs) => {
+                let taken = node.params.iter().filter_map(|param| param.type_.as_deref());
+                let mut all = taken.chain(node.returns.as_deref());
+                let is = |kind: &&str| globs.iter().any(|glob| word::matches(glob, kind));
+                all.find(is)
+                    .map(|kind| format!("{what} says `{kind}`, which says nothing of what it is"))
             }
             Self::Attribute(glob) => {
                 (!has_attribute(node, glob)).then(|| format!("{what} has no `{glob}`"))
@@ -133,6 +131,20 @@ impl Expect {
             }
             Self::Each(_) => None,
         }
+    }
+
+    fn wrong(&self, node: &Node) -> Option<String> {
+        let Self::Param { at, name, kind } = self else { return None };
+        let mut wanted: Vec<String> = name.iter().map(|name| format!("`{name}`")).collect();
+        wanted.extend(kind.iter().map(|kind| format!("a `{kind}`")));
+        let like = |glob: &Option<String>, text: &str| {
+            glob.as_ref().is_none_or(|glob| word::matches(glob, text))
+        };
+        let param = node.params.get(at - 1);
+        let is = param.is_some_and(|param| {
+            like(name, &param.name) && like(kind, param.type_.as_deref().unwrap_or_default())
+        });
+        (!is).then(|| format!("parameter {at} of `{}` is not {}", node.name, wanted.join(", ")))
     }
 
     fn misnamed(&self, node: &Node, file: &str) -> Option<String> {

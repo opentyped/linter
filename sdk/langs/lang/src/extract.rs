@@ -14,7 +14,7 @@ use crate::{
     language::{Dialect, Language, Role},
     name::{Namer, Names},
     outline::{Match, matches, outline},
-    reader::Reader,
+    reader::{Reader, Source},
     typed::{Placed, Types},
 };
 
@@ -47,8 +47,7 @@ impl Extract {
         let last = source.lines().count().max(1) as u32;
         let file = Node::new(Kind::File, name, Span { first: 1, last, test: 0 });
         let mut reader = Reader {
-            language,
-            source,
+            source: Source { language, all: source },
             index: HashMap::new(),
             nodes: vec![file],
             // The file is all of it.
@@ -110,15 +109,15 @@ impl Declaring<'_, '_> {
             // A field without a name is called by its place: `.0`.
             let placed = one.is == Kind::Field && one.name.is_none();
             let place = if placed { before().count().to_string() } else { String::new() };
-            let name = one.name.map_or(place.as_str(), |it| self.reader.text(it));
-            let name = self.reader.unmarked(name);
-            let name = self.reader.language.definition.imports.plain(name);
+            let name = one.name.map_or(place.as_str(), |it| self.reader.source.text(it));
+            let name = self.reader.source.unmarked(name);
+            let name = self.reader.source.language.definition.imports.plain(name);
             // The file is the first node, so what is declared is one further.
             self.reader.nodes.push(Node {
                 id: at as u32 + 1,
                 parent: Some(one.parent.map_or(0, |parent| parent + 1)),
                 signature: Signature {
-                    kind: one.kind.map(|kind| self.reader.line(kind)),
+                    kind: one.kind.map(|kind| self.reader.source.line(kind)),
                     ..Signature::default()
                 },
                 ..Node::new(one.is, name, Span::of(one.syntax, one.last))
@@ -175,7 +174,7 @@ impl Declaring<'_, '_> {
     }
 
     fn say(&mut self, node: u32, one: &Match, role: Role, syntax: Piece) {
-        let (text, param) = (self.reader.line(syntax), self.param(one));
+        let (text, param) = (self.reader.source.line(syntax), self.param(one));
         let node = &mut self.reader.nodes[node as usize];
         match role {
             Role::Attribute => node.signature.attributes.push(text),
@@ -203,10 +202,10 @@ impl Declaring<'_, '_> {
     }
 
     fn param(&self, one: &Match) -> Option<Param> {
-        let name = self.reader.line(one.get(Role::Name)?);
+        let name = self.reader.source.line(one.get(Role::Name)?);
         Some(Param {
             name,
-            kind: one.get(Role::Type).map(|kind| self.reader.line(kind)),
+            kind: one.get(Role::Type).map(|kind| self.reader.source.line(kind)),
             of: None,
             outside: false,
         })
@@ -260,11 +259,11 @@ fn code(reader: &Reader, matches: &[Match]) -> Vec<Syntax> {
         attribute: in_attribute(one.syntax),
         text: match one.is {
             Shape::Call => one.name.map_or_else(
-                || reader.call(one.syntax, one.arguments),
-                |name| reader.call(name, None),
+                || reader.source.call(one.syntax, one.arguments),
+                |name| reader.source.call(name, None),
             ),
             // Text between tags has what indents it around it.
-            Shape::Literal | Shape::Comment => reader.text(one.syntax).trim().to_owned(),
+            Shape::Literal | Shape::Comment => reader.source.text(one.syntax).trim().to_owned(),
             _ => String::new(),
         },
     });

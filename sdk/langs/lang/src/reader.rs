@@ -6,22 +6,16 @@ use tree_sitter::Node as Piece;
 
 use crate::{Language, Node};
 
-/// A file, and what is known of it so far.
-pub(crate) struct Reader<'a> {
+/// The text of a file, as its language writes it.
+#[derive(Clone, Copy)]
+pub(crate) struct Source<'a> {
     pub(crate) language: &'a Language,
-    pub(crate) source: &'a str,
-    /// The node each syntax declares, by the syntax's id.
-    pub(crate) index: HashMap<usize, u32>,
-    pub(crate) nodes: Vec<Node>,
-    /// The bytes each node is on, by its id.
-    pub(crate) bytes: Vec<Range<usize>>,
-    /// The bytes of what is marked as test code.
-    pub(crate) tested: Vec<Range<usize>>,
+    pub(crate) all: &'a str,
 }
 
-impl<'a> Reader<'a> {
+impl<'a> Source<'a> {
     pub(crate) fn text(&self, syntax: Piece) -> &'a str {
-        &self.source[syntax.byte_range()]
+        &self.all[syntax.byte_range()]
     }
 
     /// `name` without what it is written between.
@@ -41,7 +35,7 @@ impl<'a> Reader<'a> {
         let end = arguments.map_or_else(|| call.end_byte(), |arguments| arguments.start_byte());
         let word =
             |letter: Option<char>| letter.is_some_and(|it| it.is_alphanumeric() || it == '_');
-        let parts = self.source[call.start_byte()..end].split_whitespace();
+        let parts = self.all[call.start_byte()..end].split_whitespace();
         parts.fold(String::new(), |mut text, part| {
             if word(text.chars().next_back()) && word(part.chars().next()) {
                 text.push(' ');
@@ -55,7 +49,21 @@ impl<'a> Reader<'a> {
         let text = self.called(call, arguments);
         self.language.definition.imports.unrooted(&text).0.to_owned()
     }
+}
 
+/// What was found in a file so far.
+pub(crate) struct Reader<'a> {
+    pub(crate) source: Source<'a>,
+    /// The node each syntax declares, by the syntax's id.
+    pub(crate) index: HashMap<usize, u32>,
+    pub(crate) nodes: Vec<Node>,
+    /// The bytes each node is on, by its id.
+    pub(crate) bytes: Vec<Range<usize>>,
+    /// The bytes of what is marked as test code.
+    pub(crate) tested: Vec<Range<usize>>,
+}
+
+impl Reader<'_> {
     /// The innermost node `syntax` declares or is in. By position, for a tree is slow to climb:
     /// each step up starts again from its root.
     pub(crate) fn around(&self, syntax: Piece) -> u32 {

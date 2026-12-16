@@ -1,0 +1,34 @@
+name: entities
+about: Decides which types there are, what each stands for and is responsible for, and what it can be asked.
+after: [layout]
+reads: ["**"]
+writes: [arch.spec, goal.md]
+tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
+skills: [entities, layers]
+done:
+  rules: [entities, cohesive, each]
+  clean: true
+brief: |
+  Take one layer at a time, the most general first. Find what it is made of, and have the linter hold it.
+
+  1. Requirements first, and no type before them. `show` who uses the layer, and write down in a sentence
+     each what they ask of it. What nobody asks for is not designed, but proposed to be removed.
+  2. List the nouns in those sentences: those are the candidates. Then read `outline` of what there is. A
+     type that is none of them is a step of the work, and no entity.
+  3. Give each entity one sentence that says what it is, and one that says what it alone answers for. Two
+     with the same answer are one; one that needs an "and" is two.
+  4. Write its API from the questions of step 1, in words of other entities. Then write it down:
+
+         entities { Wallet "what one person has to spend" }
+         cohesive
+         each "struct|enum|class" { has "method" max=12 }
+         each "method|function" public=#true { params max=4; avoids "(*" "*[String]*" "*u32*" }
+
+     `avoids` takes what this language calls a bare number, a list of text and a tuple.
+  5. Order them: primitives know nothing of each other, structures are made of primitives, and only the
+     glue knows them all. Each step is a layer, with `flow` to hold it.
+  6. What exists and does not fit is a finding, and stays one. Propose for each where its work goes, and
+     how it is shown that nothing changes: the same answers before and after, on real code.
+
+  Name nothing in `entities` to silence a finding. A sentence that only fits the code as it is now, and
+  nobody who uses it would say, is the wrong one: ask the person.

@@ -2349,6 +2349,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rule-cohesive"
+version = "0.1.3"
+dependencies = [
+ "kit",
+ "word",
+]
+
+[[package]]
 name = "rule-confine"
 version = "0.1.3"
 dependencies = [
@@ -2386,6 +2394,14 @@ dependencies = [
 
 [[package]]
 name = "rule-empty"
+version = "0.1.3"
+dependencies = [
+ "kit",
+ "word",
+]
+
+[[package]]
+name = "rule-entities"
 version = "0.1.3"
 dependencies = [
  "kit",

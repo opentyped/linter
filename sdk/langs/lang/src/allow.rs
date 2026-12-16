@@ -21,8 +21,9 @@ pub(crate) fn allows(reader: &Reader, matches: &[Match]) -> Vec<Allow> {
 }
 
 fn allow(reader: &Reader, comment: Piece, matches: &[Match]) -> Option<Allow> {
-    let text = reader.text(comment).trim_start_matches(|letter: char| !letter.is_alphanumeric());
-    let closing = reader.language.definition.query.closing.as_deref().unwrap_or_default();
+    let text =
+        reader.source.text(comment).trim_start_matches(|letter: char| !letter.is_alphanumeric());
+    let closing = reader.source.language.definition.query.closing.as_deref().unwrap_or_default();
     let text = text.lines().next()?;
     let text = text.strip_suffix(closing).unwrap_or(text).strip_prefix(ALLOW)?;
     let (rules, reason) = text.split_once(WHY).unwrap_or((text, ""));
@@ -39,7 +40,7 @@ fn allow(reader: &Reader, comment: Piece, matches: &[Match]) -> Option<Allow> {
 
 /// The lines of what `comment` stands before, when it is on a line of its own.
 fn about(reader: &Reader, comment: Piece, matches: &[Match]) -> Option<(u32, u32)> {
-    let before = &reader.source[..comment.start_byte()];
+    let before = &reader.source.all[..comment.start_byte()];
     let beside = before.rsplit('\n').next().is_some_and(|line| !line.trim().is_empty());
     if beside {
         return None;

@@ -1,0 +1,18 @@
+[package]
+name = "rule-cohesive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Types that are one thing"
+
+[lib]
+name = "cohesive"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+kit.workspace = true
+word.workspace = true
+
+[lints]
+workspace = true

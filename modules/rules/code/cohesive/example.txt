@@ -1,0 +1,82 @@
+-- arch.spec --
+language "rust"
+language "typescript"
+rule "cohesive"
+
+cohesive but="constructor"
+-- page.ts --
+export class Row {
+    id = 1;
+    text = "";
+    getId() { return this.id; }
+    setId(id: number) { this.id = id; }
+    getText() { return this.text; }
+    setText(text: string) { this.text = text; }
+}
+
+export class Page {
+    title = "";
+    rows: number[] = [];
+
+    constructor(title: string, rows: number[]) {
+        this.title = title;
+        this.rows = rows;
+    }
+
+    name() { return this.title; }
+    rename(to: string) { this.title = to; }
+    shout() { return this.title + "!"; }
+    count() { return this.rows.length; }
+    add(row: number) { this.rows.push(row); }
+    clear() { this.rows = []; }
+}
+-- wallet.rs --
+pub struct Wallet {
+    total: u32,
+    owner: String,
+    log: Vec<String>,
+}
+
+impl Wallet {
+    pub fn new(owner: String) -> Self {
+        Self { total: 0, owner, log: Vec::new() }
+    }
+
+    pub fn pay(&mut self, amount: u32) {
+        self.total -= amount;
+    }
+
+    pub fn has(&self, amount: u32) -> bool {
+        self.total >= amount
+    }
+
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+}
+
+pub struct Both {
+    total: u32,
+    log: Vec<String>,
+}
+
+impl Both {
+    pub fn pay(&mut self, amount: u32) {
+        self.total -= amount;
+        self.tell("paid");
+    }
+
+    pub fn has(&self, amount: u32) -> bool {
+        self.total >= amount
+    }
+
+    pub fn tell(&mut self, text: &str) {
+        self.log.push(text.to_owned());
+    }
+
+    pub fn told(&self) -> usize {
+        self.log.len()
+    }
+}
+-- findings --
+page.ts:10: `Page` is 2 types: `name`, `rename`, `shout` with `title`; `add`, `clear`, `count` with `rows`

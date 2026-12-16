@@ -6,6 +6,7 @@
 //!     name "get_*|find_*"
 //!     param 1 name="conn" type="&mut Conn"
 //! }
+//! each "method" public=#true { avoids "u32" "(*" }
 //! ```
 
 mod each;

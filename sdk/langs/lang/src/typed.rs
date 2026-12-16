@@ -41,8 +41,9 @@ pub(crate) type Placed<'m, 't> = (u32, usize, &'m Match<'t>, Piece<'t>);
 impl Types {
     /// The types `matches` say declarations are of, `placed` the parameters among them.
     pub(crate) fn read(reader: &Reader, matches: &[Match], placed: &[Placed]) -> Self {
-        let one_of =
-            |one: &Match| Some((one.get(Role::Param)?.id(), reader.line(one.get(Role::ParamOf)?)));
+        let one_of = |one: &Match| {
+            Some((one.get(Role::Param)?.id(), reader.source.line(one.get(Role::ParamOf)?)))
+        };
         let of: HashMap<usize, String> = matches.iter().filter_map(one_of).collect();
         let literals: Vec<Range<usize>> = matches
             .iter()
@@ -56,7 +57,7 @@ impl Types {
         let returned = returned.map(|name| Typed {
             node: reader.around(name),
             part: Part::Returns,
-            name: reader.line(name),
+            name: reader.source.line(name),
         });
         let taken = placed.iter().filter_map(|(node, at, _, syntax)| {
             let name = of.get(&syntax.id())?.clone();
