@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding, Gives, Here, Named, Names, Path, Space};
+use lang::{Binding, Gives, Here, Named, Names, Path, Space, Stand};
 use packager::{Dependency, Purpose, Source};
 
 use crate::{
@@ -77,7 +77,7 @@ impl<'a> Index<'a> {
             for (of, binding) in
                 nameless.filter(|(_, binding)| matches!(binding.gives, Gives::Inside))
             {
-                let site = Site { file, language, node: binding.within, at: 0, space: None };
+                let site = Site::new(file, language, binding.within);
                 let place = self.imported().locate(site, &binding.path, &[]);
                 let namespace = place.and_then(|place| {
                     self.scopes.names[place.files[0] as usize].namespace.as_ref()
@@ -92,7 +92,7 @@ impl<'a> Index<'a> {
     pub(crate) fn references(&self, at: u32) -> Vec<Reference> {
         let file = &self.scopes.graph.files[at as usize];
         if let Some(language) = &file.language {
-            let site = Site { file, language, node: 0, at: 0, space: None };
+            let site = Site::new(file, language, 0);
             let find = |named| self.find(site, named);
             let names = &self.scopes.names[at as usize];
             let files = names
@@ -169,9 +169,16 @@ impl<'a> Index<'a> {
 
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
     pub(crate) fn find(&self, site: Site, named: &Named) -> Option<Reference> {
-        let site = Site { node: named.from, at: named.at, space: named.space, ..site };
+        let site = Site {
+            node: named.from,
+            at: named.at,
+            space: named.space,
+            outside: named.stand == Stand::Outside,
+            ..site
+        };
         let (mut name, found) = self.look(site, &named.path)?;
-        let found = if named.unsure { Found::at(Target::Unknown, None) } else { found };
+        let found =
+            if named.stand == Stand::Given { Found::at(Target::Unknown, None) } else { found };
         let Found { target, to, origins } = found;
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
@@ -215,7 +222,7 @@ impl<'a> Index<'a> {
             return None;
         }
         if let Some(binding) = self.scopes.binding(site.node, first) {
-            let site = Site { node: binding.within, space: None, ..site };
+            let site = Site { node: binding.within, space: None, outside: false, ..site };
             let found = self.imported().resolve(site, &binding.path, &parts[1..]);
             return Some((Spelled::of(imports, &binding.path, &parts[1..]), found));
         }
@@ -249,7 +256,7 @@ impl<'a> Index<'a> {
             return None;
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
-        let heirs = Heirs { scopes: &self.scopes, look: &look };
+        let heirs = Heirs { scopes: &self.scopes, site, look: &look };
         match heirs.above(site.node, &first) {
             Above::Is(node) => Some(at(node)),
             Above::Unknown => Some(Found::at(Target::Unknown, None)),
@@ -271,7 +278,7 @@ impl<'a> Index<'a> {
     fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Found> {
         let opened = opens.iter().map(|open| {
             self.imported().resolve(
-                Site { node: open.within, space: None, ..site },
+                Site { node: open.within, space: None, outside: false, ..site },
                 &open.path,
                 parts,
             )

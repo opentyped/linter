@@ -85,18 +85,17 @@ impl<'a> Whole<'_, 'a> {
             let parent = node(**id).parent.map(node);
             parent.is_none_or(|parent| !parent.kind.is_type())
         };
-        let found = if site.space == Some(Space::Type) && !left {
-            nodes.iter().find(types)
-        } else {
-            let mut others = nodes.iter().filter(|id| !types(id));
-            others.clone().find(alone).or_else(|| others.next())
-        };
+        if site.space == Some(Space::Type) && !left {
+            return nodes.iter().copied().find(|id| site.fits(node(*id).kind));
+        }
+        let mut others = nodes.iter().filter(|id| !types(id));
+        let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()
     }
 
     /// The whole name of what is around `site`.
     pub(crate) fn here(&self, site: Site) -> Vec<String> {
-        let mut around = self.scopes.upward(&self.scopes.graph.nodes[site.node as usize]);
+        let mut around = self.scopes.outward(site);
         let module = |node: &&Node| matches!(node.kind, Kind::Module | Kind::Interface);
         around.find(module).map(|node| self.name(node)).unwrap_or_default()
     }
@@ -114,7 +113,12 @@ impl<'a> Whole<'_, 'a> {
     /// only its name is certain.
     pub(crate) fn right_in(&self, site: Site, space: &[String], parts: &[String]) -> Option<Led> {
         let first = [space, &parts[..1]].concat();
-        let has = self.sight(site).has(&first);
+        let sight = self.sight(site);
+        let has = match parts.len() {
+            // Only the last of them is what is meant.
+            1 => sight.is_space(&first) || !sight.fitting(&first).is_empty(),
+            _ => sight.has(&first),
+        };
         let name = || [space, parts].concat();
         has.then(|| self.one(site, space, parts).unwrap_or_else(|| (None, name())))
     }
@@ -132,7 +136,7 @@ impl<'a> Whole<'_, 'a> {
     pub(crate) fn files_of(&self, site: Site, name: &[String]) -> Vec<u32> {
         let sight = self.sight(site);
         let mut files: Vec<u32> =
-            sight.named(name).iter().map(|node| self.scopes.file(*node)).collect();
+            sight.fitting(name).iter().map(|node| self.scopes.file(*node)).collect();
         files.extend(sight.spaced(name));
         files.sort_unstable();
         files.dedup();

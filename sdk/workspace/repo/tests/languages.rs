@@ -132,6 +132,21 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
     Ok(())
 }
 
+/// Where a type is meant, neither what makes it nor a field called so is it; and what a type
+/// extends is meant as outside of it.
+#[test]
+fn a_type_is_meant_where_one_is_expected() -> Result<()> {
+    let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "csharp").context("csharp")?;
+    let size = node(&graph, "size")?;
+    assert_eq!(size.kind, Kind::Class);
+    for from in [node(&graph, "pool")?, node(&graph, "room")?] {
+        let found = Uses(&graph).dependencies(from);
+        let found: Vec<Option<u32>> = found.iter().map(|it| it.to).collect();
+        assert_eq!(found, [Some(size.id)], "{}", from.name);
+    }
+    Ok(())
+}
+
 /// A value that is taken apart gives each of its names to others.
 #[test]
 fn what_is_taken_apart_is_declared() -> Result<()> {

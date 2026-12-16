@@ -17,6 +17,8 @@ pub(crate) enum Above {
 /// What types inherit.
 pub(crate) struct Heirs<'i, 'a> {
     pub(crate) scopes: &'i Scopes<'a>,
+    /// Where the name is written.
+    pub(crate) site: Site<'i>,
     /// What a path is at a site.
     pub(crate) look: &'i dyn Fn(Site, &Path) -> Option<u32>,
 }
@@ -50,7 +52,7 @@ impl Heirs<'_, '_> {
             let (text, rooted) = language.imports().unrooted(above.trim());
             let path = Path { text: text.to_owned(), member: None, rooted };
             // What it extends is said outside it.
-            let site = Site { file, language, node: parent, at: 0, space: Some(Space::Type) };
+            let site = Site { space: Some(Space::Type), ..Site::new(file, language, parent) };
             let above = (self.look)(site, &path);
             let above =
                 above.filter(|above| self.scopes.graph.nodes[*above as usize].kind.is_type());
@@ -58,7 +60,9 @@ impl Heirs<'_, '_> {
                 unknown = true;
                 continue;
             };
-            if let Some(own) = self.scopes.declared.has(above, name) {
+            let own = self.scopes.declared.has(above, name);
+            let fits = |own: &u32| self.site.fits(self.scopes.graph.nodes[*own as usize].kind);
+            if let Some(own) = own.filter(fits) {
                 return Above::Is(own);
             }
             match self.inherits(above, name, seen) {

@@ -63,8 +63,20 @@ pub struct Named {
     pub all: bool,
     /// Whether it is test code, though what it is in is not.
     pub test: bool,
-    /// Whether it may be of something else than what is around it, which only its type says.
-    pub unsure: bool,
+    /// What it is looked up from.
+    pub stand: Stand,
+}
+
+/// Where a name stands to the node it is in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stand {
+    /// In it.
+    #[default]
+    Inside,
+    /// In something given there, whose members come first: only a type says which those are.
+    Given,
+    /// In what that extends: it is meant as outside of the node.
+    Outside,
 }
 
 /// What an import makes known.
@@ -208,10 +220,9 @@ impl Namer<'_, '_> {
         let given = given.filter(|(role, _)| matches!(role, Role::Local(_)));
         let given: HashSet<usize> = given.map(|(_, name)| name.id()).collect();
         references.retain(|(.., syntax)| !given.contains(&syntax.id()));
-        let imports: Vec<Range<usize>> =
-            of(Role::Import).iter().map(|(_, syntax)| syntax.byte_range()).collect();
-        let own: Vec<Range<usize>> =
-            of(Role::Given).iter().map(|(_, syntax)| syntax.byte_range()).collect();
+        let bytes = |role| of(role).iter().map(|(_, it)| it.byte_range()).collect::<Vec<_>>();
+        let (imports, own) = (bytes(Role::Import), bytes(Role::Given));
+        let extended = bytes(Role::Implements);
         let mut end = 0;
         for (space, one, syntax) in references {
             let bytes = one.bytes(syntax);
@@ -225,8 +236,13 @@ impl Namer<'_, '_> {
             if (inside && part()) || imports.iter().any(holds) {
                 continue;
             }
-            let unsure = space != Space::Type && own.iter().any(holds);
-            used.push(Named { unsure, ..self.reference(space, one, syntax) });
+            let stand = match space {
+                _ if extended.iter().any(holds) => Stand::Outside,
+                Space::Type => Stand::Inside,
+                _ if own.iter().any(holds) => Stand::Given,
+                _ => Stand::Inside,
+            };
+            used.push(Named { stand, ..self.reference(space, one, syntax) });
         }
         used
     }
@@ -251,7 +267,7 @@ impl Namer<'_, '_> {
             space: Some(space),
             all: false,
             test: false,
-            unsure: false,
+            stand: Stand::Inside,
         }
     }
 
@@ -284,7 +300,8 @@ impl Namer<'_, '_> {
                 (self.reader.around(path[0]), row(path[0]), path[0].start_byte());
             let path = Path { text, member: None, rooted: false };
             let space = Some(Space::Type);
-            Named { from, line, at, path, space, all: false, test: false, unsure: false }
+            let stand = Stand::Inside;
+            Named { from, line, at, path, space, all: false, test: false, stand }
         };
         paths.iter().filter(|path| path.len() > 1).map(named).collect()
     }
@@ -315,8 +332,8 @@ impl Namer<'_, '_> {
             let mut to = Path { text, member: member.clone(), rooted };
             let (all, path) = (import.all || open, to.clone());
             let at = syntax.start_byte();
-            let (space, unsure) = (None, false);
-            names.named.push(Named { from, line, at, path, space, all, test: hidden, unsure });
+            let (space, stand) = (None, Stand::Inside);
+            names.named.push(Named { from, line, at, path, space, all, test: hidden, stand });
             let gives = match (name, imports.names.default) {
                 _ if all => Gives::All,
                 (Some(name), _) => Gives::Name(name),

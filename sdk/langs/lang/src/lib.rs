@@ -20,7 +20,7 @@ pub use definition::{Around, Definition, Here, Imports, Packaging, Root};
 pub use extract::Extract;
 pub use kind::{Kind, Shape};
 pub use language::{Language, Space};
-pub use name::{Binding, Gives, Named, Names, Path};
+pub use name::{Binding, Gives, Named, Names, Path, Stand};
 pub use node::{Allow, Node, Param, Signature, Span, Syntax};
 pub use parser::Parser;
 pub use typed::{Part, Typed, Types};

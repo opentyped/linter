@@ -39,7 +39,7 @@ impl Typing<'_, '_> {
         let file = &self.index.scopes.graph.files[at as usize];
         let Some(language) = &file.language else { return Vec::new() };
         let named = &self.index.scopes.names[at as usize].named;
-        let site = Site { file, language, node: 0, at: 0, space: None };
+        let site = Site::new(file, language, 0);
         let roots = &language.imports().roots;
         let ours = |named: &Named| {
             let Some(found) = self.index.find(site, named) else { return false };
@@ -79,7 +79,7 @@ impl Typing<'_, '_> {
     fn kind(&self, node: u32, name: &str) -> Option<u32> {
         let file = &self.index.scopes.graph.files[self.index.scopes.file(node) as usize];
         let site =
-            Site { file, language: file.language.as_ref()?, node, at: 0, space: Some(Space::Type) };
+            Site { space: Some(Space::Type), ..Site::new(file, file.language.as_ref()?, node) };
         let (name, rooted) = site.language.imports().unrooted(name);
         let path = Path { text: name.to_owned(), member: None, rooted };
         let (Spelled { text, .. }, Found { to, .. }) = self.index.look(site, &path)?;

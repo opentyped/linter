@@ -55,7 +55,7 @@ impl<'i> Anywhere<'i, '_> {
             _ => {}
         }
         let mut unknown = false;
-        for around in self.whole.scopes.upward(&self.whole.scopes.graph.nodes[site.node as usize]) {
+        for around in self.whole.scopes.outward(site) {
             if let Some(found) = self.whole.right_inside(site, around, parts) {
                 return found;
             }
@@ -65,10 +65,14 @@ impl<'i> Anywhere<'i, '_> {
             if let Some(binding) = given {
                 used.push(kept(binding));
                 let path = [split(site, &binding.path).as_slice(), &parts[1..]].concat();
-                return self.lead(Site { node: binding.within, ..site }, &path, used);
+                return self.lead(
+                    Site { node: binding.within, outside: false, ..site },
+                    &path,
+                    used,
+                );
             }
             if imports.scope.inherited && site.space.is_some() && around.kind.is_type() {
-                match self.inherited(around.id, first) {
+                match self.inherited(site, around.id, first) {
                     Above::Is(node) => return (Some(node), parts.to_vec()),
                     Above::Unknown => unknown = true,
                     Above::Nothing => {}
@@ -84,10 +88,10 @@ impl<'i> Anywhere<'i, '_> {
         self.elsewhere(site, parts, used)
     }
 
-    /// What `name` is of what the type `of` inherits.
-    fn inherited(&self, of: u32, name: &str) -> Above {
+    /// What `name`, written at `site`, is of what the type `of` inherits.
+    fn inherited(&self, site: Site, of: u32, name: &str) -> Above {
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
-        let heirs = Heirs { scopes: self.whole.scopes, look: &look };
+        let heirs = Heirs { scopes: self.whole.scopes, site, look: &look };
         heirs.inherits(of, name, &mut HashSet::new())
     }
 
@@ -141,7 +145,7 @@ impl<'i> Anywhere<'i, '_> {
         let path = split(site, &open.path);
         // As written, for one that its own path leads through.
         self.memory.keep_source(file, kept(open), path.clone());
-        let at = Site { node: open.within, space: None, ..site };
+        let at = Site { node: open.within, space: None, outside: false, ..site };
         let (_, name) = self.lead(at, &path, &mut vec![kept(open)]);
         self.memory.keep_source(file, kept(open), name.clone());
         name

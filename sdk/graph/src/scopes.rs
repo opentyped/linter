@@ -26,6 +26,24 @@ pub(crate) struct Site<'a> {
     pub(crate) at: usize,
     /// What it is the name of; `None` for an import.
     pub(crate) space: Option<Space>,
+    /// Whether it is meant as outside of its node.
+    pub(crate) outside: bool,
+}
+
+impl<'a> Site<'a> {
+    /// `node` itself, where something is imported.
+    pub(crate) const fn new(file: &'a File, language: &'a Language, node: u32) -> Self {
+        Self { file, language, node, at: 0, space: None, outside: false }
+    }
+
+    /// Whether what is named here can be something of `kind`: where a type is meant, one. A language
+    /// without classes means its modules.
+    pub(crate) fn fits(&self, kind: Kind) -> bool {
+        self.space != Some(Space::Type)
+            || kind.is_type()
+            || kind == Kind::TypeAlias
+            || (kind == Kind::Module && self.language.lacks("class"))
+    }
 }
 
 impl<'a> Scopes<'a> {
@@ -111,6 +129,12 @@ impl<'a> Scopes<'a> {
         let around = self.upward(&self.graph.nodes[node as usize]);
         let mut here = around.filter_map(|node| self.given.get(&(node.id, name)));
         here.next().cloned().unwrap_or_default()
+    }
+
+    /// What is around `site`, innermost first: its node too, unless it is meant as outside of it.
+    pub(crate) fn outward(&self, site: Site) -> impl Iterator<Item = &'a Node> {
+        let node = &self.graph.nodes[site.node as usize];
+        self.upward(node).skip(usize::from(site.outside))
     }
 
     /// `node` and what is around it, innermost first.

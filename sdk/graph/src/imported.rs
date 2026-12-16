@@ -46,7 +46,7 @@ impl<'i> Imported<'i, '_> {
             }
             let names = self.scopes.inside(*at, &place.rest);
             let to = |binding: &Binding, rest: &[String], seen: &mut Seen| {
-                let site = Site { file, language, node: binding.within, at: 0, space: None };
+                let site = Site::new(file, language, binding.within);
                 let place = self.locate(site, &binding.path, rest)?;
                 let whole = || self.scopes.graph.files[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
@@ -82,7 +82,7 @@ impl<'i> Imported<'i, '_> {
                 continue;
             }
             let from = |binding: &Binding, rest: &[String], seen: &mut Seen| {
-                let site = Site { file, language, node: binding.within, at: 0, space: None };
+                let site = Site::new(file, language, binding.within);
                 match self.locate(site, &binding.path, rest) {
                     Some(place) => self.passed(&place, seen),
                     None => vec![Origin {

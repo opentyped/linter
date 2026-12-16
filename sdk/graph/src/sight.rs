@@ -1,7 +1,5 @@
 //! What is declared by its whole name, as far as the code of one file sees it.
 
-use lang::Language;
-
 use crate::{
     borders::Borders,
     declared::{Declared, Spaced},
@@ -12,13 +10,12 @@ use crate::{
 pub(crate) struct Sight<'i, 'a> {
     scopes: &'i Scopes<'a>,
     borders: &'i Borders,
-    file: u32,
-    language: &'i Language,
+    site: Site<'i>,
 }
 
 impl<'i, 'a> Sight<'i, 'a> {
-    pub(crate) fn new(scopes: &'i Scopes<'a>, borders: &'i Borders, site: Site<'i>) -> Self {
-        Self { scopes, borders, file: scopes.file(site.node), language: site.language }
+    pub(crate) const fn new(scopes: &'i Scopes<'a>, borders: &'i Borders, site: Site<'i>) -> Self {
+        Self { scopes, borders, site }
     }
 
     const fn declared(&self) -> &Declared<'a> {
@@ -26,19 +23,26 @@ impl<'i, 'a> Sight<'i, 'a> {
     }
 
     fn sees(&self, file: u32) -> bool {
-        self.borders.sees(self.file, file)
+        self.borders.sees(self.scopes.file(self.site.node), file)
     }
 
     /// Every node that `name` is the whole name of.
     pub(crate) fn named(&self, name: &[String]) -> Vec<u32> {
-        let mut named = self.declared().named(self.language, name);
+        let mut named = self.declared().named(self.site.language, name);
         named.retain(|node| self.sees(self.scopes.file(*node)));
+        named
+    }
+
+    /// Those of them that can be what is named at the site.
+    pub(crate) fn fitting(&self, name: &[String]) -> Vec<u32> {
+        let mut named = self.named(name);
+        named.retain(|node| self.site.fits(self.scopes.graph.nodes[*node as usize].kind));
         named
     }
 
     /// Whether `name` is a namespace some file is in, or one around that.
     pub(crate) fn is_space(&self, name: &[String]) -> bool {
-        let space = self.declared().space(self.language, name);
+        let space = self.declared().space(self.site.language, name);
         space.is_some_and(|it| it.own.iter().chain(&it.inside).any(|file| self.sees(*file)))
     }
 
@@ -49,7 +53,7 @@ impl<'i, 'a> Sight<'i, 'a> {
 
     /// The files right in the namespace `name`; those in any inside it, when none are.
     pub(crate) fn spaced(&self, name: &[String]) -> Vec<u32> {
-        let space = self.declared().space(self.language, name);
+        let space = self.declared().space(self.site.language, name);
         let Some(Spaced { own, inside }) = space else { return Vec::new() };
         let visible = |files: &[u32]| -> Vec<u32> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
