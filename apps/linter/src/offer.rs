@@ -138,6 +138,35 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
     Ok(Taken { added, locked, lacking, idle })
 }
 
+/// Has the spec of `repo` name what it has of another release as it is in this one, and locks it.
+/// Says what it did.
+pub(crate) fn upgrade(repo: &mut Repo) -> Result<String> {
+    repo.locked()?;
+    let Catalog { version, entries } = catalog()?;
+    let spec = repo.spec()?;
+    let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
+    for url in spec.modules() {
+        // `<releases>/<version>/<file>`.
+        let Some((of, file)) = url.rsplit_once('/') else { continue };
+        let Some((releases, other)) = of.rsplit_once('/') else { continue };
+        let here = format!("{releases}/{version}/");
+        if other == version || !entries.iter().any(|entry| entry.url.starts_with(&here)) {
+            continue;
+        }
+        let to = here + file;
+        if entries.iter().any(|entry| entry.url == to) {
+            pairs.insert((url.to_owned(), to));
+        } else {
+            gone.insert(format!("{version} has no {file}: {url} stays"));
+        }
+    }
+    repo.replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
+    relock(repo, false)?;
+    let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
+    says.extend(gone);
+    Ok(says.join("\n"))
+}
+
 /// Writes a spec to begin with in `directory`, and locks it; its text.
 pub(crate) fn init(directory: &Path, cache: &Path) -> Result<String> {
     let text = repo::start(directory, &catalog()?)?;

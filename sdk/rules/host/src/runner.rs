@@ -84,15 +84,22 @@ impl Runner {
     ///
     /// When it is not a rule: not a component, or not of this version's contract.
     pub fn load(&mut self, rule: &Rule, wasm: &[u8]) -> Result<()> {
+        let component = Component::new(&self.engine, wasm).map_err(|error| anyhow!("{error:#}"));
+        let component = component.with_context(|| format!("loading rule `{}`", rule.name))?;
         let load = || -> wasmtime::Result<RulePre<State>> {
-            let component = Component::new(&self.engine, wasm)?;
             let mut linker = Linker::new(&self.engine);
             add_to_linker_sync(&mut linker)?;
             Module::add_to_linker::<_, HasSelf<_>>(&mut linker, |state| state)?;
             RulePre::new(linker.instantiate_pre(&component)?)
         };
         let module = load().map_err(|error| anyhow!("{error:#}"));
-        let module = module.with_context(|| format!("loading rule `{}`", rule.name))?;
+        let module = module.with_context(|| {
+            let name = &rule.name;
+            format!(
+                "rule `{name}` was built for another version of the linter: `linter upgrade` takes \
+                 this one's, and one of your own has to be built again"
+            )
+        })?;
         self.rules.insert(rule.name.clone(), Loaded { module, run: rule.run.clone() });
         Ok(())
     }

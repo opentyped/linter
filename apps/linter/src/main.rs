@@ -73,6 +73,8 @@ enum Command {
     Architect { name: String },
     #[command(flatten)]
     Look(Look),
+    /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
+    Upgrade,
     /// Accept arch.spec as it is now, and what modules it names that were not locked yet.
     Lock {
         /// Ask every URL again, and take what it answers now.
@@ -144,6 +146,7 @@ fn run() -> Result<ExitCode> {
             offer::relock(&open()?, update)?;
             output::line("locked");
         }
+        Command::Upgrade => output::line(&offer::upgrade(&mut open()?)?),
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;

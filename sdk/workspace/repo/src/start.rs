@@ -82,6 +82,22 @@ impl Repo {
         Ok(added)
     }
 
+    /// Has its spec name `to` wherever it names `from`, for each such pair.
+    ///
+    /// # Errors
+    ///
+    /// When it does not read then, or cannot be written.
+    pub fn replace(&mut self, pairs: &[(String, String)]) -> Result<()> {
+        let quoted = |path: &str| format!("\"{path}\"");
+        let text = pairs
+            .iter()
+            .fold(self.text.clone(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
+        Spec::draft(&text)?;
+        self.write(Spec::FILE, &text)?;
+        self.text = text;
+        Ok(())
+    }
+
     /// The rules its spec uses, and does not name.
     ///
     /// # Errors
