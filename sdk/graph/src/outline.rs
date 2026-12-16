@@ -22,9 +22,9 @@ impl Outline<'_> {
     pub fn says(&self, node: &Node) -> String {
         let nodes = self.0.nodes_of(&self.0.files[node.file as usize]);
         let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
-        let parts: Vec<String> = parts.filter(|part| is_part(part.kind)).map(Node::typed).collect();
+        let parts: Vec<String> = parts.filter(|part| is_part(part.kind)).map(typed).collect();
         let seen = if node.public { "pub " } else { "" };
-        format!("{seen}{}{}", node.says(), braced(&parts))
+        format!("{seen}{}{}", says(node), braced(&parts))
     }
 
     fn outlined(&self, around: &Node, depth: usize, public: bool) -> Vec<String> {
@@ -56,29 +56,21 @@ fn braced(parts: &[String]) -> String {
     if parts.is_empty() { String::new() } else { format!(" {{ {} }}", parts.join(", ")) }
 }
 
-/// A trait that says in one line what a declaration is.
-trait Says {
-    /// What it is, its name, what it takes and returns, and what it is by declaring it.
-    fn says(&self) -> String;
-    /// Its name, and its type when that is written.
-    fn typed(&self) -> String;
+/// What `node` is, its name, what it takes and returns, and what it is by declaring it.
+fn says(node: &Node) -> String {
+    let signature = &node.signature;
+    let callable = matches!(node.kind, Kind::Function | Kind::Method);
+    let taken = if callable { taken(&signature.params) } else { String::new() };
+    let returns = signature.kind.as_ref().map(|kind| format!(": {}", one_line(kind)));
+    let is = signature.implements.iter().map(|name| one_line(name)).collect::<Vec<_>>();
+    let is = if is.is_empty() { String::new() } else { format!(" is {}", is.join(", ")) };
+    format!("{} {}{taken}{}{is}", node.kind, node.name, returns.unwrap_or_default())
 }
 
-impl Says for Node {
-    fn says(&self) -> String {
-        let signature = &self.signature;
-        let callable = matches!(self.kind, Kind::Function | Kind::Method);
-        let taken = if callable { taken(&signature.params) } else { String::new() };
-        let returns = signature.kind.as_ref().map(|kind| format!(": {}", one_line(kind)));
-        let is = signature.implements.iter().map(|name| one_line(name)).collect::<Vec<_>>();
-        let is = if is.is_empty() { String::new() } else { format!(" is {}", is.join(", ")) };
-        format!("{} {}{taken}{}{is}", self.kind, self.name, returns.unwrap_or_default())
-    }
-
-    fn typed(&self) -> String {
-        let kind = self.signature.kind.as_ref();
-        kind.map_or_else(|| self.name.clone(), |kind| format!("{}: {}", self.name, one_line(kind)))
-    }
+/// The name of `node`, and its type when that is written.
+fn typed(node: &Node) -> String {
+    let kind = node.signature.kind.as_ref();
+    kind.map_or_else(|| node.name.clone(), |kind| format!("{}: {}", node.name, one_line(kind)))
 }
 
 fn taken(params: &[Param]) -> String {

@@ -30,7 +30,7 @@ pub(crate) fn settle(
         let reader = &of.context("nothing knows its packages")?.packager;
         let others = known.iter().filter(|one| one.speaks(&package.language)).collect();
         let instead = instead(own, &known, workspaces);
-        let others = Others { own, packages: others, instead, packager: reader };
+        let others = Neighbors { own, packages: others, instead, packager: reader };
         stated(&mut package.manifest).try_for_each(|one| others.mean(one))?;
     }
     Ok(())
@@ -86,8 +86,8 @@ fn instead(package: &Package, known: &[Package], workspaces: &[Workspace]) -> Ve
     said.chain(own).cloned().collect()
 }
 
-/// The packages of one language, as one of them sees them.
-struct Others<'a> {
+/// The packages beside one, of its language, and which of them it means.
+struct Neighbors<'a> {
     own: &'a Package,
     packages: Vec<&'a Package>,
     /// What it takes instead of what it asks for.
@@ -95,7 +95,7 @@ struct Others<'a> {
     packager: &'a Packager,
 }
 
-impl Others<'_> {
+impl Neighbors<'_> {
     /// Says which of them `one` is, if any.
     fn mean(&self, one: &mut Dependency) -> Result<()> {
         if matches!(one.source, Source::Project | Source::Together) {

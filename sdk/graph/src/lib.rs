@@ -12,6 +12,7 @@ mod cluster;
 mod code;
 mod declarations;
 mod ecosystem;
+mod folder;
 mod found;
 mod fused;
 mod homes;

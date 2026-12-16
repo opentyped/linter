@@ -1,10 +1,15 @@
-use std::{fs, path::Path, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use lang::Language;
-use packager::Packager;
+use packager::{Aliasing, Covers, Packager};
 
-use crate::{Package, Workspace, pattern::Pattern};
+use crate::{
+    Package, Workspace,
+    folder::Folder,
+    module::{along, parent},
+    pattern::Pattern,
+};
 
 /// What knows the packages of one language.
 #[derive(Clone)]
@@ -16,23 +21,13 @@ pub struct Ecosystem {
 }
 
 impl Ecosystem {
-    /// What its manifests and workspace files among `paths`, from `root`, say.
-    pub(crate) fn read(
-        &self,
-        root: &Path,
-        paths: &[String],
-    ) -> Result<(Vec<Package>, Vec<Workspace>)> {
+    /// What its manifests and workspace files in `folder` say.
+    pub(crate) fn read(&self, folder: Folder) -> Result<(Vec<Package>, Vec<Workspace>)> {
         let Some(packaging) = self.language.packaging() else { return Ok(Default::default()) };
         let called = |name: &str| {
             let name = Pattern::new(name);
-            let called = |path: &&String| {
-                path.rsplit('/').next().is_some_and(|own| name.fits(own).is_some())
-            };
-            let read = |path: &String| {
-                let text = fs::read_to_string(root.join(path)).with_context(|| path.clone())?;
-                Ok((path.clone(), text))
-            };
-            paths.iter().filter(called).map(read).collect::<Result<Vec<_>>>()
+            let called = folder.called(|own| name.fits(own).is_some());
+            called.map(|path| Ok((path.clone(), folder.text(path)?))).collect::<Result<Vec<_>>>()
         };
         let manifests = packaging.manifest.as_deref().map(called).transpose()?.unwrap_or_default();
         let packages = self.packages(&manifests)?;
@@ -47,6 +42,46 @@ impl Ecosystem {
             workspaces.push(Workspace::new(&self.language, &path, says));
         }
         Ok((packages, workspaces))
+    }
+
+    /// What the settings file at `path` says, with what it takes from others, and the directory its
+    /// names are from. A path is from the root, or from who asks.
+    pub(crate) fn says(
+        &self,
+        folder: Folder,
+        packages: &[Package],
+        path: &str,
+        seen: &mut Vec<String>,
+    ) -> Result<(String, Aliasing)> {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let directory = parent(path).to_owned();
+        if seen.iter().any(|one| one == path) {
+            return Ok((directory, nothing()));
+        }
+        seen.push(path.to_owned());
+        let own = self.packager.aliases(name, &folder.text(path)?);
+        let own = own.with_context(|| format!("{path}: fix it, or `ignore` it in arch.spec"))?;
+        let mut own = own.unwrap_or_else(nothing);
+        let covers = &mut own.covers;
+        let covers = [&mut covers.files, &mut covers.include, &mut covers.exclude];
+        let spots = covers.into_iter().flatten().flatten().chain(&mut own.base);
+        for spot in spots.filter(|spot| !spot.asker) {
+            spot.path = along(&directory, &spot.path);
+        }
+        // The last it takes something from comes before others.
+        let (mut from, mut names) = (directory, own.names.take());
+        for other in own.extends.iter().rev().filter_map(|one| folder.meant(packages, path, one)) {
+            let (where_from, other) = self.says(folder, packages, &other, seen)?;
+            if names.is_none() && other.names.is_some() {
+                (from, names) = (where_from, other.names);
+            }
+            own.base = own.base.or(other.base);
+            own.covers.files = own.covers.files.or(other.covers.files);
+            own.covers.include = own.covers.include.or(other.covers.include);
+            own.covers.exclude = own.covers.exclude.or(other.covers.exclude);
+        }
+        seen.pop();
+        Ok((from, Aliasing { names, ..own }))
     }
 
     /// Each of `manifests`, paths and texts. One that inherits from others is read again with
@@ -68,4 +103,10 @@ impl Ecosystem {
         let manifest = self.packager.read(text, above).with_context(|| path.to_owned())?;
         Ok(Package::new(&self.language, path, manifest))
     }
+}
+
+/// What a file says that says nothing.
+const fn nothing() -> Aliasing {
+    let covers = Covers { files: None, include: None, exclude: None };
+    Aliasing { extends: Vec::new(), refers: Vec::new(), base: None, names: None, covers }
 }

@@ -16,10 +16,11 @@ use lang::{Extract, Kind, Language, Names, Node, Parser, Span};
 
 use crate::{
     Ecosystem, File, Graph, Package, Workspace,
+    folder::Folder,
     index::Index,
     installed,
     module::{join, module, within},
-    settings::{Reader, Settings},
+    settings::Settings,
     settle::settle,
     typed::Typing,
 };
@@ -51,7 +52,8 @@ pub fn scan(
     let (paths, ignored) = paths.all.into_iter().partition(|path| !(paths.ignore)(path));
     let paths: Vec<String> = paths;
     installed::refuse(root, &paths, languages)?;
-    let (packages, workspaces) = packages(root, &paths, ecosystems)?;
+    let folder = Folder { root, paths: &paths };
+    let (packages, workspaces) = packages(folder, ecosystems)?;
     let mut graph = Graph { ignored, ..Graph::default() };
     let (mut names, mut types) = (Vec::with_capacity(paths.len()), Vec::new());
     // A grammar takes longer to load than most files to read: each thread loads it once.
@@ -72,7 +74,7 @@ pub fn scan(
         graph.push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
     }
     test(&mut graph, &names);
-    let settings = settings(root, &paths, ecosystems, &packages)?;
+    let settings = settings(folder, ecosystems, &packages)?;
     let index = Index::new(&graph, &names, &packages, &settings);
     let typing = Typing { index: &index };
     let look = |file: u32| (index.references(file), typing.known(file, &types[file as usize]));
@@ -89,33 +91,24 @@ pub fn scan(
     Ok(graph)
 }
 
-/// What `paths` are called beside, by family of languages.
+/// What the files of `folder` are called beside, by family of languages.
 fn settings<'a>(
-    root: &Path,
-    paths: &[String],
+    folder: Folder,
     ecosystems: &'a [Ecosystem],
     packages: &[Package],
 ) -> Result<HashMap<&'a str, Settings>> {
-    let read = |one: &'a Ecosystem| {
-        let called = &one.language.packaging()?.aliases;
-        let reader = Reader { packager: &one.packager, root, paths, packages };
-        let read = Settings::read(&reader, called);
-        Some(read.map(|read| (one.language.family(), read)))
-    };
-    ecosystems.iter().filter_map(read).collect()
+    let read =
+        |one: &'a Ecosystem| Ok((one.language.family(), Settings::read(one, folder, packages)?));
+    ecosystems.iter().filter(|one| one.language.packaging().is_some()).map(read).collect()
 }
 
-/// What the manifests and workspace files among `paths` say, each filled in with the others.
-fn packages(
-    root: &Path,
-    paths: &[String],
-    ecosystems: &[Ecosystem],
-) -> Result<(Vec<Package>, Vec<Workspace>)> {
+/// What the manifests and workspace files in `folder` say, each filled in with the others.
+fn packages(folder: Folder, ecosystems: &[Ecosystem]) -> Result<(Vec<Package>, Vec<Workspace>)> {
     let (mut packages, mut workspaces) = (Vec::new(), Vec::new());
     // Languages that share files share the manifests too: each is one package.
     let mut families = HashSet::new();
     for ecosystem in ecosystems.iter().filter(|one| families.insert(one.language.family())) {
-        let (more, roots) = ecosystem.read(root, paths)?;
+        let (more, roots) = ecosystem.read(folder)?;
         packages.extend(more);
         workspaces.extend(roots);
     }

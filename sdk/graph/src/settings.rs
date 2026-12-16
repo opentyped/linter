@@ -1,84 +1,64 @@
 //! Names a project has for its own files, as `@/button` for `src/button`: said in a file of its
 //! own for all that is below it.
 
-use std::{collections::HashMap, fs, path::Path};
+use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::{Context as _, Result};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use packager::{Aliasing, Covers, Other, Packager, Spot};
+use packager::{Aliasing, Spot};
 
 use crate::{
-    Package,
+    Ecosystem, Package,
     alias::{Alias, Aliases},
+    folder::Folder,
     module::{above, along, parent, within},
-    pattern::starts,
 };
 
 /// What each directory that has such a file says, by its path: for each kind of them, those that
 /// come first before others.
 #[derive(Default)]
-pub(crate) struct Settings(Vec<HashMap<String, Nearest>>);
+pub(crate) struct Settings(Vec<HashMap<String, Setting>>);
 
-/// What the file of a directory says, and those it refers to for parts of what is below it.
-struct Nearest {
-    own: Given,
-    refers: Vec<Given>,
-}
-
-/// What one file says, with what it takes from others. Paths are from the root.
+/// What one such file says, with what it takes from others. Paths are from the root.
 #[derive(Clone, Default)]
-struct Given {
+struct Setting {
     /// Where it is.
     directory: String,
     /// Where every name is looked for that is no alias.
     base: Option<String>,
     names: Aliases,
-    covers: Covered,
-}
-
-/// The files one speaks for: all below it, when it does not say.
-#[derive(Clone, Default)]
-struct Covered {
+    /// The files it speaks for: all below it, when it does not say.
     files: Option<Vec<String>>,
     include: Option<GlobSet>,
     exclude: Option<GlobSet>,
-}
-
-/// Reads the files under `root`, of which the project has `paths`.
-pub(crate) struct Reader<'a> {
-    pub(crate) packager: &'a Packager,
-    pub(crate) root: &'a Path,
-    pub(crate) paths: &'a [String],
-    pub(crate) packages: &'a [Package],
-}
-
-/// What a file says, and what it takes from others, before it is known who asks: a path may be
-/// from the directory of who takes it.
-#[derive(Clone, Default)]
-struct Said {
-    base: Option<(String, Spot)>,
-    names: Option<(String, Vec<packager::Alias>)>,
-    files: Option<(String, Vec<Spot>)>,
-    include: Option<(String, Vec<Spot>)>,
-    exclude: Option<(String, Vec<Spot>)>,
-    refers: Vec<Other>,
+    /// Those that speak for parts of what is below it.
+    refers: Vec<Self>,
 }
 
 impl Settings {
-    /// What the files called as one of `kinds` say: in each, the first before others beside it.
-    pub(crate) fn read(reader: &Reader, kinds: &[Vec<String>]) -> Result<Self> {
-        let kind = |called: &Vec<String>| {
+    /// What those in `folder` say that `of` knows: in each directory, the first kind before others.
+    pub(crate) fn read(of: &Ecosystem, folder: Folder, packages: &[Package]) -> Result<Self> {
+        let setting = |path: &str| -> Result<(Setting, Aliasing)> {
+            let (from, says) = of.says(folder, packages, path, &mut Vec::new())?;
+            Ok((Setting::new(path, &from, &says)?, says))
+        };
+        let whole = |path: &String| -> Result<Setting> {
+            let (own, says) = setting(path)?;
+            let refers = says.refers.iter().filter_map(|one| folder.meant(packages, path, one));
+            let refers = refers.map(|one| Ok(setting(&one)?.0)).collect::<Result<_>>()?;
+            Ok(Setting { refers, ..own })
+        };
+        let kinds = of.language.packaging().into_iter().flat_map(|one| &one.aliases);
+        let read = |called: &Vec<String>| {
             let mut all = HashMap::new();
-            let named = |name: &String, path: &String| path.rsplit('/').next() == Some(name);
-            let all_of = |name| reader.paths.iter().filter(move |path| named(name, path));
-            for path in called.iter().flat_map(all_of) {
-                if !all.contains_key(parent(path)) {
-                    all.insert(parent(path).to_owned(), reader.nearest(path)?);
-                }
+            let paths = called.iter().flat_map(|name| folder.called(move |own| own == name));
+            for path in paths {
+                let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
+                first.insert(whole(path)?);
             }
             Ok(all)
         };
-        kinds.iter().map(kind).collect::<Result<_>>().map(Self)
+        kinds.map(read).collect::<Result<_>>().map(Self)
     }
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.
@@ -92,41 +72,68 @@ impl Settings {
         self.0.iter().find_map(|kind| {
             let nearest = above(path).find_map(|directory| kind.get(directory))?;
             let of = nearest.of(path).into_iter();
-            let mut found =
-                of.filter_map(|given| given.paths(text).iter().find_map(|path| find(path)));
+            let mut found = of.filter_map(|one| one.paths(text).iter().find_map(|path| find(path)));
             let first = found.next()?;
             found.all(|other| other == first).then_some(first)
         })
     }
 }
 
-impl Nearest {
+impl Setting {
+    /// What the file at `path` `says`, its names from the directory `from`.
+    fn new(path: &str, from: &str, says: &Aliasing) -> Result<Self> {
+        let directory = parent(path).to_owned();
+        let full =
+            |from: &str, spot: &Spot| along(if spot.asker { &directory } else { from }, &spot.path);
+        let base = says.base.as_ref().map(|base| full("", base));
+        // With a base, paths are from that.
+        let from = base.as_deref().unwrap_or(from);
+        let names = says.names.iter().flatten().map(|one| {
+            Alias::new(&one.name, one.paths.iter().map(|spot| full(from, spot)).collect())
+        });
+        let paths = |all: &Vec<Spot>| all.iter().map(|one| full("", one)).collect::<Vec<_>>();
+        let globs = |all| -> Result<GlobSet> {
+            let mut globs = GlobSetBuilder::new();
+            for glob in paths(all) {
+                let glob = GlobBuilder::new(&glob).literal_separator(true).build();
+                globs.add(glob.with_context(|| path.to_owned())?);
+            }
+            Ok(globs.build()?)
+        };
+        Ok(Self {
+            names: names.collect(),
+            files: says.covers.files.as_ref().map(paths),
+            include: says.covers.include.as_ref().map(globs).transpose()?,
+            exclude: says.covers.exclude.as_ref().map(globs).transpose()?,
+            refers: Vec::new(),
+            base,
+            directory,
+        })
+    }
+
     /// Who speaks for the file at `path`. One that none covers may be part of any all the same: what
     /// they cover may import it.
-    fn of(&self, path: &str) -> Vec<&Given> {
-        if self.refers.is_empty() || self.own.covers(path) {
-            return vec![&self.own];
+    fn of(&self, path: &str) -> Vec<&Self> {
+        if self.refers.is_empty() || self.covers(path) {
+            return vec![self];
         }
-        let covers: Vec<&Given> = self.refers.iter().filter(|one| one.covers(path)).collect();
+        let covers: Vec<&Self> = self.refers.iter().filter(|one| one.covers(path)).collect();
         match covers.is_empty() {
             false => covers,
-            true if self.own.names.is_empty() => self.refers.iter().collect(),
-            true => vec![&self.own],
+            true if self.names.is_empty() => self.refers.iter().collect(),
+            true => vec![self],
         }
     }
-}
 
-impl Given {
     fn covers(&self, path: &str) -> bool {
-        let Covered { files, include, exclude } = &self.covers;
-        if files.iter().flatten().any(|file| file == path) {
+        if self.files.iter().flatten().any(|file| file == path) {
             return true;
         }
-        let included = match include {
+        let included = match &self.include {
             Some(include) => include.is_match(path),
-            None => files.is_none() && within(&self.directory, path),
+            None => self.files.is_none() && within(&self.directory, path),
         };
-        included && !exclude.as_ref().is_some_and(|exclude| exclude.is_match(path))
+        included && !self.exclude.as_ref().is_some_and(|exclude| exclude.is_match(path))
     }
 
     /// Where `text` may be, the first that is there counts: where the alias that says most of it
@@ -137,123 +144,16 @@ impl Given {
     }
 }
 
-impl Reader<'_> {
-    fn nearest(&self, path: &str) -> Result<Nearest> {
-        let said = self.said(path, &mut Vec::new())?;
-        let refers = said.refers.iter().filter_map(|other| self.find(path, other));
-        let refers = refers.map(|other| given(&other, self.said(&other, &mut Vec::new())?));
-        let refers = refers.collect::<Result<_>>()?;
-        Ok(Nearest { own: given(path, said)?, refers })
-    }
-
-    /// What the file at `path` says, with what it takes from others.
-    fn said(&self, path: &str, seen: &mut Vec<String>) -> Result<Said> {
-        if seen.iter().any(|one| one == path) {
-            return Ok(Said::default());
-        }
-        seen.push(path.to_owned());
-        let bytes = fs::read(self.root.join(path)).with_context(|| path.to_owned())?;
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let own = self.packager.aliases(name, &String::from_utf8_lossy(&bytes));
-        let own = own.with_context(|| format!("{path}: fix it, or `ignore` it in arch.spec"))?;
-        let Some(Aliasing { extends, refers, base, names, covers }) = own else {
-            return Ok(Said::default());
-        };
-        let Covers { files, include, exclude } = covers;
-        let mut said = Said::default();
-        for other in extends.iter().filter_map(|other| self.find(path, other)) {
-            let other = self.said(&other, seen)?;
-            said = other.over(said);
-        }
-        seen.pop();
-        let directory = parent(path).to_owned();
-        let own = Said {
-            base: base.map(|base| (directory.clone(), base)),
-            names: names.map(|names| (directory.clone(), names)),
-            files: files.map(|files| (directory.clone(), files)),
-            include: include.map(|include| (directory.clone(), include)),
-            exclude: exclude.map(|exclude| (directory, exclude)),
-            refers: Vec::new(),
-        };
-        // What it refers to is its own alone.
-        Ok(Said { refers, ..own.over(said) })
-    }
-
-    /// The file of the project that the one at `path` means by `other`. One of a package from
-    /// outside is not here.
-    fn find(&self, path: &str, other: &Other) -> Option<String> {
-        let here = |path: &String| self.paths.binary_search(path).is_ok();
-        match other {
-            Other::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
-            Other::Packaged(names) => names.iter().find_map(|name| {
-                let of = self.packages.iter().filter(|one| starts(name, one.called(), "/"));
-                let of = of.max_by_key(|one| one.called().len())?;
-                let rest = &name[of.called().len()..];
-                Some(along(of.directory(), rest)).filter(here)
-            }),
-        }
-    }
-}
-
-impl Said {
-    /// This, and what it does not say as `other` has it.
-    fn over(self, other: Self) -> Self {
-        Self {
-            base: self.base.or(other.base),
-            names: self.names.or(other.names),
-            files: self.files.or(other.files),
-            include: self.include.or(other.include),
-            exclude: self.exclude.or(other.exclude),
-            refers: Vec::new(),
-        }
-    }
-}
-
-/// What is `said` for the file at `path`.
-fn given(path: &str, said: Said) -> Result<Given> {
-    let own = parent(path);
-    let from =
-        |directory: &str, spot: &Spot| along(if spot.asker { own } else { directory }, &spot.path);
-    let base = said.base.map(|(directory, spot)| from(&directory, &spot));
-    let names = said.names.into_iter().flat_map(|(directory, names)| {
-        // With a base, paths are from that.
-        let directory = base.clone().unwrap_or(directory);
-        let names = names.into_iter().map(|one| {
-            let paths = one.paths.iter().map(|spot| from(&directory, spot)).collect();
-            Alias::new(&one.name, paths)
-        });
-        names.collect::<Vec<_>>()
-    });
-    let names = names.collect();
-    let full = |(directory, paths): (String, Vec<Spot>)| -> Vec<String> {
-        paths.iter().map(|path| from(&directory, path)).collect()
-    };
-    let globs = |all| -> Result<GlobSet> {
-        let mut globs = GlobSetBuilder::new();
-        for glob in full(all) {
-            let glob = GlobBuilder::new(&glob).literal_separator(true).build();
-            globs.add(glob.with_context(|| path.to_owned())?);
-        }
-        Ok(globs.build()?)
-    };
-    let covers = Covered {
-        files: said.files.map(full),
-        include: said.include.map(globs).transpose()?,
-        exclude: said.exclude.map(globs).transpose()?,
-    };
-    Ok(Given { directory: own.to_owned(), base, names, covers })
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Given, Nearest};
+    use super::Setting;
     use crate::alias::Alias;
 
-    fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> Given {
+    fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> Setting {
         let own = |text: &&str| (*text).to_owned();
         let names =
             names.iter().map(|(name, paths)| Alias::new(name, paths.iter().map(own).collect()));
-        Given { base: base.map(str::to_owned), names: names.collect(), ..Given::default() }
+        Setting { base: base.map(str::to_owned), names: names.collect(), ..Setting::default() }
     }
 
     #[test]
@@ -269,10 +169,10 @@ mod tests {
         let part = |file: &str| {
             let mut part = named(None, &[(file, &[])]);
             part.directory = file.to_owned();
-            part.covers.files = Some(vec![file.to_owned()]);
+            part.files = Some(vec![file.to_owned()]);
             part
         };
-        let one = Nearest { own: part("own"), refers: vec![part("a"), part("b")] };
+        let one = Setting { refers: vec![part("a"), part("b")], ..part("own") };
         let of =
             |path: &str| one.of(path).iter().map(|it| it.directory.clone()).collect::<String>();
         assert_eq!((of("own"), of("a"), of("b")), ("own".into(), "a".into(), "b".into()));

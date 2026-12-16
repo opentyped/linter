@@ -183,6 +183,11 @@ layer "sdk" "sdk" {
             Workspace "packages that are worked on together"
             Ecosystem "what reads the manifests of one language"
             Settings "what files as tsconfig.json say of the names below them"
+            Setting "what one of those says, with what it takes from others"
+            Folder "a directory on the disk, and which of its files are the project's"
+            Scanner "what reads one file after another, one for each thread"
+            Inherited "what a package has from the workspaces and packages above it"
+            Neighbors "the packages beside one, and which of them it means"
 
             Uses "who uses what, asked of a graph"
             Link "two files, and how often one uses the other"
