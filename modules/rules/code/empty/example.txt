@@ -6,7 +6,7 @@ language "go"
 language "java"
 rule "empty"
 
-empty "struct|enum|class"
+empty "struct|enum|class" own=#true
 -- Cargo.toml --
 [package]
 name = "app"
@@ -102,6 +102,15 @@ struct Handled;
 #[derive(Debug, OpenApi)]
 #[openapi(info(title = "x"))]
 struct Document;
+
+struct Uses<'a>(&'a Wallet);
+
+struct View<'a> {
+    wallet: &'a Wallet,
+    line: u32,
+}
+
+struct Text<'a>(&'a str);
 
 struct Out;
 
