@@ -8,8 +8,6 @@ use crate::layer::Layer;
 pub struct Spec {
     /// Where each language's file is: paths or URLs.
     pub languages: Vec<Spoken>,
-    /// Where the file of the model is that code is searched with, beside its words.
-    pub model: Option<Spoken>,
     /// Where the files of architects are that the project has of its own.
     pub architects: Vec<Spoken>,
     /// The rules, by the name checks use.
@@ -50,7 +48,7 @@ pub struct Check {
     pub except: Vec<Paths>,
 }
 
-/// A file the spec names: of a language, a model or an architect.
+/// A file the spec names: of a language or an architect.
 #[derive(Clone, Debug)]
 pub struct Spoken {
     /// Its file: a URL, or a path from the root.
@@ -95,6 +93,6 @@ impl Spec {
     /// Every module it names: paths and URLs.
     pub fn modules(&self) -> impl Iterator<Item = &str> {
         let rules = self.rules.iter().map(|rule| rule.module.as_str());
-        self.languages.iter().chain(&self.model).map(|one| one.path.as_str()).chain(rules)
+        self.languages.iter().map(|one| one.path.as_str()).chain(rules)
     }
 }

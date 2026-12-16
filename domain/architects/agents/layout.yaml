@@ -1,9 +1,8 @@
 name: layout
 about: Decides which folders there are, what is in each, and what may use what.
 after: [scope]
-reads: ["**"]
-writes: [arch.spec, goal.md]
-tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
+writes: [arch/arch.spec, goal.md]
+tools: [overview, gaps, explore, about, like, find, show, outline, files, callers, callees, impact, note, place, describe, catalog, add, lock, check]
 skills: [layers, rust, typescript, python]
 done:
   files: [goal.md]

@@ -1,4 +1,4 @@
-// Written by the tests of `linter-view`, from its Rust types.
+// Written by the tests of `linter`, from its Rust types.
 
 export type Told = { path: string, lines: number, test: boolean, 
 /**

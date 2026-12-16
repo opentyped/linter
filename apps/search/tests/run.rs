@@ -122,7 +122,8 @@ fn another_repository_is_not_asked() -> Result<()> {
     create_dir_all(&inner)?;
     Repository::init(&inner)?;
     assert!(
-        ask(&inner, &["status"]).is_err_and(|error| error.to_string().contains("`init` makes one"))
+        ask(&inner, &["status"])
+            .is_err_and(|error| error.to_string().contains("`search init` makes one"))
     );
     Ok(())
 }

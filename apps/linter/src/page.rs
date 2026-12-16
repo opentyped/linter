@@ -1,43 +1,30 @@
-//! `linter-view`: a page on this machine that shows a codebase: its files, how they depend
-//! and cluster, and what is wrong with them. Each load looks at the code anew.
+//! A page on this machine that shows a codebase: its files, how they depend and cluster, and what is
+//! wrong with them. Each load looks at the code anew.
 
-mod feed;
-
-use std::{io::Write as _, net::Ipv4Addr, path::PathBuf};
+use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Result, anyhow};
 use arch::{Arch, Programs};
-use clap::Parser;
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
 use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use crate::feed::Sent;
-
-#[derive(Parser)]
-#[command(version, about)]
-struct Arguments {
-    /// A directory of the repository.
-    #[arg(long, short = 'C', default_value = ".")]
-    directory: PathBuf,
-    /// Where to serve it, on this machine only.
-    #[arg(long, default_value_t = 4600)]
-    port: u16,
-}
+use crate::{feed::Sent, output};
 
 /// The page, as `npm run build` in `ui` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
 
-fn main() -> Result<()> {
-    let Arguments { directory, port } = Arguments::parse();
-    let cache = Cache::own()?;
-    Arch::open(&directory, &cache)?;
+/// Serves it on `port`, of the repository `directory` is in, until the program ends.
+pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16) -> Result<()> {
+    Arch::open(directory, cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
-    writeln!(std::io::stdout(), "http://localhost:{port}")?;
+    // Port 0 is any that is free.
+    let port = server.server_addr().to_ip().map_or(port, |address| address.port());
+    output::line(&format!("http://localhost:{port}"));
     for request in server.incoming_requests() {
-        let open = || Arch::open(&directory, &cache);
+        let open = || Arch::open(directory, cache);
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
@@ -92,7 +79,7 @@ impl Answer {
         match PAGE.get_file(path) {
             Some(file) => Self { kind, status: 200, body: file.contents().to_vec() },
             None if path == "index.html" => {
-                Self::text(500, "the page is not built: run `npm run build` in apps/view/ui")
+                Self::text(500, "the page is not built: run `npm run build` in apps/linter/ui")
             }
             None => Self::text(404, "not here"),
         }

@@ -1,0 +1,95 @@
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use anyhow::{Context as _, Result, bail, ensure};
+use ask::Ask;
+use command::{Command, FOR_PEOPLE};
+use index::Index;
+use serde_json::{Map, Value, json};
+use source::Cache;
+
+use crate::{Tool, judge::Judge};
+
+/// What a tool can be told of where it is asked.
+const DIRECTORY: &str = "directory";
+const WHERE: &str = "The repository, or a directory in it: an absolute path";
+
+/// All tools, for one repository or for any.
+pub struct Toolbox {
+    /// Where the repository is; without it, each call has to say.
+    directory: Option<PathBuf>,
+    cache: Cache,
+    /// Those that were asked: what searches them is read once.
+    indexes: Mutex<BTreeMap<PathBuf, Arc<Index>>>,
+}
+
+impl Toolbox {
+    /// That of the repository `directory` is in, or of any. Downloads are kept in `cache`.
+    #[must_use]
+    pub const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
+        Self { directory, cache, indexes: Mutex::new(BTreeMap::new()) }
+    }
+
+    /// Every tool.
+    #[must_use]
+    pub fn tools(&self) -> Vec<Tool> {
+        let mut all = [Tool::of::<Ask>(), Tool::of::<Command>(), Tool::of::<Judge>()].concat();
+        all.retain(|tool| !FOR_PEOPLE.contains(&tool.name.as_str()));
+        if self.directory.is_none() {
+            all = all.into_iter().map(|tool| tool.with(DIRECTORY, WHERE)).collect();
+        }
+        all
+    }
+
+    /// What the tool called `name` answers to `arguments`.
+    ///
+    /// # Errors
+    ///
+    /// When there is none, it does not take those, or it cannot do it.
+    pub fn call(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
+        ensure!(!FOR_PEOPLE.contains(&name), "`{name}` is for the person to decide: ask them");
+        let directory = self.place(arguments.remove(DIRECTORY).as_ref())?;
+        let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);
+        // As each of them is read: what it is by its name, and in that what it takes.
+        let call = json!({ name: arguments });
+        if has(&Tool::of::<Ask>()) {
+            let ask: Ask = serde_json::from_value(call)?;
+            return Ok(ask.answer(&*self.index(&directory)?)?.to_string());
+        }
+        if has(&Tool::of::<Command>()) {
+            let command: Command = serde_json::from_value(call)?;
+            return Ok(command.run(&directory, &self.cache)?.to_string());
+        }
+        if has(&Tool::of::<Judge>()) {
+            return serde_json::from_value::<Judge>(call)?.run(&directory, &self.cache);
+        }
+        bail!("there is no tool `{name}`")
+    }
+
+    /// The index of the repository `directory` is in, as its code is now.
+    fn index(&self, directory: &Path) -> Result<Arc<Index>> {
+        let mut indexes = self.indexes.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(index) = indexes.get(directory) {
+            index.sync()?;
+            return Ok(Arc::clone(index));
+        }
+        let index = Arc::new(Index::open(directory, &self.cache)?);
+        indexes.insert(directory.to_owned(), Arc::clone(&index));
+        drop(indexes);
+        Ok(index)
+    }
+
+    /// The directory a call `said`, or else the one this is for.
+    fn place(&self, said: Option<&Value>) -> Result<PathBuf> {
+        let Some(said) = said else {
+            let own = self.directory.clone();
+            return own.context("which repository? `directory` is its absolute path");
+        };
+        let said = PathBuf::from(said.as_str().context("`directory` is a path")?);
+        ensure!(said.is_absolute(), "`{}` is not an absolute path", said.display());
+        Ok(said)
+    }
+}

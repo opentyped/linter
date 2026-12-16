@@ -1,7 +1,10 @@
 //! What differs between the files there are and what arch.spec says of them: what is left to
 //! describe. What Git or the spec ignores is no part of it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use anyhow::Result;
 use arch::{Accepted, Arch, Lock};
@@ -9,22 +12,17 @@ use graph::{Graph, Target};
 use host::located;
 use spec::{Layer, Located, Spec, empty, place};
 
-use crate::outline::{Sees, most};
-
-/// The most lines of one kind an agent is answered, when it does not say how many.
-pub(crate) const MAX: usize = 100;
-
 /// A file, and where the spec has no place for it: in the layer of that name, or in none when that
 /// is empty. Nothing when it has one.
 type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
-pub(crate) fn answer(arch: &Arch, max: usize, sees: Sees) -> Result<String> {
+pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     let project = arch.project(&arch.kept.locked()?)?;
     let (spec, files) = (&project.spec, &project.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
-    let listed = || files.iter().filter(|file| !own.contains(&&*file.path) && sees(&file.path));
+    let listed = || files.iter().filter(|file| !own.contains(&&*file.path));
     let placed: Vec<Placed> =
         listed().map(|file| (file.path.as_str(), lost(&spec.layers, located(file)))).collect();
     let mut parts = Vec::new();
@@ -58,11 +56,11 @@ pub(crate) fn answer(arch: &Arch, max: usize, sees: Sees) -> Result<String> {
     if !unread.is_empty() {
         parts.push(("in no language of arch.spec".to_owned(), vec![endings(&unread)]));
     }
-    let lost = lost_imports(&project.graph, sees);
+    let lost = lost_imports(&project.graph);
     let title = "imported, and by that name neither here nor in a manifest";
     parts.push((title.to_owned(), lost));
     let title = "of a package here, and which file of it is not known: only its package is";
-    parts.push((title.to_owned(), unsure_imports(&project.graph, sees)));
+    parts.push((title.to_owned(), unsure_imports(&project.graph)));
     parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
     let said = parts.iter().map(|(title, lines)| section(title, lines, max));
     let said = said.collect::<String>();
@@ -100,9 +98,9 @@ fn whole<'a>(files: &[Placed<'a>]) -> BTreeMap<String, BTreeMap<String, Vec<&'a 
 
 /// What is imported that leads nowhere, by how much of it there is; `resolved` holds each. What is
 /// of one package is told of once, by what its name starts with.
-fn lost_imports(graph: &Graph, sees: Sees) -> Vec<String> {
+fn lost_imports(graph: &Graph) -> Vec<String> {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for file in graph.files.iter().filter(|file| sees(&file.path)) {
+    for file in &graph.files {
         let named = &graph.references[file.references.start as usize..file.references.end as usize];
         let Some(language) = &file.language else { continue };
         let imports = language.imports();
@@ -122,10 +120,10 @@ fn lost_imports(graph: &Graph, sees: Sees) -> Vec<String> {
 
 /// What is imported of a package of the project that leads to its manifest: it offers what is not
 /// there, as before it is built.
-fn unsure_imports(graph: &Graph, sees: Sees) -> Vec<String> {
+fn unsure_imports(graph: &Graph) -> Vec<String> {
     let manifests: BTreeSet<&str> = graph.packages.iter().map(|one| one.path.as_str()).collect();
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for file in graph.files.iter().filter(|file| file.language.is_some() && sees(&file.path)) {
+    for file in graph.files.iter().filter(|file| file.language.is_some()) {
         let named = &graph.references[file.references.start as usize..file.references.end as usize];
         for one in named.iter().filter(|one| one.imported) {
             let Target::File(to) = one.target else { continue };
@@ -174,6 +172,14 @@ fn endings(files: &[&str]) -> String {
     let counts = most(counts);
     let counts = counts.iter().map(|(ending, count)| format!("{count} {ending}"));
     counts.collect::<Vec<_>>().join(", ")
+}
+
+/// Each of `counts`, the most first, and then by name.
+fn most<T: Ord>(counts: BTreeMap<T, usize>) -> Vec<(T, usize)> {
+    let mut counts: Vec<(T, usize)> = counts.into_iter().collect();
+    // As they are by name already, those that are as many stay so.
+    counts.sort_by_key(|(_, count)| Reverse(*count));
+    counts
 }
 
 /// At most `max` of `lines` below `title`, and how many more there are.

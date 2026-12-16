@@ -36,12 +36,11 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
         entry.subject == Subject::Language && own.any(|end| ends.contains(end.as_str()))
     };
     let languages = catalog.entries.iter().filter(spoken);
-    let languages: Vec<String> =
-        languages.filter_map(|entry| Some(entry.named()?.to_string())).collect();
+    let languages: Vec<String> = languages.map(|entry| entry.named().to_string()).collect();
     ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
     let rule = |(name, _): &(&str, &str)| {
         let entry = catalog.find(name).with_context(|| format!("there is no `{name}`"));
-        entry.map(|entry| entry.named().map(|named| named.to_string()).unwrap_or_default())
+        entry.map(|entry| entry.named().to_string())
     };
     let rules = FIRST.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = FIRST.map(|(_, check)| check).join("\n");

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Result, ensure};
 use catalog::{Entry, Subject};
 use source::Modules;
 use spec::Spec;
@@ -25,10 +25,7 @@ impl Draft<'_> {
     pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
         let (mut text, mut added) = (self.kept.text.clone(), Vec::new());
         for entry in entries {
-            let named = entry.named();
-            let named =
-                named.with_context(|| format!("`{}` is there without a line", entry.name))?;
-            let more = named.within(&text)?;
+            let more = entry.named().within(&text)?;
             added.push(more.is_some());
             text = more.unwrap_or(text);
         }

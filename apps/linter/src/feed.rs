@@ -99,8 +99,7 @@ mod tests {
             Findings::decl(&config),
         ];
         let types = types.map(|one| format!("\nexport {one}\n")).concat();
-        let text =
-            format!("// Written by the tests of `linter-view`, from its Rust types.\n{types}");
+        let text = format!("// Written by the tests of `linter`, from its Rust types.\n{types}");
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/src/model/sent.ts");
         let before = fs::read_to_string(&path).unwrap_or_default();
         fs::write(&path, &text)?;

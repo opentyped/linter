@@ -3,9 +3,8 @@
   "mcpServers": {
     "linter": {
       "type": "stdio",
-      "command": "./bin/linter",
+      "command": "./bin/mcp",
       "args": [
-        "mcp",
         "--anywhere"
       ]
     }

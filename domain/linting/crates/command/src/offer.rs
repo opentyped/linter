@@ -4,43 +4,42 @@ use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use arch::{Arch, Lock};
-use catalog::{Catalog, Entry, Example};
+use catalog::{Catalog, Entry, Example, Subject};
 use serde::Serialize;
-use serde_json::{Value, json};
 use source::Cache;
 
-/// The catalog this program was released with; one that was built by hand has none.
-pub(crate) fn offered() -> Result<Option<Catalog>> {
-    let text = include_str!(concat!(env!("OUT_DIR"), "/offered.json"));
-    if text.is_empty() { Ok(None) } else { Catalog::parse(text).map(Some) }
+/// Something a release has, on one line.
+#[derive(Debug, Serialize)]
+pub struct Offered {
+    /// What it is called.
+    pub name: String,
+    /// What it is.
+    pub subject: Subject,
+    /// What it is for.
+    pub is: String,
 }
 
-/// The same, where there has to be one.
-pub(crate) fn catalog() -> Result<Catalog> {
-    offered()?.context(
-        "this program was built by hand, and knows no release: \
-         https://github.com/opentyped/linter/releases has those that do",
-    )
-}
-
-/// Every rule and language, each on one line.
-pub(crate) fn list(catalog: &Catalog) -> Value {
-    let line = |entry: &Entry| {
-        let what = serde_json::to_value(entry.subject).unwrap_or_default();
-        json!({ "name": entry.name, "subject": what, "is": entry.summary() })
+/// Each that is in `catalog`.
+pub(crate) fn list(catalog: &Catalog) -> Vec<Offered> {
+    let one = |entry: &Entry| Offered {
+        name: entry.name.clone(),
+        subject: entry.subject,
+        is: entry.summary(),
     };
-    catalog.entries.iter().map(line).collect()
+    catalog.entries.iter().map(one).collect()
 }
 
 /// What a rule or language says of itself, or `arch.spec` of how it is written.
-#[derive(Serialize)]
-pub(crate) struct Described {
-    pub(crate) name: String,
-    pub(crate) about: String,
+#[derive(Debug, Serialize)]
+pub struct Described {
+    /// What it is called.
+    pub name: String,
+    /// What it says, in Markdown.
+    pub about: String,
     /// What it finds in a small repository.
-    pub(crate) example: Option<Example>,
+    pub example: Option<Example>,
     /// What else there is to know.
-    pub(crate) note: Option<String>,
+    pub note: Option<String>,
 }
 
 /// All that what is called `name` says of itself: as the spec of `arch` has it, or the release.
@@ -50,16 +49,10 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
     if name == "arch.spec" {
         return Ok(Described { name, about: spec::about(), example: None, note: None });
     }
-    let entry = offered()?.and_then(|catalog| catalog.find(&name).cloned());
+    let entry = Catalog::own()?.and_then(|catalog| catalog.find(&name).cloned());
     let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
     let (own, note) = match (own.map(Option::flatten), &entry) {
-        (Ok(None), Some(entry)) => {
-            let how = match entry.named() {
-                Some(_) => "to have it: linter add",
-                None => "it is there already, and is told: linter architect",
-            };
-            (None, Some(format!("{how} {name}")))
-        }
+        (Ok(None), Some(entry)) => (None, Some(format!("to have it: linter add {}", entry.name))),
         (Ok(own), _) => (own, None),
         (Err(error), Some(_)) => (
             None,
@@ -77,16 +70,16 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
 }
 
 /// What became of a spec.
-#[derive(Serialize)]
-pub(crate) struct Taken {
+#[derive(Debug, Serialize)]
+pub struct Taken {
     /// What it names now and did not before.
-    pub(crate) added: Vec<String>,
+    pub added: Vec<String>,
     /// Whether it is locked. One that was changed before this is not: that is for who changed it.
-    pub(crate) locked: bool,
+    pub locked: bool,
     /// The rules it uses, and still does not name.
-    pub(crate) lacking: BTreeSet<String>,
+    pub lacking: BTreeSet<String>,
     /// Those it names now, and has no line of: they look at nothing yet.
-    pub(crate) idle: Vec<String>,
+    pub idle: Vec<String>,
 }
 
 impl Taken {
@@ -113,7 +106,7 @@ impl Taken {
 
 /// Has the spec of `arch` name each of `names`: all of them, or none.
 pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
-    let catalog = catalog()?;
+    let catalog = Catalog::released()?;
     let entry = |name: &String| {
         catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
@@ -136,7 +129,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::settle(directory)?;
     let mut arch = Arch::open(directory, cache)?;
     arch.kept.locked()?;
-    let Catalog { version, entries } = catalog()?;
+    let Catalog { version, entries } = Catalog::released()?;
     let spec = arch.kept.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
     for url in spec.modules() {
@@ -164,7 +157,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
 pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
-    let text = arch::start(directory, &catalog()?)?;
+    let text = arch::start(directory, &Catalog::released()?)?;
     relock(&Arch::open(directory, cache)?, false)?;
     Ok(text)
 }
@@ -174,7 +167,7 @@ pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
     let mut known = if anew { Lock::default() } else { arch.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
-    let offered = offered()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
+    let offered = Catalog::own()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
         if let Some(sha256) = sha256 {
             known.modules.entry(url).or_insert(sha256);

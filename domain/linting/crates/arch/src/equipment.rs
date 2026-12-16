@@ -1,13 +1,12 @@
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
-use model::Model;
 use source::{Code, Installed, Languages, Modules, Paths, engine};
 use spec::{Located, Spec, Spoken};
 
 /// How many directories are told: a vendored dependency may be one each.
 const TOLD: usize = 10;
 
-/// What a spec names that is loaded: rules, languages with their grammars and packs, a model.
+/// What a spec names that is loaded: rules, languages with their grammars and packs.
 pub struct Equipment {
     pub(crate) spec: Spec,
     pub(crate) modules: Modules,
@@ -50,17 +49,6 @@ impl Equipment {
         Ok(Located { path, joined: false })
     }
 
-    /// The model the spec has code searched with, when it has one.
-    ///
-    /// # Errors
-    ///
-    /// When it is not locked, or not to be had.
-    pub fn model(&self) -> Result<Option<Model>> {
-        let Some(Spoken { path, .. }) = &self.spec.model else { return Ok(None) };
-        let definition = self.described(path)?;
-        Model::new(&definition, |part| self.modules.cache.get(&part.url, &part.sha256)).map(Some)
-    }
-
     /// What the rule or language the spec calls `name` says of itself; nothing when it has
     /// none.
     ///
@@ -79,19 +67,7 @@ impl Equipment {
                 return Ok(Some(definition.about()));
             }
         }
-        if let Some(model) = &spec.model {
-            let definition = self.described(&model.path)?;
-            if definition.name == name {
-                return Ok(Some(definition.about()));
-            }
-        }
         Ok(None)
-    }
-
-    /// The model whose file `path` is.
-    fn described(&self, path: &str) -> Result<model::Definition> {
-        let text = String::from_utf8(self.modules.module(path)?)?;
-        model::Definition::parse(&text).with_context(|| path.to_owned())
     }
 }
 

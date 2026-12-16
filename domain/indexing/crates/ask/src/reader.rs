@@ -29,6 +29,21 @@ impl Reader<'_> {
         symbol::db::one(&self.0.store, &name)
     }
 
+    /// The `max` things that are most like `one`, by what is written in them: of its kind, where a function
+    /// and a method are one.
+    pub(crate) fn like(self, one: &Symbol, max: usize) -> Result<Vec<Symbol>> {
+        let callable = |one: &Symbol| ["function", "method"].contains(&one.kind.as_str());
+        let text = self.0.folder.lines(&one.path, one.lines)?;
+        let found = self.0.about(&text, max.saturating_mul(4))?.0.into_iter();
+        let found = found.filter(|other| {
+            let same = other.kind == one.kind || callable(one) && callable(other);
+            same && other.id != one.id && !one.holds(other) && !other.holds(one)
+        });
+        let found: Vec<Symbol> = found.take(max).collect();
+        ensure!(!found.is_empty(), "nothing else here is like `{}`", one.name);
+        Ok(found)
+    }
+
     /// What uses `one`.
     pub(crate) fn users(self, one: &Symbol) -> Result<Around> {
         let sure: Vec<Use> = usage::db::of(&self.0.store, one)?.iter().map(Use::by).collect();

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installs the linter that GitHub built: into LINTER_BIN, or ~/.local/bin.
+# Installs the programs that GitHub built, `linter`, `search`, `architect` and `mcp`: into LINTER_BIN, or
+# ~/.local/bin.
 #   curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
 # LINTER_VERSION=v<version> takes that release, and not the latest.
 set -eu
@@ -32,7 +33,7 @@ grep " $file\$" SHA256SUMS > expected
 if command -v sha256sum > /dev/null; then sha256sum -c expected > /dev/null; else shasum -a 256 -c expected > /dev/null; fi
 tar -xzf "$file"
 # One that does not start here is not installed.
-is=$(./linter --version)
-install -m 755 linter "$bin/linter"
-echo "$is is in $bin"
+for name in linter search architect mcp; do is=$("./$name" --version); done
+for name in linter search architect mcp; do install -m 755 "$name" "$bin/$name"; done
+echo "linter, search, architect and mcp ${is#* } are in $bin"
 case ":$PATH:" in *":$bin:"*) ;; *) echo "add it to PATH: export PATH=\"$bin:\$PATH\"" ;; esac

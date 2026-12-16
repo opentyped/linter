@@ -30,6 +30,7 @@ impl Ask {
                 ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
                 places(&found)
             }
+            Self::Like { name, max } => places(&reader.like(&reader.one(name)?, *max as usize)?),
             Self::Show { name } => Found::Shown(Box::new(shown(reader, &reader.one(name)?)?)),
             Self::Outline { file } => {
                 let found = symbol::db::within(store, &index.folder.existing(file)?)?;
@@ -63,7 +64,7 @@ impl Ask {
                 note::db::add(store, &Note { path: one.path.clone(), symbol, author, text })?;
                 Found::Noted { noted: one.place() }
             }
-            Self::Status => Found::Status(status(index)?),
+            Self::Status {} => Found::Status(status(index)?),
         })
     }
 }

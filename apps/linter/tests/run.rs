@@ -1,0 +1,124 @@
+//! The program, run on a repository of its own.
+
+use std::{
+    fs::{create_dir_all, read_to_string, remove_dir_all, write},
+    io::{BufRead as _, BufReader, Read as _, Write as _},
+    net::TcpStream,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+use anyhow::{Context as _, Result, ensure};
+use git2::Repository;
+use serde_json::Value;
+
+/// A repository where `low` uses `high`, and may not.
+fn made(name: &str) -> Result<PathBuf> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if place.exists() {
+        remove_dir_all(&place)?;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
+    let root = root.display();
+    let spec = format!(
+        "language \"{root}/domain/parsing/languages/python.toml\"
+rule \"uses\" \"{root}/target/wasm32-wasip2/release/uses.wasm\"
+
+layer \"low\" \"low\" {{
+    describe std \"what is general\"
+    uses
+}}
+layer \"high\" \"high\" {{
+    describe domain \"what this is about\"
+    uses \"low\"
+}}
+"
+    );
+    let files = [
+        ("arch/arch.spec", spec.as_str()),
+        ("low/a.py", "from high.b import b\n\n\ndef a():\n    return b()\n"),
+        ("high/b.py", "def b():\n    return 1\n"),
+    ];
+    for (path, text) in files {
+        let path = place.join(path);
+        create_dir_all(path.parent().context("it has no directory")?)?;
+        write(path, text)?;
+    }
+    Repository::init(&place)?;
+    Ok(place)
+}
+
+/// What it ends with, and all it says.
+fn run(place: &Path, words: &[&str]) -> Result<(Option<i32>, String)> {
+    let program = env!("CARGO_BIN_EXE_linter");
+    let output = Command::new(program).arg("-C").arg(place).args(words).output()?;
+    let says = [output.stdout, output.stderr].concat();
+    Ok((output.status.code(), String::from_utf8(says)?))
+}
+
+#[test]
+fn says_what_is_not_as_the_spec_says() -> Result<()> {
+    let place = made("checked")?;
+    let (code, says) = run(&place, &["check"])?;
+    ensure!(code == Some(2) && says.contains("linter lock"), "{says}");
+    assert_eq!(run(&place, &["lock"])?, (Some(0), "locked\n".to_owned()));
+    let (code, says) = run(&place, &["check"])?;
+    ensure!(code == Some(1) && says.starts_with("low/a.py:1: `low` uses `high`"), "{says}");
+    // Of a file that is well, nothing.
+    assert_eq!(run(&place, &["check", "high"])?.0, Some(0));
+    let (_, says) = run(&place, &["--json", "check"])?;
+    let found: Value = serde_json::from_str(&says)?;
+    assert_eq!(found["findings"][0]["rule"], "uses");
+    // What was accepted is told no more, until it is gone.
+    assert_eq!(run(&place, &["accept"])?, (Some(0), "1 problems are accepted\n".to_owned()));
+    assert_eq!(run(&place, &["check"])?.0, Some(0));
+    write(place.join("low/a.py"), "def a():\n    return 1\n")?;
+    let (code, says) = run(&place, &["check"])?;
+    ensure!(code == Some(1) && says.contains("linter forget"), "{says}");
+    run(&place, &["forget"])?;
+    assert_eq!(run(&place, &["check"])?.0, Some(0));
+    assert!(!read_to_string(place.join("arch/arch.accepted"))?.contains("low/a.py"));
+    Ok(())
+}
+
+#[test]
+fn says_what_there_is_and_where_things_go() -> Result<()> {
+    let place = made("told")?;
+    run(&place, &["lock"])?;
+    let (_, says) = run(&place, &["overview"])?;
+    assert!(says.contains("low [std]: what is general (1 files, 5 lines; uses high)"), "{says}");
+    let (_, says) = run(&place, &["place", "low/new.py"])?;
+    assert!(says.contains("in low [std], as low:\n  uses\n"), "{says}");
+    write(place.join("lost.py"), "")?;
+    let (_, says) = run(&place, &["gaps"])?;
+    assert!(says.contains("in no layer:\n  lost.py"), "{says}");
+    let (_, says) = run(&place, &["describe", "uses"])?;
+    assert!(says.starts_with("`uses`: "), "{says}");
+    Ok(())
+}
+
+#[test]
+fn shows_it_as_a_page() -> Result<()> {
+    let place = made("shown")?;
+    run(&place, &["lock"])?;
+    let mut page = Command::new(env!("CARGO_BIN_EXE_linter"));
+    let mut page =
+        page.arg("-C").arg(&place).args(["ui", "--port", "0"]).stdout(Stdio::piped()).spawn()?;
+    let mut says = BufReader::new(page.stdout.take().context("it says nothing")?).lines();
+    let at = says.next().context("it ended")??;
+    let at = at.strip_prefix("http://").context("it says no address")?;
+    let ask = |host: &str| -> Result<String> {
+        let mut asked = TcpStream::connect(at)?;
+        write!(asked, "GET /map.json HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n")?;
+        let mut answer = String::new();
+        asked.read_to_string(&mut answer)?;
+        Ok(answer)
+    };
+    let (own, other) = (ask(at), ask("elsewhere.example"));
+    page.kill()?;
+    page.wait()?;
+    let (own, other) = (own?, other?);
+    assert!(own.contains("\"layers\":[\"low\",\"high\"]"), "{own}");
+    assert!(other.starts_with("HTTP/1.1 403"), "{other}");
+    Ok(())
+}

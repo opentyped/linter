@@ -1,0 +1,11 @@
+//! What can be done with a spec, and what comes of it: the same for who types it and for an agent.
+
+mod answer;
+mod command;
+mod gaps;
+mod offer;
+mod overview;
+mod place;
+
+pub use answer::Answer;
+pub use command::{Command, FOR_PEOPLE};

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, ensure};
 use arch::{Accepted, Arch, Programs};
-use catalog::{Catalog, Entry, Subject};
+use include_dir::{Dir, include_dir};
 use source::Cache;
 use spec::Spoken;
 
@@ -14,12 +14,9 @@ pub struct Team {
     all: Vec<Architect>,
 }
 
-/// The one `entry` of a release is.
-fn offered(entry: &Entry) -> Result<Architect> {
-    let definition = entry.definition.as_ref().context("it is no architect")?;
-    let skill = |name: &str| entry.skills.get(name).cloned().context("it is not there");
-    Architect::parse(definition, skill).with_context(|| entry.name.clone())
-}
+/// Those every program knows, and what they should know.
+static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");
+static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
 /// The one the file at `path` of `arch` is: its skills are in `skills`, beside the directory it is in.
 fn own(arch: &Arch, path: &str) -> Result<Architect> {
@@ -32,13 +29,13 @@ fn own(arch: &Arch, path: &str) -> Result<Architect> {
 }
 
 impl Team {
-    /// The one of the repository `directory` is in: those its spec names, and those of `catalog`, a
-    /// release's, that have no other's name. Downloads are kept in `cache`.
+    /// The one of the repository `directory` is in: those its spec names, and those every program knows
+    /// that have no other's name. Downloads are kept in `cache`.
     ///
     /// # Errors
     ///
-    /// When one does not read, or there are none.
-    pub fn of(directory: &Path, cache: &Cache, catalog: Option<&Catalog>) -> Result<Self> {
+    /// When one does not read.
+    pub fn of(directory: &Path, cache: &Cache) -> Result<Self> {
         let arch = Arch::find(directory, cache)?;
         let mut all = Vec::new();
         if let Some(arch) = &arch {
@@ -46,16 +43,12 @@ impl Team {
                 all.push(own(arch, path)?);
             }
         }
-        let entries = catalog.iter().flat_map(|catalog| &catalog.entries);
-        for entry in entries.filter(|entry| entry.subject == Subject::Architect) {
-            if !all.iter().any(|one: &Architect| one.definition.name == entry.name) {
-                all.push(offered(entry)?);
+        for file in AGENTS.files() {
+            let one = Architect::known(file, &SKILLS)?;
+            if !all.iter().any(|own: &Architect| own.definition.name == one.definition.name) {
+                all.push(one);
             }
         }
-        ensure!(
-            !all.is_empty(),
-            "there are none: a release has some, and `architect` in arch.spec"
-        );
         Ok(Self { arch, all: ordered(all)? })
     }
 

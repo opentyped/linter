@@ -10,8 +10,8 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-catalog.workspace = true
 globset.workspace = true
+include_dir.workspace = true
 arch.workspace = true
 source.workspace = true
 serde.workspace = true

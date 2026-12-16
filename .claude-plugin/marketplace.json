@@ -12,10 +12,7 @@
       "description": "Holds what agents write to the repository's arch.spec",
       "mcpServers": {
         "linter": {
-          "command": "${CLAUDE_PLUGIN_ROOT}/bin/linter",
-          "args": [
-            "mcp"
-          ]
+          "command": "${CLAUDE_PLUGIN_ROOT}/bin/mcp"
         }
       }
     }

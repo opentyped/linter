@@ -98,36 +98,12 @@
                 '{ $name, subject: "language", $definition, $url, $sha256 }'
             }
 
-            model() {
-              name=$(basename "$1" .toml)
-              cp "$1" $out/$name.toml
-              jq -n --arg name "$name" --rawfile definition "$1" \
-                --arg url "$url/$name.toml" --arg sha256 "$(sha "$1")" \
-                '{ $name, subject: "model", $definition, $url, $sha256 }'
-            }
-
-            # With every skill: it knows by name which are its own.
-            architect() {
-              name=$(basename "$1" .yaml)
-              cp "$1" $out/$name.yaml
-              jq -n --arg name "$name" --rawfile definition "$1" --slurpfile skills $skills \
-                --arg about "$(sed -n 's/^about: //p' "$1")" \
-                --arg url "$url/$name.yaml" --arg sha256 "$(sha "$1")" \
-                '{ $name, subject: "architect", $about, $definition, skills: $skills[0], $url, $sha256 }'
-            }
-            skills=$(mktemp)
-            for it in architects/skills/*.md; do
-              jq -n --arg name "$(basename $it .md)" --rawfile text $it '{ ($name): $text }'
-            done | jq -s add > $skills
-
             {
               for it in linting/rules/arch/*; do rule architecture $it; done
               for it in linting/rules/code/*; do rule code $it; done
               for it in linting/rules/repo/*; do rule files $it; done
               for it in linting/rules/language/*/*; do rule tool $it; done
               for it in parsing/languages/*.toml; do language $it; done
-              for it in indexing/models/*.toml; do model $it; done
-              for it in architects/agents/*.yaml; do architect $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
         });
@@ -138,7 +114,7 @@
             (toolchain pkgs)
             # tree-sitter's `wasm` feature builds wasmtime's C API with it.
             pkgs.cmake
-            # The page of apps/view.
+            # The page of apps/linter.
             pkgs.nodejs
           ];
         };

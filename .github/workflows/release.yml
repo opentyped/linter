@@ -65,13 +65,20 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with: { key: "${{ matrix.target }}" }
-      # It knows the rules and languages it is released with, and their SHA-256.
-      - run: cargo build --locked --release -p linter --target ${{ matrix.target }}
-        env: { LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json" }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/linter/ui/package-lock.json }
+      - run: npm ci && npm run build
+        working-directory: apps/linter/ui
+      # They know the rules and languages they are released with, and their SHA-256.
+      - run: mkdir languages && cp $(jq -r '.entries[] | select(.subject == "language") | "dist/\(.name).toml"' dist/catalog.json) languages
+      - run: cargo build --locked --release -p linter -p search -p architect -p mcp --target ${{ matrix.target }}
+        env:
+          LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json"
+          LINTER_LANGUAGES: "${{ github.workspace }}/languages"
       # Not here: this repository's own spec names modules that are not built.
       - if: ${{ !matrix.elsewhere }}
         run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/linter" describe uses rust arch.spec
-      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter
+      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter search architect mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linter-${{ matrix.target }}

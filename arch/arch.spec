@@ -4,7 +4,6 @@
 language "domain/parsing/languages/rust.toml"
 language "domain/parsing/languages/typescript.toml"
 
-model "domain/indexing/models/potion.toml"
 architect "domain/architects/agents/scope.yaml"
 architect "domain/architects/agents/layout.yaml"
 architect "domain/architects/agents/entities.yaml"
@@ -18,6 +17,7 @@ rule "opens" "target/wasm32-wasip2/release/opens.wasm"
 rule "versions" "target/wasm32-wasip2/release/versions.wasm"
 rule "origins" "target/wasm32-wasip2/release/origins.wasm"
 rule "owned" "target/wasm32-wasip2/release/owned.wasm"
+rule "pair" "target/wasm32-wasip2/release/pair.wasm"
 rule "files" "target/wasm32-wasip2/release/files.wasm"
 rule "deny" "target/wasm32-wasip2/release/deny.wasm"
 rule "confine" "target/wasm32-wasip2/release/confine.wasm"
@@ -150,34 +150,15 @@ layer "domain" "domain" {
 layer "apps" "apps" {
     describe entrypoint "what people and agents run"
     uses "packages" "domain"
-    files { only "linter" "view" "search" "architect" "mcp" }
+    files { only "linter" "search" "architect" "mcp" }
+    // Each is tried as it is run, on a repository of its own.
+    pair "apps/*/src/main.rs" "apps/*/tests/run.rs" hint="run it, and look at what it says"
     layer "linter" "linter" {
-        describe "the program: in the terminal, and for agents over MCP"
+        describe "the program that holds code to its spec, in the terminal and as a page"
         uses
-        files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" }
-        // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
-        // is in .claude-plugin, where it looks for it.
-        layer "plugin" "plugin" {
-            describe "how an agent has it: the Agent Plugins format, for any of them"
-            tree {
-                file "plugin.json" "mcp.json" "install.sh" required=#true
-                directory "bin" required=#true { file "linter" required=#true }
-                directory "hooks" required=#true {
-                    file "hooks.json" required=#true
-                    file "*.sh" case="snake" words=1
-                }
-                directory "skills" required=#true {
-                    directory "*" case="kebab" { file "SKILL.md" required=#true }
-                }
-            }
-        }
-    }
-    layer "view" "view" {
-        describe "a page that shows files, what they use and what is wrong"
-        uses
-        files { require "Cargo.toml" "src/main.rs"; only "ui" "build.rs" }
-        layer "code" "src" "Cargo.toml" "build.rs" {
-            describe "the server, which knows no page"
+        files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" "ui" "tests" }
+        layer "code" "src" "tests" "Cargo.toml" "build.rs" {
+            describe "the program, which knows nothing of how the page is made"
             uses
         }
         layer "page" "ui" {
@@ -206,14 +187,39 @@ layer "apps" "apps" {
                 uses "root" "model" "map" "panel"
             }
         }
+        // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
+        // is in .claude-plugin, where it looks for it.
+        layer "plugin" "plugin" {
+            describe "how an agent has it: the Agent Plugins format, for any of them"
+            tree {
+                file "plugin.json" "mcp.json" "install.sh" required=#true
+                directory "bin" required=#true { file "linter" "mcp" required=#true }
+                directory "hooks" required=#true {
+                    file "hooks.json" required=#true
+                    file "*.sh" case="snake" words=1
+                }
+                directory "skills" required=#true {
+                    directory "*" case="kebab" { file "SKILL.md" required=#true }
+                }
+            }
+        }
+    }
+    layer "search" "search" {
+        describe "the program that finds its way in code"
+        uses
+        files { require "Cargo.toml" "src/main.rs"; only "tests" }
+    }
+    layer "mcp" "mcp" {
+        describe "the program agents ask, with the tools of all domains"
+        uses
+        files { require "Cargo.toml" "src/main.rs"; only "tests" }
     }
 }
-
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
 confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
-confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/view" }
+confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/linter" }
 confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
 confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
@@ -238,7 +244,7 @@ unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lo
     "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
     "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
     "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
-    path="domain/*/crates/*.rs|domain/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in a language, a pack or a rule"
+    path="domain/*/crates/*.rs|domain/*.wit|packages/*.rs" hint="say it in a language, a pack or a rule"
 unsaid "fact" "facts" path="domain/**|apps/**|packages/**|*.md" hint="say what it is"
 // What would fit anything says nothing of what it is.
 vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \

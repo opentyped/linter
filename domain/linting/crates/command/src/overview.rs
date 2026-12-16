@@ -8,8 +8,6 @@ use graph::{File, Uses};
 use host::located;
 use spec::{Layer, Level, place};
 
-use crate::outline::Sees;
-
 /// What there is of a layer, or of a directory that is in none.
 #[derive(Default)]
 struct Size {
@@ -41,14 +39,14 @@ impl Size {
 }
 
 /// Every layer of `arch`'s spec, those inside it further in, and what is in none.
-pub(crate) fn answer(arch: &Arch, sees: Sees) -> Result<String> {
+pub(crate) fn answer(arch: &Arch) -> Result<String> {
     let project = arch.project(&arch.kept.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
         let places = place(&project.spec.layers, located(file));
         places.into_iter().map(|place| place.layer).collect()
     };
-    for file in project.graph.files.iter().filter(|file| sees(&file.path)) {
+    for file in &project.graph.files {
         let places = place(&project.spec.layers, located(file));
         let mut name = Vec::new();
         for place in &places {
@@ -64,9 +62,6 @@ pub(crate) fn answer(arch: &Arch, sees: Sees) -> Result<String> {
     }
     for link in Uses(&project.graph).links() {
         let [from, to] = [link.from, link.to].map(|at| &project.graph.files[at as usize]);
-        if !sees(&from.path) || !sees(&to.path) {
-            continue;
-        }
         let (from, to) = (names(from), names(to));
         // It is for the layers where the two part to say whether that may be.
         let same = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
@@ -84,7 +79,7 @@ pub(crate) fn answer(arch: &Arch, sees: Sees) -> Result<String> {
             format!("  {top} ({})", size.says(false))
         }));
     }
-    let ignored = project.graph.ignored.iter().filter(|path| sees(path)).count();
+    let ignored = project.graph.ignored.len();
     if ignored > 0 {
         lines.push(format!("not looked at, as arch.spec says: {ignored} files"));
     }

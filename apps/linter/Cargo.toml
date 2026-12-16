@@ -3,24 +3,24 @@ name = "linter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Holds a codebase to its arch.spec"
+description = "Holds a codebase to its arch.spec, and shows it"
 
 [dependencies]
 anyhow.workspace = true
-architect.workspace = true
-catalog.workspace = true
-clap.workspace = true
-graph.workspace = true
-host.workspace = true
-model.workspace = true
 arch.workspace = true
-source.workspace = true
+clap.workspace = true
+command.workspace = true
+graph.workspace = true
+include_dir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+source.workspace = true
 spec.workspace = true
+tiny_http.workspace = true
+ts-rs.workspace = true
 
-[build-dependencies]
-serde_json.workspace = true
+[dev-dependencies]
+git2.workspace = true
 
 [lints]
 workspace = true

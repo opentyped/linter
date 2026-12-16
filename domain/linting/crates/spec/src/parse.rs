@@ -100,7 +100,10 @@ impl Reader<'_> {
                 config.spent().map_err(Error::msg)?;
                 return self.layer(node, names).map(Some);
             }
-            "language" | "architect" | "model" => self.named(name, &config, line)?,
+            "language" | "architect" => self.named(name, &config, line)?,
+            "model" => {
+                bail!("`model` is not said here since 0.1.4, as `search` has its own: remove it")
+            }
             "rule" => {
                 let rule = rule(&config, line).map_err(Error::msg)?;
                 let twice = self.spec.rules.iter().any(|known| known.name == rule.name);
@@ -128,12 +131,7 @@ impl Reader<'_> {
         let spec = &mut self.spec;
         let known = match word {
             "language" => &mut spec.languages,
-            "architect" => &mut spec.architects,
-            _ => {
-                let before = spec.model.replace(Spoken { path, line });
-                ensure!(before.is_none(), "there is a model already");
-                return Ok(());
-            }
+            _ => &mut spec.architects,
         };
         ensure!(!known.iter().any(|one| one.path == path), "{word} `{path}` is given twice");
         known.push(Spoken { path, line });

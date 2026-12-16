@@ -25,6 +25,9 @@ impl Encoder for Meant<'_> {
     }
 }
 
+/// Where a repository keeps it, beside what else is kept of one.
+const HOME: &str = "arch";
+
 /// The index of a repository.
 pub struct Index {
     /// Where that is.
@@ -44,34 +47,34 @@ impl Index {
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let directory = absolute(directory)?;
-        let home = Path::new(Store::FILE).parent().context("the store is in a directory")?;
-        let top = Files::root(&directory)?;
-        let root = nearest(&directory, &top, |above| above.join(home).is_dir()).unwrap_or(top);
-        fs::create_dir_all(root.join(home))?;
-        // Git is not to see it: it is made of what is there, and made again.
-        let unseen = root.join(home).join(".gitignore");
-        if !unseen.exists() {
-            fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
-        }
+        let (directory, top) = (absolute(directory)?, Files::root(directory)?);
+        let root = nearest(&directory, &top).unwrap_or(top);
         Model::new(&Definition::own()?, |part| cache.get(&part.url, &part.sha256))?;
         Self::of(root, directory, cache)
     }
 
-    /// The one of the repository `directory` is in, as its code is now.
+    /// The one of the repository `directory` is in, as its code is now. Where that keeps what it is held to,
+    /// there is a place for one, and it is made.
     ///
     /// # Errors
     ///
-    /// When there is none, or the code cannot be read.
+    /// When there is none, and no place for one; or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let directory = absolute(directory)?;
-        let is = |above: &Path| above.join(Store::FILE).is_file();
-        let root = nearest(&directory, &Files::root(&directory)?, is);
-        let none = || format!("there is no index of {}: `init` makes one", directory.display());
+        let root = nearest(&directory, &Files::root(&directory)?);
+        let none =
+            || format!("there is no index of {}: `search init` makes one", directory.display());
         Self::of(root.with_context(none)?, directory.clone(), cache)
     }
 
     fn of(root: PathBuf, directory: PathBuf, cache: &Cache) -> Result<Self> {
+        let home = root.join(HOME);
+        fs::create_dir_all(&home)?;
+        // Git is not to see it: it is made of what is there, and made again.
+        let unseen = home.join(".gitignore");
+        if !unseen.exists() {
+            fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
+        }
         let store = Store::open(&root.join(Store::FILE))?;
         let index = Self {
             folder: Folder { root, directory },
@@ -134,11 +137,11 @@ impl Index {
     }
 }
 
-/// The nearest directory above `directory` that `is`, or that itself, in the repository at `top`: what is
-/// outside of that is another's.
-fn nearest(directory: &Path, top: &Path, is: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    let inside = directory.ancestors().take_while(|above| above.starts_with(top));
-    inside.into_iter().find(|above| is(above)).map(Path::to_owned)
+/// The nearest directory above `directory`, or that itself, that has a place for an index, in the repository
+/// at `top`: what is outside of that is another's.
+fn nearest(directory: &Path, top: &Path) -> Option<PathBuf> {
+    let mut inside = directory.ancestors().take_while(|above| above.starts_with(top));
+    inside.find(|above| above.join(HOME).is_dir()).map(Path::to_owned)
 }
 
 fn absolute(directory: &Path) -> Result<PathBuf> {

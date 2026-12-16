@@ -1,0 +1,3 @@
+#!/bin/sh
+# As `linter`, which is beside it, for the program that agents ask.
+. "$(dirname "$0")/linter"

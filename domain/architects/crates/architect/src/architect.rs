@@ -1,5 +1,6 @@
 use anyhow::{Context as _, Result, ensure};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use include_dir::{Dir, File};
 use serde::Deserialize;
 
 /// One, as written in its file.
@@ -13,11 +14,9 @@ pub struct Definition {
     /// Those whose work has to hold before it starts.
     #[serde(default)]
     pub after: Vec<String>,
-    /// The paths its tools show it, as globs.
-    reads: Vec<String>,
     /// The files it may change, as globs.
     pub writes: Vec<String>,
-    /// The tools of `linter` it has, by name.
+    /// The tools it has, by name.
     pub tools: Vec<String>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
@@ -51,7 +50,7 @@ pub struct Architect {
     pub definition: Definition,
     /// Its skills, read.
     pub knows: Vec<Skill>,
-    seen: GlobSet,
+    own: GlobSet,
 }
 
 /// Something an architect should know.
@@ -69,25 +68,33 @@ impl Architect {
     /// When it is not one, or a skill is not to be had.
     pub fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
-        let Definition { name, done, brief, reads, writes, skills, .. } = &definition;
+        let Definition { name, done, brief, writes, skills, .. } = &definition;
         let checked = done.clean || !done.files.is_empty() || !done.rules.is_empty();
         ensure!(checked, "`{name}` does not say when it is done");
         ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
-        let mut seen = GlobSetBuilder::new();
-        for path in reads.iter().chain(writes) {
-            seen.add(GlobBuilder::new(path).literal_separator(true).build()?);
+        let mut own = GlobSetBuilder::new();
+        for path in writes {
+            own.add(GlobBuilder::new(path).literal_separator(true).build()?);
         }
         let read = |name: &String| {
             let text = skill(name).with_context(|| format!("the skill `{name}`"))?;
             Ok(Skill { text })
         };
         let knows = skills.iter().map(read).collect::<Result<_>>()?;
-        Ok(Self { knows, seen: seen.build()?, definition })
+        Ok(Self { knows, own: own.build()?, definition })
     }
 
-    /// Whether what is at `path` is for it to see: what it reads, and what it may change.
+    /// The one `file` is, which knows what of `skills` it names.
+    pub(crate) fn known(file: &File, skills: &Dir) -> Result<Self> {
+        let text = |file: &File| file.contents_utf8().map(str::to_owned).context("it is no text");
+        let skill =
+            |name: &str| text(skills.get_file(format!("{name}.md")).context("it is not there")?);
+        Self::parse(&text(file)?, skill).with_context(|| file.path().display().to_string())
+    }
+
+    /// Whether what is at `path` is for it to change.
     #[must_use]
-    pub fn sees(&self, path: &str) -> bool {
-        self.seen.is_match(path)
+    pub fn may_write(&self, path: &str) -> bool {
+        self.own.is_match(path)
     }
 }

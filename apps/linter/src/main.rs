@@ -1,30 +1,15 @@
-//! `linter`: holds a codebase to its `arch.spec`.
+//! `linter`: holds a codebase to its `arch.spec`, and shows it.
 
-mod architects;
-mod check;
-mod gaps;
-mod graph;
-mod look;
-mod mcp;
-mod offer;
-mod outline;
+mod feed;
 mod output;
-mod overview;
-mod place;
-mod search;
-mod tools;
+mod page;
 
 use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
-use arch::Arch;
-use catalog::Example;
 use clap::{Parser, Subcommand};
-use host::Programs;
-use serde_json::Value;
+use command::Command;
 use source::Cache;
-
-use crate::{look::Look, offer::Described};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -36,69 +21,18 @@ struct Arguments {
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
-    command: Command,
+    task: Task,
 }
 
 #[derive(Subcommand)]
-enum Command {
-    /// Write an arch.spec to begin with, for the languages that are here.
-    Init,
-    /// List the rules and languages there are.
-    Catalog,
-    /// Say what rules or languages are for, and how a spec says them.
-    Describe {
-        /// As `linter catalog` or arch.spec calls them; `arch.spec` is how one is written.
-        #[arg(required = true)]
-        names: Vec<String>,
-    },
-    /// Have arch.spec name rules or languages, so that it can use them.
-    Add {
-        /// As `linter catalog` calls them.
-        #[arg(required = true)]
-        names: Vec<String>,
-    },
-    /// Say what is not as the spec says, and was not accepted. Exits 1 when something is.
-    Check {
-        /// Only what is wrong in these files or directories, as paths from here.
-        paths: Vec<String>,
-        /// Ask no rule that runs a program: nothing of a repository nobody trusts yet runs.
-        #[arg(long)]
-        no_run: bool,
-    },
-    /// Say which layers a file is in, or would be, and what it is held to there.
-    Place { path: String },
-    /// List the architects, agents that each judge one thing, in the order they work, and whose work
-    /// holds.
-    Architects,
-    /// Say all that one of them is told, once those before it are done: to give to an agent.
-    Architect { name: String },
+enum Task {
     #[command(flatten)]
-    Look(Look),
-    /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
-    Upgrade,
-    /// Accept arch.spec as it is now, and what modules it names that were not locked yet.
-    Lock {
-        /// Ask every URL again, and take what it answers now.
-        #[arg(long)]
-        update: bool,
-    },
-    /// Accept all that is wrong now: later checks tell only what is new.
-    Accept,
-    /// Forget the accepted problems that are gone.
-    Forget,
-    /// Look into the code.
-    Graph {
-        #[command(subcommand)]
-        ask: graph::Ask,
-    },
-    /// Serve the same to agents, over the Model Context Protocol.
-    Mcp {
-        /// This is not started where the repository is: each question has to say where that is.
-        #[arg(long)]
-        anywhere: bool,
-        /// For this architect alone: only its tools, and only what it is to see.
-        #[arg(long)]
-        architect: Option<String>,
+    Command(Command),
+    /// Show it as a page on this machine: files, how they depend and cluster, and what is wrong.
+    Ui {
+        /// Where to serve it.
+        #[arg(long, default_value_t = 4600)]
+        port: u16,
     },
 }
 
@@ -111,100 +45,15 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
-    let arguments = Arguments::parse();
+    let Arguments { directory, json, task } = Arguments::parse();
     let cache = Cache::own()?;
-    let here = arguments.directory.as_path();
-    let open = || Arch::open(here, &cache);
-    match arguments.command {
-        Command::Init => {
-            output::line(&offer::init(here, &cache)?);
-            output::line("Now `linter check`; `linter accept` keeps what is wrong today.");
+    let command = match task {
+        Task::Command(command) => command,
+        Task::Ui { port } => {
+            return page::serve(&directory, &cache, port).map(|()| ExitCode::SUCCESS);
         }
-        Command::Catalog => list(&offer::list(&offer::catalog()?), arguments.json)?,
-        // One of a release can be asked of where there is no spec yet.
-        Command::Describe { names } => {
-            let arch = Arch::find(here, &cache)?;
-            let one = |name: &String| offer::describe(arch.as_ref(), name);
-            tell(&names.iter().map(one).collect::<Result<Vec<_>>>()?, arguments.json)?;
-        }
-        Command::Add { names } => {
-            let added = offer::add(&mut open()?, &names)?;
-            if arguments.json {
-                return show(&serde_json::to_value(&added)?, true).map(|()| ExitCode::SUCCESS);
-            }
-            output::line(&added.says());
-        }
-        Command::Check { paths, no_run } => {
-            let programs = if no_run { Programs::Leave } else { Programs::Run };
-            return check::run(&open()?, &paths, programs, arguments.json);
-        }
-        Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
-        Command::Look(look) => output::line(look.answer(&open()?)?.trim_end()),
-        Command::Lock { update } => {
-            offer::relock(&open()?, update)?;
-            output::line("locked");
-        }
-        Command::Upgrade => output::line(&offer::upgrade(here, &cache)?),
-        Command::Accept => keep(&open()?, true)?,
-        Command::Forget => keep(&open()?, false)?,
-        Command::Graph { ask } => show(&ask.of(&open()?, look::ALL)?, arguments.json)?,
-        Command::Architects => output::line(architects::list(here, &cache)?.trim_end()),
-        Command::Architect { name } => output::line(&architects::told(here, &cache, &name)?),
-        Command::Mcp { anywhere, architect } => {
-            mcp::start(Some(here).filter(|_| !anywhere), &cache, architect.as_deref())?;
-        }
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
-/// Keeps in the arch.accepted of `arch` those accepted problems that are left; the new ones too when
-/// they are to be accepted.
-fn keep(arch: &Arch, accept: bool) -> Result<()> {
-    let mut checked = arch.check(&arch.kept.locked()?, Programs::Run)?;
-    if !accept {
-        arch.kept.accepted()?.unwrap_or_default().know(&mut checked.findings);
-        checked.findings.findings.clear();
-    }
-    arch.kept.accept(&checked.accepted())
-}
-
-/// Each of `offers` on a line.
-fn list(offers: &Value, json: bool) -> Result<()> {
-    if json {
-        return show(offers, true);
-    }
-    for one in offers.as_array().into_iter().flatten() {
-        let said = |key: &str| one[key].as_str().unwrap_or_default();
-        let (name, subject) = (said("name"), said("subject"));
-        output::line(&format!("{subject:<13} {name:<11} {}", said("is")));
-    }
-    Ok(())
-}
-
-/// What each of `all` says of itself, to be read.
-fn tell(all: &[Described], json: bool) -> Result<()> {
-    if json {
-        return show(&serde_json::to_value(all)?, true);
-    }
-    for Described { about, example, note, .. } in all {
-        output::line(about);
-        if let Some(Example { spec, findings }) = example {
-            let findings = findings.trim();
-            output::line(&format!(
-                "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}"
-            ));
-        }
-        output::line(&note.as_ref().map(|note| format!("\n{note}\n")).unwrap_or_default());
-    }
-    Ok(())
-}
-
-fn show(answer: &Value, json: bool) -> Result<()> {
-    let text = if json {
-        serde_json::to_string_pretty(answer)?
-    } else {
-        graph::text(answer, 0).join("\n")
     };
-    output::line(&text);
-    Ok(())
+    let answer = command.run(&directory, &cache)?;
+    output::line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
+    Ok(ExitCode::from(u8::from(!answer.is_well())))
 }

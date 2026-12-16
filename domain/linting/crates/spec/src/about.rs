@@ -25,10 +25,8 @@
 //!
 //! - `language` and `rule` name modules, by a URL or a path from the root. `linter add <name>`
 //!   writes these lines. A rule runs programs only when `run` says which.
-//! - `model "<url>"` names a file that `linter search` finds code by what is meant with, beside its
-//!   words. Nothing is judged by it.
 //! - `architect "<path>"` names a file of the repository that describes one more architect, or one of
-//!   the release's otherwise. `linter architects` has them all.
+//!   the release's otherwise. `architect list` has them all.
 //! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those

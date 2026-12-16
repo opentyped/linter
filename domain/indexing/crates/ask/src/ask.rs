@@ -35,6 +35,15 @@ pub enum Ask {
         #[serde(default = "listed")]
         max: u32,
     },
+    /// List what is like something: ask before writing another, and to find what could be one.
+    Like {
+        /// A path, a name, `path:name` or `path:line`.
+        name: String,
+        /// How many to list.
+        #[arg(long, default_value_t = 12)]
+        #[serde(default = "shown")]
+        max: u32,
+    },
     /// Show one thing: its code, what uses it, what it uses, and what was noted on it.
     Show {
         /// A path, a name, `path:name` or `path:line`.
@@ -89,7 +98,7 @@ pub enum Ask {
         by: String,
     },
     /// Say what is indexed.
-    Status,
+    Status {},
 }
 
 const fn shown() -> u32 {

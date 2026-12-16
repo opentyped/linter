@@ -1,0 +1,24 @@
+[package]
+name = "command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What can be done with a spec, and what comes of it"
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+arch.workspace = true
+catalog.workspace = true
+clap.workspace = true
+graph.workspace = true
+host.workspace = true
+schemars.workspace = true
+serde.workspace = true
+source.workspace = true
+spec.workspace = true
+
+[lints]
+workspace = true

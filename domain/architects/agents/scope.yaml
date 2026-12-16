@@ -1,11 +1,10 @@
 name: scope
 about: Only what this project wrote is read, and nothing that was installed, built or generated.
-reads: ["**"]
-writes: [.gitignore, arch.spec]
-tools: [overview, gaps, find, describe, catalog, init, add, lock, check]
+writes: [.gitignore, arch/arch.spec]
+tools: [overview, gaps, files, find, describe, catalog, init, add, lock, check]
 skills: [scope]
 done:
-  files: [arch.spec, arch.lock]
+  files: [arch/arch.spec, arch/arch.lock]
   rules: [untracked]
 brief: |
   Make sure the linter reads this project and nothing else, however large the repository is.

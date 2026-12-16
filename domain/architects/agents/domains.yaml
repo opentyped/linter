@@ -1,9 +1,8 @@
 name: domains
 about: Splits what a project is about into domains, by how general each part is.
 after: [layout]
-reads: ["**"]
-writes: [arch.spec, goal.md]
-tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
+writes: [arch/arch.spec, goal.md]
+tools: [overview, gaps, explore, about, like, find, show, outline, files, callers, callees, impact, note, place, describe, catalog, add, lock, check]
 skills: [layers, domains]
 done:
   rules: [flow, uses, cycles]
