@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "The code as a graph: what is declared, and what uses what"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 lang.workspace = true

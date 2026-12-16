@@ -53,12 +53,12 @@ impl Memory {
 
 /// Where a search through what files pass on was already.
 #[derive(Default)]
-pub(crate) struct Seen {
+pub(crate) struct Trail {
     pub(crate) places: HashSet<(u32, Vec<String>)>,
     opened: HashSet<usize>,
 }
 
-impl Seen {
+impl Trail {
     /// Whether `open`, an import of everything, is not being looked through yet. What is in it
     /// by a longer name is not: it would be asked what its own path is.
     pub(crate) fn open(&mut self, open: &Binding) -> bool {

@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "What a rule is written with"
 
+[lib]
+doctest = false
+
 [dependencies]
 config.workspace = true
 kind.workspace = true

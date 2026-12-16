@@ -2,10 +2,7 @@
 
 problems {
     entities "sdk/graph/src/anywhere.rs" "`Anywhere` stands for nothing the spec names"
-    entities "sdk/graph/src/homes.rs" "`Homes` stands for nothing the spec names"
     entities "sdk/graph/src/imported.rs" "`Imported` stands for nothing the spec names"
-    entities "sdk/graph/src/memory.rs" "`Seen` stands for nothing the spec names"
-    entities "sdk/graph/src/needs.rs" "`Needs` stands for nothing the spec names"
     entities "sdk/graph/src/typed.rs" "`Known` stands for nothing the spec names"
     entities "sdk/graph/src/typed.rs" "`Typing` stands for nothing the spec names"
 }

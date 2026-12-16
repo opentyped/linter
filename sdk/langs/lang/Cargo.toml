@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Reads code of any language into one tree"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 kind.workspace = true

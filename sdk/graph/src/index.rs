@@ -7,15 +7,16 @@ use packager::{Dependency, Purpose, Source};
 
 use crate::{
     File, Graph, Package, Reference, Spelled, Target,
+    addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
     borders::Borders,
     code::Code,
     declarations::Declarations,
     found::Found,
-    homes::Homes,
     imported::{Imported, from},
     memory::Memory,
+    packages::Packages,
     scope::{Scope, Site, only},
     settings::Settings,
     symbols::Symbols,
@@ -24,7 +25,7 @@ use crate::{
 /// Everything names are looked up in.
 pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
-    homes: Homes<'a>,
+    addresses: Addresses<'a>,
     borders: Borders,
     memory: Memory,
 }
@@ -41,7 +42,7 @@ impl<'a> Index<'a> {
         let symbols = Symbols::new(graph, names, &declarations, &borders);
         let mut index = Self {
             code: Code { graph, names, declarations, given, symbols },
-            homes: Homes::new(graph, names, packages, settings),
+            addresses: Addresses::new(graph, names, Packages(packages), settings),
             borders,
             memory: Memory::new(graph.files.len()),
         };
@@ -62,7 +63,7 @@ impl<'a> Index<'a> {
 
     /// Where files are modules.
     const fn imported(&self) -> Imported<'_, 'a> {
-        Imported { code: &self.code, homes: &self.homes }
+        Imported { code: &self.code, addresses: &self.addresses }
     }
 
     /// Where none is.
@@ -70,7 +71,7 @@ impl<'a> Index<'a> {
         Anywhere {
             code: &self.code,
             borders: &self.borders,
-            homes: &self.homes,
+            addresses: &self.addresses,
             memory: &self.memory,
         }
     }
@@ -107,7 +108,7 @@ impl<'a> Index<'a> {
                 .map(|(from, line, path)| self.beside_file(file, *from, *line, path));
             return names.named.iter().filter_map(find).chain(files).collect();
         }
-        let package = self.homes.packages.iter().find(|package| package.path == file.path);
+        let package = self.addresses.packages.0.iter().find(|package| package.path == file.path);
         package.map_or_else(Vec::new, |package| {
             let depends = |stated| self.depends(package, file.nodes.start, stated);
             let used = package.manifest.dependencies.iter();
@@ -139,10 +140,9 @@ impl<'a> Index<'a> {
 
     fn depends(&self, from: &Package, node: u32, stated: &Dependency) -> Reference {
         let here = |directory: &String| {
-            let mut all = self.homes.packages.iter();
-            let package =
-                all.find(|one| one.speaks(&from.language) && one.directory() == directory);
-            package.and_then(|package| self.homes.entry(package))
+            let mut all = self.addresses.packages.of(&from.language);
+            let package = all.find(|one| one.directory() == directory);
+            package.and_then(|package| self.addresses.entry(package))
         };
         let (target, file) = match &stated.source {
             Source::Directory(directory) => {

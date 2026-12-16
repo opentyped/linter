@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "What a language's packager is written with"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 jsonc-parser.workspace = true

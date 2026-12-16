@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "A repository under a spec: opened, checked, locked"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 architect.workspace = true

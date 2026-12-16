@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Runs what reads a language's manifests"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 wasmtime.workspace = true

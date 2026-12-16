@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Agents that judge an architecture, as files"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 globset.workspace = true

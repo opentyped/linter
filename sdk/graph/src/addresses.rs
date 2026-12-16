@@ -2,19 +2,21 @@
 
 use std::collections::{HashMap, HashSet};
 
-use lang::{Language, Names};
+use lang::{Here, Language, Names};
 
 use crate::{
     Graph, Package,
-    module::{Modules, aside, module},
+    module::{Modules, Place, aside, module},
+    packages::Packages,
     scope::Site,
     settings::Settings,
 };
 
-/// The files by the modules they are, and the packages they are in.
-pub(crate) struct Homes<'a> {
+/// What code calls each file: by the module it is, by what its package offers, and by what
+/// settings name.
+pub(crate) struct Addresses<'a> {
     graph: &'a Graph,
-    pub(crate) packages: &'a [Package],
+    pub(crate) packages: Packages<'a>,
     /// By family of languages, as `modules`.
     settings: &'a HashMap<&'a str, Settings>,
     modules: HashMap<&'a str, Modules>,
@@ -34,11 +36,11 @@ fn asides<'a>(graph: &'a Graph, modules: &mut HashMap<&'a str, Modules>) {
     }
 }
 
-impl<'a> Homes<'a> {
+impl<'a> Addresses<'a> {
     pub(crate) fn new(
         graph: &'a Graph,
         names: &'a [Names],
-        packages: &'a [Package],
+        packages: Packages<'a>,
         settings: &'a HashMap<&'a str, Settings>,
     ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
@@ -119,5 +121,48 @@ impl<'a> Homes<'a> {
         }
         let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
         modules.exact(language.imports(), "", &parts)
+    }
+
+    /// The module at `parts` in the package they start with, or, where paths are from the
+    /// root of any, in the first that has it.
+    pub(crate) fn packaged(
+        &self,
+        site: Site,
+        parts: &[String],
+        rest: &[String],
+    ) -> Option<Place<'_>> {
+        let imports = &site.language.imports();
+        let modules = self.modules(site.language)?;
+        if imports.here == Here::Directory && imports.submodules {
+            let under = |source: &str| modules.under(imports, source, parts, rest);
+            let own = self.packages.around(site.language, &site.scope.file().path);
+            let near = own
+                .first()
+                .and_then(|own| own.manifest.roots.iter().find_map(|source| under(source)));
+            return near.or_else(|| {
+                let packages = self.packages.of(site.language);
+                let sources =
+                    packages.flat_map(|one| one.manifest.roots.iter().map(String::as_str));
+                let mut found: Vec<Place> = sources.chain([""]).filter_map(under).collect();
+                found.dedup_by(|a, b| a.files == b.files);
+                // When several have it, which is meant is for who runs it to know.
+                found.pop().filter(|_| found.is_empty())
+            });
+        }
+        let text = parts.join(&imports.separator);
+        let (package, name) = self.packages.meant(site, &text)?;
+        let after = imports.split(&text[name..], &imports.separator);
+        if let Some(files) = self.offered(package, &after.join(&imports.separator)) {
+            let files = Some(files).filter(|files| !files.is_empty())?;
+            return Some(Place { files: files.into(), rest: rest.to_vec() });
+        }
+        let mut sources = package.manifest.roots.iter();
+        let place = sources.find_map(|source| modules.under(imports, source, &after, rest));
+        // The package is certain even when what is named in it is not.
+        place.or_else(|| {
+            let entry = package.manifest.roots.iter().map(|source| modules.get(source));
+            let files = entry.into_iter().find(|files| !files.is_empty())?;
+            Some(Place { files: files.into(), rest: Vec::new() })
+        })
     }
 }

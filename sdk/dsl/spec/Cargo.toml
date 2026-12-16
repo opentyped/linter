@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "arch.spec and arch.lock: modules, layers, checks, exceptions"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 config.workspace = true

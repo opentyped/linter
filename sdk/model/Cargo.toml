@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "How alike texts are in what they mean"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 model2vec-rs.workspace = true

@@ -171,6 +171,8 @@ layer "sdk" "sdk" {
             Index "where every name leads, as the index of a book"
             Found "what looking a name up came to: where it leads, and what it is when that is certain"
             Memory "what was looked up before, so that it is not again"
+            Trail "where a search has been, so that it ends"
+            Addresses "what code calls each file: by its module, its package, or the settings"
             Sight "what can be seen of the project from one place"
             Borders "which packages the code of a package sees"
             Alias "a name that stands for others, as a path of the project"
@@ -181,6 +183,7 @@ layer "sdk" "sdk" {
             Place "where a path leads: the files of a module, and what is left of the path"
 
             Package "what a manifest is of: a name, a directory, and what it needs"
+            Packages "all of them: which a file is in, and which a name is of"
             Workspace "packages that are worked on together"
             Ecosystem "what reads the manifests of one language"
             Settings "what files as tsconfig.json say of the names below them"

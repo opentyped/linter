@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Words in names: case, globs"
 
+[lib]
+doctest = false
+
 [dependencies]
 
 [lints]

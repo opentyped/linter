@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Runs rules: WASM modules in a sandbox, asked for findings"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 kind.workspace = true

@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "The rules and languages of a release"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 architect.workspace = true

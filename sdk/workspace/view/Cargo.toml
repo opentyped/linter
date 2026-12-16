@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 description = "arch.view: what was seen of a repository, to tell what is new"
 
+[lib]
+doctest = false
+
 [dependencies]
 anyhow.workspace = true
 graph.workspace = true

@@ -7,12 +7,12 @@ use std::collections::HashSet;
 use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root, Space};
 
 use crate::{
-    Package, Spelled, Target,
+    Spelled, Target,
+    addresses::Addresses,
     ancestry::Ancestry,
     borders::Borders,
     code::Code,
     found::Found,
-    homes::Homes,
     memory::Memory,
     scope::{Scope, Site, only},
     sight::Sight,
@@ -22,7 +22,7 @@ use crate::{
 pub(crate) struct Anywhere<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
     pub(crate) borders: &'i Borders,
-    pub(crate) homes: &'i Homes<'a>,
+    pub(crate) addresses: &'i Addresses<'a>,
     pub(crate) memory: &'i Memory,
 }
 
@@ -220,9 +220,8 @@ impl<'i> Anywhere<'i, '_> {
     /// The imports that every file of the package `site` is in has.
     pub(crate) fn imports_of_all(&self, site: Site) -> Vec<&'i Binding> {
         let package = |path: &str| {
-            let holds = self.homes.packages.iter().filter(|one| one.speaks(site.language));
-            let holds = holds.filter(|one| one.holds(path)).map(Package::directory);
-            holds.max_by_key(|directory| directory.len())
+            let around = self.addresses.packages.around(site.language, path);
+            around.first().map(|one| one.directory())
         };
         let own = package(&site.scope.file().path);
         let all = self.code.declarations.shared.iter().filter(|(file, _)| {
