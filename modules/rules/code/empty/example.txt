@@ -130,3 +130,4 @@ src/lib.rs:7: `Parens` holds nothing, and is made for nothing
 src/lib.rs:9: `Never` holds nothing, and is made for nothing
 src/lib.rs:11: `Functions` holds nothing, and is made for nothing
 src/lib.rs:44: `Handled` holds nothing, and is made for nothing
+src/lib.rs:51: `Uses` has nothing but a reference to `Wallet`

@@ -11,7 +11,7 @@
 //! `own=#true` asks for something of its own: one that has nothing but a reference to another type
 //! of the project is functions about that one, and they are its.
 
-use kit::{Config, Kind, Node, Project, Result};
+use kit::{Config, Kind, Node, Project, Reference, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let kinds = project.kinds(config.word()?)?;
@@ -26,7 +26,9 @@ fn check(config: &Config, project: &Project) -> Result {
             continue;
         }
         kit::code::tells(path, Kind::Field)?;
-        let borrowed = nodes.iter().filter(|_| own).filter_map(|node| Some((node, only(node)?)));
+        let named = if own { kit::code::references(path) } else { Vec::new() };
+        let borrowed =
+            nodes.iter().filter(|_| own).filter_map(|node| Some((node, only(node, &named)?)));
         found.extend(borrowed.map(|(node, other)| {
             let message = format!("`{}` has nothing but a reference to `{other}`", node.name);
             let hint =
@@ -42,13 +44,20 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-/// The type of the project that all `node` has is a reference to.
-fn only(node: &Node) -> Option<String> {
+/// The type of the project that all `node` has is a reference to: one of those `named` in its file.
+fn only(node: &Node, named: &[Reference]) -> Option<String> {
     let inside = kit::code::inside(node);
     let mut fields = inside.iter().filter(|inner| inner.kind == Kind::Field);
     let field = fields.next().filter(|_| fields.next().is_none())?;
-    let is_borrowed = field.returns.as_ref().is_some_and(|kind| kind.starts_with('&'));
-    field.makes.as_ref().filter(|_| is_borrowed).map(|other| other.name.clone())
+    let kind = field.returns.as_deref()?.strip_prefix('&')?;
+    // `&'a mut Wallet<'a>` is a reference to a `Wallet`.
+    let plain = kind.split('<').next().unwrap_or_default().trim();
+    let name = plain.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next()?;
+    let is = |one: &&Reference| {
+        let parts = one.name.text.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next();
+        one.line == field.line && one.declared.is_some() && parts == Some(name)
+    };
+    named.iter().any(|one| is(&one)).then(|| name.to_owned())
 }
 
 fn is_empty(node: &Node) -> bool {
