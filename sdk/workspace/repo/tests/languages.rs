@@ -131,3 +131,17 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
     }
     Ok(())
 }
+
+/// A lambda or a function that is given something has that one's members before what is around it:
+/// what a name is there, only a type says.
+#[test]
+fn a_name_is_open_where_something_is_given() -> Result<()> {
+    let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "kotlin").context("kotlin")?;
+    let note = node(&graph, "note")?;
+    for (from, uses) in [("sure", true), ("lambda", false), ("receiver", false)] {
+        let found = graph.dependencies(node(&graph, from)?);
+        assert_eq!(found.iter().any(|it| it.to == Some(note.id)), uses, "{from}");
+        assert!(found.iter().any(|it| it.name.text.ends_with("note")), "{from}");
+    }
+    Ok(())
+}

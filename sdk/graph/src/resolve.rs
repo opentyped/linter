@@ -95,7 +95,9 @@ impl Index<'_> {
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
     pub(crate) fn find(&self, site: Site, named: &Named) -> Option<Reference> {
         let site = Site { node: named.from, at: named.at, space: named.space, ..site };
-        let (mut name, Found { target, to, origins }) = self.look(site, &named.path)?;
+        let (mut name, found) = self.look(site, &named.path)?;
+        let found = if named.unsure { Found::at(Target::Unknown, None) } else { found };
+        let Found { target, to, origins } = found;
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
@@ -258,7 +260,9 @@ impl Index<'_> {
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {
-            return Found::at(Target::Unknown, None);
+            // All of it is in each of them; something in it that none declares is not known.
+            let all = place.rest.is_empty().then(|| Target::Several(place.files.to_vec()));
+            return Found::at(all.unwrap_or(Target::Unknown), None);
         }
         let to = self.through(&place);
         let origins =

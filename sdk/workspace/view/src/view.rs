@@ -126,7 +126,8 @@ fn uses(graph: &Graph, layers: &[Layer]) -> BTreeMap<String, BTreeSet<String>> {
         let to = match &reference.target {
             Target::File(file) => instance(*file),
             Target::External(name) => Some(format!("package {name}")),
-            Target::Unknown => None,
+            // Which of them is not certain, and what is kept is.
+            Target::Several(_) | Target::Unknown => None,
         };
         let others = uses.entry(from.clone()).or_default();
         others.extend(to.filter(|to| *to != from));

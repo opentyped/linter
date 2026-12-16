@@ -63,6 +63,8 @@ pub struct Named {
     pub all: bool,
     /// Whether it is test code, though what it is in is not.
     pub test: bool,
+    /// Whether it may be of something else than what is around it, which only its type says.
+    pub unsure: bool,
 }
 
 /// What an import makes known.
@@ -199,6 +201,8 @@ impl Reader<'_> {
         references.retain(|(.., syntax)| !given.contains(&syntax.id()));
         let imports: Vec<Range<usize>> =
             of(Role::Import).iter().map(|(_, syntax)| syntax.byte_range()).collect();
+        let own: Vec<Range<usize>> =
+            of(Role::Given).iter().map(|(_, syntax)| syntax.byte_range()).collect();
         let mut end = 0;
         for (space, one, syntax) in references {
             let bytes = one.bytes(syntax);
@@ -212,7 +216,8 @@ impl Reader<'_> {
             if (inside && part()) || imports.iter().any(holds) {
                 continue;
             }
-            used.push(self.reference(space, one, syntax));
+            let unsure = space != Space::Type && own.iter().any(holds);
+            used.push(Named { unsure, ..self.reference(space, one, syntax) });
         }
         used
     }
@@ -235,6 +240,7 @@ impl Reader<'_> {
             space: Some(space),
             all: false,
             test: false,
+            unsure: false,
         }
     }
 
@@ -261,7 +267,8 @@ impl Reader<'_> {
             let text = path.iter().map(|part| self.text(*part)).collect::<Vec<_>>().join(separator);
             let (from, line, at) = (self.around(path[0]), row(path[0]), path[0].start_byte());
             let path = Path { text, member: None, rooted: false };
-            Named { from, line, at, path, space: Some(Space::Type), all: false, test: false }
+            let space = Some(Space::Type);
+            Named { from, line, at, path, space, all: false, test: false, unsure: false }
         };
         paths.iter().filter(|path| path.len() > 1).map(named).collect()
     }
@@ -290,7 +297,8 @@ impl Reader<'_> {
             let mut to = Path { text, member: member.clone(), rooted };
             let (all, path) = (import.all || open, to.clone());
             let at = syntax.start_byte();
-            names.named.push(Named { from, line, at, path, space: None, all, test: hidden });
+            let (space, unsure) = (None, false);
+            names.named.push(Named { from, line, at, path, space, all, test: hidden, unsure });
             let gives = match (name, imports.names.default) {
                 _ if all => Gives::All,
                 (Some(name), _) => Gives::Name(name),

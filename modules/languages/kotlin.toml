@@ -1,0 +1,139 @@
+name = "kotlin"
+# Java and Kotlin import each other's files.
+family = "jvm"
+
+# Nothing defines where what it depends on is: a build keeps it out of the repository.
+installed = []
+
+[[grammars]]
+extensions = ["kt", "kts"]
+module = "https://github.com/tree-sitter-grammars/tree-sitter-kotlin/releases/download/v1.1.0/tree-sitter-kotlin.wasm"
+sha256 = "7009d69453bc8735e438b2818a633efb21c88f99782769abba60dffedfab73f7"
+
+[imports]
+separator = "."
+here = "namespace"
+
+[imports.scope]
+inherited = true
+
+[imports.names]
+keyword = "import "
+alias = [" as "]
+all = ["*"]
+generics = "<"
+
+[package]
+manifest = "pom.xml"
+module = "../../target/wasm32-wasip2/release/maven.wasm"
+
+[query]
+closing = "*/"
+without = ["struct", "union", "trait", "impl", "module", "macro"]
+text = '''
+(package_header (qualified_identifier) @namespace)
+
+(class_declaration "class" name: (_) @name) @class
+(class_declaration "interface" name: (_) @name) @interface
+(class_declaration (modifiers (class_modifier "enum")) name: (_) @name) @enum
+(enum_entry (identifier) @name) @enum-member @public
+; There is one of it: what is in it is called through its name.
+(object_declaration name: (_) @name) @class
+(type_alias type: (_) @name) @type-alias
+
+(source_file (function_declaration name: (_) @name) @function)
+(class_body (function_declaration name: (_) @name) @method)
+(enum_class_body (function_declaration name: (_) @name) @method)
+
+(source_file (property_declaration "val" (variable_declaration (identifier) @name (_)? @type)) @constant)
+(source_file (property_declaration "var" (variable_declaration (identifier) @name (_)? @type)) @variable)
+(object_declaration (class_body (property_declaration "val" (variable_declaration (identifier) @name (_)? @type)) @constant))
+(object_declaration (class_body (property_declaration "var" (variable_declaration (identifier) @name (_)? @type)) @variable))
+(companion_object (class_body (property_declaration "val" (variable_declaration (identifier) @name (_)? @type)) @constant))
+(companion_object (class_body (property_declaration "var" (variable_declaration (identifier) @name (_)? @type)) @variable))
+(class_declaration (class_body (property_declaration (variable_declaration (identifier) @name (_)? @type)) @field))
+(enum_class_body (property_declaration (variable_declaration (identifier) @name (_)? @type)) @field)
+(class_parameter ["val" "var"] . (identifier) @name . (_) @type) @field
+
+; Below an annotation, the grammar reads `const val A = 1` and `data object A` as `a infix b`. No name
+; is a keyword: what else it reads one as, it does not read.
+((annotated_expression (infix_expression . (identifier) . (identifier) @_is . (identifier) @name .)) @class @public
+  (#any-of? @_is "class" "object"))
+((annotated_expression (infix_expression . (identifier) . (identifier) @_is . (identifier) @name .)) @interface @public
+  (#eq? @_is "interface"))
+((annotated_expression (infix_expression . (identifier) . (identifier) @_is . (identifier) @name .)) @constant @public
+  (#eq? @_is "val"))
+((identifier) @broken
+  (#any-of? @broken "class" "interface" "object" "val" "var" "fun" "package" "typealias" "when" "if" "else" "for" "while" "do" "try" "throw" "return" "is" "in" "as"))
+
+; `Wallet::class` is all a keyword may be called by.
+((navigation_expression "::" . (identifier) @_is .) (#eq? @_is "class"))
+
+; What says nothing is for everyone; `internal` is for its module alone.
+[
+  (class_declaration) (object_declaration) (type_alias) (function_declaration) (property_declaration)
+  (class_parameter)
+] @public
+(class_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(object_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(type_alias (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(function_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(property_declaration (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(class_parameter (modifiers (visibility_modifier ["private" "protected" "internal"]) @private))
+(class_declaration (modifiers (annotation) @attribute)) @of
+(object_declaration (modifiers (annotation) @attribute)) @of
+(function_declaration (modifiers (annotation) @attribute)) @of
+(property_declaration (modifiers (annotation) @attribute)) @of
+
+(class_declaration (delegation_specifiers (delegation_specifier (user_type) @implements)))
+(class_declaration (delegation_specifiers (delegation_specifier (constructor_invocation (user_type) @implements))))
+(object_declaration (delegation_specifiers (delegation_specifier (user_type) @implements)))
+(object_declaration (delegation_specifiers (delegation_specifier (constructor_invocation (user_type) @implements))))
+(function_declaration (function_value_parameters) . [(user_type) (nullable_type) (function_type) (parenthesized_type) (non_nullable_type)] @returns)
+(function_declaration (function_value_parameters (parameter (identifier) @name . (_) @type) @param))
+
+(if_expression) @branch
+(if_expression "else" . (_) @arm)
+(when_expression) @match
+(when_entry) @arm
+[(for_statement) (while_statement) (do_while_statement)] @loop
+[(lambda_literal) (anonymous_function)] @closure
+(call_expression (value_arguments) @arguments) @call
+(call_expression (annotated_lambda) @arguments) @call
+(return_expression) @return
+[(string_literal) (multiline_string_literal) (character_literal) (number_literal) (float_literal)] @literal
+; These are names to the grammar.
+((identifier) @literal @local (#any-of? @literal "true" "false" "null"))
+[(line_comment) (block_comment)] @comment
+
+; What these are given, a type says alone.
+(lambda_literal) @given
+(anonymous_function) @given
+(object_literal) @given
+(function_declaration [(user_type) (nullable_type) (parenthesized_type)] . name: (_)) @given
+(property_declaration [(user_type) (nullable_type) (parenthesized_type)] . (variable_declaration)) @given
+
+(block (property_declaration (variable_declaration (identifier) @local)))
+(block (property_declaration (multi_variable_declaration (variable_declaration (identifier) @local))))
+(block (function_declaration name: (_) @local))
+(lambda_literal (property_declaration (variable_declaration (identifier) @local)))
+(lambda_literal (property_declaration (multi_variable_declaration (variable_declaration (identifier) @local))))
+(lambda_parameters (variable_declaration (identifier) @local))
+(lambda_parameters (multi_variable_declaration (variable_declaration (identifier) @local)))
+(for_statement (variable_declaration (identifier) @local))
+(for_statement (multi_variable_declaration (variable_declaration (identifier) @local)))
+(when_subject (variable_declaration (identifier) @local))
+(catch_block (identifier) @local)
+(primary_constructor (class_parameters (class_parameter (identifier) @local)))
+(type_parameter (identifier) @local.type)
+
+(import) @import
+
+(user_type) @reference.type
+(call_expression . (identifier) @reference.near)
+(call_expression . (navigation_expression . (identifier)) @reference.near)
+(navigation_expression . (identifier)) @reference.near
+(navigation_expression (this_expression) (identifier) @reference.member)
+(callable_reference . (user_type) @reference.type)
+(callable_reference . (identifier) @reference.type)
+'''

@@ -10,7 +10,7 @@ impl Reference {
     /// What the project only passes on is what it is outside.
     #[must_use]
     pub fn names(&self, glob: &str) -> bool {
-        let outside = !matches!(self.target, Target::File(_));
+        let outside = !matches!(self.target, Target::File(_) | Target::Several(_));
         self.name.is(glob, outside)
             || self.target.is_package(glob)
             || self.origins.iter().any(|one| one.name.is(glob, true) || one.target.is_package(glob))
@@ -41,6 +41,17 @@ impl Reference {
 }
 
 impl Target {
+    /// The files of the project it may be in: one, or of all of something each, where only what holds
+    /// for every one is certain.
+    #[must_use]
+    pub fn files(&self) -> &[String] {
+        match self {
+            Self::File(file) => std::slice::from_ref(file),
+            Self::Several(files) => files,
+            Self::External(_) | Self::Unknown => &[],
+        }
+    }
+
     fn is_package(&self, glob: &str) -> bool {
         matches!(self, Self::External(name) if word::matches(glob, name))
     }

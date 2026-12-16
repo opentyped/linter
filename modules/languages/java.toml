@@ -1,4 +1,6 @@
 name = "java"
+# Java and Kotlin import each other's files.
+family = "jvm"
 
 # Nothing defines where what it depends on is: a build keeps it out of the repository.
 installed = []

@@ -19,7 +19,7 @@ fn check(_: &Config, project: &Project) -> Result {
     for path in &project.sources {
         let Some(package) = project.package(path) else { continue };
         let names = project.references(path).into_iter();
-        let names = names.filter_map(|named| what(project, &named));
+        let names = names.flat_map(|named| what(project, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
     let mut found = Vec::new();
@@ -33,7 +33,7 @@ fn check(_: &Config, project: &Project) -> Result {
         let unused = project
             .references(path)
             .into_iter()
-            .filter(|stated| what(project, stated).is_some_and(|what| !used.contains(&what)));
+            .filter(|stated| what(project, stated).iter().any(|what| !used.contains(what)));
         found.extend(unused.map(|stated| {
             let message = format!("needs `{}`, which no code here names", stated.name.text);
             kit::finding(path, stated.line, message)
@@ -43,14 +43,14 @@ fn check(_: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-/// The package that is named: one from outside by its name, one of the project by its
-/// manifest.
-fn what(project: &Project, reference: &Reference) -> Option<String> {
-    match &reference.target {
-        Target::External(name) => Some(name.clone()),
-        Target::File(path) => project.package(path).map(|package| package.manifest),
-        Target::Unknown => None,
+/// The package that is named: one from outside by its name, one of the project by its manifest. Of
+/// what is in several, each may be meant.
+fn what(project: &Project, reference: &Reference) -> Vec<String> {
+    if let Target::External(name) = &reference.target {
+        return vec![name.clone()];
     }
+    let files = reference.target.files().iter();
+    files.filter_map(|path| Some(project.package(path)?.manifest)).collect()
 }
 
 kit::rule!(check);

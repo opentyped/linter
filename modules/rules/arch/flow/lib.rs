@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use kit::{Config, Place, Project, Result, Target};
+use kit::{Config, Place, Project, Result};
 
 fn check(_: &Config, project: &Project) -> Result {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
@@ -31,9 +31,12 @@ fn check(_: &Config, project: &Project) -> Result {
         // A file is told once of each layer it should not use.
         let mut told = BTreeSet::new();
         for reference in project.references(path) {
-            let Target::File(to) = &reference.target else { continue };
-            let there = project.places(to);
-            let Some(level) = there.last().and_then(|place| place.level) else { continue };
+            // Of all that it may be, the most general.
+            let all = reference.target.files().iter().map(|to| project.places(to));
+            let all = all.map(|there| Some((there.last()?.level?, there)));
+            let Some(all) = all.collect::<Option<Vec<_>>>() else { continue };
+            let least = all.into_iter().min_by_key(|(level, _)| *level);
+            let Some((level, there)) = least else { continue };
             if level > own && told.insert(names(&there)) {
                 let (name, there) = (&reference.name.text, names(&there));
                 let message = format!("is {own}, and uses `{name}` of `{there}`, which is {level}");

@@ -134,6 +134,9 @@ interface project {
     variant target {
         /// A file of the project.
         file(string),
+        /// All of something that is in several files of it, as a namespace: one file for each place
+        /// in the layers it is in. Only what holds for every one of them is certain.
+        several(list<string>),
         /// A package from outside it that its manifest names.
         external(string),
         /// Not resolved: nothing is known, so nothing should be concluded.

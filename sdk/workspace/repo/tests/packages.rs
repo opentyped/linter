@@ -451,6 +451,40 @@ const CASES: &[Case] = &[
         ],
         &["src/ui/a.ts:1"],
     ),
+    // All of a namespace that is in several files: only where each of them is in another layer is it
+    // certain. Java and Kotlin have the same ones.
+    (
+        "java kotlin",
+        r#"layer "db" "src/db" { uses }
+        layer "split" "src/split" { uses }
+        layer "near" "src/near" { uses }
+        layer "page" "src/page" { uses }"#,
+        &[
+            ("src/db/One.java", "package a.db;\npublic class One {}\n"),
+            ("src/db/Two.kt", "package a.db\n\nclass Two\n"),
+            ("src/split/Three.java", "package a.split;\npublic class Three {}\n"),
+            ("src/page/Four.kt", "package a.split\n\nclass Four\n"),
+            ("src/near/Near.java", "package a.near;\nimport a.db.Two;\npublic class Near {}\n"),
+            (
+                "src/page/Page.kt",
+                "package a.page\n\nimport a.db.*\nimport a.split.*\n\nclass Page\n",
+            ),
+        ],
+        &["src/near/Near.java:2", "src/page/Page.kt:3"],
+    ),
+    // What the grammar of Kotlin takes for an expression, below an annotation.
+    (
+        "kotlin",
+        r#"layer "marks" "marks" { uses }
+        layer "page" "page" { uses }"#,
+        &[
+            ("marks/Mark.kt", "package a.marks\n\n@Retention\nannotation class Mark\n"),
+            ("marks/Size.kt", "package a.marks\n\n@Mark\nconst val SIZE = 1\n"),
+            ("page/One.kt", "package a.page\n\nimport a.marks.Mark\n"),
+            ("page/Two.kt", "package a.page\n\nimport a.marks.SIZE\n\nval kind = One::class\n"),
+        ],
+        &["page/One.kt:3", "page/Two.kt:3"],
+    ),
     // Names for files of the project: taken from another file, found below `baseUrl`, said by those
     // a file refers to. Not those of a file nearer, nor where two do not agree.
     (

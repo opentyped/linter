@@ -99,7 +99,7 @@ fn describe(graph: &Graph, node: &Node) -> Value {
 pub(crate) fn leads<'a>(graph: &'a Graph, reference: &Reference) -> Option<&'a str> {
     match reference.target {
         Target::File(file) => Some(&graph.files[file as usize].path),
-        Target::External(_) | Target::Unknown => None,
+        Target::Several(_) | Target::External(_) | Target::Unknown => None,
     }
 }
 
@@ -117,6 +117,7 @@ fn show(graph: &Graph, node: &Node, sees: Sees) -> Value {
         Some(match (&reference.target, reference.to.map(|to| &graph.nodes[to as usize])) {
             (_, Some(to)) => format!("{text} in {}", at(graph, to, to.span.first)),
             (Target::File(file), None) => format!("{text} in {}", graph.files[*file as usize].path),
+            (Target::Several(files), None) => format!("{text} in {} files", files.len()),
             (Target::External(name), None) => format!("{text} in the package {name}"),
             (Target::Unknown, None) => return None,
         })

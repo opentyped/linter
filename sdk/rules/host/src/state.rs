@@ -1,6 +1,7 @@
 //! What a rule may ask, answered.
 
 use std::{
+    collections::{HashMap, HashSet},
     path::{Component, Path, PathBuf},
     process::Command,
     sync::Arc,
@@ -8,7 +9,7 @@ use std::{
 
 use graph::{Graph, Target as Place};
 use packager::{Dependency, Offer, Purpose};
-use spec::Located;
+use spec::{Located, place};
 use wasmtime::component::ResourceTable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
@@ -32,11 +33,29 @@ pub(crate) struct State {
     pub(crate) run: Vec<String>,
     /// Those of them it asked for.
     pub(crate) ran: Vec<String>,
+    /// What was said of things in several files, by the first of them: a file is in one such thing.
+    pub(crate) spread: HashMap<u32, Vec<String>>,
 }
 
 impl State {
     fn graph(&self) -> &Graph {
         &self.project.graph
+    }
+
+    /// One of `files` for each place they are in.
+    fn several(&mut self, files: &[u32]) -> Vec<String> {
+        let Some(first) = files.first() else { return Vec::new() };
+        let project = Arc::clone(&self.project);
+        let one_each = || {
+            let mut seen = HashSet::new();
+            let files = files.iter().map(|file| &project.graph.files[*file as usize]);
+            let files = files.filter(|file| {
+                let places = place(&project.spec.layers, located(file));
+                seen.insert(places.into_iter().last().map(|place| place.instance))
+            });
+            files.map(|file| file.path.clone()).collect()
+        };
+        self.spread.entry(*first).or_insert_with(one_each).clone()
     }
 }
 
@@ -86,15 +105,17 @@ impl project::Host for State {
     }
 
     fn references(&mut self, path: String) -> Vec<Reference> {
-        let graph = self.graph();
+        let project = Arc::clone(&self.project);
+        let graph = &project.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
         let spell = |reference: &graph::Reference, name: &graph::Spelled| Spelled {
             text: name.text.clone(),
             parts: graph.parts(reference, name),
         };
-        let aim = |target: &Place| match target {
+        let mut aim = |target: &Place| match target {
             Place::File(file) => Target::File(graph.files[*file as usize].path.clone()),
+            Place::Several(files) => Target::Several(self.several(files)),
             Place::External(name) => Target::External(name.clone()),
             Place::Unknown => Target::Unknown,
         };
@@ -178,7 +199,7 @@ impl project::Host for State {
     fn places(&mut self, path: String) -> Vec<project::Place> {
         let file = self.graph().file(&path);
         let file = file.map_or(Located { path: &path, joined: false }, located);
-        let places = spec::place(&self.project.spec.layers, file).into_iter();
+        let places = place(&self.project.spec.layers, file).into_iter();
         places
             .map(|place| project::Place {
                 layer: place.layer,

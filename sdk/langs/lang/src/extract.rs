@@ -61,7 +61,8 @@ impl Extract {
         let (names, types) = (reader.names(&matches), reader.types(&matches, &placed));
         let code = reader.code(&matches);
         let allows = reader.allows(&matches);
-        Self { nodes: reader.nodes, code, names, types, allows, broken: broken(tree.root_node()) }
+        let broken = broken(tree.root_node()).or_else(|| misread(&matches));
+        Self { nodes: reader.nodes, code, names, types, allows, broken }
     }
 }
 
@@ -73,6 +74,17 @@ fn broken(node: tree_sitter::Node) -> Option<u32> {
     let mut cursor = node.walk();
     let inside = node.children(&mut cursor).find_map(broken);
     inside.or_else(|| Some(node.start_position().row as u32 + 1))
+}
+
+/// The line of the first thing of `matches` that the grammar takes for what it is not.
+fn misread(matches: &[Match]) -> Option<u32> {
+    let of = |role: Role| {
+        let all = matches.iter().flat_map(|one| &one.captures);
+        all.filter(move |(is, _)| *is == role).map(|(_, syntax)| syntax)
+    };
+    let known: HashSet<usize> = of(Role::Nothing).map(Piece::id).collect();
+    let lines = of(Role::Broken).filter(|syntax| !known.contains(&syntax.id()));
+    lines.map(|syntax| syntax.start_position().row as u32 + 1).min()
 }
 
 impl Reader<'_> {

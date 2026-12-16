@@ -184,6 +184,7 @@ impl Runner {
                 project: Arc::clone(project),
                 run: rule.run.clone(),
                 ran: Vec::new(),
+                spread: HashMap::new(),
             };
             let mut store = Store::new(&self.engine, state);
             let module = rule.module.instantiate(&mut store)?;

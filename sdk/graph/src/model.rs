@@ -48,6 +48,8 @@ pub struct Reference {
 pub enum Target {
     /// In this file, an index into [`Graph::files`].
     File(u32),
+    /// All of something that is in these files, as a namespace: which of them, the name does not say.
+    Several(Vec<u32>),
     /// In a package from outside the project that its manifest names.
     External(String),
     /// Not known: the language's own library, code that is generated, a mistake.

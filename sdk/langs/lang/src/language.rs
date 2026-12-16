@@ -77,6 +77,12 @@ pub(crate) enum Role {
     Locals,
     Since,
     Until,
+    /// Code that is given something whose members it names as its own, before all that is around it: a
+    /// lambda or a function with a receiver. What a name is there, its syntax does not say.
+    Given,
+    /// What the grammar takes for something it is not, and says nothing of. Where another pattern has
+    /// a `@_name` for it, that knows what it is.
+    Broken,
     /// The namespace or package the file is in.
     Namespace,
     /// Where a call's arguments start: what it calls is before.
@@ -260,6 +266,8 @@ impl Role {
             "locals" => Self::Locals,
             "locals.since" => Self::Since,
             "locals.until" => Self::Until,
+            "given" => Self::Given,
+            "broken" => Self::Broken,
             "namespace" => Self::Namespace,
             "arguments" => Self::Arguments,
             "rest" => Self::Rest,

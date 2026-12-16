@@ -13,9 +13,9 @@ confine "std::process::Command" { to "apps" }
 cycles "files"
 ```
 
-Rust, TypeScript, JavaScript, Python, Go, Java, PHP, Elixir, Solidity, Scala and Dart. Every rule is a
-WASM module of its own, pinned by its SHA-256. A name it cannot be sure of is unknown, and nothing is
-said of it.
+Rust, TypeScript, JavaScript, Python, Go, Java, Kotlin, PHP, Elixir, Solidity, Scala and Dart. Every
+rule is a WASM module of its own, pinned by its SHA-256. A name it cannot be sure of is unknown, and
+nothing is said of it.
 
 ## With an agent
 
