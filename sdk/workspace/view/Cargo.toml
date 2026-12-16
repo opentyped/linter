@@ -3,17 +3,15 @@ name = "view"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "arch.view: what was seen of a repository, to tell what is new"
+description = "arch.view: the problems that were accepted, to tell what is new"
 
 [lib]
 doctest = false
 
 [dependencies]
 anyhow.workspace = true
-graph.workspace = true
 host.workspace = true
 kdl.workspace = true
-spec.workspace = true
 
 [lints]
 workspace = true

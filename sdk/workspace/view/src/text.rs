@@ -1,11 +1,9 @@
-use std::collections::BTreeSet;
-
 use anyhow::{Context as _, Result, bail};
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 
 use crate::view::{Problem, View};
 
-const HEAD: &str = "// What `linter view` saw. `linter check` tells what is new since.\n";
+const HEAD: &str = "// Problems that were accepted. `linter check` tells what is new since.\n";
 
 impl View {
     /// Reads the text of an `arch.view`.
@@ -26,7 +24,8 @@ impl View {
                         path: first,
                         message: words.next().context("arch.view: a problem says nothing")?,
                     }),
-                    "layers" => drop(view.layers.insert(first, words.collect::<BTreeSet<_>>())),
+                    // What each layer used, as it was kept up to 0.1.3: that is for the spec to say.
+                    "layers" => {}
                     other => bail!("arch.view has no `{other}`"),
                 }
             }
@@ -38,19 +37,7 @@ impl View {
     #[must_use]
     pub fn text(&self) -> String {
         let problems = self.problems.iter().map(|one| line(&one.rule, &[&one.path, &one.message]));
-        let layers = self.layers.iter().map(|(name, uses)| {
-            line(
-                "layer",
-                &std::iter::once(name).chain(uses).map(String::as_str).collect::<Vec<_>>(),
-            )
-        });
-        let mut text = HEAD.to_owned();
-        let parts: [(&str, String); 2] =
-            [("problems", problems.collect()), ("layers", layers.collect())];
-        for (name, inside) in parts {
-            text.extend(["\n", name, " {\n", &inside, "}\n"]);
-        }
-        text
+        format!("{HEAD}\nproblems {{\n{}}}\n", problems.collect::<String>())
     }
 }
 

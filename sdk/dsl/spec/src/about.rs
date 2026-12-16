@@ -45,6 +45,10 @@
 //! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what is test
 //!   code as a whole; what a language marks as a test is known already.
 //!
+//! It defines the architecture. A perfect one is where things can be added and removed, and nothing has
+//! to be modified: so it says where things go, how they have to be and from where they may be used, and
+//! lists nothing of what is there today.
+//!
 //! Whatever is written and means nothing is an error or a finding: a misspelled property, a path
 //! that matches no file, an allowance nothing needs.
 //!

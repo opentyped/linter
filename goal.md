@@ -7,6 +7,10 @@ its architecture written down, and to be judged by it. This is those three, for 
    a question; what uses what; what is like this already.
 2. **Describe.** `arch.spec` says what each folder is, what is in it and what it may use. It is what an
    agent reads first, and the linter holds every change to it.
+   Its goal is to define the architecture. A perfect one is where things can be added and removed, and
+   nothing has to be modified: so the spec says where things go, how they have to be and from where they
+   may be used, and then stays as it is. It lists nothing of what is there today, and does not say which
+   libraries are taken.
 3. **Judge.** *Architects*: agents that each know one thing, as layout or domains, and say what to
    improve. What one of them decides goes into `arch.spec`, so that it stays decided.
 
@@ -94,7 +98,7 @@ cargo modules                                      # rules and packs, as WASM
 npm --prefix apps/view/ui install && npm --prefix apps/view/ui run build
 cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
-linter view                                        # keep arch.view: --accept takes what is wrong now as known
+linter view --accept                               # accept what is wrong now: later checks tell what is new
 linter place <path>                                # what a file is held to, before it is written
 linter overview                                    # the whole project: its layers, what each is for and uses
 linter search "<question>" | like <name>          # code about something, and what is like something

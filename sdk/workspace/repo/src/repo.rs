@@ -33,7 +33,7 @@ impl Checked {
     /// What there is to see.
     #[must_use]
     pub fn view(&self) -> View {
-        View::new(&self.project.graph, &self.project.spec.layers, &self.findings)
+        View::new(&self.findings)
     }
 }
 
@@ -134,8 +134,7 @@ impl Repo {
     pub fn judge(&self, programs: Programs) -> Result<Checked> {
         let mut checked = self.check(&self.kept.locked()?, programs)?;
         if let Some(seen) = self.kept.seen()? {
-            let now = checked.view();
-            seen.know(&now, &mut checked.findings);
+            seen.know(&mut checked.findings);
         }
         Ok(checked)
     }

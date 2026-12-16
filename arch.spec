@@ -15,14 +15,12 @@ rule "flow" "target/wasm32-wasip2/release/flow.wasm"
 rule "cohesive" "target/wasm32-wasip2/release/cohesive.wasm"
 rule "inherit" "target/wasm32-wasip2/release/inherit.wasm"
 rule "opens" "target/wasm32-wasip2/release/opens.wasm"
-rule "carries" "target/wasm32-wasip2/release/carries.wasm"
 rule "versions" "target/wasm32-wasip2/release/versions.wasm"
 rule "origins" "target/wasm32-wasip2/release/origins.wasm"
 rule "owned" "target/wasm32-wasip2/release/owned.wasm"
 rule "files" "target/wasm32-wasip2/release/files.wasm"
 rule "deny" "target/wasm32-wasip2/release/deny.wasm"
 rule "confine" "target/wasm32-wasip2/release/confine.wasm"
-rule "external" "target/wasm32-wasip2/release/external.wasm"
 rule "unused" "target/wasm32-wasip2/release/unused.wasm"
 rule "cycles" "target/wasm32-wasip2/release/cycles.wasm"
 rule "each" "target/wasm32-wasip2/release/each.wasm"
@@ -61,8 +59,6 @@ owned
 layer "word" "packages/word" {
     describe std "names and globs, generic: compiled into every rule"
     uses
-    external
-    carries
 }
 layer "sdk" "sdk" {
     describe external "what loads modules and puts together what they say; no terminal, no exit"
@@ -94,13 +90,10 @@ layer "sdk" "sdk" {
         layer "config" "config" {
             describe "one node of it, as a rule gets it"
             uses
-            external "serde" "serde_json"
-            carries "serde" "serde_json"
         }
         layer "spec" "spec" {
             describe "all of it: modules, layers, checks"
             uses "config"
-            external "anyhow" "globset" "kdl" "serde" "serde_json" "toml"
         }
     }
 
@@ -113,13 +106,10 @@ layer "sdk" "sdk" {
         layer "kind" "kind" {
             describe "the words for what code is made of"
             uses
-            external
-            carries
         }
         layer "lang" "lang" {
             describe "grammars and queries, into the same tree for every language"
             uses "kind"
-            external "anyhow" "serde" "toml" "tree_sitter"
         }
     }
 
@@ -134,13 +124,10 @@ layer "sdk" "sdk" {
         layer "sdk" "sdk" {
             describe "what a pack is written with: compiled into it, so it knows nothing else"
             uses
-            external "anyhow" "jsonc_parser" "wit_bindgen"
-            carries "anyhow" "jsonc_parser" "wit_bindgen"
         }
         layer "host" "host" {
             describe "runs packs"
             uses
-            external "anyhow" "wasmtime" "wasmtime_wasi"
         }
     }
 
@@ -149,20 +136,17 @@ layer "sdk" "sdk" {
         describe "code and manifests together: what is declared and what uses what; search, outlines, clusters"
         uses "langs" "packs/host"
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "anyhow" "globset" "leiden_rs" "rayon" "rust_stemmers" "thread_local"
     }
 
     layer "architect" "architect" {
         describe "agents that judge an architecture, as files: what one is told, and in which order they work"
         uses
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "anyhow" "globset" "serde" "serde_saphyr"
     }
     layer "model" "model" {
         describe "how alike texts are in what they mean, for search"
         uses
         files { require "Cargo.toml" "src/lib.rs"; only }
-        external "anyhow" "model2vec_rs" "serde" "toml"
     }
     layer "rules" "rules" {
         describe "runs rules on the graph"
@@ -174,15 +158,12 @@ layer "sdk" "sdk" {
         layer "sdk" "sdk" {
             describe "what a rule is written with: compiled into it"
             uses
-            external "serde_json" "wit_bindgen"
-            carries "serde" "serde_json" "wit_bindgen"
             deny "spec" "graph" "packager" hint="it is compiled into every rule: `config` and `kind` are all it needs"
         }
         // The only one that knows what a rule may do.
         layer "host" "host" {
             describe "runs rules, and the programs a spec lets them run"
             uses
-            external "anyhow" "rayon" "serde" "serde_json" "ts_rs" "wasmtime" "wasmtime_wasi"
         }
     }
 
@@ -193,17 +174,14 @@ layer "sdk" "sdk" {
         layer "view" "view" {
             describe "arch.view: the problems that are known, and what each layer used"
             uses
-            external "anyhow" "kdl"
         }
         layer "catalog" "catalog" {
             describe "the rules and languages a release has"
             uses
-            external "anyhow" "serde" "serde_json"
         }
         layer "repo" "repo" {
             describe "opens, checks and locks a repository"
             uses "view" "catalog"
-            external "anyhow" "cacache" "git2" "ureq"
         }
     }
 }
@@ -244,7 +222,6 @@ layer "modules" "modules" {
             file "lib.rs" required=#true
             file "*.rs" case="snake" words=1
         }
-        external "anyhow" "jsonc_parser" "nodejs_semver" "roxmltree" "saphyr" "semver" "toml"
         each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
         deny "kit" hint="a pack is written with `pack`"
     }
@@ -266,8 +243,6 @@ layer "modules" "modules" {
                 file "example.txt" required=#true
                 file "*.rs" case="snake" words=1
             }
-            external
-            carries "serde" "serde_json" "wit_bindgen"
             calls "*.run" "*::run" hint="a rule that runs a program is of a language"
             deny "kit::programs::run" hint="a rule that runs a program is of a language"
         }
@@ -280,7 +255,6 @@ layer "modules" "modules" {
                 file "example.txt" required=#true
                 file "*.rs" case="snake" words=1
             }
-            external "serde_json"
         }
     }
 }
@@ -293,7 +267,6 @@ layer "apps" "apps" {
         describe "the program: in the terminal, and for agents over MCP"
         uses
         files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" }
-        external "anyhow" "clap" "serde" "serde_json"
         // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
         // is in .claude-plugin, where it looks for it.
         layer "plugin" "plugin" {
@@ -318,7 +291,6 @@ layer "apps" "apps" {
         layer "code" "src" "Cargo.toml" "build.rs" {
             describe "the server, which knows no page"
             uses
-            external "anyhow" "clap" "include_dir" "serde" "serde_json" "tiny_http" "ts_rs"
         }
         layer "page" "ui" {
             describe "the page, which knows nothing of how it is served"
@@ -332,22 +304,18 @@ layer "apps" "apps" {
             layer "model" "src/model" {
                 describe "what is shown, and asking the server for it"
                 uses
-                external "d3-hierarchy"
             }
             layer "map" "src/map" {
                 describe "files as a map"
                 uses "model"
-                external "react" "@deck.gl/*"
             }
             layer "panel" "src/panel" {
                 describe "what is beside the map"
                 uses "model"
-                external "react" "@tanstack/*"
             }
             layer "root" "src/*.tsx" "*.ts" "*.js" {
                 describe "puts the page together"
                 uses "root" "model" "map" "panel"
-                external "react" "react-dom" "vite" "@vitejs/*"
             }
         }
     }

@@ -22,6 +22,10 @@ comment above it: `linter:allow <rule> -- <why>`.
 
 ## Setting it up
 
+A perfect architecture is where things can be added and removed, and nothing has to be modified. The spec defines
+that: where things go, how they have to be, and from where they may be used. A line the next feature or the next
+library would have to edit is a list of what is there today, and does not belong in it.
+
 1. `describe` with `arch.spec`: how one is written. Do not guess its syntax.
 2. `init` writes one for the languages that are here, with two rules that hold anywhere.
 3. Read the directories and what they use of each other (`linter graph clusters`, `show`). Propose

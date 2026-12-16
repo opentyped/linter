@@ -81,8 +81,7 @@ enum Command {
         #[arg(long)]
         update: bool,
     },
-    /// Keep in arch.view what is there of the repository now: what its layers use, and of
-    /// the problems it knows those that are left.
+    /// Keep in arch.view the accepted problems that are left.
     View {
         /// Know the new problems too: later checks fail only for others.
         #[arg(long)]
@@ -163,13 +162,12 @@ fn run() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Keeps what there is of `repo` now in its arch.view; the new problems too when they are to be
-/// accepted.
+/// Keeps in the arch.view of `repo` those accepted problems that are left; the new ones too when
+/// they are to be accepted.
 fn keep(repo: &Repo, accept: bool) -> Result<()> {
     let mut checked = repo.check(&repo.kept.locked()?, Programs::Run)?;
     if !accept {
-        let now = checked.view();
-        repo.kept.seen()?.unwrap_or_default().know(&now, &mut checked.findings);
+        repo.kept.seen()?.unwrap_or_default().know(&mut checked.findings);
         checked.findings.findings.clear();
     }
     repo.kept.see(&checked.view())
