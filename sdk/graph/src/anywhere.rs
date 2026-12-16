@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use lang::{Binding, Gives, Kind, Node, Path, Root, Space};
+use lang::{Around, Binding, Gives, Kind, Node, Path, Root, Space};
 
 use crate::{
     Spelled, Target,
@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// What a name is, when that is known, and its whole name, as far as it is.
-type Led = (Option<u32>, Vec<String>);
+pub(crate) type Led = (Option<u32>, Vec<String>);
 
 impl Index<'_> {
     /// What `path` is at `site`, and its name in full; nothing when it is local.
@@ -25,7 +25,14 @@ impl Index<'_> {
             return None;
         }
         let (node, name) = self.lead(site, &parts, &mut Vec::new());
-        let target = node.map_or(Target::Unknown, |node| Target::File(self.file(node)));
+        let target = node.map_or_else(
+            || match self.files_of(site, &name).as_slice() {
+                [] => Target::Unknown,
+                [file] => Target::File(*file),
+                files => Target::Several(files.to_vec()),
+            },
+            |node| Target::File(self.file(node)),
+        );
         let text = name.join(&site.language.imports().separator);
         let path = if site.space.is_none() { text.len() } else { 0 };
         Some((Spelled { text, path }, Found::at(target, node)))
@@ -61,7 +68,13 @@ impl Index<'_> {
                 }
             }
         }
-        if unknown { (None, parts.to_vec()) } else { self.elsewhere(site, parts, used) }
+        if unknown {
+            return (None, parts.to_vec());
+        }
+        if let Some(path) = self.given_to_all(site, first).filter(|path| path != parts) {
+            return self.whole(site, &[], &[&path, &parts[1..]].concat());
+        }
+        self.elsewhere(site, parts, used)
     }
 
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
@@ -81,8 +94,12 @@ impl Index<'_> {
     /// beside the file in its namespaces, or by its whole name.
     fn elsewhere(&self, site: Site, parts: &[String], used: &[usize]) -> Led {
         let scope = site.language.imports().scope;
+        if scope.around == Around::All {
+            return self.nested(site, parts, used);
+        }
         // Where modules are in no other, only a function comes with everything of one.
-        let comes = !scope.flat || (parts.len() == 1 && site.space == Some(Space::Value));
+        let comes = scope.around != Around::Nothing
+            || (parts.len() == 1 && site.space == Some(Space::Value));
         let opens = self.opening(site.node, &parts[0]);
         let opens = opens.filter(|one| comes && !used.contains(&kept(one)));
         let sources: Vec<Vec<String>> = opens.map(|open| self.source_of(site, open)).collect();
@@ -117,7 +134,7 @@ impl Index<'_> {
     }
 
     /// What `open`, an import of everything, is of, by its whole name.
-    fn source_of(&self, site: Site, open: &Binding) -> Vec<String> {
+    pub(crate) fn source_of(&self, site: Site, open: &Binding) -> Vec<String> {
         let file = self.file(site.node);
         if let Some(name) = self.memory.source(file, kept(open)) {
             return name;
@@ -137,7 +154,7 @@ impl Index<'_> {
     }
 
     /// What `parts` is in `base`, whichever file that is in; nothing when several have it.
-    fn one(&self, site: Site, base: &[String], parts: &[String]) -> Option<Led> {
+    pub(crate) fn one(&self, site: Site, base: &[String], parts: &[String]) -> Option<Led> {
         self.longest(site, base, parts, |nodes| {
             let file = nodes.first().map(|node| self.file(*node));
             let one = nodes.iter().all(|node| Some(self.file(*node)) == file);
@@ -156,7 +173,7 @@ impl Index<'_> {
     ) -> Option<Led> {
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
-        let flat = site.language.imports().scope.flat;
+        let flat = site.language.imports().scope.around == Around::Nothing;
         let value = site.space == Some(Space::Value);
         let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
         (least..=parts.len()).rev().find_map(|used| {
@@ -189,7 +206,7 @@ impl Index<'_> {
     }
 
     /// The whole name of what is around `site`.
-    fn here(&self, site: Site) -> Vec<String> {
+    pub(crate) fn here(&self, site: Site) -> Vec<String> {
         let mut around = self.upward(&self.graph.nodes[site.node as usize]);
         let module = |node: &&Node| matches!(node.kind, Kind::Module | Kind::Interface);
         around.find(module).map(|node| self.name(node)).unwrap_or_default()
@@ -211,11 +228,11 @@ impl Index<'_> {
 }
 
 /// Which import `binding` is: where it is kept.
-fn kept(binding: &Binding) -> usize {
+pub(crate) fn kept(binding: &Binding) -> usize {
     std::ptr::from_ref(binding).addr()
 }
 
-fn split(site: Site, path: &Path) -> Vec<String> {
+pub(crate) fn split(site: Site, path: &Path) -> Vec<String> {
     let imports = site.language.imports();
     let parts = imports.split(&path.text, &imports.separator).into_iter();
     parts.chain(path.member.clone()).collect()

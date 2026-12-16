@@ -87,12 +87,25 @@ pub struct Scope {
     /// Whether what a type has from those it extends comes before what is outside it.
     #[serde(default)]
     pub inherited: bool,
-    /// Whether a module called `a.b` is another than `a`, and not in it.
+    /// What a module called `a.b` has of `a`.
     #[serde(default)]
-    pub flat: bool,
+    pub around: Around,
     /// Whether what is imported with everything of something hides what is beside the file.
     #[serde(default)]
     pub hides: bool,
+}
+
+/// What a module called `a.b` has of `a`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Around {
+    /// What it says: only what is in a module it is written in.
+    #[default]
+    Said,
+    /// Nothing: it is another, and not in that.
+    Nothing,
+    /// All of it, before what is imported.
+    All,
 }
 
 /// How an import gives names.
@@ -204,7 +217,7 @@ pub enum Here {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Packaging {
-    /// What the file is called that makes a directory a package, when there is one.
+    /// What the file is called that makes a directory a package, when there is one; `*` is any text.
     pub manifest: Option<String>,
     /// What the file is called that says which packages are worked on together, when that is not
     /// in a manifest.

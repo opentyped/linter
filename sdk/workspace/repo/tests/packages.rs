@@ -485,6 +485,39 @@ const CASES: &[Case] = &[
         ],
         &["page/One.kt:3", "page/Two.kt:3"],
     ),
+    // A namespace has what those around it have, and a project what one of its files imports for all:
+    // another project does not. A type in two files is in both.
+    (
+        "csharp",
+        r#"layer "clock" "clock" { uses }
+        layer "db" "db" { uses }
+        layer "web" "web" { uses }
+        layer "far" "far" { uses }"#,
+        &[
+            ("db/Db.csproj", "<Project />"),
+            ("clock/Clock.cs", "namespace Shop;\npublic class Clock {}\n"),
+            (
+                "db/Conn.cs",
+                "namespace Shop.Db;\npublic partial class Conn {}\npublic class Row {}\n",
+            ),
+            ("db/More.cs", "namespace Shop.Db;\npublic partial class Conn {}\n"),
+            (
+                "web/Web.csproj",
+                "<Project>\n<ProjectReference Include=\"..\\db\\Db.csproj\" /></Project>",
+            ),
+            ("web/All.cs", "global using Shop.Db;\nglobal using Line = Shop.Db.Row;\n"),
+            ("web/Near.cs", "namespace Shop.Web\n{\n    class Near { Clock clock; }\n}\n"),
+            (
+                "web/Own.cs",
+                "namespace Shop.Web\n{\n    class Row {}\n    class Own { Row row; }\n}\n",
+            ),
+            ("web/Part.cs", "namespace Shop.Web;\nclass Part { Conn conn; }\n"),
+            ("web/Short.cs", "namespace Shop.Web;\nclass Short { Line line; }\n"),
+            ("far/Far.csproj", "<Project />"),
+            ("far/Not.cs", "namespace Far;\nclass Not { Conn conn; Line line; Clock clock; }\n"),
+        ],
+        &["web/All.cs:1", "web/Near.cs:3", "web/Part.cs:2", "web/Short.cs:2", "web/Web.csproj:2"],
+    ),
     // Names for files of the project: taken from another file, found below `baseUrl`, said by those
     // a file refers to. Not those of a file nearer, nor where two do not agree.
     (
@@ -800,7 +833,7 @@ const CASES: &[Case] = &[
                 "package app.in\n\nclass F {\n  def f(Two: Int) = Two.toLong\n  def g = Two.most\n}\n",
             ),
         ],
-        &["a/A.scala:4", "b/B.scala:5", "b/B.scala:5", "d/D.scala:6", "f/F.scala:5"],
+        &["a/A.scala:4", "b/B.scala:5", "b/B.scala:5", "d/D.scala:3", "d/D.scala:6", "f/F.scala:5"],
     ),
     // Dart: a file passes on what it exports, not what it imports; `hide` leaves out; a class's
     // own member comes before what is in the file; what is in parts is one library.

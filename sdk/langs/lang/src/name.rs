@@ -89,6 +89,8 @@ pub struct Binding {
     pub but: Vec<String>,
     /// Whether who imports the file has it too.
     pub passed: bool,
+    /// Whether every file of the package has it.
+    pub shared: bool,
 }
 
 impl Names {
@@ -290,6 +292,7 @@ impl Reader<'_> {
         let left = one.captures.iter().filter(|(role, _)| *role == Role::But);
         let but: Vec<String> = but.chain(left.map(|(_, name)| self.line(*name))).collect();
         let passed = imports.passes_on || one.get(Role::Passed).is_some();
+        let shared = one.get(Role::Shared).is_some();
         for import in read {
             let mut parts = import.path.split(imports.separator.as_str()).map(str::to_owned);
             let name = alias.clone().or(import.alias).or_else(|| member.clone());
@@ -310,7 +313,7 @@ impl Reader<'_> {
                 }
             };
             let but = if all { but.clone() } else { Vec::new() };
-            names.bindings.push(Binding { within: from, gives, path: to, but, passed });
+            names.bindings.push(Binding { within: from, gives, path: to, but, passed, shared });
         }
     }
 }

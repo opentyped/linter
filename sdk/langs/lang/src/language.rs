@@ -114,6 +114,8 @@ pub(crate) enum Role {
     Nameless,
     /// Beside an import: it is of everything in there.
     Open,
+    /// What says that an import is of every file of the package.
+    Shared,
     /// Beside that: but for this.
     But,
     /// Beside an import: who imports the file has it too.
@@ -282,6 +284,7 @@ impl Role {
             "test" => Self::Test,
             "import" => Self::Import,
             "open" => Self::Open,
+            "shared" => Self::Shared,
             "but" => Self::But,
             "passed" => Self::Passed,
             "export" => Self::Export,

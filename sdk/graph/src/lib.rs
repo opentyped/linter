@@ -19,6 +19,7 @@ mod memory;
 mod model;
 mod module;
 mod needs;
+mod nested;
 mod offered;
 mod outline;
 mod package;

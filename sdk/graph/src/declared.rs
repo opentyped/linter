@@ -1,13 +1,17 @@
 //! What is declared, by its names.
 
-use std::{
-    collections::{HashMap, HashSet},
-    iter::once,
-};
+use std::{collections::HashMap, iter::once};
 
-use lang::{Here, Kind, Names, Node};
+use lang::{Around, Binding, Here, Kind, Names, Node};
 
 use crate::Graph;
+
+/// The files of a namespace: right in it, and in those inside it.
+#[derive(Default)]
+pub(crate) struct Spaced {
+    pub(crate) own: Vec<u32>,
+    pub(crate) inside: Vec<u32>,
+}
 
 /// Every declaration, ready to be looked up by its names.
 pub(crate) struct Declared<'a> {
@@ -18,7 +22,18 @@ pub(crate) struct Declared<'a> {
     /// What each type has, by its name there.
     pub(crate) members: HashMap<(u32, &'a str), u32>,
     /// The namespaces there are, whole and up to each part, by family.
-    pub(crate) spaces: HashSet<(&'a str, String)>,
+    pub(crate) spaces: HashMap<(&'a str, String), Spaced>,
+    /// The imports every file of a package has, and the file each is in.
+    pub(crate) shared: Vec<(u32, &'a Binding)>,
+}
+
+/// The imports every file of a package has, and the file each is in.
+fn given_to_all(said: &[Names]) -> Vec<(u32, &Binding)> {
+    let all = said.iter().enumerate().flat_map(|(at, names)| {
+        let shared = names.bindings.iter().filter(|one| one.shared);
+        shared.map(move |one| (at as u32, one))
+    });
+    all.collect()
 }
 
 impl<'a> Declared<'a> {
@@ -28,6 +43,7 @@ impl<'a> Declared<'a> {
             whole: graph.known(said),
             members: graph.members(),
             spaces: graph.spaces(said),
+            shared: given_to_all(said),
         }
     }
 }
@@ -86,15 +102,32 @@ impl Graph {
         members
     }
 
-    /// The namespaces files say they are in, and each around one, by family.
-    fn spaces(&self, said: &[Names]) -> HashSet<(&str, String)> {
-        let mut spaces = HashSet::new();
-        for (file, names) in self.files.iter().zip(said) {
+    /// The namespaces files say they are in, and each around one, by family: with the files there.
+    fn spaces(&self, said: &[Names]) -> HashMap<(&str, String), Spaced> {
+        let mut spaces: HashMap<(&str, String), Spaced> = HashMap::new();
+        for (at, (file, names)) in self.files.iter().zip(said).enumerate() {
             let Some(language) = &file.language else { continue };
-            for space in &names.spaces {
-                let ends = space.match_indices(&language.imports().separator).map(|(at, _)| at);
-                let ends = ends.chain([space.len()]);
-                spaces.extend(ends.map(|end| (language.family(), space[..end].to_owned())));
+            let separator = &language.imports().separator;
+            // One that is written around what is in it says so itself.
+            let modules = self.nodes_of(file).iter().filter(|node| {
+                language.imports().scope.around == Around::All && node.kind == Kind::Module
+            });
+            let modules = modules.map(|module| {
+                let around = self.around(module).filter(|node| node.parent.is_some());
+                let mut names: Vec<&str> =
+                    once(module).chain(around).map(|node| node.name.as_str()).collect();
+                names.reverse();
+                names.join(separator)
+            });
+            let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();
+            for space in &all {
+                let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
+                for end in ends {
+                    let around = (language.family(), space[..end].to_owned());
+                    spaces.entry(around).or_default().inside.push(at as u32);
+                }
+                let own = (language.family(), space.clone());
+                spaces.entry(own).or_default().own.push(at as u32);
             }
         }
         spaces

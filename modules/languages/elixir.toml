@@ -15,7 +15,7 @@ here = "anywhere"
 roots = { __MODULE__ = "here" }
 
 [imports.scope]
-flat = true
+around = "nothing"
 
 [query]
 marks = ":"

@@ -7,7 +7,7 @@ use lang::{Binding, Gives, Here, Kind, Language, Names, Node, Space};
 use crate::{
     File, Graph, Origin, Package, Spelled,
     aliases::Aliases,
-    declared::Declared,
+    declared::{Declared, Spaced},
     memory::{Memory, Seen},
     module::{Modules, Place, aside, module},
 };
@@ -23,7 +23,7 @@ pub(crate) struct Index<'a> {
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
     homes: Vec<String>,
-    declared: Declared<'a>,
+    pub(crate) declared: Declared<'a>,
     /// The imports that give a name at a node.
     given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
     pub(crate) memory: Memory,
@@ -39,6 +39,18 @@ pub(crate) struct Site<'a> {
     pub(crate) at: usize,
     /// What it is the name of; `None` for an import.
     pub(crate) space: Option<Space>,
+}
+
+/// Adds the files of `graph` to `modules` that only say what is in another, where that is not there.
+fn asides<'a>(graph: &'a Graph, modules: &mut HashMap<&'a str, Modules>) {
+    for (at, file) in graph.files.iter().enumerate() {
+        let Some(language) = &file.language else { continue };
+        let Some(home) = aside(language, &file.path) else { continue };
+        let modules = modules.entry(language.family()).or_default();
+        if modules.get(&home).is_empty() {
+            modules.insert(home, at as u32);
+        }
+    }
 }
 
 impl<'a> Index<'a> {
@@ -59,14 +71,7 @@ impl<'a> Index<'a> {
             });
             homes.push(home.unwrap_or_default());
         }
-        for (at, file) in graph.files.iter().enumerate() {
-            let Some(language) = &file.language else { continue };
-            let Some(home) = aside(language, &file.path) else { continue };
-            let modules = modules.entry(language.family()).or_default();
-            if modules.get(&home).is_empty() {
-                modules.insert(home, at as u32);
-            }
-        }
+        asides(graph, &mut modules);
         let declared = Declared::new(graph, names);
         let given = HashMap::new();
         let memory = Memory::new(graph.files.len());
@@ -317,7 +322,14 @@ impl<'a> Index<'a> {
     pub(crate) fn is_space(&self, language: &Language, name: &[String]) -> bool {
         self.declared
             .spaces
-            .contains(&(language.family(), name.join(&language.imports().separator)))
+            .contains_key(&(language.family(), name.join(&language.imports().separator)))
+    }
+
+    /// The files right in the namespace `name`; those in any inside it, when none are.
+    pub(crate) fn spaced(&self, language: &Language, name: &str) -> Vec<u32> {
+        let spaced = self.declared.spaces.get(&(language.family(), name.to_owned()));
+        let Some(Spaced { own, inside }) = spaced else { return Vec::new() };
+        if own.is_empty() { inside.clone() } else { own.clone() }
     }
 
     /// What the type `of` has by `name` itself.

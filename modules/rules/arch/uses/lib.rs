@@ -32,7 +32,9 @@ fn check(config: &Config, project: &Project) -> Result {
             if is_allowed(&mut allowed, &all) || !told.insert(place) {
                 continue;
             }
-            let message = format!("`{layer}` uses `{}`: `{}`", names(&all[0]), reference.name.text);
+            let any: BTreeSet<String> = all.iter().map(|to| format!("`{}`", names(to))).collect();
+            let any = any.into_iter().collect::<Vec<_>>().join(" or ");
+            let message = format!("`{layer}` uses {any}: `{}`", reference.name.text);
             found.push(kit::finding(path, reference.line, message).hint(&hint));
         }
     }

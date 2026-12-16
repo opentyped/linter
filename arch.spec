@@ -377,7 +377,7 @@ empty "struct|enum|union|class"
 // The sdk knows no language, no package manager and no tool: modules do.
 unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" \
     "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
-    "pubspec" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
+    "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
     "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
     path="sdk/*.rs|sdk/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in modules/"
 // What would fit anything says nothing of what it is.
