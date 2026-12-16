@@ -90,9 +90,9 @@ impl Heirs<'_, '_> {
             {
                 continue;
             }
-            let fits = |own: &u32| self.site.fits(is(*own));
+            let fits = |own: &u32| self.site.fits(Scope::of(self.code, *own));
             let parts = self.code.symbols.parts(&above).iter();
-            let own = parts.filter_map(|part| self.code.declared.has(*part, name));
+            let own = parts.flat_map(|part| self.code.declarations.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
                 return Above::Is(own);

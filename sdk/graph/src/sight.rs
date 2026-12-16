@@ -1,12 +1,15 @@
-//! What is declared by its whole name, as far as the code of one file sees it.
+//! What is declared by its whole name, as far as it can be seen from where a name is written.
 
-use lang::Kind;
+use lang::{Around, Space};
 
 use crate::{
     borders::Borders,
-    declared::{Declared, Spaced},
-    scope::Site,
+    declarations::{Declarations, Namespace},
+    scope::{Scope, Site},
 };
+
+/// What a name is, when that is known, and its whole name, as far as it is.
+pub(crate) type Led = (Option<u32>, Vec<String>);
 
 /// The project from where a name is written.
 pub(crate) struct Sight<'i> {
@@ -19,63 +22,117 @@ impl<'i> Sight<'i> {
         Self { borders, site }
     }
 
-    const fn declared(&self) -> &Declared<'i> {
-        &self.site.scope.code.declared
+    const fn declarations(&self) -> &Declarations<'i> {
+        &self.site.scope.code.declarations
     }
 
     fn sees(&self, file: u32) -> bool {
         self.borders.sees(self.site.scope.node.file, file)
     }
 
-    /// Every node that `name` is the whole name of.
-    pub(crate) fn named(&self, name: &[String]) -> Vec<u32> {
-        let mut named = self.declared().named(self.site.language, name);
-        named.retain(|node| self.sees(self.site.scope.code.file(*node)));
-        named
-    }
-
-    /// Those of them that can be what is named at the site.
-    pub(crate) fn fitting(&self, name: &[String]) -> Vec<u32> {
-        let mut named = self.named(name);
-        named.retain(|node| self.site.fits(self.site.scope.code.graph.nodes[*node as usize].kind));
-        self.counted(named, self.site.arity)
-    }
-
-    /// Those of them that what is named may be a member of.
-    pub(crate) fn around(&self, name: &[String]) -> Vec<u32> {
-        self.counted(self.named(name), self.site.arity.map(|_| 0))
-    }
-
-    /// Those of `nodes` that are no type of another number of others than `arity`.
-    fn counted(&self, mut nodes: Vec<u32>, arity: Option<usize>) -> Vec<u32> {
-        let (graph, symbols) = (self.site.scope.code.graph, &self.site.scope.code.symbols);
-        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        nodes.retain(|node| {
-            let counts = arity.filter(|_| is_type(graph.nodes[*node as usize].kind));
-            counts.is_none_or(|arity| symbols.arity(*node) == arity)
+    /// Every node that `name` is the whole name of, and that can be what `site` names.
+    fn named(&self, site: Site, name: &[String]) -> Vec<u32> {
+        let mut named = self.declarations().named(site.language, name);
+        named.retain(|node| {
+            let scope = Scope::of(site.scope.code, *node);
+            self.sees(scope.node.file) && site.fits(scope)
         });
-        nodes
+        named
     }
 
     /// Whether `name` is a namespace some file is in, or one around that.
     pub(crate) fn is_space(&self, name: &[String]) -> bool {
-        let space = self.declared().space(self.site.language, name);
+        let space = self.declarations().space(self.site.language, name);
         space.is_some_and(|it| it.own.iter().chain(&it.inside).any(|file| self.sees(*file)))
     }
 
     /// Whether `name` is a namespace, or something declared.
     pub(crate) fn has(&self, name: &[String]) -> bool {
-        self.is_space(name) || !self.named(name).is_empty()
+        self.is_space(name) || !self.named(self.site.around(), name).is_empty()
     }
 
-    /// The files right in the namespace `name`; those in any inside it, when none are.
-    pub(crate) fn spaced(&self, name: &[String]) -> Vec<u32> {
-        let space = self.declared().space(self.site.language, name);
-        let Some(Spaced { own, inside }) = space else { return Vec::new() };
+    /// The files that declare what is called `name`, or are in the namespace: those in any inside
+    /// it, when none is right in it.
+    pub(crate) fn files(&self, name: &[String]) -> Vec<u32> {
         let visible = |files: &[u32]| -> Vec<u32> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
         };
-        let own = visible(own);
-        if own.is_empty() { visible(inside) } else { own }
+        let space = self.declarations().space(self.site.language, name);
+        let mut files = space.map_or_else(Vec::new, |Namespace { own, inside }| {
+            let own = visible(own);
+            if own.is_empty() { visible(inside) } else { own }
+        });
+        let named = self.named(self.site, name);
+        files.extend(named.into_iter().map(|node| self.site.scope.code.file(node)));
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
+    /// What `parts` is when `around`, in the same file, declares the first of them: that, or
+    /// something of it that is not known.
+    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Led> {
+        let of = around.code.symbols.parts(&around.node.id);
+        let is = |node: &&u32| {
+            let inner = Scope::of(around.code, **node);
+            match around.node.parent {
+                None => inner.node.file == around.node.file,
+                Some(_) => inner.upward().any(|it| of.contains(&it.node.id)),
+            }
+        };
+        self.longest(&around.name(), parts, |nodes| nodes.iter().filter(is).copied().collect())
+    }
+
+    /// The same as [`Self::one`], or that it is not known.
+    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Led {
+        self.one(base, parts).unwrap_or_else(|| (None, [base, parts].concat()))
+    }
+
+    /// What `parts` is in `base`, whichever file that is in; nothing when several have it.
+    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Led> {
+        let symbols = &self.site.scope.code.symbols;
+        self.longest(base, parts, |nodes| {
+            if symbols.found(nodes).to.is_some() { nodes.to_vec() } else { Vec::new() }
+        })
+    }
+
+    /// What `parts` is in `space`, when that has the first of them: more than one file may, and then
+    /// only its name is certain.
+    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Led> {
+        let first = [space, &parts[..1]].concat();
+        let has = match parts.len() {
+            // Only the last of them is what is meant.
+            1 => self.is_space(&first) || !self.named(self.site, &first).is_empty(),
+            _ => self.has(&first),
+        };
+        has.then(|| self.whole(space, parts))
+    }
+
+    /// What the longest start of `parts` in `base` is, of the nodes `of` leaves. What is left
+    /// over is a member of it: its code may not declare it, when a macro or what it extends does.
+    fn longest(
+        &self,
+        base: &[String],
+        parts: &[String],
+        of: impl Fn(&[u32]) -> Vec<u32>,
+    ) -> Option<Led> {
+        let site = self.site;
+        // Where modules are in no other, a longer name is another module: only a last member
+        // may be left.
+        let flat = site.language.imports().scope.around == Around::Nothing;
+        let value = site.space == Some(Space::Value);
+        let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
+        (least..=parts.len()).rev().find_map(|used| {
+            let name = [base, &parts[..used]].concat();
+            let left = used < parts.len();
+            let nodes = of(&self.named(if left { site.around() } else { site }, &name));
+            let one = || site.scope.code.symbols.found(&nodes).to;
+            if !left && !nodes.is_empty() && one().is_none() {
+                return Some((None, name));
+            }
+            let node = site.pick(&nodes, left)?;
+            let known = !left || site.space != Some(Space::Type);
+            Some((Some(node).filter(|_| known), [base, parts].concat()))
+        })
     }
 }

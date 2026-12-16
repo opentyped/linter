@@ -4,14 +4,14 @@ use std::collections::HashMap;
 
 use lang::{Binding, Names};
 
-use crate::{Graph, declared::Declared, symbols::Symbols};
+use crate::{Graph, declarations::Declarations, symbols::Symbols};
 
 /// The code, and what its names are given by.
 pub(crate) struct Code<'a> {
     pub(crate) graph: &'a Graph,
     /// By file.
     pub(crate) names: &'a [Names],
-    pub(crate) declared: Declared<'a>,
+    pub(crate) declarations: Declarations<'a>,
     /// The imports that give a name at a node.
     pub(crate) given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
     pub(crate) symbols: Symbols<'a>,

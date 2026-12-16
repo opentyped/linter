@@ -11,7 +11,7 @@ use crate::{
     anywhere::Anywhere,
     borders::Borders,
     code::Code,
-    declared::Declared,
+    declarations::Declarations,
     found::Found,
     homes::Homes,
     imported::{Imported, from},
@@ -19,7 +19,6 @@ use crate::{
     scope::{Scope, Site, only},
     settings::Settings,
     symbols::Symbols,
-    whole::Whole,
 };
 
 /// Everything names are looked up in.
@@ -37,11 +36,11 @@ impl<'a> Index<'a> {
         packages: &'a [Package],
         settings: &'a HashMap<&'a str, Settings>,
     ) -> Self {
-        let (declared, given) = (Declared::new(graph, names), HashMap::new());
+        let (declarations, given) = (Declarations::new(graph, names), HashMap::new());
         let borders = Borders::new(graph, packages);
-        let symbols = Symbols::new(graph, names, &declared, &borders);
+        let symbols = Symbols::new(graph, names, &declarations, &borders);
         let mut index = Self {
-            code: Code { graph, names, declared, given, symbols },
+            code: Code { graph, names, declarations, given, symbols },
             homes: Homes::new(graph, names, packages, settings),
             borders,
             memory: Memory::new(graph.files.len()),
@@ -68,8 +67,12 @@ impl<'a> Index<'a> {
 
     /// Where none is.
     const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        let whole = Whole { code: &self.code, borders: &self.borders };
-        Anywhere { whole, homes: &self.homes, memory: &self.memory }
+        Anywhere {
+            code: &self.code,
+            borders: &self.borders,
+            homes: &self.homes,
+            memory: &self.memory,
+        }
     }
 
     /// The names of imports that are called what the imported file says.

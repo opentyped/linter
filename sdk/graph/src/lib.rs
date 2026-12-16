@@ -10,7 +10,7 @@ mod anywhere;
 mod borders;
 mod cluster;
 mod code;
-mod declared;
+mod declarations;
 mod ecosystem;
 mod found;
 mod fused;
@@ -36,7 +36,6 @@ mod symbols;
 mod texts;
 mod typed;
 mod uses;
-mod whole;
 mod words;
 mod workspace;
 

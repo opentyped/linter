@@ -79,7 +79,7 @@ impl<'a> Scope<'a> {
             let mut names: Vec<&str> =
                 once(name).chain(around.map(|one| one.node.name.as_str())).collect();
             names.reverse();
-            self.code.declared.by_file.get(&(self.node.file, names)).copied()
+            self.code.declarations.by_file.get(&(self.node.file, names)).copied()
         })
     }
 
@@ -137,13 +137,38 @@ impl<'a> Site<'a> {
         self.scope.upward().skip(usize::from(self.outside))
     }
 
-    /// Whether what is named here can be something of `kind`: where a type is meant, one. A language
-    /// without classes means its modules.
-    pub(crate) fn fits(self, kind: Kind) -> bool {
-        self.space != Some(Space::Type)
-            || kind.is_type()
-            || kind == Kind::TypeAlias
-            || (kind == Kind::Module && self.language.lacks("class"))
+    /// The same name, as one that has what is named inside it.
+    pub(crate) fn around(self) -> Self {
+        Self { space: None, arity: self.arity.map(|_| 0), ..self }
+    }
+
+    /// Whether what is named here can be `one`: where a type is meant, a type of as many others. A
+    /// language without classes means its modules.
+    pub(crate) fn fits(self, one: Scope) -> bool {
+        let kind = one.node.kind;
+        let is_type = kind.is_type() || kind == Kind::TypeAlias;
+        let module = kind == Kind::Module && self.language.lacks("class");
+        let counts = self.arity.filter(|_| is_type);
+        (self.space != Some(Space::Type) || is_type || module)
+            && counts.is_none_or(|arity| one.code.symbols.arity(one.node.id) == arity)
+    }
+
+    /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
+    /// thing that is called so and has members of its own.
+    pub(crate) fn pick(self, nodes: &[u32], left: bool) -> Option<u32> {
+        if self.space == Some(Space::Type) && !left {
+            return nodes.first().copied();
+        }
+        let graph = self.scope.code.graph;
+        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
+        let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
+        // What is in a type is of each one of it: by a name, only what is in the other is meant.
+        let alone = |id: &&u32| {
+            let parent = graph.nodes[**id as usize].parent;
+            parent.is_none_or(|parent| !graph.nodes[parent as usize].kind.is_type())
+        };
+        let found = others.clone().find(alone).or_else(|| others.next());
+        found.or_else(|| nodes.first()).copied()
     }
 
     /// The whole name of the module around it.

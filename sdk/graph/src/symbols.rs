@@ -8,7 +8,7 @@ use std::{
 
 use lang::{Language, Names, Space};
 
-use crate::{Graph, Target, borders::Borders, declared::Declared, found::Found};
+use crate::{Graph, Target, borders::Borders, declarations::Declarations, found::Found};
 
 /// Types as one thing each.
 pub(crate) struct Symbols<'a> {
@@ -23,7 +23,7 @@ impl<'a> Symbols<'a> {
     pub(crate) fn new(
         graph: &'a Graph,
         names: &[Names],
-        declared: &Declared,
+        declarations: &Declarations,
         borders: &Borders,
     ) -> Self {
         let mut all = Self { graph, parts: HashMap::new(), arity: HashMap::new() };
@@ -33,7 +33,7 @@ impl<'a> Symbols<'a> {
                 *all.arity.entry(*node).or_default() += 1;
             }
         }
-        for nodes in declared.whole.values().filter(|nodes| nodes.len() > 1) {
+        for nodes in declarations.whole.values().filter(|nodes| nodes.len() > 1) {
             all.join(nodes, borders);
         }
         all

@@ -28,7 +28,7 @@ impl<'i> Imported<'i, '_> {
             let names: Vec<&str> = rest.iter().map(String::as_str).collect();
             let mut used = (1..=names.len()).rev();
             used.find_map(|used| {
-                self.code.declared.by_file.get(&(*file, names[..used].to_vec())).copied()
+                self.code.declarations.by_file.get(&(*file, names[..used].to_vec())).copied()
             })
         })
     }
@@ -115,7 +115,8 @@ impl<'i> Imported<'i, '_> {
         let names: Vec<&str> = rest.iter().map(String::as_str).collect();
         let mut root = self.code.graph.files[at as usize].nodes.start;
         for used in 1..=names.len() {
-            let Some(node) = self.code.declared.by_file.get(&(at, names[..used].to_vec())) else {
+            let Some(node) = self.code.declarations.by_file.get(&(at, names[..used].to_vec()))
+            else {
                 return Some((root, &rest[used - 1..]));
             };
             if self.code.graph.nodes[*node as usize].kind != Kind::Module {
@@ -132,7 +133,7 @@ impl<'i> Imported<'i, '_> {
         let mut around = scope.modules();
         loop {
             let names = around.iter().chain(parts).map(String::as_str).collect();
-            if let Some(node) = self.code.declared.by_file.get(&(file, names)) {
+            if let Some(node) = self.code.declarations.by_file.get(&(file, names)) {
                 return Some(*node);
             }
             if around.pop().is_none() {

@@ -9,21 +9,34 @@ use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root, Space};
 use crate::{
     Package, Spelled, Target,
     above::{Above, Heirs},
+    borders::Borders,
+    code::Code,
     found::Found,
     homes::Homes,
     memory::Memory,
     scope::{Scope, Site, only},
-    whole::{Led, Whole},
+    sight::{Led, Sight},
 };
 
 /// Names that are looked up from the inside out.
 pub(crate) struct Anywhere<'i, 'a> {
-    pub(crate) whole: Whole<'i, 'a>,
+    pub(crate) code: &'i Code<'a>,
+    pub(crate) borders: &'i Borders,
     pub(crate) homes: &'i Homes<'a>,
     pub(crate) memory: &'i Memory,
 }
 
 impl<'i> Anywhere<'i, '_> {
+    const fn sight<'s>(&'s self, site: Site<'s>) -> Sight<'s> {
+        Sight::new(self.borders, site)
+    }
+
+    /// `nodes`, all of one name, and their whole name with `rest` inside them.
+    fn led(&self, nodes: &[u32], rest: &[String]) -> Led {
+        let name = nodes.first().map(|node| Scope::of(self.code, *node).name());
+        (self.code.symbols.found(nodes).to, [name.unwrap_or_default().as_slice(), rest].concat())
+    }
+
     /// What `path` is at `site`, and its name in full; nothing when it is local.
     pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Found)> {
         let parts = split(site, path);
@@ -33,12 +46,12 @@ impl<'i> Anywhere<'i, '_> {
         }
         let (node, name) = self.lead(site, &parts, &mut Vec::new());
         let target = node.map_or_else(
-            || match self.whole.files_of(site, &name).as_slice() {
+            || match self.sight(site).files(&name).as_slice() {
                 [] => Target::Unknown,
                 [file] => Target::File(*file),
                 files => Target::Several(files.to_vec()),
             },
-            |node| self.whole.code.symbols.found(&[node]).target,
+            |node| self.code.symbols.found(&[node]).target,
         );
         let text = name.join(&site.language.imports().separator);
         let path = if site.space.is_none() { text.len() } else { 0 };
@@ -50,13 +63,13 @@ impl<'i> Anywhere<'i, '_> {
         let imports = site.language.imports();
         let Some(first) = parts.first() else { return (None, Vec::new()) };
         match imports.roots.get(first) {
-            Some(Root::Here) => return self.whole.whole(site, &site.home(), &parts[1..]),
-            Some(Root::Package) => return self.whole.whole(site, &[], &parts[1..]),
+            Some(Root::Here) => return self.sight(site).whole(&site.home(), &parts[1..]),
+            Some(Root::Package) => return self.sight(site).whole(&[], &parts[1..]),
             _ => {}
         }
         let mut unknown = false;
         for around in site.upward() {
-            if let Some(found) = self.whole.right_inside(site, around, parts) {
+            if let Some(found) = self.sight(site).right_inside(around, parts) {
                 return self.either(site, parts, found, used);
             }
             let given = gives(around, first);
@@ -73,7 +86,7 @@ impl<'i> Anywhere<'i, '_> {
             {
                 match self.inherited(site, around.node.id, first) {
                     Above::Is(nodes) => {
-                        let found = self.whole.led(&nodes, &parts[1..]);
+                        let found = self.led(&nodes, &parts[1..]);
                         return self.either(site, parts, found, used);
                     }
                     Above::Unknown => unknown = true,
@@ -85,7 +98,7 @@ impl<'i> Anywhere<'i, '_> {
             return (None, parts.to_vec());
         }
         if let Some(path) = self.given_to_all(site, first).filter(|path| path != parts) {
-            return self.whole.whole(site, &[], &[&path, &parts[1..]].concat());
+            return self.sight(site).whole(&[], &[&path, &parts[1..]].concat());
         }
         self.elsewhere(site, parts, used)
     }
@@ -94,7 +107,7 @@ impl<'i> Anywhere<'i, '_> {
     /// mean either: what is in an enum is of the type, and of others that is not known.
     fn either(&self, site: Site, parts: &[String], found: Led, used: &mut Vec<usize>) -> Led {
         let imports = site.language.imports();
-        let nodes = &self.whole.code.graph.nodes;
+        let nodes = &self.code.graph.nodes;
         let is = |id: &u32| {
             let node = &nodes[*id as usize];
             let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
@@ -108,16 +121,16 @@ impl<'i> Anywhere<'i, '_> {
         let site = Site { space: Some(Space::Type), arity: None, ..site };
         let (of, _) = self.lead(site, &parts[..1], used);
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
-        match of.and_then(|of| self.whole.code.declared.has(of, &parts[1])) {
-            Some(member) => self.whole.led(&[member], &parts[2..]),
-            None => (None, parts.to_vec()),
+        match of.map_or(&[][..], |of| self.code.declarations.has(of, &parts[1])) {
+            [] => (None, parts.to_vec()),
+            members => self.led(members, &parts[2..]),
         }
     }
 
     /// What `name`, written at `site`, is of what the type `of` inherits.
     fn inherited(&self, site: Site, of: u32, name: &str) -> Above {
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
-        let heirs = Heirs { code: self.whole.code, site, look: &look };
+        let heirs = Heirs { code: self.code, site, look: &look };
         heirs.inherits(of, name, &mut HashSet::new())
     }
 
@@ -136,29 +149,29 @@ impl<'i> Anywhere<'i, '_> {
         let sources: Vec<Vec<String>> = opens.map(|open| self.source_of(site, open)).collect();
         // Of two that give it, neither is certain.
         let given: Vec<Led> =
-            sources.iter().filter_map(|source| self.whole.one(site, source, parts)).collect();
+            sources.iter().filter_map(|source| self.sight(site).one(source, parts)).collect();
         if let Some(node) = only(given.iter().filter_map(|(node, _)| *node)) {
             let name = given.into_iter().find(|(it, _)| *it == Some(node)).map(|(_, name)| name);
             return (Some(node), name.unwrap_or_default());
         }
-        let ours = |source: &Vec<String>| self.whole.sight(site).has(source);
+        let ours = |source: &Vec<String>| self.sight(site).has(source);
         let hidden = scope.hides && !sources.iter().all(ours);
         let spaces = &site.scope.names().spaces;
         let separator = site.language.imports().separator.as_str();
         for space in spaces.iter().rev() {
             let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
             let full = || [space.as_slice(), parts].concat();
-            if let Some(found) = self.whole.one(site, &space, parts) {
+            if let Some(found) = self.sight(site).one(&space, parts) {
                 return if hidden { (None, parts.to_vec()) } else { found };
             }
-            if self.whole.sight(site).is_space(&full()) {
+            if self.sight(site).is_space(&full()) {
                 return (None, full());
             }
         }
         if hidden && parts.len() == 1 {
             (None, parts.to_vec())
         } else {
-            self.whole.whole(site, &[], parts)
+            self.sight(site).whole(&[], parts)
         }
     }
 
@@ -182,7 +195,7 @@ impl<'i> Anywhere<'i, '_> {
     pub(crate) fn nested(&self, site: Site, parts: &[String], used: &[usize]) -> Led {
         let space = site.space();
         let mut around = (0..=space.len()).rev().filter_map(|end| {
-            let found = self.whole.right_in(site, &space[..end], parts)?;
+            let found = self.sight(site).right_in(&space[..end], parts)?;
             Some((end, found))
         });
         let near = around.next();
@@ -201,9 +214,8 @@ impl<'i> Anywhere<'i, '_> {
         for open in opens {
             let source = self.source_of(site, open);
             // What is imported in a namespace comes before what is around that.
-            inner |=
-                open.within != file && self.whole.code.file(open.within) == site.scope.node.file;
-            given.extend(self.whole.right_in(site, &source, parts));
+            inner |= open.within != file && self.code.file(open.within) == site.scope.node.file;
+            given.extend(self.sight(site).right_in(&source, parts));
         }
         let Some((_, near)) = near else {
             // Of two that give it, neither is certain; one that is in several files has one name.
@@ -223,9 +235,9 @@ impl<'i> Anywhere<'i, '_> {
             holds.max_by_key(|directory| directory.len())
         };
         let own = package(&site.scope.file().path);
-        let all = self.whole.code.declared.shared.iter().filter(|(file, _)| {
+        let all = self.code.declarations.shared.iter().filter(|(file, _)| {
             *file != site.scope.node.file
-                && package(&self.whole.code.graph.files[*file as usize].path) == own
+                && package(&self.code.graph.files[*file as usize].path) == own
         });
         all.map(|(_, binding)| *binding).collect()
     }

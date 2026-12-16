@@ -8,21 +8,21 @@ use crate::Graph;
 
 /// The files of a namespace: right in it, and in those inside it.
 #[derive(Default)]
-pub(crate) struct Spaced {
+pub(crate) struct Namespace {
     pub(crate) own: Vec<u32>,
     pub(crate) inside: Vec<u32>,
 }
 
 /// Every declaration, ready to be looked up by its names.
-pub(crate) struct Declared<'a> {
+pub(crate) struct Declarations<'a> {
     /// What each file declares, by its name and the names around it.
     pub(crate) by_file: HashMap<(u32, Vec<&'a str>), u32>,
     /// Where no file is a module, by the language's family and all the names of each.
     pub(crate) whole: HashMap<(&'a str, String), Vec<u32>>,
     /// What each type has, by its name there.
-    pub(crate) members: HashMap<(u32, &'a str), u32>,
+    pub(crate) members: HashMap<(u32, &'a str), Vec<u32>>,
     /// The namespaces there are, whole and up to each part, by family.
-    pub(crate) spaces: HashMap<(&'a str, String), Spaced>,
+    pub(crate) spaces: HashMap<(&'a str, String), Namespace>,
     /// The imports every file of a package has, and the file each is in.
     pub(crate) shared: Vec<(u32, &'a Binding)>,
 }
@@ -36,14 +36,13 @@ fn given_to_all(said: &[Names]) -> Vec<(u32, &Binding)> {
     all.collect()
 }
 
-impl<'a> Declared<'a> {
+impl<'a> Declarations<'a> {
     pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
-        let of = Declaring { graph, said };
         Self {
-            by_file: of.declared(),
-            whole: of.known(),
-            members: of.members(),
-            spaces: of.spaces(),
+            by_file: Self::declared(graph),
+            whole: Self::known(graph, said),
+            members: Self::members(graph),
+            spaces: Self::spaces(graph, said),
             shared: given_to_all(said),
         }
     }
@@ -59,31 +58,22 @@ impl<'a> Declared<'a> {
         &'s self,
         language: &'s Language,
         name: &[String],
-    ) -> Option<&'s Spaced> {
+    ) -> Option<&'s Namespace> {
         self.spaces.get(&(language.family(), name.join(&language.imports().separator)))
     }
 
     /// What the type `of` has by `name` itself.
-    pub(crate) fn has(&self, of: u32, name: &str) -> Option<u32> {
-        self.members.get(&(of, name)).copied()
+    pub(crate) fn has<'s>(&'s self, of: u32, name: &'s str) -> &'s [u32] {
+        self.members.get(&(of, name)).map_or(&[], Vec::as_slice)
     }
-}
 
-/// Finds what is declared.
-struct Declaring<'a> {
-    graph: &'a Graph,
-    said: &'a [Names],
-}
-
-impl<'a> Declaring<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
-    fn declared(&self) -> HashMap<(u32, Vec<&'a str>), u32> {
+    fn declared(graph: &'a Graph) -> HashMap<(u32, Vec<&'a str>), u32> {
         let mut declared = HashMap::new();
-        for node in
-            self.graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
-            let around = self.graph.around(node).filter(|node| node.parent.is_some());
+            let around = graph.around(node).filter(|node| node.parent.is_some());
             let mut names: Vec<&'a str> =
                 once(node).chain(around).map(|node| node.name.as_str()).collect();
             if let (1, Some(of)) = (names.len(), &node.signature.of) {
@@ -96,17 +86,16 @@ impl<'a> Declaring<'a> {
     }
 
     /// Every node by its whole name, in languages where that says what it is.
-    fn known(&self) -> HashMap<(&'a str, String), Vec<u32>> {
+    fn known(graph: &'a Graph, said: &'a [Names]) -> HashMap<(&'a str, String), Vec<u32>> {
         let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
-        for node in
-            self.graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
-            let language = self.graph.files[node.file as usize].language.as_ref();
+            let language = graph.files[node.file as usize].language.as_ref();
             let Some(language) = language.filter(|it| it.imports().here == Here::Anywhere) else {
                 continue;
             };
             let around: Vec<&Node> =
-                self.graph.around(node).filter(|node| node.parent.is_some()).collect();
+                graph.around(node).filter(|node| node.parent.is_some()).collect();
             // What is written for something is called through that.
             let makes = language.imports().scope.types.makes && node.kind == Kind::Method;
             let made = around.first().filter(|of| makes && of.name == node.name);
@@ -115,7 +104,7 @@ impl<'a> Declaring<'a> {
             }
             let mut names: Vec<&'a str> =
                 once(node).chain(around).map(|node| node.name.as_str()).collect();
-            names.extend(self.said[node.file as usize].namespace.as_deref());
+            names.extend(said[node.file as usize].namespace.as_deref());
             names.reverse();
             let name = (language.family(), names.join(&language.imports().separator));
             known.entry(name).or_default().push(node.id);
@@ -123,31 +112,30 @@ impl<'a> Declaring<'a> {
         known
     }
 
-    /// What is right inside each type, by its name there: the first of one name.
-    fn members(&self) -> HashMap<(u32, &'a str), u32> {
-        let mut members = HashMap::new();
-        for node in &self.graph.nodes {
-            let parent =
-                node.parent.filter(|parent| self.graph.nodes[*parent as usize].kind.is_type());
+    /// What is right inside each type, by its name there.
+    fn members(graph: &'a Graph) -> HashMap<(u32, &'a str), Vec<u32>> {
+        let mut members: HashMap<_, Vec<u32>> = HashMap::new();
+        for node in &graph.nodes {
+            let parent = node.parent.filter(|parent| graph.nodes[*parent as usize].kind.is_type());
             if let Some(parent) = parent {
-                members.entry((parent, node.name.as_str())).or_insert(node.id);
+                members.entry((parent, node.name.as_str())).or_default().push(node.id);
             }
         }
         members
     }
 
     /// The namespaces files say they are in, and each around one, by family: with the files there.
-    fn spaces(&self) -> HashMap<(&'a str, String), Spaced> {
-        let mut spaces: HashMap<(&'a str, String), Spaced> = HashMap::new();
-        for (at, (file, names)) in self.graph.files.iter().zip(self.said).enumerate() {
+    fn spaces(graph: &'a Graph, said: &'a [Names]) -> HashMap<(&'a str, String), Namespace> {
+        let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
+        for (at, (file, names)) in graph.files.iter().zip(said).enumerate() {
             let Some(language) = &file.language else { continue };
             let separator = &language.imports().separator;
             // One that is written around what is in it says so itself.
-            let modules = self.graph.nodes_of(file).iter().filter(|node| {
+            let modules = graph.nodes_of(file).iter().filter(|node| {
                 language.imports().scope.around == Around::All && node.kind == Kind::Module
             });
             let modules = modules.map(|module| {
-                let around = self.graph.around(module).filter(|node| node.parent.is_some());
+                let around = graph.around(module).filter(|node| node.parent.is_some());
                 let mut names: Vec<&'a str> =
                     once(module).chain(around).map(|node| node.name.as_str()).collect();
                 names.reverse();
