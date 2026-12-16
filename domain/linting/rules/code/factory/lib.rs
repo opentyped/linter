@@ -9,20 +9,28 @@
 //! an error are all one `T`. What takes something of the project turns one thing into another, and
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Declaration, Declared, Kind, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
-    sdk::homeless(
-        config,
-        project,
-        // It is known to take nothing of the project.
-        |node| node.makes.as_ref().filter(|_| node.params.iter().all(|param| param.outside)),
-        |node, of| {
-            let message = format!("`{}` makes a `{}` out of nothing else here", node.name, of.name);
+    let kinds = project.kinds(config.word()?)?;
+    let path: Option<String> = config.prop("path")?;
+    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    for file in files {
+        for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
+            let of = made(function).filter(|of| word::matches(&kinds, of.kind.word()));
+            let Some(of) = of.filter(|of| file.is_with(project.file(&of.path))) else { continue };
+            let message =
+                format!("`{}` makes a `{}` out of nothing else here", function.name, of.name);
             let hint = format!("make it a constructor of `{}`, in {}", of.name, of.path);
-            sdk::finding(&node.path, node.line, message).hint(hint)
-        },
-    )
+            found.push(file.finding(function.line, message).hint(hint));
+        }
+    }
+    Ok(found)
+}
+
+/// What `function` makes, when it is known to take nothing of the project.
+fn made(function: &Declaration) -> Option<&Declared> {
+    function.makes.as_ref().filter(|_| function.params.iter().all(|param| param.outside))
 }
 
 sdk::rule!(check);

@@ -13,21 +13,21 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, Place, Project, Reference, Result};
+use sdk::{Allowed, Config, File, Place, Project, Reference, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
-    let layer = project.layers.last().ok_or("`uses` belongs in a layer")?;
-    order(&allowed.names, layer, &project.beside)?;
+    let layer = project.layer.names.last().ok_or("`uses` belongs in a layer")?;
+    order(&allowed.names, layer, &project.layer.beside)?;
     let hint = match allowed.names.as_slice() {
         [] => format!("`{layer}` may use no other layer"),
         _ => format!("`{layer}` may use {}", allowed.listed()),
     };
     let mut found = Vec::new();
-    for path in &project.files {
+    for file in project.files() {
         // A file is told once of each thing it should not use.
         let mut told = BTreeSet::new();
-        for (all, reference) in used(project, path) {
+        for (all, reference) in used(project, file) {
             let place = all[0].last().map(|place| place.instance.clone());
             if is_allowed(&allowed, &all) || !told.insert(place) {
                 continue;
@@ -35,7 +35,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let any: BTreeSet<String> = all.iter().map(|to| format!("`{}`", names(to))).collect();
             let any = any.into_iter().collect::<Vec<_>>().join(" or ");
             let message = format!("`{layer}` uses {any}: `{}`", reference.name.text);
-            found.push(sdk::finding(path, reference.line, message).hint(&hint));
+            found.push(file.finding(reference.line, message).hint(&hint));
         }
     }
     Ok(found)
@@ -67,12 +67,12 @@ fn names(places: &[Place]) -> String {
     places.iter().map(|place| place.layer.as_str()).collect::<Vec<_>>().join("/")
 }
 
-/// What `path` names in other layers beside its own, or in others of its own: the layers it is
+/// What `file` names in other layers beside its own, or in others of its own: the layers it is
 /// in from there on, of each file it may be in. Where one of those is no other, it may be that.
-fn used(project: &Project, path: &str) -> Vec<(Vec<Vec<Place>>, Reference)> {
-    let (here, depth) = (project.places(path), project.layers.len() - 1);
+fn used(project: &Project, file: File) -> Vec<(Vec<Vec<Place>>, Reference)> {
+    let (here, depth) = (file.places(), project.layer.names.len() - 1);
     let other = |to: &String| {
-        let there = project.places(to);
+        let there = project.file(to).places();
         let same = |at: usize| there.get(at).map(|it| &it.instance) == Some(&here[at].instance);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
         Some(there[depth..].to_vec())
@@ -81,7 +81,7 @@ fn used(project: &Project, path: &str) -> Vec<(Vec<Vec<Place>>, Reference)> {
         let all: Option<Vec<Vec<Place>>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
-    sdk::code::references(path).into_iter().filter_map(all).collect()
+    file.references().into_iter().filter_map(all).collect()
 }
 
 sdk::rule!(check);

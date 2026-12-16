@@ -10,7 +10,6 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-kind.workspace = true
 serde.workspace = true
 toml.workspace = true
 tree-sitter.workspace = true

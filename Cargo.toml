@@ -11,7 +11,6 @@ rust-version = "1.95"
 [workspace.dependencies]
 architect = { path = "domain/architects/crates/architect" }
 config = { path = "domain/linting/crates/config" }
-kind = { path = "domain/parsing/crates/kind" }
 view = { path = "domain/linting/crates/view" }
 catalog = { path = "domain/linting/crates/catalog" }
 word = { path = "packages/word" }

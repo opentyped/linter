@@ -11,7 +11,7 @@
 //! letter or a digit. What is around it is as it is in the file, and is looked for everywhere in
 //! it: a place that only starts the same is another one. A text that is nowhere is a finding too.
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Finding, Project, Result};
 
 /// What is said somewhere.
 struct Said {
@@ -29,16 +29,17 @@ fn check(config: &Config, project: &Project) -> Result {
             [path, patterns @ ..] if child.name == "in" && !patterns.is_empty() => (path, patterns),
             _ => return Err("`agree` takes `in \"<file>\" \"<text with {}>\"…`".to_owned()),
         };
-        let text = if project.exists(path) { project.text(path)? } else { None };
+        let file = project.file(path);
+        let text = if file.exists() { file.text()? } else { None };
         let Some(text) = text else {
-            found.push(sdk::nowhere(path));
+            found.push(Finding::nowhere(path));
             continue;
         };
         for pattern in patterns {
             let said = said(path, &text, pattern)?;
             if said.is_empty() {
                 let message = format!("says nothing as `{}`", pattern.escape_debug());
-                found.push(sdk::finding(path, None, message).hinted(hint.clone()));
+                found.push(file.finding(None, message).hinted(hint.clone()));
             }
             all.extend(said);
         }
@@ -50,7 +51,7 @@ fn check(config: &Config, project: &Project) -> Result {
     };
     for Said { path, line, value } in others.iter().filter(|one| one.value != first.value) {
         let message = format!("says `{value}`, and {} says `{}`", first.path, first.value);
-        found.push(sdk::finding(path, *line, message).hinted(hint.clone()));
+        found.push(Finding::new(path, *line, message).hinted(hint.clone()));
     }
     Ok(found)
 }

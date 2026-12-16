@@ -40,29 +40,27 @@ macro_rules! words {
     };
 }
 
-macro_rules! kinds {
-    ($($words:tt)*) => {
-        words! {
-            /// What something declared is.
-            #[derive(Default)]
-            #[allow(missing_docs, reason = "each is its own name")]
-            Kind { #[default] $($words)* }
-        }
-    };
+words! {
+    /// What something declared is.
+    #[derive(Default)]
+    #[allow(missing_docs, reason = "each is its own name")]
+    Kind {
+        #[default]
+        File "file", Module "module", Class "class", Struct "struct", Union "union",
+        Interface "interface", Trait "trait", Impl "impl", Enum "enum", EnumMember "enum-member",
+        TypeAlias "type-alias", Function "function", Method "method", Field "field",
+        Constant "constant", Variable "variable", Macro "macro",
+    }
 }
 
-macro_rules! shapes {
-    ($($words:tt)*) => {
-        words! {
-            /// What code inside a declaration is. `rule.wit` says what each one means.
-            #[allow(missing_docs, reason = "each is its own name")]
-            Shape { $($words)* }
-        }
-    };
+words! {
+    /// What code inside a declaration is.
+    #[allow(missing_docs, reason = "each is its own name")]
+    Shape {
+        Branch "branch", Arm "arm", Match "match", Loop "loop", Closure "closure",
+        Call "call", Return "return", Literal "literal", Comment "comment",
+    }
 }
-
-kind::kinds!(kinds);
-kind::shapes!(shapes);
 
 impl Kind {
     /// Whether it is a type that can have members.

@@ -1,49 +1,59 @@
 //! What a rule is written with. A rule is a function and one line:
 //!
 //! ```ignore
-//! fn check(config: &sdk::Config, project: &sdk::Project) -> sdk::Result {
-//!     …
+//! fn check(config: &Config, project: &Project) -> Result {
+//!     let max: u32 = config.prop("max")?;
+//!     let mut found = Vec::new();
+//!     for file in project.code() {
+//!         let long = file.declarations().into_iter().filter(|it| it.lines > max);
+//!         found.extend(long.map(|it| file.finding(it.line, "is too long")));
+//!     }
+//!     Ok(found)
 //! }
 //!
 //! sdk::rule!(check);
 //! ```
 //!
-//! An error of it is a mistake in `config`: said once, not per file. What its file starts with, in
+//! A [`Project`] has files, and a [`File`] tells what is in it: what it declares, the code of that, what
+//! it uses, the layers and the package it is in. What is wrong is a [`Finding`].
+//!
+//! An error is a mistake in `config`: said once, not per file. What the rule's file starts with, in
 //! `//!`, is what `linter describe` says of it: its name, what it is for, and a block of
 //! `kdl` with how a spec says it.
 
 #[doc(hidden)]
 pub mod bindings;
-pub mod code;
-mod kind;
-mod meaning;
-mod packages;
-pub mod programs;
+mod declaration;
+mod file;
+mod finding;
+mod known;
+mod package;
+mod place;
+mod program;
 mod project;
-mod rule;
+mod reference;
 
 pub use bindings::{
     Finding,
     opentyped::linter::{
-        code::{Declared, Kind, Node, Origin, Param, Reference, Shape, Spelled, Syntax, Target},
+        code::{Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Shape, Target},
         files::{Level, Place},
-        packages::Package,
-        process::Output,
+        packages::{Dependency, Offer, Package, Purpose, Source, Version},
     },
-    opentyped::packages::manifests::{Dependency, Offer, Purpose, Source, Version},
 };
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
-pub use packages::Packages;
-pub use project::Project;
+pub use file::File;
+pub use finding::Result;
+pub use package::Manifest;
+pub use place::Allowed;
+pub use program::Output;
 #[doc(hidden)]
-pub use rule::run;
-pub use rule::{
-    Allowed, Result, below, failed, finding, homeless, inside, nowhere, stray, unformatted, unsaid,
-};
+pub use project::run;
+pub use project::{Layer, Project};
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.
 #[macro_export]

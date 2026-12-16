@@ -5,9 +5,9 @@
 //! carries "serde" "serde_json"
 //! ```
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
-use sdk::{Allowed, Config, Project, Purpose, Result, Source};
+use sdk::{Allowed, Config, File, Project, Purpose, Result, Source};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -20,26 +20,26 @@ fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {}", allowed.listed());
-    for path in &project.files {
-        let carried = carried(project, path).into_iter();
+    for file in project.files() {
+        let carried = carried(project, file).into_iter();
         let wrong = carried.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
         found.extend(wrong.map(|(name, way)| {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
             let by =
                 if by.is_empty() { String::new() } else { format!(", by {}", by.join(" and ")) };
-            sdk::finding(path, way.line, format!("carries `{name}`{by}")).hint(&hint)
+            file.finding(way.line, format!("carries `{name}`{by}")).hint(&hint)
         }));
     }
     Ok(found)
 }
 
-/// Each package from outside that the manifest at `path` brings, by the first way there is.
-fn carried(project: &Project, path: &str) -> Vec<(String, Way)> {
-    let (mut all, mut seen) = (Vec::new(), BTreeSet::from([path.to_owned()]));
-    let mut next = vec![Way { manifest: path.to_owned(), line: 0, through: Vec::new() }];
+/// Each package from outside that the manifest `file` brings, by the first way there is.
+fn carried(project: &Project, file: File) -> Vec<(String, Way)> {
+    let (mut all, mut seen) = (Vec::new(), BTreeSet::from([file.path.to_owned()]));
+    let mut next = vec![Way { manifest: file.path.to_owned(), line: 0, through: Vec::new() }];
     while let Some(way) = next.pop() {
         let name = way.manifest.rsplit('/').next().unwrap_or_default().to_owned();
-        let needed = project.packages.dependencies(&way.manifest).into_iter();
+        let needed = project.file(&way.manifest).manifest().dependencies().into_iter();
         let used = needed.filter(|one| one.purpose.is_none_or(|it| it == Purpose::Use));
         for one in used {
             let line = if way.line == 0 { one.line } else { way.line };
@@ -49,7 +49,7 @@ fn carried(project: &Project, path: &str) -> Vec<(String, Way)> {
                 all.extend(seen.insert(format!("{} ", one.package)).then_some((one.package, way)));
                 continue;
             };
-            let manifest = sdk::below(directory, &name);
+            let manifest = Path::new(directory).join(&name).display().to_string();
             through.push(one.package);
             next.extend(seen.insert(manifest.clone()).then_some(Way { manifest, line, through }));
         }

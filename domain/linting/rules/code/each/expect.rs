@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Node, Project, Result};
+use sdk::{Config, Declaration, Project, Result};
 use word::Case;
 
 use crate::{
@@ -89,7 +89,7 @@ impl Expect {
     }
 
     /// What is wrong with `node`, in the file called `file`.
-    pub(crate) fn fails(&self, file: &str, node: &Node) -> Option<String> {
+    pub(crate) fn fails(&self, file: &str, node: &Declaration) -> Option<String> {
         let what = format!("`{}`", node.name);
         match self {
             Self::Name { .. } => self.misnamed(node, file),
@@ -119,8 +119,8 @@ impl Expect {
             Self::Public(public) => (*public != node.public)
                 .then(|| format!("{what} is {}public", if node.public { "" } else { "not " })),
             Self::Has { select, min, max, .. } => {
-                let inside = sdk::code::inside(node);
-                let meant = |inner: &&Node| select.is(inner, file, Some(node));
+                let inside = node.members();
+                let meant = |inner: &&Declaration| select.is(inner, file, Some(node));
                 let count = inside.iter().filter(meant).count();
                 let wanted = select.describe(file, node);
                 if count < *min {
@@ -133,7 +133,7 @@ impl Expect {
         }
     }
 
-    fn wrong(&self, node: &Node) -> Option<String> {
+    fn wrong(&self, node: &Declaration) -> Option<String> {
         let Self::Param { at, name, kind } = self else { return None };
         let mut wanted: Vec<String> = name.iter().map(|name| format!("`{name}`")).collect();
         wanted.extend(kind.iter().map(|kind| format!("a `{kind}`")));
@@ -147,7 +147,7 @@ impl Expect {
         (!is).then(|| format!("parameter {at} of `{}` is not {}", node.name, wanted.join(", ")))
     }
 
-    fn misnamed(&self, node: &Node, file: &str) -> Option<String> {
+    fn misnamed(&self, node: &Declaration, file: &str) -> Option<String> {
         let Self::Name { globs, not, case, words } = self else { return None };
         let name = &node.name;
         let what = format!("`{name}` is {}", one(node));
@@ -169,7 +169,7 @@ impl Expect {
 }
 
 /// `a function`, `an enum`.
-fn one(node: &Node) -> String {
+fn one(node: &Declaration) -> String {
     let word = node.kind.word();
     let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
     format!("{article} {word}")

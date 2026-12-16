@@ -11,15 +11,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Kind, Node, Project, Result};
+use sdk::{Config, Declaration, Kind, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let but: Option<String> = config.prop("but")?;
     let mut found = Vec::new();
-    for path in &project.sources {
-        let nodes = sdk::code::nodes(path);
+    for file in project.code() {
+        let nodes = file.declarations();
         for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {
-            sdk::code::tells(path, Kind::Field)?;
+            file.tells(Kind::Field)?;
             let groups = groups(project, node, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
@@ -27,7 +27,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
             let message = format!("`{}` is {} types: {}", node.name, parts.len(), parts.join("; "));
             found.push(
-                sdk::finding(path, node.line, message)
+                file.finding(node.line, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -58,27 +58,27 @@ impl Group {
 }
 
 /// The groups the functions of `node` are in, of those that make one.
-fn groups(project: &Project, node: &Node, but: Option<&str>) -> Result<Vec<Group>> {
-    let inside = sdk::code::inside(node);
+fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>> {
+    let inside = node.members();
     let names = |kind: Kind| inside.iter().filter(move |one| one.kind == kind);
     let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.name.as_str()).collect();
-    let makes = |one: &Node| one.makes.as_ref().is_some_and(|it| it.name == node.name);
-    let left = |one: &Node| but.is_some_and(|but| word::matches(but, &one.name));
+    let makes = |one: &Declaration| one.makes.as_ref().is_some_and(|it| it.name == node.name);
+    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.name));
     // What is written for a trait is in an `impl` of it.
     let given: BTreeSet<u32> = inside
         .iter()
         .filter(|one| one.kind == Kind::Impl && !one.implements.is_empty())
         .map(|one| one.id)
         .collect();
-    let is_given = |one: &Node| one.parent.is_some_and(|parent| given.contains(&parent));
+    let is_given = |one: &Declaration| one.parent.is_some_and(|parent| given.contains(&parent));
     let own = names(Kind::Method).filter(|one| !makes(one) && !left(one) && !is_given(one));
-    let own: Vec<&Node> = own.collect();
+    let own: Vec<&Declaration> = own.collect();
     let called: BTreeSet<&str> = own.iter().map(|one| one.name.as_str()).collect();
     let mut texts: BTreeMap<&str, Option<String>> = BTreeMap::new();
     let mut groups: Vec<Group> = Vec::new();
     for one in &own {
         if !texts.contains_key(one.path.as_str()) {
-            texts.insert(&one.path, project.text(&one.path)?);
+            texts.insert(&one.path, project.file(&one.path).text()?);
         }
         let Some(Some(text)) = texts.get(one.path.as_str()) else { continue };
         let lines = text.lines().skip(one.line as usize - 1).take(one.lines as usize);

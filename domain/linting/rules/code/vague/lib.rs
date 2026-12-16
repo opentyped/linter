@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Kind, Node, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let words = config.words()?;
@@ -24,31 +24,30 @@ fn check(config: &Config, project: &Project) -> Result {
     let vague = |name: &str| word::split(name).into_iter().find(|word| words.contains(word));
     let tell = |path: &str, line: Option<u32>, name: &str, word: &str| {
         let message = format!("`{name}` is called `{word}`, which says nothing of it");
-        sdk::finding(path, line, message).hinted(hint.clone())
+        Finding::new(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
-    for path in project.files.iter().flat_map(|file| parts(project, file)).collect::<BTreeSet<_>>()
+    for path in project.files().flat_map(|file| parts(project, file.path)).collect::<BTreeSet<_>>()
     {
         let name = path.rsplit('/').next().unwrap_or_default();
         // What a file ends in says its format.
-        let stem = name.rsplit_once('.').filter(|_| project.files.iter().any(|it| it == path));
+        let stem = name.rsplit_once('.').filter(|_| project.files().any(|it| it.path == path));
         let stem = stem.map_or(name, |(stem, _)| stem);
         found.extend(vague(stem).map(|word| tell(path, None, name, &word)));
     }
-    for path in &project.sources {
-        let nodes = sdk::code::nodes(path).into_iter().filter(is_named);
-        found.extend(
-            nodes.filter_map(|node| {
-                Some(tell(path, Some(node.line), &node.name, &vague(&node.name)?))
-            }),
-        );
+    for file in project.code() {
+        let nodes = file.declarations().into_iter().filter(is_named);
+        found.extend(nodes.filter_map(|node| {
+            Some(tell(file.path, Some(node.line), &node.name, &vague(&node.name)?))
+        }));
     }
     Ok(found)
 }
 
 /// `path` and every directory it is in that is of the layer: what is above is not called here.
 fn parts<'a>(project: &'a Project, path: &'a str) -> impl Iterator<Item = &'a str> {
-    let instances = || project.instances.iter().filter(|instance| path.starts_with(*instance));
+    let instances =
+        || project.layer.instances.iter().filter(|instance| path.starts_with(*instance));
     let start = instances().map(String::len).max().unwrap_or_default();
     let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
@@ -56,7 +55,7 @@ fn parts<'a>(project: &'a Project, path: &'a str) -> impl Iterator<Item = &'a st
 
 /// Whether `node` is called what its author chose, and others call it. A file is told by its
 /// path, an `impl` is called as its type.
-fn is_named(node: &Node) -> bool {
+fn is_named(node: &Declaration) -> bool {
     !matches!(
         node.kind,
         Kind::File | Kind::Impl | Kind::Field | Kind::EnumMember | Kind::Constant | Kind::Variable

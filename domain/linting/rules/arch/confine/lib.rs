@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, Place, Project, Result};
+use sdk::{Allowed, Config, File, Place, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let globs = config.words()?;
@@ -21,20 +21,20 @@ fn check(config: &Config, project: &Project) -> Result {
     if globs.is_empty() || to.name != "to" || layers.names.is_empty() {
         return Err(SHAPE.to_owned());
     }
-    if let Some(odd) = layers.names.iter().find(|layer| !project.within.contains(layer)) {
+    if let Some(odd) = layers.names.iter().find(|layer| !project.layer.within.contains(layer)) {
         return Err(format!("there is no layer `{odd}` here"));
     }
     let mut found = Vec::new();
-    for path in &project.files {
-        let uses = uses(path, &globs);
-        let places = project.places(path);
-        let inside = places.get(project.layers.len()..).unwrap_or_default();
+    for file in project.files() {
+        let uses = uses(file, &globs);
+        let places = file.places();
+        let inside = places.get(project.layer.names.len()..).unwrap_or_default();
         if uses.is_empty() || layers.has(|layer| Place::are_in(inside, layer)) {
             continue;
         }
         found.extend(uses.into_iter().map(|(line, text)| {
             let message = format!("uses {text}: only {} may", layers.listed());
-            sdk::finding(path, line, message).hinted(hint.clone())
+            file.finding(line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -42,10 +42,10 @@ fn check(config: &Config, project: &Project) -> Result {
 
 const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 
-/// What `path` uses that one of `globs` is, each once, where it first does.
-fn uses(path: &str, globs: &[String]) -> Vec<(u32, String)> {
+/// What `file` uses that one of `globs` is, each once, where it first does.
+fn uses(file: File, globs: &[String]) -> Vec<(u32, String)> {
     let mut told = BTreeSet::new();
-    let confined = sdk::code::references(path).into_iter().filter(|reference| {
+    let confined = file.references().into_iter().filter(|reference| {
         // `exec` may be the project's own.
         let is = !reference.is_own() && globs.iter().any(|glob| reference.names(glob));
         is && told.insert(reference.name.text.clone())

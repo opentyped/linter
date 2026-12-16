@@ -8,30 +8,30 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Allowed, Config, Project, Result};
+use sdk::{Allowed, Config, File, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let allowed = Allowed::from(config.words()?);
-    let lost = project.sources.iter().find(|path| project.packages.of(path).is_none());
+    let lost = project.code().find(|file| file.package().is_none());
     if let Some(lost) = lost {
-        return Err(format!("no manifest says what `{lost}` has from outside"));
+        return Err(format!("no manifest says what `{}` has from outside", lost.path));
     }
     let hint = format!("allowed here: {}", allowed.listed());
     let mut found = Vec::new();
-    for path in &project.files {
-        let outside = outside(path).into_iter();
+    for file in project.files() {
+        let outside = outside(file).into_iter();
         let wrong = outside.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
         found.extend(wrong.map(|(name, line)| {
-            sdk::finding(path, line, format!("uses the package `{name}`")).hint(&hint)
+            file.finding(line, format!("uses the package `{name}`")).hint(&hint)
         }));
     }
     Ok(found)
 }
 
-/// The packages from outside that `path` names, each where it first does.
-fn outside(path: &str) -> BTreeMap<String, u32> {
+/// The packages from outside that `file` names, each where it first does.
+fn outside(file: File) -> BTreeMap<String, u32> {
     let mut names = BTreeMap::new();
-    for reference in sdk::code::references(path) {
+    for reference in file.references() {
         for name in reference.packages() {
             names.entry(name.clone()).or_insert(reference.line);
         }

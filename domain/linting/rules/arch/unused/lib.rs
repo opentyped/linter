@@ -16,27 +16,27 @@ use sdk::{Config, Project, Reference, Result, Target};
 
 fn check(_: &Config, project: &Project) -> Result {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for path in &project.sources {
-        let Some(package) = project.packages.of(path) else { continue };
-        let names = sdk::code::references(path).into_iter();
+    for file in project.code() {
+        let Some(package) = file.package() else { continue };
+        let names = file.references().into_iter();
         let names = names.flat_map(|named| what(project, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
     let mut found = Vec::new();
-    for path in &project.files {
-        let own = project.packages.of(path).filter(|own| own.called_so && own.manifest == *path);
+    for file in project.files() {
+        let own = file.package().filter(|own| own.called_so && own.manifest == file.path);
         if own.is_none() {
             continue;
         }
         let none = BTreeSet::new();
-        let used = used.get(path).unwrap_or(&none);
-        let unused = sdk::code::references(path)
+        let used = used.get(file.path).unwrap_or(&none);
+        let unused = file
+            .references()
             .into_iter()
             .filter(|stated| what(project, stated).iter().any(|what| !used.contains(what)));
         found.extend(unused.map(|stated| {
             let message = format!("needs `{}`, which no code here names", stated.name.text);
-            sdk::finding(path, stated.line, message)
-                .hint("remove it, or need it by the name code uses")
+            file.finding(stated.line, message).hint("remove it, or need it by the name code uses")
         }));
     }
     Ok(found)
@@ -49,7 +49,7 @@ fn what(project: &Project, reference: &Reference) -> Vec<String> {
         return vec![name.clone()];
     }
     let files = reference.target.files().iter();
-    files.filter_map(|path| Some(project.packages.of(path)?.manifest)).collect()
+    files.filter_map(|path| Some(project.file(path).package()?.manifest)).collect()
 }
 
 sdk::rule!(check);

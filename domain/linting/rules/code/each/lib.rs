@@ -19,12 +19,12 @@ use sdk::{Config, Kind, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let each = Each::read(config, project)?;
-    let (paths, mut found) = sdk::inside(&project.sources, each.select.path.as_deref());
-    for path in paths {
+    let (paths, mut found) = project.matching(project.code(), each.select.path.as_deref());
+    for file in paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
-            sdk::code::tells(path, *kind)?;
+            file.tells(*kind)?;
         }
-        let nodes = sdk::code::nodes(path);
+        let nodes = file.declarations();
         for node in &nodes {
             each.look(&nodes[0].name, node, &mut found);
         }

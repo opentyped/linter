@@ -10,22 +10,21 @@ use sdk::{Config, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let kinds = project.kinds(config.word()?)?;
-    let mut first: BTreeMap<(String, String), (&String, u32)> = BTreeMap::new();
+    let mut first: BTreeMap<(String, String), (&str, u32)> = BTreeMap::new();
     let mut found = Vec::new();
-    for path in &project.sources {
+    for file in project.code() {
         // What no manifest has is together in what is checked.
-        let package = project.packages.of(path).map(|package| package.manifest).unwrap_or_default();
-        let nodes = sdk::code::nodes(path).into_iter();
+        let package = file.package().map(|package| package.manifest).unwrap_or_default();
+        let nodes = file.declarations().into_iter();
         for node in nodes.filter(|node| word::matches(&kinds, node.kind.word())) {
             let key = (package.clone(), node.name.clone());
-            let (there, line) = *first.entry(key).or_insert((path, node.line));
-            if (there, line) == (path, node.line) {
+            let (there, line) = *first.entry(key).or_insert((file.path, node.line));
+            if (there, line) == (file.path, node.line) {
                 continue;
             }
             let message = format!("`{}` is in {there} too", node.name);
             found.push(
-                sdk::finding(path, node.line, message)
-                    .hint("name each for what it is, or make them one"),
+                file.finding(node.line, message).hint("name each for what it is, or make them one"),
             );
         }
     }

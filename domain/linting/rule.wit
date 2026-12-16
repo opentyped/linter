@@ -56,7 +56,7 @@ interface code {
     }
 
     /// Something declared. `id` and `parent` are indexes into the graph.
-    record node {
+    record declaration {
         id: u32,
         parent: option<u32>,
         kind: kind,
@@ -84,11 +84,11 @@ interface code {
     }
 
     /// One piece of the syntax tree: the same tree for the same code in every language.
-    record syntax {
+    record piece {
         shape: shape,
         /// The piece around it, an index into the same list.
         parent: option<u32>,
-        /// The declaration it is in: a node's `id`.
+        /// The declaration it is in: its `id`.
         node: u32,
         line: u32,
         last: u32,
@@ -116,7 +116,7 @@ interface code {
     }
 
     /// A name in full.
-    record spelled {
+    record name {
         text: string,
         /// Where each part of it ends: what comes after is in it. `std`, `std::fs` and
         /// `std::fs::read`, however the language joins them.
@@ -125,7 +125,7 @@ interface code {
 
     /// What a name is outside the project, and the package it is in when that is known.
     record origin {
-        name: spelled,
+        name: name,
         target: target,
     }
 
@@ -134,7 +134,7 @@ interface code {
         path: string,
         line: u32,
         /// What is named: an imported alias is replaced by its import.
-        name: spelled,
+        name: name,
         /// What that is outside the project, when a file of it only passes it on, as with `pub
         /// use std::process::Command`: one of these.
         origins: list<origin>,
@@ -158,12 +158,12 @@ interface code {
     }
 
     /// What a file declares, itself first, in source order. Test code is left out.
-    nodes: func(path: string) -> list<node>;
-    /// What is directly in a node, by its id, and, of a type, what is written for it elsewhere:
+    declarations: func(path: string) -> list<declaration>;
+    /// What is directly in a declaration, by its id, and, of a type, what is written for it elsewhere:
     /// an `impl` and its methods, a method with a receiver. Test code is left out.
-    inside: func(node: u32) -> list<node>;
+    members: func(declaration: u32) -> list<declaration>;
     /// The code of a file, in source order. Test code is left out.
-    tree: func(path: string) -> list<syntax>;
+    pieces: func(path: string) -> list<piece>;
     /// What a file names. Test code is left out.
     references: func(path: string) -> list<reference>;
     /// Whether the language of a file says each declaration of a kind by its syntax alone. Where
@@ -175,7 +175,72 @@ interface code {
 
 /// What a rule may ask of manifests.
 interface packages {
-    use opentyped:packages/manifests@0.1.0.{dependency, offer};
+    /// What a package needs another for.
+    enum purpose {
+        /// To be what it is.
+        %use,
+        /// To be built.
+        build,
+        /// Who takes the package has to have it: these are versions that will do, and none is
+        /// taken.
+        peer,
+        /// To be tested and worked on: who takes the package does not take this.
+        development,
+        /// For nothing of its own: what it needs needs it. Code can name it all the same.
+        indirect,
+    }
+
+    /// Where a dependency is taken from.
+    variant source {
+        /// Where packages are published.
+        registry,
+        /// The package of this project that has that name, whatever its version.
+        project,
+        /// One worked on together with this one, when it has that name and its version `fits`;
+        /// published when none has.
+        together,
+        /// This directory, from the manifest's.
+        directory(string),
+        /// A repository or a file elsewhere, by its address.
+        address(string),
+        /// Where the workspace this one inherits from says, which calls it so.
+        inherited(string),
+        unknown,
+    }
+
+    variant version {
+        /// Not here: what this one inherits from may.
+        unsaid,
+        /// It depends on something that is not here.
+        unknown,
+        /// As written.
+        %is(string),
+    }
+
+    /// Another package that is needed.
+    record dependency {
+        /// What code calls it, when the manifest decides that. Where it is the package's own
+        /// name that code uses, `renamed` says whether it is another one here.
+        called: option<string>,
+        renamed: bool,
+        /// What manifests call it.
+        %package: string,
+        version: version,
+        /// When it is not said, it is as inherited, or else `use`.
+        purpose: option<purpose>,
+        source: source,
+        /// What it is called in the workspace it was inherited from, when it was: filled in by
+        /// who reads all manifests.
+        inherited: option<string>,
+        line: u32,
+    }
+
+    /// What a workspace has for its packages to inherit.
+    record offer {
+        /// What it is called there.
+        name: string,
+        what: dependency,
+    }
 
     /// What a manifest makes of the files around it.
     record %package {

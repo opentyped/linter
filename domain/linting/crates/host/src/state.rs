@@ -38,8 +38,7 @@ impl State {
         linter::files::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.layout)?;
         linter::code::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.code)?;
         linter::packages::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.packages)?;
-        linter::process::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.processes)?;
-        packager::manifests::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.packages)
+        linter::process::add_to_linker::<_, HasSelf<_>>(linker, |state| &mut state.processes)
     }
 }
 

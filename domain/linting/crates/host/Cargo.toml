@@ -10,7 +10,6 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-kind.workspace = true
 graph.workspace = true
 packager.workspace = true
 rayon.workspace = true

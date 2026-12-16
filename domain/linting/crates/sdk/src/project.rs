@@ -1,82 +1,88 @@
-use std::{cell::RefCell, collections::HashMap};
+//! What a rule is asked about.
+
+use config::Config;
 
 use crate::{
     bindings::{
-        Request,
+        Finding, Request,
         opentyped::linter::{
             code::{self, Kind},
-            files::{self, Place},
+            process,
         },
     },
-    packages::Packages,
+    file::File,
+    finding::Result,
+    known::Known,
+    program::Output,
 };
 
-/// What a rule applies to, and what it may ask.
+/// The part of a codebase that a rule is to hold to something.
 #[derive(Debug)]
 pub struct Project {
-    /// The layers around the check, outermost first; none at the top of the spec.
-    pub layers: Vec<String>,
-    /// The layers beside the innermost one, itself among them, and those inside each:
-    /// `runtime`, `runtime/host`.
+    /// Where in the spec the rule is.
+    pub layer: Layer,
+    files: Vec<String>,
+    code: Vec<String>,
+    /// The paths Git does not track yet.
+    pub untracked: Vec<String>,
+    known: Known,
+}
+
+/// The layer a rule is written in.
+#[derive(Debug)]
+pub struct Layer {
+    /// It, after those around it, the outermost first; none at the top of the spec.
+    pub names: Vec<String>,
+    /// The layers beside it, itself among them, and those inside each: `runtime`, `runtime/host`.
     pub beside: Vec<String>,
     /// The layers inside it, or all of them, in the same way.
     pub within: Vec<String>,
-    /// Every instance of the innermost layer: directories or files.
+    /// Every instance of it: directories or files. The root, whose path is empty, at the top.
     pub instances: Vec<String>,
-    /// Every file in it. They can be read: the repository is at `/`.
-    pub files: Vec<String>,
-    /// The ones in a known language, tests left out.
-    pub sources: Vec<String>,
-    /// The ones Git does not track yet.
-    pub untracked: Vec<String>,
-    /// What their manifests say.
-    pub packages: Packages,
-    /// What was asked of files already: it is asked of few, and often.
-    known: RefCell<HashMap<String, Vec<Place>>>,
 }
 
 impl From<Request> for Project {
     fn from(request: Request) -> Self {
         let Request { layers, beside, within, instances, files, sources, untracked, .. } = request;
         Self {
-            layers,
-            beside,
-            within,
-            instances,
+            layer: Layer { names: layers, beside, within, instances },
             files,
-            sources,
+            code: sources,
             untracked,
-            packages: Packages::default(),
-            known: RefCell::default(),
+            known: Known::default(),
         }
     }
 }
 
 impl Project {
-    /// What the file at `path` says, when it is text.
-    ///
-    /// # Errors
-    ///
-    /// When it cannot be read.
-    pub fn text(&self, path: &str) -> Result<Option<String>, String> {
-        match std::fs::read_to_string(std::path::Path::new("/").join(path)) {
-            Ok(text) => Ok(Some(text)),
-            Err(error) if error.kind() == std::io::ErrorKind::InvalidData => Ok(None),
-            Err(error) => Err(format!("{path}: {error}")),
-        }
+    /// The file at `path`, whether the rule is asked about it or not.
+    #[must_use]
+    pub const fn file<'a>(&'a self, path: &'a str) -> File<'a> {
+        File { path, known: &self.known }
     }
 
-    /// Whether a language of the spec has `path`: there is nothing to ask of another but its
-    /// text.
-    #[must_use]
-    pub fn is_known(&self, path: &str) -> bool {
-        files::is_known(path)
+    /// Every file.
+    pub fn files(&self) -> impl Iterator<Item = File<'_>> + Clone {
+        self.files.iter().map(|path| self.file(path))
     }
 
-    /// Whether the repository has a file at `path`: one that the spec ignores too.
-    #[must_use]
-    pub fn exists(&self, path: &str) -> bool {
-        files::exists(path)
+    /// Those in a language the spec names, tests left out.
+    pub fn code(&self) -> impl Iterator<Item = File<'_>> + Clone {
+        self.code.iter().map(|path| self.file(path))
+    }
+
+    /// Those of `files` whose path is `glob`, or all; and that nothing is, for each of its alternatives that
+    /// none is.
+    pub fn matching<'a>(
+        &self,
+        files: impl Iterator<Item = File<'a>> + Clone,
+        glob: Option<&str>,
+    ) -> (Vec<File<'a>>, Vec<Finding>) {
+        let Some(glob) = glob else { return (files.collect(), Vec::new()) };
+        let parts = glob.split('|').map(str::trim);
+        let idle = parts.filter(|part| !files.clone().any(|file| word::matches(part, file.path)));
+        let idle = idle.map(Finding::nowhere).collect();
+        (files.filter(|file| word::matches(glob, file.path)).collect(), idle)
     }
 
     /// `words`, kinds joined by `|`, when each is one that a language here has.
@@ -84,34 +90,42 @@ impl Project {
     /// # Errors
     ///
     /// With the first that is not: what asks for it is true of whatever is written.
-    pub fn kinds(&self, words: String) -> Result<String, String> {
+    pub fn kinds(&self, words: String) -> Result<String> {
         for word in words.split('|') {
             let kind = Kind::ALL.iter().find(|kind| kind.word() == word);
-            let kind =
-                kind.ok_or_else(|| format!("`{word}` is no kind: {}", Kind::WORDS.join(", ")))?;
-            if !self.sources.is_empty() && !code::is_spoken(*kind) {
+            let known = || Kind::ALL.iter().map(|kind| kind.word()).collect::<Vec<_>>().join(", ");
+            let kind = kind.ok_or_else(|| format!("`{word}` is no kind: {}", known()))?;
+            if !self.code.is_empty() && !code::is_spoken(*kind) {
                 return Err(format!("no language here has a `{word}`"));
             }
         }
         Ok(words)
     }
 
-    /// Whether what `one` declares could be in `other`: they are of one package, or both of none,
-    /// and so of the one project there is; and where there are layers, in the same.
-    #[must_use]
-    pub fn together(&self, one: &str, other: &str) -> bool {
-        let package = |path: &str| self.packages.of(path).map(|package| package.manifest);
-        let place = |path: &str| self.places(path).pop().map(|place| place.instance);
-        place(one) == place(other) && package(one) == package(other)
+    /// Runs `program` in `directory`, a path from the root, when the spec lets this rule. One with a `/` is
+    /// a file of the repository, in `directory` or the nearest one above it.
+    ///
+    /// # Errors
+    ///
+    /// When it does not, or the program does not start.
+    pub fn run(&self, program: &str, args: &[&str], directory: &str) -> Result<Output> {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        let process::Output { status, stdout, stderr } = process::run(program, &args, directory)?;
+        Ok(Output { directory: directory.to_owned(), status, stdout, stderr })
     }
+}
 
-    /// The layers `path` is in, outermost first.
-    #[must_use]
-    pub fn places(&self, path: &str) -> Vec<Place> {
-        let places = &mut self.known.borrow_mut();
-        if let Some(known) = places.get(path) {
-            return known.clone();
-        }
-        places.entry(path.to_owned()).or_insert_with(|| files::places(path)).clone()
-    }
+/// Runs `check` on what the linter sent: what [`rule!`](crate::rule) exports.
+///
+/// # Errors
+///
+/// When the configuration does not make sense.
+#[doc(hidden)]
+pub fn run(check: impl Fn(&Config, &Project) -> Result, request: Request) -> Result {
+    let config: Config =
+        serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
+    let found = check(&config, &Project::from(request))?;
+    // What the rule did not read, it does not know: a setting is never ignored in silence.
+    config.spent()?;
+    Ok(found)
 }

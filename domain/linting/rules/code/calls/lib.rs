@@ -15,14 +15,14 @@ fn check(config: &Config, project: &Project) -> Result {
         return Err("`calls` denies nothing".to_owned());
     }
     let mut found = Vec::new();
-    for path in &project.sources {
-        let code = sdk::code::tree(path);
+    for file in project.code() {
+        let code = file.pieces();
         for call in code.iter().filter(|piece| piece.shape == Shape::Call) {
             let Some(glob) = denied.iter().find(|glob| word::matches(glob, &call.text)) else {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));
-            found.push(sdk::finding(path, call.line, message).hinted(hint.clone()));
+            found.push(file.finding(call.line, message).hinted(hint.clone()));
         }
     }
     Ok(found)

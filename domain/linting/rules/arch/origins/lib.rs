@@ -5,7 +5,7 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Allowed, Config, Dependency, Project, Result, Source};
+use sdk::{Allowed, Config, Dependency, File, Project, Result, Source};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
@@ -15,21 +15,21 @@ fn check(config: &Config, project: &Project) -> Result {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")));
     }
     let mut found = Vec::new();
-    for (path, one) in project.files.iter().flat_map(|path| taken(project, path)) {
+    for (file, one) in project.files().flat_map(taken) {
         let Some((origin, place)) = place(&one.source) else { continue };
         if !allowed.has(|allowed| allowed == origin) {
             let message = format!("takes `{}` from {place}", one.package);
             let hint = format!("from here: {}", allowed.listed());
-            found.push(sdk::finding(path, one.line, message).hint(hint));
+            found.push(file.finding(one.line, message).hint(hint));
         }
     }
     Ok(found)
 }
 
-/// What the manifest at `path` takes, for itself or instead of something.
-fn taken<'a>(project: &Project, path: &'a str) -> impl Iterator<Item = (&'a str, Dependency)> {
-    let all = [project.packages.dependencies(path), project.packages.replacements(path)].concat();
-    all.into_iter().map(move |one| (path, one))
+/// What the manifest `file` takes, for itself or instead of something.
+fn taken(file: File) -> impl Iterator<Item = (File, Dependency)> {
+    let all = [file.manifest().dependencies(), file.manifest().replacements()].concat();
+    all.into_iter().map(move |one| (file, one))
 }
 
 /// What the spec calls `source`, and how to say where that is; nothing when it is not known.

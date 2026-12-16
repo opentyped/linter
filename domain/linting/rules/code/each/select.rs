@@ -1,4 +1,4 @@
-use sdk::{Config, Node, Project, Result};
+use sdk::{Config, Declaration, Project, Result};
 
 use crate::pattern::Pattern;
 
@@ -53,7 +53,7 @@ impl Select {
     }
 
     /// Whether `node` is meant, in the file called `file`, inside `within`.
-    pub(crate) fn is(&self, node: &Node, file: &str, within: Option<&Node>) -> bool {
+    pub(crate) fn is(&self, node: &Declaration, file: &str, within: Option<&Declaration>) -> bool {
         let within = within.map_or(node.name.as_str(), |node| &node.name);
         let like = |pattern: &Pattern| word::matches(&pattern.fill(file, within), &node.name);
         word::matches(&self.kind, node.kind.word())
@@ -65,7 +65,7 @@ impl Select {
     }
 
     /// What is meant, for a message about `file` and `within`.
-    pub(crate) fn describe(&self, file: &str, within: &Node) -> String {
+    pub(crate) fn describe(&self, file: &str, within: &Declaration) -> String {
         let access = match self.public {
             Some(true) => "public ",
             Some(false) => "private ",
@@ -79,7 +79,7 @@ impl Select {
 }
 
 /// Whether one of `node`'s attributes is `glob`, its arguments left out or not.
-pub(crate) fn has_attribute(node: &Node, glob: &str) -> bool {
+pub(crate) fn has_attribute(node: &Declaration, glob: &str) -> bool {
     node.attributes.iter().any(|attribute| {
         let name = attribute.split(['(', '=', ' ']).next().unwrap_or_default();
         word::matches(glob, name) || word::matches(glob, attribute)

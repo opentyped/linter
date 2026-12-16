@@ -1,6 +1,6 @@
-use std::fmt;
+//! One place that names something.
 
-use crate::{Level, Place, Reference, Spelled, Target};
+use crate::bindings::opentyped::linter::code::{Name, Reference, Target};
 
 impl Reference {
     /// Whether it names what `glob` is, or something in it: `std::fs` is named by
@@ -41,8 +41,8 @@ impl Reference {
 }
 
 impl Target {
-    /// The files of the project it may be in: one, or of all of something each, where only what holds
-    /// for every one is certain.
+    /// The paths of the files of the project it may be in: one, or of all of something each, where only what
+    /// holds for every one is certain.
     #[must_use]
     pub fn files(&self) -> &[String] {
         match self {
@@ -57,7 +57,7 @@ impl Target {
     }
 }
 
-impl Spelled {
+impl Name {
     /// Whether it is what `glob` is, or in that; `outside` the project, whether everything it
     /// stands for could be.
     fn is(&self, glob: &str, outside: bool) -> bool {
@@ -65,21 +65,5 @@ impl Spelled {
         let mut around = self.parts.iter().map(|end| &self.text[..*end as usize]);
         all.is_some_and(|start| word::reaches(glob, start))
             || around.any(|outer| word::matches(glob, outer))
-    }
-}
-
-impl fmt::Display for Level {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        // The same words, in the same order.
-        f.write_str(config::Level::ALL[*self as usize].word())
-    }
-}
-
-impl Place {
-    /// Whether what is at `places` is in `layer`: `runtime`, or `runtime/host` inside it.
-    #[must_use]
-    pub fn are_in(places: &[Self], layer: &str) -> bool {
-        let mut places = places.iter();
-        layer.split('/').all(|name| places.next().is_some_and(|place| place.layer == name))
     }
 }

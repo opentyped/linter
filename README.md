@@ -63,16 +63,22 @@ In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 //! short max=20
 //! ```
 
-fn check(config: &sdk::Config, project: &sdk::Project) -> sdk::Result {
+use sdk::{Config, Kind, Project, Result};
+
+fn check(config: &Config, project: &Project) -> Result {
     let max: u32 = config.prop("max")?;
-    let nodes = project.sources.iter().flat_map(|path| sdk::code::nodes(path));
-    let long = nodes.filter(|node| node.kind == sdk::Kind::Function && node.lines > max);
-    Ok(long.map(|node| sdk::finding(&node.path, node.line, "is too long")).collect())
+    let mut found = Vec::new();
+    for file in project.code() {
+        let functions = file.declarations().into_iter().filter(|it| it.kind == Kind::Function);
+        let long = functions.filter(|it| it.lines > max);
+        found.extend(long.map(|it| file.finding(it.line, "is too long")));
+    }
+    Ok(found)
 }
 
 sdk::rule!(check);
 ```
 
-A crate of type `cdylib`, with `kit = { git = "https://github.com/opentyped/linter", tag = "v0.1.3" }`,
+A crate of type `cdylib`, with `sdk = { git = "https://github.com/opentyped/linter", tag = "v0.1.3" }`,
 built for `wasm32-wasip2`. A spec names it by its path or URL: `rule "short" "rules/short.wasm"`.
 What it starts with is what `linter describe short` says. [goal.md](goal.md) has the principles.

@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Project, Result, Shape};
+use sdk::{Config, File, Project, Result, Shape};
 
 fn check(config: &Config, project: &Project) -> Result {
     let words = config.words()?;
@@ -18,28 +18,28 @@ fn check(config: &Config, project: &Project) -> Result {
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".to_owned());
     }
-    let (files, mut found) = sdk::inside(&project.files, path.as_deref());
-    for path in files {
+    let (files, mut found) = project.matching(project.files(), path.as_deref());
+    for file in files {
         let mut said = BTreeSet::new();
-        for (line, text) in texts(project, path)? {
+        for (line, text) in texts(file)? {
             said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            sdk::finding(path, line, message).hinted(hint.clone())
+            file.finding(line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
 }
 
-/// Each text in the file at `path` and its line: what code says and writes beside itself, test
+/// Each text in `file` and its line: what code says and writes beside itself, test
 /// code left out; every line of what is no code.
-fn texts(project: &Project, path: &str) -> Result<Vec<(u32, String)>> {
-    if !project.is_known(path) {
-        let text = project.text(path)?.unwrap_or_default();
+fn texts(file: File) -> Result<Vec<(u32, String)>> {
+    if !file.is_code() {
+        let text = file.text()?.unwrap_or_default();
         return Ok((1..).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = sdk::code::tree(path).into_iter();
+    let code = file.pieces().into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }

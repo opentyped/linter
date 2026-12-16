@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Finding, Kind, Node, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Project, Result};
 
 use crate::{
     expect::Expect,
@@ -50,20 +50,20 @@ impl Each {
     }
 
     /// Checks `node`, when it is one of these, in the file called `file`.
-    pub(crate) fn look(&self, file: &str, node: &Node, found: &mut Vec<Finding>) {
+    pub(crate) fn look(&self, file: &str, node: &Declaration, found: &mut Vec<Finding>) {
         if !self.select.is(node, file, None) {
             return;
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in sdk::code::inside(node) {
+                for inner in node.members() {
                     each.look(file, &inner, found);
                 }
                 continue;
             }
             found.extend(expect.fails(file, node).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                sdk::finding(&node.path, node.line, message).hinted(hint)
+                Finding::new(&node.path, node.line, message).hinted(hint)
             }));
         }
     }

@@ -10,7 +10,7 @@
 //! `require` takes paths of files, `only` names of what is directly inside. What is required is
 //! allowed too.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
 use sdk::{Allowed, Config, Finding, Project, Result};
 
@@ -46,7 +46,7 @@ impl Files {
             } else {
                 format!("has no `{missing}`")
             };
-            found.push(sdk::finding(directory, None, message));
+            found.push(Finding::new(directory, None, message));
         }
         let Some(only) = &mut self.only else { return };
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
@@ -54,7 +54,10 @@ impl Files {
         for name in &names {
             let allowed = only.has(|glob| word::matches(glob, name));
             if !allowed && !self.require.iter().any(|path| top(path) == *name) {
-                found.push(sdk::stray(&sdk::below(directory, name), &only.names));
+                found.push(Finding::stray(
+                    &Path::new(directory).join(name).display().to_string(),
+                    &only.names,
+                ));
             }
         }
     }
@@ -62,9 +65,9 @@ impl Files {
 
 fn check(config: &Config, project: &Project) -> Result {
     let (mut files, mut found) = (Files::read(config)?, Vec::new());
-    for directory in &project.instances {
+    for directory in &project.layer.instances {
         let prefix = if directory.is_empty() { String::new() } else { format!("{directory}/") };
-        let inside = project.files.iter().filter_map(|path| path.strip_prefix(&prefix));
+        let inside = project.files().filter_map(|file| file.path.strip_prefix(&prefix));
         files.look(directory, &inside.collect::<Vec<_>>(), &mut found);
     }
     Ok(found)

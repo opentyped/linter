@@ -14,26 +14,25 @@ const PROGRAM: &str = "node_modules/.bin/tsc";
 
 fn check(_: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
-    for directory in &project.instances {
+    for directory in &project.layer.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let output = sdk::programs::run(PROGRAM, &args, directory)?;
+        let output = project.run(PROGRAM, &args, directory)?;
         let errors: Vec<Finding> = output.stdout.lines().filter_map(read).collect();
         if output.status != 0 && errors.is_empty() {
-            found.push(sdk::failed(directory, "tsc", &output));
+            found.push(output.failed("tsc"));
         }
-        let seen = output.stdout.lines().map(|line| sdk::programs::from_root(directory, line));
+        let seen = output.stdout.lines().map(|line| output.path(line));
         let seen: BTreeSet<String> = seen.collect();
         // Where it did not run at all, that is what is wrong.
         let ran = output.status == 0 || !errors.is_empty();
-        let own = project.sources.iter().filter(|path| ran && is_own(directory, path));
-        found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
+        let own = project.code().filter(|file| ran && is_own(directory, file.path));
+        found.extend(own.filter(|file| !seen.contains(file.path)).map(|file| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
-            sdk::finding(path, None, message).hint("have the `include` of tsconfig.json have it")
+            file.finding(None, message).hint("have the `include` of tsconfig.json have it")
         }));
-        found.extend(errors.into_iter().map(|error| Finding {
-            path: sdk::programs::from_root(directory, &error.path),
-            ..error
-        }));
+        found.extend(
+            errors.into_iter().map(|error| Finding { path: output.path(&error.path), ..error }),
+        );
     }
     Ok(found)
 }
@@ -52,10 +51,10 @@ fn read(line: &str) -> Option<Finding> {
     let message = format!("{message} (TS{code})");
     let Some((path, at)) = place.strip_suffix("): ").and_then(|place| place.rsplit_once('('))
     else {
-        return Some(sdk::finding("tsconfig.json", None, message));
+        return Some(Finding::new("tsconfig.json", None, message));
     };
     let line = at.split(',').next().and_then(|line| line.parse::<u32>().ok());
-    Some(sdk::finding(path, line, message))
+    Some(Finding::new(path, line, message))
 }
 
 sdk::rule!(check);

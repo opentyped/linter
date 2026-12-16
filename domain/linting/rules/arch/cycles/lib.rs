@@ -9,28 +9,28 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use sdk::{Config, Project, Reference, Result, Target};
+use sdk::{Config, Finding, Project, Reference, Result, Target};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
 fn check(config: &Config, project: &Project) -> Result {
     let instances = match config.word()?.as_str() {
         "files" => false,
-        "instances" if project.layers.is_empty() => {
+        "instances" if project.layer.names.is_empty() => {
             return Err("only a layer has instances".to_owned());
         }
         "instances" => true,
         _ => return Err("`cycles` is of \"files\" or of \"instances\"".to_owned()),
     };
-    let depth = project.layers.len();
+    let depth = project.layer.names.len();
     let name = |path: &str| {
-        let place = project.places(path).into_iter().nth(depth.checked_sub(1)?);
+        let place = project.file(path).places().into_iter().nth(depth.checked_sub(1)?);
         place.filter(|_| instances).map(|place| place.instance)
     };
     let mut uses = Uses::new();
-    for path in &project.sources {
-        let from = name(path).unwrap_or_else(|| path.clone());
-        let to = sdk::code::references(path).into_iter().filter_map(declares);
+    for file in project.code() {
+        let from = name(file.path).unwrap_or_else(|| file.path.to_owned());
+        let to = file.references().into_iter().filter_map(|named| declares(project, named));
         let to = to.map(|to| name(&to).unwrap_or(to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -41,16 +41,17 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let tell = |circle: Vec<String>| {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
-        sdk::finding(&circle[0], None, message).hint("move what both need to a place below them")
+        Finding::new(&circle[0], None, message).hint("move what both need to a place below them")
     };
     Ok(circles(uses).into_iter().map(tell).collect())
 }
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
 /// what others do, it is not known which.
-fn declares(reference: Reference) -> Option<String> {
+fn declares(project: &Project, reference: Reference) -> Option<String> {
     let Target::File(target) = reference.target else { return None };
-    reference.declared.or_else(|| Some(target).filter(|it| sdk::code::nodes(it).len() > 1))
+    let says = |path: &String| project.file(path).declarations().len() > 1;
+    reference.declared.or_else(|| Some(target).filter(says))
 }
 
 /// A shortest circle through each name that is in one. Letting one of them off says nothing of

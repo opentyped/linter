@@ -5,7 +5,7 @@
 //! untracked max=20
 //! ```
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Finding, Project, Result};
 
 /// How many files are told by name: enough to know what they are.
 const TOLD: usize = 5;
@@ -19,9 +19,9 @@ fn check(config: &Config, project: &Project) -> Result {
     let some = files.iter().take(TOLD).map(String::as_str).collect::<Vec<_>>().join(", ");
     let more = if files.len() > TOLD { ", …" } else { "" };
     let message = format!("{} files are not tracked, more than {max}: {some}{more}", files.len());
-    let place = project.instances.first().map_or("", String::as_str);
+    let place = project.layer.instances.first().map_or("", String::as_str);
     Ok(vec![
-        sdk::finding(place, None, message).hint("commit them, or have .gitignore leave them out"),
+        Finding::new(place, None, message).hint("commit them, or have .gitignore leave them out"),
     ])
 }
 

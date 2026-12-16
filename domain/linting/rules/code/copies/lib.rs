@@ -8,12 +8,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Kind, Project, Result, Shape};
+use sdk::{Config, File, Finding, Kind, Project, Result, Shape};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
 struct Body<'a> {
-    path: &'a str,
+    file: File<'a>,
     name: String,
     lines: Vec<(u32, String)>,
 }
@@ -21,8 +21,9 @@ struct Body<'a> {
 impl Body<'_> {
     /// That it has the `length` lines from `at` that `other` has too.
     fn tell(&self, at: usize, length: usize, other: &Self) -> Finding {
-        let message = format!("has the same {length} lines as `{}` in {}", other.name, other.path);
-        let found = sdk::finding(self.path, self.lines[at].0, message);
+        let message =
+            format!("has the same {length} lines as `{}` in {}", other.name, other.file.path);
+        let found = self.file.finding(self.lines[at].0, message);
         found.hint("have it once, and use it in both")
     }
 }
@@ -35,7 +36,7 @@ fn check(config: &Config, project: &Project) -> Result {
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".to_owned());
     }
-    let bodies = project.sources.iter().map(|path| bodies(project, path));
+    let bodies = project.code().map(bodies);
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();
@@ -63,10 +64,10 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
     one.iter().zip(other).take_while(|(one, other)| one.1 == other.1).count()
 }
 
-/// The functions in the file at `path` that are in no other.
-fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
-    let text = project.text(path)?.unwrap_or_default();
-    let comments = sdk::code::tree(path).into_iter().filter(|it| it.shape == Shape::Comment);
+/// The functions in `file` that are in no other.
+fn bodies(file: File) -> Result<Vec<Body>> {
+    let text = file.text()?.unwrap_or_default();
+    let comments = file.pieces().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<u32> = comments
         .filter(|it| {
@@ -77,7 +78,7 @@ fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for node in sdk::code::nodes(path) {
+    for node in file.declarations() {
         let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
         if !called || node.line < end {
             continue;
@@ -86,7 +87,7 @@ fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
         let lines = (1..).zip(text.lines()).skip(node.line as usize - 1).take(node.lines as usize);
         let lines = lines.map(|(at, line)| (at, line.trim().to_owned()));
         let lines = lines.filter(|(at, line)| !line.is_empty() && !comments.contains(at));
-        bodies.push(Body { path, name: node.name, lines: lines.collect() });
+        bodies.push(Body { file, name: node.name, lines: lines.collect() });
     }
     Ok(bodies)
 }

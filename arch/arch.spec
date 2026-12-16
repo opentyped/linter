@@ -131,7 +131,6 @@ layer "domain" "domain" {
                     file "*.rs" case="snake" words=1
                 }
                 calls "*.run" "*::run" hint="a rule that runs a program is of a language"
-                deny "sdk::programs::run" hint="a rule that runs a program is of a language"
             }
             layer "language" "language/*/*" {
                 describe "what a tool of one language says"

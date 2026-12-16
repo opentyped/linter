@@ -10,7 +10,7 @@ use spec::place;
 
 use crate::{
     bindings::opentyped::linter::code::{
-        Declared, Host, Kind, Node, Origin, Param, Reference, Shape, Spelled, Syntax, Target,
+        Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Shape, Target,
     },
     located::located,
     project::Project,
@@ -46,21 +46,21 @@ impl Code {
 }
 
 impl Host for Code {
-    fn nodes(&mut self, path: String) -> Vec<Node> {
+    fn declarations(&mut self, path: String) -> Vec<Declaration> {
         let graph = &self.project.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let nodes = graph.nodes_of(file).iter().filter(|node| !node.test);
         nodes.map(|node| describe(graph, node)).collect()
     }
 
-    fn inside(&mut self, node: u32) -> Vec<Node> {
+    fn members(&mut self, declaration: u32) -> Vec<Declaration> {
         let graph = &self.project.graph;
-        let Some(node) = graph.nodes.get(node as usize) else { return Vec::new() };
+        let Some(node) = graph.nodes.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
         nodes.map(|node| describe(graph, node)).collect()
     }
 
-    fn tree(&mut self, path: String) -> Vec<Syntax> {
+    fn pieces(&mut self, path: String) -> Vec<Piece> {
         let graph = &self.project.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
@@ -72,7 +72,7 @@ impl Host for Code {
             kept += u32::from(!test(&syntax));
         }
         let left = file.syntax.iter().filter(|syntax| !test(syntax));
-        let describe = |syntax: &graph::Syntax| Syntax {
+        let describe = |syntax: &graph::Syntax| Piece {
             shape: syntax.shape.into(),
             parent: syntax.parent.map(|parent| numbers[parent as usize]),
             node: syntax.node,
@@ -89,7 +89,7 @@ impl Host for Code {
         let graph = &project.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
-        let spell = |reference: &graph::Reference, name: &graph::Spelled| Spelled {
+        let spell = |reference: &graph::Reference, name: &graph::Spelled| Name {
             text: name.text.clone(),
             parts: graph.parts(reference, name),
         };
@@ -135,7 +135,7 @@ impl Host for Code {
 
 /// The graph's words as WIT's.
 macro_rules! same {
-    ($name:ident: $($variant:ident $word:literal),* $(,)?) => {
+    ($name:ident: $($variant:ident),* $(,)?) => {
         impl From<graph::$name> for $name {
             fn from(one: graph::$name) -> Self {
                 match one { $(graph::$name::$variant => Self::$variant),* }
@@ -144,18 +144,10 @@ macro_rules! same {
     };
 }
 
-macro_rules! kinds {
-    ($($words:tt)*) => { same!(Kind: $($words)*); };
-}
+same!(Kind: File, Module, Class, Struct, Union, Interface, Trait, Impl, Enum, EnumMember, TypeAlias, Function, Method, Field, Constant, Variable, Macro);
+same!(Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Literal, Comment);
 
-macro_rules! shapes {
-    ($($words:tt)*) => { same!(Shape: $($words)*); };
-}
-
-kind::kinds!(kinds);
-kind::shapes!(shapes);
-
-fn describe(graph: &Graph, node: &graph::Node) -> Node {
+fn describe(graph: &Graph, node: &graph::Node) -> Declaration {
     let around = graph.around(node).filter(|node| node.kind == graph::Kind::Module);
     let mut scope: Vec<String> = around.map(|node| node.name.clone()).collect();
     scope.reverse();
@@ -170,7 +162,7 @@ fn describe(graph: &Graph, node: &graph::Node) -> Node {
         of: param.of.map(declared),
         outside: param.outside,
     };
-    Node {
+    Declaration {
         id: node.id,
         parent: node.parent,
         kind: node.kind.into(),

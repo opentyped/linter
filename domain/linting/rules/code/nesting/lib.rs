@@ -4,30 +4,30 @@
 //! nesting max=3
 //! ```
 
-use sdk::{Config, Project, Result, Shape, Syntax};
+use sdk::{Config, Piece, Project, Result, Shape};
 
 fn check(config: &Config, project: &Project) -> Result {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
-    for path in &project.sources {
-        let code = sdk::code::tree(path);
+    for file in project.code() {
+        let code = file.pieces();
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|piece| nests(piece) && depth(&code, piece) == max + 1);
         found.extend(deep.map(|piece| {
-            let found = sdk::finding(path, piece.line, format!("nests deeper than {max}"));
+            let found = file.finding(piece.line, format!("nests deeper than {max}"));
             found.hint("return early, or give the inner part a name")
         }));
     }
     Ok(found)
 }
 
-fn nests(piece: &Syntax) -> bool {
+fn nests(piece: &Piece) -> bool {
     matches!(piece.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Closure)
 }
 
 /// How many pieces that nest `piece` is in, in its own declaration, itself included.
-fn depth(code: &[Syntax], piece: &Syntax) -> usize {
-    let outer = |piece: &&Syntax| piece.parent.map(|parent| &code[parent as usize]);
+fn depth(code: &[Piece], piece: &Piece) -> usize {
+    let outer = |piece: &&Piece| piece.parent.map(|parent| &code[parent as usize]);
     let around = std::iter::successors(Some(piece), outer);
     around.take_while(|outer| outer.node == piece.node).filter(|outer| nests(outer)).count()
 }
