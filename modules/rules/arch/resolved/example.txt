@@ -2,7 +2,7 @@
 language "rust"
 rule "resolved"
 
-resolved "std::*" "core::*"
+resolved "std" "core::*"
 -- Cargo.toml --
 [package]
 name = "app"

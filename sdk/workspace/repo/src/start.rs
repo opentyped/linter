@@ -92,6 +92,17 @@ impl Repo {
         Ok(spec.lacking().map(|check| check.config.name.clone()).collect())
     }
 
+    /// The rules its spec names, and has no line of.
+    ///
+    /// # Errors
+    ///
+    /// When it does not read.
+    pub fn idle(&self) -> Result<BTreeSet<String>> {
+        let Spec { rules, checks, .. } = Spec::draft(&self.text)?;
+        let idle = |name: &String| !checks.iter().any(|check| check.config.name == *name);
+        Ok(rules.into_iter().map(|rule| rule.name).filter(idle).collect())
+    }
+
     /// What the rule or language that its spec calls `name` says of itself; nothing when it has
     /// none.
     ///

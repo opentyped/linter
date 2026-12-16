@@ -16,6 +16,9 @@ brief: |
   3. What was installed or built belongs in .gitignore. What others wrote and is kept here, and what is
      generated and committed, belongs in arch.spec as `ignore "<path>/**" reason="<why>"`. What is test
      code as a whole is named with `tests`.
-  4. Add the rule `untracked`, so that nothing new slips in unseen.
+  4. Look at what `gaps` says is in no language: fonts, images, modules that were built. Code is not all
+     that can be somebody else's.
+  5. Have nothing new slip in unseen: `add` the rule `untracked`, and then use it, as `untracked max=20`.
+     The number is what may lie around while somebody works, and not what does today.
 
   Change no code. Do not ignore what is only untidy: that is for who comes after you.

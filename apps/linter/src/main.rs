@@ -140,7 +140,10 @@ fn run() -> Result<ExitCode> {
         }
         Command::Place { path } => show(&place::answer(&open()?, &path)?, arguments.json)?,
         Command::Look(look) => output::line(look.answer(&open()?)?.trim_end()),
-        Command::Lock { update } => offer::relock(&open()?, update)?,
+        Command::Lock { update } => {
+            offer::relock(&open()?, update)?;
+            output::line("locked");
+        }
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;

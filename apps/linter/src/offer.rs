@@ -93,6 +93,8 @@ pub(crate) struct Taken {
     pub(crate) locked: bool,
     /// The rules it uses, and still does not name.
     pub(crate) lacking: BTreeSet<String>,
+    /// Those it names now, and has no line of: they look at nothing yet.
+    pub(crate) idle: Vec<String>,
 }
 
 impl Taken {
@@ -102,6 +104,10 @@ impl Taken {
             self.added.iter().map(|name| format!("arch.spec names `{name}` now")).collect();
         if self.added.is_empty() {
             says.push("arch.spec names that already".to_owned());
+        }
+        if !self.idle.is_empty() {
+            let idle = self.idle.join(" ");
+            says.push(format!("no line uses it yet, and how one does: linter describe {idle}"));
         }
         let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
         if !lacking.is_empty() {
@@ -126,8 +132,10 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
         relock(repo, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
-    let lacking = repo.lacking()?;
-    Ok(Taken { added: added.map(|(name, _)| name.clone()).collect(), locked, lacking })
+    let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
+    let (lacking, idle) = (repo.lacking()?, repo.idle()?);
+    let idle = added.iter().filter(|name| idle.contains(*name)).cloned().collect();
+    Ok(Taken { added, locked, lacking, idle })
 }
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
