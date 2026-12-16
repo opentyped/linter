@@ -12,7 +12,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let length: usize = config.prop("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&String, u32)>> = BTreeMap::new();
     for path in &project.sources {
-        let literals = project.code(path).into_iter().filter(|piece| {
+        let literals = kit::code::tree(path).into_iter().filter(|piece| {
             // An attribute takes a literal, and no name for one.
             let is = piece.shape == Shape::Literal && !piece.attribute;
             is && piece.text.chars().count() >= length

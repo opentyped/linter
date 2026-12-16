@@ -16,7 +16,7 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let mut found = Vec::new();
     for path in &project.sources {
-        let code = project.code(path);
+        let code = kit::code::tree(path);
         for call in code.iter().filter(|piece| piece.shape == Shape::Call) {
             let Some(glob) = denied.iter().find(|glob| word::matches(glob, &call.text)) else {
                 continue;

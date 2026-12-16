@@ -15,14 +15,14 @@ fn check(config: &Config, project: &Project) -> Result {
     let path: Option<String> = config.prop("path")?;
     let (paths, mut found) = kit::inside(&project.sources, path.as_deref());
     for path in paths {
-        let nodes = project.nodes(path).into_iter();
+        let nodes = kit::code::nodes(path).into_iter();
         let nodes = nodes.filter(|node| word::matches(&kinds, node.kind.word()));
         let nodes: Vec<Node> = nodes.collect();
         if nodes.is_empty() {
             continue;
         }
-        project.tells(path, Kind::Field)?;
-        found.extend(nodes.iter().filter(|node| is_empty(project, node)).map(|node| {
+        kit::code::tells(path, Kind::Field)?;
+        found.extend(nodes.iter().filter(|node| is_empty(node)).map(|node| {
             let message = format!("`{}` holds nothing, and is made for nothing", node.name);
             kit::finding(path, node.line, message)
                 .hint("make its functions a module's, or remove it")
@@ -31,10 +31,10 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-fn is_empty(project: &Project, node: &Node) -> bool {
+fn is_empty(node: &Node) -> bool {
     let holds = |inner: &Node| matches!(inner.kind, Kind::Field | Kind::EnumMember);
     node.implements.is_empty()
-        && project.inside(node).iter().all(|inner| !holds(inner) && inner.implements.is_empty())
+        && kit::code::inside(node).iter().all(|inner| !holds(inner) && inner.implements.is_empty())
 }
 
 kit::rule!(check);

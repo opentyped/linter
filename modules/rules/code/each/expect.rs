@@ -86,7 +86,7 @@ impl Expect {
     }
 
     /// What is wrong with `node`, in the file called `file`.
-    pub(crate) fn fails(&self, project: &Project, file: &str, node: &Node) -> Option<String> {
+    pub(crate) fn fails(&self, file: &str, node: &Node) -> Option<String> {
         let what = format!("`{}`", node.name);
         match self {
             Self::Name { .. } => self.misnamed(node, file),
@@ -121,7 +121,7 @@ impl Expect {
             Self::Public(public) => (*public != node.public)
                 .then(|| format!("{what} is {}public", if node.public { "" } else { "not " })),
             Self::Has { select, min, max, .. } => {
-                let inside = project.inside(node);
+                let inside = kit::code::inside(node);
                 let meant = |inner: &&Node| select.is(inner, file, Some(node));
                 let count = inside.iter().filter(meant).count();
                 let wanted = select.describe(file, node);

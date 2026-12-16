@@ -17,7 +17,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
     for directory in &project.instances {
-        let output = project.run("cargo", &args, directory)?;
+        let output = kit::programs::run("cargo", &args, directory)?;
         let lines = output.stdout.lines().filter(|line| line.starts_with('{'));
         let lines: Vec<Value> = lines
             .map(|line| serde_json::from_str(line).map_err(|error| format!("cargo: {error}")))
@@ -30,7 +30,7 @@ fn check(config: &Config, project: &Project) -> Result {
             found.push(kit::failed(directory, "cargo clippy", &output));
         }
         found.extend(read(&messages).map(|finding| Finding {
-            path: project.from_root(directory, &finding.path),
+            path: kit::programs::from_root(directory, &finding.path),
             ..finding
         }));
     }

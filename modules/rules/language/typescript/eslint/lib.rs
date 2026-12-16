@@ -23,7 +23,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
     let mut found = Vec::new();
     for directory in &project.instances {
-        let output = project.run(PROGRAM, &args, directory)?;
+        let output = kit::programs::run(PROGRAM, &args, directory)?;
         if !matches!(output.status, 0 | FOUND) {
             found.push(kit::failed(directory, "eslint", &output));
             continue;
@@ -32,7 +32,7 @@ fn check(config: &Config, project: &Project) -> Result {
             .map_err(|error| format!("eslint printed something else: {error}"))?;
         found.extend(files.iter().flat_map(|file| {
             let path = file["filePath"].as_str().unwrap_or_default();
-            let path = project.from_root(directory, path);
+            let path = kit::programs::from_root(directory, path);
             let messages = file["messages"].as_array().into_iter().flatten();
             messages.filter_map(|message| read(&path, message)).collect::<Vec<_>>()
         }));

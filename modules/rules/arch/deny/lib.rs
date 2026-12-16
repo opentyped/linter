@@ -17,7 +17,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for path in &project.files {
         let mut told = BTreeSet::new();
-        for reference in project.references(path) {
+        for reference in kit::code::references(path) {
             let Some(glob) = denied.iter().find(|glob| reference.names(glob)) else { continue };
             if !told.insert(reference.name.text.clone()) {
                 continue;

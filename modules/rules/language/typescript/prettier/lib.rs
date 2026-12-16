@@ -22,14 +22,14 @@ fn check(config: &Config, project: &Project) -> Result {
     let args: Vec<&str> = std::iter::once("--list-different").chain(paths).collect();
     let mut found = Vec::new();
     for directory in &project.instances {
-        let output = project.run(PROGRAM, &args, directory)?;
+        let output = kit::programs::run(PROGRAM, &args, directory)?;
         if !matches!(output.status, 0 | DIFFER) {
             found.push(kit::failed(directory, "prettier", &output));
         }
         let files = output.stdout.lines().filter(|line| !line.is_empty());
         let wrong = |path| {
             let command = format!("{PROGRAM} --write {path}");
-            kit::unformatted(&project.from_root(directory, path), command)
+            kit::unformatted(&kit::programs::from_root(directory, path), command)
         };
         found.extend(files.map(wrong));
     }

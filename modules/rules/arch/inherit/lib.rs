@@ -15,8 +15,9 @@ fn check(_: &Config, project: &Project) -> Result {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
     let mut taken = BTreeSet::new();
     for path in &project.files {
-        let offers = project.offered(path);
-        let needed = if offers.is_empty() { Vec::new() } else { project.dependencies(path) };
+        let offers = project.packages.offered(path);
+        let needed =
+            if offers.is_empty() { Vec::new() } else { project.packages.dependencies(path) };
         for (one, (root, offer)) in needed.iter().filter_map(|one| Some((one, has(&offers, one)?)))
         {
             if one.inherited.is_some() {

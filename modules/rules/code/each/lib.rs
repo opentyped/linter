@@ -21,11 +21,11 @@ fn check(config: &Config, project: &Project) -> Result {
     let (paths, mut found) = kit::inside(&project.sources, each.select.path.as_deref());
     for path in paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
-            project.tells(path, *kind)?;
+            kit::code::tells(path, *kind)?;
         }
-        let nodes = project.nodes(path);
+        let nodes = kit::code::nodes(path);
         for node in &nodes {
-            each.look(project, &nodes[0].name, node, &mut found);
+            each.look(&nodes[0].name, node, &mut found);
         }
     }
     Ok(found)

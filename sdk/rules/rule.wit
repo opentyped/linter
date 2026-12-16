@@ -1,9 +1,31 @@
-package opentyped:linter@0.1.0;
+package opentyped:linter@0.2.0;
 
-/// What a rule may ask about the code. Read only.
-interface project {
-    use opentyped:packages/manifests@0.1.0.{dependency, offer};
+/// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
+interface files {
+    /// How general a layer is, the most general first.
+    enum level { std, external, domain, entrypoint }
 
+    /// Where a file belongs, at one depth of the layers.
+    record place {
+        layer: string,
+        /// The directory or file the layer's path matched. A file that its language has be one
+        /// with the directory of its name is without what it ends in.
+        instance: string,
+        /// As it says, or as the layer around it; nothing when neither does.
+        level: option<level>,
+    }
+
+    /// Whether a language of the spec has a file: what `code` says of
+    /// another is nothing.
+    is-known: func(path: string) -> bool;
+    /// Whether the repository has a file at a path: one that the spec ignores too.
+    exists: func(path: string) -> bool;
+    /// The layers a file is in, outermost first.
+    places: func(path: string) -> list<place>;
+}
+
+/// What a rule may ask of the code in them.
+interface code {
     /// What something declared is, in every language. One that has no such thing says so in
     /// its file, so a kind never found was never written.
     enum kind {
@@ -123,14 +145,6 @@ interface project {
         imported: bool,
     }
 
-    /// What a manifest makes of the files around it.
-    record %package {
-        manifest: string,
-        /// Whether code calls packages what manifests do. Where it does not, which one an
-        /// import is of is not known.
-        called-so: bool,
-    }
-
     variant target {
         /// A file of the project.
         file(string),
@@ -143,38 +157,34 @@ interface project {
         unknown,
     }
 
-    /// How general a layer is, the most general first.
-    enum level { std, external, domain, entrypoint }
-
-    /// Where a file belongs, at one depth of the layers.
-    record place {
-        layer: string,
-        /// The directory or file the layer's path matched. A file that its language has be one
-        /// with the directory of its name is without what it ends in.
-        instance: string,
-        /// As it says, or as the layer around it; nothing when neither does.
-        level: option<level>,
-    }
-
     /// What a file declares, itself first, in source order. Test code is left out.
     nodes: func(path: string) -> list<node>;
     /// What is directly in a node, by its id, and, of a type, what is written for it elsewhere:
     /// an `impl` and its methods, a method with a receiver. Test code is left out.
     inside: func(node: u32) -> list<node>;
     /// The code of a file, in source order. Test code is left out.
-    code: func(path: string) -> list<syntax>;
+    tree: func(path: string) -> list<syntax>;
     /// What a file names. Test code is left out.
     references: func(path: string) -> list<reference>;
     /// Whether the language of a file says each declaration of a kind by its syntax alone. Where
     /// it does not, none found is not none there.
     tells: func(path: string, kind: kind) -> bool;
-    /// Whether a language of the spec has a file: what `nodes`, `code` and `references` say of
-    /// another is nothing.
-    is-known: func(path: string) -> bool;
-    /// Whether the repository has a file at a path: one that the spec ignores too.
-    exists: func(path: string) -> bool;
     /// Whether a language of the spec has a kind at all.
     is-spoken: func(kind: kind) -> bool;
+}
+
+/// What a rule may ask of manifests.
+interface packages {
+    use opentyped:packages/manifests@0.1.0.{dependency, offer};
+
+    /// What a manifest makes of the files around it.
+    record %package {
+        manifest: string,
+        /// Whether code calls packages what manifests do. Where it does not, which one an
+        /// import is of is not known.
+        called-so: bool,
+    }
+
     /// The package a file is in: the nearest manifest of its language above it.
     packaged: func(path: string) -> option<%package>;
     /// What the manifest at a path says it needs, what it inherits filled in.
@@ -184,8 +194,6 @@ interface project {
     /// What the workspaces the package of a manifest is in have for it to inherit, each with the
     /// file that says so.
     offered: func(manifest: string) -> list<tuple<string, offer>>;
-    /// The layers a file is in, outermost first.
-    places: func(path: string) -> list<place>;
 }
 
 /// Programs the spec lets this rule run.
@@ -206,7 +214,9 @@ interface process {
 
 /// One rule, one job: say what is wrong.
 world rule {
-    import project;
+    import files;
+    import code;
+    import packages;
     import process;
 
     record request {

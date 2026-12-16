@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule, inside, overlap, place};
 use wasmtime::{
     Cache, CacheConfig, Config, Engine, Store,
-    component::{Component, HasSelf, Linker, ResourceTable},
+    component::{Component, Linker},
 };
 use wasmtime_wasi::{FsPerms, WasiCtxBuilder, p2::add_to_linker_sync};
 
@@ -89,7 +89,7 @@ impl Runner {
         let load = || -> wasmtime::Result<RulePre<State>> {
             let mut linker = Linker::new(&self.engine);
             add_to_linker_sync(&mut linker)?;
-            Module::add_to_linker::<_, HasSelf<_>>(&mut linker, |state| state)?;
+            State::link(&mut linker)?;
             RulePre::new(linker.instantiate_pre(&component)?)
         };
         let module = load().map_err(|error| anyhow!("{error:#}"));
@@ -185,18 +185,11 @@ impl Runner {
         wasi.inherit_stderr();
         let mut call = || -> wasmtime::Result<_> {
             wasi.preopened_dir(&project.root, "/", FsPerms::ReadOnly)?;
-            let state = State {
-                wasi: wasi.build(),
-                table: ResourceTable::new(),
-                project: Arc::clone(project),
-                run: rule.run.clone(),
-                ran: Vec::new(),
-                spread: HashMap::new(),
-            };
+            let state = State::new(wasi.build(), project, rule.run.clone());
             let mut store = Store::new(&self.engine, state);
             let module = rule.module.instantiate(&mut store)?;
             let found = module.call_check(&mut store, request)?;
-            Ok(found.map(|found| (found, store.into_data().ran)))
+            Ok(found.map(|found| (found, store.into_data().processes.ran)))
         };
         call().map_err(|error| anyhow!("{error:#}"))?.map_err(|error| anyhow!(error))
     }

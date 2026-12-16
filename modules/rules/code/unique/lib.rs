@@ -14,8 +14,8 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for path in &project.sources {
         // What no manifest has is together in what is checked.
-        let package = project.package(path).map(|package| package.manifest).unwrap_or_default();
-        let nodes = project.nodes(path).into_iter();
+        let package = project.packages.of(path).map(|package| package.manifest).unwrap_or_default();
+        let nodes = kit::code::nodes(path).into_iter();
         for node in nodes.filter(|node| word::matches(&kinds, node.kind.word())) {
             let key = (package.clone(), node.name.clone());
             let (there, line) = *first.entry(key).or_insert((path, node.line));

@@ -6,8 +6,8 @@ use crate::{
     bindings::{
         Finding, Request,
         opentyped::linter::{
+            code::{Declared, Kind, Node},
             process::Output,
-            project::{Declared, Kind, Node},
         },
     },
     project::Project,
@@ -121,7 +121,7 @@ pub fn homeless(
     let path: Option<String> = config.prop("path")?;
     let (paths, mut found) = inside(&project.sources, path.as_deref());
     for path in paths {
-        let nodes = project.nodes(path);
+        let nodes = crate::code::nodes(path);
         let functions = nodes.iter().filter(|node| node.kind == Kind::Function);
         let of = functions.filter_map(|node| Some((node, of(node)?)));
         let own = of.filter(|(_, of)| {

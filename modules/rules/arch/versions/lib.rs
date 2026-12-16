@@ -17,7 +17,7 @@ fn check(_: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for path in &project.files {
         let kind = path.rsplit('/').next().unwrap_or_default();
-        for one in project.dependencies(path) {
+        for one in project.packages.dependencies(path) {
             // What a peer may be is a range, and nothing is taken from elsewhere by version.
             let fixed = matches!(one.source, Source::Registry);
             let taken = fixed && one.purpose != Some(Purpose::Peer);

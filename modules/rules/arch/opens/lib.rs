@@ -11,7 +11,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut allowed = Allowed::from(config.words()?);
     let mut found = Vec::new();
     for path in &project.sources {
-        let all = project.references(path).into_iter().filter(|one| one.imported);
+        let all = kit::code::references(path).into_iter().filter(|one| one.imported);
         let of = all.filter_map(|one| Some((one.line, of(&one.name.text)?)));
         let wrong = of.filter(|(_, of)| !allowed.has(|glob| word::matches(glob, of)));
         found.extend(wrong.map(|(line, of)| {

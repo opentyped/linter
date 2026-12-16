@@ -3,8 +3,12 @@
 //! no network, no environment.
 
 mod bindings;
+mod code;
 mod finding;
+mod layout;
 mod located;
+mod packages;
+mod processes;
 mod project;
 mod runner;
 mod state;

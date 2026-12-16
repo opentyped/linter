@@ -65,7 +65,7 @@ In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 
 fn check(config: &kit::Config, project: &kit::Project) -> kit::Result {
     let max: u32 = config.prop("max")?;
-    let nodes = project.sources.iter().flat_map(|path| project.nodes(path));
+    let nodes = project.sources.iter().flat_map(|path| kit::code::nodes(path));
     let long = nodes.filter(|node| node.kind == kit::Kind::Function && node.lines > max);
     Ok(long.map(|node| kit::finding(&node.path, node.line, "is too long")).collect())
 }

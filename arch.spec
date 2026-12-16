@@ -267,7 +267,7 @@ layer "modules" "modules" {
             external
             carries "serde" "serde_json" "wit_bindgen"
             calls "*.run" "*::run" hint="a rule that runs a program is of a language"
-            deny "kit::Project::run" hint="a rule that runs a program is of a language"
+            deny "kit::programs::run" hint="a rule that runs a program is of a language"
         }
         layer "language" "language/*/*" {
             describe "what a tool of one language says"

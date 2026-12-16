@@ -30,7 +30,7 @@ fn check(_: &Config, project: &Project) -> Result {
         };
         // A file is told once of each layer it should not use.
         let mut told = BTreeSet::new();
-        for reference in project.references(path) {
+        for reference in kit::code::references(path) {
             // Of all that it may be, the most general.
             let all = reference.target.files().iter().map(|to| project.places(to));
             let all = all.map(|there| Some((there.last()?.level?, there)));

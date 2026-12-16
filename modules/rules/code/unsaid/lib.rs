@@ -39,7 +39,7 @@ fn texts(project: &Project, path: &str) -> Result<Vec<(u32, String)>> {
         let text = project.text(path)?.unwrap_or_default();
         return Ok((1..).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = project.code(path).into_iter();
+    let code = kit::code::tree(path).into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }

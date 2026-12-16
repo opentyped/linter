@@ -50,24 +50,18 @@ impl Each {
     }
 
     /// Checks `node`, when it is one of these, in the file called `file`.
-    pub(crate) fn look(
-        &self,
-        project: &Project,
-        file: &str,
-        node: &Node,
-        found: &mut Vec<Finding>,
-    ) {
+    pub(crate) fn look(&self, file: &str, node: &Node, found: &mut Vec<Finding>) {
         if !self.select.is(node, file, None) {
             return;
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in project.inside(node) {
-                    each.look(project, file, &inner, found);
+                for inner in kit::code::inside(node) {
+                    each.look(file, &inner, found);
                 }
                 continue;
             }
-            found.extend(expect.fails(project, file, node).map(|message| {
+            found.extend(expect.fails(file, node).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
                 kit::finding(&node.path, node.line, message).hinted(hint)
             }));

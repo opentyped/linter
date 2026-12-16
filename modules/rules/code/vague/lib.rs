@@ -36,7 +36,7 @@ fn check(config: &Config, project: &Project) -> Result {
         found.extend(vague(stem).map(|word| tell(path, None, name, &word)));
     }
     for path in &project.sources {
-        let nodes = project.nodes(path).into_iter().filter(is_named);
+        let nodes = kit::code::nodes(path).into_iter().filter(is_named);
         found.extend(
             nodes.filter_map(|node| {
                 Some(tell(path, Some(node.line), &node.name, &vague(&node.name)?))

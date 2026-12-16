@@ -30,7 +30,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut uses = Uses::new();
     for path in &project.sources {
         let from = name(path).unwrap_or_else(|| path.clone());
-        let to = project.references(path).into_iter().filter_map(|one| declares(project, one));
+        let to = kit::code::references(path).into_iter().filter_map(declares);
         let to = to.map(|to| name(&to).unwrap_or(to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -48,9 +48,9 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
 /// what others do, it is not known which.
-fn declares(project: &Project, reference: Reference) -> Option<String> {
+fn declares(reference: Reference) -> Option<String> {
     let Target::File(target) = reference.target else { return None };
-    reference.declared.or_else(|| Some(target).filter(|it| project.nodes(it).len() > 1))
+    reference.declared.or_else(|| Some(target).filter(|it| kit::code::nodes(it).len() > 1))
 }
 
 /// A shortest circle through each name that is in one. Letting one of them off says nothing of

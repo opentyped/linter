@@ -82,7 +82,7 @@ fn used(project: &Project, path: &str) -> Vec<(Vec<Vec<Place>>, Reference)> {
         let all: Option<Vec<Vec<Place>>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
-    project.references(path).into_iter().filter_map(all).collect()
+    kit::code::references(path).into_iter().filter_map(all).collect()
 }
 
 kit::rule!(check);

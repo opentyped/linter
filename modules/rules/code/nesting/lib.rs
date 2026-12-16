@@ -10,7 +10,7 @@ fn check(config: &Config, project: &Project) -> Result {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
     for path in &project.sources {
-        let code = project.code(path);
+        let code = kit::code::tree(path);
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|piece| nests(piece) && depth(&code, piece) == max + 1);
         found.extend(deep.map(|piece| {

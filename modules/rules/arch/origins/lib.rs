@@ -29,7 +29,7 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// What the manifest at `path` takes, for itself or instead of something.
 fn taken<'a>(project: &Project, path: &'a str) -> impl Iterator<Item = (&'a str, Dependency)> {
-    let all = [project.dependencies(path), project.replacements(path)].concat();
+    let all = [project.packages.dependencies(path), project.packages.replacements(path)].concat();
     all.into_iter().map(move |one| (path, one))
 }
 

@@ -66,7 +66,7 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
 /// The functions in the file at `path` that are in no other.
 fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
     let text = project.text(path)?.unwrap_or_default();
-    let comments = project.code(path).into_iter().filter(|it| it.shape == Shape::Comment);
+    let comments = kit::code::tree(path).into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<u32> = comments
         .filter(|it| {
@@ -77,7 +77,7 @@ fn bodies<'a>(project: &Project, path: &'a str) -> Result<Vec<Body<'a>>> {
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for node in project.nodes(path) {
+    for node in kit::code::nodes(path) {
         let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
         if !called || node.line < end {
             continue;

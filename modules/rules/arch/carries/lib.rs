@@ -40,7 +40,7 @@ fn carried(project: &Project, path: &str) -> Vec<(String, Way)> {
     let mut next = vec![Way { manifest: path.to_owned(), line: 0, through: Vec::new() }];
     while let Some(way) = next.pop() {
         let name = way.manifest.rsplit('/').next().unwrap_or_default().to_owned();
-        let needed = project.dependencies(&way.manifest).into_iter();
+        let needed = project.packages.dependencies(&way.manifest).into_iter();
         let used = needed.filter(|one| one.purpose.is_none_or(|it| it == Purpose::Use));
         for one in used {
             let line = if way.line == 0 { one.line } else { way.line };

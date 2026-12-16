@@ -16,12 +16,12 @@ fn check(_: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for directory in &project.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let output = project.run(PROGRAM, &args, directory)?;
+        let output = kit::programs::run(PROGRAM, &args, directory)?;
         let errors: Vec<Finding> = output.stdout.lines().filter_map(read).collect();
         if output.status != 0 && errors.is_empty() {
             found.push(kit::failed(directory, "tsc", &output));
         }
-        let seen = output.stdout.lines().map(|line| project.from_root(directory, line));
+        let seen = output.stdout.lines().map(|line| kit::programs::from_root(directory, line));
         let seen: BTreeSet<String> = seen.collect();
         // Where it did not run at all, that is what is wrong.
         let ran = output.status == 0 || !errors.is_empty();
@@ -30,11 +30,10 @@ fn check(_: &Config, project: &Project) -> Result {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
             kit::finding(path, None, message).hint("have the `include` of tsconfig.json have it")
         }));
-        found.extend(
-            errors
-                .into_iter()
-                .map(|error| Finding { path: project.from_root(directory, &error.path), ..error }),
-        );
+        found.extend(errors.into_iter().map(|error| Finding {
+            path: kit::programs::from_root(directory, &error.path),
+            ..error
+        }));
     }
     Ok(found)
 }

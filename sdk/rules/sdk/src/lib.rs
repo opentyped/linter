@@ -14,19 +14,21 @@
 
 #[doc(hidden)]
 pub mod bindings;
+pub mod code;
 mod kind;
 mod meaning;
+mod packages;
+pub mod programs;
 mod project;
 mod rule;
 
 pub use bindings::{
     Finding,
     opentyped::linter::{
+        code::{Declared, Kind, Node, Origin, Param, Reference, Shape, Spelled, Syntax, Target},
+        files::{Level, Place},
+        packages::Package,
         process::Output,
-        project::{
-            Declared, Kind, Level, Node, Origin, Package, Param, Place, Reference, Shape, Spelled,
-            Syntax, Target,
-        },
     },
     opentyped::packages::manifests::{Dependency, Offer, Purpose, Source, Version},
 };
@@ -35,6 +37,7 @@ pub use bindings::{Guest, Request, export};
 pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
+pub use packages::Packages;
 pub use project::Project;
 #[doc(hidden)]
 pub use rule::run;

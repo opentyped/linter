@@ -26,7 +26,7 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let mut found = Vec::new();
     for path in &project.files {
-        let uses = uses(project, path, &globs);
+        let uses = uses(path, &globs);
         let places = project.places(path);
         let inside = places.get(project.layers.len()..).unwrap_or_default();
         if uses.is_empty() || layers.has(|layer| Place::are_in(inside, layer)) {
@@ -44,9 +44,9 @@ fn check(config: &Config, project: &Project) -> Result {
 const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 
 /// What `path` uses that one of `globs` is, each once, where it first does.
-fn uses(project: &Project, path: &str, globs: &[String]) -> Vec<(u32, String)> {
+fn uses(path: &str, globs: &[String]) -> Vec<(u32, String)> {
     let mut told = BTreeSet::new();
-    let confined = project.references(path).into_iter().filter(|reference| {
+    let confined = kit::code::references(path).into_iter().filter(|reference| {
         // `exec` may be the project's own.
         let is = !reference.is_own() && globs.iter().any(|glob| reference.names(glob));
         is && told.insert(reference.name.text.clone())

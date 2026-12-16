@@ -17,21 +17,20 @@ use kit::{Config, Project, Reference, Result, Target};
 fn check(_: &Config, project: &Project) -> Result {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for path in &project.sources {
-        let Some(package) = project.package(path) else { continue };
-        let names = project.references(path).into_iter();
+        let Some(package) = project.packages.of(path) else { continue };
+        let names = kit::code::references(path).into_iter();
         let names = names.flat_map(|named| what(project, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
     let mut found = Vec::new();
     for path in &project.files {
-        let own = project.package(path).filter(|own| own.called_so && own.manifest == *path);
+        let own = project.packages.of(path).filter(|own| own.called_so && own.manifest == *path);
         if own.is_none() {
             continue;
         }
         let none = BTreeSet::new();
         let used = used.get(path).unwrap_or(&none);
-        let unused = project
-            .references(path)
+        let unused = kit::code::references(path)
             .into_iter()
             .filter(|stated| what(project, stated).iter().any(|what| !used.contains(what)));
         found.extend(unused.map(|stated| {
@@ -50,7 +49,7 @@ fn what(project: &Project, reference: &Reference) -> Vec<String> {
         return vec![name.clone()];
     }
     let files = reference.target.files().iter();
-    files.filter_map(|path| Some(project.package(path)?.manifest)).collect()
+    files.filter_map(|path| Some(project.packages.of(path)?.manifest)).collect()
 }
 
 kit::rule!(check);

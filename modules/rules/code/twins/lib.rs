@@ -16,7 +16,7 @@ fn check(config: &Config, project: &Project) -> Result {
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".to_owned());
     }
-    let nodes: Vec<Node> = project.sources.iter().flat_map(|path| project.nodes(path)).collect();
+    let nodes: Vec<Node> = project.sources.iter().flat_map(|path| kit::code::nodes(path)).collect();
     let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
     let members = members.map(|least| twins(&nodes, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
