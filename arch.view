@@ -1,10 +1,6 @@
 // What `linter view` saw. `linter check` tells what is new since.
 
 problems {
-    entities "sdk/graph/src/anywhere.rs" "`Anywhere` stands for nothing the spec names"
-    entities "sdk/graph/src/imported.rs" "`Imported` stands for nothing the spec names"
-    entities "sdk/graph/src/typed.rs" "`Known` stands for nothing the spec names"
-    entities "sdk/graph/src/typed.rs" "`Typing` stands for nothing the spec names"
 }
 
 layers {
@@ -47,7 +43,6 @@ layers {
     layer "modules/rules/code/copies" "sdk/rules/sdk"
     layer "modules/rules/code/each" "packages/word" "sdk/rules/sdk"
     layer "modules/rules/code/empty" "packages/word" "sdk/rules/sdk"
-    layer "modules/rules/code/entities" "packages/word" "sdk/rules/sdk"
     layer "modules/rules/code/factory" "sdk/rules/sdk"
     layer "modules/rules/code/free" "sdk/rules/sdk"
     layer "modules/rules/code/nesting" "sdk/rules/sdk"

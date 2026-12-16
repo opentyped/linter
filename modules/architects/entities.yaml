@@ -6,7 +6,7 @@ writes: [arch.spec, goal.md]
 tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
 skills: [entities, refactor, layers]
 done:
-  rules: [entities, cohesive, empty, each]
+  rules: [cohesive, empty, each]
   clean: true
 brief: |
   Take one layer at a time, the most general first. Find what it is made of, and have the linter hold it.
@@ -23,7 +23,6 @@ brief: |
   5. Write its API from the questions of step 1, in words of other entities: what a thing can tell of itself is asked of it, and not of a
      helper that is given it. Then write it down:
 
-         entities { Wallet "what one person has to spend" }
          cohesive
          empty "struct|class" own=#true
          each "struct|enum|class" { has "method" max=12 }
@@ -35,5 +34,5 @@ brief: |
   7. What exists and does not fit is a finding, and stays one. Propose for each where its work goes, and
      how it is shown that nothing changes: the same answers before and after, on real code.
 
-  Name nothing in `entities` to silence a finding. A sentence that only fits the code as it is now, and
-  nobody who uses it would say, is the wrong one: ask the person.
+  The spec says how any type has to be, and never which there are: the next one has to fit without a line
+  being added. The sentences of step 4 are for the person, in what you propose.

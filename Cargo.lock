@@ -2401,14 +2401,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rule-entities"
-version = "0.1.3"
-dependencies = [
- "kit",
- "word",
-]
-
-[[package]]
 name = "rule-eslint"
 version = "0.1.3"
 dependencies = [
