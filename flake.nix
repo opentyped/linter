@@ -69,7 +69,7 @@
             nativeBuildInputs = [ pkgs.jq ];
             url = "https://github.com/opentyped/linter/releases/download/v${version}";
           } ''
-            mkdir $out && cp ${modules}/*.wasm $out && cd ${self}/modules
+            mkdir $out && cp ${modules}/*.wasm $out && cd ${self}/domain
             sha() { sha256sum "$1" | cut -d' ' -f1; }
             # The file called $1 in an example.
             file() { awk -v of="-- $1 --" '/^-- .* --$/ { on = $0 == of; next } on' "$2"; }
@@ -111,22 +111,23 @@
               name=$(basename "$1" .yaml)
               cp "$1" $out/$name.yaml
               jq -n --arg name "$name" --rawfile definition "$1" --slurpfile skills $skills \
+                --arg about "$(sed -n 's/^about: //p' "$1")" \
                 --arg url "$url/$name.yaml" --arg sha256 "$(sha "$1")" \
-                '{ $name, subject: "architect", $definition, skills: $skills[0], $url, $sha256 }'
+                '{ $name, subject: "architect", $about, $definition, skills: $skills[0], $url, $sha256 }'
             }
             skills=$(mktemp)
-            for it in skills/*.md; do
+            for it in architects/skills/*.md; do
               jq -n --arg name "$(basename $it .md)" --rawfile text $it '{ ($name): $text }'
             done | jq -s add > $skills
 
             {
-              for it in rules/arch/*; do rule architecture $it; done
-              for it in rules/code/*; do rule code $it; done
-              for it in rules/repo/*; do rule files $it; done
-              for it in rules/language/*/*; do rule tool $it; done
-              for it in languages/*.toml; do language $it; done
-              for it in models/*.toml; do model $it; done
-              for it in architects/*.yaml; do architect $it; done
+              for it in linting/rules/arch/*; do rule architecture $it; done
+              for it in linting/rules/code/*; do rule code $it; done
+              for it in linting/rules/repo/*; do rule files $it; done
+              for it in linting/rules/language/*/*; do rule tool $it; done
+              for it in parsing/languages/*.toml; do language $it; done
+              for it in indexing/models/*.toml; do model $it; done
+              for it in architects/agents/*.yaml; do architect $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
         });

@@ -91,14 +91,17 @@ impl Asked<'_> {
     }
 }
 
+/// The same as [`serve`], for the architect called `name` alone when there is one.
+pub(crate) fn start(directory: Option<&Path>, cache: &Path, name: Option<&str>) -> Result<()> {
+    let Some(name) = name else { return serve(directory, cache, None) };
+    let team = architects::team(directory.unwrap_or_else(|| Path::new(".")), cache)?;
+    serve(directory, cache, Some(team.ready(name)?))
+}
+
 /// Answers until the input ends, of the repository `directory` is in; without one, each question
 /// has to say which. It is opened for each: the code and the spec change between them. For an
 /// `architect` alone, that has its tools and no others.
-pub(crate) fn serve(
-    directory: Option<&Path>,
-    cache: &Path,
-    architect: Option<&Architect>,
-) -> Result<()> {
+fn serve(directory: Option<&Path>, cache: &Path, architect: Option<&Architect>) -> Result<()> {
     let asked = Asked { directory, cache, architect };
     let all = tools::all(false);
     for tool in architect.iter().flat_map(|one| &one.definition.tools) {

@@ -1,7 +1,21 @@
 # Goal
 
-Agents that build software well need three things they do not have: to see a codebase whole, to have
-its architecture written down, and to be judged by it. This is those three, for any language.
+An agent that writes code here follows the rules: the architecture is written down, the code is held to it,
+and agents see to both.
+
+Four domains, in `domain/`. Each uses what those before it made, and knows nothing of those after it:
+
+1. **parsing** gets code and manifests, and reads them: the same tree for every language.
+2. **indexing** keeps what was read, links it, and finds it again: signatures, context, what uses what,
+   what is about a question, what was noted.
+3. **linting** holds what is indexed to the spec: the rules, the catalog of them, and what they find.
+4. **architects** are agents, many at once: they describe a codebase, classify what is in it, and say what is wrong
+   with it and how to split it. They run on any endpoint that speaks as OpenAI's does.
+
+Four programs, in `apps/`, each by itself: `search` finds its way in a codebase, for people; `linter` checks and
+describes, in the terminal and as a page; `architect` runs the agents; `mcp` has the tools of all three, for agents.
+
+What that needs:
 
 1. **See.** Tools that give an agent the code as context: what is there, in signatures; what is about
    a question; what uses what; what is like this already.
@@ -16,7 +30,7 @@ its architecture written down, and to be judged by it. This is those three, for 
 
 ## Architects
 
-One file each, as a language is one: `modules/architects/<name>.yaml`. It is data: no architect is
+One file each, as a language is one: `domain/architects/agents/<name>.yaml`. It is data: no architect is
 known to the program, and a project may bring its own.
 
 ```yaml
@@ -36,7 +50,7 @@ brief: |
   things depend. Write the strictest rules that hold today.
 ```
 
-`skills` are in `modules/skills/<name>/SKILL.md`: generic ones, and those of one language.
+`skills` are in `domain/architects/skills/<name>.md`: generic ones, and those of one language.
 
 They work in an order, each on what the one before made certain:
 
@@ -67,7 +81,7 @@ What is *shown* may be ranked, and says that it is. What is *judged* by a rule i
 2. **A language is a file.** One TOML: a tree-sitter grammar (WASM), by URL and SHA-256, one
    query that names declarations and references, and how imports become files. What a package
    says of itself is read by a pack: one WASM module for one package manager, given the text.
-   Supporting either changes nothing in `sdk/`.
+   Supporting either changes no crate.
 3. **Every language is the same to a rule.** Declarations are a closed set of kinds, code a
    closed set of shapes, one tree. A language file covers each one or says the language
    has none; a grammar's own names never reach a rule.

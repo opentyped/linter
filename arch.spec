@@ -1,14 +1,14 @@
 // What this repository is held to. After a change: `linter lock`, and a word on why.
 // Where a rule is wrong, the code says so: `linter:allow <rule> -- <why>`.
 
-language "modules/languages/rust.toml"
-language "modules/languages/typescript.toml"
+language "domain/parsing/languages/rust.toml"
+language "domain/parsing/languages/typescript.toml"
 
-model "modules/models/potion.toml"
-architect "modules/architects/scope.yaml"
-architect "modules/architects/layout.yaml"
-architect "modules/architects/entities.yaml"
-architect "modules/architects/domains.yaml"
+model "domain/indexing/models/potion.toml"
+architect "domain/architects/agents/scope.yaml"
+architect "domain/architects/agents/layout.yaml"
+architect "domain/architects/agents/entities.yaml"
+architect "domain/architects/agents/domains.yaml"
 
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "flow" "target/wasm32-wasip2/release/flow.wasm"
@@ -50,218 +50,101 @@ rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 rustfmt
 clippy
 
-tests "sdk/**/tests/**"
-ignore "sdk/langs/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
+tests "domain/**/tests/**"
+ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "modules" "packages" "sdk" }
+files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }
 owned
 
-layer "word" "packages/word" {
-    describe std "names and globs, generic: compiled into every rule"
+layer "packages" "packages" {
+    describe std "would mean the same in any project"
     uses
 }
-layer "sdk" "sdk" {
-    describe external "what loads modules and puts together what they say; no terminal, no exit"
-    uses "word"
-    owned
-    // A domain, its crates, and the contract between two of them; the graph is one by itself.
+
+// Each uses what those before it made, and knows nothing of those after it. A crate is a directory of
+// its domain: the next one is held to the same.
+layer "domain" "domain" {
+    describe domain "what this is about: code is read, kept and linked, held to rules, and judged"
+    uses "packages"
+    files { only "parsing" "indexing" "linting" "architects" }
     tree {
-        directory "architect" "graph" "model" required=#true { any }
-        directory "dsl" "langs" "packages" "rules" "workspace" required=#true {
-            // What two of its crates agree on, and neither owns.
+        directory "*" {
             file "*.wit" case="snake" words=1
-            directory "*" case="snake" words=1 {
-                file "Cargo.toml" required=#true
-                directory "src" required=#true {
-                    file "lib.rs" required=#true
+            directory "languages" "models" { file "*.toml" case="snake" words=1 }
+            directory "agents" { file "*.yaml" case="snake" words=1 }
+            directory "skills" { file "*.md" case="snake" words=1 }
+            // What is loaded when it runs, and may come from anywhere: one directory, one WASM module.
+            directory "packs" "rules" { any }
+            directory "crates" required=#true {
+                directory "*" case="snake" words=1 {
+                    file "Cargo.toml" required=#true
+                    directory "src" required=#true {
+                        file "lib.rs" required=#true
+                        file "*.rs" case="snake" words=1
+                    }
+                    directory "tests" { file "*.rs" case="snake" words=1 }
+                }
+            }
+        }
+    }
+
+    layer "parsing" "parsing" {
+        describe "gets code and manifests, and reads them: the same tree for every language"
+        uses
+        layer "packs" "packs/*" {
+            describe "one directory, one package manager, one WASM module"
+            tree {
+                file "Cargo.toml" "lib.rs" required=#true
+                file "*.rs" case="snake" words=1
+            }
+            each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
+            deny "kit" hint="a pack is written with `pack`"
+            deny "std::time" hint="a module is given what it needs"
+            deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
+        }
+    }
+    layer "indexing" "indexing" {
+        describe "keeps what was read, links it and finds it again: signatures, context, what uses what"
+        uses "parsing"
+    }
+    layer "linting" "linting" {
+        describe "holds what is indexed to arch.spec: rules, the catalog of them, and what they find"
+        uses "parsing" "indexing"
+        layer "rules" "rules" {
+            describe "one directory, one rule, one WASM module"
+            files { only "arch" "code" "repo" "language" }
+            owned
+            each "file" name="lib" { has "function" name="check" min=1 max=1 }
+            deny "pack" hint="a rule is written with `kit`"
+            deny "std::time" hint="a module is given what it needs"
+            deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
+            layer "generic" "arch/*" "code/*" "repo/*" {
+                describe "for any language: what may use what, what code is like, which files there are"
+                tree {
+                    file "Cargo.toml" "lib.rs" "example.txt" required=#true
                     file "*.rs" case="snake" words=1
                 }
-                directory "tests" { file "*.rs" case="snake" words=1 }
+                calls "*.run" "*::run" hint="a rule that runs a program is of a language"
+                deny "kit::programs::run" hint="a rule that runs a program is of a language"
+            }
+            layer "language" "language/*/*" {
+                describe "what a tool of one language says"
+                tree {
+                    file "Cargo.toml" "lib.rs" "example.txt" required=#true
+                    file "*.rs" case="snake" words=1
+                }
             }
         }
-    }
-
-    // What an arch.spec says. It knows nothing of code.
-    layer "dsl" "dsl" {
-        describe "arch.spec, read"
-        uses
-        files { only "config" "spec" }
-        // A node of it, as a rule reads it: compiled into every rule.
-        layer "config" "config" {
-            describe "one node of it, as a rule gets it"
-            uses
-        }
-        layer "spec" "spec" {
-            describe "all of it: modules, layers, checks"
-            uses "config"
-        }
-    }
-
-    // Reads the code of any language into one tree.
-    layer "langs" "langs" {
-        describe "reads code"
-        uses
-        files { only "kind" "lang" }
-        // The words for what is in it: compiled into every rule.
-        layer "kind" "kind" {
-            describe "the words for what code is made of"
-            uses
-        }
-        layer "lang" "lang" {
-            describe "grammars and queries, into the same tree for every language"
-            uses "kind"
-        }
-    }
-
-    // Reads what a package says of itself, whoever manages it.
-    layer "packs" "packages" {
-        describe "reads manifests"
-        uses
-        files { only "package.wit" "sdk" "host" }
-        layer "wit" "package.wit" {
-            describe "what a pack is asked, and answers"
-        }
-        layer "sdk" "sdk" {
-            describe "what a pack is written with: compiled into it, so it knows nothing else"
-            uses
-        }
-        layer "host" "host" {
-            describe "runs packs"
-            uses
-        }
-    }
-
-    // What both say, as one graph: what is declared, and what uses what.
-    layer "graph" "graph" {
-        describe "code and manifests together: what is declared and what uses what; search, outlines, clusters"
-        uses "langs" "packs/host"
-        files { require "Cargo.toml" "src/lib.rs"; only }
-    }
-
-    layer "architect" "architect" {
-        describe "agents that judge an architecture, as files: what one is told, and in which order they work"
-        uses
-        files { require "Cargo.toml" "src/lib.rs"; only }
-    }
-    layer "model" "model" {
-        describe "how alike texts are in what they mean, for search"
-        uses
-        files { require "Cargo.toml" "src/lib.rs"; only }
-    }
-    layer "rules" "rules" {
-        describe "runs rules on the graph"
-        uses "dsl" "langs/kind" "packs/host" "graph"
-        files { only "rule.wit" "sdk" "host" }
-        layer "wit" "rule.wit" {
-            describe "what a rule is given, and answers"
-        }
-        layer "sdk" "sdk" {
-            describe "what a rule is written with: compiled into it"
-            uses
-            deny "spec" "graph" "packager" hint="it is compiled into every rule: `config` and `kind` are all it needs"
-        }
-        // The only one that knows what a rule may do.
-        layer "host" "host" {
-            describe "runs rules, and the programs a spec lets them run"
-            uses
-        }
-    }
-
-    layer "workspace" "workspace" {
-        describe "a repository under a spec, for any app"
-        uses "rules/host" "dsl/spec" "langs/lang" "packs/host" "graph" "architect" "model"
-        files { only "view" "catalog" "repo" }
-        layer "view" "view" {
-            describe "arch.view: the problems that are known, and what each layer used"
-            uses
-        }
-        layer "catalog" "catalog" {
-            describe "the rules and languages a release has"
-            uses
-        }
-        layer "repo" "repo" {
-            describe "opens, checks and locks a repository"
-            uses "view" "catalog"
-        }
-    }
-}
-
-layer "modules" "modules" {
-    describe domain "what is loaded at run time, and may come from anywhere"
-    uses "sdk/rules/sdk" "sdk/packs/sdk" "word"
-    files { only "architects" "languages" "models" "packs" "rules" "skills" }
-    // What each says is the same every time, of what it is given.
-    deny "std::time" hint="a module is given what it needs"
-    deny "kit::bindings" "kit::run" "kit::Guest" "kit::Request" "kit::export" "pack::bindings" "pack::Guest" "pack::export" \
-        hint="only the macro's"
-
-    deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
-
-    layer "languages" "languages" {
-        describe "one file, one language"
-        tree { file "*.toml" case="snake" words=1 }
     }
     layer "architects" "architects" {
-        describe "one file, one agent that judges one thing"
-        tree { file "*.yaml" case="snake" words=1 }
-    }
-    layer "skills" "skills" {
-        describe "what architects should know: generic, or of one language"
-        tree { file "*.md" case="snake" words=1 }
-    }
-    layer "models" "models" {
-        describe "one file, one model to search with"
-        tree { file "*.toml" case="snake" words=1 }
-    }
-
-    layer "packs" "packs/*" {
-        describe "one directory, one package manager, one WASM module"
-        uses
-        tree {
-            file "Cargo.toml" required=#true
-            file "lib.rs" required=#true
-            file "*.rs" case="snake" words=1
-        }
-        each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
-        deny "kit" hint="a pack is written with `pack`"
-    }
-
-    layer "rules" "rules" {
-        describe "one directory, one rule, one WASM module"
-        uses
-        deny "pack" hint="a rule is written with `kit`"
-        files { only "arch" "code" "repo" "language" }
-        owned
-        each "file" name="lib" { has "function" name="check" min=1 max=1 }
-
-        layer "generic" "arch/*" "code/*" "repo/*" {
-            describe "for any language: what may use what, what code is like, which files there are"
-            uses
-            tree {
-                file "Cargo.toml" required=#true
-                file "lib.rs" required=#true
-                file "example.txt" required=#true
-                file "*.rs" case="snake" words=1
-            }
-            calls "*.run" "*::run" hint="a rule that runs a program is of a language"
-            deny "kit::programs::run" hint="a rule that runs a program is of a language"
-        }
-        layer "language" "language/*/*" {
-            describe "what a tool of one language says"
-            uses
-            tree {
-                file "Cargo.toml" required=#true
-                file "lib.rs" required=#true
-                file "example.txt" required=#true
-                file "*.rs" case="snake" words=1
-            }
-        }
+        describe "agents that describe a codebase, and judge whether it is as described"
+        uses "parsing" "indexing" "linting"
     }
 }
 
 layer "apps" "apps" {
     describe entrypoint "what people and agents run"
-    uses "sdk/workspace/repo" "sdk/workspace/catalog" "sdk/rules/host" "sdk/dsl/spec" "sdk/graph" "sdk/architect" "sdk/model"
+    uses "packages" "domain"
     files { only "linter" "view" }
     layer "linter" "linter" {
         describe "the program: in the terminal, and for agents over MCP"
@@ -323,15 +206,15 @@ layer "apps" "apps" {
 
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
-confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "sdk/rules/host" }
-confine "ureq" "cacache" hint="what is fetched is pinned" { to "sdk/workspace/repo" }
+confine "std::process::Command" "std::os::*::process" hint="a rule asks kit::Project, and arch.spec says what it may run" { to "domain/linting" }
+confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/linting" }
 confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/view" }
-confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "sdk/graph" "sdk/rules/sdk" "sdk/workspace/repo" }
-confine "std::env" hint="take it as an argument" { to "sdk/workspace/repo" }
+confine "std::fs" hint="take the text, and leave reading to who knows the repository" { to "domain/indexing" "domain/linting" }
+confine "std::env" hint="take it as an argument" { to "domain/linting" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 deny "std::thread" hint="rayon has the threads"
-confine "tree_sitter" hint="syntax is for `lang` to read" { to "sdk/langs/lang" }
-confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "sdk/rules/host" "sdk/packs/host" }
+confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
+confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
 
 flow
 untracked max=20
@@ -344,12 +227,12 @@ free "struct|enum|union" path="*.rs"
 free "class" path="*.ts"
 factory "struct|enum|union" path="*.rs"
 empty "struct|enum|union|class"
-// The sdk knows no language, no package manager and no tool: modules do.
+// No crate knows a language, a package manager or a tool: what is loaded does.
 unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" \
     "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
     "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
     "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
-    path="sdk/*.rs|sdk/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in modules/"
+    path="domain/*/crates/*.rs|domain/*.wit|packages/*.rs|apps/linter/*.rs" hint="say it in a language, a pack or a rule"
 // What would fit anything says nothing of what it is.
 vague "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
     "misc" "stuff" "thing" "things" "data" "info" "manager" "various" "general" "base" \
@@ -378,7 +261,7 @@ agree hint="a release is all of them" {
     in "apps/linter/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
-pair "modules/languages/*.toml" "sdk/langs/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
+pair "domain/parsing/languages/*.toml" "domain/parsing/crates/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {
     name words=2 not="types|constants"
@@ -387,7 +270,7 @@ each "file" {
 each "file" path="*.rs" { name case="snake" }
 each "file" path="*/src/*.ts*" { name case="kebab" }
 // The front door of a crate says what is in it, and has nothing of its own.
-each "file" name="lib" path="sdk/*" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
+each "file" name="lib" path="domain/*/crates/*" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
 each "function|method" {
     name words=3
     lines max=80

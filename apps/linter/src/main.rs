@@ -154,9 +154,7 @@ fn run() -> Result<ExitCode> {
         Command::Architects => output::line(architects::list(here, &cache)?.trim_end()),
         Command::Architect { name } => output::line(&architects::told(here, &cache, &name)?),
         Command::Mcp { anywhere, architect } => {
-            let architect = architect.map(|name| architects::ready(here, &cache, &name));
-            let here = Some(here).filter(|_| !anywhere);
-            mcp::serve(here, &cache, architect.transpose()?.as_ref())?;
+            mcp::start(Some(here).filter(|_| !anywhere), &cache, architect.as_deref())?;
         }
     }
     Ok(ExitCode::SUCCESS)
