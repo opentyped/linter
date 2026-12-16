@@ -9,6 +9,7 @@ use crate::{
     File, Graph, Package, Reference, Spelled, Target,
     above::{Above, Heirs},
     anywhere::Anywhere,
+    borders::Borders,
     declared::Declared,
     found::Found,
     homes::Homes,
@@ -23,6 +24,7 @@ use crate::{
 pub(crate) struct Index<'a> {
     pub(crate) scopes: Scopes<'a>,
     homes: Homes<'a>,
+    borders: Borders,
     memory: Memory,
 }
 
@@ -37,6 +39,7 @@ impl<'a> Index<'a> {
         let mut index = Self {
             scopes: Scopes { graph, names, declared, given },
             homes: Homes::new(graph, names, packages, settings),
+            borders: Borders::new(graph, packages),
             memory: Memory::new(graph.files.len()),
         };
         let called = index.call();
@@ -61,7 +64,7 @@ impl<'a> Index<'a> {
 
     /// Where none is.
     const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        let whole = Whole { scopes: &self.scopes };
+        let whole = Whole { scopes: &self.scopes, borders: &self.borders };
         Anywhere { whole, homes: &self.homes, memory: &self.memory }
     }
 

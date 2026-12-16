@@ -1,7 +1,7 @@
 //! Names a project has for its own files, as `@/button` for `src/button`: said in a file of its
 //! own for all that is below it.
 
-use std::{collections::HashMap, fs, iter::successors, path::Path};
+use std::{collections::HashMap, fs, path::Path};
 
 use anyhow::{Context as _, Result};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
@@ -10,7 +10,7 @@ use packager::{Aliasing, Covers, Other, Packager, Spot};
 use crate::{
     Package,
     alias::{Alias, Aliases},
-    module::{along, parent, within},
+    module::{above, along, parent, within},
     pattern::starts,
 };
 
@@ -98,11 +98,6 @@ impl Settings {
             found.all(|other| other == first).then_some(first)
         })
     }
-}
-
-/// The directories `path` is in, the nearest first.
-fn above(path: &str) -> impl Iterator<Item = &str> {
-    successors(Some(parent(path)), |one| (!one.is_empty()).then(|| parent(one)))
 }
 
 impl Nearest {

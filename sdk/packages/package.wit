@@ -131,6 +131,8 @@ interface manifests {
     enum reach {
         /// Those its manifest needs.
         needed,
+        /// Those, and what they need: names do not say which package they are of.
+        through,
         /// Those of its workspace too.
         together,
         /// Those that manifests above it need too.

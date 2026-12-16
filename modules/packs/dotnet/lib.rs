@@ -3,7 +3,7 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{Dependency, Manifest, Source, Version};
+use pack::{Dependency, Manifest, Reach, Source, Version};
 use roxmltree::{Document, Node};
 
 /// What the manifest that is `text` says.
@@ -21,6 +21,7 @@ fn read(text: &str, _: &[String]) -> Result<Manifest> {
         called: None,
         version: said(root, "Version").map_or(Version::Unknown, written),
         dependencies: packages.chain(projects).collect(),
+        reach: Reach::Through,
         ..Manifest::new(None)
     })
 }

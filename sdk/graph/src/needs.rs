@@ -98,7 +98,7 @@ impl<'i> Needs<'i, '_> {
         let near = self.nesting(site).into_iter().next();
         let reached = |one: &&Package| {
             near.is_none_or(|near| match near.manifest.reach {
-                Reach::Needed => near.path == one.path,
+                Reach::Needed | Reach::Through => near.path == one.path,
                 Reach::Together | Reach::Around => {
                     let linked = near.links == Some(true) && near.is_beside(one);
                     linked || near.path == one.path

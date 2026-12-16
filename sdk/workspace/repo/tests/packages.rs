@@ -299,6 +299,35 @@ const CASES: &[Case] = &[
         ],
         &[],
     ),
+    // A name is of what a project refers to, and what that does in turn: not of a project beside it
+    // whose published package is used.
+    (
+        "csharp",
+        r#"layer "db" "db" { uses }
+        layer "shop" "shop" { uses "db" }
+        layer "app" "app" { uses "shop" }
+        layer "sample" "sample" { uses }"#,
+        &[
+            (
+                "app/App.csproj",
+                r#"<Project><ItemGroup><ProjectReference Include="..\shop\Shop.csproj" /></ItemGroup></Project>"#,
+            ),
+            ("app/App.cs", "using Db;\nnamespace App;\npublic class Main { Conn conn; }\n"),
+            ("db/Db.csproj", "<Project></Project>"),
+            ("db/Conn.cs", "namespace Db;\npublic class Conn {}\n"),
+            (
+                "sample/Sample.csproj",
+                r#"<Project><ItemGroup><PackageReference Include="Db" Version="1.0" /></ItemGroup></Project>"#,
+            ),
+            ("sample/Main.cs", "using Db;\nnamespace Sample;\npublic class Main { Conn conn; }\n"),
+            (
+                "shop/Shop.csproj",
+                r#"<Project><ItemGroup><ProjectReference Include="..\db\Db.csproj" /></ItemGroup></Project>"#,
+            ),
+            ("shop/Shop.cs", "using Db;\nnamespace Shop;\npublic class Shop { Conn conn; }\n"),
+        ],
+        &["app/App.cs:1"],
+    ),
     // Of two aliases that say as much, the first is meant.
     (
         "typescript javascript",

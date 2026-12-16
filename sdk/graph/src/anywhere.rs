@@ -111,10 +111,7 @@ impl<'i> Anywhere<'i, '_> {
             let name = given.into_iter().find(|(it, _)| *it == Some(node)).map(|(_, name)| name);
             return (Some(node), name.unwrap_or_default());
         }
-        let ours = |source: &Vec<String>| {
-            self.whole.scopes.declared.is_space(site.language, source)
-                || !self.whole.scopes.declared.named(site.language, source).is_empty()
-        };
+        let ours = |source: &Vec<String>| self.whole.sight(site).has(source);
         let hidden = scope.hides && !sources.iter().all(ours);
         let spaces = &self.whole.scopes.names[self.whole.scopes.file(site.node) as usize].spaces;
         let separator = site.language.imports().separator.as_str();
@@ -124,7 +121,7 @@ impl<'i> Anywhere<'i, '_> {
             if let Some(found) = self.whole.one(site, &space, parts) {
                 return if hidden { (None, parts.to_vec()) } else { found };
             }
-            if self.whole.scopes.declared.is_space(site.language, &full()) {
+            if self.whole.sight(site).is_space(&full()) {
                 return (None, full());
             }
         }

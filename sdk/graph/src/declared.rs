@@ -54,16 +54,13 @@ impl<'a> Declared<'a> {
         self.whole.get(&(language.family(), name)).cloned().unwrap_or_default()
     }
 
-    /// Whether `name` is a namespace some file is in, or one around that.
-    pub(crate) fn is_space(&self, language: &Language, name: &[String]) -> bool {
-        self.spaces.contains_key(&(language.family(), name.join(&language.imports().separator)))
-    }
-
-    /// The files right in the namespace `name`; those in any inside it, when none are.
-    pub(crate) fn spaced(&self, language: &Language, name: &str) -> Vec<u32> {
-        let spaced = self.spaces.get(&(language.family(), name.to_owned()));
-        let Some(Spaced { own, inside }) = spaced else { return Vec::new() };
-        if own.is_empty() { inside.clone() } else { own.clone() }
+    /// The files of the namespace `name`, or of one around some.
+    pub(crate) fn space<'s>(
+        &'s self,
+        language: &'s Language,
+        name: &[String],
+    ) -> Option<&'s Spaced> {
+        self.spaces.get(&(language.family(), name.join(&language.imports().separator)))
     }
 
     /// What the type `of` has by `name` itself.

@@ -2,17 +2,27 @@
 
 use lang::{Around, Kind, Node, Space};
 
-use crate::scopes::{Scopes, Site};
+use crate::{
+    borders::Borders,
+    scopes::{Scopes, Site},
+    sight::Sight,
+};
 
 /// What a name is, when that is known, and its whole name, as far as it is.
 pub(crate) type Led = (Option<u32>, Vec<String>);
 
-/// Declarations by their whole names.
+/// Declarations by their whole names, as far as who asks sees them.
 pub(crate) struct Whole<'i, 'a> {
     pub(crate) scopes: &'i Scopes<'a>,
+    pub(crate) borders: &'i Borders,
 }
 
-impl Whole<'_, '_> {
+impl<'a> Whole<'_, 'a> {
+    /// What the code at `site` sees.
+    pub(crate) fn sight<'s>(&'s self, site: Site<'s>) -> Sight<'s, 'a> {
+        Sight::new(self.scopes, self.borders, site)
+    }
+
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
     pub(crate) fn right_inside(&self, site: Site, around: &Node, parts: &[String]) -> Option<Led> {
@@ -54,9 +64,10 @@ impl Whole<'_, '_> {
         let flat = site.language.imports().scope.around == Around::Nothing;
         let value = site.space == Some(Space::Value);
         let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
+        let sight = self.sight(site);
         (least..=parts.len()).rev().find_map(|used| {
             let name = [base, &parts[..used]].concat();
-            let nodes = of(&self.scopes.declared.named(site.language, &name));
+            let nodes = of(&sight.named(&name));
             let left = used < parts.len();
             let node = self.pick(site, &nodes, left)?;
             let known = !left || site.space != Some(Space::Type);
@@ -103,8 +114,7 @@ impl Whole<'_, '_> {
     /// only its name is certain.
     pub(crate) fn right_in(&self, site: Site, space: &[String], parts: &[String]) -> Option<Led> {
         let first = [space, &parts[..1]].concat();
-        let has = !self.scopes.declared.named(site.language, &first).is_empty()
-            || self.scopes.declared.is_space(site.language, &first);
+        let has = self.sight(site).has(&first);
         let name = || [space, parts].concat();
         has.then(|| self.one(site, space, parts).unwrap_or_else(|| (None, name())))
     }
@@ -120,10 +130,10 @@ impl Whole<'_, '_> {
 
     /// The files that are in the namespace `name`, or declare what is called so.
     pub(crate) fn files_of(&self, site: Site, name: &[String]) -> Vec<u32> {
-        let whole = name.join(&site.language.imports().separator);
-        let named = self.scopes.declared.named(site.language, name);
-        let mut files: Vec<u32> = named.iter().map(|node| self.scopes.file(*node)).collect();
-        files.extend(self.scopes.declared.spaced(site.language, &whole));
+        let sight = self.sight(site);
+        let mut files: Vec<u32> =
+            sight.named(name).iter().map(|node| self.scopes.file(*node)).collect();
+        files.extend(sight.spaced(name));
         files.sort_unstable();
         files.dedup();
         files

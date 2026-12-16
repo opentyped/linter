@@ -7,6 +7,7 @@
 mod above;
 mod alias;
 mod anywhere;
+mod borders;
 mod cluster;
 mod declared;
 mod ecosystem;
@@ -29,6 +30,7 @@ mod scopes;
 mod search;
 mod settings;
 mod settle;
+mod sight;
 mod texts;
 mod typed;
 mod uses;

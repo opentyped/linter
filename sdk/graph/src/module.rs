@@ -1,7 +1,7 @@
 //! Where files are as modules: `src/models/wallet.rs` is the module `src/models/wallet`,
 //! and `src/models/mod.rs` is `src/models`. A namespace `App\Models` is `App/Models`.
 
-use std::{borrow::Cow, collections::HashMap};
+use std::{borrow::Cow, collections::HashMap, iter::successors};
 
 use lang::{Here, Imports, Language};
 
@@ -102,6 +102,11 @@ pub(crate) fn aside(language: &Language, path: &str) -> Option<String> {
 
 pub(crate) fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(parent, _)| parent)
+}
+
+/// The directories `path` is in, the nearest first.
+pub(crate) fn above(path: &str) -> impl Iterator<Item = &str> {
+    successors(Some(parent(path)), |one| (!one.is_empty()).then(|| parent(one)))
 }
 
 /// Whether `path` is `directory` or in it.
