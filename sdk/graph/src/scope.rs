@@ -4,7 +4,7 @@ use std::iter::{once, successors};
 
 use lang::{Binding, Gives, Kind, Language, Names, Node, Space};
 
-use crate::{File, code::Code};
+use crate::{File, code::Code, found::Found};
 
 /// A place in the code, with names of its own.
 #[derive(Clone, Copy)]
@@ -17,6 +17,12 @@ impl<'a> Scope<'a> {
     /// What `node` is in `code`.
     pub(crate) fn of(code: &'a Code<'a>, node: u32) -> Self {
         Self { code, node: &code.graph.nodes[node as usize] }
+    }
+
+    /// Where `nodes` of `code` are, all of one name, and that in full.
+    pub(crate) fn found(code: &Code, nodes: &[u32]) -> Found {
+        let name = nodes.first().map(|node| Scope::of(code, *node).name()).unwrap_or_default();
+        Found { name, ..code.symbols.found(nodes) }
     }
 
     pub(crate) fn file(self) -> &'a File {

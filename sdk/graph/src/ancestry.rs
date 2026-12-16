@@ -5,21 +5,14 @@ use std::collections::HashSet;
 use lang::{Inherited, Kind, Path, Space};
 
 use crate::{
+    Target,
     code::Code,
+    found::Found,
     scope::{Scope, Site},
 };
 
-/// What a name is among what a type inherits.
-pub(crate) enum Above {
-    /// These: all of one name, as methods are that take other things.
-    Is(Vec<u32>),
-    /// Something it extends is not here, and may have it.
-    Unknown,
-    Nothing,
-}
-
-/// What types inherit.
-pub(crate) struct Heirs<'i, 'a> {
+/// What the types around a name extend, up to the last that is here.
+pub(crate) struct Ancestry<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
     /// Where the name is written.
     pub(crate) site: Site<'i>,
@@ -27,45 +20,38 @@ pub(crate) struct Heirs<'i, 'a> {
     pub(crate) look: &'i dyn Fn(Site, &Path) -> Option<u32>,
 }
 
-impl Heirs<'_, '_> {
-    /// What `name` is of what the types around `node` inherit, the innermost first.
-    pub(crate) fn above(&self, node: u32, name: &str) -> Above {
+impl Ancestry<'_, '_> {
+    /// What `name` is of what the types around `node` inherit, the innermost first. It is not known
+    /// when something they extend is not here, and may have it.
+    pub(crate) fn above(&self, node: u32, name: &str) -> Option<Found> {
         let around = Scope::of(self.code, node).upward().map(|one| one.node);
         for of in around.filter(|node| node.kind.is_type()) {
-            match self.inherits(of.id, name, &mut HashSet::new()) {
-                Above::Nothing => {}
-                found => return found,
+            let found = self.inherits(of.id, name, &mut HashSet::new());
+            if found.is_some() {
+                return found;
             }
         }
-        Above::Nothing
+        None
     }
 
     /// What `name` is of what the type `of` inherits.
-    pub(crate) fn inherits(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Above {
+    pub(crate) fn inherits(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Found> {
         if !seen.insert(of) {
-            return Above::Nothing;
+            return None;
         }
-        let mut unknown = false;
-        for part in self.code.symbols.parts(&of) {
-            match self.extended(*part, name, seen) {
-                Above::Nothing => {}
-                Above::Unknown => unknown = true,
-                found @ Above::Is(_) => return found,
-            }
-        }
-        if unknown { Above::Unknown } else { Above::Nothing }
+        surest(self.code.symbols.parts(&of).iter().map(|part| self.extended(*part, name, seen)))
     }
 
     /// The same, of what the part of it at `of` says it extends.
-    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Above {
+    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Found> {
         let node = &self.code.graph.nodes[of as usize];
         let file = &self.code.graph.files[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
-            return Above::Nothing;
+            return None;
         };
-        let mut unknown = false;
         let inherited = language.imports().scope.inherited;
-        for above in inherited.of(node.kind, &node.signature.implements) {
+        let extends = inherited.of(node.kind, &node.signature.implements).iter();
+        surest(extends.map(|above| {
             let above = above.split('(').next().unwrap_or_default();
             let arity = language.imports().arity(above);
             let above = language.imports().plain(above);
@@ -80,29 +66,35 @@ impl Heirs<'_, '_> {
             let above = (self.look)(site, &path);
             let above = above.filter(|above| self.code.graph.nodes[*above as usize].kind.is_type());
             let Some(above) = above else {
-                unknown = true;
-                continue;
+                return Some(Found::named(Vec::new()));
             };
             let is = |id: u32| self.code.graph.nodes[id as usize].kind;
             if inherited == Inherited::First
                 && node.kind == Kind::Class
                 && is(above) == Kind::Interface
             {
-                continue;
+                return None;
             }
             let fits = |own: &u32| self.site.fits(Scope::of(self.code, *own));
             let parts = self.code.symbols.parts(&above).iter();
             let own = parts.flat_map(|part| self.code.declarations.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
-                return Above::Is(own);
+                return Some(Scope::found(self.code, &own));
             }
-            match self.inherits(above, name, seen) {
-                Above::Nothing => {}
-                Above::Unknown => unknown = true,
-                found @ Above::Is(_) => return found,
-            }
-        }
-        if unknown { Above::Unknown } else { Above::Nothing }
+            self.inherits(above, name, seen)
+        }))
     }
+}
+
+/// The first of `all` that is certain, or else that it is not known, when one says so.
+fn surest(all: impl Iterator<Item = Option<Found>>) -> Option<Found> {
+    let mut unknown = None;
+    for found in all.flatten() {
+        if found.target != Target::Unknown {
+            return Some(found);
+        }
+        unknown = Some(found);
+    }
+    unknown
 }

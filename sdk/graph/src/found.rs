@@ -1,10 +1,14 @@
+//! The answer: what a name is.
+
 use lang::{Imports, Path};
 
 use crate::{Origin, Spelled, Target};
 
-/// Where a name leads.
+/// What looking a name up came to.
 #[derive(Clone)]
 pub(crate) struct Found {
+    /// What it is called in full, in its parts, where every name is known by that.
+    pub(crate) name: Vec<String>,
     pub(crate) target: Target,
     /// The node, when it is known.
     pub(crate) to: Option<u32>,
@@ -14,7 +18,18 @@ pub(crate) struct Found {
 
 impl Found {
     pub(crate) const fn at(target: Target, to: Option<u32>) -> Self {
-        Self { target, to, origins: Vec::new() }
+        Self { name: Vec::new(), target, to, origins: Vec::new() }
+    }
+
+    /// What is called `name`, and nothing else is known of.
+    pub(crate) fn named(name: Vec<String>) -> Self {
+        Self { name, ..Self::at(Target::Unknown, None) }
+    }
+
+    /// Something inside it, by the parts `rest`.
+    pub(crate) fn inside(mut self, rest: &[String]) -> Self {
+        self.name.extend_from_slice(rest);
+        self
     }
 }
 

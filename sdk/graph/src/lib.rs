@@ -4,8 +4,8 @@
 //! What a name refers to is worked out from paths and imports, never from types: a method
 //! called on a value is not an edge. A name that cannot be placed is [`Target::Unknown`].
 
-mod above;
 mod alias;
+mod ancestry;
 mod anywhere;
 mod borders;
 mod cluster;

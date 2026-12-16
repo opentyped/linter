@@ -7,7 +7,7 @@ use packager::{Dependency, Purpose, Source};
 
 use crate::{
     File, Graph, Package, Reference, Spelled, Target,
-    above::{Above, Heirs},
+    ancestry::Ancestry,
     anywhere::Anywhere,
     borders::Borders,
     code::Code,
@@ -186,7 +186,7 @@ impl<'a> Index<'a> {
         let (mut name, found) = self.look(site, &named.path)?;
         let found =
             if named.stand == Stand::Given { Found::at(Target::Unknown, None) } else { found };
-        let Found { target, to, origins } = found;
+        let Found { target, to, origins, .. } = found;
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
@@ -264,12 +264,8 @@ impl<'a> Index<'a> {
             return None;
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
-        let heirs = Heirs { code: &self.code, site, look: &look };
-        match heirs.above(site.scope.node.id, &first) {
-            Above::Is(nodes) => Some(self.code.symbols.found(&nodes)),
-            Above::Unknown => Some(Found::at(Target::Unknown, None)),
-            Above::Nothing => None,
-        }
+        let ancestry = Ancestry { code: &self.code, site, look: &look };
+        ancestry.above(site.scope.node.id, &first)
     }
 
     /// What `parts` are of what is opened around `site`: used there as if an import had named it.

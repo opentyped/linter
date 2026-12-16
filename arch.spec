@@ -166,6 +166,7 @@ layer "sdk" "sdk" {
             Site "a name where it is written, and what is expected there"
             Symbols "types as one thing each, however many files they are in"
             Declarations "all that is declared, to be looked up by its names"
+            Ancestry "what a type extends, and what that does, as far as it is here"
             Namespace "the files that say they are in it, and those in one inside it"
             Index "where every name leads, as the index of a book"
             Found "what looking a name up came to: where it leads, and what it is when that is certain"

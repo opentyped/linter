@@ -5,11 +5,9 @@ use lang::{Around, Space};
 use crate::{
     borders::Borders,
     declarations::{Declarations, Namespace},
+    found::Found,
     scope::{Scope, Site},
 };
-
-/// What a name is, when that is known, and its whole name, as far as it is.
-pub(crate) type Led = (Option<u32>, Vec<String>);
 
 /// The project from where a name is written.
 pub(crate) struct Sight<'i> {
@@ -71,7 +69,7 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
-    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Led> {
+    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Found> {
         let of = around.code.symbols.parts(&around.node.id);
         let is = |node: &&u32| {
             let inner = Scope::of(around.code, **node);
@@ -84,12 +82,12 @@ impl<'i> Sight<'i> {
     }
 
     /// The same as [`Self::one`], or that it is not known.
-    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Led {
-        self.one(base, parts).unwrap_or_else(|| (None, [base, parts].concat()))
+    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Found {
+        self.one(base, parts).unwrap_or_else(|| Found::named([base, parts].concat()))
     }
 
     /// What `parts` is in `base`, whichever file that is in; nothing when several have it.
-    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Led> {
+    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Found> {
         let symbols = &self.site.scope.code.symbols;
         self.longest(base, parts, |nodes| {
             if symbols.found(nodes).to.is_some() { nodes.to_vec() } else { Vec::new() }
@@ -98,7 +96,7 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is in `space`, when that has the first of them: more than one file may, and then
     /// only its name is certain.
-    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Led> {
+    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Found> {
         let first = [space, &parts[..1]].concat();
         let has = match parts.len() {
             // Only the last of them is what is meant.
@@ -115,7 +113,7 @@ impl<'i> Sight<'i> {
         base: &[String],
         parts: &[String],
         of: impl Fn(&[u32]) -> Vec<u32>,
-    ) -> Option<Led> {
+    ) -> Option<Found> {
         let site = self.site;
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
@@ -128,11 +126,13 @@ impl<'i> Sight<'i> {
             let nodes = of(&self.named(if left { site.around() } else { site }, &name));
             let one = || site.scope.code.symbols.found(&nodes).to;
             if !left && !nodes.is_empty() && one().is_none() {
-                return Some((None, name));
+                return Some(Found::named(name));
             }
             let node = site.pick(&nodes, left)?;
+            let found = Found::named([base, parts].concat());
             let known = !left || site.space != Some(Space::Type);
-            Some((Some(node).filter(|_| known), [base, parts].concat()))
+            let Found { target, to, .. } = site.scope.code.symbols.found(&[node]);
+            Some(if known { Found { target, to, ..found } } else { found })
         })
     }
 }

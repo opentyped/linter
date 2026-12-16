@@ -194,7 +194,8 @@ impl<'i> Imported<'i, '_> {
             let module = self.code.graph.nodes[node as usize].kind == Kind::Module;
             let origins =
                 if module { self.passed(&place, &mut Seen::default()) } else { Vec::new() };
-            return Found { target: Target::File(self.code.file(node)), to: Some(node), origins };
+            let target = Target::File(self.code.file(node));
+            return Found { origins, ..Found::at(target, Some(node)) };
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {
@@ -205,7 +206,7 @@ impl<'i> Imported<'i, '_> {
         let to = self.through(&place);
         let origins =
             if to.is_none() { self.passed(&place, &mut Seen::default()) } else { Vec::new() };
-        Found { target: Target::File(place.file(site.scope.node.file)), to, origins }
+        Found { origins, ..Found::at(Target::File(place.file(site.scope.node.file)), to) }
     }
 
     /// The module `path` leads to from `site`, then `more` inside it.
