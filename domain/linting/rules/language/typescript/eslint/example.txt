@@ -1,4 +1,4 @@
--- arch.spec --
+-- arch/arch.spec --
 rule "eslint" { run "node_modules/.bin/eslint" }
 
 layer "page" "ui" { eslint "src" }

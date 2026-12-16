@@ -97,7 +97,9 @@ impl Kept {
 
     /// Writes `text` as its file called `name`.
     pub(crate) fn write(&self, name: &str, text: &str) -> Result<()> {
-        fs::write(self.root.join(name), text).with_context(|| name.to_owned())
+        let path = self.root.join(name);
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
+        fs::write(path, text).with_context(|| name.to_owned())
     }
 
     /// The text of its file called `name`; nothing when there is none.

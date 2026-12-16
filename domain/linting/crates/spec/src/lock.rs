@@ -16,7 +16,7 @@ pub struct Lock {
 
 impl Lock {
     /// Its file's name.
-    pub const FILE: &str = "arch.lock";
+    pub const FILE: &str = "arch/arch.lock";
 
     /// Reads `text`.
     ///

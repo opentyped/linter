@@ -13,7 +13,7 @@ pub use draft::Draft;
 pub use folder::Folder;
 pub use host::{Finding, Findings, Programs, Project, located};
 pub use kept::Kept;
-pub use repo::{Checked, Repo, cache};
+pub use repo::{Checked, Repo, cache, settle};
 pub use spec::Lock;
 pub use start::start;
 pub use view::View;

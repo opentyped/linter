@@ -1,4 +1,4 @@
--- arch.spec --
+-- arch/arch.spec --
 language "rust"
 language "typescript"
 rule "each"
@@ -64,7 +64,7 @@ impl State {
     fn two(&self) {}
 }
 -- findings --
-arch.spec:16: no code is in `scr/*.rs`
+arch/arch.spec:16: no code is in `scr/*.rs`
 page.ts:1: `page` has 0 struct named `Page`, fewer than 1
 page.ts:2: `save` takes 2 parameters, more than 1
 page.ts:4: `load` takes 2 parameters, more than 1

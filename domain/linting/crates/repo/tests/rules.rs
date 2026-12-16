@@ -97,7 +97,7 @@ fn apart(under: &str, rule: &str) -> Result<(PathBuf, String)> {
     for File { name: path, content: text } in files.into_iter().filter(|it| it.name != "findings") {
         let full = place.join(&path);
         fs::create_dir_all(full.parent().context("it has no directory")?)?;
-        let text = if path == "arch.spec" { named(&text)? } else { text };
+        let text = if path == "arch/arch.spec" { named(&text)? } else { text };
         fs::write(&full, &text)?;
         // A program of its own stands for the one that is installed.
         if text.starts_with("#!") {

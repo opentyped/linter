@@ -83,7 +83,8 @@ impl Paths {
 
 impl Spec {
     /// Its file's name.
-    pub const FILE: &str = "arch.spec";
+    // linter:allow once -- a rule is compiled apart, and knows nothing of this
+    pub const FILE: &str = "arch/arch.spec";
 
     /// Every module it names: paths and URLs.
     pub fn modules(&self) -> impl Iterator<Item = &str> {

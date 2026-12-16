@@ -1,4 +1,4 @@
--- arch.spec --
+-- arch/arch.spec --
 language "typescript"
 ignore "ui/node_modules/**" reason="stands in for what npm installs"
 rule "tsc" { run "node_modules/.bin/tsc" }

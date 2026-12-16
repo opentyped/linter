@@ -23,7 +23,8 @@ fn installed_code_is_refused() -> Result<()> {
     let spec =
         format!("language \"{}/domain/parsing/languages/javascript.toml\"\n", root.display());
     let check = |spec: &str| -> Result<()> {
-        fs::write(place.join("arch.spec"), spec)?;
+        fs::create_dir_all(place.join("arch"))?;
+        fs::write(place.join("arch/arch.spec"), spec)?;
         let repo = Repo::open(&place, &cache)?;
         repo.check(&repo.current(&Lock::default())?, Programs::Run).map(drop)
     };

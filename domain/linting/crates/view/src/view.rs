@@ -36,7 +36,7 @@ impl From<&Finding> for Problem {
 
 impl View {
     /// The file's name.
-    pub const FILE: &str = "arch.view";
+    pub const FILE: &str = "arch/arch.view";
 
     /// What there is to see where `findings` were found.
     #[must_use]

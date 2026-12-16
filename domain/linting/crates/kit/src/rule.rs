@@ -61,10 +61,13 @@ impl Allowed {
     }
 }
 
+/// Where the spec is, as a finding in it says.
+const SPEC: &str = "arch/arch.spec";
+
 /// Something the spec does not say.
 #[must_use]
 pub fn unsaid(message: impl Into<String>) -> Finding {
-    finding("arch.spec", None, message)
+    finding(SPEC, None, message)
 }
 
 /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the
@@ -72,7 +75,7 @@ pub fn unsaid(message: impl Into<String>) -> Finding {
 #[must_use]
 pub fn nowhere(glob: &str) -> Finding {
     let message = format!("no code is in `{glob}`");
-    finding("arch.spec", None, message).hint("fix the path, or remove it")
+    finding(SPEC, None, message).hint("fix the path, or remove it")
 }
 
 /// Those of `files` that are `glob`, or all of them; and that nothing is, for each of its

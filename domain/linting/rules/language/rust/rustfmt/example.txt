@@ -1,4 +1,4 @@
--- arch.spec --
+-- arch/arch.spec --
 rule "rustfmt" { run "cargo fmt" }
 
 rustfmt

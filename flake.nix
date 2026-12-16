@@ -78,7 +78,7 @@
               name=$(basename "$2")
               jq -n --arg name "$name" --arg subject "$1" \
                 --arg about "$(sed -n '/^\/\/!/!q; s/^\/\/! \{0,1\}//p' "$2/lib.rs")" \
-                --arg spec "$(file arch.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')" \
+                --arg spec "$(file arch/arch.spec "$2/example.txt" | sed '/^\(language\|rule\) /d' | sed '/./,$!d')" \
                 --arg findings "$(file findings "$2/example.txt")" \
                 --arg url "$url/$name.wasm" --arg sha256 "$(sha $out/$name.wasm)" \
                 '{ $name, $subject, $about, example: { $spec, $findings }, $url, $sha256 }'

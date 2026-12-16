@@ -7,7 +7,6 @@ use catalog::{Catalog, Entry, Example};
 use repo::{Lock, Repo};
 use serde::Serialize;
 use serde_json::{Value, json};
-use spec::Spec;
 
 /// The catalog this program was released with; one that was built by hand has none.
 pub(crate) fn offered() -> Result<Option<Catalog>> {
@@ -47,7 +46,7 @@ pub(crate) struct Described {
 /// A spec that does not read yet is when this is asked most: then it is the release's, and why.
 pub(crate) fn describe(repo: Option<&Repo>, name: &str) -> Result<Described> {
     let name = name.to_owned();
-    if name == Spec::FILE {
+    if name == "arch.spec" {
         return Ok(Described { name, about: spec::about(), example: None, note: None });
     }
     let entry = offered()?.and_then(|catalog| catalog.find(&name).cloned());
@@ -132,7 +131,9 @@ pub(crate) fn add(repo: &mut Repo, names: &[String]) -> Result<Taken> {
 
 /// Has the spec of `repo` name what it has of another release as it is in this one, and locks it.
 /// Says what it did.
-pub(crate) fn upgrade(repo: &mut Repo) -> Result<String> {
+pub(crate) fn upgrade(directory: &Path, cache: &Path) -> Result<String> {
+    let moved = repo::settle(directory)?;
+    let mut repo = Repo::open(directory, cache)?;
     repo.kept.locked()?;
     let Catalog { version, entries } = catalog()?;
     let spec = repo.kept.spec()?;
@@ -153,8 +154,9 @@ pub(crate) fn upgrade(repo: &mut Repo) -> Result<String> {
         }
     }
     repo.draft().replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
-    relock(repo, false)?;
+    relock(&repo, false)?;
     let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
+    says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
     says.extend(gone);
     Ok(says.join("\n"))
 }

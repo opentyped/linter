@@ -60,7 +60,8 @@ fn made(name: &str, files: &[(&str, &str)]) -> Result<(PathBuf, Graph)> {
     Repository::init(&place)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").canonicalize()?;
     let spec = format!("language \"{}/domain/parsing/languages/rust.toml\"\n", root.display());
-    write(place.join("arch.spec"), spec)?;
+    create_dir_all(place.join("arch"))?;
+    write(place.join("arch/arch.spec"), spec)?;
     for (path, text) in files {
         write(place.join(path), text)?;
     }

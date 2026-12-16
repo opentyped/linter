@@ -145,7 +145,7 @@ fn run() -> Result<ExitCode> {
             offer::relock(&open()?, update)?;
             output::line("locked");
         }
-        Command::Upgrade => output::line(&offer::upgrade(&mut open()?)?),
+        Command::Upgrade => output::line(&offer::upgrade(here, &cache)?),
         Command::View { accept } => keep(&open()?, accept)?,
         Command::Graph { ask } => {
             let repo = open()?;

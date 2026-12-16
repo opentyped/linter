@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, ensure};
 use graph::Graph;
 use host::{Findings, Programs, Project, Runner, engine};
 use model::Model;
@@ -14,6 +14,29 @@ use view::View;
 use crate::{
     cache::Cache, draft::Draft, files::Files, folder::Folder, kept::Kept, modules::Modules,
 };
+
+/// Where what is kept of a repository is.
+const HOME: &str = "arch";
+
+/// What was beside the code up to 0.1.3.
+const OLD: [&str; 3] = ["arch.spec", "arch.lock", "arch.view"];
+
+/// Moves what is kept of the repository `directory` is in to where it belongs now; whether it had to.
+///
+/// # Errors
+///
+/// When a file cannot be moved.
+pub fn settle(directory: &Path) -> Result<bool> {
+    let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
+    let is_old = |above: &&Path| above.join(OLD[0]).is_file() && !above.join(Spec::FILE).exists();
+    let Some(root) = directory.ancestors().find(is_old) else { return Ok(false) };
+    fs::create_dir_all(root.join(HOME))?;
+    for file in OLD.iter().filter(|file| root.join(file).is_file()) {
+        fs::rename(root.join(file), root.join(HOME).join(file))
+            .with_context(|| (*file).to_owned())?;
+    }
+    Ok(true)
+}
 
 /// A repository and what is wrong in it.
 pub struct Checked {
@@ -61,7 +84,11 @@ impl Repo {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let root = directory.ancestors().find(|above| above.join(Spec::FILE).is_file());
-        let Some(root) = root.map(Path::to_owned) else { return Ok(None) };
+        let Some(root) = root.map(Path::to_owned) else {
+            let old = directory.ancestors().any(|above| above.join(OLD[0]).is_file());
+            ensure!(!old, "{} is in {HOME}/ since 0.1.4: `linter upgrade` moves it", OLD[0]);
+            return Ok(None);
+        };
         let text = fs::read_to_string(root.join(Spec::FILE)).context(Spec::FILE)?;
         let kept = Kept { root: root.clone(), text };
         let modules = Modules { root: root.clone(), cache: Cache(cache.to_owned()) };

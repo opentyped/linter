@@ -1,4 +1,4 @@
--- arch.spec --
+-- arch/arch.spec --
 rule "prettier" { run "node_modules/.bin/prettier" }
 
 layer "page" "ui" { prettier "src" }

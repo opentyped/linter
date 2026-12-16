@@ -1217,7 +1217,8 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
                 )?;
             }
         }
-        fs::write(place.join("arch.spec"), spec + lines)?;
+        create_dir_all(place.join("arch"))?;
+        fs::write(place.join("arch/arch.spec"), spec + lines)?;
         for (path, text) in *files {
             let path = place.join(path);
             create_dir_all(path.parent().context("it has no directory")?)?;
@@ -1225,7 +1226,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         }
         let repo = Repo::open(&place, &cache)?;
         let checked = repo.check(&repo.current(&Lock::default())?, Programs::Run)?;
-        let about = checked.findings.findings.iter().filter(|one| one.path != "arch.spec");
+        let about = checked.findings.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, one.line.unwrap_or_default());
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));

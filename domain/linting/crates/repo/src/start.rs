@@ -48,6 +48,7 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
     let checks = FIRST.map(|(_, check)| check).join("\n");
     let (languages, rules) = (languages.join("\n"), rules.join("\n"));
     let text = format!("{languages}\n\n{rules}\n\n{checks}\n\n{LAYERS}");
+    path.parent().map_or(Ok(()), fs::create_dir_all)?;
     fs::write(&path, &text).with_context(|| path.display().to_string())?;
     Ok(text)
 }

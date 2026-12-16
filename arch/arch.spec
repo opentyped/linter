@@ -53,9 +53,13 @@ clippy
 tests "domain/**/tests/**"
 ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
-files { only "*.toml" "*.lock" "*.nix" "arch.spec" "arch.view" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }
+files { only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }
 owned
 
+layer "arch" "arch" {
+    describe std "this file, what it is locked to, and what was accepted"
+    files { only "*.spec" "*.lock" "*.view" "*.db" }
+}
 layer "packages" "packages" {
     describe std "would mean the same in any project"
     uses
@@ -261,7 +265,7 @@ agree hint="a release is all of them" {
     in "apps/linter/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
-pair "domain/parsing/languages/*.toml" "domain/parsing/crates/lang/tests/*/arch.spec" hint="a program proves that it is read as the others are"
+pair "domain/parsing/languages/*.toml" "domain/parsing/crates/lang/tests/*/arch/arch.spec" hint="a program proves that it is read as the others are"
 
 each "file" {
     name words=2 not="types|constants"
