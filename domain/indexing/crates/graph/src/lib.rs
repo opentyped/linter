@@ -34,6 +34,7 @@ mod words;
 pub use cluster::{Cluster, Clusters};
 pub use lang::{Allow, Kind, Node, Param, Shape, Signature, Span, Syntax};
 pub use manifest::{Package, Workspace};
+pub use maybe::Unsure;
 pub use model::{File, Graph, Origin, Reference, Spelled, Target};
 pub use outline::Outline;
 pub use search::Search;

@@ -49,6 +49,15 @@ pub(crate) enum UsedColumn {
 }
 
 #[derive(Clone, Copy, Iden)]
+#[iden = "called"]
+pub(crate) enum CalledColumn {
+    Table,
+    By,
+    Line,
+    Name,
+}
+
+#[derive(Clone, Copy, Iden)]
 #[iden = "word"]
 pub(crate) enum WordColumn {
     Table,

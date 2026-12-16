@@ -3,6 +3,9 @@ name = "php"
 # Composer keeps the list of what it installed there.
 installed = ["vendor/composer/installed.json"]
 
+# What PHPUnit finds in the directories it is given: https://docs.phpunit.de/en/11.5/organizing-tests.html
+tests = ["**/*Test.php"]
+
 [[grammars]]
 extensions = ["php"]
 module = "https://github.com/tree-sitter/tree-sitter-php/releases/download/v0.25.2/tree-sitter-php.wasm"

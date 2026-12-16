@@ -4,7 +4,7 @@
 use std::{env, path::PathBuf, time::Duration};
 
 use anyhow::{Context as _, Result, ensure};
-use cacache::{Algorithm, Integrity, read_hash_sync, write_hash_sync};
+use cacache::{Algorithm, Integrity, exists_sync, read_hash_sync, write_hash_sync};
 
 /// The largest file worth downloading.
 const LIMIT: u64 = 64 * 1024 * 1024;
@@ -43,11 +43,11 @@ impl Cache {
         Ok(Self(cache.join("opentyped/linter")))
     }
 
-    /// What has been downloaded and is `sha256`; nothing when that was not.
+    /// Whether what is `sha256` has been downloaded.
     #[must_use]
-    pub fn kept(&self, sha256: &str) -> Option<Vec<u8>> {
-        let wanted = Integrity::from_hex(sha256, Algorithm::Sha256).ok()?;
-        read_hash_sync(&self.0, &wanted).ok()
+    pub fn has(&self, sha256: &str) -> bool {
+        let wanted = Integrity::from_hex(sha256, Algorithm::Sha256);
+        wanted.is_ok_and(|wanted| exists_sync(&self.0, &wanted))
     }
 
     /// The bytes of `url`, which must be `sha256`: kept ones, or downloaded.

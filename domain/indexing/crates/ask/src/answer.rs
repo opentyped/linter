@@ -1,0 +1,99 @@
+use std::collections::BTreeSet;
+
+use anyhow::{Result, ensure};
+use index::Index;
+use store::{Note, Symbol, file, note, reach, symbol};
+
+use crate::{
+    Ask, Found,
+    explore::explore,
+    found::{Around, Place, Reached, Shown, Status, Step, Tests},
+    reader::Reader,
+};
+
+impl Ask {
+    /// What `index` has of it.
+    ///
+    /// # Errors
+    ///
+    /// When nothing is, or several things are, called as is asked; or the index cannot be read.
+    pub fn answer(&self, index: &Index) -> Result<Found> {
+        let (reader, store) = (Reader(index), &index.store);
+        let places = |found: &[Symbol]| Found::Places(found.iter().map(Place::from).collect());
+        Ok(match self {
+            Self::Explore { question, max } => {
+                Found::Explored(explore(reader, &reader.about(question, *max)?)?)
+            }
+            Self::About { question, max } => places(&reader.about(question, *max)?),
+            Self::Find { name, max } => {
+                let found = symbol::db::named(store, name, *max)?;
+                ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
+                places(&found)
+            }
+            Self::Show { name } => Found::Shown(Box::new(shown(reader, &reader.one(name)?)?)),
+            Self::Outline { file } => {
+                let found = symbol::db::within(store, &index.folder.existing(file)?)?;
+                ensure!(!found.is_empty(), "nothing is declared in {file}");
+                places(&found)
+            }
+            Self::Files { within } => {
+                let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
+                let found = file::db::under(store, &within)?;
+                Found::Files(found.iter().map(|file| file.path.clone()).collect())
+            }
+            Self::Callers { name } => Found::Around(reader.users(&reader.one(name)?)?),
+            Self::Callees { name } => {
+                let sure = reader.uses(&reader.one(name)?)?;
+                Found::Around(Around { sure, maybe: Vec::new() })
+            }
+            Self::Impact { name, depth } => {
+                let one = reader.one(name)?;
+                let found = reach::db::of(store, &one, *depth)?;
+                let step =
+                    |it: &store::Reached| Step { depth: it.depth, place: (&it.symbol).into() };
+                let sure = found.iter().map(step).collect();
+                Found::Reached(Reached { sure, maybe: reader.users(&one)?.maybe })
+            }
+            Self::Affected { files } => Found::Tests(tests(index, files)?),
+            Self::Note { name, text, by } => {
+                ensure!(!text.trim().is_empty(), "there is nothing to note");
+                let one = reader.one(name)?;
+                let symbol = if one.kind == "file" { String::new() } else { one.name.clone() };
+                let (author, text) = (by.clone(), text.clone());
+                note::db::add(store, &Note { path: one.path.clone(), symbol, author, text })?;
+                Found::Noted { noted: one.place() }
+            }
+            Self::Status => Found::Status(status(index)?),
+        })
+    }
+}
+
+fn shown(reader: Reader, one: &Symbol) -> Result<Shown> {
+    Ok(Shown {
+        place: Place::from(one),
+        notes: reader.notes(one)?,
+        used_by: reader.users(one)?,
+        uses: reader.uses(one)?,
+        code: reader.code(one)?,
+    })
+}
+
+fn tests(index: &Index, files: &[String]) -> Result<Tests> {
+    let paths = files.iter().map(|file| index.folder.path(file)).collect::<Result<Vec<_>>>()?;
+    let sure = reach::db::tests(&index.store, &paths, false)?;
+    let known: BTreeSet<&String> = sure.iter().collect();
+    let mut maybe = reach::db::tests(&index.store, &paths, true)?;
+    maybe.retain(|path| !known.contains(path));
+    Ok(Tests { sure, maybe })
+}
+
+fn status(index: &Index) -> Result<Status> {
+    let files = file::db::under(&index.store, "")?;
+    Ok(Status {
+        root: index.folder.root.display().to_string(),
+        files: files.len(),
+        tests: files.iter().filter(|file| file.test).count(),
+        declared: symbol::db::count(&index.store)?,
+        meaning: index.has_meaning()?,
+    })
+}

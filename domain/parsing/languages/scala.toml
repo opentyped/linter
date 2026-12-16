@@ -3,6 +3,9 @@ name = "scala"
 # What sbt, Mill and Metals write.
 installed = []
 
+# Where sbt has them: https://www.scala-sbt.org/1.x/docs/Directories.html
+tests = ["src/test/**"]
+
 [[grammars]]
 extensions = ["scala", "sc"]
 module = "https://unpkg.com/@lumis-sh/wasm-scala@0.26.11/tree-sitter-scala.wasm"

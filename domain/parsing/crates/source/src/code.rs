@@ -7,7 +7,7 @@ use path::within;
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 
-use crate::{Cache, Installed, Languages, Modules};
+use crate::{Cache, Installed, Languages, Modules, tests::Tests};
 
 /// Which files there are, and which are special.
 pub struct Paths<'a> {
@@ -60,7 +60,9 @@ impl Code {
         let languages = Languages::known(&modules, &files)?;
         let installed = Installed::among(root, &files, &languages.all);
         let ignore = |path: &str| installed.iter().any(|one| within(&one.directory, path));
-        Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &|_| false })
+        let found = Tests::of(&languages.all, &files)?;
+        let tests = |path: &str| found.has(path);
+        Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &tests })
     }
 
     /// All of `paths` under `root`, read in `languages` on every core.

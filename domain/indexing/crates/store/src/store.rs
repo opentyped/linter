@@ -13,7 +13,7 @@ use crate::models::origin::{self, Origin};
 const INIT: &str = include_str!("init.sql");
 
 /// Those of what was read: made anew when that changes.
-const TABLES: [&str; 4] = ["used", "symbol", "file", "word"];
+const TABLES: [&str; 5] = ["called", "used", "symbol", "file", "word"];
 
 /// One, open.
 pub struct Store {

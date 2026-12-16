@@ -8,13 +8,14 @@ use tree_sitter::{
 
 use crate::{
     Kind, Shape,
-    definition::{Definition, Grammar, Imports, Packaging},
+    definition::{Definition, Grammar, Imports},
 };
 
 /// A language ready to read files with.
 #[derive(Debug)]
 pub struct Language {
-    pub(crate) definition: Definition,
+    /// What its file says.
+    pub definition: Definition,
     dialects: Vec<Dialect>,
 }
 
@@ -190,24 +191,6 @@ impl Language {
     #[must_use]
     pub fn imports(&self) -> &Imports {
         &self.definition.imports
-    }
-
-    /// What marks a directory of code that was installed or built.
-    #[must_use]
-    pub fn installed(&self) -> &[String] {
-        &self.definition.installed
-    }
-
-    /// What its files' names end in that only say what is in another.
-    #[must_use]
-    pub fn aside(&self) -> &[String] {
-        &self.definition.aside
-    }
-
-    /// How its packages are known, when any say so.
-    #[must_use]
-    pub fn packaging(&self) -> Option<&Packaging> {
-        self.definition.package.as_ref()
     }
 
     /// Whether files ending in `extension` are its.

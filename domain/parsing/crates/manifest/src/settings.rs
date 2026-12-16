@@ -48,7 +48,8 @@ impl Settings {
             let refers = refers.map(|one| Ok(setting(&one)?.0)).collect::<Result<_>>()?;
             Ok(Setting { refers, ..own })
         };
-        let kinds = of.language.packaging().into_iter().flat_map(|one| &one.aliases);
+        let kinds =
+            of.language.definition.package.as_ref().into_iter().flat_map(|one| &one.aliases);
         let read = |called: &Vec<String>| {
             let mut all = HashMap::new();
             let paths = called.iter().flat_map(|name| tree.called(move |own| own == name));

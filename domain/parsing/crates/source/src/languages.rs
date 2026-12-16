@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
-use include_dir::{Dir, include_dir};
+use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, Packaging};
 use manifest::Ecosystem;
 use packager::Packager;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
-use crate::Modules;
+use crate::{Modules, digest};
 
 /// An engine for modules, which keeps what it compiled in wasmtime's own cache.
 ///
@@ -36,6 +36,12 @@ pub struct Languages {
 }
 
 impl Languages {
+    /// What says which languages this program knows by itself: another when one of them changes.
+    #[must_use]
+    pub fn mark() -> String {
+        digest(&KNOWN.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
+    }
+
     /// Those this program knows by itself that some of `files` are written in.
     ///
     /// # Errors
@@ -68,7 +74,7 @@ impl Languages {
             ensure!(!twice, "`{name}` is there twice: {path} is another file of it");
             let grammar = |module: &str, sha: &str| modules.beside(&path, module, Some(sha));
             let language = Language::new(&engine, definition, grammar)?;
-            if let Some(Packaging { module, sha256, .. }) = language.packaging() {
+            if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
                 let wasm = modules.beside(&path, module, sha256.as_deref())?;
                 let packager = Packager::load(&engine, &wasm).with_context(|| module.clone())?;
                 let language = Arc::clone(&language);

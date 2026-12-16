@@ -19,7 +19,7 @@ impl Installed {
     /// Those among `paths`, under `root`, as `languages` mark them. One inside another goes with it.
     #[must_use]
     pub fn among(root: &Path, paths: &[String], languages: &[Arc<Language>]) -> Vec<Self> {
-        let marks = languages.iter().flat_map(|language| language.installed());
+        let marks = languages.iter().flat_map(|language| &language.definition.installed);
         let marks: BTreeSet<&str> = marks.map(String::as_str).collect();
         let ends = |path: &'_ String| -> Vec<usize> {
             path.match_indices('/').map(|(at, _)| at).collect()

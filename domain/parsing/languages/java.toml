@@ -5,6 +5,9 @@ family = "jvm"
 # Nothing defines where what it depends on is: a build keeps it out of the repository.
 installed = []
 
+# Where Maven and Gradle have them: https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html
+tests = ["src/test/**"]
+
 [[grammars]]
 extensions = ["java"]
 module = "https://github.com/tree-sitter/tree-sitter-java/releases/download/v0.23.5/tree-sitter-java.wasm"

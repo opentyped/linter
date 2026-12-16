@@ -10,6 +10,7 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     Store,
     models::{
+        call,
         file::{self, File, Files},
         meaning::{self, Meaning},
         origin, symbol, usage,
@@ -47,6 +48,7 @@ impl Store {
     ) -> Result<()> {
         self.write(|on| {
             // What is of others first.
+            call::db::clear(on)?;
             usage::db::clear(on)?;
             symbol::db::clear(on)?;
             file::db::clear(on)?;
@@ -60,6 +62,7 @@ impl Store {
                 texts.iter().map(|text| (text.node, mark(text))).collect();
             symbol::db::add(on, graph, &marks)?;
             usage::db::add(on, graph)?;
+            call::db::add(on, graph)?;
             let words = |text: &Text| Words { symbol: text.node, words: text.words() };
             word::db::replace(on, &texts.iter().map(words).collect::<Vec<_>>())?;
             if let Some(encoder) = encoder {

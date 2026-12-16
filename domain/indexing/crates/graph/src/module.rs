@@ -104,6 +104,7 @@ pub(crate) fn module(imports: &Imports, path: &str, namespace: Option<&str>) -> 
 /// The module the file at `path` is where it has none of its own, as `wallet.d.ts`.
 pub(crate) fn aside(language: &Language, path: &str) -> Option<String> {
     let (stem, extension) = path.rsplit_once('.')?;
-    let stem = language.aside().iter().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
+    let stem =
+        language.definition.aside.iter().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
     Some(module(language.imports(), &format!("{stem}.{extension}"), None))
 }

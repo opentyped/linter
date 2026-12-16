@@ -37,6 +37,17 @@ create index if not exists used_by on used(by);
 
 create index if not exists used_symbol on used(symbol);
 
+create index if not exists used_file on used(file);
+
+-- Calls on a value nobody says the type of: what is called may be any of that name.
+create table if not exists called(
+    by integer not null references symbol(id),
+    line integer not null,
+    name text not null
+) strict;
+
+create index if not exists called_name on called(name);
+
 create virtual table if not exists word using fts5(text, content='', tokenize='unicode61 tokenchars _');
 
 -- What somebody said, or took time to work out: it stays.

@@ -3,6 +3,9 @@ name = "elixir"
 # Where Mix builds, and what Hex leaves in each package it fetched.
 installed = ["_build", "*/.hex"]
 
+# What `mix test` loads: https://hexdocs.pm/mix/Mix.Tasks.Test.html
+tests = ["test/**/*_test.exs"]
+
 [[grammars]]
 extensions = ["ex", "exs"]
 module = "https://github.com/elixir-lang/tree-sitter-elixir/releases/download/v0.3.5/tree-sitter-elixir.wasm"

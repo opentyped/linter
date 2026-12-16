@@ -22,6 +22,7 @@ host = { path = "domain/linting/crates/host" }
 sdk = { path = "domain/linting/crates/sdk" }
 lang = { path = "domain/parsing/crates/lang" }
 model = { path = "domain/indexing/crates/model" }
+ask = { path = "domain/indexing/crates/ask" }
 index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 packager = { path = "domain/parsing/crates/packager" }
@@ -48,6 +49,8 @@ rusqlite = { version = "0.40.1", features = ["bundled"] }
 rust-stemmers = "1.2"
 sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite", "derive"] }
 semver = "1"
+# The same as JSON Schema: what an agent is told a question takes.
+schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1", features = ["raw_value"] }

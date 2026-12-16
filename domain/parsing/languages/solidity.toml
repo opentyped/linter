@@ -3,6 +3,9 @@ name = "solidity"
 # Where npm, and Foundry, put what others wrote.
 installed = ["node_modules"]
 
+# What Forge runs: https://getfoundry.sh/forge/tests/overview
+tests = ["**/*.t.sol"]
+
 [[grammars]]
 extensions = ["sol"]
 module = "https://unpkg.com/tree-sitter-solidity@1.2.13/tree-sitter-solidity.wasm"

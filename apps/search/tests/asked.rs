@@ -1,13 +1,14 @@
-//! The program, run on a repository of its own.
+//! The program, run on a repository of its own, that nothing describes.
 
 use std::{
-    fs::{create_dir_all, remove_dir_all, write},
+    fs::{create_dir_all, read_dir, remove_dir_all, write},
     path::{Path, PathBuf},
     process::Command,
 };
 
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
+use serde_json::Value;
 
 const BANK: &str = "def save(amount):
     \"\"\"Keeps what is left for later.\"\"\"
@@ -19,7 +20,22 @@ class Bank:
         return save(1)
 ";
 
-/// A repository with one file.
+const SHOP: &str = "from bank import Bank
+
+
+def sell(bank):
+    made = Bank()
+    return bank.pay()
+";
+
+const TEST: &str = "from shop import sell
+
+
+def test_sell():
+    assert sell(None)
+";
+
+/// A repository of its own with these files, indexed.
 fn made(name: &str) -> Result<PathBuf> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     if place.exists() {
@@ -27,7 +43,9 @@ fn made(name: &str) -> Result<PathBuf> {
     }
     create_dir_all(&place)?;
     Repository::init(&place)?;
-    write(place.join("bank.py"), BANK)?;
+    for (path, text) in [("bank.py", BANK), ("shop.py", SHOP), ("test_shop.py", TEST)] {
+        write(place.join(path), text)?;
+    }
     ask(&place, &["init"])?;
     Ok(place)
 }
@@ -40,16 +58,47 @@ fn ask(place: &Path, words: &[&str]) -> Result<String> {
 }
 
 #[test]
-fn answers_what_is_asked() -> Result<()> {
-    let place = made("asked")?;
+fn finds_what_is_asked_for() -> Result<()> {
+    let place = made("found")?;
     let save = "bank.py:1  pub function save(amount)\n";
     assert_eq!(ask(&place, &["find", "save"])?, save);
     assert!(ask(&place, &["about", "what is kept for later"])?.starts_with(save));
     assert_eq!(ask(&place, &["outline", "bank.py"])?.lines().count(), 3);
-    ask(&place, &["note", "save", "rounds", "down", "--by", "ada"])?;
+    assert_eq!(ask(&place, &["files"])?, "arch/.gitignore\nbank.py\nshop.py\ntest_shop.py\n");
+    assert!(ask(&place, &["status"])?.contains("4 files, 1 of them tests"));
+    let explored = ask(&place, &["explore", "what is kept for later, and who pays"])?;
+    for line in ["## bank.py", "3\t    return amount", "pay uses save at bank.py:8"] {
+        assert!(explored.lines().any(|it| it == line), "no `{line}` in\n{explored}");
+    }
+    let json: Value = serde_json::from_str(&ask(&place, &["--json", "find", "pay"])?)?;
+    assert_eq!(json[0]["at"].as_str().context("no place")?, "bank.py:7");
+    Ok(())
+}
+
+#[test]
+fn says_what_a_change_goes_to() -> Result<()> {
+    let place = made("changed")?;
+    assert_eq!(ask(&place, &["callers", "save"])?, "bank.py:8  method pay\n");
+    // What a value is nobody says: that is told apart from what is known.
+    let callers = "maybe, by the name alone:\nshop.py:6  function sell\n";
+    assert_eq!(ask(&place, &["callers", "pay"])?, callers);
+    assert_eq!(ask(&place, &["callees", "pay"])?, "bank.py:1  function save\n");
+    let impact = ask(&place, &["impact", "Bank"])?;
+    let steps: Vec<&str> =
+        impact.lines().map(|line| line.split("  pub").next().unwrap_or(line)).collect();
+    assert!(steps.contains(&"1  shop.py:4") && steps.contains(&"2  test_shop.py:4"), "{impact}");
+    assert_eq!(ask(&place, &["affected", "shop.py"])?, "test_shop.py\n");
+    assert_eq!(ask(&place, &["affected", "bank.py"])?, "test_shop.py\n");
+    Ok(())
+}
+
+#[test]
+fn follows_the_code() -> Result<()> {
+    let place = made("followed")?;
+    ask(&place, &["note", "save", "rounds down", "--by", "ada"])?;
     let shown = ask(&place, &["show", "save"])?;
     for line in
-        ["  note ada on save: rounds down", "  used by method pay bank.py:8", "    return amount"]
+        ["note: ada on save: rounds down", "  bank.py:8  method pay", "3\t    return amount"]
     {
         assert!(shown.lines().any(|it| it == line), "no `{line}` in\n{shown}");
     }
@@ -57,7 +106,22 @@ fn answers_what_is_asked() -> Result<()> {
     write(place.join("bank.py"), format!("import os\n\n\n{BANK}"))?;
     let shown = ask(&place, &["show", "save"])?;
     assert!(shown.starts_with("bank.py:4") && shown.contains("rounds down"), "{shown}");
-    let json: serde_json::Value = serde_json::from_str(&ask(&place, &["--json", "find", "pay"])?)?;
-    assert_eq!(json[0]["at"].as_str().context("no place")?, "bank.py:10");
+    // It leaves one file, that Git does not see.
+    let kept =
+        read_dir(place.join("arch"))?.map(|it| Ok(it?.file_name())).collect::<Result<Vec<_>>>()?;
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert!(ask(&place, &["files"])?.contains("arch/.gitignore"));
+    Ok(())
+}
+
+#[test]
+fn another_repository_is_not_asked() -> Result<()> {
+    let place = made("outer")?;
+    let inner = place.join("inner");
+    create_dir_all(&inner)?;
+    Repository::init(&inner)?;
+    assert!(
+        ask(&inner, &["status"]).is_err_and(|error| error.to_string().contains("`init` makes one"))
+    );
     Ok(())
 }

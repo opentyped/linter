@@ -7,6 +7,9 @@ aside = [".d"]
 # Where Node looks for packages: by definition nothing else is called so.
 installed = ["node_modules"]
 
+# What Jest and Vitest find: https://jestjs.io/docs/configuration#testmatch-arraystring
+tests = ["**/__tests__/**", "**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"]
+
 [[grammars]]
 extensions = ["ts", "mts", "cts"]
 module = "https://github.com/tree-sitter/tree-sitter-typescript/releases/download/v0.23.2/tree-sitter-typescript.wasm"

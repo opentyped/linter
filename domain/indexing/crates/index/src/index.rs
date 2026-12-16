@@ -2,13 +2,14 @@ use std::{
     fmt::Write as _,
     fs,
     path::{Path, PathBuf},
+    sync::OnceLock,
     time::UNIX_EPOCH,
 };
 
 use anyhow::{Context as _, Result};
 use graph::{Graph, Search};
 use model::{Definition, Model};
-use source::{Cache, Code, Files, Folder, digest};
+use source::{Cache, Code, Files, Folder, Languages, digest};
 use store::{Encoder, Store, Symbols, about};
 
 /// A model, as the store has it.
@@ -31,6 +32,8 @@ pub struct Index {
     /// What is known of it.
     pub store: Store,
     cache: Cache,
+    /// What it is searched with beside words, once that was asked for.
+    model: OnceLock<Model>,
 }
 
 impl Index {
@@ -70,7 +73,12 @@ impl Index {
 
     fn of(root: PathBuf, directory: PathBuf, cache: &Cache) -> Result<Self> {
         let store = Store::open(&root.join(Store::FILE))?;
-        let index = Self { folder: Folder { root, directory }, store, cache: cache.clone() };
+        let index = Self {
+            folder: Folder { root, directory },
+            store,
+            cache: cache.clone(),
+            model: OnceLock::new(),
+        };
         index.sync()?;
         Ok(index)
     }
@@ -83,15 +91,13 @@ impl Index {
     pub fn sync(&self) -> Result<bool> {
         let root = &self.folder.root;
         let files = Files::of(root)?.all;
-        let model = self.model()?;
-        let model = model.as_ref();
-        let stamp = stamp(root, &files, model.map_or("", |model| &model.name))?;
+        let stamp = stamp(root, &files, self.has_meaning()?)?;
         if self.store.is_of(&stamp)? {
             return Ok(false);
         }
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
         let texts = Search(&graph).texts(root)?;
-        self.store.keep(&stamp, &graph, &texts, model.map(Meant).as_ref())?;
+        self.store.keep(&stamp, &graph, &texts, self.model()?.map(Meant).as_ref())?;
         Ok(true)
     }
 
@@ -101,19 +107,30 @@ impl Index {
     ///
     /// When the store cannot be read.
     pub fn about(&self, question: &str, max: usize) -> Result<Symbols> {
-        let vector = self.model()?.and_then(|model| model.vectors(&[question.to_owned()]).pop());
+        let model = self.model()?;
+        let vector = model.and_then(|model| model.vectors(&[question.to_owned()]).pop());
         about(&self.store, question, vector.as_deref(), max)
     }
 
-    /// What it is searched with beside words: nothing until that was downloaded.
-    fn model(&self) -> Result<Option<Model>> {
+    /// Whether it is searched by what a question means, beside its words.
+    ///
+    /// # Errors
+    ///
+    /// Never, when this was built as it was tested.
+    pub fn has_meaning(&self) -> Result<bool> {
         let definition = Definition::own()?;
         let parts = [&definition.weights, &definition.words, &definition.config];
-        if parts.iter().any(|part| self.cache.kept(&part.sha256).is_none()) {
-            return Ok(None);
+        Ok(parts.iter().all(|part| self.cache.has(&part.sha256)))
+    }
+
+    /// What it is searched with beside words: nothing until that was downloaded.
+    fn model(&self) -> Result<Option<&Model>> {
+        if self.model.get().is_none() && self.has_meaning()? {
+            let kept = |part: &model::Part| self.cache.get(&part.url, &part.sha256);
+            let model = Model::new(&Definition::own()?, kept)?;
+            return Ok(Some(self.model.get_or_init(|| model)));
         }
-        let kept = |part: &model::Part| self.cache.get(&part.url, &part.sha256);
-        Model::new(&definition, kept).map(Some)
+        Ok(self.model.get())
     }
 }
 
@@ -129,10 +146,10 @@ fn absolute(directory: &Path) -> Result<PathBuf> {
 }
 
 /// What says that the store is what there is now: which files there are, how large each is and when it was
-/// written, what it is searched with, and this program.
-fn stamp(root: &Path, files: &[String], model: &str) -> Result<String> {
+/// written, what it is searched with, and this program with the languages it knows.
+fn stamp(root: &Path, files: &[String], meaning: bool) -> Result<String> {
     // linter:allow once -- what builds this has it from there
-    let mut all = format!("{}\0{model}", env!("CARGO_PKG_VERSION"));
+    let mut all = format!("{}\0{}\0{meaning}", env!("CARGO_PKG_VERSION"), Languages::mark());
     for path in files {
         let file = root.join(path).symlink_metadata().with_context(|| path.clone())?;
         let written = file.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default();

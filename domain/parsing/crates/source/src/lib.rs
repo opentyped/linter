@@ -8,6 +8,7 @@ mod folder;
 mod installed;
 mod languages;
 mod modules;
+mod tests;
 
 pub use cache::{Cache, digest, is_remote};
 pub use code::{Code, Parsed, Paths};

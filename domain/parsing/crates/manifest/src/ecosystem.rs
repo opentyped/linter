@@ -19,7 +19,9 @@ pub struct Ecosystem {
 impl Ecosystem {
     /// What its manifests and workspace files in `tree` say.
     pub(crate) fn read(&self, tree: Tree) -> Result<(Vec<Package>, Vec<Workspace>)> {
-        let Some(packaging) = self.language.packaging() else { return Ok(Default::default()) };
+        let Some(packaging) = self.language.definition.package.as_ref() else {
+            return Ok(Default::default());
+        };
         let called = |name: &str| {
             let name = Pattern::new(name);
             let called = tree.called(|own| name.fits(own).is_some());

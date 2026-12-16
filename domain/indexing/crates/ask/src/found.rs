@@ -1,0 +1,184 @@
+use serde::Serialize;
+use store::{Symbol, Usage};
+
+/// What was found.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Found {
+    /// What was asked for, each in one line.
+    Places(Vec<Place>),
+    /// One thing, with what is around it.
+    Shown(Box<Shown>),
+    /// What a question is about.
+    Explored(Explored),
+    /// What uses something, or is used by it.
+    Around(Around),
+    /// How far a change goes.
+    Reached(Reached),
+    /// The files with tests of something.
+    Tests(Tests),
+    /// Paths.
+    Files(Vec<String>),
+    /// What was noted on.
+    Noted {
+        /// Where that is.
+        noted: String,
+    },
+    /// What is indexed.
+    Status(Status),
+}
+
+/// Something declared, and where.
+#[derive(Clone, Debug, Serialize)]
+pub struct Place {
+    /// Its path and first line.
+    pub at: String,
+    /// It in one line.
+    pub is: String,
+}
+
+/// One use.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Use {
+    /// Where it is written: a path and a line.
+    pub at: String,
+    /// What uses, or is used.
+    pub what: String,
+}
+
+/// What is around something.
+#[derive(Debug, Default, Serialize)]
+pub struct Around {
+    /// What is certain.
+    pub sure: Vec<Use>,
+    /// What calls something by that name, on a value nobody says the type of.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub maybe: Vec<Use>,
+}
+
+/// Something, with what is around it.
+#[derive(Debug, Serialize)]
+pub struct Shown {
+    /// What it is.
+    #[serde(flatten)]
+    pub place: Place,
+    /// What was noted on it.
+    pub notes: Vec<String>,
+    /// What uses it.
+    pub used_by: Around,
+    /// What it uses.
+    pub uses: Vec<Use>,
+    /// Its code, each line with its number; none for a file.
+    pub code: String,
+}
+
+/// What a question is about.
+#[derive(Debug, Serialize)]
+pub struct Explored {
+    /// By file, the most first.
+    pub files: Vec<Part>,
+    /// Which of what is shown uses which.
+    pub links: Vec<String>,
+}
+
+/// What is shown of a file.
+#[derive(Debug, Serialize)]
+pub struct Part {
+    /// Its path.
+    pub path: String,
+    /// What in it, in its order.
+    pub pieces: Vec<Piece>,
+}
+
+/// One thing of it.
+#[derive(Debug, Serialize)]
+pub struct Piece {
+    /// What it is.
+    #[serde(flatten)]
+    pub place: Place,
+    /// What was noted on it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// How many are known to use it.
+    pub users: usize,
+    /// How many more may, by its name alone.
+    pub maybe: usize,
+    /// Its code, each line with its number; nothing when it is told by what is in it, or there is no room.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+/// How far a change goes.
+#[derive(Debug, Serialize)]
+pub struct Reached {
+    /// What is known to use it, however far.
+    pub sure: Vec<Step>,
+    /// What may call it, by its name alone: what those go to is for who looks at them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub maybe: Vec<Use>,
+}
+
+/// Something a change goes to.
+#[derive(Debug, Serialize)]
+pub struct Step {
+    /// By how many uses.
+    pub depth: u32,
+    /// What.
+    #[serde(flatten)]
+    pub place: Place,
+}
+
+/// The files with tests of something.
+#[derive(Debug, Serialize)]
+pub struct Tests {
+    /// Those that use it.
+    pub sure: Vec<String>,
+    /// Those that may, by calls of a name alone.
+    pub maybe: Vec<String>,
+}
+
+/// What is indexed.
+#[derive(Debug, Serialize)]
+pub struct Status {
+    /// The directory.
+    pub root: String,
+    /// How many files.
+    pub files: usize,
+    /// How many of them are tests.
+    pub tests: usize,
+    /// How much is declared in them.
+    pub declared: u32,
+    /// Whether it is searched by what a question means, beside its words.
+    pub meaning: bool,
+}
+
+impl From<&Symbol> for Place {
+    fn from(one: &Symbol) -> Self {
+        Self { at: one.place(), is: one.says.clone() }
+    }
+}
+
+impl Use {
+    /// The one that uses what was asked for.
+    pub(crate) fn by(one: &Usage) -> Self {
+        Self::of(&one.by, one.line)
+    }
+
+    /// The one `by` has on `line`.
+    pub(crate) fn of(by: &Symbol, line: u32) -> Self {
+        Self { at: format!("{}:{line}", by.path), what: format!("{} {}", by.kind, by.name) }
+    }
+
+    /// The one that is used, when that is known.
+    pub(crate) fn to(one: &Usage) -> Option<Self> {
+        match (&one.of, &one.package) {
+            (Some(of), _) => {
+                Some(Self { at: of.place(), what: format!("{} {}", of.kind, one.name) })
+            }
+            (None, Some(package)) => {
+                Some(Self { at: format!("package {package}"), what: one.name.clone() })
+            }
+            (None, None) => None,
+        }
+    }
+}

@@ -6,7 +6,7 @@
 //!
 //! A field is the same when its name and its type are, a member of an enum when its name is.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{Config, Declaration, File, Finding, Kind, Project, Result};
 
@@ -25,23 +25,23 @@ fn check(config: &Config, project: &Project) -> Result {
 /// The types that share `least` or more of their parts of `kind`.
 fn twins(nodes: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
     let types: BTreeMap<u32, &Declaration> = nodes.iter().map(|node| (node.id, node)).collect();
-    let mut owners: BTreeMap<(&str, Option<&str>), Vec<u32>> = BTreeMap::new();
+    // Several variants of one enum may have the same: that is one thing it has.
+    let mut owners: BTreeMap<(&str, Option<&str>), BTreeSet<u32>> = BTreeMap::new();
     for part in nodes.iter().filter(|node| node.kind == kind) {
         // A field without a type says too little to be the same as another.
         let said = kind != Kind::Field || part.returns.is_some();
         if let Some(of) = part.owner.filter(|_| said) {
-            owners.entry((&part.name, part.returns.as_deref())).or_default().push(of);
+            owners.entry((&part.name, part.returns.as_deref())).or_default().insert(of);
         }
     }
     let mut common: BTreeMap<(u32, u32), usize> = BTreeMap::new();
     for owners in owners.values() {
         for (at, one) in owners.iter().enumerate() {
-            owners[at + 1..]
-                .iter()
-                .for_each(|other| *common.entry((*one, *other)).or_default() += 1);
+            let others = owners.iter().skip(at + 1);
+            others.for_each(|other| *common.entry((*one, *other)).or_default() += 1);
         }
     }
-    let twins = common.into_iter().filter(|(pair, count)| pair.0 != pair.1 && *count >= least);
+    let twins = common.into_iter().filter(|(_, count)| *count >= least);
     let tell = |((one, other), count): ((u32, u32), usize)| {
         let (one, other) = (types[&one], types[&other]);
         let parts = if kind == Kind::Field { "fields" } else { "members" };

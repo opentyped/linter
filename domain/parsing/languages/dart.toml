@@ -3,6 +3,9 @@ name = "dart"
 # Where Dart keeps what it fetched and built.
 installed = [".dart_tool"]
 
+# What `dart test` runs: https://pub.dev/packages/test
+tests = ["**/*_test.dart"]
+
 [[grammars]]
 extensions = ["dart"]
 module = "https://unpkg.com/@lumis-sh/wasm-dart@0.26.8/tree-sitter-dart.wasm"

@@ -13,8 +13,11 @@ mod tables;
 
 pub use keep::Encoder;
 pub use models::{
+    call::{self, Call, Calls},
+    file::{self, File, Files},
     job::{self, Job, Queue},
     note::{self, Note, Notes},
+    reach::{self, Reach, Reached},
     symbol::{self, Symbol, Symbols},
     usage::{self, Usage, Usages},
 };

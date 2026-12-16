@@ -1,16 +1,14 @@
 //! Finds its way in a codebase, for people and scripts.
 
-mod answer;
 mod output;
 
 use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
+use ask::Ask;
 use clap::{Parser, Subcommand};
 use index::Index;
 use source::Cache;
-
-use crate::answer::Ask;
 
 /// Finds its way in a codebase: what is about a question, what uses what, what was noted.
 #[derive(Parser)]
@@ -53,6 +51,6 @@ fn run() -> Result<()> {
         return Ok(());
     };
     let found = ask.answer(&Index::open(&directory, &cache)?)?;
-    output::line(&if json { serde_json::to_string_pretty(&found)? } else { found.says() });
+    output::line(&if json { serde_json::to_string_pretty(&found)? } else { found.to_string() });
     Ok(())
 }

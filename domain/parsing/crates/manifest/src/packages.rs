@@ -34,7 +34,8 @@ impl Packages {
         let read = |one: &Ecosystem| {
             Ok((one.language.family().to_owned(), Settings::read(one, tree, &all)?))
         };
-        let known = ecosystems.iter().filter(|one| one.language.packaging().is_some());
+        let known =
+            ecosystems.iter().filter(|one| one.language.definition.package.as_ref().is_some());
         let settings = known.map(read).collect::<Result<_>>()?;
         Ok(Self { all, workspaces, settings })
     }

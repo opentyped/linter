@@ -12,6 +12,7 @@ doctest = false
 anyhow.workspace = true
 cacache.workspace = true
 git2.workspace = true
+globset.workspace = true
 include_dir.workspace = true
 lang.workspace = true
 manifest.workspace = true

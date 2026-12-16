@@ -25,6 +25,10 @@ pub struct Definition {
     /// tools define it: a directory's name, or after `/` a file they put in it. A language
     /// where nothing does says so: `[]`.
     pub installed: Vec<String>,
+    /// The files that are tests, as globs from the directory of their package: those that what runs
+    /// them takes when nobody tells it which. A language whose code says it, or where nothing does, has none.
+    #[serde(default)]
+    pub tests: Vec<String>,
     /// How its imports become files.
     pub imports: Imports,
     /// Its packages, when it has any that say so.

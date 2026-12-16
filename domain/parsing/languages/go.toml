@@ -3,6 +3,9 @@ name = "go"
 # `go mod vendor` writes the list of what it put there.
 installed = ["vendor/modules.txt"]
 
+# What `go test` compiles: https://pkg.go.dev/cmd/go#hdr-Test_packages
+tests = ["**/*_test.go"]
+
 [[grammars]]
 extensions = ["go"]
 module = "https://github.com/tree-sitter/tree-sitter-go/releases/download/v0.25.0/tree-sitter-go.wasm"

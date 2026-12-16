@@ -3,6 +3,9 @@ name = "python"
 # Every virtual environment has this file (PEP 405).
 installed = ["*/pyvenv.cfg"]
 
+# What unittest and pytest find: https://docs.pytest.org/en/stable/explanation/goodpractices.html
+tests = ["**/test*.py", "**/*_test.py"]
+
 [[grammars]]
 extensions = ["py", "pyi"]
 module = "https://github.com/tree-sitter/tree-sitter-python/releases/download/v0.25.0/tree-sitter-python.wasm"

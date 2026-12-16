@@ -27,6 +27,14 @@ impl Symbol {
     pub fn place(&self) -> String {
         format!("{}:{}", self.path, self.lines.0)
     }
+
+    /// Whether `other` is in it.
+    #[must_use]
+    pub fn holds(&self, other: &Self) -> bool {
+        let within = self.lines.0 <= other.lines.0 && other.lines.1 <= self.lines.1;
+        // Of two on the same lines, the one that comes later is in the other.
+        self.id < other.id && self.path == other.path && within
+    }
 }
 
 /// Several, in the order they were asked for.
@@ -138,7 +146,8 @@ pub mod db {
         get(store, &query)
     }
 
-    /// The one that `name` is of: a path, a name, or `path:name` where several are called so.
+    /// The one that `name` is of: a path, a name, or, where several are called so, `path:name` or the line
+    /// it is on, `path:12`.
     ///
     /// # Errors
     ///
@@ -151,9 +160,13 @@ pub mod db {
             return Ok(file);
         }
         let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
+        let is_called = own.parse::<u32>().map_or_else(
+            |_| Expr::col((Column::Table, Column::Name)).eq(own),
+            |line| Expr::col((Column::Table, Column::First)).eq(line),
+        );
         let mut query = query();
         query
-            .and_where(Expr::col((Column::Table, Column::Name)).eq(own))
+            .and_where(is_called)
             .and_where(is(&[Kind::Impl, Kind::File]).not())
             .and_where_option((!path.is_empty()).then(|| at(path)))
             .order_by((Column::Table, Column::Id), Order::Asc);
@@ -162,8 +175,9 @@ pub mod db {
             0 => bail!("`{name}` is nothing that is declared here"),
             1 => Ok(found.remove(0)),
             _ => {
-                let places = found.iter().map(|one| format!("{}:{}", one.path, one.name));
-                bail!("`{name}` is several:\n{}", places.collect::<Vec<_>>().join("\n"))
+                let places = found.iter().map(|one| format!("{}  {}", one.place(), one.says));
+                let places = places.collect::<Vec<_>>().join("\n");
+                bail!("`{name}` is several: ask for one by its line\n{places}")
             }
         }
     }
@@ -180,6 +194,18 @@ pub mod db {
             .and_where(is(&[Kind::File, Kind::Field, Kind::EnumMember]).not())
             .order_by((Column::Table, Column::Id), Order::Asc);
         get(store, &query)
+    }
+
+    /// How many there are.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn count(store: &Store) -> Result<u32> {
+        let query =
+            Query::select().expr(Func::count(Expr::col(Column::Id))).from(Column::Table).take();
+        let count = store.read(|on| all(on, &query, |row| row.get(0)))?;
+        Ok(count.first().copied().unwrap_or_default())
     }
 
     /// The one with this `id`.
