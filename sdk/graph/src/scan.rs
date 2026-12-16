@@ -16,10 +16,10 @@ use lang::{Extract, Kind, Language, Names, Node, Parser, Span};
 
 use crate::{
     Ecosystem, File, Graph, Package, Workspace,
-    aliases::{Aliases, Reader},
     index::Index,
     installed,
     module::{join, module, within},
+    settings::{Reader, Settings},
     settle::settle,
     typed::Typing,
 };
@@ -72,8 +72,8 @@ pub fn scan(
         graph.push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
     }
     test(&mut graph, &names);
-    let aliases = aliases(root, &paths, ecosystems, &packages)?;
-    let index = Index::new(&graph, &names, &packages, &aliases);
+    let settings = settings(root, &paths, ecosystems, &packages)?;
+    let index = Index::new(&graph, &names, &packages, &settings);
     let typing = Typing { index: &index };
     let look = |file: u32| (index.references(file), typing.known(file, &types[file as usize]));
     let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
@@ -90,16 +90,16 @@ pub fn scan(
 }
 
 /// What `paths` are called beside, by family of languages.
-fn aliases<'a>(
+fn settings<'a>(
     root: &Path,
     paths: &[String],
     ecosystems: &'a [Ecosystem],
     packages: &[Package],
-) -> Result<HashMap<&'a str, Aliases>> {
+) -> Result<HashMap<&'a str, Settings>> {
     let read = |one: &'a Ecosystem| {
         let called = &one.language.packaging()?.aliases;
         let reader = Reader { packager: &one.packager, root, paths, packages };
-        let read = Aliases::read(&reader, called);
+        let read = Settings::read(&reader, called);
         Some(read.map(|read| (one.language.family(), read)))
     };
     ecosystems.iter().filter_map(read).collect()

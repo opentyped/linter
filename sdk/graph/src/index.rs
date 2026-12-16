@@ -8,7 +8,6 @@ use packager::{Dependency, Purpose, Source};
 use crate::{
     File, Graph, Package, Reference, Spelled, Target,
     above::{Above, Heirs},
-    aliases::Aliases,
     anywhere::Anywhere,
     declared::Declared,
     found::Found,
@@ -16,6 +15,7 @@ use crate::{
     imported::{Imported, from},
     memory::Memory,
     scopes::{Scopes, Site, only},
+    settings::Settings,
     whole::Whole,
 };
 
@@ -31,12 +31,12 @@ impl<'a> Index<'a> {
         graph: &'a Graph,
         names: &'a [Names],
         packages: &'a [Package],
-        aliases: &'a HashMap<&'a str, Aliases>,
+        settings: &'a HashMap<&'a str, Settings>,
     ) -> Self {
         let (declared, given) = (Declared::new(graph, names), HashMap::new());
         let mut index = Self {
             scopes: Scopes { graph, names, declared, given },
-            homes: Homes::new(graph, names, packages, aliases),
+            homes: Homes::new(graph, names, packages, settings),
             memory: Memory::new(graph.files.len()),
         };
         let called = index.call();

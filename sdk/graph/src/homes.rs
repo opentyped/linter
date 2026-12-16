@@ -6,10 +6,9 @@ use lang::{Language, Names};
 
 use crate::{
     Graph, Package,
-    aliases::Aliases,
-    module::{Modules, along, aside, module},
-    pattern::fits,
+    module::{Modules, aside, module},
     scopes::Site,
+    settings::Settings,
 };
 
 /// The files by the modules they are, and the packages they are in.
@@ -17,7 +16,7 @@ pub(crate) struct Homes<'a> {
     graph: &'a Graph,
     pub(crate) packages: &'a [Package],
     /// By family of languages, as `modules`.
-    aliases: &'a HashMap<&'a str, Aliases>,
+    settings: &'a HashMap<&'a str, Settings>,
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
     of_files: Vec<String>,
@@ -40,7 +39,7 @@ impl<'a> Homes<'a> {
         graph: &'a Graph,
         names: &'a [Names],
         packages: &'a [Package],
-        aliases: &'a HashMap<&'a str, Aliases>,
+        settings: &'a HashMap<&'a str, Settings>,
     ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
         let mut homes = Vec::with_capacity(graph.files.len());
@@ -54,7 +53,7 @@ impl<'a> Homes<'a> {
             homes.push(home.unwrap_or_default());
         }
         asides(graph, &mut modules);
-        Self { graph, packages, aliases, modules, of_files: homes }
+        Self { graph, packages, settings, modules, of_files: homes }
     }
 
     /// The modules of `language`'s family.
@@ -74,7 +73,7 @@ impl<'a> Homes<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.aliases.get(site.language.family())?.find(&site.file.path, text, find)
+        self.settings.get(site.language.family())?.find(&site.file.path, text, find)
     }
 
     /// The file at `path`, from the root.
@@ -98,24 +97,12 @@ impl<'a> Homes<'a> {
     /// not here, or it has none by that; nothing when it does not say what it has.
     pub(crate) fn offered(&self, package: &Package, name: &str) -> Option<Vec<u32>> {
         let modules = self.modules(&package.language)?;
-        let entries = &package.manifest.entries;
-        let fitting = entries.iter().filter_map(|entry| Some((fits(&entry.name, name)?, entry)));
-        // Of two names that say as much of the start, the longer says more.
-        let best = fitting.max_by_key(|((length, _), entry)| (*length, entry.name.len()));
-        let mut files = Vec::new();
-        if let Some(((_, rest), best)) = best {
-            let all = entries.iter().filter(|one| one.name == best.name && !one.path.is_empty());
-            for entry in all {
-                let path = along(package.directory(), &entry.path.replace('*', rest));
-                let found = self.at(&package.language, modules, &path).unwrap_or_default();
-                files.extend(found);
-            }
-        }
+        let paths = package.offers.lead(name).unwrap_or_default();
+        let found = paths.iter().filter_map(|path| self.at(&package.language, modules, path));
+        let mut files: Vec<u32> = found.flatten().copied().collect();
         let mut seen = HashSet::new();
         files.retain(|file| seen.insert(*file));
-        // One that says what it has has nothing else.
-        let closed = entries.iter().any(|one| one.path.is_empty());
-        (closed || !files.is_empty()).then_some(files)
+        (package.is_closed() || !files.is_empty()).then_some(files)
     }
 
     /// The files of the module at `path`, from the root: one by its own name, or without its ending.

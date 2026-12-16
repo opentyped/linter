@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use packager::Packager;
 
-use crate::{Package, Workspace, pattern::fits};
+use crate::{Package, Workspace, pattern::Pattern};
 
 /// What knows the packages of one language.
 #[derive(Clone)]
@@ -24,8 +24,9 @@ impl Ecosystem {
     ) -> Result<(Vec<Package>, Vec<Workspace>)> {
         let Some(packaging) = self.language.packaging() else { return Ok(Default::default()) };
         let called = |name: &str| {
-            let called = move |path: &&String| {
-                path.rsplit('/').next().is_some_and(|own| fits(name, own).is_some())
+            let name = Pattern::new(name);
+            let called = |path: &&String| {
+                path.rsplit('/').next().is_some_and(|own| name.fits(own).is_some())
             };
             let read = |path: &String| {
                 let text = fs::read_to_string(root.join(path)).with_context(|| path.clone())?;

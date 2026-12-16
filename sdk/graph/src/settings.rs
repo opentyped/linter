@@ -5,18 +5,19 @@ use std::{collections::HashMap, fs, iter::successors, path::Path};
 
 use anyhow::{Context as _, Result};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use packager::{Alias, Aliasing, Covers, Other, Packager, Spot};
+use packager::{Aliasing, Covers, Other, Packager, Spot};
 
 use crate::{
     Package,
+    alias::{Alias, Aliases},
     module::{along, parent, within},
-    pattern::{fits, starts},
+    pattern::starts,
 };
 
 /// What each directory that has such a file says, by its path: for each kind of them, those that
 /// come first before others.
 #[derive(Default)]
-pub(crate) struct Aliases(Vec<HashMap<String, Nearest>>);
+pub(crate) struct Settings(Vec<HashMap<String, Nearest>>);
 
 /// What the file of a directory says, and those it refers to for parts of what is below it.
 struct Nearest {
@@ -31,7 +32,7 @@ struct Given {
     directory: String,
     /// Where every name is looked for that is no alias.
     base: Option<String>,
-    names: Vec<(String, Vec<String>)>,
+    names: Aliases,
     covers: Covered,
 }
 
@@ -56,14 +57,14 @@ pub(crate) struct Reader<'a> {
 #[derive(Clone, Default)]
 struct Said {
     base: Option<(String, Spot)>,
-    names: Option<(String, Vec<Alias>)>,
+    names: Option<(String, Vec<packager::Alias>)>,
     files: Option<(String, Vec<Spot>)>,
     include: Option<(String, Vec<Spot>)>,
     exclude: Option<(String, Vec<Spot>)>,
     refers: Vec<Other>,
 }
 
-impl Aliases {
+impl Settings {
     /// What the files called as one of `kinds` say: in each, the first before others beside it.
     pub(crate) fn read(reader: &Reader, kinds: &[Vec<String>]) -> Result<Self> {
         let kind = |called: &Vec<String>| {
@@ -136,19 +137,8 @@ impl Given {
     /// Where `text` may be, the first that is there counts: where the alias that says most of it
     /// has it, or else below `base`.
     fn paths(&self, text: &str) -> Vec<String> {
-        let mut best: Option<(usize, &str, &Vec<String>)> = None;
-        for (name, paths) in &self.names {
-            let Some((length, rest)) = fits(name, text) else { continue };
-            if best.is_none_or(|(most, ..)| length > most) {
-                best = Some((length, rest, paths));
-            }
-        }
-        match best {
-            Some((_, rest, paths)) => {
-                paths.iter().map(|path| along("", &path.replacen('*', rest, 1))).collect()
-            }
-            None => self.base.iter().map(|base| along(base, text)).collect(),
-        }
+        let below = || self.base.iter().map(|base| along(base, text)).collect();
+        self.names.lead(text).unwrap_or_else(below)
     }
 }
 
@@ -235,7 +225,7 @@ fn given(path: &str, said: Said) -> Result<Given> {
         let directory = base.clone().unwrap_or(directory);
         let names = names.into_iter().map(|one| {
             let paths = one.paths.iter().map(|spot| from(&directory, spot)).collect();
-            (one.name, paths)
+            Alias::new(&one.name, paths)
         });
         names.collect::<Vec<_>>()
     });
@@ -262,30 +252,19 @@ fn given(path: &str, said: Said) -> Result<Given> {
 #[cfg(test)]
 mod tests {
     use super::{Given, Nearest};
+    use crate::alias::Alias;
 
     fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> Given {
         let own = |text: &&str| (*text).to_owned();
-        let names = names.iter().map(|(name, paths)| (own(name), paths.iter().map(own).collect()));
+        let names =
+            names.iter().map(|(name, paths)| Alias::new(name, paths.iter().map(own).collect()));
         Given { base: base.map(str::to_owned), names: names.collect(), ..Given::default() }
     }
 
     #[test]
-    fn the_alias_that_says_most_is_meant() {
-        let one = named(
-            Some("app"),
-            &[
-                ("@/*", &["src/*"]),
-                ("@/ui/*", &["ui/*", "old/*"]),
-                ("@/*.js", &["no/*"]),
-                ("@", &["a"]),
-            ],
-        );
+    fn below_the_base_is_only_what_no_alias_is_for() {
+        let one = named(Some("app"), &[("@/*", &["src/*"])]);
         assert_eq!(one.paths("@/b/c"), ["src/b/c"]);
-        assert_eq!(one.paths("@/ui/c"), ["ui/c", "old/c"]);
-        // Of two that say as much, the first.
-        assert_eq!(one.paths("@/b.js"), ["src/b.js"]);
-        assert_eq!(one.paths("@"), ["a"]);
-        // Below the base is only what no alias is for.
         assert_eq!(one.paths("b/c"), ["app/b/c"]);
         assert!(named(None, &[]).paths("react").is_empty());
     }
@@ -294,12 +273,13 @@ mod tests {
     fn who_covers_a_file_speaks_for_it() {
         let part = |file: &str| {
             let mut part = named(None, &[(file, &[])]);
+            part.directory = file.to_owned();
             part.covers.files = Some(vec![file.to_owned()]);
             part
         };
         let one = Nearest { own: part("own"), refers: vec![part("a"), part("b")] };
         let of =
-            |path: &str| one.of(path).iter().map(|it| it.names[0].0.clone()).collect::<String>();
+            |path: &str| one.of(path).iter().map(|it| it.directory.clone()).collect::<String>();
         assert_eq!((of("own"), of("a"), of("b")), ("own".into(), "a".into(), "b".into()));
         assert_eq!(of("none"), "own");
     }
