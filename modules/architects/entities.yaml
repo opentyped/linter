@@ -4,7 +4,7 @@ after: [layout]
 reads: ["**"]
 writes: [arch.spec, goal.md]
 tools: [overview, gaps, outline, search, like, find, show, place, describe, catalog, add, lock, check]
-skills: [entities, layers]
+skills: [entities, refactor, layers]
 done:
   rules: [entities, cohesive, empty, each]
   clean: true
@@ -15,10 +15,9 @@ brief: |
      each what they ask of it. What nobody asks for is not designed, but proposed to be removed.
   2. List the nouns in those sentences: those are the candidates. Then read `outline` of what there is. A
      type that is none of them is a step of the work, and no entity.
-  3. Hold each up to a vector: say the word, and anybody can guess what it has and what it can do. Give
-     the names alone, with nothing of the code, to an agent of its own, and have it write down three
-     things it would ask of each. Where it cannot, or asks for something else, the name or the thing is
-     wrong. What you can only explain by how the code works is no entity.
+  3. Hold each up to a vector: say the word, and others can guess what it has and what it can do. Give the
+     names alone, with nothing of the code, to two agents of their own, and let each say what they would
+     ask of it. What you can only explain by how the code works is no entity.
   4. Give each entity one sentence that says what it is, and one that says what it alone answers for. Two
      with the same answer are one; one that needs an "and" is two.
   5. Write its API from the questions of step 1, in words of other entities: what a thing can tell of itself is asked of it, and not of a
