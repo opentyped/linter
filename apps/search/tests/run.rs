@@ -112,6 +112,9 @@ fn follows_the_code() -> Result<()> {
     {
         assert!(shown.lines().any(|it| it == line), "no `{line}` in\n{shown}");
     }
+    // Its code comes before what uses it, which may be more than there is room for.
+    let (code, users) = (shown.find("3\t    return amount"), shown.find("used by:"));
+    assert!(code.is_some() && code < users, "{shown}");
     // What changed is seen, and what was noted stays.
     write(place.join("bank.py"), format!("import os\n\n\n{BANK}"))?;
     let shown = ask(&place, &["show", "save"])?;

@@ -94,6 +94,8 @@ impl Display for Shown {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         writeln!(f, "{}", self.place)?;
         self.notes.iter().try_for_each(|note| writeln!(f, "note: {note}"))?;
+        // What it is comes first: what is around it may be more than there is room for.
+        f.write_str(&self.code)?;
         let Around { sure, maybe } = &self.used_by;
         for (what, all) in [("used by", sure), ("maybe used by", maybe), ("uses", &self.uses)] {
             if !all.is_empty() {
@@ -101,7 +103,7 @@ impl Display for Shown {
                 all.iter().try_for_each(|one| writeln!(f, "  {one}"))?;
             }
         }
-        f.write_str(&self.code)
+        Ok(())
     }
 }
 

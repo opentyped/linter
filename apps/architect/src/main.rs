@@ -115,10 +115,17 @@ async fn work(run: &Run, names: &[String]) -> Result<ExitCode> {
     }
     let tokens: u64 = outcomes.iter().map(|one| one.tokens).sum();
     let open = outcomes.iter().filter(|one| one.trouble.is_some()).count();
-    line(&format!(
-        "\n{} pieces of work, {open} not done, {tokens} tokens; `architect notes` has what was found",
-        outcomes.len()
-    ));
+    // What a model says in its answer is gone with it: only what it noted stays.
+    let index = Index::open(&run.directory, &run.cache)?;
+    let mut names: Vec<&str> = outcomes.iter().map(|one| one.architect.as_str()).collect();
+    names.dedup();
+    let notes = names.iter().map(|name| note::db::by(&index.store, name).map(|all| all.len()));
+    let notes: usize = notes.sum::<Result<usize>>()?;
+    let kept = match notes {
+        0 => "nothing was noted".to_owned(),
+        _ => format!("{notes} notes: `architect notes` has them"),
+    };
+    line(&format!("\n{} pieces of work, {open} not done, {tokens} tokens; {kept}", outcomes.len()));
     Ok(ExitCode::from(if open > 0 { 2 } else { 0 }))
 }
 

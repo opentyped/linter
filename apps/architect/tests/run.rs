@@ -132,7 +132,7 @@ fn what_is_found_is_noted() -> Result<()> {
     let (code, said) = work(&place, &model, "slop", &[])?;
     assert_eq!(code, Some(0), "{said}");
     // One piece of work for each part, and the arch directory has none.
-    assert!(said.contains("2 pieces of work, 0 not done, 420 tokens"), "{said}");
+    assert!(said.contains("2 pieces of work, 0 not done, 420 tokens; 2 notes"), "{said}");
     assert!(said.contains("## slop of bank (3 answers, 210 tokens)\none could go"), "{said}");
     let asked = model.asked();
     let (key, last) = asked.last().context("nothing was asked")?;
@@ -294,5 +294,19 @@ fn who_changes_something_comes_first() -> Result<()> {
         "{said}"
     );
     assert!(at("weak of shop") < usize::MAX, "{said}");
+    Ok(())
+}
+
+/// Each tool says what it takes, also where that is nothing: not every endpoint takes it as said.
+#[test]
+fn each_tool_says_what_it_takes() -> Result<()> {
+    let place = made("tools")?;
+    let model = Model::start(|_, _| says("done"))?;
+    work(&place, &model, "scope", &[])?;
+    let asked = model.asked();
+    let tools = asked.first().context("nothing was asked")?.1["tools"].clone();
+    let tools = tools.as_array().context("no tools")?.clone();
+    assert!(!tools.is_empty());
+    assert!(tools.iter().all(|tool| tool["function"]["parameters"]["properties"].is_object()));
     Ok(())
 }

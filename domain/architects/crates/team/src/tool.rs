@@ -20,11 +20,14 @@ impl Tool {
         let variants = schema.get("oneOf").and_then(Value::as_array).into_iter().flatten();
         let one = |variant: &Value| {
             let (name, takes) = variant["properties"].as_object()?.iter().next()?;
+            let mut takes = takes.as_object()?.clone();
+            // What takes nothing says so too: not every endpoint takes it as said.
+            takes.entry("properties").or_insert_with(|| json!({}));
             Some(Self {
                 name: name.clone(),
                 // It is written in lines, and read as a paragraph.
                 description: variant["description"].as_str()?.replace('\n', " "),
-                takes: takes.as_object()?.clone(),
+                takes,
             })
         };
         variants.filter_map(one).collect()
