@@ -230,6 +230,14 @@ fn a_note_is_of_one_thing_and_stays() -> Result<()> {
     assert!(ask(&place, &["show", "two.py:2"])?.contains("note: me on One.run: breaks"));
     assert!(!ask(&place, &["show", "two.py:7"])?.contains("breaks"));
     assert_eq!(ask(&place, &["notes"])?, "two.py:One.run\n  me: breaks\n");
+    // Where it says that is, can be asked for, as any language writes it.
+    for name in ["two.py:One.run", "One.run", "One::run", "two.py:One::run"] {
+        assert!(ask(&place, &["show", name])?.starts_with("two.py:2"), "{name}");
+        assert!(ask(&place, &["find", name])?.starts_with("two.py:2"), "{name}");
+    }
+    for name in ["run", "ne.run", "Three.run"] {
+        assert!(ask(&place, &["show", name]).is_err(), "{name}");
+    }
     write(place.join("two.py"), TWO.replace("One", "Uno"))?;
     assert_eq!(ask(&place, &["notes"])?, "two.py:One.run (it is there no more)\n  me: breaks\n");
     Ok(())

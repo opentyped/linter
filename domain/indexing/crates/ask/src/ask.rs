@@ -37,7 +37,7 @@ pub enum Ask {
     },
     /// List what is like something: ask before writing another, and to find what could be one.
     Like {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// How many to list.
         #[arg(long, default_value_t = 12)]
@@ -46,7 +46,7 @@ pub enum Ask {
     },
     /// Show one thing: its code, what uses it, what it uses, and what was noted on it.
     Show {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
     },
     /// List what a file declares, each in one line.
@@ -61,18 +61,18 @@ pub enum Ask {
     },
     /// Say what uses something: where that is certain, and what may, by its name alone.
     Callers {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
     },
     /// Say what something uses.
     Callees {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
     },
     /// Say how far a change of something goes: what uses it, what uses that, and so on. Ask before
     /// changing what others may use.
     Impact {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// By how many uses.
         #[arg(long, default_value_t = 3)]
@@ -96,7 +96,7 @@ pub enum Ask {
     /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
     /// the code changes.
     Note {
-        /// A path, a name, `path:name` or `path:line`.
+        /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// What there is to know.
         text: String,

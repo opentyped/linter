@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
 use index::Index;
-use store::{Note, Store, Symbol, file, note, reach, symbol};
+use store::{Note, Symbol, file, note, reach, symbol};
 
 use crate::{
     Ask, Found,
@@ -25,7 +25,7 @@ impl Ask {
                 Found::Explored(explore(reader, &reader.about(question, *max)?)?)
             }
             Self::About { question, max } => places(&reader.about(question, *max)?),
-            Self::Find { name, max } => named(store, name, *max)?,
+            Self::Find { name, max } => named(reader, name, *max)?,
             Self::Like { name, max } => places(&reader.like(&reader.one(name)?, *max as usize)?),
             Self::Show { name } => Found::Shown(Box::new(shown(reader, &reader.one(name)?)?)),
             Self::Outline { file } => {
@@ -64,9 +64,13 @@ impl Ask {
 }
 
 /// The first `max` that are called `name`, and whether there are more.
-fn named(store: &Store, name: &str, max: u32) -> Result<Found> {
+fn named(reader: Reader, name: &str, max: u32) -> Result<Found> {
     // One more than is asked for says so.
-    let found = symbol::db::named(store, name, max.saturating_add(1))?;
+    let found = symbol::db::named(&reader.0.store, name, max.saturating_add(1))?;
+    if found.is_empty() && name.contains(['.', ':']) {
+        // It says what it is in.
+        return Ok(Found::Places(vec![Place::from(&reader.one(name)?)]));
+    }
     ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
     let places = found.iter().take(max as usize).map(Place::from).collect();
     if found.len() <= max as usize {

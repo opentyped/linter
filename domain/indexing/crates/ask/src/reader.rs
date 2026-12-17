@@ -18,15 +18,16 @@ impl Reader<'_> {
         Ok(found)
     }
 
-    /// What is called `name`. A path is as written where who asks is.
+    /// What is called `name`. A path is as written where who asks is, and what something is in as any language does.
     pub(crate) fn one(self, name: &str) -> Result<Symbol> {
+        let name = name.replace("::", ".");
         let (path, own) =
-            name.rsplit_once(':').map_or((name, None), |(path, own)| (path, Some(own)));
+            name.rsplit_once(':').map_or((name.as_str(), None), |(path, own)| (path, Some(own)));
         let full = self.0.folder.existing(path).ok();
         let name = match (full, own) {
             (Some(path), Some(own)) => format!("{path}:{own}"),
             (Some(path), None) => path,
-            (None, _) => name.to_owned(),
+            (None, _) => name,
         };
         symbol::db::one(&self.0.store, &name)
     }

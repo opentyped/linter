@@ -147,8 +147,8 @@ pub mod db {
         get(store, &query)
     }
 
-    /// The one that `name` is of: a path, a name, or, where several are called so, `path:name` or the line
-    /// it is on, `path:12`.
+    /// The one that `name` is of: a path, a name, also with what it is in, as `Wallet.save`, or, where several are
+    /// called so, `path:name` or the line it is on, `path:12`.
     ///
     /// # Errors
     ///
@@ -162,7 +162,11 @@ pub mod db {
         }
         let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
         let is_called = own.parse::<u32>().map_or_else(
-            |_| Expr::col((Column::Table, Column::Name)).eq(own),
+            |_| {
+                // A name may have a dot of its own.
+                let last = own.rsplit('.').next().unwrap_or(own);
+                Expr::col((Column::Table, Column::Name)).is_in([own, last])
+            },
             |line| Expr::col((Column::Table, Column::First)).eq(line),
         );
         let mut query = query();
@@ -172,6 +176,14 @@ pub mod db {
             .and_where_option((!path.is_empty()).then(|| at(path)))
             .order_by((Column::Table, Column::Id), Order::Asc);
         let mut found = get(store, &query)?.0;
+        if own.contains('.') {
+            let mut wholes =
+                found.iter().map(|one| whole(store, one)).collect::<Result<Vec<_>>>()?.into_iter();
+            let is_own = |whole: String| {
+                whole.strip_suffix(own).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+            };
+            found.retain(|_| wholes.next().is_some_and(is_own));
+        }
         match found.len() {
             0 => bail!("`{name}` is nothing that is declared here"),
             1 => Ok(found.remove(0)),
