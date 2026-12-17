@@ -96,7 +96,7 @@ fn made(name: &str) -> Result<PathBuf> {
         write(path, text)?;
     }
     // A place for an index.
-    write(place.join("arch/.gitignore"), "*.db*\n")?;
+    write(place.join("arch/arch.db"), "")?;
     Ok(place)
 }
 

@@ -51,8 +51,8 @@ fn vectors() -> Result<()> {
 }
 
 impl Store {
-    /// Where it is, from the root of a repository.
-    pub const FILE: &str = "arch/arch.db";
+    /// What it is called, in the directory it is kept in.
+    pub const FILE: &str = "arch.db";
 
     /// Opens the one at `path`, made when it is not there.
     ///

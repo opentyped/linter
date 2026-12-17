@@ -60,7 +60,7 @@ linter ui                   # files, what they use and what is wrong, as a page
 `search` finds its way in code, and needs no spec:
 
 ```sh
-search init                                   # an index in arch/, which follows the code
+search init                                   # the index in arch/, and a model of 64 MB: both can be left
 search explore "how are payments retried"     # the code, how it hangs together, what uses it
 search impact Wallet                          # what a change of it goes to
 search affected src/wallet.ts                 # the files with tests that may break

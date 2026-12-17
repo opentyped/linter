@@ -27,7 +27,8 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Make an index of the repository: it is kept in `arch/`, and follows the code from then on.
+    /// Keep the index in the repository, in `arch/`, and get the model that finds code by what a question means.
+    /// Without it the index is in your cache, and code is found by its words.
     Init,
     /// Keep the index as the code is for as long as this runs: every answer is quick then.
     Watch,

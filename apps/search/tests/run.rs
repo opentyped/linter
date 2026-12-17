@@ -1,7 +1,7 @@
 //! The program, run on a repository of its own, that nothing describes.
 
 use std::{
-    fs::{create_dir_all, read_dir, remove_dir_all, remove_file, write},
+    fs::{create_dir_all, read_dir, remove_dir_all, write},
     io::{BufRead as _, BufReader},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -121,16 +121,27 @@ fn follows_the_code() -> Result<()> {
     Ok(())
 }
 
+/// What nobody prepared is searched too, and nothing is written there; a repository in another is another.
 #[test]
-fn another_repository_is_not_asked() -> Result<()> {
+fn nothing_is_written_where_nobody_asked_for_it() -> Result<()> {
     let place = made("outer")?;
     let inner = place.join("inner");
     create_dir_all(&inner)?;
     Repository::init(&inner)?;
-    assert!(
-        ask(&inner, &["status"])
-            .is_err_and(|error| error.to_string().contains("`search init` makes one"))
-    );
+    // Others call a directory so too.
+    create_dir_all(inner.join("arch/arm"))?;
+    write(inner.join("arch/arm/notes.txt"), "nothing to read")?;
+    // Its own cache, for this test alone.
+    let cache = place.join("cache");
+    let ask = |words: &[&str]| -> Result<String> {
+        let mut ask = Command::new(env!("CARGO_BIN_EXE_search"));
+        let output =
+            ask.env("XDG_CACHE_HOME", &cache).arg("-C").arg(&inner).args(words).output()?;
+        Ok(String::from_utf8([output.stdout, output.stderr].concat())?)
+    };
+    assert_eq!(ask(&["files"])?, "arch/arm/notes.txt\n");
+    assert!(ask(&["find", "save"])?.contains("nothing is called `save`"));
+    assert_eq!(read_dir(inner.join("arch"))?.count(), 1);
     Ok(())
 }
 
@@ -155,7 +166,7 @@ fn several_ask_at_once() -> Result<()> {
     let place = made("several")?;
     for is_new in [true, false] {
         if is_new {
-            remove_file(place.join("arch/arch.db"))?;
+            write(place.join("arch/arch.db"), "")?;
         } else {
             write(place.join("bank.py"), format!("import os\n{BANK}"))?;
         }

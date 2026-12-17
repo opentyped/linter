@@ -1,7 +1,7 @@
 use std::{
     fmt::Write as _,
     fs::{self, File},
-    path::Path,
+    path::{Path, PathBuf},
     sync::OnceLock,
     time::UNIX_EPOCH,
 };
@@ -38,41 +38,50 @@ pub struct Index {
     pub folder: Folder,
     /// What is known of it.
     pub store: Store,
+    /// The directory it is kept in.
+    pub(crate) home: PathBuf,
     cache: Cache,
     /// What it is searched with beside words, once that was asked for.
     model: OnceLock<Model>,
 }
 
 impl Index {
-    /// Makes one for the repository `directory` is in, or finds the one there is. The model it is searched with is
-    /// downloaded to `cache`, once.
+    /// Makes one that is kept in the repository `directory` is in, or finds the one there is. The model it is searched
+    /// with is downloaded to `cache`, once.
     ///
     /// # Errors
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let top = Files::root(directory)?;
-        let has_place = |above: &Path| above.join(HOME).is_dir() || above == top;
-        let folder = Folder::find(directory, has_place)?.context("it is in no directory")?;
+        let folder = folder(directory)?;
+        let home = folder.root.join(HOME);
+        if !is_place(&folder.root) {
+            fs::create_dir_all(&home)?;
+            // What was noted before stays.
+            let before = apart(&folder.root, cache).join(Store::FILE);
+            if before.is_file() {
+                fs::copy(before, home.join(Store::FILE))?;
+            }
+        }
         Model::new(&Definition::own()?, |part| cache.get(&part.url, &part.sha256))?;
-        Self::of(folder, cache)
+        Self::of(folder, home, cache)
     }
 
-    /// The one of the repository `directory` is in, as its code is now. Where that keeps what it is held to,
-    /// there is a place for one, and it is made.
+    /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
+    /// it, beside what else is kept of the repository; and else in `cache`: nothing is written where nobody asked
+    /// for it.
     ///
     /// # Errors
     ///
-    /// When there is none, and no place for one; or the code cannot be read.
+    /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let folder = Folder::find(directory, |above| above.join(HOME).is_dir())?;
-        let none =
-            || format!("there is no index of {}: `search init` makes one", directory.display());
-        Self::of(folder.with_context(none)?, cache)
+        let folder = folder(directory)?;
+        let own = folder.root.join(HOME);
+        let home = if is_place(&folder.root) { own } else { apart(&folder.root, cache) };
+        Self::of(folder, home, cache)
     }
 
-    fn of(folder: Folder, cache: &Cache) -> Result<Self> {
-        let home = folder.root.join(HOME);
+    fn of(folder: Folder, home: PathBuf, cache: &Cache) -> Result<Self> {
         fs::create_dir_all(&home)?;
         // Git is not to see it: it is made of what is there, and made again.
         let unseen = home.join(".gitignore");
@@ -80,10 +89,10 @@ impl Index {
             fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
         }
         // Who makes one makes it alone.
-        let alone = alone(&folder.root)?;
-        let store = Store::open(&folder.root.join(Store::FILE))?;
+        let alone = alone(&home)?;
+        let store = Store::open(&home.join(Store::FILE))?;
         drop(alone);
-        let index = Self { folder, store, cache: cache.clone(), model: OnceLock::new() };
+        let index = Self { folder, store, home, cache: cache.clone(), model: OnceLock::new() };
         index.sync()?;
         Ok(index)
     }
@@ -101,7 +110,7 @@ impl Index {
             return Ok(false);
         }
         // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
-        let _alone = alone(root)?;
+        let _alone = alone(&self.home)?;
         if self.store.is_of(&stamp)? {
             return Ok(false);
         }
@@ -146,10 +155,27 @@ impl Index {
     }
 }
 
-/// Waits until no other program changes the index of the repository at `root`: until what is given is dropped,
-/// none does. The directory itself is locked, as `SQLite` has locks of its own on the file.
-fn alone(root: &Path) -> Result<File> {
-    let home = File::open(root.join(HOME))?;
+/// Whether `root` keeps what it is held to, or an index: others may call a directory so too.
+fn is_place(root: &Path) -> bool {
+    ["arch.spec", Store::FILE].iter().any(|file| root.join(HOME).join(file).is_file())
+}
+
+/// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
+fn folder(directory: &Path) -> Result<Folder> {
+    let top = Files::root(directory)?;
+    let has_place = |above: &Path| is_place(above) || above == top;
+    Folder::find(directory, has_place)?.context("it is in no directory")
+}
+
+/// Where the index of the repository at `root` is kept, when that has no place for it.
+fn apart(root: &Path, cache: &Cache) -> PathBuf {
+    cache.0.join("indexes").join(digest(root.as_os_str().as_encoded_bytes()))
+}
+
+/// Waits until no other program changes the index in `home`: until what is given is dropped, none does. The
+/// directory itself is locked, as `SQLite` has locks of its own on the file.
+fn alone(home: &Path) -> Result<File> {
+    let home = File::open(home)?;
     home.lock()?;
     Ok(home)
 }

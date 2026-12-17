@@ -49,7 +49,7 @@ impl Index {
 
     /// Whether `event` may be of the code: not when it is of Git's own, or of what is written here.
     fn is_code(&self, event: &Event) -> bool {
-        let own = self.folder.root.join(Store::FILE);
+        let own = self.home.join(Store::FILE);
         let own = own.to_string_lossy().into_owned();
         let is = |path: &PathBuf| {
             let inside = path.strip_prefix(&self.folder.root).unwrap_or(path);
