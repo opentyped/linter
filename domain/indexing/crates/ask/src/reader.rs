@@ -1,6 +1,6 @@
 use anyhow::{Result, ensure};
 use index::Index;
-use store::{Note, Symbol, Symbols, call, note, symbol, usage};
+use store::{Note, Symbol, Symbols, mention, note, symbol, usage};
 
 use crate::found::{Around, Use};
 
@@ -47,8 +47,8 @@ impl Reader<'_> {
     /// What uses `one`.
     pub(crate) fn users(self, one: &Symbol) -> Result<Around> {
         let sure: Vec<Use> = usage::db::of(&self.0.store, one)?.iter().map(Use::by).collect();
-        let maybe = call::db::maybe(&self.0.store, one)?;
-        let maybe = maybe.iter().map(|call| Use::of(&call.by, call.line));
+        let maybe = mention::db::maybe(&self.0.store, one)?;
+        let maybe = maybe.iter().map(|it| Use::of(&it.by, it.line));
         Ok(Around { maybe: maybe.filter(|it| !sure.contains(it)).collect(), sure })
     }
 

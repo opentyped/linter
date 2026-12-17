@@ -3,17 +3,16 @@
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
-use graph::{Graph, Text};
+use graph::{Graph, Mention, Text};
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 
 use crate::{
     Store,
     models::{
-        call,
         file::{self, File, Files},
         meaning::{self, Meaning},
-        origin, symbol, usage,
+        mention, origin, symbol, usage,
         word::{self, Words},
     },
 };
@@ -27,28 +26,33 @@ pub trait Encoder {
     fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>>;
 }
 
+/// The code, as it was read.
+pub struct Code<'a> {
+    /// What is declared in it, and what uses what.
+    pub graph: &'a Graph,
+    /// The text of each declaration.
+    pub texts: &'a [Text],
+    /// Where names are written, and it is not known of what.
+    pub mentions: &'a [Mention],
+}
+
 /// What `text` is known by: the same for the same text.
 fn mark(text: &Text) -> Vec<u8> {
     Sha256::digest(&text.text).to_vec()
 }
 
 impl Store {
-    /// Keeps all of `graph`, with the `texts` of what is declared, as the code that `stamp` is of. What was
+    /// Keeps `code`, as what `stamp` is of. What was
     /// read before goes, but for what `encoder` made of a text that is still there.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub fn keep(
-        &self,
-        stamp: &str,
-        graph: &Graph,
-        texts: &[Text],
-        encoder: Option<&impl Encoder>,
-    ) -> Result<()> {
+    pub fn keep(&self, stamp: &str, code: &Code, encoder: Option<&impl Encoder>) -> Result<()> {
+        let Code { graph, texts, mentions } = code;
         self.write(|on| {
             // What is of others first.
-            call::db::clear(on)?;
+            mention::db::clear(on)?;
             usage::db::clear(on)?;
             symbol::db::clear(on)?;
             file::db::clear(on)?;
@@ -63,7 +67,7 @@ impl Store {
                 texts.iter().map(|text| (text.node, mark(text))).collect();
             symbol::db::add(on, graph, &marks)?;
             usage::db::add(on, graph)?;
-            call::db::add(on, graph)?;
+            mention::db::add(on, mentions)?;
             let words = |text: &Text| Words { symbol: text.node, words: text.words() };
             word::db::replace(on, &texts.iter().map(words).collect::<Vec<_>>())?;
             if let Some(encoder) = encoder {

@@ -11,11 +11,11 @@ mod search;
 mod store;
 mod tables;
 
-pub use keep::Encoder;
+pub use keep::{Code, Encoder};
 pub use models::{
-    call::{self, Call, Calls},
     file::{self, File, Files},
     job::{self, Job, Queue},
+    mention::{self, Mention, Mentions},
     note::{self, Note, Notes},
     reach::{self, Reach, Reached},
     symbol::{self, Symbol, Symbols},

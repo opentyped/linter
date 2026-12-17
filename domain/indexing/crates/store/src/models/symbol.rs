@@ -64,9 +64,10 @@ pub mod db {
     use super::{Symbol, Symbols};
     use crate::{
         Store,
+        models::file,
         query::{all, fill, run},
         tables::SymbolColumn as Column,
-        tables::{FileColumn as File, UsedColumn as Used},
+        tables::{FileColumn as File, MentionColumn as Mention, UsedColumn as Used},
     };
 
     /// The parts of a symbol, of the tables that are called `symbol` and `file` in a query, as
@@ -114,7 +115,7 @@ pub mod db {
         store.read(|on| all(on, query, |row| Symbol::read(row, 0))).map(Symbols)
     }
 
-    fn is(kinds: &[Kind]) -> Expr {
+    fn is_one_of(kinds: &[Kind]) -> Expr {
         let kinds = kinds.iter().map(|kind| kind.as_str());
         Expr::col((Column::Table, Column::Kind)).is_in(kinds)
     }
@@ -138,7 +139,7 @@ pub mod db {
         let mut query = query();
         query
             .and_where(own().binary(SqliteBinOper::Glob, glob))
-            .and_where(is(&[Kind::Impl]).not())
+            .and_where(is_one_of(&[Kind::Impl]).not())
             .order_by_expr(own().ne(name), Order::Asc)
             .order_by_expr(Expr::SubQuery(None, Box::new(times.into())), Order::Desc)
             .order_by((Column::Table, Column::Id), Order::Asc)
@@ -155,7 +156,7 @@ pub mod db {
     pub fn one(store: &Store, name: &str) -> Result<Symbol> {
         let at = |path: &str| Expr::col((File::Table, File::Path)).eq(path);
         let mut file = query();
-        file.and_where(at(name)).and_where(is(&[Kind::File]));
+        file.and_where(at(name)).and_where(is_one_of(&[Kind::File]));
         if let Some(file) = get(store, &file)?.0.pop() {
             return Ok(file);
         }
@@ -167,7 +168,7 @@ pub mod db {
         let mut query = query();
         query
             .and_where(is_called)
-            .and_where(is(&[Kind::Impl, Kind::File]).not())
+            .and_where(is_one_of(&[Kind::Impl, Kind::File]).not())
             .and_where_option((!path.is_empty()).then(|| at(path)))
             .order_by((Column::Table, Column::Id), Order::Asc);
         let mut found = get(store, &query)?.0;
@@ -191,8 +192,55 @@ pub mod db {
         let mut query = query();
         query
             .and_where(Expr::col((File::Table, File::Path)).eq(path))
-            .and_where(is(&[Kind::File, Kind::Field, Kind::EnumMember]).not())
+            .and_where(is_one_of(&[Kind::File, Kind::Field, Kind::EnumMember]).not())
             .order_by((Column::Table, Column::Id), Order::Asc);
+        get(store, &query)
+    }
+
+    /// What is declared in `directory`, or in a file that is that, and neither used anywhere nor written by its name: all
+    /// of the project where it is empty. What a type has as it implements something, others ask for.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn unused(store: &Store, directory: &str) -> Result<Symbols> {
+        let own = || Expr::col((Column::Table, Column::Id));
+        // Of two that are called the same, which is meant may be for a system or a setting to say.
+        let (namesake, _) = other();
+        let of = |column: Column| Expr::col((namesake.clone(), column.into_iden()));
+        let used = Query::select()
+            .column((Used::Table, Used::Symbol))
+            .from(Used::Table)
+            .join_as(
+                sea_query::JoinType::InnerJoin,
+                Column::Table,
+                namesake.clone(),
+                of(Column::Id).equals((Used::Table, Used::Symbol)),
+            )
+            .and_where(of(Column::Name).equals((Column::Table, Column::Name)))
+            .and_where(Expr::col((Used::Table, Used::By)).not_equals((Column::Table, Column::Id)))
+            .take();
+        let name = Expr::col((Mention::Table, Mention::Name));
+        let mentioned = Query::select()
+            .column((Mention::Table, Mention::By))
+            .from(Mention::Table)
+            .and_where(name.equals((Column::Table, Column::Name)))
+            .and_where(
+                Expr::col((Mention::Table, Mention::By)).not_equals((Column::Table, Column::Id)),
+            )
+            .take();
+        let parts = [Kind::File, Kind::Module, Kind::Impl, Kind::Field, Kind::EnumMember];
+        let is = |column: Column| Expr::col((Column::Table, column)).eq(true);
+        let mut query = query();
+        query
+            .and_where(file::db::inside(directory))
+            .and_where(is_one_of(&parts).not())
+            .and_where(is(Column::Test).not())
+            .and_where(Expr::col((File::Table, File::Test)).eq(false))
+            .and_where(is(Column::Given).not())
+            .and_where(Expr::exists(used).not())
+            .and_where(Expr::exists(mentioned).not())
+            .order_by_expr(own(), Order::Asc);
         get(store, &query)
     }
 
@@ -229,6 +277,10 @@ pub mod db {
 
     /// Keeps what `graph` declares; `texts` has what the text of each is known by.
     pub(crate) fn add(on: &Connection, graph: &Graph, texts: &HashMap<u32, Vec<u8>>) -> Result<()> {
+        let is_given = |node: &Node| {
+            let around = node.parent.map(|parent| &graph.nodes[parent as usize]);
+            around.is_some_and(|around| !around.signature.implements.is_empty())
+        };
         let row = |node: &Node| {
             [
                 node.id.into(),
@@ -241,6 +293,7 @@ pub mod db {
                 node.span.last.into(),
                 node.public.into(),
                 node.test.into(),
+                is_given(node).into(),
                 texts.get(&node.id).cloned().into(),
             ]
         };
@@ -255,6 +308,7 @@ pub mod db {
             Column::Last,
             Column::Public,
             Column::Test,
+            Column::Given,
             Column::Text,
         ];
         fill(on, Column::Table, columns, graph.nodes.iter().map(row))

@@ -53,7 +53,7 @@ pub struct Use {
 pub struct Around {
     /// What is certain.
     pub sure: Vec<Use>,
-    /// What calls something by that name, on a value nobody says the type of.
+    /// Where that name is written, and it is not known of what.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub maybe: Vec<Use>,
 }

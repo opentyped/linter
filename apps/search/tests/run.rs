@@ -89,6 +89,12 @@ fn says_what_a_change_goes_to() -> Result<()> {
         impact.lines().map(|line| line.split("  pub").next().unwrap_or(line)).collect();
     assert!(steps.contains(&"1  shop.py:4") && steps.contains(&"2  test_shop.py:4"), "{impact}");
     assert_eq!(ask(&place, &["affected", "shop.py"])?, "test_shop.py\n");
+    // A name that is written in a text may be meant; one that is in a comment is not.
+    assert_eq!(ask(&place, &["unused"])?, "nothing\n");
+    let more = "\n\ndef lost():  # like kept\n    return 1\n\n\ndef kept():\n    return 1\n\n\nALL = \"lost\"\n";
+    write(place.join("shop.py"), format!("{SHOP}{more}"))?;
+    let unused = "shop.py:13  pub function kept()\nshop.py:17  pub variable ALL\n";
+    assert_eq!(ask(&place, &["unused", "shop.py"])?, unused);
     assert_eq!(ask(&place, &["affected", "bank.py"])?, "test_shop.py\n");
     Ok(())
 }

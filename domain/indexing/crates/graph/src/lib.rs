@@ -15,8 +15,8 @@ mod found;
 mod imported;
 mod index;
 mod link;
-mod maybe;
 mod memory;
+mod mention;
 mod model;
 mod module;
 mod outline;
@@ -31,7 +31,7 @@ mod words;
 
 pub use lang::{Allow, Kind, Node, Param, Shape, Signature, Span, Syntax};
 pub use manifest::{Package, Workspace};
-pub use maybe::Unsure;
+pub use mention::Mention;
 pub use model::{File, Graph, Origin, Reference, Spelled, Target};
 pub use outline::Outline;
 pub use texts::Text;

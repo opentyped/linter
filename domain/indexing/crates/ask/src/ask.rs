@@ -85,6 +85,13 @@ pub enum Ask {
         #[arg(required = true)]
         files: Vec<String>,
     },
+    /// List what nothing uses: what is declared, and whose name is written nowhere else. What a program starts
+    /// with, what others take from here and what the language or a framework calls is listed too: look before you
+    /// remove one.
+    Unused {
+        /// In which directory or file, by its path; everywhere without one.
+        within: Option<String>,
+    },
     /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
     /// the code changes.
     Note {

@@ -14,6 +14,7 @@ fn lines(f: &mut Formatter, all: impl IntoIterator<Item = impl Display>) -> fmt:
 impl Display for Found {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
+            Self::Places(all) if all.is_empty() => writeln!(f, "nothing"),
             Self::Places(all) => lines(f, all),
             Self::Shown(one) => one.fmt(f),
             Self::Explored(explored) => explored.fmt(f),

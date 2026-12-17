@@ -34,6 +34,8 @@ pub(crate) enum SymbolColumn {
     Last,
     Public,
     Test,
+    /// Whether it is there as its type implements something, and is asked for by that.
+    Given,
     Text,
 }
 
@@ -50,12 +52,13 @@ pub(crate) enum UsedColumn {
 }
 
 #[derive(Clone, Copy, Iden)]
-#[iden = "called"]
-pub(crate) enum CalledColumn {
+#[iden = "mention"]
+pub(crate) enum MentionColumn {
     Table,
     By,
     Line,
     Name,
+    Called,
 }
 
 #[derive(Clone, Copy, Iden)]

@@ -41,7 +41,8 @@ pub mod db {
         models::symbol::db::{other, parts},
         query::all,
         tables::{
-            CalledColumn as Called, FileColumn as File, SymbolColumn as Symbols, UsedColumn as Used,
+            FileColumn as File, MentionColumn as Called, SymbolColumn as Symbols,
+            UsedColumn as Used,
         },
     };
 
@@ -104,6 +105,7 @@ pub mod db {
             .inner_join(REACH, Expr::col((Symbols::Table, Symbols::Id)).eq(id()))
             .inner_join(Called::Table, same)
             .and_where(is)
+            .and_where(Expr::col((Called::Table, Called::Called)).eq(true))
             .take()
     }
 

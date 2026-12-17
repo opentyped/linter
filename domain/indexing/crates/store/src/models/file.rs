@@ -42,19 +42,24 @@ pub mod db {
 
     const ALL: [Column; 4] = [Column::Id, Column::Path, Column::Language, Column::Test];
 
+    /// Whether a file is in `directory`, a path from the root, or is that: any is where it is empty.
+    pub(crate) fn inside(directory: &str) -> Expr {
+        let plain = directory.replace('[', "[[]").replace('*', "[*]").replace('?', "[?]");
+        let below = if directory.is_empty() { "*".to_owned() } else { format!("{plain}/*") };
+        let path = || Expr::col((Column::Table, Column::Path));
+        path().binary(SqliteBinOper::Glob, below).or(path().eq(directory))
+    }
+
     /// Those in `directory`, a path from the root: all of them where it is empty.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
     pub fn under(store: &Store, directory: &str) -> Result<Files> {
-        let plain = directory.replace('[', "[[]").replace('*', "[*]").replace('?', "[?]");
-        let below = if directory.is_empty() { "*".to_owned() } else { format!("{plain}/*") };
-        let path = || Expr::col(Column::Path);
         let query = Query::select()
             .columns(ALL)
             .from(Column::Table)
-            .and_where(path().binary(SqliteBinOper::Glob, below).or(path().eq(directory)))
+            .and_where(inside(directory))
             .order_by(Column::Path, Order::Asc)
             .take();
         let read = |row: &rusqlite::Row| {

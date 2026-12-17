@@ -9,7 +9,7 @@ use std::{
 use anyhow::Result;
 use graph::{File, Graph, Kind, Node, Reference, Span, Spelled, Target, Text};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
-use store::{Encoder, Note, Notes, Store, Symbols, about, job, note, symbol, usage};
+use store::{Code, Encoder, Note, Notes, Store, Symbols, about, job, note, symbol, usage};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -79,7 +79,7 @@ fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
     assert!(!store.is_of("first")?);
-    store.keep("first", &graph, &texts, Some(&Letters))?;
+    store.keep("first", &Code { graph: &graph, texts: &texts, mentions: &[] }, Some(&Letters))?;
     assert!(store.is_of("first")? && !store.is_of("second")?);
     let save = symbol::db::one(&store, "save")?;
     assert_eq!((save.path.as_str(), save.lines), ("bank.x", (2, 2)));
@@ -103,7 +103,11 @@ fn code_is_found_again() -> Result<()> {
         text: "slow".into(),
     };
     note::db::add(&store, &says)?;
-    store.keep("second", &Graph::default(), &[], Some(&Letters))?;
+    store.keep(
+        "second",
+        &Code { graph: &Graph::default(), texts: &[], mentions: &[] },
+        Some(&Letters),
+    )?;
     assert!(
         symbol::db::one(&store, "save").is_err() && about(&store, "keeping", None, 9)?.is_empty()
     );

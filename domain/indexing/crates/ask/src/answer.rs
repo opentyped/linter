@@ -56,17 +56,23 @@ impl Ask {
                 Found::Reached(Reached { sure, maybe: reader.users(&one)?.maybe })
             }
             Self::Affected { files } => Found::Tests(tests(index, files)?),
-            Self::Note { name, text, by } => {
-                ensure!(!text.trim().is_empty(), "there is nothing to note");
-                let one = reader.one(name)?;
-                let symbol = if one.kind == "file" { String::new() } else { one.name.clone() };
-                let (author, text) = (by.clone(), text.clone());
-                note::db::add(store, &Note { path: one.path.clone(), symbol, author, text })?;
-                Found::Noted { noted: one.place() }
+            Self::Unused { within } => {
+                let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
+                places(&symbol::db::unused(store, &within)?)
             }
+            Self::Note { name, text, by } => noted(reader, &reader.one(name)?, text, by)?,
             Self::Status {} => Found::Status(status(index)?),
         })
     }
+}
+
+/// Keeps what `by` has to say of `one`.
+fn noted(reader: Reader, one: &Symbol, text: &str, by: &str) -> Result<Found> {
+    ensure!(!text.trim().is_empty(), "there is nothing to note");
+    let symbol = if one.kind == "file" { String::new() } else { one.name.clone() };
+    let (author, text) = (by.to_owned(), text.to_owned());
+    note::db::add(&reader.0.store, &Note { path: one.path.clone(), symbol, author, text })?;
+    Ok(Found::Noted { noted: one.place() })
 }
 
 fn shown(reader: Reader, one: &Symbol) -> Result<Shown> {

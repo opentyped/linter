@@ -18,6 +18,7 @@ create table if not exists symbol(
     last integer not null,
     public integer not null,
     test integer not null,
+    given integer not null,
     text blob
 ) strict;
 
@@ -40,14 +41,15 @@ create index if not exists used_symbol on used(symbol);
 
 create index if not exists used_file on used(file);
 
--- Calls on a value nobody says the type of: what is called may be any of that name.
-create table if not exists called(
+-- Where a name is written, and it is not known of what.
+create table if not exists mention(
     by integer not null references symbol(id),
     line integer not null,
-    name text not null
+    name text not null,
+    called integer not null
 ) strict;
 
-create index if not exists called_name on called(name);
+create index if not exists mention_name on mention(name);
 
 create virtual table if not exists word using fts5(text, content='', tokenize='porter unicode61 tokenchars _');
 
