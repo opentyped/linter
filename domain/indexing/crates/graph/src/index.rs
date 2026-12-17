@@ -235,8 +235,8 @@ impl<'a> Index<'a> {
             let found = self.imported().resolve(site.import(binding), &binding.path, &parts[1..]);
             return Some((Spelled::of(imports, &binding.path, &parts[1..]), found));
         }
-        if let Some(node) = self.imported().beside(site.scope, &parts) {
-            return Some((written(), Found::at(Target::File(self.code.file(node)), Some(node))));
+        if let Some(found) = self.imported().beside(site.scope, &parts) {
+            return Some((written(), found));
         }
         if let Some(found) = self.opened(site, &parts) {
             return Some((written(), found));

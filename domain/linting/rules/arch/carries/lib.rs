@@ -1,6 +1,6 @@
 //! `carries`: the packages from outside that the manifests here may bring with them, through others
-//! of the project too. What only builds or tests them is not brought, nor what another has only
-//! when it is asked for: which of its options are asked for, nobody here says for all.
+//! of the project too. What only builds or tests them is not brought. An option of another is
+//! left out: whether it is on, the features of all who take it decide, and they are not followed.
 //!
 //! ```kdl
 //! carries "serde" "serde_json"

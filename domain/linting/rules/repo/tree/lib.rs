@@ -11,7 +11,7 @@
 //!
 //! What is not said does not belong there. `again` is all that the directory around says, so a
 //! tree may be as deep as it likes; what stands beside `again` comes first. `any` is whatever
-//! there is. `case` and `words` are about what `*` stands for, of a file before its extension, and the most exact name counts:
+//! there is. `case` and `words` are about what `*` stands for, of a file that `*` is all of without its extension, and the most exact name counts:
 //! `_components` is not a `*`, and `[...slug]` no `[*]`. What may be there need not be, but with
 //! `required=#true`.
 //!

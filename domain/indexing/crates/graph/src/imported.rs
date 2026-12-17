@@ -128,28 +128,32 @@ impl<'i> Imported<'i, '_> {
         None
     }
 
-    /// What `parts` names around `scope` in its file, or beside it in its module.
-    pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<u32> {
+    /// What `parts` names around `scope` in its file, or beside it in its module. Of what a function around it
+    /// declares by that name, whether it is meant there or something outside, the block it is in and where it
+    /// is written say: neither is known.
+    pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<Found> {
         let file = scope.node.file;
-        // What is in a type is not called by its name alone; what is in a function is, there.
+        // What is in a type is not called by its name alone.
         let around =
             scope.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
         for one in around {
             let own = one.around();
             let names = own.iter().copied().chain(parts.iter().map(String::as_str)).collect();
-            let found = self.code.declarations.by_file.get(&(file, names));
-            // Nor is a field of something that has no name of its own.
-            let is_field = |node: &u32| self.code.graph.nodes[*node as usize].kind == Kind::Field;
-            if let Some(node) = found.filter(|node| parts.len() > 1 || !is_field(node)) {
-                return Some(*node);
+            let Some(node) = self.code.declarations.by_file.get(&(file, names)).copied() else {
+                continue;
+            };
+            if one.node.kind == Kind::Module || one.node.parent.is_none() {
+                return Some(Found::at(Target::File(self.code.file(node)), Some(node)));
             }
+            return Some(Found::at(Target::Unknown, None));
         }
         let language = scope.file().language.as_ref()?;
         let files = self.addresses.modules(language)?.get(self.addresses.home(file));
         let nameless =
             language.imports().here == Here::Namespace && self.addresses.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
-        if nameless { None } else { self.within(&place) }
+        let node = if nameless { None } else { self.within(&place) }?;
+        Some(Found::at(Target::File(self.code.file(node)), Some(node)))
     }
 
     /// What an import is of when it is of no module: something in the file itself, as in
@@ -157,8 +161,8 @@ impl<'i> Imported<'i, '_> {
     pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Found> {
         let imports = &site.language.imports();
         let parts = imports.split(&path.text, &imports.separator);
-        if let Some(node) = self.beside(site.scope, &parts) {
-            return Some(Found::at(Target::File(self.code.file(node)), Some(node)));
+        if let Some(found) = self.beside(site.scope, &parts) {
+            return Some(found);
         }
         let rooted = imports.here == Here::Directory && imports.roots.contains_key(parts.first()?);
         let file = if rooted {

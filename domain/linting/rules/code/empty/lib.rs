@@ -19,8 +19,8 @@ fn check(config: &Config, project: &Project) -> Result {
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
     let (paths, mut found) = project.matching(project.code(), path.as_deref());
     for file in paths {
-        let nodes = file.declarations().into_iter();
-        let nodes = nodes.filter(|node| word::matches(&kinds, node.kind.word()));
+        let all = file.declarations();
+        let nodes = all.iter().filter(|node| word::matches(&kinds, node.kind.word())).cloned();
         let nodes: Vec<Declaration> = nodes.collect();
         if nodes.is_empty() {
             continue;
@@ -35,7 +35,13 @@ fn check(config: &Config, project: &Project) -> Result {
                 format!("what it does is for `{other}` to do, or give it something of its own");
             file.finding(node.line, message).hint(hint)
         }));
-        found.extend(nodes.iter().filter(|node| is_empty(node)).map(|node| {
+        // What is written for one in a function is not known of it.
+        let functions = all.iter().filter(|one| matches!(one.kind, Kind::Function | Kind::Method));
+        let functions: Vec<u32> = functions.map(|one| one.id).collect();
+        let in_function =
+            |node: &&Declaration| node.parent.is_some_and(|id| functions.contains(&id));
+        let empty = nodes.iter().filter(|node| !in_function(node) && is_empty(node));
+        found.extend(empty.map(|node| {
             let message = format!("`{}` holds nothing, and is made for nothing", node.name);
             file.finding(node.line, message).hint("make its functions a module's, or remove it")
         }));

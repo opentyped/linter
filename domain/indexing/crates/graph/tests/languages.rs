@@ -321,32 +321,34 @@ fn what_is_ambiguous_is_nothing_shorter() -> Result<()> {
     Ok(())
 }
 
-/// What is declared in a function is known there, as a type with what is written for it; and nowhere else.
+/// What a function declares may be meant in it, or something of that name outside: the block it is in and
+/// where it is written say, and are not known. So it is neither; a name nothing around declares is what is
+/// outside.
 #[test]
-fn what_is_in_a_function_is_known_there() -> Result<()> {
-    let rust = "struct One;\n\nfn run() {\n    struct One;\n    impl Drop for One {\n        fn drop(&mut self) {}\n    }\n    take(One);\n}\n\nfn other() {\n    take(One);\n}\n";
+fn what_is_in_a_function_is_taken_for_nothing_else() -> Result<()> {
+    let rust = "struct One;\n\nfn run(x: One) {\n    struct One;\n    take(One);\n}\n\nfn other() {\n    take(One);\n}\n";
     let script = "export function run() {\n  class Two {}\n  return new Two();\n}\n\nexport function other() {\n  return new Two();\n}\n";
-    let go = "package a\n\nfunc run() {\n\tall := []struct{ name string }{{name: \"a\"}}\n\ttake(all, name)\n}\n";
-    let graph = graph("local", &[("one.rs", rust), ("two.ts", script), ("three.go", go)])?;
-    let at = |line: u32| {
-        let found = graph.nodes.iter().find(|one| one.span.first == line && one.kind.is_type());
-        found.with_context(|| format!("no type on {line}"))
-    };
-    let used = |path: &str, line: u32| {
+    let python = "def helper():\n    return 1\n\n\ndef run(x=helper()):\n    def helper():\n        return 2\n    return helper()\n";
+    let graph = graph("local", &[("one.rs", rust), ("two.ts", script), ("three.py", python)])?;
+    let used = |path: &str, line: u32, name: &str| {
         let file = graph.file(path).with_context(|| path.to_owned())?;
         let mut all = graph.references_of(file).iter();
-        let found =
-            all.find(|one| one.line == line && ["One", "Two"].contains(&one.name.text.as_str()));
-        Ok::<_, anyhow::Error>(found.with_context(|| format!("{path}:{line}"))?.to)
+        let found = all.find(|one| one.line == line && one.name.text == name);
+        Ok::<_, anyhow::Error>(found.with_context(|| format!("{path}:{line}"))?.target.clone())
     };
-    let inner = at(4)?;
-    assert_eq!((used("one.rs", 8)?, used("one.rs", 12)?), (Some(inner.id), Some(at(1)?.id)));
-    assert!(graph.inside(inner).iter().any(|one| one.kind == Kind::Impl));
-    // A field of what has no name is called through that alone.
-    let file = graph.file("three.go").context("no Go")?;
-    assert!(
-        graph.references_of(file).iter().all(|one| one.name.text != "name" || one.to.is_none())
+    for (path, line, name) in [
+        ("one.rs", 3, "One"),
+        ("one.rs", 5, "One"),
+        ("two.ts", 3, "Two"),
+        ("three.py", 5, "helper"),
+        ("three.py", 8, "helper"),
+    ] {
+        assert_eq!(used(path, line, name)?, Target::Unknown, "{path}:{line}");
+    }
+    let one = graph.file("one.rs").context("no file")?;
+    assert_eq!(
+        used("one.rs", 9, "One")?,
+        Target::File(graph.files.iter().position(|it| std::ptr::eq(it, one)).context("")? as u32)
     );
-    assert!(used("two.ts", 3)?.is_some() && used("two.ts", 7)?.is_none());
     Ok(())
 }

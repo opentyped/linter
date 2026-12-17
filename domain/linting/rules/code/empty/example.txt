@@ -115,6 +115,13 @@ struct Text<'a>(&'a str);
 struct Out;
 
 impl std::io::Write for &Out {}
+-- src/local.rs --
+pub fn run() {
+    struct Local;
+    impl Drop for Local {
+        fn drop(&mut self) {}
+    }
+}
 -- src/says.rs --
 use crate::Deny;
 
