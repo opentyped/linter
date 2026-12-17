@@ -44,7 +44,6 @@ rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 rustfmt
 clippy
 
-tests "domain/*/crates/*/tests/**" "apps/*/tests/**"
 ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
 files { only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }

@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use anyhow::{Context as _, Result, anyhow};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
-use spec::{Check, Rule, inside, overlap, place};
+use spec::{Check, Rule, inside, place};
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker},
@@ -106,11 +106,7 @@ impl Runner {
             findings.unread(&file.path, line);
         }
         let (spec, graph) = (&project.spec, &project.graph);
-        for file in &graph.files {
-            if let Some(both) = overlap(&spec.layers, located(file)) {
-                findings.unsure(&file.path, both);
-            }
-        }
+        findings.unsure(spec, graph);
         findings.unused(spec, graph);
         let mut ran: HashMap<&str, Vec<String>> = HashMap::new();
         let found = spec.checks.par_iter().map(|check| self.one(project, check));

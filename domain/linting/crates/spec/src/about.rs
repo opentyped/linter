@@ -40,8 +40,8 @@
 //!   everywhere, in a layer for what is in it. `linter describe <rule>` says what it takes.
 //! - `except "<path>"… reason="…"` in a check leaves files out of it. For one place, a comment above
 //!   it does, and has to say why: `linter:allow <rule> -- <why>`, or `linter:allow-file` for a file.
-//! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what is test
-//!   code as a whole; what a language marks as a test is known already.
+//! - `ignore` leaves files out of everything, beside what Git ignores. `tests` says what more is
+//!   test code as a whole: what a language has its tests in, or marks as one, is known already.
 //!
 //! It defines the architecture. A perfect one is where things can be added and removed, and nothing has
 //! to be modified: so it says where things go, how they have to be and from where they may be used, and

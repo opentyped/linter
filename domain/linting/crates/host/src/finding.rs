@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use graph::{Allow, File, Graph};
 use serde::Serialize;
-use spec::{Check, Located, Paths, Rule, Spec, empty};
+use spec::{Check, Located, Paths, Rule, Spec, empty, overlap};
 use ts_rs::TS;
 
 use crate::located::located;
@@ -151,16 +153,19 @@ impl Findings {
         });
     }
 
-    /// Adds that `path` is in two layers.
-    pub(crate) fn unsure(&mut self, path: &str, (one, other): (&str, &str)) {
-        self.findings.push(Finding {
-            path: path.to_owned(),
-            line: None,
-            rule: "spec".to_owned(),
-            message: format!("is in two layers, `{one}` and `{other}`"),
-            hint: Some("give each layer paths of its own in arch.spec".to_owned()),
-            spec: 0,
-        });
+    /// Adds which layers of `spec` have the same files of `graph`: once for any two, as that is one mistake.
+    pub(crate) fn unsure(&mut self, spec: &Spec, graph: &Graph) {
+        let mut both: BTreeMap<(usize, usize), (String, usize)> = BTreeMap::new();
+        for file in &graph.files {
+            let Some((one, other)) = overlap(&spec.layers, located(file)) else { continue };
+            let says =
+                || (format!("`{}` and `{}` both have {}", one.name, other.name, file.path), 0);
+            both.entry((other.line, one.line)).or_insert_with(says).1 += 1;
+        }
+        for ((line, _), (says, files)) in both {
+            let more = if files > 1 { format!(" and {} more", files - 1) } else { String::new() };
+            self.about_spec(line, &format!("{says}{more}"), "give each layer paths of its own");
+        }
     }
 
     /// Adds a finding about the spec itself.

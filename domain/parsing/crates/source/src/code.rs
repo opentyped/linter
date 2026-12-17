@@ -15,7 +15,7 @@ pub struct Paths<'a> {
     pub all: Vec<String>,
     /// Not looked at, beside what Git ignores.
     pub ignore: &'a (dyn Fn(&str) -> bool + Sync),
-    /// Test code as a whole.
+    /// Test code as a whole, beside what the languages know as that.
     pub tests: &'a (dyn Fn(&str) -> bool + Sync),
 }
 
@@ -60,9 +60,7 @@ impl Code {
         let languages = Languages::known(&modules, &files)?;
         let installed = Installed::among(root, &files, &languages.all);
         let ignore = |path: &str| installed.iter().any(|one| within(&one.directory, path));
-        let found = Tests::of(&languages.all, &files)?;
-        let tests = |path: &str| found.has(path);
-        Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &tests })
+        Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &|_| false })
     }
 
     /// All of `paths` under `root`, read in `languages` on every core.
@@ -74,11 +72,13 @@ impl Code {
         let Paths { all, ignore, tests } = paths;
         let (paths, ignored): (Vec<String>, _) = all.into_iter().partition(|path| !ignore(path));
         let packages = Packages::read(Tree { root, paths: &paths }, &languages.ecosystems)?;
+        let known = Tests::of(&languages.all, &paths)?;
+        let tests = |path: &str| tests(path) || known.has(path);
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let scanners = ThreadLocal::new();
         let scanner = || {
             let parser = Parser::new(&languages.engine)?;
-            let scanner = Scanner::new(parser, root, &languages.all, &packages.all, tests);
+            let scanner = Scanner::new(parser, root, &languages.all, &packages.all, &tests);
             Ok::<_, Error>(RefCell::new(scanner))
         };
         let read = |path: &String| scanners.get_or_try(scanner)?.borrow_mut().read(path);

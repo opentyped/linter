@@ -78,11 +78,11 @@ pub fn empty<'a>(layers: &'a [Layer], files: &[Located]) -> Vec<(&'a Layer, &'a 
 /// Two layers side by side that both have `file`: which of them it is in, the spec does not
 /// say.
 #[must_use]
-pub fn overlap<'a>(layers: &'a [Layer], file: Located) -> Option<(&'a str, &'a str)> {
+pub fn overlap<'a>(layers: &'a [Layer], file: Located) -> Option<(&'a Layer, &'a Layer)> {
     let mut both = layers.iter().filter_map(|layer| Some((layer, layer.instance(file)?)));
     let (first, matched) = both.next()?;
     if let Some((second, _)) = both.next() {
-        return Some((&first.name, &second.name));
+        return Some((first, second));
     }
     overlap(&first.layers, file.below(matched))
 }

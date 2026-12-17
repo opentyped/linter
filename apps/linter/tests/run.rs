@@ -12,6 +12,9 @@ use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use serde_json::Value;
 
+/// What it says when nothing is wrong.
+const WELL: &str = "0 findings, 0 known, 0 excepted\n";
+
 /// A repository where `low` uses `high`, and may not.
 fn made(name: &str) -> Result<PathBuf> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -78,6 +81,40 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
     run(&place, &["forget"])?;
     assert_eq!(run(&place, &["check"])?.0, Some(0));
     assert!(!read_to_string(place.join("arch/arch.accepted"))?.contains("low/a.py"));
+    Ok(())
+}
+
+/// What a language has its tests in is test code, and no spec has to say so.
+#[test]
+fn knows_test_code() -> Result<()> {
+    let place = made("tested")?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
+    let once = root.join("target/wasm32-wasip2/release/once.wasm");
+    let spec = format!("rule \"once\" \"{}\"\nonce length=8\n", once.display());
+    let path = place.join("arch/arch.spec");
+    write(&path, read_to_string(&path)? + &spec)?;
+    write(place.join("low/a.py"), "NAME = \"something\"\n")?;
+    write(place.join("low/test_a.py"), "NAME = \"something\"\n")?;
+    run(&place, &["lock"])?;
+    assert_eq!(run(&place, &["check"])?, (Some(0), WELL.to_owned()));
+    write(place.join("low/b.py"), "NAME = \"something\"\n")?;
+    let (_, says) = run(&place, &["check"])?;
+    assert!(says.starts_with("low/b.py:1: writes \"something\" again"), "{says}");
+    Ok(())
+}
+
+/// Two layers that have the same files are one mistake, however many files those are.
+#[test]
+fn says_a_mistake_of_the_spec_once() -> Result<()> {
+    let place = made("twice")?;
+    let path = place.join("arch/arch.spec");
+    write(&path, read_to_string(&path)? + "layer \"all\" \"hi*\" { uses \"low\" }\n")?;
+    write(place.join("low/a.py"), "")?;
+    write(place.join("high/c.py"), "")?;
+    run(&place, &["lock"])?;
+    let (_, says) = run(&place, &["check"])?;
+    let wrong = "arch/arch.spec:12: `high` and `all` both have high/b.py and 1 more";
+    assert!(says.starts_with(wrong) && says.contains("\n1 findings"), "{says}");
     Ok(())
 }
 
