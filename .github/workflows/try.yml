@@ -40,3 +40,8 @@ jobs:
           grep -q "src/domain/order.ts" found
           echo 'export const all = 1;' > src/domain/order.ts
           linter check
+          # The others are there too, and need no spec.
+          search init
+          search find all | grep -q "src/domain/order.ts"
+          architect list | grep -q scope
+          mcp --version
