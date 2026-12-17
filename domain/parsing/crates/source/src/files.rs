@@ -34,20 +34,21 @@ impl Files {
         let top = top(&git)?;
         let mut options = StatusOptions::new();
         options.include_untracked(true).recurse_untracked_dirs(true);
+        options.include_unmodified(true).exclude_submodules(true);
         let statuses = git.statuses(Some(&mut options))?;
-        let new = statuses.iter().filter(|entry| entry.status().contains(Status::WT_NEW));
         let below = root.strip_prefix(&top)?;
-        let paths = |paths: Vec<Vec<u8>>| {
-            let mut files: Vec<String> =
-                paths.into_iter().filter_map(|path| one(&git, root, below, path)).collect();
-            files.sort_unstable();
-            files.dedup();
-            files
-        };
-        let untracked = paths(new.map(|entry| entry.path_bytes().to_vec()).collect());
-        let mut all = paths(git.index()?.iter().map(|entry| entry.path).collect());
-        all.extend_from_slice(&untracked);
-        all.sort_unstable();
+        let (mut all, mut untracked) = (Vec::new(), Vec::new());
+        for entry in &statuses {
+            let Some(path) = one(root, below, entry.path_bytes()) else { continue };
+            if entry.status().contains(Status::WT_NEW) {
+                untracked.push(path.clone());
+            }
+            all.push(path);
+        }
+        for paths in [&mut all, &mut untracked] {
+            paths.sort_unstable();
+            paths.dedup();
+        }
         Ok(Self { all, untracked })
     }
 }
@@ -60,18 +61,12 @@ fn top(git: &Repository) -> Result<PathBuf> {
     Ok(git.workdir().context("a bare repository has no files")?.canonicalize()?)
 }
 
-/// The path from `root` of what `git` calls `path`, when it is there and `below` the top as
-/// `root` is. A name that is not UTF-8 is in no spec.
-fn one(git: &Repository, root: &Path, below: &Path, path: Vec<u8>) -> Option<String> {
-    let full = String::from_utf8(path).ok()?;
-    let path =
-        Path::new(&full).strip_prefix(below).ok()?.to_str()?.trim_end_matches('/').to_owned();
-    // What is tracked may be gone.
-    if !root.join(&path).symlink_metadata().ok()?.is_dir() {
-        return Some(path);
-    }
-    // Git lists all file by file, but for a repository inside this one. A submodule is held to
-    // its own spec.
-    let is_module = git.find_submodule(full.trim_end_matches('/')).is_ok();
-    Some(format!("{path}/")).filter(|_| !is_module)
+/// The path from `root` of what Git calls `path`, when it is there and `below` the top as `root` is. A name
+/// that is not UTF-8 is in no spec.
+fn one(root: &Path, below: &Path, path: &[u8]) -> Option<String> {
+    let path = Path::new(str::from_utf8(path).ok()?).strip_prefix(below).ok()?;
+    let path = path.to_str()?.trim_end_matches('/');
+    // What is tracked may be gone. Git lists all file by file, but for a repository inside this one.
+    let is_inner = root.join(path).symlink_metadata().ok()?.is_dir();
+    Some(if is_inner { format!("{path}/") } else { path.to_owned() })
 }

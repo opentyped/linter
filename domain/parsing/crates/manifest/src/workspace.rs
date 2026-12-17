@@ -5,8 +5,9 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result};
 use globset::{GlobBuilder, GlobMatcher};
 use lang::Language;
-use path::{along, parent};
+use word::path::{along, parent};
 
+use crate::bindings::opentyped::packages::manifests;
 use crate::{Package, package::rooted};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
@@ -17,12 +18,16 @@ pub struct Workspace {
     /// The file's path.
     pub path: String,
     /// What it says. Directories are from the root.
-    pub says: packager::Workspace,
+    pub says: manifests::Workspace,
 }
 
 impl Workspace {
     /// The one the file at `path` `says`.
-    pub(crate) fn new(language: &Arc<Language>, path: &str, mut says: packager::Workspace) -> Self {
+    pub(crate) fn new(
+        language: &Arc<Language>,
+        path: &str,
+        mut says: manifests::Workspace,
+    ) -> Self {
         let replaced = says.instead.iter_mut().map(|one| &mut one.by);
         for one in says.offers.iter_mut().map(|one| &mut one.what).chain(replaced) {
             rooted(one, parent(path));

@@ -3,9 +3,9 @@
 use std::cmp::Reverse;
 
 use lang::{Language, Path};
-use packager::{Dependency, Reach, Source};
+use manifest::{Dependency, Reach, Source};
 
-use path::starts;
+use word::path::starts;
 
 use crate::{Package, Target, scope::Site};
 

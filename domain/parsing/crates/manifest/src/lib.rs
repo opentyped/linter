@@ -2,8 +2,10 @@
 //! what one takes from another, and the names there are for its own files.
 
 mod alias;
+mod bindings;
 mod ecosystem;
 mod package;
+mod packager;
 mod packages;
 mod pattern;
 mod settings;
@@ -11,8 +13,16 @@ mod settle;
 mod tree;
 mod workspace;
 
+pub use bindings::{
+    aliaser::opentyped::packages::aliases::{Alias as Said, Aliasing, Covers, Other, Spot},
+    opentyped::packages::manifests::{
+        Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
+        Version,
+    },
+};
 pub use ecosystem::Ecosystem;
 pub use package::Package;
+pub use packager::Packager;
 pub use packages::Packages;
 pub use settings::Settings;
 pub use tree::Tree;

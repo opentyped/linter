@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
+use arch::Example;
 use arch::{Finding, Findings};
-use catalog::Example;
 use serde::Serialize;
 
 use crate::{

@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::catalog::{Entry, Subject};
 use anyhow::{Result, ensure};
-use catalog::{Entry, Subject};
 use source::Modules;
 use spec::Spec;
 

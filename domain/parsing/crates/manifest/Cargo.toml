@@ -12,8 +12,9 @@ doctest = false
 anyhow.workspace = true
 globset.workspace = true
 lang.workspace = true
-packager.workspace = true
-path.workspace = true
+wasmtime-wasi.workspace = true
+wasmtime.workspace = true
+word.workspace = true
 
 [lints]
 workspace = true

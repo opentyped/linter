@@ -11,14 +11,14 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 graph.workspace = true
-packager.workspace = true
+manifest.workspace = true
 rayon.workspace = true
-spec.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+spec.workspace = true
 ts-rs.workspace = true
-wasmtime.workspace = true
 wasmtime-wasi.workspace = true
+wasmtime.workspace = true
 
 [lints]
 workspace = true

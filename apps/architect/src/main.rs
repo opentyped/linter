@@ -1,13 +1,18 @@
 //! `architect`: has agents judge and describe a codebase, many at once, on any endpoint that speaks as those of
 //! `OpenAI` do. The linter says whether what they did holds.
 
-use std::{env, path::PathBuf, process::ExitCode};
+use std::{
+    env,
+    io::{Write as _, stdout},
+    path::PathBuf,
+    process::ExitCode,
+    sync::Arc,
+};
 
 use anyhow::{Context as _, Result};
-use chat::Endpoint;
 use clap::{Parser, Subcommand};
 use index::Index;
-use runner::{Limits, Outcome, Run};
+use runner::{Endpoint, Limits, Outcome, Run};
 use source::Cache;
 use store::{Note, note};
 use team::Team;
@@ -58,23 +63,19 @@ enum Command {
     },
 }
 
-/// 0: all is well. 1: something is not done. 2: it did not work.
-fn main() -> ExitCode {
-    run().unwrap_or_else(|error| {
-        say::error(&format!("{error:#}"));
-        ExitCode::from(2)
-    })
-}
-
-fn run() -> Result<ExitCode> {
+/// 0: all is well. 1: it did not work. 2: something is not done.
+#[tokio::main]
+async fn main() -> Result<ExitCode> {
     let Arguments { directory, command } = Arguments::parse();
     let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
     let cache = Cache::own()?;
     match command {
-        Command::List => say::line(&Team::of(&directory, &cache)?.says()?.join("\n")),
+        Command::List => {
+            line(&Team::of(&directory, &cache)?.says()?.join("\n"));
+        }
         Command::Told { name } => {
             let team = Team::of(&directory, &cache)?;
-            say::line(&team.told(team.ready(&name)?));
+            line(&team.told(team.ready(&name)?));
         }
         Command::Run { names, model, url, key, parallel, turns, tokens } => {
             let key = if key.is_empty() {
@@ -85,40 +86,48 @@ fn run() -> Result<ExitCode> {
                         .with_context(|| format!("{key}, which has the key for {url}"))?,
                 )
             };
-            let endpoint = Endpoint::new(&url, key, &model);
+            let endpoint = Endpoint { url, key, model };
             let limits = Limits { turns, tokens };
-            let run = Run { directory, cache, endpoint, limits, parallel };
-            let outcomes = run.work(&names, &|text| drop(say::line(text)))?;
-            for one in &outcomes {
-                say::line(&told(one));
-            }
-            let tokens: u64 = outcomes.iter().map(|one| one.tokens).sum();
-            let open = outcomes.iter().filter(|one| one.trouble.is_some()).count();
-            say::line(&format!(
-                "\n{} pieces of work, {open} not done, {tokens} tokens; `architect notes` has what was found",
-                outcomes.len()
-            ));
-            return Ok(ExitCode::from(u8::from(open > 0)));
+            return work(&Run { directory, cache, endpoint, limits, parallel }, &names).await;
         }
         Command::Notes { names } => {
             let index = Index::open(&directory, &cache)?;
             let team = Team::of(&directory, &cache)?;
             let all = team.all().iter().map(|one| &one.definition.name);
             for name in all.filter(|name| names.is_empty() || names.contains(name)) {
-                let notes = note::db::by(&index.store, name)?;
-                say::line(&notes.iter().map(noted).collect::<Vec<_>>().join("\n"));
+                for note in note::db::by(&index.store, name)?.iter() {
+                    line(&noted(note));
+                }
             }
         }
     }
     Ok(ExitCode::SUCCESS)
 }
 
+/// Has those called `names` work, and says what came of it.
+async fn work(run: &Run, names: &[String]) -> Result<ExitCode> {
+    let told = |text: &str| {
+        line(text);
+    };
+    let outcomes = run.work(names, Arc::new(told)).await?;
+    for one in &outcomes {
+        line(&came(one));
+    }
+    let tokens: u64 = outcomes.iter().map(|one| one.tokens).sum();
+    let open = outcomes.iter().filter(|one| one.trouble.is_some()).count();
+    line(&format!(
+        "\n{} pieces of work, {open} not done, {tokens} tokens; `architect notes` has what was found",
+        outcomes.len()
+    ));
+    Ok(ExitCode::from(if open > 0 { 2 } else { 0 }))
+}
+
 /// What came of `one`, in words.
-fn told(one: &Outcome) -> String {
-    let Outcome { says, missing, trouble, turns, tokens, .. } = one;
-    let mut lines = vec![format!("\n## {} ({turns} answers, {tokens} tokens)", one.title())];
+fn came(one: &Outcome) -> String {
+    let Outcome { says, trouble, turns, tokens, cost, .. } = one;
+    let cost = cost.map(|cost| format!(", ${cost:.4}")).unwrap_or_default();
+    let mut lines = vec![format!("\n## {} ({turns} answers, {tokens} tokens{cost})", one.title())];
     lines.extend(trouble.iter().map(|trouble| format!("not done: {trouble}")));
-    lines.extend(missing.iter().map(|missing| format!("- {missing}")));
     lines.push(says.trim().to_owned());
     lines.join("\n")
 }
@@ -128,4 +137,9 @@ fn noted(note: &Note) -> String {
     let Note { path, symbol, author, text } = note;
     let at = if symbol.is_empty() { path.clone() } else { format!("{path}:{symbol}") };
     format!("{at}\n  {author}: {text}")
+}
+
+/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
+fn line(text: &str) -> bool {
+    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }

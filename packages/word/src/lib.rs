@@ -2,6 +2,7 @@
 
 mod case;
 mod glob;
+pub mod path;
 
 pub use case::{Case, split};
 pub use glob::{matches, reaches, says};

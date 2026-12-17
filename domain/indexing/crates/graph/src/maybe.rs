@@ -3,9 +3,9 @@
 
 use std::collections::HashSet;
 
-use lang::{Kind, Node, Shape};
+use lang::Shape;
 
-use crate::{File, Target, uses::Uses};
+use crate::{File, uses::Uses};
 
 /// A call on a value, when what it calls is not known.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub struct Unsure {
     pub name: String,
 }
 
-impl<'a> Uses<'a> {
+impl Uses<'_> {
     /// Those in `file`.
     #[must_use]
     pub fn unsure(&self, file: &File) -> Vec<Unsure> {
@@ -43,35 +43,6 @@ impl<'a> Uses<'a> {
             })
         };
         calls.filter_map(one).collect()
-    }
-
-    /// The nodes that call something by the name of `node` on a value, each with the line, when that
-    /// is not known to be `node` or another; those in files that name its file first.
-    #[must_use]
-    pub fn maybe(&self, node: &Node) -> Vec<(&'a Node, u32)> {
-        if !matches!(node.kind, Kind::Function | Kind::Method) {
-            return Vec::new();
-        }
-        let mut found: Vec<(bool, &Node, u32)> = Vec::new();
-        for file in self.0.files.iter().filter(|file| !file.test) {
-            let calls = self.unsure(file).into_iter().filter(|call| call.name == node.name);
-            let calls = calls.map(|call| (&self.0.nodes[call.from as usize], call.line));
-            let calls: Vec<_> =
-                calls.filter(|(from, _)| !from.test && from.id != node.id).collect();
-            if !calls.is_empty() {
-                let near = self.knows(file, node);
-                found.extend(calls.into_iter().map(|(from, line)| (near, from, line)));
-            }
-        }
-        found.sort_by_key(|(near, from, line)| (!near, from.file, *line));
-        found.dedup_by_key(|(_, from, _)| from.id);
-        found.into_iter().map(|(_, from, line)| (from, line)).collect()
-    }
-
-    /// Whether `file` names the one `node` is in, or is it.
-    fn knows(&self, file: &File, node: &Node) -> bool {
-        node.file == self.0.nodes[file.nodes.start as usize].file
-            || self.0.references_of(file).iter().any(|it| it.target == Target::File(node.file))
     }
 }
 

@@ -4,7 +4,7 @@
 use std::{collections::BTreeSet, path::Path, sync::Arc};
 
 use lang::Language;
-use path::within;
+use word::path::within;
 
 /// A directory of it.
 #[derive(Debug)]

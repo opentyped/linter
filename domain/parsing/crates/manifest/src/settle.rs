@@ -3,12 +3,10 @@
 use std::collections::{BTreeSet, HashSet};
 
 use anyhow::{Context as _, Result};
-use packager::{
-    Dependency, Manifest, Offer, Packager, Parent, Purpose, Replacement, Source, Version,
-};
 
-use path::within;
+use word::path::within;
 
+use crate::{Dependency, Manifest, Offer, Packager, Parent, Purpose, Replacement, Source, Version};
 use crate::{Ecosystem, Package, Workspace};
 
 /// Fills in what each of `packages` has from others and from `workspaces`. After it each

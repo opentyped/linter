@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use anyhow::Result;
+use arch::Catalog;
 use arch::{Arch, Programs};
-use catalog::Catalog;
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;

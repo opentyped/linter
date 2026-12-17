@@ -30,14 +30,6 @@ impl Tool {
         variants.filter_map(one).collect()
     }
 
-    /// It as an endpoint is told of a function that can be called.
-    #[must_use]
-    pub fn function(&self) -> Value {
-        let Self { name, description, takes } = self;
-        let function = json!({ "name": name, "description": description, "parameters": takes });
-        json!({ "type": "function", "function": function })
-    }
-
     /// The same, where each call has to say `name` too, which is text and `is` this.
     pub(crate) fn with(mut self, name: &str, is: &str) -> Self {
         let properties = self.takes.entry("properties").or_insert_with(|| json!({}));

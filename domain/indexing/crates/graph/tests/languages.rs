@@ -1,9 +1,9 @@
 //! One program, written in every language: rules have to see the same thing in each.
 
-use std::{fs, path::Path};
+use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use graph::{Graph, Kind, Node, Shape, Target, Uses};
+use graph::{Graph, Kind, Node, Outline, Reference, Shape, Target};
 use source::{Cache, Code, Files};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
@@ -37,6 +37,21 @@ fn node<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
     let named = |node: &&Node| last(node).eq_ignore_ascii_case(name) && node.kind != Kind::File;
     let found = nodes.find(|node| named(node) && node.kind != Kind::Impl);
     found.with_context(|| format!("no `{name}`"))
+}
+
+/// What `node` and everything in it names outside itself, each once.
+fn dependencies<'a>(graph: &'a Graph, node: &Node) -> Vec<&'a Reference> {
+    let file = &graph.files[node.file as usize];
+    let mut inside = HashSet::from([node.id]);
+    for other in graph.nodes_of(file) {
+        if other.parent.is_some_and(|parent| inside.contains(&parent)) {
+            inside.insert(other.id);
+        }
+    }
+    let mut seen = HashSet::new();
+    let named = graph.references_of(file).iter().filter(|one| inside.contains(&one.from));
+    let outside = named.filter(|one| !one.to.is_some_and(|to| inside.contains(&to)));
+    outside.filter(|one| seen.insert((one.from, one.name.text.as_str()))).collect()
 }
 
 /// Whether the language `node` is in says that it has no `word`.
@@ -106,7 +121,7 @@ fn references_are_the_same() -> Result<()> {
                 continue; // It has no types to name it with.
             }
             let to = node(&graph, to)?;
-            let found = Uses(&graph).dependencies(node(&graph, from)?);
+            let found = dependencies(&graph, node(&graph, from)?);
             let found = found.iter().find(|reference| reference.to == Some(to.id));
             let target = found.map(|reference| reference.target.clone());
             assert_eq!(target, Some(Target::File(to.file)), "{language}: {from} uses {}", to.name);
@@ -124,7 +139,7 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
         }
         let open = node(&graph, "open")?;
         for (from, uses) in [("again", true), ("never", false)] {
-            let found = Uses(&graph).dependencies(node(&graph, from)?);
+            let found = dependencies(&graph, node(&graph, from)?);
             let found = found.iter().any(|reference| reference.to == Some(open.id));
             assert_eq!(found, uses, "{language}: {from}");
         }
@@ -140,7 +155,7 @@ fn a_type_is_meant_where_one_is_expected() -> Result<()> {
     let size = node(&graph, "size")?;
     assert_eq!(size.kind, Kind::Class);
     for from in [node(&graph, "pool")?, node(&graph, "room")?] {
-        let found = Uses(&graph).dependencies(from);
+        let found = dependencies(&graph, from);
         let found: Vec<Option<u32>> = found.iter().map(|it| it.to).collect();
         assert_eq!(found, [Some(size.id)], "{}", from.name);
     }
@@ -158,7 +173,7 @@ fn a_type_is_one_thing() -> Result<()> {
             let file = graph.files[node.file as usize].path.rsplit('/').next();
             format!("{}:{}", file.unwrap_or_default(), node.span.first)
         };
-        let found = Uses(&graph).dependencies(node(&graph, from)?);
+        let found = dependencies(&graph, node(&graph, from)?);
         Ok(found
             .iter()
             .map(|it| match (&it.target, it.to) {
@@ -182,7 +197,7 @@ fn what_is_taken_apart_is_declared() -> Result<()> {
         if !["javascript", "typescript"].contains(&language.as_str()) {
             continue;
         }
-        let found = Uses(&graph).dependencies(node(&graph, "all")?);
+        let found = dependencies(&graph, node(&graph, "all")?);
         for name in ["near", "far", "size", "rest", "first"] {
             let given = node(&graph, name)?;
             assert!(given.public && given.kind == Kind::Constant, "{language}: {name}");
@@ -199,9 +214,23 @@ fn a_name_is_open_where_something_is_given() -> Result<()> {
     let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "kotlin").context("kotlin")?;
     let note = node(&graph, "note")?;
     for (from, uses) in [("sure", true), ("lambda", false), ("receiver", false)] {
-        let found = Uses(&graph).dependencies(node(&graph, from)?);
+        let found = dependencies(&graph, node(&graph, from)?);
         assert_eq!(found.iter().any(|it| it.to == Some(note.id)), uses, "{from}");
         assert!(found.iter().any(|it| it.name.text.ends_with("note")), "{from}");
     }
+    Ok(())
+}
+
+/// Each is said in one line, the same way in every language, however many it was written on.
+#[test]
+fn what_is_declared_is_said() -> Result<()> {
+    let said = |language: &str, name: &str| -> Result<String> {
+        let (_, graph) =
+            graphs()?.into_iter().find(|(one, _)| one == language).context("no program")?;
+        Ok(Outline(&graph).says(node(&graph, name)?))
+    };
+    assert_eq!(said("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
+    assert_eq!(said("typescript", "save")?, "pub method save(conn: Conn, count: number): number");
+    assert_eq!(said("go", "Save")?, "pub method Save(conn: *conn.Conn, count: int): int");
     Ok(())
 }

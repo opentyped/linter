@@ -16,12 +16,11 @@ globset.workspace = true
 include_dir.workspace = true
 lang.workspace = true
 manifest.workspace = true
-packager.workspace = true
-path.workspace = true
 rayon.workspace = true
 thread_local.workspace = true
 ureq.workspace = true
 wasmtime.workspace = true
+word.workspace = true
 
 [lints]
 workspace = true

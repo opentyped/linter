@@ -10,12 +10,17 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+arch.workspace = true
+ask.workspace = true
+command.workspace = true
 globset.workspace = true
 include_dir.workspace = true
-arch.workspace = true
-source.workspace = true
-serde.workspace = true
+index.workspace = true
+schemars.workspace = true
 serde-saphyr.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+source.workspace = true
 spec.workspace = true
 
 [lints]

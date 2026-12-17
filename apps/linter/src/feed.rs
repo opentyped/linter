@@ -1,6 +1,6 @@
 //! What the page is told. `ui/src/model/sent.ts` is written from these types.
 
-use graph::{Clusters, Uses};
+use graph::Uses;
 use std::collections::HashMap;
 
 use anyhow::Result;
@@ -35,10 +35,10 @@ impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Project { root, spec, graph, .. } = arch.project(&arch.kept.locked()?)?;
-        let clusters = Clusters(&graph).clusters()?;
+        let clusters = Uses(&graph).clusters()?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
-            cluster_of.extend(cluster.files.iter().map(|path| (*path, at)));
+            cluster_of.extend(cluster.iter().map(|path| (*path, at)));
         }
         // The page counts files from 0: only those with code.
         let shown = (0..graph.files.len()).filter(|at| graph.files[*at].language.is_some());

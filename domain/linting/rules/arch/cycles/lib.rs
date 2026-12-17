@@ -7,8 +7,9 @@
 //!
 //! Something re-exported is used where it is declared, not where it is passed on.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
+use pathfinding::prelude::{bfs_loop, strongly_connected_components};
 use sdk::{Config, Finding, Project, Reference, Result, Target};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
@@ -43,7 +44,7 @@ fn check(config: &Config, project: &Project) -> Result {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
         Finding::new(&circle[0], None, message).hint("move what both need to a place below them")
     };
-    Ok(circles(uses).into_iter().map(tell).collect())
+    Ok(circles(&uses).into_iter().map(tell).collect())
 }
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
@@ -56,41 +57,17 @@ fn declares(project: &Project, reference: Reference) -> Option<String> {
 
 /// A shortest circle through each name that is in one. Letting one of them off says nothing of
 /// the others, so each is told.
-fn circles(mut uses: Uses) -> Vec<Vec<String>> {
-    // What uses nothing, or is used by nothing, is in no circle; nor is what is left so.
-    loop {
-        let targets: BTreeSet<String> = uses.values().flatten().cloned().collect();
-        let before = uses.len();
-        uses.retain(|name, to| targets.contains(name) && !to.is_empty());
-        let left: BTreeSet<String> = uses.keys().cloned().collect();
-        for to in uses.values_mut() {
-            to.retain(|to| left.contains(to));
-        }
-        if uses.len() == before {
-            break;
-        }
-    }
-    uses.keys().filter_map(|name| circle(&uses, name)).collect()
-}
-
-/// The shortest way from `start` back to it.
-fn circle(uses: &Uses, start: &str) -> Option<Vec<String>> {
-    let mut from: BTreeMap<&str, &str> = BTreeMap::new();
-    let mut next = VecDeque::from([start]);
-    while let Some(name) = next.pop_front() {
-        for to in uses.get(name)? {
-            let known = from.contains_key(to.as_str());
-            from.entry(to).or_insert(name);
-            next.extend(Some(to.as_str()).filter(|_| !known));
-        }
-        let Some(last) = from.get(start) else { continue };
-        let back = |name: &&str| from.get(name).copied().filter(|_| *name != start);
-        let mut way: Vec<String> =
-            std::iter::successors(Some(*last), back).map(str::to_owned).collect();
-        way.reverse();
-        return Some(way);
-    }
-    None
+fn circles(uses: &Uses) -> Vec<Vec<String>> {
+    let names: Vec<&String> = uses.keys().collect();
+    let next = |name: &&String| uses[*name].iter().collect::<Vec<_>>();
+    // What is in no circle is alone in its part: only where several are, a way back is looked for.
+    let parts = strongly_connected_components(&names, next);
+    let mut within: Vec<&String> =
+        parts.into_iter().filter(|part| part.len() > 1).flatten().collect();
+    within.sort_unstable();
+    let ways = within.into_iter().filter_map(|name| bfs_loop(&name, next));
+    // Each ends where it starts.
+    ways.map(|way| way[..way.len() - 1].iter().map(|name| (*name).clone()).collect()).collect()
 }
 
 sdk::rule!(check);

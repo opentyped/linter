@@ -2,9 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use packager::{Reach, Source};
+use manifest::{Reach, Source};
 
-use path::above;
+use word::path::above;
 
 use crate::{Graph, Package};
 

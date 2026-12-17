@@ -1,7 +1,6 @@
 # 64 MB, MIT: https://huggingface.co/minishlab/potion-code-16M. It has a vector for each piece of a word,
 # and what a text means is the mean of its own: it reads ten thousand declarations in a second.
 name = "potion"
-about = "finds code by what a question means, beside its words: a file of 64 MB, read once"
 
 [weights]
 url = "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/model.safetensors"

@@ -1,9 +1,9 @@
 use std::slice;
 
 use lang::Names;
-use path::{join, within};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
+use word::path::{join, within};
 
 use crate::{File, Graph, index::Index, module::module, typed::Typing};
 

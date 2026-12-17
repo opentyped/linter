@@ -3,20 +3,12 @@
 
 use lang::{Kind, Node, Param};
 
-use crate::{File, Graph};
+use crate::Graph;
 
 /// Code in signatures.
 pub struct Outline<'a>(pub &'a Graph);
 
 impl Outline<'_> {
-    /// What `file` declares, each on a line after its own, what is in it further in; nothing when
-    /// that is nothing. Test code is left out, and what is not `public` when only that is asked.
-    #[must_use]
-    pub fn outline(&self, file: &File, public: bool) -> Option<String> {
-        let lines = self.outlined(self.0.nodes_of(file).first()?, 1, public);
-        if lines.is_empty() { None } else { Some(format!("{}\n{}\n", file.path, lines.join("\n"))) }
-    }
-
     /// What `node` is in one line: its kind and name, what it takes and returns, and what is in it.
     #[must_use]
     pub fn says(&self, node: &Node) -> String {
@@ -25,25 +17,6 @@ impl Outline<'_> {
         let parts: Vec<String> = parts.filter(|part| is_part(part.kind)).map(typed).collect();
         let seen = if node.public { "pub " } else { "" };
         format!("{seen}{}{}", says(node), braced(&parts))
-    }
-
-    fn outlined(&self, around: &Node, depth: usize, public: bool) -> Vec<String> {
-        let nodes = self.0.nodes_of(&self.0.files[around.file as usize]);
-        let inside = nodes.iter().filter(|node| node.parent == Some(around.id) && !node.test);
-        let mut lines = Vec::new();
-        for node in inside.filter(|node| !is_part(node.kind)) {
-            // What is in a function is for who reads that.
-            let callable = matches!(node.kind, Kind::Function | Kind::Method);
-            let within = if callable { Vec::new() } else { self.outlined(node, depth + 1, public) };
-            // One that holds something public is shown for it.
-            if public && !node.public && within.is_empty() {
-                continue;
-            }
-            let (indent, line) = ("  ".repeat(depth), node.span.first);
-            lines.push(format!("{indent}{line} {}", self.says(node)));
-            lines.extend(within);
-        }
-        lines
     }
 }
 

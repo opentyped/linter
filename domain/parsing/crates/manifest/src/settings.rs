@@ -5,9 +5,9 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::{Context as _, Result};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use packager::{Aliasing, Spot};
-use path::{above, along, parent, within};
+use word::path::{above, along, parent, within};
 
+use crate::{Aliasing, Spot};
 use crate::{
     Ecosystem, Package,
     alias::{Alias, Aliases},

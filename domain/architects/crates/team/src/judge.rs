@@ -4,7 +4,8 @@ use anyhow::Result;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
-use team::Team;
+
+use crate::Team;
 
 /// What can be asked of architects.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]

@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use arch::{Arch, Lock};
-use catalog::{Catalog, Entry, Example, Subject};
+use arch::{Catalog, Entry, Example, Subject};
 use serde::Serialize;
 use source::Cache;
 

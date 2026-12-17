@@ -3,6 +3,7 @@
 
 mod accepted;
 mod arch;
+mod catalog;
 mod draft;
 mod equipment;
 mod kept;
@@ -11,6 +12,7 @@ mod text;
 
 pub use accepted::{Accepted, Problem};
 pub use arch::{Arch, Checked, settle};
+pub use catalog::{Catalog, Entry, Example, Subject};
 pub use draft::Draft;
 pub use equipment::Equipment;
 pub use host::{Finding, Findings, Programs, Project, located};

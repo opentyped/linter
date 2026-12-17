@@ -1,6 +1,6 @@
 //! Names that stand for others: `@/*` for `src/*`, `./icons/*` for `./dist/icons/*.js`.
 
-use path::along;
+use word::path::along;
 
 use crate::pattern::Pattern;
 

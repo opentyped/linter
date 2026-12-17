@@ -10,8 +10,8 @@ anyhow.workspace = true
 clap.workspace = true
 rmcp.workspace = true
 source.workspace = true
+team.workspace = true
 tokio.workspace = true
-tool.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

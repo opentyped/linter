@@ -3,10 +3,10 @@
 use std::{cmp::Reverse, slice, sync::Arc};
 
 use lang::Language;
-use packager::{Dependency, Entry, Manifest, Parent, Place, Source, Version};
-use path::{along, join, parent, within};
+use word::path::{along, join, parent, within};
 
 use crate::alias::{Alias, Aliases};
+use crate::{Dependency, Entry, Manifest, Parent, Place, Source, Version};
 
 /// Makes the directory `one` is taken from, when it is, start at the root: it is said from
 /// `directory`.

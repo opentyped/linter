@@ -1,22 +1,23 @@
 use std::{
     path::PathBuf,
-    sync::Mutex,
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use arch::Arch;
-use chat::Endpoint;
+use futures::future::try_join_all;
 use index::Index;
-use rayon::ThreadPoolBuilder;
 use serde::{Deserialize, Serialize};
 use source::Cache;
 use store::{job, note};
+use team::Toolbox;
 use team::{Architect, Team};
-use tool::Toolbox;
 
 use crate::{
+    Endpoint,
     parts::parts,
+    watch::Told,
     work::{Desk, Limits, Outcome},
 };
 
@@ -52,7 +53,7 @@ impl Run {
     ///
     /// When there is none of that name, or the repository cannot be read. What goes wrong with one is in its
     /// outcome.
-    pub fn work(&self, names: &[String], told: &(dyn Fn(&str) + Sync)) -> Result<Vec<Outcome>> {
+    pub async fn work(&self, names: &[String], told: Told) -> Result<Vec<Outcome>> {
         let team = Team::of(&self.directory, &self.cache)?;
         names.iter().try_for_each(|name| team.find(name).map(drop))?;
         let index = Index::open(&self.directory, &self.cache)?;
@@ -66,24 +67,23 @@ impl Run {
                 _ => waves.push(vec![one]),
             }
         }
-        let toolbox = Toolbox::new(Some(self.directory.clone()), self.cache.clone());
         let desk = Desk {
-            endpoint: &self.endpoint,
-            toolbox: &toolbox,
-            folder: &index.folder,
-            cache: &self.cache,
+            model: self.endpoint.model()?,
+            toolbox: Arc::new(Toolbox::new(Some(self.directory.clone()), self.cache.clone())),
+            folder: index.folder.clone(),
+            cache: self.cache.clone(),
             limits: self.limits,
             told,
         };
         let mut outcomes = Vec::new();
         for wave in waves {
-            outcomes.extend(self.wave(&index, desk, &wave)?);
+            outcomes.extend(self.wave(&index, &desk, &wave).await?);
         }
         Ok(outcomes)
     }
 
     /// Has all of `wave` work at once.
-    fn wave(&self, index: &Index, desk: Desk, wave: &[&Architect]) -> Result<Vec<Outcome>> {
+    async fn wave(&self, index: &Index, desk: &Desk, wave: &[&Architect]) -> Result<Vec<Outcome>> {
         // What an earlier run left is of nobody who still asks for it, and would be paid for.
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let queue = job::db::queue(&index.store, &format!("architects {now}"), TAKEN)?;
@@ -98,24 +98,18 @@ impl Run {
                 job::db::add(&queue, &Work { architect: name.clone(), part })?;
             }
         }
-        let outcomes = Mutex::new(Vec::new());
-        let work = |who: usize| -> Result<()> {
+        let worker = async |who: usize| -> Result<Vec<Outcome>> {
+            let mut outcomes = Vec::new();
             while let Some(job) = job::db::take(&queue, &who.to_string())? {
                 let Work { architect, part } = job.work()?;
-                let outcome = desk.work(&architect, part);
+                outcomes.push(desk.work(architect, part).await);
                 // What it cost is spent: it is not for another to try.
                 job.done()?;
-                outcomes.lock().ok().context("another one failed")?.push(outcome);
             }
-            Ok(())
+            Ok(outcomes)
         };
-        // One for each thread, and none is ever taken over by one that waits for something else.
-        let pool = ThreadPoolBuilder::new().num_threads(self.parallel.max(1)).build()?;
-        pool.broadcast(|it| work(it.index())).into_iter().collect::<Result<()>>()?;
-        let mut outcomes = outcomes.into_inner().ok().context("one failed")?;
-        outcomes.sort_by(|a: &Outcome, b: &Outcome| {
-            (&a.architect, &a.part).cmp(&(&b.architect, &b.part))
-        });
+        let mut outcomes = try_join_all((0..self.parallel.max(1)).map(worker)).await?.concat();
+        outcomes.sort_by(|a, b| (&a.architect, &a.part).cmp(&(&b.architect, &b.part)));
         Ok(outcomes)
     }
 }

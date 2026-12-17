@@ -1,10 +1,14 @@
 use std::{fmt::Write as _, fs, path::Path, sync::OnceLock, time::UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
-use graph::{Graph, Search};
-use model::{Definition, Model};
+use graph::{Graph, Text};
 use source::{Cache, Code, Files, Folder, Languages, digest};
 use store::{Encoder, Store, Symbols, about};
+
+use crate::{
+    definition::{Definition, Part},
+    model::Model,
+};
 
 /// A model, as the store has it.
 struct Meant<'a>(&'a Model);
@@ -88,7 +92,7 @@ impl Index {
             return Ok(false);
         }
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
-        let texts = Search(&graph).texts(root)?;
+        let texts = Text::all(&graph, root)?;
         self.store.keep(&stamp, &graph, &texts, self.model()?.map(Meant).as_ref())?;
         Ok(true)
     }
@@ -118,7 +122,7 @@ impl Index {
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
         if self.model.get().is_none() && self.has_meaning()? {
-            let kept = |part: &model::Part| self.cache.get(&part.url, &part.sha256);
+            let kept = |part: &Part| self.cache.get(&part.url, &part.sha256);
             let model = Model::new(&Definition::own()?, kept)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }

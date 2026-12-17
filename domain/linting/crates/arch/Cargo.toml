@@ -10,16 +10,21 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-catalog.workspace = true
 graph.workspace = true
 host.workspace = true
 kdl.workspace = true
+lang.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 source.workspace = true
 spec.workspace = true
 
 [dev-dependencies]
 git2.workspace = true
 simple_txtar.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

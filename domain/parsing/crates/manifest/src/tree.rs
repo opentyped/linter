@@ -3,9 +3,9 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
-use packager::Other;
-use path::{along, parent, starts};
+use word::path::{along, parent, starts};
 
+use crate::Other;
 use crate::Package;
 
 /// Where they are, and which.

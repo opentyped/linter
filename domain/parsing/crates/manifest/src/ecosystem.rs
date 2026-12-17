@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use lang::Language;
-use packager::{Aliasing, Covers, Packager};
-use path::{along, parent};
+use word::path::{along, parent};
 
+use crate::{Aliasing, Covers, Packager};
 use crate::{Package, Workspace, pattern::Pattern, tree::Tree};
 
 /// What knows the packages of one language.

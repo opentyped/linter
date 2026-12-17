@@ -1,6 +1,9 @@
 //! Finds its way in a codebase, for people and scripts.
 
-use std::{path::PathBuf, process::ExitCode};
+use std::{
+    io::{Write as _, stdout},
+    path::PathBuf,
+};
 
 use anyhow::Result;
 use ask::Ask;
@@ -32,37 +35,28 @@ enum Command {
     Ask(Ask),
 }
 
-fn main() -> ExitCode {
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            say::error(&format!("{error:#}"));
-            ExitCode::from(2)
-        }
-    }
-}
-
-fn run() -> Result<()> {
+fn main() -> Result<()> {
     let Arguments { directory, json, ask } = Arguments::parse();
     let cache = Cache::own()?;
     match ask {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;
-            say::line(&format!("{} is indexed", index.folder.root.display()));
+            line(&format!("{} is indexed", index.folder.root.display()));
         }
         Command::Watch => {
             let index = Index::open(&directory, &cache)?;
-            say::line(&format!("{} is watched", index.folder.root.display()));
-            index.watch(|| say::line("the code changed, and is indexed"))?;
+            line(&format!("{} is watched", index.folder.root.display()));
+            index.watch(|| line("the code changed, and is indexed"))?;
         }
         Command::Ask(ask) => {
             let found = ask.answer(&Index::open(&directory, &cache)?)?;
-            say::line(&if json {
-                serde_json::to_string_pretty(&found)?
-            } else {
-                found.to_string()
-            });
+            line(&if json { serde_json::to_string_pretty(&found)? } else { found.to_string() });
         }
     }
     Ok(())
+}
+
+/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
+fn line(text: &str) -> bool {
+    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }

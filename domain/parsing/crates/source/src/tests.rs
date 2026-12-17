@@ -5,7 +5,7 @@ use std::{collections::HashSet, sync::Arc};
 use anyhow::Result;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use lang::Language;
-use path::{above, parent};
+use word::path::{above, parent};
 
 /// Those of a codebase.
 pub(crate) struct Tests {

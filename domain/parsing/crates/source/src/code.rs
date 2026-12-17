@@ -3,9 +3,9 @@ use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 use anyhow::{Context as _, Error, Result};
 use lang::{Extract, Kind, Language, Node, Parser, Span};
 use manifest::{Package, Packages, Tree};
-use path::within;
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
+use word::path::within;
 
 use crate::{Cache, Installed, Languages, Modules, tests::Tests};
 

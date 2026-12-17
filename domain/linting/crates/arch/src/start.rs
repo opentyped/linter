@@ -2,8 +2,8 @@
 
 use std::{collections::BTreeSet, fs, path::Path};
 
+use crate::catalog::{Catalog, Entry, Subject};
 use anyhow::{Context as _, Result, ensure};
-use catalog::{Catalog, Entry, Subject};
 use source::Files;
 use spec::Spec;
 

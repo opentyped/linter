@@ -3,7 +3,11 @@
 mod feed;
 mod page;
 
-use std::{path::PathBuf, process::ExitCode};
+use std::{
+    io::{Write as _, stderr, stdout},
+    path::PathBuf,
+    process::ExitCode,
+};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -38,7 +42,7 @@ enum Task {
 /// 0: nothing found. 1: findings. 2: the check itself did not work.
 fn main() -> ExitCode {
     run().unwrap_or_else(|error| {
-        say::error(&format!("{error:#}"));
+        drop(writeln!(stderr(), "error: {error:#}"));
         ExitCode::from(2)
     })
 }
@@ -49,10 +53,15 @@ fn run() -> Result<ExitCode> {
     let command = match task {
         Task::Command(command) => command,
         Task::Ui { port } => {
-            return page::serve(&directory, &cache, port).map(|()| ExitCode::SUCCESS);
+            return page::serve(&directory, &cache, port, line).map(|()| ExitCode::SUCCESS);
         }
     };
     let answer = command.run(&directory, &cache)?;
-    say::line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
+    line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
     Ok(ExitCode::from(u8::from(!answer.is_well())))
+}
+
+/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
+fn line(text: &str) -> bool {
+    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }

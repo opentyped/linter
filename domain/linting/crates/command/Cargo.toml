@@ -11,7 +11,6 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 arch.workspace = true
-catalog.workspace = true
 clap.workspace = true
 graph.workspace = true
 host.workspace = true

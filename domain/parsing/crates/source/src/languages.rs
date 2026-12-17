@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result, anyhow, ensure};
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, Packaging};
 use manifest::Ecosystem;
-use packager::Packager;
+use manifest::Packager;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
 use crate::{Modules, digest};

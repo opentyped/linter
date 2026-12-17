@@ -9,7 +9,7 @@ use anyhow::Result;
 use clap::Parser;
 use rmcp::{ServiceExt as _, transport::stdio};
 use source::Cache;
-use tool::Toolbox;
+use team::Toolbox;
 
 use crate::server::Server;
 

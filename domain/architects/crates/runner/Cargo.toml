@@ -11,17 +11,21 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 arch.workspace = true
-team.workspace = true
-chat.workspace = true
+futures.workspace = true
 index.workspace = true
-rayon.workspace = true
+reqwest-middleware.workspace = true
+reqwest-retry.workspace = true
+rig-agent.workspace = true
+rig-core.workspace = true
+rig-reqwest.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 source.workspace = true
 spec.workspace = true
 store.workspace = true
-tool.workspace = true
+team.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

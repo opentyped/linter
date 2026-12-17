@@ -10,15 +10,10 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 arch = { path = "domain/linting/crates/arch" }
-chat = { path = "domain/architects/crates/chat" }
 runner = { path = "domain/architects/crates/runner" }
 team = { path = "domain/architects/crates/team" }
-tool = { path = "domain/architects/crates/tool" }
 config = { path = "domain/linting/crates/config" }
 command = { path = "domain/linting/crates/command" }
-catalog = { path = "domain/linting/crates/catalog" }
-path = { path = "packages/path" }
-say = { path = "packages/say" }
 word = { path = "packages/word" }
 manifest = { path = "domain/parsing/crates/manifest" }
 source = { path = "domain/parsing/crates/source" }
@@ -26,11 +21,9 @@ graph = { path = "domain/indexing/crates/graph" }
 host = { path = "domain/linting/crates/host" }
 sdk = { path = "domain/linting/crates/sdk" }
 lang = { path = "domain/parsing/crates/lang" }
-model = { path = "domain/indexing/crates/model" }
 ask = { path = "domain/indexing/crates/ask" }
 index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
-packager = { path = "domain/parsing/crates/packager" }
 pack = { path = "domain/parsing/crates/pack" }
 spec = { path = "domain/linting/crates/spec" }
 anyhow = "1"
@@ -38,6 +31,7 @@ anyhow = "1"
 cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
+futures = "0.3"
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
 # Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
@@ -46,7 +40,14 @@ include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }
 kdl = "6.7"
 leiden-rs = { version = "0.8.1", default-features = false }
+pathfinding = "4.17"
 rayon = "1.12"
+reqwest-middleware = "0.5"
+reqwest-retry = "0.9"
+# The loop of an agent, and every endpoint it may be had from.
+rig-agent = "0.44"
+rig-core = { version = "0.44", default-features = false }
+rig-reqwest = { version = "0.44", features = ["reqwest-middleware"] }
 rmcp = { version = "3.15", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21"
 model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }
@@ -66,8 +67,7 @@ simple_txtar = "1.1"
 sqlite-vec = "0.1.9"
 thread_local = "1"
 tiny_http = "0.12"
-# For `rmcp` alone: nothing else here waits.
-tokio = { version = "1.54", features = ["macros", "rt"] }
+tokio = { version = "1.54", features = ["macros", "rt", "rt-multi-thread"] }
 toml = "1"
 saphyr = { version = "0.4.1", default-features = false }
 # `wasm` re-exports the wasmtime its C API is built with: keep both at one version.

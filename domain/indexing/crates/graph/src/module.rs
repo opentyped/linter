@@ -4,7 +4,7 @@
 use std::{borrow::Cow, collections::HashMap};
 
 use lang::{Here, Imports, Language};
-use path::{join, parent};
+use word::path::{join, parent};
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]

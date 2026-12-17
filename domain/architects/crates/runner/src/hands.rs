@@ -1,12 +1,22 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{Context as _, Result, ensure};
+use rig_core::{
+    message::ToolName,
+    tool::{DynamicTool, ToolExecutionError, ToolOutput},
+    wasm_compat::WasmBoxedFuture,
+};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use source::Folder;
 use team::Architect;
-use tool::{Tool, Toolbox};
+use team::{Tool, Toolbox};
+use tokio::task::spawn_blocking;
 
 /// How many letters an answer has at most: what is longer is not read either, and is paid for.
 const MOST: usize = 40_000;
@@ -43,20 +53,20 @@ enum Touch {
 }
 
 /// What an architect can do: with its tools, and with the files that are its own.
-pub(crate) struct Hands<'a> {
-    toolbox: &'a Toolbox,
-    folder: &'a Folder,
-    architect: &'a Architect,
+pub(crate) struct Hands {
+    toolbox: Arc<Toolbox>,
+    folder: Folder,
+    architect: Architect,
     tools: Vec<Tool>,
 }
 
-impl<'a> Hands<'a> {
+impl Hands {
     /// Those of `architect`.
     pub(crate) fn of(
-        architect: &'a Architect,
-        toolbox: &'a Toolbox,
-        folder: &'a Folder,
-    ) -> Result<Self> {
+        architect: Architect,
+        toolbox: Arc<Toolbox>,
+        folder: Folder,
+    ) -> Result<Arc<Self>> {
         let all = toolbox.tools();
         let wanted = &architect.definition.tools;
         for name in wanted {
@@ -70,16 +80,32 @@ impl<'a> Hands<'a> {
         let changes = !architect.definition.writes.is_empty();
         let touch = Tool::of::<Touch>().into_iter().filter(|tool| changes || tool.name == "read");
         let tools = all.into_iter().filter(|tool| wanted.contains(&tool.name)).chain(touch);
-        Ok(Self { toolbox, folder, architect, tools: tools.collect() })
+        let tools = tools.collect();
+        Ok(Arc::new(Self { toolbox, folder, architect, tools }))
     }
 
-    /// Its tools, as an endpoint is told of them.
-    pub(crate) fn tools(&self) -> Vec<Value> {
-        self.tools.iter().map(Tool::function).collect()
+    /// Its tools, to be called by an agent.
+    pub(crate) fn tools(self: &Arc<Self>) -> Result<Vec<DynamicTool>> {
+        let one = |tool: &Tool| {
+            let Tool { name, description, takes } = tool.clone();
+            let (hands, called) = (Arc::clone(self), name.clone());
+            let call = move |given: Value| -> WasmBoxedFuture<'static, _> {
+                let (hands, called) = (Arc::clone(&hands), called.clone());
+                let given = given.as_object().cloned().unwrap_or_default();
+                // It reads a whole codebase: others go on meanwhile.
+                let answer = spawn_blocking(move || hands.call(&called, given));
+                Box::pin(async move {
+                    let answer = answer.await.map(ToolOutput::text);
+                    answer.map_err(|error| ToolExecutionError::other(error.to_string()))
+                })
+            };
+            Ok(DynamicTool::new(ToolName::new(name)?, description, Value::Object(takes), call))
+        };
+        self.tools.iter().map(one).collect()
     }
 
     /// What the tool called `name` answers; what went wrong is an answer too.
-    pub(crate) fn call(&self, name: &str, arguments: Map<String, Value>) -> String {
+    fn call(&self, name: &str, arguments: Map<String, Value>) -> String {
         let answer = self.done(name, arguments);
         let answer = answer.unwrap_or_else(|error| format!("that did not work: {error:#}"));
         if answer.len() <= MOST {
@@ -127,7 +153,7 @@ impl<'a> Hands<'a> {
     }
 
     /// Where the file at `path` is, when it is one it may change. What a link leads to may be another's.
-    fn own(&self, path: &str) -> Result<std::path::PathBuf> {
+    fn own(&self, path: &str) -> Result<PathBuf> {
         let path = self.folder.path(path)?;
         let own = &self.architect.definition.writes;
         ensure!(

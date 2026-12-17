@@ -8,8 +8,8 @@ use rmcp::{
     },
     service::RequestContext,
 };
+use team::Toolbox;
 use tokio::task::spawn_blocking;
-use tool::Toolbox;
 
 /// What an agent is told of all this before it asks for anything.
 const ABOUT: &str = "\

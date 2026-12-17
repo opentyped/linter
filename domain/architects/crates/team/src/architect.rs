@@ -4,7 +4,7 @@ use include_dir::{Dir, File};
 use serde::Deserialize;
 
 /// One, as written in its file.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     /// What it is called.
@@ -34,7 +34,7 @@ pub struct Definition {
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who
 /// did it.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Done {
     /// Files that are there.
@@ -56,7 +56,7 @@ impl Done {
 }
 
 /// One, with what it should know.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Architect {
     /// What its file says.
     pub definition: Definition,
@@ -66,7 +66,7 @@ pub struct Architect {
 }
 
 /// Something an architect should know.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Skill {
     /// All of it, in Markdown.
     pub text: String,

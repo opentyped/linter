@@ -6,15 +6,14 @@ rust-version.workspace = true
 description = "Has agents judge and describe a codebase, many at once"
 
 [dependencies]
-say.workspace = true
 anyhow.workspace = true
-team.workspace = true
-chat.workspace = true
 clap.workspace = true
 index.workspace = true
 runner.workspace = true
 source.workspace = true
 store.workspace = true
+team.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

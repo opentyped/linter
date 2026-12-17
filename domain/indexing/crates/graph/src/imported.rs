@@ -2,7 +2,7 @@
 
 use lang::{Binding, Here, Kind, Path, Root};
 
-use path::{along, join, parent, within};
+use word::path::{along, join, parent, within};
 
 use crate::{
     File, Origin, Spelled, Target,

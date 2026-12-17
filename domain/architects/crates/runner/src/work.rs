@@ -1,16 +1,18 @@
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    sync::{Arc, atomic::Ordering},
+};
 
-use anyhow::{Result, ensure};
-use chat::{Answer, Call, Endpoint};
-use serde_json::{Value, json};
+use anyhow::{Result, anyhow};
+use rig_agent::{AgentBuilder, run::PromptError};
+use rig_core::{DynModel, operation::Completion};
 use source::{Cache, Folder};
-use team::Team;
-use tool::Toolbox;
+use team::{Team, Toolbox};
 
-use crate::hands::Hands;
-
-/// How often who says that it is done, and is not, is told so.
-const REMINDED: u32 = 3;
+use crate::{
+    hands::Hands,
+    watch::{Held, Told, Watch},
+};
 
 /// How much one piece of work may take.
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +24,7 @@ pub struct Limits {
 }
 
 /// What came of one piece of work.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Outcome {
     /// Whose it was.
     pub architect: String,
@@ -30,117 +32,100 @@ pub struct Outcome {
     pub part: Option<String>,
     /// What was said at the end.
     pub says: String,
-    /// What the linter says is missing.
-    pub missing: Vec<String>,
     /// Why it was not brought to an end.
     pub trouble: Option<String>,
     /// How many answers it took.
     pub turns: u32,
     /// How many tokens.
     pub tokens: u64,
+    /// What that cost in dollars, when the endpoint says so.
+    pub cost: Option<f64>,
 }
 
-/// What one piece of work is done with.
-#[derive(Clone, Copy)]
-pub(crate) struct Desk<'a> {
-    pub(crate) endpoint: &'a Endpoint,
-    pub(crate) toolbox: &'a Toolbox,
-    pub(crate) folder: &'a Folder,
-    pub(crate) cache: &'a Cache,
+/// What work is done with.
+#[derive(Clone)]
+pub(crate) struct Desk {
+    pub(crate) model: DynModel<Completion>,
+    pub(crate) toolbox: Arc<Toolbox>,
+    pub(crate) folder: Folder,
+    pub(crate) cache: Cache,
     pub(crate) limits: Limits,
-    /// Who is told what is going on.
-    pub(crate) told: &'a (dyn Fn(&str) + Sync),
+    pub(crate) told: Told,
 }
 
-impl Desk<'_> {
+/// What a piece of work is called: whose it is, and of which part.
+fn title(architect: &str, part: Option<&str>) -> String {
+    let part = part.and_then(|part| part.split('`').nth(1));
+    part.map_or_else(|| architect.to_owned(), |part| format!("{architect} of {part}"))
+}
+
+impl Desk {
     /// Has the architect called `name` work on `part`, or on all.
-    pub(crate) fn work(self, name: &str, part: Option<String>) -> Outcome {
+    pub(crate) async fn work(&self, name: String, part: Option<String>) -> Outcome {
         let mut outcome = Outcome {
-            architect: name.to_owned(),
+            architect: name,
             part,
             says: String::new(),
-            missing: Vec::new(),
             trouble: None,
             turns: 0,
             tokens: 0,
+            cost: None,
         };
-        outcome.trouble = self.talk(&mut outcome).err().map(|error| format!("{error:#}"));
+        let done = self.done(&mut outcome).await;
+        outcome.trouble = done.err().map(|error| format!("{error:#}"));
         outcome
     }
 
-    /// The conversation, until it is done: what came of it so far is in `outcome`.
-    fn talk(self, outcome: &mut Outcome) -> Result<()> {
-        let team = self.team()?;
-        let architect = team.ready(&outcome.architect)?;
-        let hands = Hands::of(architect, self.toolbox, self.folder)?;
-        let tools = hands.tools();
-        let part = outcome.part.as_ref().map_or_else(
+    async fn done(&self, outcome: &mut Outcome) -> Result<()> {
+        let (root, cache) = (self.folder.root.clone(), self.cache.clone());
+        let team = Team::of(&root, &cache)?;
+        let architect = team.ready(&outcome.architect)?.clone();
+        let (preamble, name) = (team.told(&architect), outcome.architect.clone());
+        // It is read again each time: the spec may be another by now.
+        let missing = move || missing(&root, &cache, &name).map_err(|error| format!("{error:#}"));
+        let watch = Arc::new(Watch {
+            title: outcome.title(),
+            most: self.limits.tokens,
+            told: Arc::clone(&self.told),
+            missing: Arc::new(missing),
+            turns: 0.into(),
+            tokens: 0.into(),
+            reminded: 0.into(),
+        });
+        let hands = Hands::of(architect, Arc::clone(&self.toolbox), self.folder.clone())?;
+        let agent = AgentBuilder::new(self.model.clone()).preamble(preamble);
+        let agent = agent
+            .dynamic_tools(hands.tools()?)
+            .add_hook(Held(Arc::clone(&watch)))
+            .record_to(Held(Arc::clone(&watch)))
+            .build();
+        let asked = outcome.part.as_ref().map_or_else(
             || "Begin.".to_owned(),
             |part| format!("Your part of the code is {part}. Others have the rest: look there only at what yours uses, or is used by. Begin."),
         );
-        let mut said = vec![
-            json!({ "role": "system", "content": team.told(architect) }),
-            json!({ "role": "user", "content": part }),
-        ];
-        let mut reminded = 0;
-        loop {
-            let Limits { turns, tokens } = self.limits;
-            ensure!(outcome.turns < turns, "it was not done in {turns} answers");
-            ensure!(outcome.tokens < tokens, "it was not done with {tokens} tokens");
-            let Answer { message, text, calls, tokens } =
-                self.endpoint.answer(&said, &tools, &wait)?;
-            outcome.turns += 1;
-            outcome.tokens += tokens;
-            said.push(message);
-            if !calls.is_empty() {
-                let names: Vec<&str> = calls.iter().map(|call| call.name.as_str()).collect();
-                (self.told)(&format!("{}: {}", outcome.title(), names.join(", ")));
-                said.extend(calls.into_iter().map(|call| answered(&hands, call)));
-                continue;
-            }
-            outcome.says = text;
-            // It is read again: the spec may be another by now.
-            outcome.missing = self.team()?.missing(&architect.definition.done);
-            if outcome.missing.is_empty() {
-                return Ok(());
-            }
-            ensure!(reminded < REMINDED, "it says that it is done, and is not");
-            reminded += 1;
-            said.push(reminder(&outcome.missing));
-        }
-    }
-
-    fn team(self) -> Result<Team> {
-        Team::of(Path::new(&self.folder.root), self.cache)
+        let answer = agent.prompt(asked).max_turns(self.limits.turns as usize).await;
+        outcome.turns = watch.turns.load(Ordering::Relaxed);
+        outcome.tokens = watch.tokens.load(Ordering::Relaxed);
+        let answer = answer.map_err(|error| match error {
+            PromptError::Cancelled { reason, .. } => anyhow!(reason),
+            other => other.into(),
+        })?;
+        outcome.cost = answer.usage.cost.map(|cost| cost.total);
+        outcome.says = answer.output();
+        Ok(())
     }
 }
 
-/// What comes of `call`, as the endpoint is told it.
-fn answered(hands: &Hands, call: Call) -> Value {
-    let Call { id, name, arguments } = call;
-    let answer = match arguments {
-        Ok(arguments) => hands.call(&name, arguments),
-        Err(error) => error,
-    };
-    json!({ "role": "tool", "tool_call_id": id, "content": answer })
-}
-
-fn reminder(missing: &[String]) -> Value {
-    let missing = missing.join("\n- ");
-    json!({ "role": "user", "content": format!("It is not done. The linter says:\n\n- {missing}") })
-}
-
-/// An endpoint that has no time is asked again later.
-fn wait(time: Duration) {
-    // linter:allow deny -- nothing is done at once here: it waits
-    std::thread::sleep(time);
+/// What the linter says is missing for the work of the architect called `name` to be done.
+fn missing(root: &Path, cache: &Cache, name: &str) -> Result<Vec<String>> {
+    let team = Team::of(root, cache)?;
+    Ok(team.missing(&team.find(name)?.definition.done))
 }
 
 impl Outcome {
     /// Whose it was, and of which part.
     #[must_use]
     pub fn title(&self) -> String {
-        let part = self.part.as_ref().and_then(|part| part.split('`').nth(1));
-        part.map_or_else(|| self.architect.clone(), |part| format!("{} of {part}", self.architect))
+        title(&self.architect, self.part.as_deref())
     }
 }

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use lang::{Binding, Gives, Here, Inherited, Named, Names, Path, Space, Stand};
-use packager::{Dependency, Purpose, Source};
+use manifest::{Dependency, Purpose, Source};
 
 use manifest::Settings;
 

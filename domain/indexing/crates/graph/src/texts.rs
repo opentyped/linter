@@ -7,7 +7,7 @@ use anyhow::{Context as _, Result};
 use lang::{Kind, Node, Shape, Span};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-use crate::{File, Graph, search::Search};
+use crate::{File, Graph};
 
 /// What is written of one declaration.
 #[derive(Debug)]
@@ -20,19 +20,19 @@ pub struct Text {
     pub text: String,
 }
 
-impl Search<'_> {
-    /// The text of each declaration that is not in a function, of the code under `root`; not of
+impl Text {
+    /// The text of each declaration of `graph` that is not in a function, of the code under `root`; not of
     /// tests.
     ///
     /// # Errors
     ///
     /// When a file cannot be read.
-    pub fn texts(&self, root: &Path) -> Result<Vec<Text>> {
-        let files = self.0.files.iter().filter(|file| !file.test && !file.nodes.is_empty());
+    pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
+        let files = graph.files.iter().filter(|file| !file.test && !file.nodes.is_empty());
         let files: Vec<&File> = files.collect();
-        let read = |file: &&File| -> Result<Vec<Text>> {
+        let read = |file: &&File| -> Result<Vec<Self>> {
             let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
-            Ok(texts(self.0, file, &String::from_utf8_lossy(&text)))
+            Ok(texts(graph, file, &String::from_utf8_lossy(&text)))
         };
         // The first that fails is told of, the same one every time.
         let read: Vec<_> = files.par_iter().map(read).collect();

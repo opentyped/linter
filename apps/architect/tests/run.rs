@@ -121,15 +121,15 @@ fn what_is_found_is_noted() -> Result<()> {
         1 => calls(&[
             ("show", json!({ "name": "bank/a.py:save" })),
             ("note", json!({ "name": "bank/a.py:save", "text": "does nothing", "by": "somebody" })),
-            ("write", json!({ "path": "bank/a.py", "text": "" })),
         ]),
+        2 => calls(&[("write", json!({ "path": "bank/a.py", "text": "" }))]),
         _ => says("one could go"),
     })?;
     let (code, said) = work(&place, &model, "slop", &[])?;
     assert_eq!(code, Some(0), "{said}");
     // One piece of work for each part, and the arch directory has none.
-    assert!(said.contains("2 pieces of work, 0 not done, 220 tokens"), "{said}");
-    assert!(said.contains("## slop of bank (2 answers, 110 tokens)\none could go"), "{said}");
+    assert!(said.contains("2 pieces of work, 0 not done, 420 tokens"), "{said}");
+    assert!(said.contains("## slop of bank (3 answers, 210 tokens)\none could go"), "{said}");
     let asked = model.asked();
     let (key, last) = asked.last().context("nothing was asked")?;
     assert_eq!(
@@ -145,7 +145,7 @@ fn what_is_found_is_noted() -> Result<()> {
         answer(3)
     );
     // It has no tool to change anything with.
-    assert!(answer(5).contains("`write` is no tool of yours"), "{}", answer(5));
+    assert!(answer(6).contains("`write` is no tool of yours"), "{}", answer(6));
     assert_eq!(read_to_string(place.join("shop/b.py"))?, "def sell():\n    return 1\n");
     // Each part said it once: it is by who said it, whoever that claimed to be.
     let (_, notes) = run(&place, &["notes", "slop"])?;
@@ -203,18 +203,18 @@ fn it_takes_no_more_than_it_may() -> Result<()> {
     let place = made("ended")?;
     let model = Model::start(|_, _| calls(&[("files", json!({}))]))?;
     let (code, said) = work(&place, &model, "names", &["--turns", "3"])?;
-    assert_eq!(code, Some(1), "{said}");
-    assert!(said.contains("not done: it was not done in 3 answers"), "{said}");
+    assert_eq!(code, Some(2), "{said}");
+    assert!(said.contains("not done: reached the max turns limit of 3"), "{said}");
     assert_eq!(model.asked().len(), 6);
     let (_, said) = work(&place, &model, "names", &["--tokens", "150"])?;
     assert!(said.contains("not done: it was not done with 150 tokens"), "{said}");
     let refused =
         Model::start(|_, _| json!({ "status": 401, "error": { "message": "no such key" } }))?;
     let (code, said) = work(&place, &refused, "names", &[])?;
-    assert!(code == Some(1) && said.contains("no such key"), "{said}");
+    assert!(code == Some(2) && said.contains("no such key"), "{said}");
     // What is refused is not asked for again.
     assert_eq!(refused.asked().len(), 2);
     let (code, said) = run(&place, &["run", "names", "--model", "x", "--key", "NOT_THERE"])?;
-    assert!(code == Some(2) && said.contains("NOT_THERE"), "{said}");
+    assert!(code == Some(1) && said.contains("NOT_THERE"), "{said}");
     Ok(())
 }

@@ -11,10 +11,12 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 graph.workspace = true
-model.workspace = true
+model2vec-rs.workspace = true
 notify.workspace = true
+serde.workspace = true
 source.workspace = true
 store.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true
