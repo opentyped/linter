@@ -39,7 +39,8 @@ fn nothing_is_left_of_a_start_that_failed() -> Result<()> {
     }
     let none = Arch::open(&place, &cache).err().map(|error| error.to_string()).unwrap_or_default();
     assert!(none.ends_with("`linter init` writes one"), "{none}");
-    start(&place, &catalog, &cache)?.kept.keep()?;
+    // Who begins is told what to do with what is wrong already.
+    assert!(start(&place, &catalog, &cache)?.kept.keep()?.contains("`linter accept`"));
     assert!(Arch::open(&place, &cache).is_ok() && start(&place, &catalog, &cache).is_err());
     Ok(())
 }

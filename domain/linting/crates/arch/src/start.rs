@@ -16,12 +16,15 @@ use crate::{
 const FIRST: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
 
 const LAYERS: &str = "\
-// Layers come next, the most generic first. Each says what it may use:
+// Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
 //
 //     layer \"packages\" \"packages/*\" { uses }
 //     layer \"apps\" \"apps/*\" { uses \"packages\" }
 //
-// `linter catalog` lists what else can be held, and `linter add <name>` takes it in.
+// `linter catalog` lists what else can be held, and `linter add <name>` takes it in. `linter lock` after a change.
+//
+// What is wrong today need not be mended first: once the layers are there, `linter accept` keeps it as known, and
+// checks tell what is new from then on. That is for a person to decide.
 ";
 
 /// One to begin with for `directory`, in the languages of its files, from `catalog`. Nothing is written yet: what
