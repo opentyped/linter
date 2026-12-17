@@ -1,0 +1,49 @@
+//! `documented`: a file that stands for a package starts with a comment that says what that is, in
+//! a few lines: more is not read.
+//!
+//! ```kdl
+//! documented "packages/*/src/lib.rs" "apps/*/main.py" max=20
+//! ```
+//!
+//! It comes before all code, and in Python it may be a docstring.
+
+use sdk::{Config, File, Project, Result, Shape};
+
+fn check(config: &Config, project: &Project) -> Result {
+    let globs = config.words()?;
+    let max: u32 = config.prop("max")?;
+    let hint: Option<String> = config.prop("hint")?;
+    if globs.is_empty() {
+        return Err("`documented` takes the files that say what something is".to_owned());
+    }
+    let (files, mut found) = project.matching(project.code(), Some(&globs.join("|")));
+    for file in files {
+        let wrong = match said(file) {
+            0 => "does not start with what it is for".to_owned(),
+            lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
+            _ => continue,
+        };
+        found.push(file.finding(None, wrong).hinted(hint.clone()));
+    }
+    Ok(found)
+}
+
+/// How many lines of comment `file` starts with: none when there is code before them.
+fn said(file: File) -> u32 {
+    let pieces = file.pieces();
+    let comments = || pieces.iter().filter(|piece| piece.shape == Shape::Comment);
+    let Some(start) = comments().next().map(|first| first.line) else { return 0 };
+    // A file is a declaration too, and starts where it starts.
+    let declared = file.declarations().into_iter().skip(1).map(|one| one.line);
+    let named = file.references().into_iter().map(|one| one.line);
+    let code = pieces.iter().filter(|it| it.shape != Shape::Comment).map(|it| it.line);
+    if declared.chain(named).chain(code).any(|line| line < start) {
+        return 0;
+    }
+    // Each line of it may be a comment of its own.
+    let end =
+        comments().fold(start, |end, it| if it.line <= end + 1 { end.max(it.last) } else { end });
+    end - start + 1
+}
+
+sdk::rule!(check);

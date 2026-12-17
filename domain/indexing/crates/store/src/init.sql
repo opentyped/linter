@@ -49,7 +49,7 @@ create table if not exists called(
 
 create index if not exists called_name on called(name);
 
-create virtual table if not exists word using fts5(text, content='', tokenize='unicode61 tokenchars _');
+create virtual table if not exists word using fts5(text, content='', tokenize='porter unicode61 tokenchars _');
 
 -- What somebody said, or took time to work out: it stays.
 

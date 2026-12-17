@@ -23,6 +23,7 @@ rule "deny" "target/wasm32-wasip2/release/deny.wasm"
 rule "confine" "target/wasm32-wasip2/release/confine.wasm"
 rule "unused" "target/wasm32-wasip2/release/unused.wasm"
 rule "cycles" "target/wasm32-wasip2/release/cycles.wasm"
+rule "documented" "target/wasm32-wasip2/release/documented.wasm"
 rule "each" "target/wasm32-wasip2/release/each.wasm"
 rule "free" "target/wasm32-wasip2/release/free.wasm"
 rule "vague" "target/wasm32-wasip2/release/vague.wasm"
@@ -240,6 +241,7 @@ unused
 resolved "std::*"
 cycles "files"
 siblings max=2
+documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" "domain/linting/rules/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 hint="say what it is for, as who takes it would ask"
 once length=12
 free "struct|enum|union" path="*.rs" { except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions" }
 free "class" path="*.ts"

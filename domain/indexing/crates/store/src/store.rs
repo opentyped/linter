@@ -1,10 +1,13 @@
 use std::{
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, Once, PoisonError},
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use anyhow::{Context as _, Result, ensure};
-use rusqlite::{Connection, TransactionBehavior, ffi};
+use anyhow::{Context as _, Result};
+use rusqlite::{
+    Connection, TransactionBehavior,
+    auto_extension::{RawAutoExtension, register_auto_extension},
+};
 use sea_query::{SqliteQueryBuilder, Table};
 
 use crate::models::origin::{self, Origin};
@@ -22,24 +25,14 @@ pub struct Store {
     connection: Mutex<Connection>,
 }
 
-/// Has every database that is opened from now on know vectors.
+/// Has every database that is opened from now on know vectors: to say it again changes nothing.
 #[expect(unsafe_code, reason = "an extension that is built in is told of to SQLite by its address")]
 fn vectors() -> Result<()> {
-    static ONCE: Once = Once::new();
-    type Start = unsafe extern "C" fn(
-        *mut ffi::sqlite3,
-        *mut *mut std::ffi::c_char,
-        *const ffi::sqlite3_api_routines,
-    ) -> std::ffi::c_int;
-    let mut code = ffi::SQLITE_OK;
-    ONCE.call_once(|| {
-        let start = sqlite_vec::sqlite3_vec_init as *const ();
-        // SAFETY: it is the start of the extension, which has this shape whatever its binding says.
-        let start: Start = unsafe { std::mem::transmute(start) };
-        // SAFETY: it stays as long as the program runs.
-        code = unsafe { ffi::sqlite3_auto_extension(Some(start)) };
-    });
-    ensure!(code == ffi::SQLITE_OK, "SQLite takes no vectors: {code}");
+    let start = sqlite_vec::sqlite3_vec_init as *const ();
+    // SAFETY: it is the start of the extension, which has this shape whatever its binding says.
+    let start: RawAutoExtension = unsafe { std::mem::transmute(start) };
+    // SAFETY: it stays as long as the program runs.
+    unsafe { register_auto_extension(start) }?;
     Ok(())
 }
 

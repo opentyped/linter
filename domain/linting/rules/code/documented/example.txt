@@ -1,0 +1,42 @@
+-- arch/arch.spec --
+language "rust"
+language "python"
+language "go"
+rule "documented"
+
+documented "*/lib.rs" "*/__init__.py" "*/doc.go" max=2 hint="say it in two lines"
+-- bank/lib.rs --
+//! Keeps money.
+//! And gives it back.
+
+/// One.
+/// Two.
+/// Three.
+pub struct Wallet;
+-- late/lib.rs --
+use std::fmt;
+
+// Too late.
+pub struct Late(fmt::Error);
+-- long/lib.rs --
+//! One.
+//! Two.
+//! Three.
+pub struct Long;
+-- none/lib.rs --
+pub struct None;
+-- shop/__init__.py --
+#!/usr/bin/env python
+"""Sells things."""
+
+import os
+-- value/__init__.py --
+NAME = """Sells things."""
+-- web/doc.go --
+// Package web serves pages.
+package web
+-- findings --
+late/lib.rs: does not start with what it is for
+long/lib.rs: says what it is in 3 lines, more than 2
+none/lib.rs: does not start with what it is for
+value/__init__.py: does not start with what it is for

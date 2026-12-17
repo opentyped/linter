@@ -78,6 +78,11 @@ text = '''
 (return_statement) @return
 [(string) (integer) (float) (true) (false)] @literal
 (comment) @comment
+; A docstring is what says what something is, and no value (PEP 257).
+(module . (expression_statement . (string) @not .))
+(module . (expression_statement . (string) @comment .))
+(block . (expression_statement . (string) @not .))
+(block . (expression_statement . (string) @comment .))
 
 [
   (assignment left: (identifier) @local)

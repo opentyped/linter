@@ -14,7 +14,6 @@ lang.workspace = true
 leiden-rs.workspace = true
 manifest.workspace = true
 rayon.workspace = true
-rust-stemmers.workspace = true
 source.workspace = true
 word.workspace = true
 

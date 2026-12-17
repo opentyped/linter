@@ -1,7 +1,5 @@
 //! The words of code, as it is looked for by them.
 
-use rust_stemmers::{Algorithm, Stemmer};
-
 use crate::Text;
 
 /// How often the name of something counts as said in it.
@@ -10,7 +8,6 @@ const NAMED: u32 = 3;
 /// The words of `text`, as they are looked for: a name by its parts, and as a whole.
 #[must_use]
 pub fn spoken(text: &str) -> Vec<String> {
-    let stemmer = Stemmer::create(Algorithm::English);
     let is_part = |letter: char| letter.is_alphanumeric() || letter == '_';
     let mut words = Vec::new();
     for name in text.split(|letter| !is_part(letter)).filter(|name| !name.is_empty()) {
@@ -18,7 +15,7 @@ pub fn spoken(text: &str) -> Vec<String> {
         if parts.len() > 1 {
             words.push(name.to_lowercase());
         }
-        words.extend(parts.iter().map(|part| stemmer.stem(part).into_owned()));
+        words.extend(parts);
     }
     words
 }

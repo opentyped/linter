@@ -1,0 +1,17 @@
+[package]
+name = "rule-documented"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Files that say what they are for, and no more"
+
+[lib]
+name = "documented"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+sdk.workspace = true
+
+[lints]
+workspace = true
