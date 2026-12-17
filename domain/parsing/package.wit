@@ -1,4 +1,4 @@
-package opentyped:packages@0.1.0;
+package opentyped:packages@0.2.0;
 
 /// What a package says of itself, whatever its manifest is written in. Something that is not
 /// certain is said to be so: nothing is concluded from it.
@@ -56,6 +56,8 @@ interface manifests {
         version: version,
         /// When it is not said, it is as inherited, or else `use`.
         purpose: option<purpose>,
+        /// Whether it is there only when who takes the package asks for it, as one of its options.
+        optional: bool,
         source: source,
         /// What it is called in the workspace it was inherited from, when it was: filled in by
         /// who reads all manifests.

@@ -231,6 +231,8 @@ interface packages {
         version: version,
         /// When it is not said, it is as inherited, or else `use`.
         purpose: option<purpose>,
+        /// Whether it is there only when who takes the package asks for it, as one of its options.
+        optional: bool,
         source: source,
         /// What it is called in the workspace it was inherited from, when it was: filled in by
         /// who reads all manifests.

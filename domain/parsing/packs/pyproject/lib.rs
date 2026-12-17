@@ -59,10 +59,12 @@ fn needed(text: &str, document: &DeValue) -> Vec<Dependency> {
         let list = at(document, list).into_iter().flat_map(|list| listed(text, list));
         all.extend(list.map(|one| one.of(purpose)));
     }
-    for (groups, purpose) in GROUPS {
-        let groups = at(document, groups).into_iter().flat_map(|groups| rows(text, groups));
+    for (name, purpose) in GROUPS {
+        // An extra is what who takes the package may ask for.
+        let optional = name == GROUPS[0].0;
+        let groups = at(document, name).into_iter().flat_map(|groups| rows(text, groups));
         let lists = groups.flat_map(|(.., list)| listed(text, list));
-        all.extend(lists.map(|one| one.of(purpose)));
+        all.extend(lists.map(|one| Dependency { optional, ..one.of(purpose) }));
     }
     let stated = all.len();
     let groups = at(document, "tool.poetry.group").into_iter().flat_map(|all| rows(text, all));
@@ -132,7 +134,9 @@ fn sourced(text: &str, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
         Some(version) => Version::read(Some(version)),
         None => one.version.clone(),
     };
-    vec![Dependency { source, version, ..one.clone() }]
+    // Poetry's extras.
+    let optional = one.optional || at(how, "optional").and_then(DeValue::as_bool) == Some(true);
+    vec![Dependency { source, version, optional, ..one.clone() }]
 }
 
 /// What the list `value` says is needed. What is not text includes another group, which is there

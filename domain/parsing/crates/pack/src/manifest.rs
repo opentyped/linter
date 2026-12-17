@@ -12,6 +12,7 @@ impl Dependency {
             package: package.to_owned(),
             version: Version::Unsaid,
             purpose: None,
+            optional: false,
             source: Source::Registry,
             inherited: None,
             line,

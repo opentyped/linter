@@ -1,5 +1,6 @@
 //! `carries`: the packages from outside that the manifests here may bring with them, through others
-//! of the project too. What only builds or tests them is not brought.
+//! of the project too. What only builds or tests them is not brought, nor what another has only
+//! when it is asked for: which of its options are asked for, nobody here says for all.
 //!
 //! ```kdl
 //! carries "serde" "serde_json"
@@ -41,6 +42,7 @@ fn carried(project: &Project, file: File) -> Vec<(String, Way)> {
         let name = way.manifest.rsplit('/').next().unwrap_or_default().to_owned();
         let needed = project.file(&way.manifest).manifest().dependencies().into_iter();
         let used = needed.filter(|one| one.purpose.is_none_or(|it| it == Purpose::Use));
+        let used = used.filter(|one| way.through.is_empty() || !one.optional);
         for one in used {
             let line = if way.line == 0 { one.line } else { way.line };
             let mut through = way.through.clone();

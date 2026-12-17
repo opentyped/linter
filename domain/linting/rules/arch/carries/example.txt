@@ -11,6 +11,7 @@ name = "a"
 [dependencies]
 serde = "1"
 b = { path = "../b" }
+own = { version = "1", optional = true }
 
 [dev-dependencies]
 tests = "1"
@@ -28,5 +29,7 @@ name = "c"
 [dependencies]
 ureq = "3"
 b = { path = "../b" }
+uring = { version = "1", optional = true }
 -- findings --
 a/Cargo.toml:6: carries `ureq`, by `b` and `c`
+a/Cargo.toml:7: carries `own`

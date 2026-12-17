@@ -143,7 +143,9 @@ fn dependency(name: &str, line: u32, how: &DeValue) -> Dependency {
             said => said,
         },
         source,
-        ..Dependency::new(&written(other.unwrap_or(name)), line)
+        optional: at(how, "optional").and_then(DeValue::as_bool) == Some(true),
+        // As it is published, and named in a spec; code calls it as `called` says.
+        ..Dependency::new(other.unwrap_or(name), line)
     }
 }
 

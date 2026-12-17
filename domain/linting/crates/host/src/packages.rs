@@ -34,6 +34,7 @@ impl From<&manifest::Dependency> for Dependency {
                 manifest::Version::Is(version) => Version::Is(version.clone()),
             },
             purpose: one.purpose.map(purpose),
+            optional: one.optional,
             source: match &one.source {
                 manifest::Source::Registry => Source::Registry,
                 manifest::Source::Project => Source::Project,
