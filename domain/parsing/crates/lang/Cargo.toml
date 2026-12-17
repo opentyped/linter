@@ -9,6 +9,7 @@ description = "Reads code of any language into one tree"
 doctest = false
 
 [dependencies]
+strum.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 toml.workspace = true

@@ -1,68 +1,103 @@
-//! The words every language is described in.
-
-use std::{fmt, str::FromStr};
+//! The words every language is described in, as queries and specs write them.
 
 use serde::{Deserialize, Serialize};
+use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
-/// Declares an enum whose variants each have one word, as queries and specs write it.
-macro_rules! words {
-    ($(#[$meta:meta])* $name:ident { $($(#[$of:meta])* $variant:ident $word:literal),* $(,)? }) => {
-        $(#[$meta])*
-        #[derive(
-            Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-        )]
-        pub enum $name { $($(#[$of])* #[serde(rename = $word)] $variant),* }
-
-        impl $name {
-            /// Every one.
-            pub const ALL: &[Self] = &[$(Self::$variant),*];
-
-            /// Its word.
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self { $(Self::$variant => $word),* }
-            }
-        }
-
-        impl fmt::Display for $name {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(self.as_str())
-            }
-        }
-
-        impl FromStr for $name {
-            type Err = ();
-
-            fn from_str(text: &str) -> Result<Self, ()> {
-                Self::ALL.iter().copied().find(|one| one.as_str() == text).ok_or(())
-            }
-        }
-    };
+/// What something declared is.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    Display,
+    EnumString,
+    IntoStaticStr,
+    VariantArray,
+)]
+#[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
+#[expect(missing_docs, reason = "each is its own name")]
+pub enum Kind {
+    #[default]
+    File,
+    Module,
+    Class,
+    Struct,
+    Union,
+    Interface,
+    Trait,
+    Impl,
+    Enum,
+    EnumMember,
+    TypeAlias,
+    Function,
+    Method,
+    Field,
+    Constant,
+    Variable,
+    Macro,
 }
 
-words! {
-    /// What something declared is.
-    #[derive(Default)]
-    #[allow(missing_docs, reason = "each is its own name")]
-    Kind {
-        #[default]
-        File "file", Module "module", Class "class", Struct "struct", Union "union",
-        Interface "interface", Trait "trait", Impl "impl", Enum "enum", EnumMember "enum-member",
-        TypeAlias "type-alias", Function "function", Method "method", Field "field",
-        Constant "constant", Variable "variable", Macro "macro",
-    }
+/// What code inside a declaration is.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    Display,
+    EnumString,
+    IntoStaticStr,
+    VariantArray,
+)]
+#[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
+#[expect(missing_docs, reason = "each is its own name")]
+pub enum Shape {
+    Branch,
+    Arm,
+    Match,
+    Loop,
+    Closure,
+    Call,
+    Return,
+    Literal,
+    Comment,
 }
 
-words! {
-    /// What code inside a declaration is.
-    #[allow(missing_docs, reason = "each is its own name")]
-    Shape {
-        Branch "branch", Arm "arm", Match "match", Loop "loop", Closure "closure",
-        Call "call", Return "return", Literal "literal", Comment "comment",
+impl Shape {
+    /// Every one.
+    pub const ALL: &[Self] = Self::VARIANTS;
+
+    /// Its word.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        self.into()
     }
 }
 
 impl Kind {
+    /// Every one.
+    pub const ALL: &[Self] = Self::VARIANTS;
+
+    /// Its word.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
+
     /// Whether it is a type that can have members.
     #[must_use]
     pub const fn is_type(self) -> bool {

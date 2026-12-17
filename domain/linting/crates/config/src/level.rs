@@ -1,7 +1,22 @@
-use std::{fmt, str::FromStr};
+use strum::{Display, EnumString, IntoStaticStr, VariantArray, VariantNames};
 
 /// How general a layer is. What is more general knows nothing of what is less.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Display,
+    EnumString,
+    IntoStaticStr,
+    VariantArray,
+    VariantNames,
+)]
+#[strum(serialize_all = "lowercase")]
+#[strum(parse_err_ty = String, parse_err_fn = unknown)]
 pub enum Level {
     /// It would mean the same in any other project: next to a standard library.
     Std,
@@ -15,33 +30,16 @@ pub enum Level {
 
 impl Level {
     /// Every one, the most general first.
-    pub const ALL: [Self; 4] = [Self::Std, Self::External, Self::Domain, Self::Entrypoint];
+    pub const ALL: &[Self] = <Self as VariantArray>::VARIANTS;
 
     /// What a spec calls it.
     #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Self::Std => "std",
-            Self::External => "external",
-            Self::Domain => "domain",
-            Self::Entrypoint => "entrypoint",
-        }
+    pub fn word(self) -> &'static str {
+        self.into()
     }
 }
 
-impl fmt::Display for Level {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(self.word())
-    }
-}
-
-impl FromStr for Level {
-    type Err = String;
-
-    fn from_str(word: &str) -> Result<Self, String> {
-        Self::ALL.into_iter().find(|level| level.word() == word).ok_or_else(|| {
-            let all = Self::ALL.map(Self::word).join(", ");
-            format!("`{word}` is no level: {all}, the most general first")
-        })
-    }
+fn unknown(word: &str) -> String {
+    let all = <Level as VariantNames>::VARIANTS.join(", ");
+    format!("`{word}` is no level: {all}, the most general first")
 }

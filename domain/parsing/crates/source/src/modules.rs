@@ -54,6 +54,7 @@ impl Modules {
         let full = match beside {
             _ if is_remote(module) => module.to_owned(),
             "" => module.to_owned(),
+            _ if module.starts_with('/') => module.to_owned(),
             _ => format!("{beside}/{module}"),
         };
         if is_remote(&full) {

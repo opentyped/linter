@@ -65,6 +65,7 @@ serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 simple_txtar = "1.1"
 sqlite-vec = "0.1.9"
+strum = { version = "0.28", features = ["derive"] }
 thread_local = "1"
 tiny_http = "0.12"
 tokio = { version = "1.54", features = ["macros", "rt", "rt-multi-thread"] }

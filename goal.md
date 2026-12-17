@@ -37,14 +37,13 @@ known to the program, and a project may bring its own.
 name: layout
 about: Decides which folders there are, what is in each and what it may use.
 after: [scope]                  # whose work has to hold before this one starts
-reads: ["**"]                   # what its tools show it
-writes: [arch.spec, goal.md]    # and what it may change
-tools: [overview, outline, search, show, place, check, catalog, describe, add, lock]
+writes: [arch/arch.spec, goal.md]   # what it may change; one that changes nothing says what is wrong
+tools: [overview, explore, outline, show, place, check, catalog, describe, add, lock]
 skills: [layers, rust, typescript]
 done:                           # held by the linter, not by what the agent says of itself
   files: [goal.md]
   rules: [owned, uses, tree]
-  check: clean
+  clean: true
 brief: |
   Propose the layers, the most generic first, and what each may use. Ask the person which way
   things depend. Write the strictest rules that hold today.
@@ -52,25 +51,25 @@ brief: |
 
 `skills` are in `domain/architects/skills/<name>.md`: generic ones, and those of one language.
 
-They work in an order, each on what the one before made certain:
+Some change the spec. They work in an order, each on what the one before made certain:
 
 1. **scope**: only what the project wrote is read. No dependency, no build, nothing generated.
 2. **layout**: the folders, what is in each, what may use what, where what is built and shipped is
    said; `goal.md`; the rules that cannot be broken.
 3. **domains**: what a large project is split into, by how generic each part is.
-4. Then those that judge one thing each, in any order: duplicates, names, size, tests, delivery.
+4. **entities**: which types there are, and what each answers for.
+
+Others change nothing, and work at once, each on a part of the code: **slop**, **duplicates**, **weak**, **names**. What
+they find they note on the code itself, and whoever asks for that code is told.
+
+The linter says whether work is done, and not who did it. What an agent is, its loop and its endpoints are a library's.
 
 ## Tools
 
-The same over MCP and in the terminal, for any agent.
+The same over MCP and in the terminal. What each is for and takes is said once, where it is: `Ask` in `indexing`,
+`Command` in `linting`.
 
-- `gaps`: every file that is not ignored, held against `arch.spec`: only the difference, to work through
-- `overview`: the project's folders, what `arch.spec` says each is, how large it is and what it uses
-- `outline`: a folder or layer as its files and their signatures; about a tenth of the code
-- `search`: code about a question, with what it calls and what calls it
-- `show`: one thing, what it names and what names it
-- `like`: what does the same as this function already
-- `place`, `check`, and those that write a spec: `catalog`, `describe`, `add`, `lock`
+What is certain is told apart from what may be so by its name alone: the type of a value is often written nowhere.
 
 ## Principles
 
@@ -112,15 +111,11 @@ cargo modules                                      # rules and packs, as WASM
 npm --prefix apps/linter/ui install && npm --prefix apps/linter/ui run build
 cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
-linter accept                                      # accept what is wrong now: later checks tell what is new
 linter place <path>                                # what a file is held to, before it is written
 linter overview                                    # the whole project: its layers, what each is for and uses
-linter search "<question>" | like <name>          # code about something, and what is like something
-linter outline <path or layer>                     # code without what is inside of it
-linter graph find|show|clusters                    # look into it
-linter init|catalog|describe <name>|add <name>      # begin a spec, and see and take in what a release has
-linter mcp                                         # the same, for agents
-linter-view                                        # the same, as a page
+search init && search explore "<question>"         # an index, and the code a question is about
+architect run <name> --model <model>               # have agents work
+mcp                                                # all of it, for an agent of yours
 ```
 
 ## Vocabulary
@@ -144,7 +139,7 @@ it is held to.
 
 In this order: an architect is only as good as what it sees.
 
-1. Architects and skills as files; `scope` first, then `layout`, then `domains`
+1. Architects on real projects: what they find is only worth what somebody does with it
 
 Measured first, over 930 titles of commits, by the files they touched, and 240 of them asked in other
 words; the right file among the first five:
@@ -152,20 +147,17 @@ words; the right file among the first five:
 | | as written | in other words |
 |---|---|---|
 | by the words | 82% | 50% |
-| and by `model`, a file of 64 MB | 84% | 61% |
+| and by what they mean, with a model of 64 MB | 84% | 61% |
 
 A model of 195 MB did better still, a hundred times slower. To rank by what is connected changed
 nothing. For `like`, no model did better than words.
 
 Later:
 
-- C# and Kotlin, when their grammars read ordinary code: today's miss a file in twelve of EF Core
-  and OkHttp. Not C: what its macros mean is for its compiler to know. Not Ruby: whether `class A`
+- Not C: what its macros mean is for its compiler to know. Not Ruby: whether `class A`
   makes a class or adds to one that is there is known only when it runs
-- Path aliases (`@/…`) for TypeScript
-- What one architect found, kept for the next
 - The type of a value, where it is written: of the calls in tokio that may be of its own methods, that
-  would place 8 in 100 more. Until then `may be used by` names them, by name alone
+  would place 8 in 100 more. Until then they are told as `maybe`, by name alone
 
 ## Not doing
 

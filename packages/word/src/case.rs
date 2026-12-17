@@ -1,7 +1,8 @@
-use std::str::FromStr;
+use strum::EnumString;
 
 /// How the words of a name are joined.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumString)]
+#[strum(serialize_all = "lowercase", parse_err_ty = String, parse_err_fn = unknown)]
 pub enum Case {
     /// `two_words`
     Snake,
@@ -15,21 +16,8 @@ pub enum Case {
     Upper,
 }
 
-impl FromStr for Case {
-    type Err = String;
-
-    fn from_str(text: &str) -> Result<Self, String> {
-        Ok(match text {
-            "snake" => Self::Snake,
-            "kebab" => Self::Kebab,
-            "camel" => Self::Camel,
-            "pascal" => Self::Pascal,
-            "upper" => Self::Upper,
-            _ => {
-                return Err(format!("unknown case `{text}`: snake, kebab, camel, pascal or upper"));
-            }
-        })
-    }
+fn unknown(text: &str) -> String {
+    format!("unknown case `{text}`: snake, kebab, camel, pascal or upper")
 }
 
 impl Case {

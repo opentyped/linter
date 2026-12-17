@@ -33,24 +33,48 @@ codex plugin marketplace add opentyped/linter
 codex plugin add arch@opentyped
 ```
 
-It brings the program, tools to ask it, a skill, and a check before the agent says it is done. Then
+It brings the programs, tools to ask them, a skill, and a check before the agent says it is done. Then
 ask for what you want: *"set up an architecture for this repository"*, *"domain code may not use the
 database"*, *"why does `linter check` complain?"*
 
 `apps/linter/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
-too. For one that only speaks MCP, install the program as below and give it the command `linter mcp`.
+too. For one that only speaks MCP, install the programs as below and give it the command `mcp`.
 
 ## By hand
 
 ```sh
 curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+```
+
+Four programs, each by itself. `linter` holds code to its spec:
+
+```sh
 linter init                 # a spec for the languages that are here
 linter check                # ends with 1 when something is not as it says
 linter accept               # keep what is wrong today: later checks tell what is new
-linter catalog              # every rule and language
-linter describe arch.spec   # how a spec is written; or any rule or language
+linter describe arch.spec   # how a spec is written; or any rule or language of `linter catalog`
 linter add nesting          # have the spec name it
+linter ui                   # files, what they use and what is wrong, as a page
 ```
+
+`search` finds its way in code, and needs no spec:
+
+```sh
+search init                                   # an index in arch/, which follows the code
+search explore "how are payments retried"     # the code, how it hangs together, what uses it
+search impact Wallet                          # what a change of it goes to
+search affected src/wallet.ts                 # the files with tests that may break
+```
+
+`architect` has agents judge code and describe it, many at once, on any endpoint that speaks as OpenAI's:
+
+```sh
+architect list                                # who there is, and whose work holds
+architect run slop weak --model <model>       # on OpenRouter, with OPENROUTER_API_KEY; or --url, --key
+architect notes                               # what they found, where it is: `search show` tells it too
+```
+
+`mcp` has all of that as tools, for an agent of yours.
 
 In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 

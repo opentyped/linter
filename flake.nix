@@ -22,6 +22,8 @@
       packages = each (pkgs:
         let
           rust = (crane.mkLib pkgs).overrideToolchain toolchain;
+          # Nothing of who built it is in what is built.
+          remap = ''export RUSTFLAGS="--remap-path-prefix=$NIX_BUILD_TOP=/build"'';
           # What others wrote is built once for a Cargo.lock, and only what is here for a commit.
           package = args:
             let
@@ -30,12 +32,14 @@
                 src = self;
                 strictDeps = true;
                 doCheck = false;
-                # Nothing of who built it is in what is built.
-                preBuild = ''export RUSTFLAGS="--remap-path-prefix=$NIX_BUILD_TOP=/build"'';
+                preBuild = remap;
               } // args;
             in
             rust.buildPackage (all // {
-              cargoArtifacts = rust.buildDepsOnly (removeAttrs all [ "installPhaseCommand" "LINTER_CATALOG" ]);
+              cargoArtifacts = rust.buildDepsOnly (
+                removeAttrs all [ "installPhaseCommand" "LINTER_CATALOG" "LINTER_LANGUAGES" ]
+                // { preBuild = remap; }
+              );
             });
         in
         rec {
@@ -45,13 +49,32 @@
           # bytes on another system, and the release has those of one.
           linter = package {
             pname = "linter";
-            cargoExtraArgs = "--locked -p linter";
+            cargoExtraArgs = "--locked -p linter -p search -p architect -p mcp";
             nativeBuildInputs = [ pkgs.cmake ];
             dontUseCmakeConfigure = true;
             LINTER_CATALOG = pkgs.runCommand "catalog.json" { } ''
               ${pkgs.jq}/bin/jq 'del(.entries[].sha256)' ${release}/catalog.json > $out
             '';
+            # What a program reads code with that has no spec: the packs are these, and not a release's.
+            LINTER_LANGUAGES = pkgs.runCommand "languages" { } ''
+              mkdir $out && cp ${self}/domain/parsing/languages/*.toml $out
+              sed -i 's|^module = ".*/release/|module = "${modules}/|' $out/*.toml
+            '';
+            preBuild = ''
+              ${remap}
+              cp -r ${page} apps/linter/ui/dist
+            '';
             meta.mainProgram = "linter";
+          };
+
+          # What `linter ui` shows.
+          page = pkgs.buildNpmPackage {
+            pname = "page";
+            inherit version;
+            src = ./apps/linter/ui;
+            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/ui; };
+            npmConfigHook = pkgs.importNpmLock.npmConfigHook;
+            installPhase = "cp -r dist $out";
           };
 
           # Every rule and pack, as a WASM module.

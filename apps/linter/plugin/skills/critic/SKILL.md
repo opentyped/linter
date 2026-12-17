@@ -6,8 +6,8 @@ description: Criticizes the architecture of a repository that has an arch.spec, 
 Read only: change nothing. Where you can, do this apart from the work it is about, as an agent of its
 own: who wrote the code defends it.
 
-Read `arch.spec` and what the repository says of its goals, then the code. `find` and `show` of
-`linter` answer what is declared and who names it; `describe` says what a rule can hold. Hold it to
+Read `arch.spec` and what the repository says of its goals, then the code. `find` and `show`
+answer what is declared and who names it; `describe` says what a rule can hold. Hold it to
 this: one concept a file, short names, no type written twice, no bag of defaults, no helper with one
 caller, nothing written by hand that a library does, nothing that guesses, and no exception that only
 makes a finding go away.
