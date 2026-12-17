@@ -71,6 +71,14 @@ impl Display for Around {
 impl Display for Reached {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         let Self { sure, maybe } = self;
+        // How much it is, before all of it.
+        let far: Vec<String> = sure
+            .chunk_by(|one, next| one.depth == next.depth)
+            .map(|same| format!("{} at step {}", same.len(), same[0].depth))
+            .collect();
+        if !far.is_empty() {
+            writeln!(f, "a change goes to {}: {}", sure.len(), far.join(", "))?;
+        }
         sure.iter().try_for_each(|step| writeln!(f, "{}  {}", step.depth, step.place))?;
         if sure.is_empty() {
             writeln!(f, "nothing is known to use it")?;

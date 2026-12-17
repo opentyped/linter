@@ -87,6 +87,7 @@ fn says_what_a_change_goes_to() -> Result<()> {
     assert_eq!(ask(&place, &["callers", "pay"])?, callers);
     assert_eq!(ask(&place, &["callees", "pay"])?, "bank.py:1  function save\n");
     let impact = ask(&place, &["impact", "Bank"])?;
+    assert!(impact.starts_with("a change goes to "), "{impact}");
     let steps: Vec<&str> =
         impact.lines().map(|line| line.split("  pub").next().unwrap_or(line)).collect();
     assert!(steps.contains(&"1  shop.py:4") && steps.contains(&"2  test_shop.py:4"), "{impact}");

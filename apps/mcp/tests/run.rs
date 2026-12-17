@@ -115,10 +115,7 @@ fn an_agent_has_all_of_it() -> Result<()> {
     }
     let (says, _) = agent.call("files", &json!({}))?;
     let last = says.lines().last().unwrap_or_default();
-    assert!(
-        says.len() < 41_000 && last.ends_with("lines more: ask for less, as of one directory"),
-        "{last}"
-    );
+    assert!(says.len() < 41_000 && last.contains("lines more: ask for less"), "{last}");
     assert!(says.lines().rev().nth(1).is_some_and(|line| place.join(line).is_file()));
     // What is wrong with a call is said to who called.
     let (says, failed) = agent.call("callers", &json!({ "nam": "save" }))?;

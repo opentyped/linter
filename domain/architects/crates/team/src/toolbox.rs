@@ -30,7 +30,10 @@ pub fn fitting(answer: String) -> String {
     let end = answer.floor_char_boundary(MOST);
     let end = answer[..end].rfind('\n').unwrap_or(end);
     let more = answer[end..].lines().filter(|line| !line.is_empty()).count();
-    format!("{}\n… and {more} lines more: ask for less, as of one directory", &answer[..end])
+    format!(
+        "{}\n… and {more} lines more: ask for less, as of one directory, or a smaller `depth`",
+        &answer[..end]
+    )
 }
 
 /// All tools, for one repository or for any.
