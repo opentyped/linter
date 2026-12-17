@@ -1,6 +1,5 @@
 #!/bin/sh
-# Installs the programs that GitHub built, `linter`, `search`, `architect` and `mcp`: into LINTER_BIN, or
-# ~/.local/bin.
+# Installs the programs of a release, as GitHub built them: into LINTER_BIN, or ~/.local/bin.
 #   curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
 # LINTER_VERSION=v<version> takes that release, and not the latest.
 set -eu
@@ -31,9 +30,9 @@ curl -fsSL --max-time 60 -o "$file" "$from/$file"
 curl -fsSL --max-time 60 -o SHA256SUMS "$from/SHA256SUMS"
 grep " $file\$" SHA256SUMS > expected
 if command -v sha256sum > /dev/null; then sha256sum -c expected > /dev/null; else shasum -a 256 -c expected > /dev/null; fi
-tar -xzf "$file"
-# One that does not start here is not installed.
-for name in linter search architect mcp; do is=$("./$name" --version); done
-for name in linter search architect mcp; do install -m 755 "$name" "$bin/$name"; done
-echo "linter, search, architect and mcp ${is#* } are in $bin"
+mkdir programs && tar -xzf "$file" -C programs
+# One that does not start here is not installed, and neither are the others.
+for program in programs/*; do is=$("$program" --version); done
+for program in programs/*; do install -m 755 "$program" "$bin/"; done
+echo "$(cd programs && echo *) ${is#* } are in $bin"
 case ":$PATH:" in *":$bin:"*) ;; *) echo "add it to PATH: export PATH=\"$bin:\$PATH\"" ;; esac

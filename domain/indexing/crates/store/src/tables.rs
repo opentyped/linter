@@ -29,6 +29,7 @@ pub(crate) enum SymbolColumn {
     Parent,
     Kind,
     Name,
+    Lower,
     Says,
     First,
     Last,

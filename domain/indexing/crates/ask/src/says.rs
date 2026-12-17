@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use crate::found::{
-    Around, Explored, Found, Part, Piece, Place, Reached, Shown, Status, Tests, Use,
+    Around, Explored, Found, Noted, Part, Piece, Place, Reached, Shown, Status, Tests, Use,
 };
 
 /// Each of `all`, on a line of its own.
@@ -25,6 +25,12 @@ impl Display for Found {
             Self::Reached(reached) => reached.fmt(f),
             Self::Tests(tests) => tests.fmt(f),
             Self::Files(all) => lines(f, all),
+            Self::Most { places, more } => {
+                lines(f, places)?;
+                writeln!(f, "{more}")
+            }
+            Self::Notes(all) if all.is_empty() => writeln!(f, "nothing"),
+            Self::Notes(all) => lines(f, all),
             Self::Noted { noted } => writeln!(f, "noted on {noted}"),
             Self::Status(status) => status.fmt(f),
         }
@@ -34,6 +40,14 @@ impl Display for Found {
 impl Display for Place {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}  {}", self.at, self.is)
+    }
+}
+
+impl Display for Noted {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        let Self { of, author, text, gone } = self;
+        let gone = if *gone { " (it is there no more)" } else { "" };
+        write!(f, "{of}{gone}\n  {author}: {text}")
     }
 }
 
@@ -104,8 +118,11 @@ impl Display for Piece {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         let Self { place, users, maybe, .. } = self;
         let maybe = if *maybe > 0 { format!(", maybe {maybe} more") } else { String::new() };
-        writeln!(f, "{place}  (used by {users}{maybe})")?;
+        writeln!(f, "{place}  (used in {users} places{maybe})")?;
         self.notes.iter().try_for_each(|note| writeln!(f, "note: {note}"))?;
+        if self.cut {
+            writeln!(f, "there is no room for its code: `show` it")?;
+        }
         self.code.as_ref().map_or(Ok(()), |code| f.write_str(code))
     }
 }

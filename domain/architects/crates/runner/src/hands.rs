@@ -13,7 +13,7 @@ use rig_core::{
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use source::Folder;
+use source::{Files, Folder};
 
 use team::{Architect, Tool, Toolbox, fitting};
 use tokio::task::spawn_blocking;
@@ -117,6 +117,10 @@ impl Hands {
             // Who says it is not for who says it to choose.
             arguments.insert("by".to_owned(), json!(self.architect.definition.name));
         }
+        if name == "check" {
+            // What a repository runs, a person starts, and no text that somebody wrote into the code.
+            arguments.insert("no_run".to_owned(), json!(true));
+        }
         self.toolbox.call(name, arguments)
     }
 
@@ -124,6 +128,10 @@ impl Hands {
         match touch {
             Touch::Read { path, from, to } => {
                 let path = self.folder.existing(path)?;
+                // What Git leaves out may be a secret, and all that is read is sent away.
+                let is_known = Files::of(&self.folder.root)?.all.contains(&path);
+                ensure!(is_known, "{path} is no file that Git knows of");
+                self.inside(&path)?;
                 let from = from.unwrap_or(1).max(1);
                 self.folder.numbered(&path, (from, to.unwrap_or(u32::MAX).max(from)))
             }
@@ -154,7 +162,12 @@ impl Hands {
             "you may change {}, and not {path}",
             own.join(", ")
         );
-        let full = self.folder.root.join(&path);
+        self.inside(&path)
+    }
+
+    /// Where the file at `path` is, from the root. What a link leads to may be another's.
+    fn inside(&self, path: &str) -> Result<PathBuf> {
+        let full = self.folder.root.join(path);
         let links = full.ancestors().take_while(|above| *above != self.folder.root);
         ensure!(!links.into_iter().any(Path::is_symlink), "{path} leads elsewhere");
         Ok(full)

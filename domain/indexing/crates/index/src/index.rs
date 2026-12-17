@@ -54,16 +54,8 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = folder(directory)?;
-        let home = folder.root.join(HOME);
-        if !is_place(&folder.root) {
-            fs::create_dir_all(&home)?;
-            // What was noted before stays.
-            let before = apart(&folder.root, cache).join(Store::FILE);
-            if before.is_file() {
-                fs::copy(before, home.join(Store::FILE))?;
-            }
-        }
         Model::new(&Definition::own()?, |part| cache.get(&part.url, &part.sha256))?;
+        let home = folder.root.join(HOME);
         Self::of(folder, home, cache)
     }
 
@@ -76,8 +68,7 @@ impl Index {
     /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = folder(directory)?;
-        let own = folder.root.join(HOME);
-        let home = if is_place(&folder.root) { own } else { apart(&folder.root, cache) };
+        let home = home(&folder.root, cache);
         Self::of(folder, home, cache)
     }
 
@@ -90,7 +81,12 @@ impl Index {
         }
         // Who makes one makes it alone.
         let alone = alone(&home)?;
-        let store = Store::open(&home.join(Store::FILE))?;
+        let (own, before) = (home.join(Store::FILE), apart(&folder.root, cache).join(Store::FILE));
+        // What was noted while it was elsewhere comes with it.
+        if !own.exists() && before.exists() {
+            Store::open(&before)?.copy(&own)?;
+        }
+        let store = Store::open(&own)?;
         drop(alone);
         let index = Self { folder, store, home, cache: cache.clone(), model: OnceLock::new() };
         index.sync()?;
@@ -104,7 +100,10 @@ impl Index {
     /// When the code cannot be read, or the store cannot be written.
     pub fn sync(&self) -> Result<bool> {
         let root = &self.folder.root;
-        let files = Files::of(root)?.all;
+        let mut files = Files::of(root)?.all;
+        // It is no part of what it is of, also where Git was not told so.
+        let own = format!("{HOME}/{}", Store::FILE);
+        files.retain(|path| !path.starts_with(&own));
         let stamp = stamp(root, &files, self.has_meaning()?)?;
         if self.store.is_of(&stamp)? {
             return Ok(false);
@@ -120,6 +119,12 @@ impl Index {
         let code = store::Code { graph: &graph, texts: &texts, mentions: &mentions };
         self.store.keep(&stamp, &code, self.model()?.map(Meant).as_ref())?;
         Ok(true)
+    }
+
+    /// Whether it is where it is kept now: that is another place as soon as the repository has one for it.
+    #[must_use]
+    pub fn is_at_home(&self) -> bool {
+        self.home == home(&self.folder.root, &self.cache)
     }
 
     /// What is about `question`, the most first.
@@ -165,6 +170,11 @@ fn folder(directory: &Path) -> Result<Folder> {
     let top = Files::root(directory)?;
     let has_place = |above: &Path| is_place(above) || above == top;
     Folder::find(directory, has_place)?.context("it is in no directory")
+}
+
+/// Where the index of the repository at `root` is kept.
+fn home(root: &Path, cache: &Cache) -> PathBuf {
+    if is_place(root) { root.join(HOME) } else { apart(root, cache) }
 }
 
 /// Where the index of the repository at `root` is kept, when that has no place for it.

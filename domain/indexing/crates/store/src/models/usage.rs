@@ -92,8 +92,10 @@ pub mod db {
                 file.clone(),
                 is(&symbol, Symbols::File).equals((file, File::Id.into_iden())),
             )
-            // Of one that says the same several times, the first.
-            .group_by_columns([(Column::Table, Column::By), (Column::Table, Column::Name)])
+            // What says the same twice on one line says it once.
+            .group_by_columns(
+                [Column::By, Column::Name, Column::Line].map(|column| (Column::Table, column)),
+            )
             .order_by((Column::Table, Column::By), Order::Asc)
             .order_by((Column::Table, Column::Line), Order::Asc)
             .take()

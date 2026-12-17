@@ -130,7 +130,7 @@ pub mod db {
         let name = name.to_lowercase();
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
-        let own = || Expr::from(Func::lower(Expr::col((Column::Table, Column::Name))));
+        let own = || Expr::col((Column::Table, Column::Lower));
         let times = Query::select()
             .expr(Func::count(Expr::col((Used::Table, Used::Symbol))))
             .from(Used::Table)
@@ -244,6 +244,32 @@ pub mod db {
         get(store, &query)
     }
 
+    /// What `one` is called with all it is in, but for its file: `Wallet.save`.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn whole(store: &Store, one: &Symbol) -> Result<String> {
+        let (mut names, mut next) = (Vec::new(), Some(one.id));
+        while let Some(id) = next {
+            let query = Query::select()
+                .columns([Column::Name, Column::Kind, Column::Parent])
+                .from(Column::Table)
+                .and_where(Expr::col(Column::Id).eq(id))
+                .take();
+            let read = |row: &Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?));
+            let found: Vec<(String, String, Option<u32>)> =
+                store.read(|on| all(on, &query, read))?;
+            let Some((name, kind, parent)) = found.into_iter().next() else { break };
+            if kind != Kind::File.as_str() {
+                names.push(name);
+            }
+            next = parent;
+        }
+        names.reverse();
+        Ok(names.join("."))
+    }
+
     /// How many there are.
     ///
     /// # Errors
@@ -254,6 +280,19 @@ pub mod db {
             Query::select().expr(Func::count(Expr::col(Column::Id))).from(Column::Table).take();
         let count = store.read(|on| all(on, &query, |row| row.get(0)))?;
         Ok(count.first().copied().unwrap_or_default())
+    }
+
+    /// Every one of the file at `path`, that itself first.
+    ///
+    /// # Errors
+    ///
+    /// When the store cannot be read.
+    pub fn of_file(store: &Store, path: &str) -> Result<Symbols> {
+        let mut query = query();
+        query
+            .and_where(Expr::col((File::Table, File::Path)).eq(path))
+            .order_by((Column::Table, Column::Id), Order::Asc);
+        get(store, &query)
     }
 
     /// The one with this `id`.
@@ -288,6 +327,7 @@ pub mod db {
                 node.parent.into(),
                 node.kind.as_str().into(),
                 node.name.as_str().into(),
+                node.name.to_lowercase().into(),
                 Outline(graph).says(node).into(),
                 node.span.first.into(),
                 node.span.last.into(),
@@ -303,6 +343,7 @@ pub mod db {
             Column::Parent,
             Column::Kind,
             Column::Name,
+            Column::Lower,
             Column::Says,
             Column::First,
             Column::Last,

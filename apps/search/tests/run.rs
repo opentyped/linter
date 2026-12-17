@@ -3,6 +3,7 @@
 use std::{
     fs::{create_dir_all, read_dir, remove_dir_all, write},
     io::{BufRead as _, BufReader},
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -10,6 +11,7 @@ use std::{
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use serde_json::Value;
+use source::Cache;
 
 const BANK: &str = "def save(amount):
     \"\"\"Keeps what is left for later.\"\"\"
@@ -182,5 +184,112 @@ fn several_ask_at_once() -> Result<()> {
             assert!(output.stdout.starts_with(b"bank.py:"));
         }
     }
+    Ok(())
+}
+
+const TWO: &str = "class One:
+    def run(self):
+        return save(1) + save(2)
+
+
+class Two:
+    def run(self):
+        return save(3)
+
+
+def save(it):
+    return it
+
+
+def Über():
+    return save(4)
+";
+
+#[test]
+fn says_all_there_is_or_that_there_is_more() -> Result<()> {
+    let place = made("whole")?;
+    write(place.join("two.py"), TWO.replace(" + save(2)", "\\\n            + save(2)"))?;
+    // Every place, also of one that does it twice.
+    let callers = "two.py:3  method run\ntwo.py:4  method run\ntwo.py:9  method run\ntwo.py:17  function Über\n";
+    assert_eq!(ask(&place, &["callers", "two.py:save"])?, callers);
+    assert!(ask(&place, &["find", "über"])?.starts_with("two.py:16"));
+    assert!(ask(&place, &["find", "run", "--max", "1"])?.ends_with("there are more\n"));
+    assert!(!ask(&place, &["find", "run", "--max", "2"])?.contains("there are more"));
+    // A file that is not there has no tests that are known, and no answer.
+    assert!(
+        ask(&place, &["affected", "tow.py"]).is_err_and(|it| it.to_string().contains("tow.py"))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_note_is_of_one_thing_and_stays() -> Result<()> {
+    let place = made("kept")?;
+    write(place.join("two.py"), TWO)?;
+    ask(&place, &["note", "two.py:2", "breaks"])?;
+    assert!(ask(&place, &["show", "two.py:2"])?.contains("note: me on One.run: breaks"));
+    assert!(!ask(&place, &["show", "two.py:7"])?.contains("breaks"));
+    assert_eq!(ask(&place, &["notes"])?, "two.py:One.run\n  me: breaks\n");
+    write(place.join("two.py"), TWO.replace("One", "Uno"))?;
+    assert_eq!(ask(&place, &["notes"])?, "two.py:One.run (it is there no more)\n  me: breaks\n");
+    Ok(())
+}
+
+/// The index of a repository that has no place for it is in the cache; what was noted comes along as soon as there is
+/// one, also while another program has it open.
+#[test]
+fn what_is_noted_comes_along() -> Result<()> {
+    let place = made("moved")?;
+    remove_dir_all(place.join("arch"))?;
+    // A cache of its own, with what was downloaded.
+    let cache = place.join(".git/cache");
+    create_dir_all(cache.join("opentyped/linter"))?;
+    let own = Cache::own()?.0.join("content-v2");
+    symlink(own, cache.join("opentyped/linter/content-v2"))?;
+    let run = |words: &[&str]| {
+        let mut run = Command::new(env!("CARGO_BIN_EXE_search"));
+        run.env("XDG_CACHE_HOME", &cache).arg("-C").arg(&place).args(words).stdout(Stdio::piped());
+        run
+    };
+    let mut watch = run(&["watch"]).spawn()?;
+    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
+    says.next().context("it ended")??;
+    run(&["note", "save", "rounds down"]).status()?;
+    assert!(!place.join("arch").exists());
+    create_dir_all(place.join("arch"))?;
+    write(place.join("arch/arch.spec"), "")?;
+    write(place.join("arch/.gitignore"), "# nothing of ours\n")?;
+    let notes = run(&["notes"]).output();
+    watch.kill()?;
+    watch.wait()?;
+    assert_eq!(String::from_utf8(notes?.stdout)?, "bank.py:save\n  me: rounds down\n");
+    assert!(place.join("arch/arch.db").is_file());
+    // It is no file of the code, also where Git was not told so.
+    let files = String::from_utf8(run(&["files", "arch"]).output()?.stdout)?;
+    assert_eq!(files, "arch/.gitignore\narch/arch.spec\n");
+    Ok(())
+}
+
+/// Something may write all the time, as a build does: what changes in the code is seen all the same.
+#[test]
+fn watches_while_others_write() -> Result<()> {
+    let place = made("busy")?;
+    write(place.join(".gitignore"), "out\n")?;
+    create_dir_all(place.join("out"))?;
+    let mut watch = Command::new(env!("CARGO_BIN_EXE_search"));
+    let mut watch = watch.arg("-C").arg(&place).arg("watch").stdout(Stdio::piped()).spawn()?;
+    let mut says = BufReader::new(watch.stdout.take().context("it says nothing")?).lines();
+    says.next().context("it ended")??;
+    let mut other = Command::new("sh");
+    let script = "i=0; while [ $i -lt 100 ]; do echo $i > out/a; i=$((i+1)); sleep 0.05; done";
+    let mut other = other.current_dir(&place).args(["-c", script]).spawn()?;
+    write(place.join("bank.py"), format!("import os\n{BANK}"))?;
+    let said = says.next().context("it ended")??;
+    let is_busy = other.try_wait()?.is_none();
+    other.kill()?;
+    other.wait()?;
+    watch.kill()?;
+    watch.wait()?;
+    assert!(is_busy && said.contains("changed"), "{said}");
     Ok(())
 }

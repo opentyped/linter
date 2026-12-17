@@ -10,3 +10,6 @@ pub mod reach;
 pub mod symbol;
 pub mod usage;
 pub(crate) mod word;
+
+/// What a search came to, the first first: a symbol, and the file it is in.
+pub(crate) type Hits = Vec<(u32, u32)>;

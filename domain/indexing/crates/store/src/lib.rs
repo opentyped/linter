@@ -3,7 +3,6 @@
 //!
 //! Each model is a file in `models`: what one is, what several are, and in `db` how they are kept.
 
-mod hits;
 mod keep;
 mod models;
 mod query;

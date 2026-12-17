@@ -7,12 +7,21 @@ use std::ops::Deref;
 pub struct Note {
     /// The file it is of.
     pub path: String,
-    /// What in it, by its name; empty for the file itself.
+    /// What in it, by its name and those of what it is in, as `Wallet.save`; empty for the file itself.
     pub symbol: String,
     /// Who said it: a person, an architect.
     pub author: String,
     /// What.
     pub text: String,
+}
+
+impl Note {
+    /// What it is of: a path, and what in that file.
+    #[must_use]
+    pub fn at(&self) -> String {
+        let Self { path, symbol, .. } = self;
+        if symbol.is_empty() { path.clone() } else { format!("{path}:{symbol}") }
+    }
 }
 
 /// Several, the oldest first.
@@ -31,7 +40,7 @@ impl Deref for Notes {
 pub mod db {
     use anyhow::Result;
     use rusqlite::Row;
-    use sea_query::{Expr, ExprTrait as _, Order, Query};
+    use sea_query::{Expr, ExprTrait as _, Func, Order, Query};
 
     use super::{Note, Notes};
     use crate::{
@@ -74,6 +83,15 @@ pub mod db {
         store.read(|on| all(on, &query, Note::read)).map(Notes)
     }
 
+    /// All that was said, by where it is of.
+    ///
+    /// # Errors
+    ///
+    /// When they cannot be read.
+    pub fn every(store: &Store) -> Result<Notes> {
+        get(store, Expr::val(true))
+    }
+
     /// All that `author` said, by where it is of.
     ///
     /// # Errors
@@ -83,14 +101,29 @@ pub mod db {
         get(store, Expr::col(Column::Author).eq(author))
     }
 
-    /// Forgets what `author` said: who looks again says it again.
+    /// The number of the last there is: what is said from now on has a higher one.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub fn last(store: &Store) -> Result<i64> {
+        let query =
+            Query::select().expr(Func::max(Expr::col(Column::Id))).from(Column::Table).take();
+        let last = store.read(|on| all(on, &query, |row| row.get::<_, Option<i64>>(0)))?;
+        Ok(last.into_iter().flatten().next().unwrap_or_default())
+    }
+
+    /// Forgets what `author` said up to the one with the number `last`: who looked again said it again.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub fn forget(store: &Store, author: &str) -> Result<()> {
+    pub fn forget(store: &Store, author: &str, last: i64) -> Result<()> {
         let mut forget = Query::delete();
-        forget.from_table(Column::Table).and_where(Expr::col(Column::Author).eq(author));
+        forget
+            .from_table(Column::Table)
+            .and_where(Expr::col(Column::Author).eq(author))
+            .and_where(Expr::col(Column::Id).lte(last));
         store.write(|on| run(on, &forget))
     }
 

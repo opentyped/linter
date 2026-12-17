@@ -17,8 +17,21 @@ use crate::models::origin::{self, Origin};
 /// The tables.
 const INIT: &str = include_str!("init.sql");
 
-/// Those of what was read: made anew when that changes.
-const TABLES: [&str; 5] = ["mention", "used", "symbol", "file", "word"];
+/// What starts the part of it that stays: what is before can be read again, and is made anew when it changes.
+const KEPT: &str = "-- What somebody said";
+
+/// The tables of what can be read again, as `init.sql` makes them: what is of others first.
+fn read_again() -> Vec<&'static str> {
+    let before = INIT.split(KEPT).next().unwrap_or_default();
+    let starts = ["create table if not exists ", "create virtual table if not exists "];
+    let name = |line: &'static str| {
+        let rest = starts.iter().find_map(|start| line.strip_prefix(start))?;
+        rest.split(['(', ' ']).next()
+    };
+    let mut tables: Vec<&str> = before.lines().filter_map(name).collect();
+    tables.reverse();
+    tables
+}
 
 /// Where `SQLite` keeps which tables there are.
 const VERSION: &str = "user_version";
@@ -77,7 +90,7 @@ impl Store {
                 if is(on)? == own {
                     return Ok(());
                 }
-                for table in TABLES {
+                for table in read_again() {
                     let drop = Table::drop().table(table).if_exists().build(SqliteQueryBuilder);
                     on.execute(&drop, [])?;
                 }
@@ -87,6 +100,16 @@ impl Store {
             })?;
         }
         Ok(store)
+    }
+
+    /// Writes all of it, as it is now, to a new file at `path`: whoever else has it open.
+    ///
+    /// # Errors
+    ///
+    /// When there is one already, or it cannot be written.
+    pub fn copy(&self, path: &Path) -> Result<()> {
+        let path = path.to_str().with_context(|| format!("{} is not UTF-8", path.display()))?;
+        self.read(|on| Ok(on.execute("vacuum into ?1", [path]).map(drop)?))
     }
 
     /// The code it was made from, as `stamp` says it was.

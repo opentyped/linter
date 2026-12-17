@@ -79,7 +79,8 @@ pub enum Ask {
         #[serde(default = "deep")]
         depth: u32,
     },
-    /// List the files with tests that changes of these files may break.
+    /// List the files with tests that changes of these files may break. Of one that is gone, ask before you
+    /// remove it.
     Affected {
         /// Their paths.
         #[arg(required = true)]
@@ -104,6 +105,8 @@ pub enum Ask {
         #[serde(default = "nobody")]
         by: String,
     },
+    /// List all that was noted, and what of it is of something that is there no more.
+    Notes {},
     /// Say what is indexed.
     Status {},
 }

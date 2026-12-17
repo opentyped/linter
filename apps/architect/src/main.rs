@@ -52,7 +52,7 @@ enum Command {
         /// How many answers each piece of work may take.
         #[arg(long, default_value_t = 60)]
         turns: u32,
-        /// How many tokens each piece of work may take.
+        /// How many tokens each piece of work may take; any number when it is 0.
         #[arg(long, default_value_t = 1_000_000)]
         tokens: u64,
     },
@@ -134,9 +134,7 @@ fn came(one: &Outcome) -> String {
 
 /// What was noted, and where.
 fn noted(note: &Note) -> String {
-    let Note { path, symbol, author, text } = note;
-    let at = if symbol.is_empty() { path.clone() } else { format!("{path}:{symbol}") };
-    format!("{at}\n  {author}: {text}")
+    format!("{}\n  {}: {}", note.at(), note.author, note.text)
 }
 
 /// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.

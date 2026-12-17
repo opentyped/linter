@@ -6,7 +6,6 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, ensure};
-use lang::Span;
 
 use crate::Files;
 
@@ -75,15 +74,6 @@ impl Folder {
     /// When that cannot be read.
     pub fn text(&self, path: &str) -> Result<String> {
         fs::read_to_string(self.root.join(path)).with_context(|| path.to_owned())
-    }
-
-    /// What is on the lines of `span` in the file at `path`.
-    ///
-    /// # Errors
-    ///
-    /// When that cannot be read.
-    pub fn code(&self, path: &str, span: Span) -> Result<String> {
-        self.lines(path, (span.first, span.last))
     }
 
     /// The same, each line after its number.

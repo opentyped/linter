@@ -71,14 +71,15 @@ jobs:
         working-directory: apps/linter/ui
       # They know the rules and languages they are released with, and their SHA-256.
       - run: mkdir languages && cp $(jq -r '.entries[] | select(.subject == "language") | "dist/\(.name).toml"' dist/catalog.json) languages
-      - run: cargo build --locked --release -p linter -p search -p architect -p mcp --target ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
         env:
           LINTER_CATALOG: "${{ github.workspace }}/dist/catalog.json"
           LINTER_LANGUAGES: "${{ github.workspace }}/languages"
       # Not here: this repository's own spec names modules that are not built.
       - if: ${{ !matrix.elsewhere }}
         run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/target/${{ matrix.target }}/release/linter" describe uses rust arch.spec
-      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" linter search architect mcp
+      # Every program there is: those of apps/.
+      - run: tar -czf "linter-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" $(ls apps)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linter-${{ matrix.target }}

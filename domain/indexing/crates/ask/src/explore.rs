@@ -43,7 +43,8 @@ fn is_whole(one: &Symbol, found: &[Symbol]) -> bool {
 /// `one`, with its code when it is to be `whole` and there is `room` left.
 fn piece(reader: Reader, one: &Symbol, whole: bool, room: &mut usize) -> Result<Piece> {
     let code = if whole { Some(reader.code(one)?) } else { None };
-    let code = code.filter(|code| code.len() <= *room);
+    let cut = code.as_ref().is_some_and(|code| code.len() > *room);
+    let code = code.filter(|_| !cut);
     *room -= code.as_ref().map_or(0, String::len);
     let users = reader.users(one)?;
     Ok(Piece {
@@ -51,6 +52,7 @@ fn piece(reader: Reader, one: &Symbol, whole: bool, room: &mut usize) -> Result<
         notes: reader.notes(one)?,
         users: users.sure.len(),
         maybe: users.maybe.len(),
+        cut,
         code,
     })
 }

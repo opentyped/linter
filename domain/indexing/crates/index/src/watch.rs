@@ -3,7 +3,7 @@
 use std::{
     path::PathBuf,
     sync::mpsc::{RecvTimeoutError, channel},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context as _, Result};
@@ -14,6 +14,9 @@ use crate::Index;
 
 /// How long nothing has to change before it is read: who saves many files does so at once.
 const QUIET: Duration = Duration::from_millis(200);
+
+/// How long it is waited for that at most: something may always be written, as what a build makes.
+const MOST: Duration = Duration::from_secs(1);
 
 impl Index {
     /// Has it know the code whenever that changes, for as long as `told`, which is told each time, says so.
@@ -34,7 +37,8 @@ impl Index {
             let first = changes.recv().context("nothing says what changes any more")?;
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
             let mut is_code = is(first);
-            loop {
+            let end = Instant::now() + MOST;
+            while Instant::now() < end {
                 match changes.recv_timeout(QUIET) {
                     Ok(next) => is_code |= is(next),
                     Err(RecvTimeoutError::Timeout) => break,

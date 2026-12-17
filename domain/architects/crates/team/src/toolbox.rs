@@ -81,6 +81,8 @@ impl Toolbox {
         }
         if has(&Tool::of::<Command>()) {
             let command: Command = serde_json::from_value(call)?;
+            let anew = matches!(command, Command::Lock { update: true });
+            ensure!(!anew, "what the spec names may be another then: that is for the person");
             return Ok(command.run(&directory, &self.cache)?.to_string());
         }
         if has(&Tool::of::<Judge>()) {
@@ -92,7 +94,7 @@ impl Toolbox {
     /// The index of the repository `directory` is in, as its code is now.
     fn index(&self, directory: &Path) -> Result<Arc<Index>> {
         let mut indexes = self.indexes.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(index) = indexes.get(directory) {
+        if let Some(index) = indexes.get(directory).filter(|index| index.is_at_home()) {
             index.sync()?;
             return Ok(Arc::clone(index));
         }

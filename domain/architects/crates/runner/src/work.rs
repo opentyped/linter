@@ -1,6 +1,6 @@
 use std::{
     path::Path,
-    sync::{Arc, atomic::Ordering},
+    sync::{Arc, Mutex, PoisonError, atomic::Ordering},
 };
 
 use anyhow::{Result, anyhow};
@@ -19,12 +19,12 @@ use crate::{
 pub struct Limits {
     /// How many answers.
     pub turns: u32,
-    /// How many tokens, those that are sent again with every answer included.
+    /// How many tokens, those that are sent again with every answer included; any number when it is 0.
     pub tokens: u64,
 }
 
 /// What came of one piece of work.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Outcome {
     /// Whose it was.
     pub architect: String,
@@ -62,15 +62,7 @@ fn title(architect: &str, part: Option<&str>) -> String {
 impl Desk {
     /// Has the architect called `name` work on `part`, or on all.
     pub(crate) async fn work(&self, name: String, part: Option<String>) -> Outcome {
-        let mut outcome = Outcome {
-            architect: name,
-            part,
-            says: String::new(),
-            trouble: None,
-            turns: 0,
-            tokens: 0,
-            cost: None,
-        };
+        let mut outcome = Outcome { architect: name, part, ..Outcome::default() };
         let done = self.done(&mut outcome).await;
         outcome.trouble = done.err().map(|error| format!("{error:#}"));
         outcome
@@ -90,6 +82,8 @@ impl Desk {
             missing: Arc::new(missing),
             turns: 0.into(),
             tokens: 0.into(),
+            cost: Mutex::default(),
+            unsaid: false.into(),
             reminded: 0.into(),
         });
         let hands = Hands::of(architect, Arc::clone(&self.toolbox), self.folder.clone())?;
@@ -106,11 +100,11 @@ impl Desk {
         let answer = agent.prompt(asked).max_turns(self.limits.turns as usize).await;
         outcome.turns = watch.turns.load(Ordering::Relaxed);
         outcome.tokens = watch.tokens.load(Ordering::Relaxed);
+        outcome.cost = *watch.cost.lock().unwrap_or_else(PoisonError::into_inner);
         let answer = answer.map_err(|error| match error {
             PromptError::Cancelled { reason, .. } => anyhow!(reason),
             other => other.into(),
         })?;
-        outcome.cost = answer.usage.cost.map(|cost| cost.total);
         outcome.says = answer.output();
         Ok(())
     }
@@ -123,6 +117,11 @@ fn missing(root: &Path, cache: &Cache, name: &str) -> Result<Vec<String>> {
 }
 
 impl Outcome {
+    /// That the work of `architect` did not start, and why.
+    pub(crate) fn failed(architect: &str, part: Option<String>, why: String) -> Self {
+        Self { architect: architect.to_owned(), part, trouble: Some(why), ..Self::default() }
+    }
+
     /// Whose it was, and of which part.
     #[must_use]
     pub fn title(&self) -> String {

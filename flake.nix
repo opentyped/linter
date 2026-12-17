@@ -49,7 +49,7 @@
           # bytes on another system, and the release has those of one.
           linter = package {
             pname = "linter";
-            cargoExtraArgs = "--locked -p linter -p search -p architect -p mcp";
+            cargoExtraArgs = "--locked";
             nativeBuildInputs = [ pkgs.cmake ];
             dontUseCmakeConfigure = true;
             LINTER_CATALOG = pkgs.runCommand "catalog.json" { } ''

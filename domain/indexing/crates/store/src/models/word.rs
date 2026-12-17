@@ -18,7 +18,7 @@ pub(crate) mod db {
     use super::Words;
     use crate::{
         Store,
-        hits::Hits,
+        models::Hits,
         query::{all, fill, run},
         tables::SymbolColumn as Symbol,
         tables::WordColumn as Column,

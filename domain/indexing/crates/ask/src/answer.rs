@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
 use index::Index;
-use store::{Note, Symbol, file, note, reach, symbol};
+use store::{Note, Store, Symbol, file, note, reach, symbol};
 
 use crate::{
     Ask, Found,
@@ -25,11 +25,7 @@ impl Ask {
                 Found::Explored(explore(reader, &reader.about(question, *max)?)?)
             }
             Self::About { question, max } => places(&reader.about(question, *max)?),
-            Self::Find { name, max } => {
-                let found = symbol::db::named(store, name, *max)?;
-                ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
-                places(&found)
-            }
+            Self::Find { name, max } => named(store, name, *max)?,
             Self::Like { name, max } => places(&reader.like(&reader.one(name)?, *max as usize)?),
             Self::Show { name } => Found::Shown(Box::new(shown(reader, &reader.one(name)?)?)),
             Self::Outline { file } => {
@@ -60,16 +56,29 @@ impl Ask {
                 let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
                 places(&symbol::db::unused(store, &within)?)
             }
+            Self::Notes {} => Found::Notes(reader.every_note()?),
             Self::Note { name, text, by } => noted(reader, &reader.one(name)?, text, by)?,
             Self::Status {} => Found::Status(status(index)?),
         })
     }
 }
 
+/// The first `max` that are called `name`, and whether there are more.
+fn named(store: &Store, name: &str, max: u32) -> Result<Found> {
+    // One more than is asked for says so.
+    let found = symbol::db::named(store, name, max.saturating_add(1))?;
+    ensure!(!found.is_empty(), "nothing is called `{name}`: `*` is any text");
+    let places = found.iter().take(max as usize).map(Place::from).collect();
+    if found.len() <= max as usize {
+        return Ok(Found::Places(places));
+    }
+    Ok(Found::Most { places, more: format!("these are the first {max}: there are more") })
+}
+
 /// Keeps what `by` has to say of `one`.
 fn noted(reader: Reader, one: &Symbol, text: &str, by: &str) -> Result<Found> {
     ensure!(!text.trim().is_empty(), "there is nothing to note");
-    let symbol = if one.kind == "file" { String::new() } else { one.name.clone() };
+    let symbol = symbol::db::whole(&reader.0.store, one)?;
     let (author, text) = (by.to_owned(), text.to_owned());
     note::db::add(&reader.0.store, &Note { path: one.path.clone(), symbol, author, text })?;
     Ok(Found::Noted { noted: one.place() })
@@ -86,7 +95,7 @@ fn shown(reader: Reader, one: &Symbol) -> Result<Shown> {
 }
 
 fn tests(index: &Index, files: &[String]) -> Result<Tests> {
-    let paths = files.iter().map(|file| index.folder.path(file)).collect::<Result<Vec<_>>>()?;
+    let paths = files.iter().map(|file| index.folder.existing(file)).collect::<Result<Vec<_>>>()?;
     let sure = reach::db::tests(&index.store, &paths, false)?;
     let known: BTreeSet<&String> = sure.iter().collect();
     let mut maybe = reach::db::tests(&index.store, &paths, true)?;

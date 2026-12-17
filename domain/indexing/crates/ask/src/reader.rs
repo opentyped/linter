@@ -1,8 +1,10 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use anyhow::{Result, ensure};
 use index::Index;
 use store::{Note, Symbol, Symbols, mention, note, symbol, usage};
 
-use crate::found::{Around, Use};
+use crate::found::{Around, Noted, Use};
 
 /// Who looks things up in an index.
 #[derive(Clone, Copy)]
@@ -60,12 +62,30 @@ impl Reader<'_> {
     /// What was noted on `one`: of a file, also on what is in it.
     pub(crate) fn notes(self, one: &Symbol) -> Result<Vec<String>> {
         let all = note::db::of(&self.0.store, &one.path)?;
-        let of = all.iter().filter(|note| one.kind == "file" || note.symbol == one.name);
+        let whole = symbol::db::whole(&self.0.store, one)?;
+        let of = all.iter().filter(|note| one.kind == "file" || note.symbol == whole);
         let says = |Note { symbol, author, text, .. }: &Note| match symbol.as_str() {
             "" => format!("{author}: {text}"),
             _ => format!("{author} on {symbol}: {text}"),
         };
         Ok(of.map(says).collect())
+    }
+
+    /// All that was noted.
+    pub(crate) fn every_note(self) -> Result<Vec<Noted>> {
+        let store = &self.0.store;
+        let mut places = BTreeMap::new();
+        let mut noted = Vec::new();
+        for note in note::db::every(store)?.0 {
+            if !places.contains_key(&note.path) {
+                let there = symbol::db::of_file(store, &note.path)?;
+                let names = there.iter().map(|one| symbol::db::whole(store, one));
+                places.insert(note.path.clone(), names.collect::<Result<BTreeSet<String>>>()?);
+            }
+            let gone = !places[&note.path].contains(&note.symbol);
+            noted.push(Noted { of: note.at(), author: note.author, text: note.text, gone });
+        }
+        Ok(noted)
     }
 
     /// The code of `one`, each line with its number; none of a whole file.

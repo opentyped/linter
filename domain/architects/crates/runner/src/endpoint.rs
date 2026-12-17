@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use anyhow::Result;
 use reqwest_middleware::ClientBuilder;
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
@@ -10,6 +12,9 @@ use rig_core::{
     },
 };
 use rig_reqwest::{ReqwestMiddlewareClient, reqwest::Client};
+
+/// How long one answer may take: those that think first take minutes.
+const PATIENCE: Duration = Duration::from_mins(10);
 
 /// How often it is asked again when it has no time, or is not reached.
 const AGAIN: u32 = 4;
@@ -37,7 +42,7 @@ impl Endpoint {
         );
         url.clone_into(&mut config.base_url);
         let again = ExponentialBackoff::builder().build_with_max_retries(AGAIN);
-        let client = ClientBuilder::new(Client::builder().build()?);
+        let client = ClientBuilder::new(Client::builder().timeout(PATIENCE).build()?);
         let client = client.with(RetryTransientMiddleware::new_with_policy(again)).build();
         Ok(config.connect(ReqwestMiddlewareClient::from(client)).chat(&self.model).into())
     }

@@ -183,7 +183,7 @@ layer "apps" "apps/*" {
         describe "how an agent has it: the Agent Plugins format, for any of them"
         tree {
             file "plugin.json" "mcp.json" "install.sh" required=#true
-            directory "bin" required=#true { file "linter" "mcp" required=#true }
+            directory "bin" required=#true { file "linter" required=#true; file "*" }
             directory "hooks" required=#true {
                 file "hooks.json" required=#true
                 file "*.sh" case="snake" words=1

@@ -1,4 +1,4 @@
--- What the code says. It can always be read again, and is when this file changes: TABLES in store.rs has their names.
+-- What the code says. It can always be read again, and is when this file changes.
 
 create table if not exists file(
     id integer primary key,
@@ -13,6 +13,8 @@ create table if not exists symbol(
     parent integer,
     kind text not null,
     name text not null,
+    -- The same in small letters: SQLite knows those of English alone.
+    lower text not null,
     says text not null,
     first integer not null,
     last integer not null,

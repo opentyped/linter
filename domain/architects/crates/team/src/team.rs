@@ -125,7 +125,8 @@ impl Team {
         parts.push(if one.writes.is_empty() {
             "You change nothing. What you find you say with `note`, on the very thing it is about: what is wrong, why that \
              matters, and how to fix it, in two or three sentences. Whoever works on that code next reads it there. Say only what \
-             you have looked at, and nothing twice."
+             you have looked at, and nothing twice. Notes of your own that are there already are from an earlier time, and go when you \
+             are done: say again what still holds."
                 .to_owned()
         } else {
             let own = list(&one.writes);

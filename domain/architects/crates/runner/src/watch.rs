@@ -1,6 +1,6 @@
 use std::sync::{
-    Arc,
-    atomic::{AtomicU32, AtomicU64, Ordering},
+    Arc, Mutex, PoisonError,
+    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 
 use rig_agent::{
@@ -39,6 +39,10 @@ pub(crate) struct Watch {
     pub(crate) missing: Missing,
     pub(crate) turns: AtomicU32,
     pub(crate) tokens: AtomicU64,
+    /// What it cost in dollars, as far as the endpoint says so.
+    pub(crate) cost: Mutex<Option<f64>>,
+    /// Whether the endpoint does not say how many tokens an answer took.
+    pub(crate) unsaid: AtomicBool,
     pub(crate) reminded: AtomicU32,
 }
 
@@ -83,6 +87,13 @@ impl AgentHook for Held {
         _: CompletionCallEvent<'_>,
     ) -> CompletionCallAction {
         let Self(watch) = self;
+        if watch.most == 0 {
+            return CompletionCallAction::Continue;
+        }
+        if watch.unsaid.load(Ordering::Relaxed) {
+            let why = "the endpoint does not say how many tokens it takes: `--tokens 0` goes on all the same";
+            return CompletionCallAction::Stop(why.to_owned());
+        }
         if watch.tokens.load(Ordering::Relaxed) < watch.most {
             return CompletionCallAction::Continue;
         }
@@ -111,7 +122,14 @@ impl Recorder for Held {
         let Ok(Outcome::Completion(answer)) = outcome else { return };
         let Self(watch) = self;
         watch.turns.fetch_add(1, Ordering::Relaxed);
-        watch.tokens.fetch_add(answer.usage.total_tokens.unwrap_or_default(), Ordering::Relaxed);
+        match answer.usage.total_tokens {
+            Some(tokens) => drop(watch.tokens.fetch_add(tokens, Ordering::Relaxed)),
+            None => watch.unsaid.store(true, Ordering::Relaxed),
+        }
+        if let Some(cost) = &answer.usage.cost {
+            let mut all = watch.cost.lock().unwrap_or_else(PoisonError::into_inner);
+            *all = Some(all.unwrap_or_default() + cost.total);
+        }
         let calls = answer.choice.iter().filter_map(|part| match part {
             AssistantContent::ToolCall(call) => Some(call.function.name.to_string()),
             _ => None,

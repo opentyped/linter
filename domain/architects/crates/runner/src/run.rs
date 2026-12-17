@@ -59,9 +59,12 @@ impl Run {
         let index = Index::open(&self.directory, &self.cache)?;
         let wanted = team.all().iter();
         let wanted = wanted.filter(|one| names.is_empty() || names.contains(&one.definition.name));
+        let changes = |one: &Architect| !one.definition.writes.is_empty();
+        // Who only says what is wrong says it of what the others left.
+        let (first, last): (Vec<&Architect>, Vec<&Architect>) =
+            wanted.partition(|one| changes(one));
         let mut waves: Vec<Vec<&Architect>> = Vec::new();
-        for one in wanted {
-            let changes = |one: &Architect| !one.definition.writes.is_empty();
+        for one in first.into_iter().chain(last) {
             match waves.last_mut() {
                 Some(wave) if !changes(one) && !changes(wave[0]) => wave.push(one),
                 _ => waves.push(vec![one]),
@@ -77,7 +80,15 @@ impl Run {
         };
         let mut outcomes = Vec::new();
         for wave in waves {
-            outcomes.extend(self.wave(&index, &desk, &wave).await?);
+            match self.wave(&index, &desk, &wave).await {
+                Ok(more) => outcomes.extend(more),
+                // What was done before is done, and paid for: it is told all the same.
+                Err(error) => {
+                    outcomes.extend(wave.iter().map(|one| {
+                        Outcome::failed(&one.definition.name, None, format!("{error:#}"))
+                    }));
+                }
+            }
         }
         Ok(outcomes)
     }
@@ -87,14 +98,11 @@ impl Run {
         // What an earlier run left is of nobody who still asks for it, and would be paid for.
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let queue = job::db::queue(&index.store, &format!("architects {now}"), TAKEN)?;
-        let mut before = Vec::new();
+        let before = note::db::last(&index.store)?;
         for one in wave {
             let (name, all) = (&one.definition.name, one.definition.parts);
             let arch = Arch::find(&self.directory, &self.cache)?;
             let parts = if all { parts(arch.as_ref(), index)? } else { Vec::new() };
-            // What it said of code that was another then.
-            before.push((name, note::db::by(&index.store, name)?));
-            note::db::forget(&index.store, name)?;
             let whole = parts.is_empty().then_some(None);
             for part in parts.into_iter().map(Some).chain(whole) {
                 job::db::add(&queue, &Work { architect: name.clone(), part })?;
@@ -111,11 +119,12 @@ impl Run {
             Ok(outcomes)
         };
         let mut outcomes = try_join_all((0..self.parallel.max(1)).map(worker)).await?.concat();
-        for (name, notes) in before {
-            let mut own = outcomes.iter().filter(|one| one.architect == *name);
-            // Where nobody answered, nobody looked again.
-            if own.all(|one| one.turns == 0) {
-                notes.iter().try_for_each(|note| note::db::add(&index.store, note))?;
+        // Who looked again at all of it said again what still holds; else what was said stays.
+        for one in wave {
+            let name = &one.definition.name;
+            let mut own = outcomes.iter().filter(|it| it.architect == *name);
+            if own.all(|it| it.trouble.is_none()) {
+                note::db::forget(&index.store, name, before)?;
             }
         }
         outcomes.sort_by(|a, b| (&a.architect, &a.part).cmp(&(&b.architect, &b.part)));

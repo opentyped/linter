@@ -3,9 +3,13 @@
 use std::{
     collections::BTreeMap,
     fs::{create_dir_all, read_to_string, remove_dir_all, write},
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use anyhow::{Context as _, Result};
@@ -155,6 +159,17 @@ fn what_is_found_is_noted() -> Result<()> {
         Model::start(|_, _| json!({ "status": 401, "error": { "message": "no such key" } }))?;
     assert_eq!(work(&place, &refused, "slop", &[])?.0, Some(2));
     assert_eq!(run(&place, &["notes", "slop"])?.1, notes);
+    // Nor is it gone where only one of the two parts was looked at again.
+    let half = Model::start(|_, _| {
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
+        match ASKED.fetch_add(1, Ordering::Relaxed) {
+            0 => says("fine"),
+            _ => json!({ "status": 401, "error": { "message": "no such key" } }),
+        }
+    })?;
+    let (_, said) = work(&place, &half, "slop", &["--parallel", "1"])?;
+    assert!(said.contains("2 pieces of work, 1 not done"), "{said}");
+    assert_eq!(run(&place, &["notes", "slop"])?.1, notes);
     // Who looks again does not say it twice.
     work(&place, &model, "slop", &["--parallel", "1"])?;
     assert_eq!(run(&place, &["notes"])?.1.lines().count(), 0);
@@ -221,5 +236,63 @@ fn it_takes_no_more_than_it_may() -> Result<()> {
     assert_eq!(refused.asked().len(), 2);
     let (code, said) = run(&place, &["run", "names", "--model", "x", "--key", "NOT_THERE"])?;
     assert!(code == Some(1) && said.contains("NOT_THERE"), "{said}");
+    Ok(())
+}
+
+/// All that is read is sent away: what Git does not know of is not, and neither is what a link leads to.
+#[test]
+fn nothing_is_sent_that_is_not_of_the_code() -> Result<()> {
+    let place = made("sent")?;
+    write(place.join(".gitignore"), ".env\n")?;
+    write(place.join(".env"), "KEY=secret")?;
+    symlink("/etc/hosts", place.join("bank/hosts"))?;
+    let model = Model::start(|_, times| match times {
+        0 => calls(&[
+            ("read", json!({ "path": ".env" })),
+            ("read", json!({ "path": "bank/hosts" })),
+            ("read", json!({ "path": "bank/a.py", "from": 2, "to": 2 })),
+        ]),
+        _ => says("done"),
+    })?;
+    work(&place, &model, "weak", &[])?;
+    let asked = model.asked();
+    let last = &asked.last().context("nothing was asked")?.1["messages"];
+    let answer = |at: usize| last[at]["content"].to_string();
+    assert!(answer(3).contains("is no file that Git knows of"), "{}", answer(3));
+    assert!(answer(4).contains("leads elsewhere"), "{}", answer(4));
+    assert!(answer(5).contains("return amount"), "{}", answer(5));
+    assert!(!last.to_string().contains("KEY=secret"));
+    Ok(())
+}
+
+/// An endpoint that does not say what it takes cannot be held to a limit: that is said, and not taken for nothing.
+#[test]
+fn a_limit_that_cannot_be_held_is_said() -> Result<()> {
+    let place = made("unsaid")?;
+    let model = Model::start(|_, times| {
+        let mut answer = if times == 0 { calls(&[("files", json!({}))]) } else { says("done") };
+        answer["usage"] = Value::Null;
+        answer
+    })?;
+    let (code, said) = work(&place, &model, "weak", &[])?;
+    assert!(code == Some(2) && said.contains("does not say how many tokens it takes"), "{said}");
+    let (code, said) = work(&place, &model, "weak", &["--tokens", "0"])?;
+    assert_eq!(code, Some(0), "{said}");
+    Ok(())
+}
+
+/// Those that change the spec come first, and what goes wrong with one keeps no other from being told of.
+#[test]
+fn who_changes_something_comes_first() -> Result<()> {
+    let place = made("ordered")?;
+    let model = Model::start(|_, _| says("looked at it"))?;
+    let (_, said) =
+        run(&place, &["run", "--model", "some/model", "--url", &model.url, "--key", "THE_KEY"])?;
+    let at = |name: &str| said.find(&format!("\n## {name}")).unwrap_or(usize::MAX);
+    assert!(
+        at("scope") < at("duplicates of bank") && at("entities") < at("slop of bank"),
+        "{said}"
+    );
+    assert!(at("weak of shop") < usize::MAX, "{said}");
     Ok(())
 }

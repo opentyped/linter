@@ -15,7 +15,7 @@ pub(crate) mod db {
     use super::Meaning;
     use crate::{
         Store,
-        hits::Hits,
+        models::Hits,
         query::{all, fill, run},
         tables::MeaningColumn as Column,
         tables::SymbolColumn as Symbol,

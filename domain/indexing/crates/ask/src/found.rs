@@ -21,6 +21,15 @@ pub enum Found {
     Tests(Tests),
     /// Paths.
     Files(Vec<String>),
+    /// The first of what was asked for, and that there is more.
+    Most {
+        /// Those.
+        places: Vec<Place>,
+        /// How to have more.
+        more: String,
+    },
+    /// All that was noted.
+    Notes(Vec<Noted>),
     /// What was noted on.
     Noted {
         /// Where that is.
@@ -37,6 +46,19 @@ pub struct Place {
     pub at: String,
     /// It in one line.
     pub is: String,
+}
+
+/// Something that was noted.
+#[derive(Debug, Serialize)]
+pub struct Noted {
+    /// What it is of: a path, and what in that file.
+    pub of: String,
+    /// Who said it.
+    pub author: String,
+    /// What.
+    pub text: String,
+    /// Whether what it is of is there no more, by that name.
+    pub gone: bool,
 }
 
 /// One use.
@@ -105,6 +127,9 @@ pub struct Piece {
     pub users: usize,
     /// How many more may, by its name alone.
     pub maybe: usize,
+    /// Whether there was no room for its code.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
     /// Its code, each line with its number; nothing when it is told by what is in it, or there is no room.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
