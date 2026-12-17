@@ -18,6 +18,7 @@ pub mod bindings;
 pub mod json;
 mod line;
 mod manifest;
+pub mod toml;
 mod unsaid;
 
 pub use bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};

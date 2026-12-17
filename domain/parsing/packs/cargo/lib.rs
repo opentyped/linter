@@ -4,6 +4,7 @@ use anyhow::Result;
 use pack::{
     Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
     Version, Workspace,
+    toml::{at, rows, said, texts},
 };
 use semver::{Version as Exact, VersionReq};
 use toml::{
@@ -119,31 +120,6 @@ fn listed<'a>(
 ) -> impl Iterator<Item = Dependency> + use<'a> {
     let rows = at(value, table).into_iter().flat_map(move |table| rows(text, table));
     rows.map(|(name, line, how)| dependency(name, line, how))
-}
-
-/// What is at `keys`, joined by `.`, in `value`.
-fn at<'a>(value: &'a DeValue<'a>, keys: &str) -> Option<&'a DeValue<'a>> {
-    keys.split('.').try_fold(value, |value, key| Some(value.get(key)?.get_ref()))
-}
-
-/// The text there.
-fn said<'a>(value: &'a DeValue<'a>, keys: &str) -> Option<&'a str> {
-    at(value, keys)?.as_str()
-}
-
-/// What the table `value` has, each key with its line in `text`.
-fn rows<'a>(
-    text: &'a str,
-    value: &'a DeValue<'a>,
-) -> impl Iterator<Item = (&'a str, u32, &'a DeValue<'a>)> {
-    let rows = value.as_table().into_iter().flatten();
-    rows.map(|(key, value)| (&**key.get_ref(), pack::line(text, key.span().start), value.get_ref()))
-}
-
-/// The texts in the list at `keys` in `value`.
-fn texts<'a>(value: &'a DeValue<'a>, keys: &str) -> impl Iterator<Item = String> + use<'a> {
-    let list = at(value, keys).and_then(DeValue::as_array).into_iter().flatten();
-    list.filter_map(|one| Some(one.get_ref().as_str()?.to_owned()))
 }
 
 /// `name = "1"`, or `name = { package = "other", version = "1", git = "…" }`.

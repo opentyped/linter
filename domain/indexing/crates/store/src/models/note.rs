@@ -62,20 +62,25 @@ pub mod db {
         store.write(|on| run(on, &add))
     }
 
+    /// Those that are so, by where they are of, the oldest first.
+    fn get(store: &Store, is: Expr) -> Result<Notes> {
+        let query = Query::select()
+            .columns(ALL)
+            .from(Column::Table)
+            .and_where(is)
+            .order_by(Column::Path, Order::Asc)
+            .order_by(Column::Id, Order::Asc)
+            .take();
+        store.read(|on| all(on, &query, Note::read)).map(Notes)
+    }
+
     /// All that `author` said, by where it is of.
     ///
     /// # Errors
     ///
     /// When they cannot be read.
     pub fn by(store: &Store, author: &str) -> Result<Notes> {
-        let query = Query::select()
-            .columns(ALL)
-            .from(Column::Table)
-            .and_where(Expr::col(Column::Author).eq(author))
-            .order_by(Column::Path, Order::Asc)
-            .order_by(Column::Id, Order::Asc)
-            .take();
-        store.read(|on| all(on, &query, Note::read)).map(Notes)
+        get(store, Expr::col(Column::Author).eq(author))
     }
 
     /// Forgets what `author` said: who looks again says it again.
@@ -95,12 +100,6 @@ pub mod db {
     ///
     /// When they cannot be read.
     pub fn of(store: &Store, path: &str) -> Result<Notes> {
-        let query = Query::select()
-            .columns(ALL)
-            .from(Column::Table)
-            .and_where(Expr::col(Column::Path).eq(path))
-            .order_by(Column::Id, Order::Asc)
-            .take();
-        store.read(|on| all(on, &query, Note::read)).map(Notes)
+        get(store, Expr::col(Column::Path).eq(path))
     }
 }
