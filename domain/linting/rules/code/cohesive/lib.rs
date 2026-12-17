@@ -7,6 +7,8 @@
 //!
 //! What makes one, and what it has for a trait, belongs to all of it and is left out; so is a
 //! function that names none of its fields, and a pair that shows and sets one. `but="constructor|__init__"` leaves out others by name.
+//! `path="*.rs"` asks only of files there: where a language does not say each field there is, as JavaScript,
+//! nobody can tell.
 //! What names another is meant widely, anywhere in its lines: what is found does hold apart.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,8 +17,9 @@ use sdk::{Config, Declaration, Kind, Project, Result};
 
 fn check(config: &Config, project: &Project) -> Result {
     let but: Option<String> = config.prop("but")?;
-    let mut found = Vec::new();
-    for file in project.code() {
+    let path: Option<String> = config.prop("path")?;
+    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    for file in files {
         let nodes = file.declarations();
         for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {
             file.tells(Kind::Field)?;

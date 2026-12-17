@@ -1,6 +1,7 @@
 //! `unused`: every dependency a package's manifest names is named by its code too, or written
 //! in a text there, as what loads plugins has it. One that is there for another reason, to be
-//! linked or turned on, is an `except`.
+//! linked or turned on, is an `except`. What only tests name is needed for tests, and most
+//! manifests have a place for that.
 //!
 //! ```kdl
 //! unused
@@ -43,8 +44,10 @@ fn check(_: &Config, project: &Project) -> Result {
         let left =
             unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, &one.name.text)));
         found.extend(left.map(|stated| {
-            let message = format!("needs `{}`, which no code here names", stated.name.text);
-            file.finding(stated.line, message).hint("remove it, or need it by the name code uses")
+            let message =
+                format!("needs `{}`, which no code here names, tests aside", stated.name.text);
+            file.finding(stated.line, message)
+                .hint("remove it, need it for tests alone, or by the name code uses")
         }));
     }
     Ok(found)

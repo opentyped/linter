@@ -37,7 +37,7 @@ serde = "1"
 -- word/src/lib.rs --
 pub struct Word;
 -- findings --
-Cargo.toml:7: needs `toml`, which no code here names
-Cargo.toml:9: needs `word`, which no code here names
-Cargo.toml:12: needs `libc`, which no code here names
-word/Cargo.toml:5: needs `serde`, which no code here names
+Cargo.toml:7: needs `toml`, which no code here names, tests aside
+Cargo.toml:9: needs `word`, which no code here names, tests aside
+Cargo.toml:12: needs `libc`, which no code here names, tests aside
+word/Cargo.toml:5: needs `serde`, which no code here names, tests aside

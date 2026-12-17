@@ -1,9 +1,14 @@
 -- arch/arch.spec --
 language "rust"
 language "typescript"
+language "javascript"
 rule "cohesive"
 
-cohesive but="constructor"
+cohesive but="constructor" path="*.ts|*.rs"
+-- cart.js --
+export class Cart {
+    add(row) { this.rows = [row]; }
+}
 -- page.ts --
 export class Row {
     id = 1;
