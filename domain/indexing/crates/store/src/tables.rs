@@ -8,6 +8,7 @@ pub(crate) enum FileColumn {
     Table,
     Id,
     Path,
+    Language,
     Test,
 }
 

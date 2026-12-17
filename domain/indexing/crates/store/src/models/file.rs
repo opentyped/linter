@@ -9,6 +9,8 @@ pub struct File {
     pub id: u32,
     /// From the root.
     pub path: String,
+    /// What it is written in, when that is known.
+    pub language: Option<String>,
     /// Whether it is test code.
     pub test: bool,
 }
@@ -38,7 +40,7 @@ pub mod db {
         tables::FileColumn as Column,
     };
 
-    const ALL: [Column; 3] = [Column::Id, Column::Path, Column::Test];
+    const ALL: [Column; 4] = [Column::Id, Column::Path, Column::Language, Column::Test];
 
     /// Those in `directory`, a path from the root: all of them where it is empty.
     ///
@@ -56,7 +58,12 @@ pub mod db {
             .order_by(Column::Path, Order::Asc)
             .take();
         let read = |row: &rusqlite::Row| {
-            Ok(File { id: row.get(0)?, path: row.get(1)?, test: row.get(2)? })
+            Ok(File {
+                id: row.get(0)?,
+                path: row.get(1)?,
+                language: row.get(2)?,
+                test: row.get(3)?,
+            })
         };
         store.read(|on| all(on, &query, read)).map(Files)
     }
@@ -68,7 +75,9 @@ pub mod db {
 
     /// Keeps `files`.
     pub(crate) fn add(on: &Connection, files: Files) -> Result<()> {
-        let row = |File { id, path, test }| [id.into(), path.into(), test.into()];
+        let row = |File { id, path, language, test }| {
+            [id.into(), path.into(), language.into(), test.into()]
+        };
         fill(on, Column::Table, ALL, files.0.into_iter().map(row))
     }
 }

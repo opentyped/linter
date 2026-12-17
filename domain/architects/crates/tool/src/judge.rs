@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use anyhow::Result;
-use architect::Team;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
+use team::Team;
 
 /// What can be asked of architects.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]

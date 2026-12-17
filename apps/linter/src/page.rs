@@ -10,7 +10,7 @@ use serde::Serialize;
 use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use crate::{feed::Sent, output};
+use crate::feed::Sent;
 
 /// The page, as `npm run build` in `ui` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
@@ -22,7 +22,7 @@ pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16) -> Result<()> {
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     // Port 0 is any that is free.
     let port = server.server_addr().to_ip().map_or(port, |address| address.port());
-    output::line(&format!("http://localhost:{port}"));
+    say::line(&format!("http://localhost:{port}"));
     for request in server.incoming_requests() {
         let open = || Arch::open(directory, cache);
         let answer = match request.url() {

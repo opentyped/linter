@@ -2,11 +2,13 @@
 
 use std::{
     fs,
-    path::{Component, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use anyhow::{Context as _, Result, ensure};
 use lang::Span;
+
+use crate::Files;
 
 /// The directory of a repository, and the one in it paths are from.
 #[derive(Clone, Debug)]
@@ -18,6 +20,24 @@ pub struct Folder {
 }
 
 impl Folder {
+    /// The nearest directory above `directory`, or that itself, that `is`: in the same Git repository, as what
+    /// is around one is another's.
+    ///
+    /// # Errors
+    ///
+    /// When there is no `directory`.
+    pub fn find(directory: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
+        let full = directory.canonicalize();
+        let directory = full.with_context(|| directory.display().to_string())?;
+        // What is in no repository has no edge.
+        let top = Files::root(&directory).ok();
+        let mut inside = directory
+            .ancestors()
+            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top)));
+        let root = inside.find(|above| is(above)).map(Path::to_owned);
+        Ok(root.map(|root| Self { root, directory }))
+    }
+
     /// The path from the root of what is at `path`, as written where this was opened from.
     ///
     /// # Errors
@@ -64,6 +84,18 @@ impl Folder {
     /// When that cannot be read.
     pub fn code(&self, path: &str, span: Span) -> Result<String> {
         self.lines(path, (span.first, span.last))
+    }
+
+    /// The same, each line after its number.
+    ///
+    /// # Errors
+    ///
+    /// When that cannot be read.
+    pub fn numbered(&self, path: &str, lines: (u32, u32)) -> Result<String> {
+        let text = self.lines(path, lines)?;
+        let lines = (lines.0.max(1)..).zip(text.lines());
+        let lines: Vec<String> = lines.map(|(at, line)| format!("{at}\t{line}")).collect();
+        Ok(lines.join("\n"))
     }
 
     /// What is on the lines from the first to the last of `lines` in the file at `path`.

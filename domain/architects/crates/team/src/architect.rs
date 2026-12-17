@@ -14,14 +14,19 @@ pub struct Definition {
     /// Those whose work has to hold before it starts.
     #[serde(default)]
     pub after: Vec<String>,
-    /// The files it may change, as globs.
+    /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
+    #[serde(default)]
     pub writes: Vec<String>,
+    /// Whether each part of the code is work of its own, for several at once.
+    #[serde(default)]
+    pub parts: bool,
     /// The tools it has, by name.
     pub tools: Vec<String>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     skills: Vec<String>,
-    /// When it is done.
+    /// When it is done, for one that changes something.
+    #[serde(default)]
     pub done: Done,
     /// What it is to do.
     pub brief: String,
@@ -29,7 +34,7 @@ pub struct Definition {
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who
 /// did it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Done {
     /// Files that are there.
@@ -41,6 +46,13 @@ pub struct Done {
     /// Whether nothing may be found.
     #[serde(default)]
     pub clean: bool,
+}
+
+impl Done {
+    /// Whether it says anything: work that only says what is wrong is done when that was said.
+    pub(crate) const fn is_held(&self) -> bool {
+        self.clean || !self.files.is_empty() || !self.rules.is_empty()
+    }
 }
 
 /// One, with what it should know.
@@ -69,8 +81,8 @@ impl Architect {
     pub fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
         let Definition { name, done, brief, writes, skills, .. } = &definition;
-        let checked = done.clean || !done.files.is_empty() || !done.rules.is_empty();
-        ensure!(checked, "`{name}` does not say when it is done");
+        let held = done.is_held() || writes.is_empty();
+        ensure!(held, "`{name}` changes files, and does not say when it is done");
         ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
         let mut own = GlobSetBuilder::new();
         for path in writes {

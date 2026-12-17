@@ -6,6 +6,7 @@ rust-version.workspace = true
 description = "Finds its way in a codebase: what is about a question, what uses what, what was noted"
 
 [dependencies]
+say.workspace = true
 anyhow.workspace = true
 ask.workspace = true
 clap.workspace = true

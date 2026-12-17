@@ -6,6 +6,7 @@ rust-version.workspace = true
 description = "Holds a codebase to its arch.spec, and shows it"
 
 [dependencies]
+say.workspace = true
 anyhow.workspace = true
 arch.workspace = true
 clap.workspace = true

@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-architect.workspace = true
+team.workspace = true
 ask.workspace = true
 command.workspace = true
 index.workspace = true

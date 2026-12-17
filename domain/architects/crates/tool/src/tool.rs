@@ -14,7 +14,8 @@ pub struct Tool {
 
 impl Tool {
     /// One for each variant of `T`, which says what it is for and what it takes.
-    pub(crate) fn of<T: JsonSchema>() -> Vec<Self> {
+    #[must_use]
+    pub fn of<T: JsonSchema>() -> Vec<Self> {
         let schema: Schema = SchemaGenerator::default().into_root_schema_for::<T>();
         let variants = schema.get("oneOf").and_then(Value::as_array).into_iter().flatten();
         let one = |variant: &Value| {
@@ -27,6 +28,14 @@ impl Tool {
             })
         };
         variants.filter_map(one).collect()
+    }
+
+    /// It as an endpoint is told of a function that can be called.
+    #[must_use]
+    pub fn function(&self) -> Value {
+        let Self { name, description, takes } = self;
+        let function = json!({ "name": name, "description": description, "parameters": takes });
+        json!({ "type": "function", "function": function })
     }
 
     /// The same, where each call has to say `name` too, which is text and `is` this.

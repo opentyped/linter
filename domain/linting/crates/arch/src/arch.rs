@@ -20,9 +20,8 @@ const OLD: [(&str, &str); 3] =
 ///
 /// When a file cannot be moved.
 pub fn settle(directory: &Path) -> Result<bool> {
-    let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
-    let is_old = |above: &&Path| above.join(OLD[0].0).is_file() && !above.join(Spec::FILE).exists();
-    let Some(root) = directory.ancestors().find(is_old) else { return Ok(false) };
+    let is_old = |above: &Path| above.join(OLD[0].0).is_file() && !above.join(Spec::FILE).exists();
+    let Some(Folder { root, .. }) = Folder::find(directory, is_old)? else { return Ok(false) };
     fs::create_dir_all(root.join(HOME))?;
     for (from, to) in OLD.iter().filter(|(from, _)| root.join(from).is_file()) {
         fs::rename(root.join(from), root.join(to)).with_context(|| (*from).to_owned())?;
@@ -73,17 +72,16 @@ impl Arch {
     ///
     /// When its spec cannot be read.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let directory =
-            directory.canonicalize().with_context(|| directory.display().to_string())?;
-        let root = directory.ancestors().find(|above| above.join(Spec::FILE).is_file());
-        let Some(root) = root.map(Path::to_owned) else {
-            let old = directory.ancestors().any(|above| above.join(OLD[0].0).is_file());
+        let Some(folder) = Folder::find(directory, |above| above.join(Spec::FILE).is_file())?
+        else {
+            let old = Folder::find(directory, |above| above.join(OLD[0].0).is_file())?.is_some();
             ensure!(!old, "{} is in {HOME}/ since 0.1.4: `linter upgrade` moves it", OLD[0].0);
             return Ok(None);
         };
+        let root = folder.root.clone();
         let text = fs::read_to_string(root.join(Spec::FILE)).context(Spec::FILE)?;
-        let kept = Kept { root: root.clone(), text };
-        Ok(Some(Self { folder: Folder { root, directory }, kept, cache: cache.clone() }))
+        let kept = Kept { root, text };
+        Ok(Some(Self { folder, kept, cache: cache.clone() }))
     }
 
     /// What its spec names, as it is in `lock`.

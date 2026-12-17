@@ -124,8 +124,9 @@ impl Display for Tests {
 
 impl Display for Status {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let Self { root, files, tests, declared, meaning } = self;
+        let Self { root, files, tests, languages, declared, meaning } = self;
         writeln!(f, "{root}: {files} files, {tests} of them tests, {declared} things declared")?;
+        languages.iter().try_for_each(|(language, count)| writeln!(f, "  {count} {language}"))?;
         let how = if *meaning { "words and meaning" } else { "words alone: `init` gets the model" };
         writeln!(f, "searched by {how}")
     }

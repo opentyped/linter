@@ -1,10 +1,4 @@
-use std::{
-    fmt::Write as _,
-    fs,
-    path::{Path, PathBuf},
-    sync::OnceLock,
-    time::UNIX_EPOCH,
-};
+use std::{fmt::Write as _, fs, path::Path, sync::OnceLock, time::UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
 use graph::{Graph, Search};
@@ -47,10 +41,11 @@ impl Index {
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let (directory, top) = (absolute(directory)?, Files::root(directory)?);
-        let root = nearest(&directory, &top).unwrap_or(top);
+        let top = Files::root(directory)?;
+        let has_place = |above: &Path| above.join(HOME).is_dir() || above == top;
+        let folder = Folder::find(directory, has_place)?.context("it is in no directory")?;
         Model::new(&Definition::own()?, |part| cache.get(&part.url, &part.sha256))?;
-        Self::of(root, directory, cache)
+        Self::of(folder, cache)
     }
 
     /// The one of the repository `directory` is in, as its code is now. Where that keeps what it is held to,
@@ -60,28 +55,22 @@ impl Index {
     ///
     /// When there is none, and no place for one; or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let directory = absolute(directory)?;
-        let root = nearest(&directory, &Files::root(&directory)?);
+        let folder = Folder::find(directory, |above| above.join(HOME).is_dir())?;
         let none =
             || format!("there is no index of {}: `search init` makes one", directory.display());
-        Self::of(root.with_context(none)?, directory.clone(), cache)
+        Self::of(folder.with_context(none)?, cache)
     }
 
-    fn of(root: PathBuf, directory: PathBuf, cache: &Cache) -> Result<Self> {
-        let home = root.join(HOME);
+    fn of(folder: Folder, cache: &Cache) -> Result<Self> {
+        let home = folder.root.join(HOME);
         fs::create_dir_all(&home)?;
         // Git is not to see it: it is made of what is there, and made again.
         let unseen = home.join(".gitignore");
         if !unseen.exists() {
             fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
         }
-        let store = Store::open(&root.join(Store::FILE))?;
-        let index = Self {
-            folder: Folder { root, directory },
-            store,
-            cache: cache.clone(),
-            model: OnceLock::new(),
-        };
+        let store = Store::open(&folder.root.join(Store::FILE))?;
+        let index = Self { folder, store, cache: cache.clone(), model: OnceLock::new() };
         index.sync()?;
         Ok(index)
     }
@@ -135,17 +124,6 @@ impl Index {
         }
         Ok(self.model.get())
     }
-}
-
-/// The nearest directory above `directory`, or that itself, that has a place for an index, in the repository
-/// at `top`: what is outside of that is another's.
-fn nearest(directory: &Path, top: &Path) -> Option<PathBuf> {
-    let mut inside = directory.ancestors().take_while(|above| above.starts_with(top));
-    inside.find(|above| above.join(HOME).is_dir()).map(Path::to_owned)
-}
-
-fn absolute(directory: &Path) -> Result<PathBuf> {
-    directory.canonicalize().with_context(|| directory.display().to_string())
 }
 
 /// What says that the store is what there is now: which files there are, how large each is and when it was

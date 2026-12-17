@@ -1,7 +1,6 @@
 //! `linter`: holds a codebase to its `arch.spec`, and shows it.
 
 mod feed;
-mod output;
 mod page;
 
 use std::{path::PathBuf, process::ExitCode};
@@ -39,7 +38,7 @@ enum Task {
 /// 0: nothing found. 1: findings. 2: the check itself did not work.
 fn main() -> ExitCode {
     run().unwrap_or_else(|error| {
-        output::error(&format!("{error:#}"));
+        say::error(&format!("{error:#}"));
         ExitCode::from(2)
     })
 }
@@ -54,6 +53,6 @@ fn run() -> Result<ExitCode> {
         }
     };
     let answer = command.run(&directory, &cache)?;
-    output::line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
+    say::line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
     Ok(ExitCode::from(u8::from(!answer.is_well())))
 }

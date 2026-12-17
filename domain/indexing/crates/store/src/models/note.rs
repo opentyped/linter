@@ -62,6 +62,33 @@ pub mod db {
         store.write(|on| run(on, &add))
     }
 
+    /// All that `author` said, by where it is of.
+    ///
+    /// # Errors
+    ///
+    /// When they cannot be read.
+    pub fn by(store: &Store, author: &str) -> Result<Notes> {
+        let query = Query::select()
+            .columns(ALL)
+            .from(Column::Table)
+            .and_where(Expr::col(Column::Author).eq(author))
+            .order_by(Column::Path, Order::Asc)
+            .order_by(Column::Id, Order::Asc)
+            .take();
+        store.read(|on| all(on, &query, Note::read)).map(Notes)
+    }
+
+    /// Forgets what `author` said: who looks again says it again.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn forget(store: &Store, author: &str) -> Result<()> {
+        let mut forget = Query::delete();
+        forget.from_table(Column::Table).and_where(Expr::col(Column::Author).eq(author));
+        store.write(|on| run(on, &forget))
+    }
+
     /// What was said of the file at `path` and of what is in it.
     ///
     /// # Errors

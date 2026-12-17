@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
 use index::Index;
@@ -90,7 +90,12 @@ fn tests(index: &Index, files: &[String]) -> Result<Tests> {
 
 fn status(index: &Index) -> Result<Status> {
     let files = file::db::under(&index.store, "")?;
+    let mut languages = BTreeMap::new();
+    for language in files.iter().filter_map(|file| file.language.clone()) {
+        *languages.entry(language).or_default() += 1;
+    }
     Ok(Status {
+        languages,
         root: index.folder.root.display().to_string(),
         files: files.len(),
         tests: files.iter().filter(|file| file.test).count(),

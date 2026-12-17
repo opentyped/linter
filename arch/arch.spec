@@ -209,6 +209,11 @@ layer "apps" "apps" {
         uses
         files { require "Cargo.toml" "src/main.rs"; only "tests" }
     }
+    layer "architect" "architect" {
+        describe "the program that has agents judge and describe code, many at once"
+        uses
+        files { require "Cargo.toml" "src/main.rs"; only "tests" }
+    }
     layer "mcp" "mcp" {
         describe "the program agents ask, with the tools of all domains"
         uses
@@ -218,11 +223,12 @@ layer "apps" "apps" {
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
-confine "ureq" "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
+confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
+confine "ureq" hint="code is fetched in one place, and models are asked in one" { to "domain/parsing" "domain/architects" }
 confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/linter" }
 confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
-confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" }
-confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
+confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps/architect" }
+confine "std::io::std*" hint="return it, and let a program `say` it" { to "packages" "apps" }
 deny "std::thread" hint="rayon has the threads"
 confine "rusqlite" "honker" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }

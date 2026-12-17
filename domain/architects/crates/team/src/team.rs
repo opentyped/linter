@@ -58,9 +58,22 @@ impl Team {
         &self.all
     }
 
+    /// The one called `name`.
+    ///
+    /// # Errors
+    ///
+    /// When there is none.
+    pub fn find(&self, name: &str) -> Result<&Architect> {
+        let found = self.all.iter().find(|one| one.definition.name == name);
+        found.with_context(|| format!("no architect is called `{name}`"))
+    }
+
     /// What `done` asks for and is not so.
     #[must_use]
     pub fn missing(&self, done: &Done) -> Vec<String> {
+        if !done.is_held() {
+            return Vec::new();
+        }
         let Some(arch) = &self.arch else { return vec!["there is no arch.spec".to_owned()] };
         let files = done.files.iter().filter(|file| arch.folder.existing(file).is_err());
         let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
@@ -90,9 +103,9 @@ impl Team {
     ///
     /// When there is none, or another comes first.
     pub fn ready(&self, name: &str) -> Result<&Architect> {
-        let find = |name: &str| self.all.iter().find(|one| one.definition.name == name);
-        let one = find(name).with_context(|| format!("no architect is called `{name}`"))?;
-        for before in one.definition.after.iter().filter_map(|before| find(before)) {
+        let one = self.find(name)?;
+        for before in &one.definition.after {
+            let before = self.find(before)?;
             let Definition { name: before, done, .. } = &before.definition;
             let missing = self.missing(done);
             ensure!(missing.is_empty(), "`{before}` comes first: {}", missing.join("; "));
@@ -108,14 +121,25 @@ impl Team {
         let list =
             |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
-        parts.push(format!("Tools of `linter` for this: {}.", list(&one.tools)));
-        parts.push(format!("You may change {}, and nothing else. What else should change is a proposal, for the person.", list(&one.writes)));
-        let holds = if missing.is_empty() {
-            "It is done, as far as the linter can tell: look whether it still is right.".to_owned()
+        parts.push(format!("Tools for this: {}.", list(&one.tools)));
+        parts.push(if one.writes.is_empty() {
+            "You change nothing. What you find you say with `note`, on the very thing it is about: what is wrong, why that \
+             matters, and how to fix it, in two or three sentences. Whoever works on that code next reads it there. Say only what \
+             you have looked at, and nothing twice."
+                .to_owned()
         } else {
-            format!("The linter says when it is done. Until then:\n\n- {}", missing.join("\n- "))
-        };
-        parts.push(holds);
+            let own = list(&one.writes);
+            format!("You may change {own}, and nothing else. What else should change is a proposal, for the person.")
+        });
+        if !missing.is_empty() {
+            parts.push(format!(
+                "The linter says when it is done. Until then:\n\n- {}",
+                missing.join("\n- ")
+            ));
+        } else if !one.writes.is_empty() {
+            let well = "It is done, as far as the linter can tell: look whether it still is right.";
+            parts.push(well.to_owned());
+        }
         parts.extend(knows.iter().map(|skill| skill.text.trim().to_owned()));
         parts.join("\n\n")
     }
@@ -129,7 +153,11 @@ impl Team {
         let mut lines = Vec::new();
         for Architect { definition: one, .. } in &self.all {
             let missing = self.missing(&one.done);
-            let state = if missing.is_empty() { "holds" } else { "to do" };
+            let state = match (one.writes.is_empty(), missing.is_empty()) {
+                (true, _) => "says what is wrong",
+                (_, true) => "holds",
+                _ => "to do",
+            };
             let after = one.after.join(", ");
             let after = if after.is_empty() { after } else { format!(", after {after}") };
             lines.push(format!("{} ({state}{after}): {}", one.name, one.about));

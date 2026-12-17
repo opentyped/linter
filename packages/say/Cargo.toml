@@ -1,0 +1,14 @@
+[package]
+name = "say"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "What a program says in the terminal"
+
+[lib]
+doctest = false
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -3,6 +3,7 @@
 create table if not exists file(
     id integer primary key,
     path text not null unique,
+    language text,
     test integer not null
 ) strict;
 

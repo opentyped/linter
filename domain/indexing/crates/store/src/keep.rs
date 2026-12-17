@@ -55,6 +55,7 @@ impl Store {
             let file = |(id, file): (u32, &graph::File)| File {
                 id,
                 path: file.path.clone(),
+                language: file.language.as_ref().map(|it| it.name().to_owned()),
                 test: file.test,
             };
             file::db::add(on, Files((0..).zip(&graph.files).map(file).collect()))?;

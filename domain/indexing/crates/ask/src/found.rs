@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use store::{Symbol, Usage};
 
@@ -146,6 +148,8 @@ pub struct Status {
     pub files: usize,
     /// How many of them are tests.
     pub tests: usize,
+    /// What they are written in, and how many in each.
+    pub languages: BTreeMap<String, usize>,
     /// How much is declared in them.
     pub declared: u32,
     /// Whether it is searched by what a question means, beside its words.

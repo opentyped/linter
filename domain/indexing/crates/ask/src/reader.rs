@@ -73,9 +73,6 @@ impl Reader<'_> {
         if one.kind == "file" {
             return Ok(String::new());
         }
-        let lines = self.0.folder.lines(&one.path, one.lines)?;
-        let lines = (one.lines.0..).zip(lines.lines());
-        let lines: Vec<String> = lines.map(|(at, line)| format!("{at}\t{line}")).collect();
-        Ok(lines.join("\n") + "\n")
+        Ok(self.0.folder.numbered(&one.path, one.lines)? + "\n")
     }
 }

@@ -1,7 +1,5 @@
 //! Finds its way in a codebase, for people and scripts.
 
-mod output;
-
 use std::{path::PathBuf, process::ExitCode};
 
 use anyhow::Result;
@@ -38,7 +36,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            output::error(&format!("{error:#}"));
+            say::error(&format!("{error:#}"));
             ExitCode::from(2)
         }
     }
@@ -50,16 +48,16 @@ fn run() -> Result<()> {
     match ask {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;
-            output::line(&format!("{} is indexed", index.folder.root.display()));
+            say::line(&format!("{} is indexed", index.folder.root.display()));
         }
         Command::Watch => {
             let index = Index::open(&directory, &cache)?;
-            output::line(&format!("{} is watched", index.folder.root.display()));
-            index.watch(|| output::line("the code changed, and is indexed"))?;
+            say::line(&format!("{} is watched", index.folder.root.display()));
+            index.watch(|| say::line("the code changed, and is indexed"))?;
         }
         Command::Ask(ask) => {
             let found = ask.answer(&Index::open(&directory, &cache)?)?;
-            output::line(&if json {
+            say::line(&if json {
                 serde_json::to_string_pretty(&found)?
             } else {
                 found.to_string()
