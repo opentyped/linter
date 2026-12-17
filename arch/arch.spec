@@ -67,23 +67,23 @@ layer "domain" "domain" {
     tree {
         directory "*" {
             file "*.wit" case="snake" words=1
-            directory "languages" "models" { file "*.toml" case="snake" words=1 }
-            directory "agents" { file "*.yaml" case="snake" words=1 }
-            directory "skills" { file "*.md" case="snake" words=1 }
-            // What is loaded when it runs, and may come from anywhere: one directory, one WASM module.
-            directory "packs" "rules" { any }
             directory "crates" required=#true {
                 directory "*" case="snake" words=1 {
                     file "Cargo.toml" required=#true
                     file "build.rs"
                     directory "src" required=#true {
                         file "lib.rs" required=#true
-                        file "*.rs" "init.sql" case="snake" words=1
-                        // One file, one thing that is kept: it, several of it, and in `db` how.
-                        directory "models" { file "*.rs" case="snake" words=1 }
+                        file "*.rs" "*.sql" case="snake" words=1
+                        directory "*" case="snake" words=1 { file "*.rs" case="snake" words=1 }
                     }
                     directory "tests" { file "*.rs" case="snake" words=1 }
                 }
+            }
+            // What else a domain has is its own, and a layer inside it says what that is like.
+            directory "*" case="snake" words=1 {
+                file "Cargo.toml"
+                file "*" case="snake" words=1
+                directory "*" case="snake" words=1 { again }
             }
         }
     }
@@ -211,19 +211,19 @@ unused
 resolved "std::*"
 cycles "files"
 siblings max=2
-documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" "domain/linting/rules/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 hint="say what it is for, as who takes it would ask"
+documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 hint="say what it is for, as who takes it would ask"
 once length=12
-free "struct|enum|union" path="*.rs" { except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions" }
-free "class" path="*.ts"
-factory "struct|enum|union" path="*.rs"
+free "struct|enum|union" path="**/*.rs" { except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions" }
+free "class" path="**/*.ts"
+factory "struct|enum|union" path="**/*.rs"
 empty "struct|enum|union|class"
 // No crate knows a language, a package manager or a tool: what is loaded does.
 unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" \
     "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
     "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
     "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
-    path="domain/*/crates/*.rs|domain/*.wit|packages/*.rs" hint="say it in a language, a pack or a rule"
-unsaid "fact" "facts" path="domain/**|apps/**|packages/**|*.md" hint="say what it is"
+    path="domain/*/crates/**/*.rs|domain/**/*.wit|packages/**/*.rs" hint="say it in a language, a pack or a rule"
+unsaid "fact" "facts" path="domain/**|apps/**|packages/**|**/*.md" hint="say what it is"
 // What would fit anything says nothing of what it is.
 vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
     "misc" "stuff" "thing" "things" "data" "info" "manager" "various" "general" "base" \
@@ -257,17 +257,17 @@ each "file" {
     name words=2 not="types|constants"
     lines max=400
 }
-each "file" path="*.rs" { name case="snake" }
-each "file" path="*/src/*.ts*" { name case="kebab" }
+each "file" path="**/*.rs" { name case="snake" }
+each "file" path="**/src/**/*.ts*" { name case="kebab" }
 // The front door of a crate says what is in it, and has nothing of its own.
 each "file" path="domain/*/crates/*/src/models/*.rs" { has "module" name="db" min=1 max=1 }
-each "file" name="lib" path="domain/*/crates/*" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
+each "file" name="lib" path="domain/*/crates/**" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
 each "function|method" {
     name words=3
     lines max=80
     params max=5
 }
-each "function|method" path="*.rs" {
+each "function|method" path="**/*.rs" {
     name case="snake"
     lines max=50
 }

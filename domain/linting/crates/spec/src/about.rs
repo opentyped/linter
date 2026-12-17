@@ -36,7 +36,8 @@
 //!   in another of a like domain, `domain` is what this one is about, `entrypoint` is where it
 //!   starts. With the rule `flow`, none may use what is more specific. Inside a layer that says it,
 //!   what it is for is enough.
-//! - Any other line is a check: a rule's name, and what that takes. At the top it holds
+//! - Any other line is a check: a rule's name, and what that takes. A `path=` it takes is written as a
+//!   layer's path: `**/*.rs` is in every directory. At the top it holds
 //!   everywhere, in a layer for what is in it. `linter describe <rule>` says what it takes.
 //! - `except "<path>"… reason="…"` in a check leaves files out of it. For one place, a comment above
 //!   it does, and has to say why: `linter:allow <rule> -- <why>`, or `linter:allow-file` for a file.

@@ -15,6 +15,7 @@ layer "crates" "crates/*" {
             directory "*" case="snake" { again; file "mod.rs" required=#true }
         }
         directory "assets" { any }
+        directory "docs" { file "*" case="snake" words=1 }
     }
 }
 -- app/(shop)/product-list/[product-id]/page.tsx --
@@ -33,6 +34,8 @@ layer "crates" "crates/*" {
 -- app/page.tsx --
 -- crates/one/Cargo.toml --
 -- crates/one/assets/What Ever/x.PNG --
+-- crates/one/docs/ReadMe.md --
+-- crates/one/docs/read.md --
 -- crates/one/src/bare/a.rs --
 -- crates/one/src/deep/er/mod.rs --
 -- crates/one/src/deep/er/way_too_many.rs --
@@ -50,6 +53,7 @@ app/Bad_Folder: `Bad_Folder` is not called `bad-folder`
 app/Bad_Folder/deeper/Other: `Other` is not called `other`
 app/Bad_Folder/deeper/Other/style.css: does not belong here
 app/blog/[...slug]/helpers.ts: does not belong here
+crates/one/docs/ReadMe.md: `ReadMe` is not called `read_me`
 crates/one/src/bare: has no `mod.rs`
 crates/one/src/deep/er/way_too_many.rs: `way_too_many` is 3 words, more than 2
 crates/three: has no `src/`

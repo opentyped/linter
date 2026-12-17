@@ -2,7 +2,7 @@
 //! an interface or a class it is made for.
 //!
 //! ```kdl
-//! empty "struct|enum" path="*.rs"
+//! empty "struct|enum" path="**/*.rs"
 //! ```
 //!
 //! One with neither is a name for its functions, which a module is already. Where it is there for

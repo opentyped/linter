@@ -1,6 +1,7 @@
 //! What a rule is asked about.
 
 use config::Config;
+use globset::{GlobBuilder, GlobMatcher, GlobSetBuilder};
 
 use crate::{
     bindings::{
@@ -83,18 +84,41 @@ impl Project {
         home(one) == home(other)
     }
 
-    /// Those of `files` whose path is `glob`, or all; and that nothing is, for each of its alternatives that
-    /// none is.
+    /// Those of `files` whose path is `globs`, or all; and that nothing is, for each of its alternatives that
+    /// none is. As layers have them, `*` is one name and `**` any number: `**/*.rs` is in every directory.
     pub fn matching<'a>(
         &self,
         files: impl Iterator<Item = File<'a>> + Clone,
-        glob: Option<&str>,
+        globs: Option<&str>,
     ) -> (Vec<File<'a>>, Vec<Finding>) {
-        let Some(glob) = glob else { return (files.collect(), Vec::new()) };
-        let parts = glob.split('|').map(str::trim);
-        let idle = parts.filter(|part| !files.clone().any(|file| word::matches(part, file.path)));
-        let idle = idle.map(Finding::nowhere).collect();
-        (files.filter(|file| word::matches(glob, file.path)).collect(), idle)
+        let Some(globs) = globs else { return (files.collect(), Vec::new()) };
+        let path = |glob: &str| GlobBuilder::new(glob).literal_separator(true).build();
+        let (mut all, mut wrong) = (GlobSetBuilder::new(), Vec::new());
+        for glob in globs.split('|').map(str::trim) {
+            let one = match path(glob) {
+                Ok(one) => one,
+                Err(error) => {
+                    wrong.push(Finding::of_spec(format!("`{glob}` is no path: {error}")));
+                    continue;
+                }
+            };
+            all.add(one.clone());
+            if files.clone().any(|file| one.compile_matcher().is_match(file.path)) {
+                continue;
+            }
+            // What was meant everywhere is said so.
+            let anywhere = path(&format!("**/{glob}")).map(|it| it.compile_matcher());
+            let is_there = |it: &GlobMatcher| files.clone().any(|file| it.is_match(file.path));
+            let found = Finding::nowhere(glob);
+            wrong.push(match anywhere {
+                Ok(anywhere) if !glob.contains('/') && is_there(&anywhere) => {
+                    found.hint(format!("`**/{glob}` is in every directory"))
+                }
+                _ => found,
+            });
+        }
+        let all = all.build().unwrap_or_default();
+        (files.filter(|file| all.is_match(file.path)).collect(), wrong)
     }
 
     /// `words`, kinds joined by `|`, when each is one that a language here has.

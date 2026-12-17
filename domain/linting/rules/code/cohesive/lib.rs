@@ -7,7 +7,7 @@
 //!
 //! What makes one, and what it has for a trait, belongs to all of it and is left out; so is a
 //! function that names none of its fields, and a pair that shows and sets one. `but="constructor|__init__"` leaves out others by name.
-//! `path="*.rs"` asks only of files there: where a language does not say each field there is, as JavaScript,
+//! `path="**/*.rs"` asks only of files there: where a language does not say each field there is, as JavaScript,
 //! nobody can tell.
 //! What names another is meant widely, anywhere in its lines: what is found does hold apart.
 

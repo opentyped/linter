@@ -2,7 +2,7 @@
 //! knowing. An import shows what code uses; this shows what it only knows of.
 //!
 //! ```kdl
-//! unsaid "npm" "go.mod" path="sdk/*" hint="a language's file says it"
+//! unsaid "npm" "go.mod" path="sdk/**" hint="a language's file says it"
 //! ```
 //!
 //! Of a file in no language of the spec, it is all there is. A word counts by itself: `npm` is in `run npm ci`, and not in `npmrc`.

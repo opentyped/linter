@@ -4,7 +4,7 @@ language "python"
 language "typescript"
 rule "unsaid"
 
-unsaid "npm" "go.mod" path="core/*" hint="a language's file says it"
+unsaid "npm" "go.mod" path="core/**" hint="a language's file says it"
 -- core/notes.txt --
 First,
 run npm ci.

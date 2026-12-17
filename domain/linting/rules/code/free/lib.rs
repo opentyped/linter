@@ -2,7 +2,7 @@
 //! thing's: a method of it, not a function beside it.
 //!
 //! ```kdl
-//! free "struct|enum" path="*.rs"
+//! free "struct|enum" path="**/*.rs"
 //! ```
 //!
 //! Its argument is the kinds of types that can have methods. One that takes several things, a

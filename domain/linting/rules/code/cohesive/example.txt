@@ -4,7 +4,7 @@ language "typescript"
 language "javascript"
 rule "cohesive"
 
-cohesive but="constructor" path="*.ts|*.rs"
+cohesive but="constructor" path="**/*.ts|**/*.rs"
 -- cart.js --
 export class Cart {
     add(row) { this.rows = [row]; }

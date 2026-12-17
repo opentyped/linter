@@ -60,7 +60,6 @@ impl Select {
             && self.name.as_ref().is_none_or(like)
             && !self.not.as_ref().is_some_and(like)
             && self.public.is_none_or(|public| public == node.public)
-            && self.path.as_ref().is_none_or(|glob| word::matches(glob, &node.path))
             && self.attribute.as_ref().is_none_or(|glob| has_attribute(node, glob))
     }
 

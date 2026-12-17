@@ -2,7 +2,7 @@
 //! project, is how that thing is made: a constructor in it, not a function beside it.
 //!
 //! ```kdl
-//! factory "struct|enum" path="*.rs"
+//! factory "struct|enum" path="**/*.rs"
 //! ```
 //!
 //! Its argument is the kinds of types that can have constructors. `T`, one or nothing, and one or

@@ -80,6 +80,9 @@ impl Entry {
     pub(crate) fn misnamed(&self, name: &str) -> Option<String> {
         let stars = self.names.iter().filter_map(|one| star(one, name));
         let star = stars.min_by_key(|star| star.len()).filter(|star| !star.is_empty())?;
+        // A file is called what it is before its extension: `lib` is `lib.rs`.
+        let end = star.char_indices().skip(1).find(|(_, letter)| *letter == '.');
+        let star = end.filter(|_| !self.directory).map_or(star, |(at, _)| &star[..at]);
         if let Some(case) = self.case.filter(|case| !case.is(star)) {
             return Some(format!("`{star}` is not called `{}`", case.of(star)));
         }
