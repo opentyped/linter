@@ -1,6 +1,6 @@
-import type { Box } from "../model/box";
-import type { File } from "../model/repo";
-import { type Tie, ties } from "../model/tie";
+import type { Box } from "../../model/box";
+import type { File } from "../../model/repo";
+import { type Tie, ties } from "../../model/tie";
 import { Files } from "./file";
 import { Head } from "./head";
 import { Swatch } from "./swatch";

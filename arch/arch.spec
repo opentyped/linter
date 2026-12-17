@@ -164,17 +164,14 @@ layer "apps" "apps/*" {
             describe "what is shown, and asking the server for it"
             uses
         }
-        layer "map" "src/map" {
-            describe "files as a map"
-            uses "model"
-        }
-        layer "panel" "src/panel" {
-            describe "what is beside the map"
+        // One directory, one part of what is seen: none knows another.
+        layer "view" "src/view/*" {
+            describe "shows something of it"
             uses "model"
         }
         layer "root" "src/*.tsx" "*.ts" "*.js" {
             describe "puts the page together"
-            uses "root" "model" "map" "panel"
+            uses "root" "model" "view"
         }
     }
     // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way

@@ -9,28 +9,62 @@ use rusqlite::{
     Connection, TransactionBehavior,
     auto_extension::{RawAutoExtension, register_auto_extension},
 };
-use sea_query::{SqliteQueryBuilder, Table};
+use sea_query::{Query, SqliteQueryBuilder, Table};
 use sha2::{Digest as _, Sha256};
 
-use crate::models::origin::{self, Origin};
+use crate::{
+    models::origin::{self, Origin},
+    query::run,
+};
 
 /// The tables.
 const INIT: &str = include_str!("init.sql");
 
-/// What starts the part of it that stays: what is before can be read again, and is made anew when it changes.
-const KEPT: &str = "-- What somebody said";
+/// The tables of what somebody said, or took time to work out. What is in the others can be read again.
+const KEPT: [&str; 2] = ["meaning", "note"];
 
-/// The tables of what can be read again, as `init.sql` makes them: what is of others first.
-fn read_again() -> Vec<&'static str> {
-    let before = INIT.split(KEPT).next().unwrap_or_default();
+/// The tables there are, as `init.sql` makes them: what is of others first.
+fn tables() -> impl Iterator<Item = &'static str> {
     let starts = ["create table if not exists ", "create virtual table if not exists "];
-    let name = |line: &'static str| {
+    INIT.lines().rev().filter_map(move |line| {
         let rest = starts.iter().find_map(|start| line.strip_prefix(start))?;
         rest.split(['(', ' ']).next()
-    };
-    let mut tables: Vec<&str> = before.lines().filter_map(name).collect();
-    tables.reverse();
-    tables
+    })
+}
+
+/// Has the tables made as they are now. What is kept comes along, as far as there is still a column for it.
+fn renew(on: &Connection) -> Result<()> {
+    let aside = |table: &str| format!("{table}_before");
+    let mut kept = Vec::new();
+    for table in tables() {
+        let was = columns(on, table)?;
+        if KEPT.contains(&table) && !was.is_empty() {
+            on.execute(
+                &format!("create temp table {} as select * from {table}", aside(table)),
+                [],
+            )?;
+            kept.push((table, was));
+        }
+        on.execute(&Table::drop().table(table).if_exists().build(SqliteQueryBuilder), [])?;
+    }
+    on.execute_batch(INIT)?;
+    for (table, mut both) in kept {
+        let is = columns(on, table)?;
+        both.retain(|column| is.contains(column));
+        let mut from = Query::select();
+        from.columns(both.clone()).from(aside(table));
+        let mut back = Query::insert();
+        back.into_table(table).columns(both).select_from(from)?;
+        run(on, &back)?;
+        on.execute(&Table::drop().table(aside(table)).build(SqliteQueryBuilder), [])?;
+    }
+    Ok(())
+}
+
+/// What the columns of `table` are called: none when it is not there.
+fn columns(on: &Connection, table: &str) -> Result<Vec<String>> {
+    let mut query = on.prepare("select name from pragma_table_info(?1)")?;
+    Ok(query.query_map([table], |row| row.get(0))?.collect::<Result<_, _>>()?)
 }
 
 /// Where `SQLite` keeps which tables there are.
@@ -90,11 +124,7 @@ impl Store {
                 if is(on)? == own {
                     return Ok(());
                 }
-                for table in read_again() {
-                    let drop = Table::drop().table(table).if_exists().build(SqliteQueryBuilder);
-                    on.execute(&drop, [])?;
-                }
-                on.execute_batch(INIT)?;
+                renew(on)?;
                 origin::db::keep(on, &Self::code(""))?;
                 Ok(on.pragma_update(None, VERSION, own)?)
             })?;

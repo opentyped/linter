@@ -9,6 +9,7 @@ use std::{
 use anyhow::Result;
 use graph::{File, Graph, Kind, Node, Reference, Span, Spelled, Target, Text};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
+use rusqlite::Connection;
 use store::{Code, Encoder, Note, Notes, Store, Symbols, about, job, note, symbol, usage};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
@@ -135,5 +136,31 @@ fn a_job_is_done_once() -> Result<()> {
     let done: Vec<Vec<u32>> = (0..4).into_par_iter().map(work).collect::<Result<_>>()?;
     let done: Vec<u32> = done.concat();
     assert_eq!((done.len(), BTreeSet::from_iter(done).len()), (40, 40));
+    Ok(())
+}
+
+/// The tables may be others in the next version: what somebody said comes along.
+#[test]
+fn what_was_said_outlives_the_tables() -> Result<()> {
+    let (place, store) = store("outlived")?;
+    let (graph, texts) = code();
+    store.keep("first", &Code { graph: &graph, texts: &texts, mentions: &[] }, Some(&Letters))?;
+    drop(store);
+    let path = place.join("a.db");
+    let before = Connection::open(&path)?;
+    before.execute_batch(
+        "drop table note;
+        create table note(id integer primary key, mood text, text text, author text, symbol text, path text);
+        create index note_at on note(path);
+        insert into note values (7, 'bad', 'slow', 'me', 'save', 'bank.x');
+        pragma user_version = 1;",
+    )?;
+    drop(before);
+    let store = Store::open(&path)?;
+    let [path, symbol, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
+    assert_eq!(note::db::every(&store)?, Notes(vec![Note { path, symbol, author, text }]));
+    assert_eq!(note::db::last(&store)?, 7);
+    // The code is read again.
+    assert!(!store.is_of("first")? && symbol::db::one(&store, "save").is_err());
     Ok(())
 }

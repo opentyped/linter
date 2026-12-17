@@ -1,5 +1,5 @@
-import type { File } from "../model/repo";
-import type { Stray } from "../model/tie";
+import type { File } from "../../model/repo";
+import type { Stray } from "../../model/tie";
 import { List } from "./list";
 
 type Props = { strays: Stray[]; onSelect: (file: File) => void };

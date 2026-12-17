@@ -1,5 +1,5 @@
-import type { Box } from "../model/box";
-import type { Layout } from "../model/layout";
+import type { Box } from "../../model/box";
+import type { Layout } from "../../model/layout";
 
 type Props = { layout: Layout; onSelect: (key: string) => void };
 

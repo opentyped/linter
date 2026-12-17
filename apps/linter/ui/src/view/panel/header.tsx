@@ -1,5 +1,5 @@
-import type { Grouping } from "../model/box";
-import type { Problem, Repo } from "../model/repo";
+import type { Grouping } from "../../model/box";
+import type { Problem, Repo } from "../../model/repo";
 
 type Props = {
   repo: Repo;

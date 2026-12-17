@@ -1,4 +1,4 @@
-import type { File, Link } from "../model/repo";
+import type { File, Link } from "../../model/repo";
 import { Head } from "./head";
 import { List } from "./list";
 import { Swatch } from "./swatch";

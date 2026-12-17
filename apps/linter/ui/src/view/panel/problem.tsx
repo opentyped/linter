@@ -1,4 +1,4 @@
-import type { Problem } from "../model/repo";
+import type { Problem } from "../../model/repo";
 import { List } from "./list";
 
 /** `null` while the rules run. */
