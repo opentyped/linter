@@ -248,15 +248,15 @@ agree hint="one runtime runs all modules" {
     in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = \"{}\""
 }
 agree hint="it is one plugin" {
-    in "apps/linter/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
+    in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
     in ".claude-plugin/marketplace.json" "\"name\": \"{}\",\n      \"source\""
-    in "apps/linter/plugin/hooks/start.sh" "skill {}:architecture"
+    in "apps/mcp/plugin/hooks/start.sh" "skill {}:architecture"
 }
 agree hint="a release is all of them" {
     in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
     in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
-    in "apps/linter/plugin/plugin.json" "\"version\": \"{}\""
-    in "apps/linter/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
+    in "apps/mcp/plugin/plugin.json" "\"version\": \"{}\""
+    in "apps/mcp/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
     in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
 

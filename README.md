@@ -37,7 +37,7 @@ It brings the programs, tools to ask them, a skill, and a check before the agent
 ask for what you want: *"set up an architecture for this repository"*, *"domain code may not use the
 database"*, *"why does `linter check` complain?"*
 
-`apps/linter/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
+`apps/mcp/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
 too. For one that only speaks MCP, install the programs as below and give it the command `mcp`.
 
 ## By hand

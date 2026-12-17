@@ -49,7 +49,14 @@ impl Team {
                 all.push(one);
             }
         }
-        Ok(Self { arch, all: ordered(all)? })
+        let mut all = ordered(all)?;
+        // Who changes something first, who says what is wrong next, who sums that up last: each as it waits.
+        all.sort_by_key(|one| match one.definition.looks {
+            _ if !one.definition.writes.is_empty() => 0,
+            Looks::Notes => 2,
+            Looks::Whole | Looks::Parts => 1,
+        });
+        Ok(Self { arch, all })
     }
 
     /// What its repository is held to, when it is held to something.
@@ -169,6 +176,7 @@ impl Team {
         for Architect { definition: one, .. } in &self.all {
             let missing = self.missing(&one.done);
             let state = match (one.writes.is_empty(), missing.is_empty()) {
+                _ if one.looks == Looks::Notes => "sums up what the others said, last",
                 (true, _) => "says what is wrong",
                 (_, true) => "holds",
                 _ => "to do",
