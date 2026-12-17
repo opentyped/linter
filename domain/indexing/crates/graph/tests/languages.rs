@@ -277,3 +277,46 @@ fn every_branch_is_read() -> Result<()> {
     }
     Ok(())
 }
+
+/// A namespace is open: what nobody here declares in it is another's, however many files are in it.
+#[test]
+fn a_namespace_may_have_more() -> Result<()> {
+    let own = "namespace Shop {\n  class One {}\n}\n";
+    let more = "namespace Shop {\n  class Two {}\n}\n";
+    let used = "using Shop.Contrib;\n\nclass Three {}\n";
+    let graph = graph("open", &[("One.cs", own), ("Two.cs", more), ("Three.cs", used)])?;
+    let mut all = graph.references.iter().filter(|one| one.name.text.contains("Contrib"));
+    assert_eq!(all.next().context("it names nothing")?.target, Target::Unknown);
+    Ok(())
+}
+
+/// Of what is declared several times, all of them may be meant, and nothing that has a shorter name: `cats` is
+/// another's here.
+#[test]
+fn what_is_ambiguous_is_nothing_shorter() -> Result<()> {
+    let graph = graph(
+        "ambiguous",
+        &[
+            ("cats.scala", "package object cats {\n  def all = 1\n}\n"),
+            ("old.scala", "package cats.kernel.compat\n\nobject Both {\n  def one = 1\n}\n"),
+            ("new.scala", "package cats.kernel.compat\n\nobject Both {\n  def one = 2\n}\n"),
+            (
+                "eq.scala",
+                "package cats.kernel\n\nimport cats.kernel.compat.Both.*\nimport cats.kernel.compat.Gone\nimport cats.kernel.compat.Both.one.more\n\nclass Eq\n",
+            ),
+        ],
+    )?;
+    let file = graph.file("eq.scala").context("no file")?;
+    let of = |name: &str| {
+        let mut all = graph.references_of(file).iter().filter(|one| one.name.text.contains(name));
+        all.next().map(|one| one.target.clone()).with_context(|| name.to_owned())
+    };
+    let at = |path: &str| graph.files.iter().position(|file| file.path == path);
+    let both: Vec<u32> =
+        ["new.scala", "old.scala"].iter().filter_map(|path| at(path)?.try_into().ok()).collect();
+    assert_eq!(of("Both")?, Target::Several(both.clone()));
+    // What is in one of them is in one of their files.
+    assert_eq!(of("more")?, Target::Several(both));
+    assert_eq!(of("Gone")?, Target::Unknown);
+    Ok(())
+}

@@ -78,7 +78,9 @@ impl<'i> Sight<'i> {
                 Some(_) => inner.upward().any(|it| of.contains(&it.node.id)),
             }
         };
-        self.longest(&around.name(), parts, |nodes| nodes.iter().filter(is).copied().collect())
+        self.longest(&around.name(), parts, |_, nodes| {
+            Some(nodes.iter().filter(is).copied().collect())
+        })
     }
 
     /// The same as [`Self::one`], or that it is not known.
@@ -86,11 +88,13 @@ impl<'i> Sight<'i> {
         self.one(base, parts).unwrap_or_else(|| Found::named([base, parts].concat()))
     }
 
-    /// What `parts` is in `base`, whichever file that is in; nothing when several have it.
+    /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
+    /// certain; and so is it of what is in a namespace that does not declare it.
     pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Found> {
         let symbols = &self.site.scope.code.symbols;
-        self.longest(base, parts, |nodes| {
-            if symbols.found(nodes).to.is_some() { nodes.to_vec() } else { Vec::new() }
+        self.longest(base, parts, |name, nodes| {
+            let is_one = symbols.found(nodes).to.is_some();
+            (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
         })
     }
 
@@ -106,13 +110,14 @@ impl<'i> Sight<'i> {
         has.then(|| self.whole(space, parts))
     }
 
-    /// What the longest start of `parts` in `base` is, of the nodes `of` leaves. What is left
+    /// What the longest start of `parts` in `base` is, of the nodes `of` leaves of those with that name; where it
+    /// leaves nothing to look for, nothing shorter is meant either. What is left
     /// over is a member of it: its code may not declare it, when a macro or what it extends does.
     fn longest(
         &self,
         base: &[String],
         parts: &[String],
-        of: impl Fn(&[u32]) -> Vec<u32>,
+        of: impl Fn(&[String], &[u32]) -> Option<Vec<u32>>,
     ) -> Option<Found> {
         let site = self.site;
         // Where modules are in no other, a longer name is another module: only a last member
@@ -123,7 +128,13 @@ impl<'i> Sight<'i> {
         (least..=parts.len()).rev().find_map(|used| {
             let name = [base, &parts[..used]].concat();
             let left = used < parts.len();
-            let nodes = of(&self.named(if left { site.around() } else { site }, &name));
+            let named = self.named(if left { site.around() } else { site }, &name);
+            let Some(nodes) = of(&name, &named) else {
+                let found = Found::named([base, parts].concat());
+                // One of these it is; but what a namespace does not declare here may be another's.
+                let Found { target, .. } = site.scope.code.symbols.found(&named);
+                return Some(if self.is_space(&name) { found } else { Found { target, ..found } });
+            };
             let one = || site.scope.code.symbols.found(&nodes).to;
             if !left && !nodes.is_empty() && one().is_none() {
                 return Some(Found::named(name));

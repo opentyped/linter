@@ -39,7 +39,7 @@ impl<'i> Anywhere<'i, '_> {
             return None;
         }
         let mut found = self.lead(site, &parts, &mut Vec::new());
-        if found.to.is_none() {
+        if found.to.is_none() && found.target == Target::Unknown {
             found.target = match self.sight(site).files(&found.name).as_slice() {
                 [] => Target::Unknown,
                 [file] => Target::File(*file),
