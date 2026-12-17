@@ -71,6 +71,18 @@ impl Project {
         self.code.iter().map(|path| self.file(path))
     }
 
+    /// Whether what the file at `one` declares could be in that at `other`: they are of one package, or both of
+    /// none, and so of the one project there is; and where there are layers, in the same.
+    #[must_use]
+    pub fn joins(&self, one: &str, other: &str) -> bool {
+        let home = |path: &str| {
+            let file = self.file(path);
+            let place = file.places().pop().map(|place| place.instance);
+            (place, file.package().map(|package| package.manifest))
+        };
+        home(one) == home(other)
+    }
+
     /// Those of `files` whose path is `glob`, or all; and that nothing is, for each of its alternatives that
     /// none is.
     pub fn matching<'a>(

@@ -676,6 +676,19 @@ const CASES: &[Case] = &[
         ],
         &["b/b.go:3", "b/go.mod:2", "b/go.mod:2", "b/go.mod:3", "b/go.mod:3", "go.work:6"],
     ),
+    // The files of one directory are one module, and use each other as they like; directories do not.
+    (
+        "go",
+        r#"cycles "files""#,
+        &[
+            ("go.mod", "module x.y/a\n"),
+            ("one.go", "package a\n\nfunc One() { Two() }\n"),
+            ("two.go", "package a\n\nfunc Two() { One() }\n"),
+            ("in/in.go", "package in\n\nimport \"x.y/a/out\"\n\nfunc In() { out.Out() }\n"),
+            ("out/out.go", "package out\n\nimport \"x.y/a/in\"\n\nfunc Out() { in.In() }\n"),
+        ],
+        &["in:0", "out:0"],
+    ),
     // What the root takes instead is for its members too, where its version will do.
     (
         "rust javascript python",
@@ -1208,8 +1221,10 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         for language in languages.split(' ') {
             writeln!(spec, "language \"{top}/domain/parsing/languages/{language}.toml\"")?;
         }
-        for rule in ["uses", "origins", "versions", "deny", "unused", "external", "each", "carries"]
-        {
+        for rule in [
+            "uses", "origins", "versions", "deny", "unused", "external", "each", "carries",
+            "cycles",
+        ] {
             let used = lines.lines().any(|line| line.split_whitespace().any(|word| word == rule));
             if used {
                 writeln!(

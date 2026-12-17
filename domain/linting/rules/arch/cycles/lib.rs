@@ -5,7 +5,8 @@
 //! layer "packages" "packages/*" { cycles "instances" }
 //! ```
 //!
-//! Something re-exported is used where it is declared, not where it is passed on.
+//! Something re-exported is used where it is declared, not where it is passed on. Where a
+//! language has all files of a directory be one module, as Go, that is what is in a circle.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,14 +26,15 @@ fn check(config: &Config, project: &Project) -> Result {
     };
     let depth = project.layer.names.len();
     let name = |path: &str| {
-        let place = project.file(path).places().into_iter().nth(depth.checked_sub(1)?);
-        place.filter(|_| instances).map(|place| place.instance)
+        let file = project.file(path);
+        let place = depth.checked_sub(1).and_then(|at| file.places().into_iter().nth(at));
+        place.filter(|_| instances).map_or_else(|| file.unit(), |place| place.instance)
     };
     let mut uses = Uses::new();
     for file in project.code() {
-        let from = name(file.path).unwrap_or_else(|| file.path.to_owned());
+        let from = name(file.path);
         let to = file.references().into_iter().filter_map(|named| declares(project, named));
-        let to = to.map(|to| name(&to).unwrap_or(to)).filter(|to| *to != from);
+        let to = to.map(|to| name(&to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
     // Only what is checked here: the rest is another check's.

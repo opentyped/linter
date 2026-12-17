@@ -23,6 +23,14 @@ impl Host for Layout {
         graph.file(&path).is_some() || graph.ignored.contains(&path)
     }
 
+    fn unit(&mut self, path: String) -> String {
+        let language = self.0.graph.file(&path).and_then(|file| file.language.as_ref());
+        if !language.is_some_and(|language| language.shares()) {
+            return path;
+        }
+        path.rsplit_once('/').map_or(".", |(directory, _)| directory).to_owned()
+    }
+
     fn places(&mut self, path: String) -> Vec<files::Place> {
         let file = self.0.graph.file(&path);
         let file = file.map_or(Located { path: &path, joined: false }, located);

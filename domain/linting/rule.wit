@@ -20,6 +20,9 @@ interface files {
     is-known: func(path: string) -> bool;
     /// Whether the repository has a file at a path: one that the spec ignores too.
     exists: func(path: string) -> bool;
+    /// What a file is one module with: its directory, where a language has all files of one be that; itself
+    /// otherwise.
+    unit: func(path: string) -> string;
     /// The layers a file is in, outermost first.
     places: func(path: string) -> list<place>;
 }

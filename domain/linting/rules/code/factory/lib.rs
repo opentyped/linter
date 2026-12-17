@@ -18,7 +18,7 @@ fn check(config: &Config, project: &Project) -> Result {
     for file in files {
         for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
             let of = made(function).filter(|of| word::matches(&kinds, of.kind.word()));
-            let Some(of) = of.filter(|of| file.is_with(project.file(&of.path))) else { continue };
+            let Some(of) = of.filter(|of| project.joins(file.path, &of.path)) else { continue };
             let message =
                 format!("`{}` makes a `{}` out of nothing else here", function.name, of.name);
             let hint = format!("make it a constructor of `{}`, in {}", of.name, of.path);

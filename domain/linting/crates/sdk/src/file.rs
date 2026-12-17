@@ -38,6 +38,13 @@ impl File<'_> {
         files::is_known(self.path)
     }
 
+    /// What it is one module with: its directory, where its language has all files of one be that; itself
+    /// otherwise.
+    #[must_use]
+    pub fn unit(self) -> String {
+        files::unit(self.path)
+    }
+
     /// What is in it, when it is text.
     ///
     /// # Errors
@@ -105,15 +112,6 @@ impl<'a> File<'a> {
     #[must_use]
     pub fn package(self) -> Option<Package> {
         self.known.package(self.path)
-    }
-
-    /// Whether what it declares could be in `other`: they are of one package, or both of none, and so of the
-    /// one project there is; and where there are layers, in the same.
-    #[must_use]
-    pub fn is_with(self, other: File) -> bool {
-        let package = |file: File| file.package().map(|package| package.manifest);
-        let place = |file: File| file.places().pop().map(|place| place.instance);
-        place(self) == place(other) && package(self) == package(other)
     }
 
     /// What it says as a manifest: nothing, when it is none.

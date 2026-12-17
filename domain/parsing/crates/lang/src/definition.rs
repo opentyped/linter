@@ -372,6 +372,12 @@ impl Definition {
         self.imports.here == Here::Module
     }
 
+    /// Whether all files of a directory are one module.
+    #[must_use]
+    pub fn shares(&self) -> bool {
+        self.imports.index.iter().any(|index| index == "*")
+    }
+
     /// Reads a language's file.
     ///
     /// # Errors

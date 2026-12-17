@@ -205,6 +205,12 @@ impl Language {
         self.definition.joins()
     }
 
+    /// Whether all files of a directory are one module.
+    #[must_use]
+    pub fn shares(&self) -> bool {
+        self.definition.shares()
+    }
+
     /// Whether its syntax says each `kind` there is.
     #[must_use]
     pub fn tells(&self, kind: Kind) -> bool {
