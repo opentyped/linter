@@ -5,8 +5,9 @@ family = "jvm"
 # Nothing defines where what it depends on is: a build keeps it out of the repository.
 installed = []
 
-# Where Maven and Gradle have them: https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html
-tests = ["src/test/**"]
+# Where Maven, Gradle and sbt have them in each project, and Kotlin Multiplatform and Android for each
+# target: https://docs.gradle.org/current/userguide/java_testing.html, https://kotlinlang.org/docs/multiplatform/multiplatform-run-tests.html
+tests = ["**/src/test/**", "**/src/*Test/**"]
 
 [[grammars]]
 extensions = ["kt", "kts"]
@@ -86,6 +87,9 @@ text = '''
 (class_declaration (modifiers (annotation) @attribute)) @of
 (object_declaration (modifiers (annotation) @attribute)) @of
 (function_declaration (modifiers (annotation) @attribute)) @of
+; What JUnit and kotlin.test run: https://docs.junit.org/current/user-guide/#writing-tests-annotations
+((function_declaration (modifiers (annotation) @test)) @of
+  (#match? @test "^@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\\b"))
 (property_declaration (modifiers (annotation) @attribute)) @of
 
 (class_declaration (delegation_specifiers (delegation_specifier (user_type) @implements)))

@@ -76,6 +76,9 @@ text = '''
 (interface_declaration (attribute_list (attribute) @attribute)) @of
 (enum_declaration (attribute_list (attribute) @attribute)) @of
 (method_declaration (attribute_list (attribute) @attribute)) @of
+; What xUnit, NUnit and MSTest run: https://learn.microsoft.com/dotnet/core/testing/
+((method_declaration (attribute_list (attribute) @test)) @of
+  (#match? @test "^(Fact|Theory|Test|TestCase|TestCaseSource|TestMethod|DataTestMethod)\\b"))
 (property_declaration (attribute_list (attribute) @attribute)) @of
 
 (class_declaration (base_list [(identifier) (generic_name) (qualified_name) (alias_qualified_name)] @implements))

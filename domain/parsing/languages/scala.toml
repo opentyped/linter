@@ -3,8 +3,8 @@ name = "scala"
 # What sbt, Mill and Metals write.
 installed = []
 
-# Where sbt has them: https://www.scala-sbt.org/1.x/docs/Directories.html
-tests = ["src/test/**"]
+# Where sbt has them, in each project: https://www.scala-sbt.org/1.x/docs/Directories.html
+tests = ["**/src/test/**"]
 
 [[grammars]]
 extensions = ["scala", "sc"]

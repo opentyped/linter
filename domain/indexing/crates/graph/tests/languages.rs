@@ -3,6 +3,7 @@
 use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
+use git2::Repository;
 use graph::{Graph, Kind, Node, Outline, Reference, Shape, Target};
 use source::{Cache, Code, Files};
 
@@ -232,5 +233,31 @@ fn what_is_declared_is_said() -> Result<()> {
     assert_eq!(said("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
     assert_eq!(said("typescript", "save")?, "pub method save(conn: Conn, count: number): number");
     assert_eq!(said("go", "Save")?, "pub method Save(conn: *conn.Conn, count: int): int");
+    Ok(())
+}
+
+/// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.
+#[test]
+fn a_test_is_known_by_its_mark() -> Result<()> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("marked");
+    if place.exists() {
+        fs::remove_dir_all(&place)?;
+    }
+    fs::create_dir_all(&place)?;
+    Repository::init(&place)?;
+    let java = "class Shop {\n  @Test void sells() { pay(); }\n  @Deprecated void pay() {}\n}\n";
+    let kotlin = "@Test\nfun buys() { give() }\n\n@Testing\nfun give() {}\n";
+    let csharp = "class Bank {\n  [Theory, Skip]\n  void Lends() { Keep(); }\n  [Obsolete]\n  void Keep() {}\n}\n";
+    for (path, text) in [("Shop.java", java), ("Buys.kt", kotlin), ("Bank.cs", csharp)] {
+        fs::write(place.join(path), text)?;
+    }
+    let code = Code::of(&place, Files::of(&place)?.all, &Cache::own()?)?;
+    let graph = Graph::from(code);
+    for (test, plain) in [("sells", "pay"), ("buys", "give"), ("Lends", "Keep")] {
+        let (test, plain) = (node(&graph, test)?, node(&graph, plain)?);
+        assert!(test.test && !plain.test, "{}", test.name);
+        let mut named = graph.references.iter().filter(|one| one.to == Some(plain.id));
+        assert!(named.all(|one| one.test), "{}", plain.name);
+    }
     Ok(())
 }

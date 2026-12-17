@@ -141,7 +141,8 @@ impl Declaring<'_, '_> {
         let mut inside = 0;
         for (one, (role, syntax)) in captures {
             if role == Role::Test {
-                self.reader.tested.extend(Reader::next(syntax).map(|next| next.byte_range()));
+                let marked = one.get(Role::Of).or_else(|| Reader::next(syntax));
+                self.reader.tested.extend(marked.map(|marked| marked.byte_range()));
             }
             if role == Role::Param {
                 // What a parameter that is a function takes, the function around it does not.
