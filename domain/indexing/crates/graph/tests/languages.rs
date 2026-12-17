@@ -236,28 +236,44 @@ fn what_is_declared_is_said() -> Result<()> {
     Ok(())
 }
 
-/// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.
-#[test]
-fn a_test_is_known_by_its_mark() -> Result<()> {
-    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("marked");
+/// The graph of `files`, in a repository called `name`.
+fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }
     fs::create_dir_all(&place)?;
     Repository::init(&place)?;
+    for (path, text) in files {
+        fs::write(place.join(path), text)?;
+    }
+    Ok(Code::of(&place, Files::of(&place)?.all, &Cache::own()?)?.into())
+}
+
+/// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.
+#[test]
+fn a_test_is_known_by_its_mark() -> Result<()> {
     let java = "class Shop {\n  @Test void sells() { pay(); }\n  @Deprecated void pay() {}\n}\n";
     let kotlin = "@Test\nfun buys() { give() }\n\n@Testing\nfun give() {}\n";
     let csharp = "class Bank {\n  [Theory, Skip]\n  void Lends() { Keep(); }\n  [Obsolete]\n  void Keep() {}\n}\n";
-    for (path, text) in [("Shop.java", java), ("Buys.kt", kotlin), ("Bank.cs", csharp)] {
-        fs::write(place.join(path), text)?;
-    }
-    let code = Code::of(&place, Files::of(&place)?.all, &Cache::own()?)?;
-    let graph = Graph::from(code);
+    let graph = graph("marked", &[("Shop.java", java), ("Buys.kt", kotlin), ("Bank.cs", csharp)])?;
     for (test, plain) in [("sells", "pay"), ("buys", "give"), ("Lends", "Keep")] {
         let (test, plain) = (node(&graph, test)?, node(&graph, plain)?);
         assert!(test.test && !plain.test, "{}", test.name);
         let mut named = graph.references.iter().filter(|one| one.to == Some(plain.id));
         assert!(named.all(|one| one.test), "{}", plain.name);
+    }
+    Ok(())
+}
+
+/// Which branch is built, a build says: what any of them uses is used.
+#[test]
+fn every_branch_is_read() -> Result<()> {
+    let csharp = "class One {}\nclass Two {}\nclass Three {}\nclass Shop {\n  object Make() {\n#if A\n    return new One();\n#elif B\n    return new Two();\n#else\n    return new Three();\n#endif\n  }\n}\n";
+    let graph = graph("branches", &[("Shop.cs", csharp)])?;
+    for name in ["One", "Two", "Three"] {
+        let one = node(&graph, name)?;
+        assert!(graph.references.iter().any(|it| it.to == Some(one.id)), "{name}");
     }
     Ok(())
 }
