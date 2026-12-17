@@ -131,14 +131,17 @@ impl<'i> Imported<'i, '_> {
     /// What `parts` names around `scope` in its file, or beside it in its module.
     pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<u32> {
         let file = scope.node.file;
-        let mut around = scope.modules();
-        loop {
-            let names = around.iter().chain(parts).map(String::as_str).collect();
-            if let Some(node) = self.code.declarations.by_file.get(&(file, names)) {
+        // What is in a type is not called by its name alone; what is in a function is, there.
+        let around =
+            scope.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
+        for one in around {
+            let own = one.around();
+            let names = own.iter().copied().chain(parts.iter().map(String::as_str)).collect();
+            let found = self.code.declarations.by_file.get(&(file, names));
+            // Nor is a field of something that has no name of its own.
+            let is_field = |node: &u32| self.code.graph.nodes[*node as usize].kind == Kind::Field;
+            if let Some(node) = found.filter(|node| parts.len() > 1 || !is_field(node)) {
                 return Some(*node);
-            }
-            if around.pop().is_none() {
-                break;
             }
         }
         let language = scope.file().language.as_ref()?;
@@ -219,7 +222,12 @@ impl<'i> Imported<'i, '_> {
         let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
         let home = self.addresses.home(site.scope.node.file);
         let here = match imports.here {
-            Here::Module => join(home, &site.scope.modules()),
+            Here::Module => {
+                let in_file = site.scope.upward().filter(|one| one.node.kind == Kind::Module);
+                let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
+                names.reverse();
+                join(home, &names)
+            }
             Here::Directory => parent(&site.scope.file().path).to_owned(),
             Here::Anywhere => return None,
             Here::Namespace => home.to_owned(),

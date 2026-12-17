@@ -68,6 +68,10 @@ text = '''
 
 ((visibility_modifier) @public (#not-eq? @public "pub(self)"))
 (attribute_item (attribute) @attribute)
+; `#![allow(…)]` is of what it is in.
+(source_file (inner_attribute_item (attribute) @attribute)) @of
+(mod_item body: (declaration_list (inner_attribute_item (attribute) @attribute))) @of
+(function_item body: (block (inner_attribute_item (attribute) @attribute))) @of
 (function_item return_type: (_) @returns)
 (function_signature_item return_type: (_) @returns)
 (function_item return_type: [(type_identifier) (scoped_type_identifier)] @returns.of)

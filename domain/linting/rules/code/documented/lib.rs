@@ -5,7 +5,7 @@
 //! documented "packages/*/src/lib.rs" "apps/*/main.py" max=20
 //! ```
 //!
-//! It comes before all code, and in Python it may be a docstring.
+//! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
 use sdk::{Config, File, Project, Result, Shape};
 
@@ -35,8 +35,9 @@ fn said(file: File) -> u32 {
     let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
     let declared = file.declarations().into_iter().skip(1).map(|one| one.line);
-    let named = file.references().into_iter().map(|one| one.line);
-    let code = pieces.iter().filter(|it| it.shape != Shape::Comment).map(|it| it.line);
+    let named = file.references().into_iter().filter(|one| one.imported).map(|one| one.line);
+    let code = pieces.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
+    let code = code.map(|it| it.line);
     if declared.chain(named).chain(code).any(|line| line < start) {
         return 0;
     }

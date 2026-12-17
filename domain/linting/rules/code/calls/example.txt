@@ -9,6 +9,7 @@ fn run(a: Option<u8>) {
         .unwrap();
     a.unwrap_or(1);
     std::process::exit(1);
+    Builder::new_current_thread().enable_time().build().unwrap();
 }
 
 #[test]
@@ -18,3 +19,4 @@ fn may() {
 -- findings --
 lib.rs:2: calls `a.unwrap`, denied as `*.unwrap`
 lib.rs:5: calls `std::process::exit`, denied as `std::process::exit`
+lib.rs:6: calls `….enable_time().build().unwrap`, denied as `*.unwrap`

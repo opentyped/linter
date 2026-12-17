@@ -89,21 +89,18 @@ impl<'a> Scope<'a> {
         })
     }
 
-    /// The modules written around it inside its file, outermost first.
-    pub(crate) fn modules(self) -> Vec<String> {
-        let modules = self.upward().filter(|one| one.node.kind == Kind::Module);
-        let mut names: Vec<String> = modules.map(|one| one.node.name.clone()).collect();
+    /// It and what it is in inside its file, by their names, the outermost first; of a file, nothing.
+    pub(crate) fn around(self) -> Vec<&'a str> {
+        let around = self.upward().filter(|one| one.node.parent.is_some());
+        let mut names: Vec<&str> = around.map(|one| one.node.name.as_str()).collect();
         names.reverse();
         names
     }
 
     /// Its whole name; of a file, that of its namespace.
     pub(crate) fn name(self) -> Vec<String> {
-        let around = self.upward().filter(|one| one.node.parent.is_some());
-        let mut names: Vec<String> = around.map(|one| one.node.name.clone()).collect();
-        names.extend(self.names().namespace.clone());
-        names.reverse();
-        names
+        let own = self.around().into_iter().map(str::to_owned);
+        self.names().namespace.clone().into_iter().chain(own).collect()
     }
 }
 

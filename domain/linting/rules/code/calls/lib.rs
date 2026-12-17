@@ -28,11 +28,12 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-/// The end of a long chain: all of it is in the code.
-fn last(text: &str) -> &str {
+/// The end of a long chain, from one of its calls on: all of it is in the code.
+fn last(text: &str) -> String {
     const ENOUGH: usize = 40;
-    let start = text.char_indices().rev().nth(ENOUGH).map_or(0, |(at, _)| at);
-    &text[start..]
+    let Some((start, _)) = text.char_indices().rev().nth(ENOUGH) else { return text.to_owned() };
+    let end = &text[start..];
+    format!("…{}", end.find('.').map_or(end, |at| &end[at..]))
 }
 
 sdk::rule!(check);

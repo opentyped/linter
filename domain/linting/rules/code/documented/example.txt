@@ -25,6 +25,12 @@ pub struct Late(fmt::Error);
 pub struct Long;
 -- none/lib.rs --
 pub struct None;
+-- set/lib.rs --
+#![allow(clippy::all)]
+#![doc(html_root_url = "https://set.example")]
+
+//! Is set up first.
+pub struct Set;
 -- shop/__init__.py --
 #!/usr/bin/env python
 """Sells things."""
