@@ -4,11 +4,6 @@
 language "domain/parsing/languages/rust.toml"
 language "domain/parsing/languages/typescript.toml"
 
-architect "domain/architects/agents/scope.yaml"
-architect "domain/architects/agents/layout.yaml"
-architect "domain/architects/agents/entities.yaml"
-architect "domain/architects/agents/domains.yaml"
-
 rule "uses" "target/wasm32-wasip2/release/uses.wasm"
 rule "flow" "target/wasm32-wasip2/release/flow.wasm"
 rule "cohesive" "target/wasm32-wasip2/release/cohesive.wasm"
@@ -17,7 +12,6 @@ rule "opens" "target/wasm32-wasip2/release/opens.wasm"
 rule "versions" "target/wasm32-wasip2/release/versions.wasm"
 rule "origins" "target/wasm32-wasip2/release/origins.wasm"
 rule "owned" "target/wasm32-wasip2/release/owned.wasm"
-rule "pair" "target/wasm32-wasip2/release/pair.wasm"
 rule "files" "target/wasm32-wasip2/release/files.wasm"
 rule "deny" "target/wasm32-wasip2/release/deny.wasm"
 rule "confine" "target/wasm32-wasip2/release/confine.wasm"
@@ -148,87 +142,67 @@ layer "domain" "domain" {
     }
 }
 
-layer "apps" "apps" {
+// One directory, one program: none knows another, and the next one is held to the same.
+layer "apps" "apps/*" {
     describe entrypoint "what people and agents run"
     uses "packages" "domain"
-    files { only "linter" "search" "architect" "mcp" }
-    // Each is tried as it is run, on a repository of its own.
-    pair "apps/*/src/main.rs" "apps/*/tests/run.rs" hint="run it, and look at what it says"
-    layer "linter" "linter" {
-        describe "the program that holds code to its spec, in the terminal and as a page"
+    files { require "Cargo.toml" "src/main.rs" "tests/run.rs"; only "build.rs" "ui" "plugin" }
+    layer "code" "src" "tests" "Cargo.toml" "build.rs" {
+        describe "the program, which knows nothing of how its page is made"
         uses
-        files { require "Cargo.toml" "src/main.rs"; only "build.rs" "plugin" "ui" "tests" }
-        layer "code" "src" "tests" "Cargo.toml" "build.rs" {
-            describe "the program, which knows nothing of how the page is made"
+    }
+    layer "page" "ui" {
+        describe "the page, which knows nothing of how it is served"
+        uses
+        owned
+        tsc
+        eslint "src"
+        prettier "src"
+        // The server is asked in one place.
+        confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
+        layer "model" "src/model" {
+            describe "what is shown, and asking the server for it"
             uses
         }
-        layer "page" "ui" {
-            describe "the page, which knows nothing of how it is served"
-            uses
-            owned
-            tsc
-            eslint "src"
-            prettier "src"
-            // The server is asked in one place.
-            confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
-            layer "model" "src/model" {
-                describe "what is shown, and asking the server for it"
-                uses
-            }
-            layer "map" "src/map" {
-                describe "files as a map"
-                uses "model"
-            }
-            layer "panel" "src/panel" {
-                describe "what is beside the map"
-                uses "model"
-            }
-            layer "root" "src/*.tsx" "*.ts" "*.js" {
-                describe "puts the page together"
-                uses "root" "model" "map" "panel"
-            }
+        layer "map" "src/map" {
+            describe "files as a map"
+            uses "model"
         }
-        // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
-        // is in .claude-plugin, where it looks for it.
-        layer "plugin" "plugin" {
-            describe "how an agent has it: the Agent Plugins format, for any of them"
-            tree {
-                file "plugin.json" "mcp.json" "install.sh" required=#true
-                directory "bin" required=#true { file "linter" "mcp" required=#true }
-                directory "hooks" required=#true {
-                    file "hooks.json" required=#true
-                    file "*.sh" case="snake" words=1
-                }
-                directory "skills" required=#true {
-                    directory "*" case="kebab" { file "SKILL.md" required=#true }
-                }
-            }
+        layer "panel" "src/panel" {
+            describe "what is beside the map"
+            uses "model"
+        }
+        layer "root" "src/*.tsx" "*.ts" "*.js" {
+            describe "puts the page together"
+            uses "root" "model" "map" "panel"
         }
     }
-    layer "search" "search" {
-        describe "the program that finds its way in code"
-        uses
-        files { require "Cargo.toml" "src/main.rs"; only "tests" }
-    }
-    layer "architect" "architect" {
-        describe "the program that has agents judge and describe code, many at once"
-        uses
-        files { require "Cargo.toml" "src/main.rs"; only "tests" }
-    }
-    layer "mcp" "mcp" {
-        describe "the program agents ask, with the tools of all domains"
-        uses
-        files { require "Cargo.toml" "src/main.rs"; only "tests" }
+    // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way
+    // is in .claude-plugin, where it looks for it.
+    layer "plugin" "plugin" {
+        describe "how an agent has it: the Agent Plugins format, for any of them"
+        tree {
+            file "plugin.json" "mcp.json" "install.sh" required=#true
+            directory "bin" required=#true { file "linter" "mcp" required=#true }
+            directory "hooks" required=#true {
+                file "hooks.json" required=#true
+                file "*.sh" case="snake" words=1
+            }
+            directory "skills" required=#true {
+                directory "*" case="kebab" { file "SKILL.md" required=#true }
+            }
+        }
     }
 }
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
 confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
-confine "ureq" hint="code is fetched in one place, and models are asked in one" { to "domain/parsing" "domain/architects" }
-confine "std::net" "tiny_http" hint="only the page has an address" { to "apps/linter" }
+confine "ureq" hint="code is fetched in one place" { to "domain/parsing" }
+confine "rig_core" "rig_agent" "rig_reqwest" "reqwest_middleware" hint="models are asked in one place" { to "domain/architects" }
+confine "std::net" "tiny_http" hint="only the page has an address" { to "apps" }
 confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
-confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps/architect" }
+confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 deny "std::thread" hint="rayon has the threads"
 confine "rusqlite" "honker" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
