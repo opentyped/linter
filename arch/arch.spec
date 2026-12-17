@@ -145,7 +145,14 @@ layer "domain" "domain" {
 layer "apps" "apps/*" {
     describe entrypoint "what people and agents run"
     uses "packages" "domain"
-    files { require "Cargo.toml" "src/main.rs" "tests/run.rs"; only "build.rs" "ui" "plugin" }
+    tree {
+        file "Cargo.toml" required=#true
+        file "build.rs"
+        directory "src" required=#true { file "main.rs" required=#true; any }
+        directory "tests" required=#true { file "run.rs" required=#true; any }
+        // What else a program has is its own, and a layer inside it says what that is like.
+        directory "*" case="snake" words=1 { any }
+    }
     layer "code" "src" "tests" "Cargo.toml" "build.rs" {
         describe "the program, which knows nothing of how its page is made"
         uses
