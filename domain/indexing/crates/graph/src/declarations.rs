@@ -1,6 +1,9 @@
 //! What is declared, by its names.
 
-use std::{collections::HashMap, iter::once};
+use std::{
+    collections::{HashMap, HashSet},
+    iter::once,
+};
 
 use lang::{Around, Binding, Here, Kind, Language, Names, Node};
 
@@ -25,6 +28,9 @@ pub(crate) struct Declarations<'a> {
     pub(crate) spaces: HashMap<(&'a str, String), Namespace>,
     /// The imports every file of a package has, and the file each is in.
     pub(crate) shared: Vec<(u32, &'a Binding)>,
+    /// The functions that have another of their name beside them: which is called, the types of what is
+    /// passed say.
+    pub(crate) overloaded: HashSet<u32>,
 }
 
 /// The imports every file of a package has, and the file each is in.
@@ -44,7 +50,18 @@ impl<'a> Declarations<'a> {
             members: Self::members(graph),
             spaces: Self::spaces(graph, said),
             shared: given_to_all(said),
+            overloaded: Self::overloaded(graph),
         }
+    }
+
+    fn overloaded(graph: &Graph) -> HashSet<u32> {
+        let mut by_name: HashMap<(u32, Option<u32>, &str), Vec<u32>> = HashMap::new();
+        let called =
+            graph.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
+        for node in called {
+            by_name.entry((node.file, node.parent, node.name.as_str())).or_default().push(node.id);
+        }
+        by_name.into_values().filter(|all| all.len() > 1).flatten().collect()
     }
 
     /// Every node that `name` is the whole name of, where no file is a module.

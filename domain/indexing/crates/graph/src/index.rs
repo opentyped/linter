@@ -193,6 +193,7 @@ impl<'a> Index<'a> {
         }
         // Which part of one that is in several is meant nobody says.
         let to = to.filter(|_| matches!(target, Target::File(_)));
+        let to = to.filter(|node| !self.code.declarations.overloaded.contains(node));
         let from = &self.code.graph.nodes[named.from as usize];
         let (line, imported) = (named.line, named.space.is_none());
         let hidden = from.test || named.test;

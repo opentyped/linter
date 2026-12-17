@@ -352,3 +352,17 @@ fn what_is_in_a_function_is_taken_for_nothing_else() -> Result<()> {
     );
     Ok(())
 }
+
+/// Of functions of one name, which is called the types of what is passed say: none is certain.
+#[test]
+fn an_overload_is_not_guessed() -> Result<()> {
+    let java = "class Util {\n  static int max(int x, int y) { return x; }\n  static double max(double x, double y) { return x; }\n  double two() { return max(1.5, 2.5); }\n  int one() { return once(); }\n  static int once() { return 1; }\n}\n";
+    let kotlin =
+        "fun area(x: Int): Int = x\nfun area(x: Double): Double = x\nfun use() = area(2.0)\n";
+    let graph = graph("overloaded", &[("Util.java", java), ("two.kt", kotlin)])?;
+    let to =
+        |name: &str| graph.references.iter().find(|one| one.name.text == name).map(|one| one.to);
+    assert_eq!((to("max"), to("area")), (Some(None), Some(None)));
+    assert!(to("once").flatten().is_some());
+    Ok(())
+}
