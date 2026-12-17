@@ -87,11 +87,13 @@ impl Run {
         // What an earlier run left is of nobody who still asks for it, and would be paid for.
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let queue = job::db::queue(&index.store, &format!("architects {now}"), TAKEN)?;
+        let mut before = Vec::new();
         for one in wave {
             let (name, all) = (&one.definition.name, one.definition.parts);
             let arch = Arch::find(&self.directory, &self.cache)?;
             let parts = if all { parts(arch.as_ref(), index)? } else { Vec::new() };
             // What it said of code that was another then.
+            before.push((name, note::db::by(&index.store, name)?));
             note::db::forget(&index.store, name)?;
             let whole = parts.is_empty().then_some(None);
             for part in parts.into_iter().map(Some).chain(whole) {
@@ -109,6 +111,13 @@ impl Run {
             Ok(outcomes)
         };
         let mut outcomes = try_join_all((0..self.parallel.max(1)).map(worker)).await?.concat();
+        for (name, notes) in before {
+            let mut own = outcomes.iter().filter(|one| one.architect == *name);
+            // Where nobody answered, nobody looked again.
+            if own.all(|one| one.turns == 0) {
+                notes.iter().try_for_each(|note| note::db::add(&index.store, note))?;
+            }
+        }
         outcomes.sort_by(|a, b| (&a.architect, &a.part).cmp(&(&b.architect, &b.part)));
         Ok(outcomes)
     }

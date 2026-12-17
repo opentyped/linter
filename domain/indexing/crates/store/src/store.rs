@@ -1,6 +1,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use anyhow::{Context as _, Result};
@@ -9,6 +10,7 @@ use rusqlite::{
     auto_extension::{RawAutoExtension, register_auto_extension},
 };
 use sea_query::{SqliteQueryBuilder, Table};
+use sha2::{Digest as _, Sha256};
 
 use crate::models::origin::{self, Origin};
 
@@ -17,6 +19,18 @@ const INIT: &str = include_str!("init.sql");
 
 /// Those of what was read: made anew when that changes.
 const TABLES: [&str; 5] = ["mention", "used", "symbol", "file", "word"];
+
+/// Where `SQLite` keeps which tables there are.
+const VERSION: &str = "user_version";
+
+/// How long it is waited for another program that writes.
+const PATIENCE: Duration = Duration::from_mins(1);
+
+/// What says which tables there are: another when `init.sql` is.
+fn version() -> i32 {
+    let [a, b, c, d, ..] = <[u8; 32]>::from(Sha256::digest(INIT));
+    i32::from_be_bytes([a, b, c, d])
+}
 
 /// One, open.
 pub struct Store {
@@ -48,21 +62,28 @@ impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         vectors()?;
         let connection = Connection::open(path).with_context(|| path.display().to_string())?;
+        connection.busy_timeout(PATIENCE)?;
         // Several may read while one writes. What that takes beside the file goes with the last to close it.
         connection.pragma_update_and_check(None, "journal_mode", "wal", |_| Ok(()))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         let store = Self { path: path.to_owned(), connection: Mutex::new(connection) };
-        store.write(|on| Ok(on.execute_batch(INIT)?))?;
-        let tables = Origin { name: "tables", value: INIT.to_owned() };
-        if !store.read(|on| origin::db::holds(on, &tables))? {
+        let (own, is) = (version(), |on: &Connection| -> Result<i32> {
+            Ok(on.pragma_query_value(None, VERSION, |row| row.get(0))?)
+        });
+        // Who only reads waits for nobody who writes.
+        if store.read(is)? != own {
             store.write(|on| {
+                // Another may have made them meanwhile.
+                if is(on)? == own {
+                    return Ok(());
+                }
                 for table in TABLES {
                     let drop = Table::drop().table(table).if_exists().build(SqliteQueryBuilder);
                     on.execute(&drop, [])?;
                 }
                 on.execute_batch(INIT)?;
-                origin::db::keep(on, &tables)?;
-                origin::db::keep(on, &Self::code(""))
+                origin::db::keep(on, &Self::code(""))?;
+                Ok(on.pragma_update(None, VERSION, own)?)
             })?;
         }
         Ok(store)

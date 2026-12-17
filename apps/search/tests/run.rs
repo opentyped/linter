@@ -1,7 +1,7 @@
 //! The program, run on a repository of its own, that nothing describes.
 
 use std::{
-    fs::{create_dir_all, read_dir, remove_dir_all, write},
+    fs::{create_dir_all, read_dir, remove_dir_all, remove_file, write},
     io::{BufRead as _, BufReader},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -146,5 +146,30 @@ fn watches_the_code() -> Result<()> {
     watch.kill()?;
     watch.wait()?;
     assert!(first.ends_with("is watched") && second.contains("changed"), "{first}\n{second}");
+    Ok(())
+}
+
+/// Several agents ask at once, also when there is nothing yet: one reads the code, and all are answered.
+#[test]
+fn several_ask_at_once() -> Result<()> {
+    let place = made("several")?;
+    for is_new in [true, false] {
+        if is_new {
+            remove_file(place.join("arch/arch.db"))?;
+        } else {
+            write(place.join("bank.py"), format!("import os\n{BANK}"))?;
+        }
+        let ask = || {
+            let mut ask = Command::new(env!("CARGO_BIN_EXE_search"));
+            let ask = ask.arg("-C").arg(&place).args(["find", "save"]);
+            ask.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
+        };
+        let asked = (0..8).map(|_| ask()).collect::<Result<Vec<_>, _>>()?;
+        for one in asked {
+            let output = one.wait_with_output()?;
+            ensure!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.stdout.starts_with(b"bank.py:"));
+        }
+    }
     Ok(())
 }

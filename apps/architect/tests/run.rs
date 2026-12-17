@@ -150,6 +150,11 @@ fn what_is_found_is_noted() -> Result<()> {
     // Each part said it once: it is by who said it, whoever that claimed to be.
     let (_, notes) = run(&place, &["notes", "slop"])?;
     assert_eq!(notes, "bank/a.py:save\n  slop: does nothing\n".repeat(2));
+    // Where nobody answers, what was found before is still there.
+    let refused =
+        Model::start(|_, _| json!({ "status": 401, "error": { "message": "no such key" } }))?;
+    assert_eq!(work(&place, &refused, "slop", &[])?.0, Some(2));
+    assert_eq!(run(&place, &["notes", "slop"])?.1, notes);
     // Who looks again does not say it twice.
     work(&place, &model, "slop", &["--parallel", "1"])?;
     assert_eq!(run(&place, &["notes"])?.1.lines().count(), 0);

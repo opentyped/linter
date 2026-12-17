@@ -1,4 +1,10 @@
-use std::{fmt::Write as _, fs, path::Path, sync::OnceLock, time::UNIX_EPOCH};
+use std::{
+    fmt::Write as _,
+    fs::{self, File},
+    path::Path,
+    sync::OnceLock,
+    time::UNIX_EPOCH,
+};
 
 use anyhow::{Context as _, Result};
 use graph::{Graph, Mention, Text};
@@ -73,7 +79,10 @@ impl Index {
         if !unseen.exists() {
             fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
         }
+        // Who makes one makes it alone.
+        let alone = alone(&folder.root)?;
         let store = Store::open(&folder.root.join(Store::FILE))?;
+        drop(alone);
         let index = Self { folder, store, cache: cache.clone(), model: OnceLock::new() };
         index.sync()?;
         Ok(index)
@@ -88,6 +97,11 @@ impl Index {
         let root = &self.folder.root;
         let files = Files::of(root)?.all;
         let stamp = stamp(root, &files, self.has_meaning()?)?;
+        if self.store.is_of(&stamp)? {
+            return Ok(false);
+        }
+        // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
+        let _alone = alone(root)?;
         if self.store.is_of(&stamp)? {
             return Ok(false);
         }
@@ -130,6 +144,14 @@ impl Index {
         }
         Ok(self.model.get())
     }
+}
+
+/// Waits until no other program changes the index of the repository at `root`: until what is given is dropped,
+/// none does. The directory itself is locked, as `SQLite` has locks of its own on the file.
+fn alone(root: &Path) -> Result<File> {
+    let home = File::open(root.join(HOME))?;
+    home.lock()?;
+    Ok(home)
 }
 
 /// What says that the store is what there is now: which files there are, how large each is and when it was
