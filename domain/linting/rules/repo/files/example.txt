@@ -9,6 +9,8 @@ layer "rules" "rules/*" {
 -- rules/bad/notes/b.rs --
 -- rules/good/extra.rs --
 -- rules/good/mod.rs --
+-- rules/notes.txt --
 -- findings --
 rules/bad: has no `mod.rs`
 rules/bad/notes: does not belong here
+rules/notes.txt: is a file: a directory with `mod.rs` belongs here

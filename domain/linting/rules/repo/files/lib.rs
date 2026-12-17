@@ -66,6 +66,14 @@ impl Files {
 fn check(config: &Config, project: &Project) -> Result {
     let (mut files, mut found) = (Files::read(config)?, Vec::new());
     for directory in &project.layer.instances {
+        // What the layer's path matches may be a file.
+        if project.file(directory).exists() {
+            if let [first, ..] = files.require.as_slice() {
+                let message = format!("is a file: a directory with `{first}` belongs here");
+                found.push(Finding::new(directory, None, message));
+            }
+            continue;
+        }
         let prefix = if directory.is_empty() { String::new() } else { format!("{directory}/") };
         let inside = project.files().filter_map(|file| file.path.strip_prefix(&prefix));
         files.look(directory, &inside.collect::<Vec<_>>(), &mut found);
