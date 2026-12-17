@@ -1,5 +1,6 @@
-//! `unused`: every dependency a package's manifest names is named by its code too. One that
-//! is there for another reason, to be linked or turned on, is an `except`.
+//! `unused`: every dependency a package's manifest names is named by its code too, or written
+//! in a text there, as what loads plugins has it. One that is there for another reason, to be
+//! linked or turned on, is an `except`.
 //!
 //! ```kdl
 //! unused
@@ -12,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Project, Reference, Result, Target};
+use sdk::{Config, File, Project, Reference, Result, Shape, Target};
 
 fn check(_: &Config, project: &Project) -> Result {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -34,12 +35,32 @@ fn check(_: &Config, project: &Project) -> Result {
             .references()
             .into_iter()
             .filter(|stated| what(project, stated).iter().any(|what| !used.contains(what)));
-        found.extend(unused.map(|stated| {
+        let unused: Vec<Reference> = unused.collect();
+        if unused.is_empty() {
+            continue;
+        }
+        let texts = written(project, file.path);
+        let left =
+            unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, &one.name.text)));
+        found.extend(left.map(|stated| {
             let message = format!("needs `{}`, which no code here names", stated.name.text);
             file.finding(stated.line, message).hint("remove it, or need it by the name code uses")
         }));
     }
     Ok(found)
+}
+
+/// The texts in the code of the package with this `manifest`, without what is around them.
+fn written(project: &Project, manifest: &str) -> Vec<String> {
+    let own =
+        project.code().filter(|file| file.package().is_some_and(|it| it.manifest == manifest));
+    let pieces = own.flat_map(File::pieces).filter(|piece| piece.shape == Shape::Literal);
+    pieces.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
+}
+
+/// Whether `text` is `package`, or something in it: `left/preset` is of `left`.
+fn is_of(text: &str, package: &str) -> bool {
+    text.strip_prefix(package).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// The package that is named: one from outside by its name, one of the project by its manifest. Of

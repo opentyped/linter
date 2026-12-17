@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use arch::{Arch, Project};
-use graph::{File, Uses};
+use graph::{File, Graph, Target};
 use host::located;
 use spec::{Layer, Level, place};
 
@@ -60,9 +60,8 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
             rest.entry(top).or_insert_with(Size::default).add(&project, file);
         }
     }
-    for link in Uses(&project.graph).links() {
-        let [from, to] = [link.from, link.to].map(|at| &project.graph.files[at as usize]);
-        let (from, to) = (names(from), names(to));
+    for (from, to) in uses(&project.graph) {
+        let [from, to] = [from, to].map(|at| names(&project.graph.files[at as usize]));
         // It is for the layers where the two part to say whether that may be.
         let same = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
         if let (Some(_), Some(_)) = (from.get(same), to.get(same)) {
@@ -84,6 +83,22 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
         lines.push(format!("not looked at, as arch.spec says: {ignored} files"));
     }
     Ok(lines.join("\n") + "\n")
+}
+
+/// Which file names which other, each once: as the rule `uses` sees it, also where only the package that is
+/// named is known. Of what is in several files, any may be meant.
+fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
+    let mut uses = BTreeSet::new();
+    for reference in graph.references.iter().filter(|reference| !reference.test) {
+        let from = graph.nodes[reference.from as usize].file;
+        let to = match (reference.to, &reference.target) {
+            (Some(node), _) => graph.nodes[node as usize].file,
+            (None, Target::File(file)) => *file,
+            _ => continue,
+        };
+        uses.insert((from, to));
+    }
+    uses
 }
 
 /// How general something is, after its name.

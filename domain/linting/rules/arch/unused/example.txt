@@ -11,6 +11,7 @@ name = "app"
 serde = "1"
 short = { package = "long-name", version = "1" }
 toml = "1"
+loaded = "1"
 word = { path = "word" }
 
 [target.'cfg(unix)'.dependencies]
@@ -20,6 +21,7 @@ use serde::Serialize;
 
 fn run() {
     short::go();
+    load("loaded/plugin");
 }
 
 #[cfg(test)]
@@ -36,6 +38,6 @@ serde = "1"
 pub struct Word;
 -- findings --
 Cargo.toml:7: needs `toml`, which no code here names
-Cargo.toml:8: needs `word`, which no code here names
-Cargo.toml:11: needs `libc`, which no code here names
+Cargo.toml:9: needs `word`, which no code here names
+Cargo.toml:12: needs `libc`, which no code here names
 word/Cargo.toml:5: needs `serde`, which no code here names
