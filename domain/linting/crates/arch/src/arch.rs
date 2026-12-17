@@ -51,7 +51,7 @@ pub struct Arch {
     pub folder: Folder,
     /// Its spec, what that is locked to, and what was accepted.
     pub kept: Kept,
-    cache: Cache,
+    pub(crate) cache: Cache,
 }
 
 impl Arch {
@@ -62,7 +62,10 @@ impl Arch {
     ///
     /// When there is none.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let none = || format!("no {} in {} or above", Spec::FILE, directory.display());
+        let none = || {
+            let place = directory.display();
+            format!("no {} in {place} or above: `linter init` writes one", Spec::FILE)
+        };
         Self::find(directory, cache)?.with_context(none)
     }
 

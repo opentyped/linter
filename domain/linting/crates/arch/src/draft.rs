@@ -37,8 +37,8 @@ impl Draft<'_> {
                 ensure!(name != entry.name, "arch.spec has `{name}` already: {}", other.path);
             }
         }
-        self.kept.write(Spec::FILE, &text)?;
         self.kept.text = text;
+        self.kept.keep()?;
         Ok(added)
     }
 
@@ -53,9 +53,8 @@ impl Draft<'_> {
             text.replace(&quoted(from), &quoted(to))
         });
         Spec::draft(&text)?;
-        self.kept.write(Spec::FILE, &text)?;
         self.kept.text = text;
-        Ok(())
+        self.kept.keep().map(drop)
     }
 
     /// The rules its spec uses, and does not name.

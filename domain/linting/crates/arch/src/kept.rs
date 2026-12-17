@@ -68,6 +68,16 @@ impl Kept {
         Ok(lock)
     }
 
+    /// Writes its spec as it is; that.
+    ///
+    /// # Errors
+    ///
+    /// When `arch.spec` cannot be written.
+    pub fn keep(&self) -> Result<&str> {
+        self.write(Spec::FILE, &self.text)?;
+        Ok(&self.text)
+    }
+
     /// Locks it to `lock`.
     ///
     /// # Errors

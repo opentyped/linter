@@ -157,9 +157,10 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
 pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
-    let text = arch::start(directory, &Catalog::released()?)?;
-    relock(&Arch::open(directory, cache)?, false)?;
-    Ok(text)
+    let arch = arch::start(directory, &Catalog::released()?, cache)?;
+    // What cannot be had stops it before there is a spec that names it.
+    relock(&arch, false)?;
+    arch.kept.keep().map(str::to_owned)
 }
 
 /// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what

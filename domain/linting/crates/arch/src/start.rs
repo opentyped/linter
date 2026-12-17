@@ -1,11 +1,16 @@
 //! A spec to begin with.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{collections::BTreeSet, path::Path};
 
-use crate::catalog::{Catalog, Entry, Subject};
 use anyhow::{Context as _, Result, ensure};
-use source::Files;
+use source::{Cache, Files, Folder};
 use spec::Spec;
+
+use crate::{
+    Arch,
+    catalog::{Catalog, Entry, Subject},
+    kept::Kept,
+};
 
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
 const FIRST: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
@@ -19,15 +24,15 @@ const LAYERS: &str = "\
 // `linter catalog` lists what else can be held, and `linter add <name>` takes it in.
 ";
 
-/// Writes an `arch.spec` in `directory` for the languages of its files, from `catalog`; its text.
+/// One to begin with for `directory`, in the languages of its files, from `catalog`. Nothing is written yet: what
+/// it names may not be had.
 ///
 /// # Errors
 ///
 /// When there is one, or no file is in a language of `catalog`.
-pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
+pub fn start(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Arch> {
     let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
-    let path = directory.join(Spec::FILE);
-    ensure!(!path.exists(), "there is an {} already", Spec::FILE);
+    ensure!(!directory.join(Spec::FILE).exists(), "there is an {} already", Spec::FILE);
     let Files { all, .. } = Files::of(&directory)?;
     let ends = all.iter().filter_map(|file| Some(file.rsplit_once('.')?.1));
     let ends: BTreeSet<&str> = ends.collect();
@@ -46,7 +51,7 @@ pub fn start(directory: &Path, catalog: &Catalog) -> Result<String> {
     let checks = FIRST.map(|(_, check)| check).join("\n");
     let (languages, rules) = (languages.join("\n"), rules.join("\n"));
     let text = format!("{languages}\n\n{rules}\n\n{checks}\n\n{LAYERS}");
-    path.parent().map_or(Ok(()), fs::create_dir_all)?;
-    fs::write(&path, &text).with_context(|| path.display().to_string())?;
-    Ok(text)
+    let kept = Kept { root: directory.clone(), text };
+    let folder = Folder { root: directory.clone(), directory };
+    Ok(Arch { folder, kept, cache: cache.clone() })
 }
