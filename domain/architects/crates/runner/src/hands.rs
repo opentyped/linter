@@ -14,12 +14,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use source::Folder;
-use team::Architect;
-use team::{Tool, Toolbox};
-use tokio::task::spawn_blocking;
 
-/// How many letters an answer has at most: what is longer is not read either, and is paid for.
-const MOST: usize = 40_000;
+use team::{Architect, Tool, Toolbox, fitting};
+use tokio::task::spawn_blocking;
 
 /// What can be done with files.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -108,11 +105,7 @@ impl Hands {
     fn call(&self, name: &str, arguments: Map<String, Value>) -> String {
         let answer = self.done(name, arguments);
         let answer = answer.unwrap_or_else(|error| format!("that did not work: {error:#}"));
-        if answer.len() <= MOST {
-            return answer;
-        }
-        let end = (0..=MOST).rev().find(|at| answer.is_char_boundary(*at)).unwrap_or_default();
-        format!("{}\n… and {} letters more: ask for less", &answer[..end], answer.len() - end)
+        fitting(answer)
     }
 
     fn done(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {

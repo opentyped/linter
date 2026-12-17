@@ -12,4 +12,4 @@ pub use architect::{Architect, Definition, Done, Skill};
 pub use order::ordered;
 pub use team::Team;
 pub use tool::Tool;
-pub use toolbox::Toolbox;
+pub use toolbox::{Toolbox, fitting};

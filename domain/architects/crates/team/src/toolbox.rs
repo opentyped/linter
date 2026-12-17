@@ -17,6 +17,22 @@ use crate::{Tool, judge::Judge};
 const DIRECTORY: &str = "directory";
 const WHERE: &str = "The repository, or a directory in it: an absolute path";
 
+/// How many letters an answer has at most: an agent has room for so much, and pays for it each time.
+const MOST: usize = 40_000;
+
+/// As much of `answer` as an agent has room for, in whole lines, and how much more there is: what comes first
+/// matters most.
+#[must_use]
+pub fn fitting(answer: String) -> String {
+    if answer.len() <= MOST {
+        return answer;
+    }
+    let end = answer.floor_char_boundary(MOST);
+    let end = answer[..end].rfind('\n').unwrap_or(end);
+    let more = answer[end..].lines().filter(|line| !line.is_empty()).count();
+    format!("{}\n… and {more} lines more: ask for less, as of one directory", &answer[..end])
+}
+
 /// All tools, for one repository or for any.
 pub struct Toolbox {
     /// Where the repository is; without it, each call has to say.
@@ -49,7 +65,11 @@ impl Toolbox {
     /// # Errors
     ///
     /// When there is none, it does not take those, or it cannot do it.
-    pub fn call(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
+    pub fn call(&self, name: &str, arguments: Map<String, Value>) -> Result<String> {
+        self.answer(name, arguments).map(fitting)
+    }
+
+    fn answer(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
         ensure!(!FOR_PEOPLE.contains(&name), "`{name}` is for the person to decide: ask them");
         let directory = self.place(arguments.remove(DIRECTORY).as_ref())?;
         let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);

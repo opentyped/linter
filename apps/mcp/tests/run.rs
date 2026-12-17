@@ -109,6 +109,17 @@ fn an_agent_has_all_of_it() -> Result<()> {
     assert!(says.contains("in low [std]"), "{says}");
     let (says, _) = agent.call("architects", &json!({}))?;
     assert!(says.contains("scope (to do)"), "{says}");
+    // An agent is given as much as it has room for, and told of the rest.
+    for at in 0..2000 {
+        write(place.join(format!("one_of_very_many_files_{at:04}.py")), "")?;
+    }
+    let (says, _) = agent.call("files", &json!({}))?;
+    let last = says.lines().last().unwrap_or_default();
+    assert!(
+        says.len() < 41_000 && last.ends_with("lines more: ask for less, as of one directory"),
+        "{last}"
+    );
+    assert!(says.lines().rev().nth(1).is_some_and(|line| line.ends_with(".py")));
     // What is wrong with a call is said to who called.
     let (says, failed) = agent.call("callers", &json!({ "nam": "save" }))?;
     assert!(failed && says.contains("nam"), "{says}");
