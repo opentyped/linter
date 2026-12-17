@@ -11,15 +11,10 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 graph.workspace = true
-honker.workspace = true
 rusqlite.workspace = true
 sea-query.workspace = true
-serde.workspace = true
 sha2.workspace = true
 sqlite-vec.workspace = true
-
-[dev-dependencies]
-rayon.workspace = true
 
 [lints]
 workspace = true

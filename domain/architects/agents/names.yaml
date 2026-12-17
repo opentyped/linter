@@ -1,6 +1,6 @@
 name: names
 about: Finds names that say something else than what they stand for, or nothing.
-parts: true
+looks: parts
 tools: [outline, files, find, show, callers, note]
 skills: [entities]
 brief: |

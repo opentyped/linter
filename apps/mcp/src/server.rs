@@ -27,7 +27,10 @@ asks for that.
 Where there is none, and the person wants structure held: `describe` with `arch.spec` says how one is written, \
 `init` writes one to begin with, `catalog` lists every rule, `describe` gives one whole and `add` takes it in. \
 Propose the layers to the person before you write them. After each change of the spec, `lock`. `gaps` is what \
-is left to describe.";
+is left to describe.
+
+To have a repository judged, as the person asks: `plan` says which agents of your own to start, in which order, each \
+told by `architect`, and who writes the report.";
 
 /// Who answers agents.
 pub(crate) struct Server {

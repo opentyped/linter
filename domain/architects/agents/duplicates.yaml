@@ -1,6 +1,6 @@
 name: duplicates
 about: Finds what is written twice, and says where it belongs once.
-parts: true
+looks: parts
 tools: [outline, files, explore, like, about, show, callers, impact, note]
 skills: [duplicates]
 brief: |

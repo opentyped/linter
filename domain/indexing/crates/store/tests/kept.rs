@@ -1,16 +1,14 @@
 //! What was kept is found again, by several at once.
 
 use std::{
-    collections::BTreeSet,
     fs::{create_dir_all, read_dir, remove_dir_all},
     path::{Path, PathBuf},
 };
 
 use anyhow::Result;
 use graph::{File, Graph, Kind, Node, Reference, Span, Spelled, Target, Text};
-use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use rusqlite::Connection;
-use store::{Code, Encoder, Note, Notes, Store, Symbols, about, job, note, symbol, usage};
+use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -117,25 +115,6 @@ fn code_is_found_again() -> Result<()> {
     drop(Store::open(&place.join("a.db"))?);
     drop(store);
     assert_eq!(read_dir(&place)?.count(), 1);
-    Ok(())
-}
-
-#[test]
-fn a_job_is_done_once() -> Result<()> {
-    let (_, store) = store("work")?;
-    let queue = job::db::queue(&store, "describe", 60)?;
-    (0..40).try_for_each(|number| job::db::add(&queue, &number))?;
-    let work = |worker: u32| -> Result<Vec<u32>> {
-        let mut done = Vec::new();
-        while let Some(job) = job::db::take(&queue, &worker.to_string())? {
-            done.push(job.work()?);
-            assert!(job.done()?);
-        }
-        Ok(done)
-    };
-    let done: Vec<Vec<u32>> = (0..4).into_par_iter().map(work).collect::<Result<_>>()?;
-    let done: Vec<u32> = done.concat();
-    assert_eq!((done.len(), BTreeSet::from_iter(done).len()), (40, 40));
     Ok(())
 }
 

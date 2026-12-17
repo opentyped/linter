@@ -49,5 +49,7 @@ Where none fits, one can be written: https://github.com/opentyped/linter#a-rule-
 
 - `search init` gets a model of 64 MB, once: then code is found by what a question means too, and not only by its words.
 - What an architect found, or you, is a `note` on the code: `show` tells it to whoever works there next.
+- To have a repository judged: `plan` says which agents of your own to start, in which order, each told by
+  `architect`, and who writes the report. Start them as it says, with this server's tools.
 - In CI: `- uses: opentyped/linter@v0.1.3`, or `linter check`, which ends with 1 when it finds something.
 - `linter check <path>…` tells only of those files; `--json` gives everything as JSON.

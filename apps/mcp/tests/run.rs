@@ -95,7 +95,7 @@ fn an_agent_has_all_of_it() -> Result<()> {
     let tools = tools["tools"].as_array().context("no tools")?;
     let find = |name: &str| tools.iter().find(|tool| tool["name"] == name);
     // Of each domain, and none that is for the person.
-    for name in ["explore", "impact", "status", "check", "place", "architects"] {
+    for name in ["explore", "impact", "status", "check", "place", "architects", "plan"] {
         let tool = find(name).with_context(|| format!("no `{name}`"))?;
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
         assert!(tool["description"].as_str().is_some_and(|it| !it.is_empty()), "{tool}");

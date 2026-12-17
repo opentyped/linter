@@ -13,7 +13,6 @@ mod tables;
 pub use keep::{Code, Encoder};
 pub use models::{
     file::{self, File, Files},
-    job::{self, Job, Queue},
     mention::{self, Mention, Mentions},
     note::{self, Note, Notes},
     reach::{self, Reach, Reached},

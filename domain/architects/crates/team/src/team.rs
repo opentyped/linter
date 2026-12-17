@@ -6,7 +6,7 @@ use include_dir::{Dir, include_dir};
 use source::Cache;
 use spec::Spoken;
 
-use crate::{Architect, Definition, Done, ordered};
+use crate::{Architect, Definition, Done, Looks, ordered};
 
 /// The architects of a repository, in the order they work.
 pub struct Team {
@@ -50,6 +50,11 @@ impl Team {
             }
         }
         Ok(Self { arch, all: ordered(all)? })
+    }
+
+    /// What its repository is held to, when it is held to something.
+    pub(crate) const fn arch(&self) -> Option<&Arch> {
+        self.arch.as_ref()
     }
 
     /// Each of them.
@@ -113,16 +118,25 @@ impl Team {
         Ok(one)
     }
 
-    /// All that `one` is told.
+    /// All that `one` is told, for `part` of the code or all of it.
     #[must_use]
-    pub fn told(&self, one: &Architect) -> String {
+    pub fn told(&self, one: &Architect, part: Option<&str>) -> String {
         let Architect { definition: one, knows, .. } = one;
         let missing = self.missing(&one.done);
         let list =
             |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
         parts.push(format!("Tools for this: {}.", list(&one.tools)));
-        parts.push(if one.writes.is_empty() {
+        parts.extend(part.map(|part| {
+            format!(
+                "Your part is {part}. Look at nothing else: others have the rest, at the same time."
+            )
+        }));
+        parts.push(if one.looks == Looks::Notes {
+            "You change nothing, and note nothing. Your answer is the report: for whoever has not seen this code, \
+             short, and what you say is in the notes."
+                .to_owned()
+        } else if one.writes.is_empty() {
             "You change nothing. What you find you say with `note`, on the very thing it is about: what is wrong, why that \
              matters, and how to fix it, in two or three sentences. Whoever works on that code next reads it there. Say only what \
              you have looked at, and nothing twice. Notes of your own that are there already are from an earlier time, and go when you \

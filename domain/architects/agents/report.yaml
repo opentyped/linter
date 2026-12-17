@@ -1,0 +1,14 @@
+name: report
+about: Sums up what the others found, in a report anyone can read.
+looks: notes
+tools: [notes, overview, show, status]
+brief: |
+  Write what is wrong with this repository, for someone who has not seen its code, from what the architects
+  noted.
+
+  1. `overview`, and `status`: what this is, in two sentences.
+  2. `notes`: all that was found, by whom. `show` what you have to see to judge whether it holds; leave out
+     what does not.
+  3. What is wrong in the same way is one finding, with all the places it is.
+  4. Write it: three sentences on the state of it; then the findings, the gravest first, each in one or two
+     sentences, with where it is and how to fix it. A page at most.

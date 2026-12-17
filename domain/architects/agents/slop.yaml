@@ -1,6 +1,6 @@
 name: slop
 about: Finds code that is there for nothing, as it is left when nobody reads what was written.
-parts: true
+looks: parts
 tools: [outline, files, unused, explore, show, callers, callees, note]
 skills: [slop]
 brief: |

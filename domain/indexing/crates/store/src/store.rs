@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -81,8 +81,6 @@ fn version() -> i32 {
 
 /// One, open.
 pub struct Store {
-    /// Where it is.
-    pub(crate) path: PathBuf,
     connection: Mutex<Connection>,
 }
 
@@ -113,7 +111,7 @@ impl Store {
         // Several may read while one writes. What that takes beside the file goes with the last to close it.
         connection.pragma_update_and_check(None, "journal_mode", "wal", |_| Ok(()))?;
         connection.pragma_update(None, "foreign_keys", true)?;
-        let store = Self { path: path.to_owned(), connection: Mutex::new(connection) };
+        let store = Self { connection: Mutex::new(connection) };
         let (own, is) = (version(), |on: &Connection| -> Result<i32> {
             Ok(on.pragma_query_value(None, VERSION, |row| row.get(0))?)
         });

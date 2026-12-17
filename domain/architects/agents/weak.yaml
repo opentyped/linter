@@ -1,6 +1,6 @@
 name: weak
 about: Finds where this breaks first, and what that takes with it.
-parts: true
+looks: parts
 tools: [outline, files, explore, show, callers, callees, impact, affected, note]
 skills: [weak]
 brief: |

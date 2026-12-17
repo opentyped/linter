@@ -10,7 +10,6 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 arch = { path = "domain/linting/crates/arch" }
-runner = { path = "domain/architects/crates/runner" }
 team = { path = "domain/architects/crates/team" }
 config = { path = "domain/linting/crates/config" }
 command = { path = "domain/linting/crates/command" }
@@ -31,23 +30,16 @@ anyhow = "1"
 cacache = { version = "=13.0.0", default-features = false }
 clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
-futures = "0.3"
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
 # Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
-honker = { version = "0.5.0", features = ["bundled-sqlite"] }
 include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }
 kdl = "6.7"
 leiden-rs = { version = "0.8.1", default-features = false }
 pathfinding = "4.17"
 rayon = "1.12"
-reqwest-middleware = "0.5"
-reqwest-retry = "0.9"
 # The loop of an agent, and every endpoint it may be had from.
-rig-agent = "0.44"
-rig-core = { version = "0.44", default-features = false }
-rig-reqwest = { version = "0.44", features = ["reqwest-middleware"] }
 rmcp = { version = "3.15", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21"
 model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }

@@ -17,9 +17,9 @@ pub struct Definition {
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default)]
     pub writes: Vec<String>,
-    /// Whether each part of the code is work of its own, for several at once.
+    /// What it looks at.
     #[serde(default)]
-    pub parts: bool,
+    pub looks: Looks,
     /// The tools it has, by name.
     pub tools: Vec<String>,
     /// What it should know, by the names of its skills.
@@ -30,6 +30,19 @@ pub struct Definition {
     pub done: Done,
     /// What it is to do.
     pub brief: String,
+}
+
+/// What one looks at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Looks {
+    /// All of the code.
+    #[default]
+    Whole,
+    /// A part of the code, while others look at the rest.
+    Parts,
+    /// What the others noted: it comes after all of them, and sums that up.
+    Notes,
 }
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who

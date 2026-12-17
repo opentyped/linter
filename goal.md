@@ -10,10 +10,11 @@ Four domains, in `domain/`. Each uses what those before it made, and knows nothi
    what is about a question, what was noted.
 3. **linting** holds what is indexed to the spec: the rules, the catalog of them, and what they find.
 4. **architects** are agents, many at once: they describe a codebase, classify what is in it, and say what is wrong
-   with it and how to split it. They run on any endpoint that speaks as OpenAI's does.
+   with it and how to split it. An agent starts each as one of its own, as the plan says, with the tools of `mcp`;
+   the last of them writes the report.
 
 Four programs, in `apps/`, each by itself: `search` finds its way in a codebase, for people; `linter` checks and
-describes, in the terminal and as a page; `architect` runs the agents; `mcp` has the tools of all three, for agents.
+describes, in the terminal and as a page; `architect` says how to run the agents; `mcp` has the tools of all three, for agents.
 
 What that needs:
 
@@ -60,9 +61,11 @@ Some change the spec. They work in an order, each on what the one before made ce
 4. **entities**: which types there are, and what each answers for.
 
 Others change nothing, and work at once, each on a part of the code: **slop**, **duplicates**, **weak**, **names**. What
-they find they note on the code itself, and whoever asks for that code is told.
+they find they note on the code itself, and whoever asks for that code is told. **report** comes last: from what they
+noted, a short report anyone can read.
 
-The linter says whether work is done, and not who did it. What an agent is, its loop and its endpoints are a library's.
+The linter says whether work is done, and not who did it. What an agent is, and what model it is, is the agent's
+that asks: nothing here calls a model.
 
 ## Tools
 
@@ -114,7 +117,7 @@ linter lock && linter check                        # hold a repository to its ar
 linter place <path>                                # what a file is held to, before it is written
 linter overview                                    # the whole project: its layers, what each is for and uses
 search init && search explore "<question>"         # an index, and the code a question is about
-architect run <name> --model <model>               # have agents work
+architect plan                                     # how agents of yours judge it, and who writes the report
 mcp                                                # all of it, for an agent of yours
 ```
 

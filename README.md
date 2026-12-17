@@ -66,11 +66,11 @@ search impact Wallet                          # what a change of it goes to
 search affected src/wallet.ts                 # the files with tests that may break
 ```
 
-`architect` has agents judge code and describe it, many at once, on any endpoint that speaks as OpenAI's:
+`architect` says how to have agents of your own judge code and describe it, many at once, with the tools of `mcp`:
 
 ```sh
-architect list                                # who there is, and whose work holds
-architect run slop weak --model <model>       # on OpenRouter, with OPENROUTER_API_KEY; or --url, --key
+architect plan                                # which agents to start, in which order, and who writes the report
+architect told slop --part src                # all one of them is told, for a part of the code
 architect notes                               # what they found, where it is: `search show` tells it too
 ```
 

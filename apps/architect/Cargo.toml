@@ -3,23 +3,19 @@ name = "architect"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Has agents judge and describe a codebase, many at once"
+description = "Says how to have agents judge and describe a codebase"
 
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 index.workspace = true
-runner.workspace = true
 source.workspace = true
 store.workspace = true
 team.workspace = true
-tokio.workspace = true
 
 [dev-dependencies]
 git2.workspace = true
-rayon.workspace = true
 serde_json.workspace = true
-tiny_http.workspace = true
 
 [lints]
 workspace = true
