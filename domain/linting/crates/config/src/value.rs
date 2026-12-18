@@ -27,8 +27,25 @@ impl From<&Value> for serde_json::Value {
     }
 }
 
+/// It as the spec writes it: `3`, `0.5`, `"forty"`, `#true`.
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        serde_json::Value::from(self).fmt(f)
+        match self {
+            Self::Flag(yes) => write!(f, "#{yes}"),
+            // A number and a text are written in JSON as in KDL.
+            other => serde_json::Value::from(other).fmt(f),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Value;
+
+    #[test]
+    fn is_shown_as_the_spec_writes_it() {
+        let shown =
+            [Value::Whole(3), Value::Fraction(0.5), Value::Text("forty".into()), Value::Flag(true)];
+        assert_eq!(shown.map(|value| value.to_string()), ["3", "0.5", "\"forty\"", "#true"]);
     }
 }
