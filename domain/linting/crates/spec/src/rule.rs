@@ -1,7 +1,9 @@
-//! A rule, and what it may run.
+//! A rule, what it may run, and the lines it judges.
 
+mod check;
 mod permission;
 
+pub use check::Check;
 pub use permission::Permission;
 
 use crate::{

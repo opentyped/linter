@@ -4,8 +4,9 @@ use anyhow::Result;
 use arch::{Arch, Linter};
 use serde::{Serialize, Serializer};
 use spec::{
-    Check, Path, Spec,
+    Path, Spec,
     layer::{Chain, Instance},
+    rule::Check,
 };
 
 /// Where a file is, or would be: the layers it is in, and what it is held to there. It is asked before the file is

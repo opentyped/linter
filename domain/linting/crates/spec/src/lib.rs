@@ -2,7 +2,6 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
-mod check;
 mod document;
 mod form;
 mod glob;
@@ -26,7 +25,6 @@ mod spec;
 mod stored;
 
 pub use add::{Added, add};
-pub use check::Check;
 pub use form::format;
 pub use glob::Glob;
 pub use globs::Globs;

@@ -6,7 +6,7 @@ mod allows;
 mod excepts;
 mod fault;
 
-use spec::Check;
+use spec::rule::Check;
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{

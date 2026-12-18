@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
-use spec::{Check, Rule};
+use spec::{Rule, rule::Check};
 
 use crate::{
     contract::Request, judge::judge, modules::ModuleMap, places::Places, report::Report,

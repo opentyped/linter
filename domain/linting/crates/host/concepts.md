@@ -9,7 +9,7 @@ the guests found into one report.
 whether it is a test, its parse stop and its `linter:allow` comments, each a `graph::Allow`; the declarations, syntax
 and names of the code, each declaration saying whether it is a test; packages, manifests and workspaces; the files
 arch.spec ignores; its languages, those of the spec in the spec's order), the `Spec` (`Layer`s, asked through `Layers`:
-`place`, `overlaps`, `vacancies`, `inside`; `Rule`, with the `rule::Permission`s it has to run commands; `Check`, with
+`place`, `overlaps`, `vacancies`, `inside`; `Rule`, with the `rule::Permission`s it has to run commands; `rule::Check`, with
 its `layer::Chain` of layer names, setting and `except`s; languages; `ignore` and `tests` globs; each with its line),
 `Path`, `layer::Files`, `layer::Instance` (a place in a layer) and `Target` (where a name leads). The host's own, made
 by who calls it: `Repository` (its root, spec, graph, and the files Git does not track yet) and `Trust` (`Programs` or

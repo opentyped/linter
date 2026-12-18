@@ -1,7 +1,7 @@
 pub(crate) mod line;
 
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
-use spec::{Check, Spec};
+use spec::{Spec, rule::Check};
 use ts_rs::TS;
 
 use self::line::Line;
