@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use graph::{Graph, Mention, Text};
+use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder, Languages, digest};
 use store::{Encoder, Store, Symbols, about};
 
@@ -114,7 +114,7 @@ impl Index {
             return Ok(false);
         }
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
-        let texts = Text::all(&graph, root)?;
+        let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
         let code = store::Code { graph: &graph, texts: &texts, mentions: &mentions };
         self.store.keep(&stamp, &code, self.model()?.map(Meant).as_ref())?;

@@ -1,12 +1,11 @@
 //! The project as a graph: its files, what each declares and names, and where each name leads,
 //! made from the parsed code.
 
-use std::{collections::HashMap, fs, path::Path, slice, sync::Arc};
+use std::{collections::HashMap, slice, sync::Arc};
 
-use anyhow::{Context as _, Result};
 use lang::{Language, Named, Names, Node, Part, Stand};
 use manifest::{Dependency, Purpose, Settings, Source};
-use rayon::iter::{IntoParallelIterator as _, IntoParallelRefIterator as _, ParallelIterator as _};
+use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
 use word::path::{along, join, parent, within};
 
@@ -130,33 +129,6 @@ impl Graph {
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
         let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
         std::iter::successors(outer(&node), outer)
-    }
-
-    /// What `each` makes of the text of every file of it that `wanted` says, all read at once from under `root`, as
-    /// text even where it is not UTF-8.
-    ///
-    /// # Errors
-    ///
-    /// When one cannot be read: the first, the same one every time.
-    pub(crate) fn texts<T: Send>(
-        &self,
-        root: &Path,
-        wanted: impl Fn(&File) -> bool + Sync,
-        each: impl Fn(&File, &str) -> Vec<T> + Sync,
-    ) -> Result<Vec<T>> {
-        let read = |file: &File| -> Result<Vec<T>> {
-            if !wanted(file) {
-                return Ok(Vec::new());
-            }
-            let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
-            Ok(each(file, &String::from_utf8_lossy(&text)))
-        };
-        let read: Vec<_> = self.files.par_iter().map(read).collect();
-        let mut all = Vec::new();
-        for made in read {
-            all.extend(made?);
-        }
-        Ok(all)
     }
 }
 

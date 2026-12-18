@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
-use graph::{Graph, Mention, Text};
+use graph::{Document, Graph, Mention};
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 
@@ -31,13 +31,13 @@ pub struct Code<'a> {
     /// What is declared in it, and what uses what.
     pub graph: &'a Graph,
     /// The text of each declaration.
-    pub texts: &'a [Text],
+    pub texts: &'a [Document],
     /// Where names are written, and it is not known of what.
     pub mentions: &'a [Mention],
 }
 
 /// What `text` is known by: the same for the same text.
-fn mark(text: &Text) -> Vec<u8> {
+fn mark(text: &Document) -> Vec<u8> {
     Sha256::digest(&text.text).to_vec()
 }
 
@@ -68,7 +68,7 @@ impl Store {
             symbol::db::add(on, graph, &marks)?;
             usage::db::add(on, graph)?;
             mention::db::add(on, mentions)?;
-            let words = |text: &Text| Words {
+            let words = |text: &Document| Words {
                 symbol: text.node,
                 words: text.terms().into_iter().collect(),
             };
@@ -82,7 +82,7 @@ impl Store {
 }
 
 /// Keeps what each of `texts` means that nothing is known of yet, and forgets what is gone.
-fn encode(on: &Connection, texts: &[Text], encoder: &impl Encoder) -> Result<()> {
+fn encode(on: &Connection, texts: &[Document], encoder: &impl Encoder) -> Result<()> {
     meaning::db::tidy(on, encoder.name())?;
     let mut new: BTreeMap<Vec<u8>, String> = BTreeMap::new();
     for text in texts {

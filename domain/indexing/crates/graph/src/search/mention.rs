@@ -10,6 +10,7 @@ use std::{
 use anyhow::Result;
 use lang::Shape;
 
+use super::read::read;
 use crate::{File, Graph, name::is_letter};
 
 /// One, of a name something in the project has.
@@ -36,7 +37,7 @@ impl Mention {
         let names = graph.nodes.iter().filter(|node| node.parent.is_some());
         let names: HashSet<&str> = names.map(|node| node.name.as_str()).collect();
         let wanted = |file: &File| file.language.is_some() && !file.nodes.is_empty();
-        graph.texts(root, wanted, |file, text| within(graph, file, text, &names))
+        read(graph, root, wanted, |file, text| within(graph, file, text, &names))
     }
 }
 

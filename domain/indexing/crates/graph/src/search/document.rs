@@ -6,27 +6,28 @@ use std::{ops::Range, path::Path};
 use anyhow::Result;
 use lang::{Kind, Node, Shape, Span};
 
-use crate::{File, Graph, Terms};
+use super::{Terms, read::read};
+use crate::{File, Graph};
 
 /// How often the name of something counts as said in it.
 const NAMED: usize = 3;
 
 /// What is written of one declaration.
 #[derive(Debug)]
-pub struct Text {
+pub struct Document {
     /// Its node.
     pub node: u32,
     /// What it is called, and what it is in.
-    pub name: String,
+    pub title: String,
     /// The path of its file, and then its lines but for those of what is in it.
     pub text: String,
 }
 
-impl Text {
+impl Document {
     /// Its words, those of its name as often as that counts.
     #[must_use]
     pub fn terms(&self) -> Terms {
-        Terms::of(&self.name).repeated(NAMED, Terms::of(&self.text))
+        Terms::of(&self.title).repeated(NAMED, Terms::of(&self.text))
     }
 
     /// The text of each declaration of `graph` that is not in a function, of the code under `root`; not of
@@ -37,7 +38,7 @@ impl Text {
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         let wanted = |file: &File| !file.test && !file.nodes.is_empty();
-        graph.texts(root, wanted, |file, text| texts(graph, file, text))
+        read(graph, root, wanted, |file, text| documents(graph, file, text))
     }
 }
 
@@ -51,7 +52,7 @@ fn has_text(nodes: &[Node], first: u32, node: &Node) -> bool {
 }
 
 /// Those of `file`, which says `text`.
-fn texts(graph: &Graph, file: &File, text: &str) -> Vec<Text> {
+fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
     let nodes = graph.nodes_of(file);
     let lines: Vec<&str> = text.lines().collect();
     let first = file.nodes.start;
@@ -70,21 +71,25 @@ fn texts(graph: &Graph, file: &File, text: &str) -> Vec<Text> {
     for node in nodes.iter().filter(|node| node.test) {
         of[range(node.span, lines.len())].fill(None);
     }
-    let name = |node: &&Node| {
+    let title = |node: &&Node| {
         let around = node.parent.map(|parent| &*nodes[(parent - first) as usize].name);
         format!("{} {}", around.unwrap_or_default(), node.name)
     };
-    let mut texts: Vec<Text> = own
+    let mut documents: Vec<Document> = own
         .iter()
-        .map(|node| Text { node: node.id, name: name(node), text: format!("{}\n", file.path) })
+        .map(|node| Document {
+            node: node.id,
+            title: title(node),
+            text: format!("{}\n", file.path),
+        })
         .collect();
     for (line, of) in lines.iter().zip(of) {
         if let Some(of) = of {
-            texts[of].text.push_str(line);
-            texts[of].text.push('\n');
+            documents[of].text.push_str(line);
+            documents[of].text.push('\n');
         }
     }
-    texts
+    documents
 }
 
 /// Where the lines of `span` are among `all` of them.

@@ -6,7 +6,8 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target, Text};
+use graph::Document;
+use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
 use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
 
@@ -37,7 +38,7 @@ fn node(id: u32, file: u32, kind: Kind, name: &str) -> Node {
 }
 
 /// `save` in `bank.x` is used by `pay` in `shop.x`.
-fn code() -> (Graph, Vec<Text>) {
+fn code() -> (Graph, Vec<Document>) {
     let file = |path: &str, nodes| File { path: path.to_owned(), nodes, ..File::default() };
     let used = Reference {
         from: 3,
@@ -58,7 +59,8 @@ fn code() -> (Graph, Vec<Text>) {
         node(3, 1, Kind::Function, "pay"),
     ];
     graph.references = vec![used];
-    let text = |node, name: &str, text: &str| Text { node, name: name.into(), text: text.into() };
+    let text =
+        |node, name: &str, text: &str| Document { node, title: name.into(), text: text.into() };
     let texts = vec![text(1, "bank save", "keeps aaa"), text(3, "shop pay", "takes bbb")];
     (graph, texts)
 }
