@@ -96,13 +96,10 @@ impl References<'_> {
     pub(crate) fn replace(on: &Connection, references: &[graph::Reference]) -> Result<()> {
         clear(on, ReferenceColumn::Table)?;
         let row = |one: &graph::Reference| {
-            let (file, external, library) = match &one.target {
-                graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
-                    (Some(*file), None, None)
-                }
-                graph::Target::External(name) => (None, Some(name.as_str()), None),
-                graph::Target::Library(name) => (None, None, Some(name.as_str())),
-                graph::Target::Several(_) | graph::Target::Unknown => (None, None, None),
+            let (external, library) = match &one.target {
+                graph::Target::External(name) => (Some(name.as_str()), None),
+                graph::Target::Library(name) => (None, Some(name.as_str())),
+                _ => (None, None),
             };
             let name = one.name.text.as_str();
             [
@@ -110,7 +107,7 @@ impl References<'_> {
                 one.line.into(),
                 name.into(),
                 one.target.declaration().map(u32::from).into(),
-                file.into(),
+                one.target.file().into(),
                 external.into(),
                 library.into(),
             ]
