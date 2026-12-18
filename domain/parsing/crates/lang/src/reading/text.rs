@@ -7,7 +7,9 @@ use crate::{Language, Lines};
 /// The text of a file, and the language it is written in.
 #[derive(Clone, Copy)]
 pub(crate) struct Text<'a> {
+    /// The language it is written in.
     pub(crate) language: &'a Language,
+    /// The text.
     pub(crate) text: &'a str,
 }
 

@@ -17,6 +17,7 @@ use crate::{
 /// The declarations of a file, in the order they start, the file first, while what is said of
 /// each is read.
 pub(crate) struct Declarations {
+    /// Each, in the order they start, the file first.
     all: Vec<Declared>,
     /// The declaration each node declares, by the node's id: what a mark is written on may be one.
     by_node: HashMap<usize, DeclarationId>,
@@ -213,7 +214,9 @@ impl Declarations {
 
 /// A declaration being read, and the bytes it is on: what it holds is in them.
 struct Declared {
+    /// The declaration.
     declaration: Declaration,
+    /// Its bytes: the file's are all.
     span: Span,
 }
 

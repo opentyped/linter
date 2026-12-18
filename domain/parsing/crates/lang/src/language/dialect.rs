@@ -19,7 +19,9 @@ use crate::{
 pub(crate) struct Dialect {
     /// What the files it reads end in.
     extensions: Vec<String>,
+    /// The grammar, loaded.
     pub(crate) grammar: tree_sitter::Language,
+    /// The language's query and the grammar's own after it, compiled for the grammar.
     pub(crate) query: Query,
     /// What each capture of the query says, by its index.
     pub(crate) captures: Vec<Capture>,
