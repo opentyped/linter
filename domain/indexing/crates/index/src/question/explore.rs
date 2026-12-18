@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use anyhow::Result;
 use store::Declaration;
 
+use super::Subject;
 use crate::{
     Index,
     answer::{
         self,
         exploration::{Code, Exploration, File, Piece, Reference},
     },
-    subject::Subject,
 };
 
 /// Under how many lines something that holds others found is given whole.

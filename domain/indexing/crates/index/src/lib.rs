@@ -8,7 +8,6 @@ mod index;
 mod lock;
 mod question;
 mod storage;
-mod subject;
 mod watcher;
 
 pub use index::Index;

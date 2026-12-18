@@ -2,7 +2,8 @@ use std::slice;
 
 use anyhow::{Result, ensure};
 
-use crate::{Index, answer::Declarations, subject::Subject};
+use super::Subject;
+use crate::{Index, answer::Declarations};
 
 /// The first `max` things called `name`, or a part of it, and whether there are more; where none is and `name`
 /// says what it is in, the one it names.

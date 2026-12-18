@@ -5,6 +5,7 @@ mod defaults;
 mod explore;
 mod find;
 mod notes;
+mod subject;
 
 use anyhow::{Result, ensure};
 use clap::Subcommand;
@@ -12,7 +13,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use store::{Declaration, Directory};
 
-use crate::{Index, answer::Answer, subject::Subject};
+use subject::Subject;
+
+use crate::{Index, answer::Answer};
 
 /// What can be asked. Something is called by its name or its path, or, where several are called
 /// so, as `path:name` or `path:line`.
