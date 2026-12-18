@@ -17,7 +17,8 @@
 //! The [`Place`] is where the line is in the spec, and the files there. The [`Repository`] tells of any path
 //! what [`File`] is there, what its [`Code`] declares and names, and what its [`Manifest`] needs. The
 //! [`Programs`] run what the spec lets the rule run. What is wrong is a [`Finding`]; a line that cannot be
-//! checked is a [`Refusal`], said once and not per file. What the rule's file starts with, in `//!`, is what
+//! checked is a [`Refusal`], said once and not per file. A [`Filter`] takes the files a line's paths name, and a
+//! [`Pattern`] the names, packages and calls its words name. What the rule's file starts with, in `//!`, is what
 //! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
 #[doc(hidden)]
@@ -26,7 +27,7 @@ pub mod code;
 pub mod declaration;
 pub mod dependency;
 pub mod file;
-pub mod filter;
+mod filter;
 mod finding;
 mod instance;
 mod instances;
