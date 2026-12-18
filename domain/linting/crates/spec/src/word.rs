@@ -1,3 +1,5 @@
+use crate::section::Section;
+
 /// A word of the spec's own, which no rule is called by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Word {
@@ -54,5 +56,16 @@ impl Word {
     /// Whether it is said inside a layer.
     pub(crate) fn said_inside(self) -> bool {
         matches!(self, Self::Layer | Self::Describe)
+    }
+
+    /// Where a line of it goes in the one form, at the top. What is refused there is among the checks.
+    pub(crate) fn section(self) -> Section {
+        match self {
+            Self::Language => Section::Languages,
+            Self::Rule | Self::Architect => Section::Rules,
+            Self::Tests | Self::Ignore => Section::Paths,
+            Self::Layer => Section::Layers,
+            Self::Describe | Self::Model => Section::Checks,
+        }
     }
 }

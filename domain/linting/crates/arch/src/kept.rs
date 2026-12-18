@@ -75,7 +75,7 @@ impl Kept {
     ///
     /// When it is no KDL, or cannot be written.
     pub fn format(&mut self) -> Result<bool> {
-        let formatted = Spec::format(&self.text)?;
+        let formatted = spec::format(&self.text)?;
         if formatted == self.text {
             return Ok(false);
         }
@@ -90,7 +90,7 @@ impl Kept {
     ///
     /// When it is no KDL.
     pub fn is_formatted(&self) -> Result<bool> {
-        Ok(Spec::format(&self.text)? == self.text)
+        Ok(spec::format(&self.text)? == self.text)
     }
 
     /// Writes its spec as it is; that.
