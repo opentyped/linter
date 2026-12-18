@@ -1,4 +1,4 @@
-//! The manifests of a family of languages.
+//! What the manifests of a family of languages say, by their paths.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -6,42 +6,43 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use word::path::{along, parent};
 
-use crate::pack::opentyped::packages::manifests;
-use crate::{Pack, Parent, Place, Project, Version, Workspace, contract};
+use crate::pack::manifests;
+use crate::{Pack, Parent, Place, Tree, Version, Workspace};
 
 /// What each manifest of a family of languages says, by its path, in the order of the files. Paths
 /// are from the root.
 #[derive(Clone, Debug)]
-pub(crate) struct ManifestMap {
+pub(crate) struct Map {
     /// The first language of the family.
     language: Arc<Language>,
     map: BTreeMap<String, manifests::Package>,
 }
 
-impl ManifestMap {
-    /// What those `pack` reads in `project` say. One that inherits from others by their place is
+impl Map {
+    /// What those `pack` reads in `tree` say. One that inherits from others by their place is
     /// read again with their texts: where they are is only known from what each says alone.
-    pub(crate) fn read(project: Project, pack: &Pack) -> Result<Self> {
-        let named = pack.manifests().into_iter().flat_map(|name| project.find_named(name));
-        let texts = named.map(|path| Ok((path.as_str(), project.text(path)?)));
+    pub(crate) fn read(tree: Tree, pack: &Pack) -> Result<Self> {
+        let named = pack.manifest_name().into_iter().flat_map(|name| tree.find_by_name(name));
+        let texts = named.map(|path| Ok((path.as_str(), tree.text(path)?)));
         let texts: BTreeMap<&str, String> = texts.collect::<Result<_>>()?;
         let read =
             |path: &str, text: &str, above: &[String]| -> Result<(String, manifests::Package)> {
                 let mut manifest = pack.manifest(text, above).with_context(|| path.to_owned())?;
-                contract::root(&mut manifest, parent(path));
+                manifest.root(parent(path));
                 Ok((path.to_owned(), manifest))
             };
         let alone = texts.iter().map(|(path, text)| read(path, text, &[]));
         let language = Arc::clone(&pack.language);
         let alone = Self { language, map: alone.collect::<Result<_>>()? };
-        let whole = texts.iter().zip(&alone.map).map(|((path, text), (_, said))| {
+        let again = texts.iter().filter_map(|(path, text)| {
             let above = alone.above(path).into_iter().filter_map(|one| texts.get(one).cloned());
-            match above.collect::<Vec<_>>().as_slice() {
-                [] => Ok((path.to_string(), said.clone())),
-                above => read(path, text, above),
-            }
+            let above: Vec<String> = above.collect();
+            (!above.is_empty()).then(|| read(path, text, &above))
         });
-        Ok(Self { map: whole.collect::<Result<_>>()?, ..alone })
+        let again: Vec<_> = again.collect::<Result<_>>()?;
+        let Self { language, mut map } = alone;
+        map.extend(again);
+        Ok(Self { language, map })
     }
 
     pub(crate) fn get(&self, path: &str) -> Option<&manifests::Package> {
@@ -116,7 +117,7 @@ impl ManifestMap {
     }
 }
 
-impl<'a> IntoIterator for &'a ManifestMap {
+impl<'a> IntoIterator for &'a Map {
     type Item = (&'a String, &'a manifests::Package);
     type IntoIter = std::collections::btree_map::Iter<'a, String, manifests::Package>;
 

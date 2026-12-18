@@ -1,31 +1,33 @@
-//! Names a project has for its own files, as `@/button` for `src/button`: said in a file of its
-//! own for all that is below it.
+//! The alias files of a project: the names it has for its own files, as `@/button` for
+//! `src/button`, each said for all that is below it.
 
 use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::Result;
+use itertools::Itertools as _;
 use word::path::{above, parent};
 
-use crate::{Pack, Package, Project, config::Config, pattern::Pattern};
+use super::File;
+use crate::{Pack, Packages, Tree, pattern::Pattern};
 
 /// The alias files of a project that one pack reads, for each kind of them in order, by the
 /// directory they are in: where a directory has several of a kind, the first name of the kind.
-pub struct Settings(Vec<HashMap<String, Config>>);
+pub struct Files(Vec<HashMap<String, File>>);
 
-impl Settings {
-    /// What those in `project` say that `pack` reads. What they name in a package is looked for
+impl Files {
+    /// What those in `tree` say that `pack` reads. What they name in a package is looked for
     /// among `packages`.
-    pub(crate) fn read(pack: &Pack, project: Project, packages: &[Package]) -> Result<Self> {
+    pub(crate) fn read(pack: &Pack, tree: Tree, packages: &Packages) -> Result<Self> {
         let read = |kind: &Vec<String>| {
             let mut all = HashMap::new();
-            let paths = kind.iter().flat_map(|name| project.find_named(Pattern::from(&**name)));
+            let paths = kind.iter().flat_map(|name| tree.find_by_name(Pattern::from(&**name)));
             for path in paths {
                 let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
-                first.insert(Config::read(pack, project, packages, path)?);
+                first.insert(File::read(pack, tree, packages, path)?);
             }
             Ok(all)
         };
-        pack.kinds().iter().map(read).collect::<Result<_>>().map(Self)
+        pack.alias_kinds().iter().map(read).collect::<Result<_>>().map(Self)
     }
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.
@@ -41,8 +43,7 @@ impl Settings {
             let speakers = nearest.speakers(path).into_iter();
             let mut found =
                 speakers.filter_map(|one| one.paths(text).iter().find_map(|path| find(path)));
-            let first = found.next()?;
-            found.all(|other| other == first).then_some(first)
+            found.all_equal_value().ok()
         })
     }
 }

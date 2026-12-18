@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::Language;
-use manifest::{Dependency, Package, Settings, Source, Visibility};
+use packaging::{Dependency, Linking, Package, Source, Visibility, alias};
 use word::path::starts;
 
 use crate::File;
@@ -13,11 +13,14 @@ use crate::File;
 pub(crate) struct Packages<'a> {
     all: &'a [Package],
     /// By family of languages.
-    aliases: &'a HashMap<String, Settings>,
+    aliases: &'a HashMap<String, alias::Files>,
 }
 
 impl<'a> Packages<'a> {
-    pub(crate) const fn new(all: &'a [Package], aliases: &'a HashMap<String, Settings>) -> Self {
+    pub(crate) const fn new(
+        all: &'a [Package],
+        aliases: &'a HashMap<String, alias::Files>,
+    ) -> Self {
         Self { all, aliases }
     }
 
@@ -82,7 +85,7 @@ impl<'a> Packages<'a> {
             near.is_none_or(|near| match near.manifest.visibility {
                 Visibility::Declared | Visibility::Transitive => near.path == one.path,
                 Visibility::Workspace | Visibility::Installed => {
-                    let linked = near.links == Some(true) && near.is_beside(one);
+                    let linked = near.links == Linking::WhenFits && near.is_beside(one);
                     linked || near.path == one.path
                 }
             })

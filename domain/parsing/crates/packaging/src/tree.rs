@@ -1,4 +1,4 @@
-//! The files of a project, on the disk.
+//! The files of a project, from its root.
 
 use std::{fs, path::Path};
 
@@ -6,22 +6,22 @@ use anyhow::{Context as _, Result};
 
 use crate::pattern::Pattern;
 
-/// Where a project is, and its files.
+/// The files of a project, and the directory they are in.
 #[derive(Clone, Copy, Debug)]
-pub struct Project<'a> {
+pub struct Tree<'a> {
     /// The directory paths are from.
     pub root: &'a Path,
     /// Every file, from the root, sorted, but those that are not read.
     pub paths: &'a [String],
 }
 
-impl<'a> Project<'a> {
+impl<'a> Tree<'a> {
     pub(crate) fn has(&self, path: &str) -> bool {
         self.paths.binary_search_by(|one| one.as_str().cmp(path)).is_ok()
     }
 
     /// The files whose name `pattern` fits, wherever they are.
-    pub(crate) fn find_named(
+    pub(crate) fn find_by_name(
         &self,
         pattern: Pattern,
     ) -> impl Iterator<Item = &'a String> + use<'a> {

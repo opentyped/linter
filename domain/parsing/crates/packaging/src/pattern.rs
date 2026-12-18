@@ -9,7 +9,7 @@ pub(crate) struct Pattern {
 }
 
 /// How a text is as a pattern says.
-pub(crate) struct Fit<'a> {
+pub(crate) struct Match<'a> {
     /// How much of the text the pattern fixes before its `*`: one without a `*` fixes it all.
     pub(crate) fixed: usize,
     /// What the `*` is.
@@ -18,12 +18,12 @@ pub(crate) struct Fit<'a> {
 
 impl Pattern {
     /// Whether `text` is as this says, and how.
-    pub(crate) fn fit<'a>(&self, text: &'a str) -> Option<Fit<'a>> {
+    pub(crate) fn fit<'a>(&self, text: &'a str) -> Option<Match<'a>> {
         let Some(after) = &self.after else {
-            return (self.before == text).then_some(Fit { fixed: usize::MAX, capture: "" });
+            return (self.before == text).then_some(Match { fixed: usize::MAX, capture: "" });
         };
         let capture = text.strip_prefix(&*self.before)?.strip_suffix(&**after)?;
-        Some(Fit { fixed: self.before.len(), capture })
+        Some(Match { fixed: self.before.len(), capture })
     }
 }
 

@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
 use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
-use manifest::{Package, Packages, Project};
+use packaging::{Package, Project, Tree};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 use word::path::within;
@@ -24,8 +24,8 @@ pub struct Paths<'a> {
 pub struct Code {
     /// Sorted by path.
     pub files: Vec<Parsed>,
-    /// Its packages.
-    pub packages: Packages,
+    /// What its manifests, workspace files and alias files say.
+    pub project: Project,
     /// What it was read in.
     pub languages: Vec<Arc<Language>>,
     /// The paths that were not looked at, but for what Git ignores.
@@ -71,14 +71,14 @@ impl Code {
     pub fn read(root: &Path, languages: &Languages, paths: Paths) -> Result<Self> {
         let Paths { all, ignore, tests } = paths;
         let (paths, ignored): (Vec<String>, _) = all.into_iter().partition(|path| !ignore(path));
-        let packages = Packages::read(Project { root, paths: &paths }, &languages.packs)?;
+        let project = Project::read(Tree { root, paths: &paths }, &languages.packs)?;
         let known = Tests::of(&languages.all, &paths)?;
         let tests = |path: &str| tests(path) || known.has(path);
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let scanners = ThreadLocal::new();
         let scanner = || {
             let parser = Parser::new(&languages.engine)?;
-            let scanner = Scanner::new(parser, root, &languages.all, &packages.all, &tests);
+            let scanner = Scanner::new(parser, root, &languages.all, &project.packages, &tests);
             Ok::<_, Error>(RefCell::new(scanner))
         };
         let read = |path: &String| scanners.get_or_try(scanner)?.borrow_mut().read(path);
@@ -86,7 +86,8 @@ impl Code {
         drop(scanners);
         // The first that fails is told of, and not whichever was read first.
         let files = read.into_iter().collect::<Result<_>>()?;
-        Ok(Self { files, packages, languages: languages.all.clone(), ignored })
+        let languages = languages.all.clone();
+        Ok(Self { files, project, languages, ignored })
     }
 }
 

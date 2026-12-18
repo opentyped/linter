@@ -1,6 +1,6 @@
 //! The module that knows one package manager's files.
 
-mod bindings;
+mod contract;
 
 use std::sync::Arc;
 
@@ -13,16 +13,16 @@ use wasmtime::{
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
 use crate::{answer::Answer, pattern::Pattern};
-use bindings::{
+use contract::{
     Packager, PackagerPre,
     mapper::{
         Mapper, MapperPre,
         opentyped::packages::mappings::{Coverage, Mapping},
     },
-    opentyped::packages::manifests::{Package, Workspace},
+    opentyped::packages::manifests::{Fit, Package, Workspace},
 };
 
-pub(crate) use bindings::{mapper, opentyped};
+pub(crate) use contract::{mapper::opentyped::packages::mappings, opentyped::packages::manifests};
 
 /// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
 /// else.
@@ -30,7 +30,7 @@ pub struct Pack {
     /// The language.
     pub language: Arc<Language>,
     engine: Engine,
-    module: PackagerPre<Wasi>,
+    packager: PackagerPre<Wasi>,
     /// The same, when it reads mapping files too.
     mapper: Option<MapperPre<Wasi>>,
 }
@@ -61,23 +61,23 @@ impl Pack {
             let module = linker.instantiate_pre(&component)?;
             Ok((PackagerPre::new(module.clone())?, MapperPre::new(module).ok()))
         };
-        let (module, mapper) =
+        let (packager, mapper) =
             load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
-        Ok(Self { language, engine: engine.clone(), module, mapper })
+        Ok(Self { language, engine: engine.clone(), packager, mapper })
     }
 
     /// What its manifests are called, when it has them.
-    pub(crate) fn manifests(&self) -> Option<Pattern> {
+    pub(crate) fn manifest_name(&self) -> Option<Pattern> {
         self.packaging()?.manifest.as_deref().map(Pattern::from)
     }
 
     /// What its files are called that only say what a workspace is, when it has them.
-    pub(crate) fn workspaces(&self) -> Option<Pattern> {
+    pub(crate) fn workspace_name(&self) -> Option<Pattern> {
         self.packaging()?.workspace.as_deref().map(Pattern::from)
     }
 
     /// The kinds of its alias files, in order: each the names of which one stands for the next.
-    pub(crate) fn kinds(&self) -> &[Vec<String>] {
+    pub(crate) fn alias_kinds(&self) -> &[Vec<String>] {
         self.packaging().map_or(&[], |packaging| &packaging.aliases)
     }
 
@@ -100,7 +100,12 @@ impl Pack {
 
     /// Whether a package of `version`, if it says one, is what `needed` asks for.
     pub(crate) fn fits(&self, version: Option<&str>, needed: &str) -> Result<Answer> {
-        self.call(|module, store| module.call_fits(store, version, needed)).map(Answer::from)
+        let fit = self.call(|module, store| module.call_fits(store, version, needed))?;
+        Ok(match fit {
+            Fit::Yes => Answer::Yes,
+            Fit::No => Answer::No,
+            Fit::Unknown => Answer::Unknown,
+        })
     }
 
     /// What the alias file called `name`, that is `text`, says: nothing, when this one does not
@@ -124,7 +129,7 @@ impl Pack {
         ask: impl Fn(&Packager, &mut Store<Wasi>) -> wasmtime::Result<T>,
     ) -> Result<T> {
         let mut store = self.store();
-        let module = self.module.instantiate(&mut store);
+        let module = self.packager.instantiate(&mut store);
         module.and_then(|module| ask(&module, &mut store)).map_err(|error| anyhow!("{error:#}"))
     }
 }

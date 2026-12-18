@@ -2,7 +2,7 @@
 
 use word::path::along;
 
-use crate::pack::mapper::opentyped::packages::mappings;
+use crate::pack::mappings;
 
 /// A path an alias file writes, as it is written: from the file that writes it, or from the file
 /// that asks, which may be one that extends it.

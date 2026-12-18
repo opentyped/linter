@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use lang::Language;
-use manifest::{Package, Source, Visibility};
+use packaging::{Package, Source, Visibility};
 use word::path::above;
 
 /// Of each file, the package it is in where a manifest bounds what its code sees, and of each such

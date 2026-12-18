@@ -5,9 +5,12 @@ use std::sync::Arc;
 use lang::Language;
 use word::path::{join, parent, within};
 
-use crate::Name;
-use crate::pack::opentyped::packages::manifests;
-use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
+use crate::pack::manifests;
+use crate::{Linking, Name, WorkspaceId};
+use crate::{
+    exports::Exports,
+    manifest::{Ancestry, Membership},
+};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -16,17 +19,17 @@ pub struct Package {
     pub language: Arc<Language>,
     /// Its manifest's path.
     pub path: String,
-    /// What that says. Directories are from the root, and what it has from other manifests is
-    /// filled in.
+    /// What that says, with what it has from other manifests filled in. Directories are from the
+    /// root, but in what it says as a workspace: its Workspace has those.
     pub manifest: manifests::Package,
     /// The workspaces it may inherit from, the nearest first.
-    pub inherits: Vec<usize>,
+    pub inherits: Vec<WorkspaceId>,
     /// What it has for others, by the names after its own.
     exports: Exports,
     /// The workspaces it is a member of.
-    workspaces: Vec<usize>,
-    /// Whether one of those is taken where it fits, when that is known.
-    pub links: Option<bool>,
+    workspaces: Vec<WorkspaceId>,
+    /// When those take one of their members for what it needs.
+    pub links: Linking,
 }
 
 impl Package {
@@ -46,7 +49,7 @@ impl Package {
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
-            links: membership.links(path).into(),
+            links: membership.links(path),
         }
     }
 
@@ -59,7 +62,7 @@ impl Package {
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
     pub fn offered(&self, name: &str) -> Vec<String> {
-        self.exports.lead(name).map(Lead::paths).unwrap_or_default()
+        self.exports.paths(name).unwrap_or_default()
     }
 
     /// Whether it has nothing for others but what it says.
@@ -74,9 +77,9 @@ impl Package {
         self.manifest.called.as_deref().unwrap_or_default()
     }
 
-    /// Whether code calls what it needs as its manifest does.
+    /// Whether its code names every package it needs by a name its manifest says.
     #[must_use]
-    pub fn calls_so(&self) -> bool {
+    pub fn names_dependencies(&self) -> bool {
         self.manifest.dependencies.iter().all(|one| one.called != Name::Namespaced)
     }
 
