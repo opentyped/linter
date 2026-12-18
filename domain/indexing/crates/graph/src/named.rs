@@ -1,0 +1,75 @@
+//! A name a file writes, of those that are looked up.
+
+use lang::{DeclarationId, Given, Import, Names, Path, Point, Reference, Sought, Start};
+
+/// A name a file writes that is looked up: what its code names, or what it imports.
+#[derive(Clone, Copy)]
+pub(crate) enum Named<'a> {
+    Reference(&'a Reference),
+    Import(&'a Import),
+}
+
+impl<'a> Named<'a> {
+    /// Those `names` has, in the order they are written: an import before what code names at
+    /// the same place.
+    pub(crate) fn all(names: &'a Names) -> Vec<Self> {
+        let imports = names.imports.iter().map(Self::Import);
+        let mut all: Vec<Self> =
+            imports.chain(names.references.iter().map(Self::Reference)).collect();
+        all.sort_by_key(|named| named.point().byte);
+        all
+    }
+
+    /// Where it is written.
+    pub(crate) const fn point(self) -> Point {
+        match self {
+            Self::Reference(one) => one.point,
+            Self::Import(one) => one.point,
+        }
+    }
+
+    /// The declaration it is written in.
+    pub(crate) const fn declaration(self) -> DeclarationId {
+        match self {
+            Self::Reference(one) => one.declaration,
+            Self::Import(one) => one.declaration,
+        }
+    }
+
+    /// What it names, as written.
+    pub(crate) const fn path(self) -> &'a Path {
+        match self {
+            Self::Reference(one) => &one.path,
+            Self::Import(one) => &one.path,
+        }
+    }
+
+    /// Where looking it up starts: an import is looked up where it is.
+    pub(crate) const fn start(self) -> Start {
+        match self {
+            Self::Reference(one) => one.start,
+            Self::Import(_) => Start::Inside,
+        }
+    }
+
+    /// What it is looked for as; an import, as a path.
+    pub(crate) const fn sought(self) -> Option<Sought> {
+        match self {
+            Self::Reference(one) => Some(one.sought),
+            Self::Import(_) => None,
+        }
+    }
+
+    /// Of how many others it is, where that is told.
+    pub(crate) const fn arity(self) -> Option<usize> {
+        match self {
+            Self::Reference(one) => one.arity,
+            Self::Import(_) => None,
+        }
+    }
+
+    /// Whether it is an import of everything in what it names.
+    pub(crate) const fn is_open(self) -> bool {
+        matches!(self, Self::Import(Import { gives: Given::Everything(_), .. }))
+    }
+}

@@ -1,13 +1,11 @@
 //! What a scope answers for a name.
 
-use lang::Binding as Import;
-
-use crate::symbol::Id;
+use lang::{DeclarationId, Import};
 
 /// What a scope answers for a name: each case says where to go on.
 pub(crate) enum Binding<'a> {
     /// One declaration.
-    Declared(Id),
+    Declared(DeclarationId),
     /// What an import gives: follow it, then the rest of the name.
     Imported(&'a Import),
     /// What these imports of everything give, where they agree.
@@ -22,7 +20,7 @@ pub(crate) enum Binding<'a> {
 
 impl<'a> Binding<'a> {
     /// The declaration `node`, when there is one; else not here.
-    pub(crate) fn declared(node: Option<Id>) -> Self {
+    pub(crate) fn declared(node: Option<DeclarationId>) -> Self {
         node.map_or(Self::Unbound, Self::Declared)
     }
 

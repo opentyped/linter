@@ -1,6 +1,6 @@
 //! What `linter:allow` comments let off.
 
-use graph::{Allow, File};
+use graph::{File, Suppression};
 use spec::{Name, Rules};
 
 use super::{comment::Comment, fault::Fault, finding::Finding};
@@ -19,7 +19,7 @@ impl<'a> Comments<'a> {
     pub(crate) fn new(files: &'a [File], rules: &Rules) -> Self {
         let mut all = Self { faults: Vec::new(), comments: Vec::new() };
         for file in files {
-            for allow in &file.allows {
+            for allow in &file.suppressions {
                 match wrong(file, allow, rules) {
                     Some(fault) => all.faults.push(fault),
                     None => all.comments.push(Comment::new(file, allow)),
@@ -44,13 +44,13 @@ impl<'a> Comments<'a> {
 
 /// What is wrong with the form of `allow`, a comment of `file`, with `rules` the spec's: then it
 /// lets nothing off.
-fn wrong<'a>(file: &'a File, allow: &'a Allow, rules: &Rules) -> Option<Fault<'a>> {
+fn wrong<'a>(file: &'a File, allow: &'a Suppression, rules: &Rules) -> Option<Fault<'a>> {
     let unknown = allow.rules.iter().find(|name| !rules.contains(&Name::from(name.as_str())));
     if allow.rules.is_empty() {
         Some(Fault::CommentWithoutRule(file, allow))
     } else if let Some(rule) = unknown {
         Some(Fault::CommentUnknownRule(file, allow, rule))
-    } else if allow.reason.is_empty() {
+    } else if allow.why.is_empty() {
         Some(Fault::CommentWithoutReason(file, allow))
     } else {
         None

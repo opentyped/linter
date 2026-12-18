@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{Graph, Node, Syntax};
+use graph::{DeclarationId, Graph, Node, ParamType};
 
 use crate::{
     bindings::opentyped::linter::code::{
@@ -33,7 +33,7 @@ impl Code {
             name: name(&origin.name),
             target: target(graph, &self.layout, &origin.target),
         };
-        let declared = reference.to.map(|to| graph.path(&graph.nodes[to as usize]).to_owned());
+        let declared = reference.to.map(|to| graph.path(&graph.nodes[to.index()]).to_owned());
         Reference {
             path: path.to_owned(),
             line: reference.line,
@@ -65,15 +65,15 @@ impl Host for Code {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
-        let test = |syntax: &Syntax| graph.nodes[syntax.node as usize].test;
-        let mut numbers = Vec::with_capacity(file.syntax.len());
+        let test = |piece: &graph::Piece| graph.nodes[piece.declaration.index()].test;
+        let mut numbers = Vec::with_capacity(file.pieces.len());
         let mut kept = 0;
-        for syntax in &file.syntax {
+        for one in &file.pieces {
             numbers.push(kept);
-            kept += u32::from(!test(syntax));
+            kept += u32::from(!test(one));
         }
-        let left = file.syntax.iter().filter(|syntax| !test(syntax));
-        left.map(|syntax| piece(syntax, &numbers)).collect()
+        let left = file.pieces.iter().filter(|one| !test(one));
+        left.map(|one| piece(one, &numbers)).collect()
     }
 
     fn references(&mut self, path: String) -> Vec<Reference> {
@@ -87,43 +87,46 @@ impl Host for Code {
         let file = self.repository.graph.file(&path);
         // What has no language has no declarations.
         let language = file.and_then(|file| file.language.as_ref());
-        language.is_none_or(|language| language.tells(kind.into()))
+        language.is_none_or(|language| language.definition.tells(kind.into()))
     }
 
     fn is_spoken(&mut self, kind: Kind) -> bool {
-        let word = graph::Kind::from(kind).as_str();
-        self.repository.graph.languages.iter().any(|language| !language.lacks(word))
+        let word = graph::Kind::from(kind).into();
+        self.repository.graph.languages.iter().any(|language| !language.definition.lacks(word))
     }
 }
 
 /// What `node` of `graph` is, as rules are told.
 fn declaration(graph: &Graph, node: &Node) -> Declaration {
-    let around = graph.around(node).filter(|node| node.kind == graph::Kind::Module);
-    let mut scope: Vec<String> = around.map(|node| node.name.clone()).collect();
+    let around = graph.around(node).filter(|node| node.declaration.kind == graph::Kind::Module);
+    let mut scope: Vec<String> = around.map(|node| node.declaration.name.clone()).collect();
     scope.reverse();
-    let signature = &node.signature;
-    let param = |param: &graph::Param| Param {
+    let signature = &node.declaration.signature;
+    let param = |(param, found): (&graph::Param, &ParamType)| Param {
         name: param.name.clone(),
-        type_: param.kind.clone(),
-        of: param.of.map(|at| declared(graph, at)),
-        outside: param.outside,
+        type_: param.written.as_ref().map(|written| written.text.clone()),
+        of: match found {
+            ParamType::Of(at) => Some(declared(graph, *at)),
+            ParamType::Unknown | ParamType::Outside => None,
+        },
+        outside: *found == ParamType::Outside,
     };
     Declaration {
-        id: node.id,
-        parent: node.parent,
-        kind: node.kind.into(),
-        name: node.name.clone(),
+        id: node.id.into(),
+        parent: node.declaration.parent.map(u32::from),
+        kind: node.declaration.kind.into(),
+        name: node.declaration.name.clone(),
         path: graph.path(node).to_owned(),
-        line: node.span.first,
-        lines: node.span.lines(),
-        public: node.public,
-        params: signature.params.iter().map(param).collect(),
-        returns: signature.kind.clone(),
-        makes: signature.makes.map(|at| declared(graph, at)),
-        of: signature.of.clone(),
-        owner: signature.owner,
+        line: node.declaration.lines.first,
+        lines: node.declaration.size(),
+        public: node.declaration.public,
+        params: signature.params.iter().zip(&node.types.params).map(param).collect(),
+        returns: signature.returns.clone(),
+        makes: node.types.makes.map(|at| declared(graph, at)),
+        of: signature.owner.clone(),
+        owner: node.types.owner.map(u32::from),
         implements: signature.implements.clone(),
-        attributes: signature.attributes.clone(),
+        attributes: node.declaration.attributes.clone(),
         scope,
     }
 }
@@ -147,21 +150,25 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
 }
 
 /// The node of `graph` at `at`, told from elsewhere.
-fn declared(graph: &Graph, at: u32) -> Declared {
-    let node = &graph.nodes[at as usize];
-    Declared { kind: node.kind.into(), name: node.name.clone(), path: graph.path(node).to_owned() }
+fn declared(graph: &Graph, at: DeclarationId) -> Declared {
+    let node = &graph.nodes[at.index()];
+    Declared {
+        kind: node.declaration.kind.into(),
+        name: node.declaration.name.clone(),
+        path: graph.path(node).to_owned(),
+    }
 }
 
-/// The code `syntax` is, as rules are told: `numbers` are those of its file's pieces once test
-/// code is gone.
-fn piece(syntax: &Syntax, numbers: &[u32]) -> Piece {
+/// The code `one` is, as rules are told: `numbers` are those of its file's pieces once test code
+/// is gone.
+fn piece(one: &graph::Piece, numbers: &[u32]) -> Piece {
     Piece {
-        shape: syntax.shape.into(),
-        parent: syntax.parent.map(|parent| numbers[parent as usize]),
-        node: syntax.node,
-        line: syntax.span.first,
-        last: syntax.span.last,
-        attribute: syntax.attribute,
-        text: syntax.text.clone(),
+        shape: one.shape.into(),
+        parent: one.parent.map(|parent| numbers[parent as usize]),
+        node: one.declaration.into(),
+        line: one.lines.first,
+        last: one.lines.last,
+        attribute: one.attribute,
+        text: one.text.clone(),
     }
 }

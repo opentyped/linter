@@ -2,15 +2,15 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{Binding as Import, Here, Path};
+use lang::{Here, Import, Path};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, locator, namespace};
 use crate::{Name, Target, symbol::kept};
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resolution)> {
-    let imports = &site.language.imports();
-    if imports.here == Here::Anywhere {
+    let imports = &site.language.definition.imports;
+    if imports.here == Here::Nothing {
         return namespace::look(resolver, site, path);
     }
     let written = || Name::new(&path.text);
@@ -34,7 +34,7 @@ fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
     if !found.is_unknown() {
         return found;
     }
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator);
     let beside = Scope::beside(site.from, &resolver.modules, &parts);
     let bound = |scope: &Scope| settle(resolver, site, &parts, scope.bind(resolver, &parts));
@@ -57,7 +57,7 @@ fn member(resolver: &Resolver, site: Site, path: &Path) -> Option<Resolution> {
 /// What `path`, neither a member nor from the root, is at `site`, and its name in full: what
 /// the scopes around say, else unknown, or where a path of several parts leads.
 fn named(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resolution)> {
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
         parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
@@ -67,7 +67,7 @@ fn named(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resoluti
     let written = || Name::new(&path.text);
     for scope in Scope::chain(site.from, &resolver.modules, &parts) {
         let binding = scope.bind(resolver, &parts);
-        let name = binding.import().map(|one| Name::of(imports, &one.path, &parts[1..]));
+        let name = binding.import().map(|one| Name::of(imports, one.bound(), &parts[1..]));
         if let Some(lead) = settle(resolver, site, &parts, binding) {
             return Some((name.unwrap_or_else(written), lead));
         }
@@ -96,7 +96,7 @@ fn settle(
         Binding::Unknown => Some(Resolution::Target(Target::Unknown)),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
-            Some(locator::lead(resolver, site.import(one), &one.path, &parts[1..]))
+            Some(locator::lead(resolver, site.import(one), one.bound(), &parts[1..]))
         }
         Binding::Globs(globs) => opened(resolver, site, &globs, parts),
         Binding::Inherited => inherited(resolver, site, &parts[0]),
@@ -107,7 +107,7 @@ fn settle(
 /// when something they extend is not here, and may have it.
 fn inherited(resolver: &Resolver, site: Site, name: &str) -> Option<Resolution> {
     let look = |site: Site, path: &Path| look(resolver, site, path)?.1.declaration();
-    let types = site.from.upward().filter(|one| one.node.kind.is_type());
+    let types = site.from.upward().filter(|one| one.node.declaration.kind.is_type());
     let mut found = types.map(|of| Supertypes::of(resolver, of.id(), &look).member(site, name));
     found.find_map(|found| found).map(|found| found.resolution)
 }
@@ -134,7 +134,7 @@ fn open_in(
     parts: &[String],
 ) -> Option<Resolution> {
     let opened =
-        opens.iter().map(|open| locator::lead(resolver, site.import(open), &open.path, parts));
+        opens.iter().map(|open| locator::lead(resolver, site.import(open), open.bound(), parts));
     let (known, rest): (Vec<Resolution>, Vec<Resolution>) =
         opened.partition(|found| found.declaration().is_some());
     if !known.is_empty() {

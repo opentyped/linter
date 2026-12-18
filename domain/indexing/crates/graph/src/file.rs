@@ -2,10 +2,9 @@
 
 use std::{iter::successors, ops::Range, sync::Arc};
 
-use lang::{Allow, Language, Names, Node, Syntax};
+use crate::Node;
+use lang::{DeclarationId, Language, Names, Piece, Suppression};
 use word::path::{along, parent};
-
-use crate::symbol::Id;
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
@@ -21,9 +20,9 @@ pub struct File {
     /// Its nodes, itself first; none when nothing is known of it.
     pub nodes: Range<u32>,
     /// Its code, in source order.
-    pub syntax: Vec<Syntax>,
+    pub pieces: Vec<Piece>,
     /// What its comments let off.
-    pub allows: Vec<Allow>,
+    pub suppressions: Vec<Suppression>,
     /// Its references; a package's manifest has its dependencies.
     pub references: Range<u32>,
 }
@@ -51,17 +50,17 @@ impl<'a> Files<'a> {
     }
 
     /// The declaration `id`.
-    pub(crate) fn node(self, id: Id) -> &'a Node {
+    pub(crate) fn node(self, id: DeclarationId) -> &'a Node {
         &self.nodes[id.index()]
     }
 
     /// The declaration that is the file at `at` itself.
-    pub(crate) fn root(self, at: u32) -> Id {
+    pub(crate) fn root(self, at: u32) -> DeclarationId {
         self.all[at as usize].nodes.start.into()
     }
 
     /// The file the declaration `id` is in.
-    pub(crate) fn file_of(self, id: Id) -> u32 {
+    pub(crate) fn file_of(self, id: DeclarationId) -> u32 {
         self.node(id).file
     }
 
@@ -80,15 +79,19 @@ impl<'a> Files<'a> {
 
     /// What `node` is in, innermost first.
     pub(crate) fn around(self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = move |node: &&'a Node| node.parent.map(|parent| &self.nodes[parent as usize]);
+        let outer = move |node: &&'a Node| {
+            node.declaration.parent.map(|parent| &self.nodes[parent.index()])
+        };
         successors(outer(&node), outer)
     }
 
     /// The name of `node`, after those of what it is in, the outermost first; not that of its file.
     pub(crate) fn names_of(self, node: &'a Node) -> Vec<&'a str> {
-        let around = self.around(node).filter(|node| node.parent.is_some());
-        let mut names: Vec<&str> =
-            std::iter::once(node).chain(around).map(|node| node.name.as_str()).collect();
+        let around = self.around(node).filter(|node| node.declaration.parent.is_some());
+        let mut names: Vec<&str> = std::iter::once(node)
+            .chain(around)
+            .map(|node| node.declaration.name.as_str())
+            .collect();
         names.reverse();
         names
     }

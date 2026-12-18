@@ -51,7 +51,7 @@ impl Languages {
         for file in KNOWN.files() {
             let name = file.path().display();
             let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
-            let definition = Definition::parse(text).with_context(|| name.to_string())?;
+            let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
             if files.iter().any(|path| definition.reads(path)) {
                 definitions.push((format!("{}/{name}", env!("LANGUAGES")), definition));
             }
@@ -69,7 +69,7 @@ impl Languages {
         let (mut all, mut packs) = (Vec::<Arc<Language>>::new(), Vec::new());
         for (path, definition) in definitions {
             let name = &definition.name;
-            let twice = all.iter().any(|known| known.name() == name);
+            let twice = all.iter().any(|known| known.definition.name == *name);
             ensure!(!twice, "`{name}` is there twice: {path} is another file of it");
             let grammar = |module: &str, sha: &str| modules.beside(&path, module, Some(sha));
             let language = Language::new(&engine, definition, grammar)?;

@@ -2,38 +2,43 @@
 
 use std::collections::HashMap;
 
-use lang::Kind;
+use lang::{DeclarationId, Kind};
 
-use super::{Declaration, Id};
+use super::Declaration;
 use crate::file::Files;
 
 /// What each file declares, by its name and the names around it.
-pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), Id>);
+pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), DeclarationId>);
 
 impl<'a> NestedMap<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut declared = HashMap::new();
-        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in files
+            .nodes
+            .iter()
+            .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
         {
             let mut names = files.names_of(node);
-            if let (1, Some(of)) = (names.len(), &node.signature.of) {
+            if let (1, Some(of)) = (names.len(), &node.declaration.signature.owner) {
                 names.insert(0, of);
             }
-            declared.entry((node.file, names)).or_insert_with(|| Id::of(node));
+            declared.entry((node.file, names)).or_insert_with(|| node.id);
         }
         Self(declared)
     }
 
     /// What the file `file` declares by `names`, the outermost first.
-    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<Id> {
+    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<DeclarationId> {
         self.0.get(&(file, names.to_vec())).copied()
     }
 
     /// The member `name` of the type `from` is in, or of one around that, in its file.
-    pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<Id> {
-        let types = |one: &Declaration| one.node.kind.is_type() || one.node.kind == Kind::Impl;
+    pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<DeclarationId> {
+        let types = |one: &Declaration| {
+            one.node.declaration.kind.is_type() || one.node.declaration.kind == Kind::Impl
+        };
         from.upward().filter(types).find_map(|of| {
             let mut names = of.around();
             names.push(name);

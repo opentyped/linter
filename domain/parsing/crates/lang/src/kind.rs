@@ -1,4 +1,4 @@
-//! The words every language is described in, as queries and specs write them.
+//! What a declaration is, in the word queries and specs write it with.
 
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
@@ -45,59 +45,7 @@ pub enum Kind {
     Macro,
 }
 
-/// What code inside a declaration is.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-    Display,
-    EnumString,
-    IntoStaticStr,
-    VariantArray,
-)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-#[expect(missing_docs, reason = "each is its own name")]
-pub enum Shape {
-    Branch,
-    Arm,
-    Match,
-    Loop,
-    Closure,
-    Call,
-    Return,
-    Literal,
-    Comment,
-}
-
-impl Shape {
-    /// Every one.
-    pub const ALL: &[Self] = Self::VARIANTS;
-
-    /// Its word.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-}
-
 impl Kind {
-    /// Every one.
-    pub const ALL: &[Self] = Self::VARIANTS;
-
-    /// Its word.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-
     /// Whether it is a type that can have members.
     #[must_use]
     pub const fn is_type(self) -> bool {

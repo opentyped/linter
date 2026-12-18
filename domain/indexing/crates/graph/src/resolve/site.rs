@@ -1,9 +1,13 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{Binding as Import, Here, Kind, Language, Named, Node, Path, Space, Stand};
+use crate::Node;
+use lang::{DeclarationId, Here, Import, Kind, Language, Path, Sought, Space, Start};
 use word::path::{join, parent};
 
-use crate::symbol::{ArityMap, Declaration, Id};
+use crate::{
+    named::Named,
+    symbol::{ArityMap, Declaration},
+};
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -27,28 +31,24 @@ impl<'a> Site<'a> {
     }
 
     /// Where `named` is written in `from`, in `language`.
-    pub(crate) fn named(from: Declaration<'a>, language: &'a Language, named: &Named) -> Self {
+    pub(crate) fn named(from: Declaration<'a>, language: &'a Language, named: Named) -> Self {
         Self {
-            at: named.at,
-            role: Role::of(named.space),
-            outside: named.stand == Stand::Outside,
-            arity: named.arity,
+            at: named.point().byte,
+            role: Role::of(named.sought()),
+            outside: named.start() == Start::Outside,
+            arity: named.arity(),
             ..Self::new(from, language)
         }
     }
 
     /// The same, where `import` has what it names.
     pub(crate) fn of(self, import: &Import) -> Self {
-        Self {
-            from: Declaration::of(self.from.files, import.within.into()),
-            outside: false,
-            ..self
-        }
+        Self { from: Declaration::of(self.from.files, import.declaration), outside: false, ..self }
     }
 
     /// Where `import` itself is written.
     pub(crate) fn import(self, import: &Import) -> Self {
-        Self::new(Declaration::of(self.from.files, import.within.into()), self.language)
+        Self::new(Declaration::of(self.from.files, import.declaration), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -64,25 +64,24 @@ impl<'a> Site<'a> {
     /// Whether what is named here can be `one`: where a type is meant, a type of as many others as
     /// `arity` says it has. A language without classes means its modules.
     pub(crate) fn fits(self, one: &Node, arity: &ArityMap) -> bool {
-        let kind = one.kind;
+        let kind = one.declaration.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
-        self.role.fits(kind, self.language)
-            && counts.is_none_or(|count| arity.of(Id::of(one)) == count)
+        self.role.fits(kind, self.language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
     /// thing that is called so and has members of its own.
-    pub(crate) fn pick(self, nodes: &[Id], left: bool) -> Option<Id> {
+    pub(crate) fn pick(self, nodes: &[DeclarationId], left: bool) -> Option<DeclarationId> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
         let graph = self.from.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).kind));
+        let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).declaration.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
-        let alone = |id: &&Id| {
-            let parent = graph.node(**id).parent;
-            parent.is_none_or(|parent| !graph.node(parent.into()).kind.is_type())
+        let alone = |id: &&DeclarationId| {
+            let parent = graph.node(**id).declaration.parent;
+            parent.is_none_or(|parent| !graph.node(parent).declaration.kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()
@@ -90,22 +89,23 @@ impl<'a> Site<'a> {
 
     /// The qualified name of the module around it.
     pub(crate) fn module(self) -> Vec<String> {
-        let module = |one: &Declaration| matches!(one.node.kind, Kind::Module | Kind::Interface);
+        let module =
+            |one: &Declaration| matches!(one.node.declaration.kind, Kind::Module | Kind::Interface);
         self.upward().find(module).map(Declaration::name).unwrap_or_default()
     }
 
     /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
-        let separator = self.language.imports().separator.as_str();
+        let separator = self.language.definition.imports.separator.as_str();
         let space = self.module().join(separator);
-        let said = || self.from.names().namespace.clone().unwrap_or_default();
+        let said = || self.from.names().namespace().unwrap_or_default().to_owned();
         let space = if space.is_empty() { said() } else { space };
         space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }
 
     /// The first part of `path`, as a member of the type around: none when it is local.
     pub(crate) fn near(self, path: &Path) -> Option<String> {
-        let names = self.language.imports();
+        let names = &self.language.definition.imports;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         (!self.from.is_local(Space::Value, &first, self.at)).then_some(first)
     }
@@ -114,15 +114,17 @@ impl<'a> Site<'a> {
     /// those written around it in the file; the directory; or the declared namespace. None where
     /// no file is a module.
     pub(crate) fn start(self, module: &str) -> Option<String> {
-        Some(match self.language.imports().here {
+        Some(match self.language.definition.imports.here {
             Here::Module => {
-                let in_file = self.from.upward().filter(|one| one.node.kind == Kind::Module);
-                let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
+                let in_file =
+                    self.from.upward().filter(|one| one.node.declaration.kind == Kind::Module);
+                let mut names: Vec<String> =
+                    in_file.map(|one| one.node.declaration.name.clone()).collect();
                 names.reverse();
                 join(module, &names)
             }
             Here::Directory => parent(&self.from.file().path).to_owned(),
-            Here::Anywhere => return None,
+            Here::Nothing => return None,
             Here::Namespace => module.to_owned(),
         })
     }
@@ -144,32 +146,31 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// As what is named is said to be: without a space, a path.
-    pub(crate) const fn of(space: Option<Space>) -> Self {
-        match space {
+    /// As what is named is sought: where it is not, as a path.
+    pub(crate) const fn of(sought: Option<Sought>) -> Self {
+        match sought {
             None => Self::Path,
-            Some(Space::Value) => Self::Value,
-            Some(Space::Type) => Self::Type,
-            Some(Space::Member) => Self::Member,
-            Some(Space::Near) => Self::Near,
+            Some(Sought::Value) => Self::Value,
+            Some(Sought::Type) => Self::Type,
+            Some(Sought::Member) => Self::Member,
+            Some(Sought::Near) => Self::Near,
         }
     }
 
-    /// The space of the names it may be, when it is no path.
+    /// The space of the names it may be where a declaration may give them of its own: a value
+    /// or a type. A member or a path is none.
     pub(crate) const fn space(self) -> Option<Space> {
         match self {
-            Self::Path => None,
             Self::Value => Some(Space::Value),
             Self::Type => Some(Space::Type),
-            Self::Member => Some(Space::Member),
-            Self::Near => Some(Space::Near),
+            Self::Path | Self::Member | Self::Near => None,
         }
     }
 
     /// Whether what is of `kind` can be named here, in `language`: where a type is wanted, a type,
     /// an alias, or a module where the language has no classes.
     pub(crate) fn fits(self, kind: Kind, language: &Language) -> bool {
-        let module = kind == Kind::Module && language.lacks("class");
+        let module = kind == Kind::Module && language.definition.lacks("class");
         self != Self::Type || kind.is_type() || kind == Kind::TypeAlias || module
     }
 }

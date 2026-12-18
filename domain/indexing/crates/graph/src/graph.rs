@@ -2,15 +2,14 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Kind, Language, Node, Part};
+use lang::{Declaration, DeclarationId, Kind, Language, Numbered as _, Unit};
 use source::{Code, Parsed};
 
 use crate::{
-    Package, Reference, Workspace,
+    Node, Package, ParamType, Reference, Workspace,
     file::{File, Files},
-    link::{self, Typed},
+    link::{self, Part, Typed},
     signature,
-    symbol::Id,
 };
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -31,7 +30,7 @@ pub struct Graph {
     /// The paths that were not looked at, but for what Git ignores.
     pub ignored: Vec<String>,
     /// What is written for a type outside of it, by the type.
-    pub(crate) owned: HashMap<Id, Vec<Id>>,
+    pub(crate) owned: HashMap<DeclarationId, Vec<DeclarationId>>,
 }
 
 impl Graph {
@@ -54,18 +53,13 @@ impl Graph {
         &self.references[file.references.start as usize..file.references.end as usize]
     }
 
-    /// Adds `file` and its `nodes`, whose ids start at 0: they follow the ones here.
-    pub(crate) fn push(&mut self, mut file: File, nodes: Vec<Node>) {
+    /// Adds `file` and its `declarations`, whose numbers follow the ones here.
+    pub(crate) fn push(&mut self, mut file: File, declarations: Vec<Declaration>) {
         let (at, first) = (self.files.len() as u32, self.nodes.len() as u32);
-        self.nodes.extend(nodes.into_iter().map(|node| Node {
-            id: first + node.id,
-            parent: node.parent.map(|parent| first + parent),
-            file: at,
-            test: file.test || node.test,
-            ..node
-        }));
+        let ids = (first..).map(DeclarationId::from);
+        let nodes = ids.zip(declarations).map(|(id, one)| Node::new(one, id, at, file.test));
+        self.nodes.extend(nodes);
         file.nodes = first..self.nodes.len() as u32;
-        file.syntax.iter_mut().for_each(|syntax| syntax.node += first);
         self.files.push(file);
     }
 
@@ -73,20 +67,20 @@ impl Graph {
     fn sign(&mut self, typed: Typed) {
         let Typed { types, mut owners, outside } = typed;
         for (node, part, of) in types {
-            let signature = &mut self.nodes[node.index()].signature;
+            let found = &mut self.nodes[node.index()].types;
             match part {
-                Part::Param(param) => signature.params[param].of = Some(of.into()),
-                Part::Returns => signature.makes = Some(of.into()),
+                Part::Param(param) => found.params[param] = ParamType::Of(of),
+                Part::Returns => found.makes = Some(of),
             }
         }
         for (node, param) in outside {
-            self.nodes[node.index()].signature.params[param].outside = true;
+            self.nodes[node.index()].types.params[param] = ParamType::Outside;
         }
         owners.sort_unstable();
         for (id, owner) in owners {
             let node = &mut self.nodes[id.index()];
-            node.signature.owner = Some(owner.into());
-            if node.parent != Some(owner.into()) {
+            node.types.owner = Some(owner);
+            if node.declaration.parent != Some(owner) {
                 self.owned.entry(owner).or_default().push(id);
             }
         }
@@ -113,8 +107,8 @@ impl Graph {
     #[must_use]
     pub fn inside(&self, node: &Node) -> Vec<&Node> {
         let own = self.nodes_of(&self.files[node.file as usize]).iter();
-        let own = own.filter(|inner| inner.parent == Some(node.id));
-        let elsewhere = self.owned.get(&Id::of(node)).into_iter().flatten();
+        let own = own.filter(|inner| inner.declaration.parent == Some(node.id));
+        let elsewhere = self.owned.get(&node.id).into_iter().flatten();
         own.chain(elsewhere.map(|at| &self.nodes[at.index()])).collect()
     }
 
@@ -122,17 +116,16 @@ impl Graph {
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
     pub fn line(&self, node: &Node) -> String {
-        let nodes = self.nodes_of(&self.files[node.file as usize]);
-        let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
-        signature::line(
-            node,
-            parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember)),
-        )
+        let nodes = self.nodes_of(&self.files[node.file as usize]).iter();
+        let parts = nodes.map(|part| &part.declaration).filter(|part| part.parent == Some(node.id));
+        let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
+        signature::line(&node.declaration, parts)
     }
 
     /// What `node` is in, innermost first.
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
+        let outer =
+            |node: &&Node| node.declaration.parent.map(|parent| &self.nodes[parent.index()]);
         std::iter::successors(outer(&node), outer)
     }
 }
@@ -142,18 +135,18 @@ impl From<Code> for Graph {
     fn from(code: Code) -> Self {
         let Code { files, packages, languages, ignored } = code;
         let mut graph = Self { languages, ignored, ..Self::default() };
-        let (mut names, mut types) = (Vec::with_capacity(files.len()), Vec::new());
-        for Parsed { path, language, test, extract } in files {
-            let first = graph.nodes.len() as u32;
-            names.push(extract.names.after(first));
-            types.push(extract.types.after(first));
-            let file = File { path, language, test, broken: extract.broken, ..File::default() };
-            graph
-                .push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
+        let mut names = Vec::with_capacity(files.len());
+        for Parsed { path, language, test, unit } in files {
+            let Unit { declarations, pieces, names: written, suppressions, broken } =
+                unit.after(graph.nodes.len() as u32);
+            names.push(written);
+            let file =
+                File { path, language, test, broken, pieces, suppressions, ..File::default() };
+            graph.push(file, declarations);
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let found = link::link(files, &packages.all, &packages.settings, &types);
+        let found = link::link(files, &packages.all, &packages.settings);
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

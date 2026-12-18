@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::Binding as Import;
+use lang::Import;
 
 use crate::file::Files;
 
@@ -15,7 +15,7 @@ impl<'a> PreludeMap<'a> {
     pub(crate) fn new(files: Files<'a>, package: impl Fn(u32) -> Option<&'a str>) -> Self {
         let mut prelude: HashMap<_, Vec<_>> = HashMap::new();
         for (at, names) in files.names.iter().enumerate() {
-            for import in names.bindings.iter().filter(|one| one.shared) {
+            for import in names.imports.iter().filter(|one| one.shared) {
                 prelude.entry(package(at as u32)).or_default().push((at as u32, import));
             }
         }

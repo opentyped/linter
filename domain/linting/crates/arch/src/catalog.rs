@@ -92,7 +92,7 @@ impl Listed {
         let Self { name, subject, about, example, definition, url, sha256 } = self;
         let kind = match (subject.as_str(), definition, example) {
             ("language", Some(text), None) => {
-                Kind::Language(Box::new(Definition::parse(&text).with_context(|| name.clone())?))
+                Kind::Language(Box::new(text.parse::<Definition>().with_context(|| name.clone())?))
             }
             (_, None, Some(example)) => {
                 let subject: Result<Subject, value::Error> =

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Around, Kind, Language};
+use lang::{Kind, Language, Outer};
 
 use crate::file::Files;
 
@@ -22,20 +22,21 @@ impl<'a> NamespaceMap<'a> {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
         for (at, (file, names)) in files.all.iter().zip(files.names).enumerate() {
             let Some(language) = &file.language else { continue };
-            let separator = &language.imports().separator;
+            let separator = &language.definition.imports.separator;
             // One that is written around what is in it says so itself.
             let modules = files.nodes_of(file).iter().filter(|node| {
-                language.imports().scope.around == Around::All && node.kind == Kind::Module
+                language.definition.imports.scope.around == Outer::All
+                    && node.declaration.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module).join(separator));
-            let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();
+            let all: Vec<String> = names.namespaces.iter().cloned().chain(modules).collect();
             for space in &all {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
                 for end in ends {
-                    let around = (language.family(), space[..end].to_owned());
+                    let around = (language.definition.family(), space[..end].to_owned());
                     spaces.entry(around).or_default().inside.push(at as u32);
                 }
-                let own = (language.family(), space.clone());
+                let own = (language.definition.family(), space.clone());
                 spaces.entry(own).or_default().own.push(at as u32);
             }
         }
@@ -48,6 +49,7 @@ impl<'a> NamespaceMap<'a> {
         language: &'s Language,
         name: &[String],
     ) -> Option<&'s Namespace> {
-        self.0.get(&(language.family(), name.join(&language.imports().separator)))
+        self.0
+            .get(&(language.definition.family(), name.join(&language.definition.imports.separator)))
     }
 }

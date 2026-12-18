@@ -1,6 +1,7 @@
 //! The symbol table of the program.
 
-use super::Id;
+use lang::DeclarationId;
+
 use super::{
     ArityMap, ImportMap, MemberMap, NamespaceMap, NestedMap, Overloads, PartialMap, PreludeMap,
     QualifiedMap,
@@ -46,7 +47,7 @@ impl<'a> Table<'a> {
     }
 
     /// What the type `of` has by `name` itself, in each part it is written in.
-    pub(crate) fn has(&self, of: Id, name: &str) -> Vec<Id> {
+    pub(crate) fn has(&self, of: DeclarationId, name: &str) -> Vec<DeclarationId> {
         let parts = self.partial.of(&of).iter();
         parts.flat_map(|part| self.members.has(*part, name)).copied().collect()
     }

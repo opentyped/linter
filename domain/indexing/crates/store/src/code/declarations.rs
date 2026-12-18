@@ -34,7 +34,7 @@ fn query() -> SelectStatement {
 
 /// Whether a declaration is of one of `kinds`.
 fn is_one_of(kinds: &[Kind]) -> Expr {
-    let kinds = kinds.iter().map(|kind| kind.as_str());
+    let kinds = kinds.iter().map(<&str>::from);
     Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind)).is_in(kinds)
 }
 
@@ -48,10 +48,10 @@ fn qualified(graph: &Graph, node: &Node) -> String {
     let mut names = Vec::new();
     let mut next = Some(node);
     while let Some(one) = next {
-        if one.kind != Kind::File {
-            names.push(one.name.as_str());
+        if one.declaration.kind != Kind::File {
+            names.push(one.declaration.name.as_str());
         }
-        next = one.parent.map(|parent| &graph.nodes[parent as usize]);
+        next = one.declaration.parent.map(|parent| &graph.nodes[parent.index()]);
     }
     names.reverse();
     names.join(".")
@@ -237,24 +237,25 @@ impl Declarations<'_> {
     pub(crate) fn replace(on: &Connection, graph: &Graph, texts: &Texts) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &Node| {
-            let around = node.parent.map(|parent| &graph.nodes[parent as usize]);
-            around.is_some_and(|around| !around.signature.implements.is_empty())
+            let around = node.declaration.parent.map(|parent| &graph.nodes[parent.index()]);
+            around.is_some_and(|around| !around.declaration.signature.implements.is_empty())
         };
         let row = |node: &Node| {
             [
-                node.id.into(),
+                u32::from(node.id).into(),
                 node.file.into(),
-                node.parent.into(),
-                node.kind.as_str().into(),
-                node.name.as_str().into(),
-                node.name.to_lowercase().into(),
+                node.declaration.parent.map(u32::from).into(),
+                <&str>::from(node.declaration.kind).into(),
+                node.declaration.name.as_str().into(),
+                node.declaration.name.to_lowercase().into(),
                 qualified(graph, node).into(),
                 graph.line(node).into(),
-                node.span.first.into(),
-                node.span.last.into(),
+                node.declaration.lines.first.into(),
+                node.declaration.lines.last.into(),
+                node.declaration.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                texts.digest(node.id).map_or(Value::Bytes(None), Value::from),
+                texts.digest(node.id.into()).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [
@@ -268,6 +269,7 @@ impl Declarations<'_> {
             DeclarationColumn::Signature,
             DeclarationColumn::First,
             DeclarationColumn::Last,
+            DeclarationColumn::Lead,
             DeclarationColumn::Test,
             DeclarationColumn::Implementing,
             DeclarationColumn::Digest,

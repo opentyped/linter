@@ -62,7 +62,7 @@ impl Entry {
     pub fn about(&self) -> String {
         match &self.kind {
             Kind::Rule { about, .. } => about.clone(),
-            Kind::Language(definition) => definition.about(),
+            Kind::Language(definition) => definition.to_string(),
         }
     }
 

@@ -21,6 +21,6 @@ impl Layout {
 #[must_use]
 pub fn locate(file: &File) -> spec::File {
     let path = Path::from(&*file.path);
-    let joined = file.language.as_ref().is_some_and(|language| language.joins());
+    let joined = file.language.as_ref().is_some_and(|language| language.definition.joins());
     if joined { spec::File::Stem(path) } else { spec::File::Plain(path) }
 }

@@ -39,7 +39,7 @@ impl Modules {
     /// When it is none.
     pub fn definition(&self, language: &str) -> Result<Definition> {
         let text = String::from_utf8(self.module(language)?)?;
-        Definition::parse(&text).with_context(|| language.to_owned())
+        text.parse::<Definition>().with_context(|| language.to_owned())
     }
 
     /// The bytes of `module`, which `language` names by its URL or its path from there. It has to

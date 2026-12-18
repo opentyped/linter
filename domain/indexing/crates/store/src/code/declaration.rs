@@ -2,7 +2,7 @@ use graph::Kind;
 use rusqlite::{Row, types::Type};
 use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden};
 
-use super::{CALLABLES, FileColumn, Id, Span};
+use super::{CALLABLES, FileColumn, Id, Line, Span};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,13 +21,16 @@ pub struct Declaration {
     pub signature: String,
     /// Its lines.
     pub lines: Span,
+    /// The line it starts on with the comments and attributes right above it; its first where
+    /// there are none.
+    pub lead: Line,
     /// Whether it is test code.
     pub test: bool,
 }
 
 impl Declaration {
     /// How many columns of a row it is read from.
-    pub(crate) const WIDTH: usize = 9;
+    pub(crate) const WIDTH: usize = 10;
 
     /// Where it is: its path, and its first line.
     #[must_use]
@@ -66,6 +69,7 @@ impl Declaration {
             of(DeclarationColumn::First),
             of(DeclarationColumn::Last),
             of(DeclarationColumn::Test),
+            of(DeclarationColumn::Lead),
         ]
     }
 
@@ -83,6 +87,7 @@ impl Declaration {
             signature: row.get(at + 5)?,
             lines: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
             test: row.get(at + 8)?,
+            lead: row.get(at + 9)?,
         })
     }
 }
@@ -104,6 +109,8 @@ pub(crate) enum DeclarationColumn {
     Signature,
     First,
     Last,
+    /// Where it starts with the comments and attributes right above it.
+    Lead,
     Test,
     /// Whether it is there as what holds it implements something, and is asked for by that.
     Implementing,

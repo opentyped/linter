@@ -99,7 +99,7 @@ impl Package {
     /// Whether it is written in `language`.
     #[must_use]
     pub fn speaks(&self, language: &Language) -> bool {
-        self.language.family() == language.family()
+        self.language.definition.family() == language.definition.family()
     }
 
     /// Whether the file at `path` is in its directory.

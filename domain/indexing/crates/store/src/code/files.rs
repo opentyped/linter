@@ -36,7 +36,7 @@ impl Files<'_> {
     pub(crate) fn replace(on: &Connection, files: &[graph::File]) -> Result<()> {
         clear(on, FileColumn::Table)?;
         let row = |(id, file): (u32, &graph::File)| {
-            let language = file.language.as_ref().map(|it| it.name());
+            let language = file.language.as_ref().map(|it| it.definition.name.as_str());
             [id.into(), file.path.as_str().into(), language.into(), file.test.into()]
         };
         let columns = [FileColumn::Id, FileColumn::Path, FileColumn::Language, FileColumn::Test];
