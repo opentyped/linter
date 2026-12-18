@@ -106,6 +106,34 @@ fn mentioners() -> SelectStatement {
         .take()
 }
 
+/// What is reached from the files at `paths`: all that is in them, who names one as a whole, and then who
+/// uses what is reached, and what holds it.
+fn reached_from(paths: &[String]) -> SelectStatement {
+    let these =
+        || Expr::col((FileColumn::Table, FileColumn::Path)).is_in(paths.iter().map(String::as_str));
+    let mut reached = Query::select()
+        .column((DeclarationColumn::Table, DeclarationColumn::Id))
+        .from(DeclarationColumn::Table)
+        .inner_join(FileColumn::Table, DeclarationColumn::in_file())
+        .and_where(these())
+        .take();
+    // Who names a file, and not what in it.
+    let whole = Query::select()
+        .column((ReferenceColumn::Table, ReferenceColumn::By))
+        .from(ReferenceColumn::Table)
+        .inner_join(
+            FileColumn::Table,
+            Expr::col((FileColumn::Table, FileColumn::Id))
+                .equals((ReferenceColumn::Table, ReferenceColumn::File)),
+        )
+        .and_where(these())
+        .and_where(Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration)).is_null())
+        .take();
+    reached.union(UnionType::Distinct, whole);
+    reached.union(UnionType::Distinct, users()).union(UnionType::Distinct, holders());
+    reached
+}
+
 /// The table of what is reached, as `of` finds it, with these `columns`.
 fn table(of: SelectStatement, columns: &[ReachedColumn]) -> CommonTableExpression {
     let mut table = CommonTableExpression::new();
@@ -154,7 +182,7 @@ impl Reach<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_tests(&self, paths: &[String]) -> Result<Vec<String>> {
-        self.tests(Self::reached_from(paths))
+        self.tests(reached_from(paths))
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses, or is one of
@@ -165,38 +193,9 @@ impl Reach<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_tests_mentioning(&self, paths: &[String]) -> Result<Vec<String>> {
-        let mut reached = Self::reached_from(paths);
+        let mut reached = reached_from(paths);
         reached.union(UnionType::Distinct, mentioners());
         self.tests(reached)
-    }
-
-    /// What is reached from the files at `paths`: all that is in them, who names one as a whole, and then who
-    /// uses what is reached, and what holds it.
-    fn reached_from(paths: &[String]) -> SelectStatement {
-        let these = || {
-            Expr::col((FileColumn::Table, FileColumn::Path)).is_in(paths.iter().map(String::as_str))
-        };
-        let mut reached = Query::select()
-            .column((DeclarationColumn::Table, DeclarationColumn::Id))
-            .from(DeclarationColumn::Table)
-            .inner_join(FileColumn::Table, DeclarationColumn::in_file())
-            .and_where(these())
-            .take();
-        // Who names a file, and not what in it.
-        let whole = Query::select()
-            .column((ReferenceColumn::Table, ReferenceColumn::By))
-            .from(ReferenceColumn::Table)
-            .inner_join(
-                FileColumn::Table,
-                Expr::col((FileColumn::Table, FileColumn::Id))
-                    .equals((ReferenceColumn::Table, ReferenceColumn::File)),
-            )
-            .and_where(these())
-            .and_where(Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration)).is_null())
-            .take();
-        reached.union(UnionType::Distinct, whole);
-        reached.union(UnionType::Distinct, users()).union(UnionType::Distinct, holders());
-        reached
     }
 
     /// The files of tests among what `reach` finds, by path.
