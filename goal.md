@@ -31,7 +31,7 @@ What that needs:
 
 ## Architects
 
-One file each, as a language is one: `domain/architects/agents/<name>.yaml`. It is data: no architect is
+One file each, as a language is one: `domain/architects/team/<name>.yaml`. It is data: no architect is
 known to the program, and a project may bring its own.
 
 ```yaml
@@ -63,7 +63,7 @@ Some change the spec. They work in an order, each on what the one before made ce
 4. **entities**: which types there are, and what each answers for.
 
 Others change nothing, and work at once, each free to look anywhere: as **slop**, where a solution was picked badly,
-or **concepts**, what is not simple; `architect list` has them all. What they find they note on the code itself, and whoever asks for that code is told. **report** comes last: from what they
+or **concepts**, what is not simple; `architect architects` has them all. What they find they note on the code itself, and whoever asks for that code is told. **report** comes last: from what they
 noted, a short report anyone can read.
 
 The linter says whether work is done, and not who did it. What an agent is, and what model it is, is the agent's

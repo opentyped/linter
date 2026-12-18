@@ -4,8 +4,10 @@ use anyhow::Result;
 use arch::{Accepted, Stored as _};
 
 use crate::{
-    Architect, Rule, Status, Subject, Team,
-    outside::{Repository, Spec},
+    Architect, Subject, Team,
+    architect::Status,
+    repository::Repository,
+    spec::{Rule, Spec},
 };
 
 /// The team listed in its order, each with whether its work holds; then the rules of the spec it does not ask
@@ -31,7 +33,7 @@ impl<'a> Roster<'a> {
         spec: Option<&'a Spec>,
     ) -> Result<Self> {
         let status = |one: &'a Architect| (one, one.role.status(&Subject::Whole, repository, spec));
-        let rows = team.iter().map(status).collect();
+        let rows = team.into_iter().map(status).collect();
         let (running, accepted) = match spec {
             Some(spec) => (spec.running(), spec.accepted()?),
             None => (&[][..], 0),
@@ -45,9 +47,9 @@ impl fmt::Display for Roster<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut lines = Vec::new();
         for (one, status) in &self.rows {
-            let after = one.waits.after().map(|after| format!(", {after}")).unwrap_or_default();
+            let after = one.after.phrase().map(|after| format!(", {after}")).unwrap_or_default();
             let state = one.role.state(status);
-            lines.push(format!("{} ({state}{after}): {}", one.name, one.purpose));
+            lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         if !self.running.is_empty() {

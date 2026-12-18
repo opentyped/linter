@@ -12,7 +12,7 @@ use clap::{Parser, Subcommand};
 use index::Index;
 use source::Cache;
 use store::{Note, note};
-use team::{Name, Question, order};
+use team::{Question, Team};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -46,9 +46,10 @@ fn main() -> Result<ExitCode> {
             line(&question.answer(&directory, &cache)?);
         }
         Command::Notes { names } => {
-            let (all, index) = (order(&directory, &cache)?, Index::open(&directory, &cache)?);
-            let asked = |name: &&Name| names.is_empty() || names.contains(&name.to_string());
-            for name in all.iter().filter(asked) {
+            let (team, index) = (Team::open(&directory, &cache)?, Index::open(&directory, &cache)?);
+            let asked =
+                team.names().filter(|name| names.is_empty() || names.contains(&name.to_string()));
+            for name in asked {
                 for note in note::db::by(&index.store, name.as_ref())?.iter() {
                     line(&noted(note));
                 }

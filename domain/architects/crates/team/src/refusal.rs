@@ -1,6 +1,9 @@
 use std::{error::Error, fmt};
 
-use crate::{Defect, Lack, Name, Path};
+use crate::{
+    architect::{Defect, Lack, Name},
+    repository::Path,
+};
 
 /// Why a question has no answer.
 #[derive(Debug)]

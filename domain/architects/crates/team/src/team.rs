@@ -1,15 +1,59 @@
 use std::slice;
 
+use anyhow::Result;
+use source::Cache;
+
 use crate::{
-    Architect, Name, Refusal,
-    architect::{Phase, Waits},
+    Architect, Refusal,
+    architect::{After, Defect, Name, Phase},
+    builtin,
+    spec::Spec,
 };
 
 /// The architects who judge a repository, in the order they work.
 #[derive(Debug)]
-pub(crate) struct Team(Vec<Architect>);
+pub struct Team(Vec<Architect>);
 
 impl Team {
+    /// That of the repository `directory` is in, as the spec found from there gives it. Downloads are kept in
+    /// `cache`.
+    ///
+    /// # Errors
+    ///
+    /// When it is refused, or the spec does not read.
+    pub fn open(directory: &std::path::Path, cache: &Cache) -> Result<Self> {
+        Ok(Self::of(Spec::find(directory, cache)?.as_ref())?)
+    }
+
+    /// That `spec` gives: those it names, then those of the program; without a spec, those of the program.
+    ///
+    /// # Errors
+    ///
+    /// When one of them is refused, or their order.
+    pub(crate) fn of(spec: Option<&Spec>) -> Result<Self, Refusal> {
+        let named = spec.map_or(Ok(Vec::new()), Self::named)?;
+        Self::assemble(named, builtin::architects()?)
+    }
+
+    /// Those `spec` names, as it names them, each read from its file, with its skills beside the directory of it.
+    ///
+    /// # Errors
+    ///
+    /// When the file of one is refused, or two have one name.
+    fn named(spec: &Spec) -> Result<Vec<Architect>, Refusal> {
+        let mut named: Vec<Architect> = Vec::new();
+        for path in spec.architects() {
+            let invalid = |defect| Refusal::Invalid(path.clone(), defect);
+            let text = spec.read(path).map_err(|error| invalid(Defect::Unreadable(error)))?;
+            let one = Architect::read(&text, |name| spec.skill(path, name)).map_err(invalid)?;
+            if named.iter().any(|other| other.name == one.name) {
+                return Err(invalid(Defect::Taken(one.name)));
+            }
+            named.push(one);
+        }
+        Ok(named)
+    }
+
     /// Those of the spec, as it names them, then those of the program whose names it does not give. They work
     /// by phase, those that change files first, those that note next, those that sum up last; within each, after
     /// those of it they wait for, and otherwise as they are given.
@@ -17,20 +61,20 @@ impl Team {
     /// # Errors
     ///
     /// When one comes after a name nobody has, or some wait for each other.
-    pub(crate) fn assemble(own: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
-        let mut given = Self(own);
+    fn assemble(named: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
+        let mut given = Self(named);
         let builtin: Vec<Architect> =
-            builtin.into_iter().filter(|one| !given.has(&one.name)).collect();
+            builtin.into_iter().filter(|one| !given.names().any(|it| *it == one.name)).collect();
         given.0.extend(builtin);
-        let unknown =
-            |one: &Architect| one.waits.names().iter().find(|name| !given.has(name)).cloned();
-        if let Some((who, after)) =
-            given.iter().find_map(|one| Some((one.name.clone(), unknown(one)?)))
-        {
-            return Err(Refusal::Unknown { who, after });
+        for one in &given {
+            let unknown =
+                one.after.names().iter().find(|after| !given.names().any(|it| it == *after));
+            if let Some(after) = unknown {
+                return Err(Refusal::Unknown { who: one.name.clone(), after: after.clone() });
+            }
         }
         if let Some(edges) =
-            given.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
+            given.0.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
         {
             return Err(Refusal::Circle(edges));
         }
@@ -54,18 +98,20 @@ impl Team {
             return None;
         }
         path.push(one.name.clone());
-        let found =
-            self.awaited(one).into_iter().find_map(|before| self.circle(before, path, finished));
+        let found = self
+            .find_before(one)
+            .into_iter()
+            .find_map(|before| self.circle(before, path, finished));
         finished.extend(path.pop());
         found
     }
 
-    /// The same in the order they work: by phase, and within each, again and again the first whose awaited of
-    /// that phase are all taken.
+    /// The same in the order they work: by phase, and within each, again and again the first all of whose
+    /// named ones of that phase are taken.
     fn ordered(self) -> Self {
         let (mut all, mut ordered) = (self.0, Vec::new());
         let is_ready = |one: &Architect, left: &[Architect]| {
-            !one.waits.names().iter().any(|name| left.iter().any(|it| it.name == *name))
+            !one.after.names().iter().any(|name| left.iter().any(|it| it.name == *name))
         };
         for phase in Phase::ORDER {
             let mut left: Vec<Architect>;
@@ -77,39 +123,40 @@ impl Team {
         Self(ordered)
     }
 
-    /// Whether one is called `name`.
-    fn has(&self, name: &Name) -> bool {
-        self.iter().any(|one| one.name == *name)
-    }
-
     /// The one called `name`.
     ///
     /// # Errors
     ///
     /// When there is none.
     pub(crate) fn get(&self, name: &Name) -> Result<&Architect, Refusal> {
-        self.iter().find(|one| one.name == *name).ok_or_else(|| Refusal::Nobody(name.clone()))
+        self.0.iter().find(|one| one.name == *name).ok_or_else(|| Refusal::Nobody(name.clone()))
     }
 
     /// Those `one` comes after: those it names, as it names them; for one after all the others, each that is not,
     /// in their order.
-    pub(crate) fn awaited(&self, one: &Architect) -> Vec<&Architect> {
-        match &one.waits {
-            Waits::All => self.iter().filter(|other| other.waits != Waits::All).collect(),
-            Waits::On(names) => {
-                names.iter().filter_map(|name| self.iter().find(|one| one.name == *name)).collect()
-            }
+    pub(crate) fn find_before(&self, one: &Architect) -> Vec<&Architect> {
+        match &one.after {
+            After::All => self.0.iter().filter(|other| other.after != After::All).collect(),
+            After::Named(names) => names
+                .iter()
+                .filter_map(|name| self.0.iter().find(|one| one.name == *name))
+                .collect(),
         }
     }
 
     /// Those of `phase`, in their order.
-    pub(crate) fn phase(&self, phase: Phase) -> impl Iterator<Item = &Architect> {
-        self.iter().filter(move |one| one.role.phase() == phase)
+    pub(crate) fn find_by_phase(&self, phase: Phase) -> impl Iterator<Item = &Architect> {
+        self.0.iter().filter(move |one| one.role.phase() == phase)
     }
 
     /// Each, in their order.
     pub(crate) fn iter(&self) -> slice::Iter<'_, Architect> {
         self.0.iter()
+    }
+
+    /// Their names, in their order: what they noted is shown so.
+    pub fn names(&self) -> impl Iterator<Item = &Name> {
+        self.0.iter().map(|one| &one.name)
     }
 }
 
@@ -137,11 +184,8 @@ mod tests {
     #[test]
     fn each_comes_after_those_it_waits_for() -> anyhow::Result<()> {
         let all = Team::assemble(vec![one("c", "b")?, one("b", "a")?, one("a", "")?], Vec::new())?;
-        assert_eq!(all.iter().map(|one| one.name.to_string()).collect::<Vec<_>>(), ["a", "b", "c"]);
-        assert_eq!(
-            all.iter().next().map(|one| one.skills[0].to_string()),
-            Some("all of a".to_owned())
-        );
+        assert_eq!(all.names().map(ToString::to_string).collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(all.0.first().map(|one| one.skills[0].to_string()), Some("all of a".to_owned()));
         let wrong = |own| Team::assemble(own, Vec::new()).err().as_ref().map(Refusal::to_string);
         let circle = wrong(vec![one("a", "b")?, one("b", "a")?]);
         assert_eq!(circle.as_deref(), Some("`a` after `b`, and `b` after `a`"));

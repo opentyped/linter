@@ -59,16 +59,16 @@ fn says_who_works_when() -> Result<()> {
 #[test]
 fn an_agent_is_told_its_subject() -> Result<()> {
     let place = made("subject")?;
-    let (_, told) = run(&place, &["told", "slop", "--subject", "bank/"])?;
+    let (_, told) = run(&place, &["architect", "slop", "--subject", "bank/"])?;
     let subject = "Your subject is what is in `bank`: judge that. Look anywhere else";
     assert!(told.contains(subject) && told.contains("`note`"), "{told}");
     assert!(told.contains("the tools of the MCP server `linter`, all of them"), "{told}");
-    let (code, wrong) = run(&place, &["told", "slop", "--subject", "nowhere"])?;
+    let (code, wrong) = run(&place, &["architect", "slop", "--subject", "nowhere"])?;
     assert!(code == Some(1) && wrong.contains("there is no code in `nowhere`"), "{wrong}");
     // Who sums up comes after all the others.
-    let (code, report) = run(&place, &["told", "report"])?;
+    let (code, report) = run(&place, &["architect", "report"])?;
     assert!(code == Some(1) && report.contains("`scope` comes first"), "{report}");
-    let (code, early) = run(&place, &["told", "layout"])?;
+    let (code, early) = run(&place, &["architect", "layout"])?;
     assert!(code == Some(1) && early.contains("`scope` comes first"), "{early}");
     Ok(())
 }
@@ -87,7 +87,7 @@ fn who_looks_again_says_it_again() -> Result<()> {
         };
         note::db::add(&index.store, &note)?;
     }
-    let (code, told) = run(&place, &["told", "slop", "--subject", "bank"])?;
+    let (code, told) = run(&place, &["architect", "slop", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     let left = |author: &str| -> Result<Vec<String>> {
         Ok(note::db::by(&index.store, author)?.iter().map(|note| note.path.clone()).collect())
@@ -101,14 +101,14 @@ fn who_looks_again_says_it_again() -> Result<()> {
 #[test]
 fn a_blind_designer_reads_only_what_is_asked() -> Result<()> {
     let place = made("blind")?;
-    let (code, early) = run(&place, &["told", "blindesign", "--subject", "bank"])?;
+    let (code, early) = run(&place, &["architect", "blindesign", "--subject", "bank"])?;
     assert!(
         code == Some(1)
             && early.contains("`requirements` comes first: there is no bank/requirements.md"),
         "{early}"
     );
     write(place.join("bank/requirements.md"), "It keeps money.\n")?;
-    let (code, told) = run(&place, &["told", "blindesign", "--subject", "bank"])?;
+    let (code, told) = run(&place, &["architect", "blindesign", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     assert!(told.contains("you read `bank/requirements.md`, and nothing else"), "{told}");
     assert!(

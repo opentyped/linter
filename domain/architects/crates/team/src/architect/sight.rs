@@ -1,6 +1,6 @@
 use std::path;
 
-use crate::{Path, Subject, Templates};
+use crate::{Subject, architect::Globs};
 
 /// How an architect sees the code.
 #[derive(Clone, Copy, Debug)]
@@ -8,7 +8,7 @@ pub(crate) enum Sight<'a> {
     /// With every tool of the MCP server, the root as their directory.
     Tools,
     /// Only these files, and no tool.
-    Files(&'a Templates),
+    Files(&'a Globs),
 }
 
 impl Sight<'_> {
@@ -30,14 +30,5 @@ impl Sight<'_> {
                 )
             }
         }
-    }
-
-    /// What it is told of its subject, the directory at `path`: one that sees the code may look around it.
-    pub(crate) fn subject(self, path: &Path) -> String {
-        let around = match self {
-            Self::Tools => " Look anywhere else that helps you understand it.",
-            Self::Files(_) => "",
-        };
-        format!("Your subject is what is in `{path}`: judge that.{around}")
     }
 }

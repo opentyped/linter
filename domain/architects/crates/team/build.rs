@@ -2,7 +2,7 @@
 
 // linter:allow-file unsaid -- it speaks to the tool that builds it, by its name
 fn main() {
-    for directory in ["../../agents", "../../skills"] {
+    for directory in ["../../team", "../../skills"] {
         println!("cargo::rerun-if-changed={directory}");
     }
 }

@@ -1,28 +1,48 @@
+mod after;
+mod clash;
+mod condition;
+mod conditions;
+mod defect;
 mod file;
+mod glob;
+mod globs;
+mod lack;
+mod name;
 mod phase;
 mod role;
 mod sight;
-mod waits;
+mod skill;
+mod status;
+mod template;
 
 use anyhow::Result;
 use file::File;
 
+pub(crate) use after::After;
+pub(crate) use clash::Clash;
+pub(crate) use condition::Condition;
+pub(crate) use conditions::Conditions;
+pub(crate) use defect::Defect;
+pub(crate) use glob::Glob;
+pub(crate) use globs::Globs;
+pub(crate) use lack::Lack;
+pub use name::Name;
 pub(crate) use phase::Phase;
 pub(crate) use role::Role;
 pub(crate) use sight::Sight;
-pub(crate) use waits::Waits;
-
-use crate::{Defect, Name, Skill, Template};
+pub(crate) use skill::Skill;
+pub(crate) use status::Status;
+pub(crate) use template::Template;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]
-pub(crate) struct Architect {
+pub struct Architect {
     /// What it is called.
     pub(crate) name: Name,
     /// What it is for, in a few words.
-    pub(crate) purpose: String,
+    pub(crate) about: String,
     /// Whom it comes after.
-    pub(crate) waits: Waits,
+    pub(crate) after: After,
     /// The work it does.
     pub(crate) role: Role,
     /// What it is to do.
@@ -38,14 +58,12 @@ impl Architect {
     ///
     /// When it is refused.
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
-        let File { name, purpose, after, changes, reads, skills, done, task } = text.parse()?;
-        let read = |named: &String| match skill(named) {
-            Ok(text) => Ok(Skill::from(text.as_str())),
-            Err(error) => Err(Defect::NoSkill(named.clone(), error)),
-        };
-        let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
-        let waits = Waits::read(&name, after)?;
-        let role = Role::read(&name, &waits, changes, reads, done)?;
-        Ok(Self { name, purpose, waits, role, task, skills })
+        let File { name, about, after, writes, reads, skills, done, task } = text.parse()?;
+        let (writes, reads) = (Globs::try_from(writes)?, Globs::try_from(reads)?);
+        let skills =
+            skills.iter().map(|name| Skill::read(name, &skill)).collect::<Result<_, _>>()?;
+        let after = After::read(&name, after)?;
+        let role = Role::read(&name, &after, writes, reads, done)?;
+        Ok(Self { name, about, after, role, task, skills })
     }
 }

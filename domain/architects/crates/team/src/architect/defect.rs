@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use crate::Name;
+use crate::architect::{Clash, Name};
 
 /// Why the definition of one architect is refused.
 #[derive(Debug)]
@@ -46,28 +46,5 @@ impl Error for Defect {
             Self::NoSkill(_, error) => Some(error.as_ref()),
             Self::Idle(_) | Self::Contradiction(..) | Self::NotDone(_) | Self::Taken(_) => None,
         }
-    }
-}
-
-/// How what one architect says does not fit together.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Clash {
-    /// It comes after all the others, and after some by name.
-    Star,
-    /// It sums up what the others said, and changes, reads or says when it is done.
-    Summarizer,
-    /// It changes nothing, and reads only some files or says when it is done.
-    Reviewer,
-}
-
-impl fmt::Display for Clash {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Star => "comes after all the others, and after some by name",
-            Self::Summarizer => {
-                "sums up what the others said, and changes, reads or says when it is done"
-            }
-            Self::Reviewer => "changes nothing, and reads only some files or says when it is done",
-        })
     }
 }
