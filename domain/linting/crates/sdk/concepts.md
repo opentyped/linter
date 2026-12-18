@@ -102,13 +102,12 @@ is listed in section 3.
 
 ### What a package depends on
 
-- **Version**: what a dependency asks for, one of `Unsaid`, `Unknown`, or `Written(text)` (`^1.2`).
-- **Need**: why a dependency is needed, one of `Unsaid`, `Use`, `Build`, `Peer`, `Development`, or `Through` (it has
-  it only through others).
-- **Source**: where a dependency comes from, one of `Registry`, `Project`, `Workspace`, `Directory(path)`,
-  `Address(text)`, `Inherited(name)`, or `Unknown`.
-- **Dependency**: one package a manifest depends on. *Holds*: the package's name, Version, Need, whether optional,
-  Source, the name it inherits or none, and Line. *Asked*: `is_published` (from the registry and no peer).
+- **Need**: why a dependency is needed, one of `Unsaid`, `Use`, `Peer`, or `Other` (to be built, to be tested, or
+  only through others).
+- **Source**: where a dependency comes from, one of `Registry`, `Directory(path)`, `Address(text)`, `Inherited` (a
+  workspace above that does not say), or `Other` (a package of this project by its name, or nowhere known).
+- **Dependency**: one package a manifest depends on. *Holds*: the package's name, its version as written or none,
+  Need, whether optional, Source, the name it inherits or none, and Line. *Asked*: `is_published` (from the registry and no peer).
 - **Offer**: a dependency a workspace around a manifest offers to inherit. *Holds*: the workspace's Path, the name
   it gives it, and the Dependency.
 - **Manifest**: a file that says what a package depends on. *Holds*: its Path. *Asked*: `dependencies` (its own,
@@ -152,7 +151,7 @@ Repository
 │   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id
 │   ├─ Nodes ─ Node ─ Shape, Id, Line
 │   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path
-├─ Manifest ─ Dependency ─ Version, Need, Source, Line;  Offer ─ Path, Dependency
+├─ Manifest ─ Dependency ─ Need, Source, Line;  Offer ─ Path, Dependency
 └─ Languages ─ Kind
 Programs ─ Exit ─ Command ─ Path;  Root
 Verdict ─ Finding ─ Location ─ Path, Line;  Refusal
@@ -168,7 +167,7 @@ Filter ─ Glob, Selection ─ Path, Finding        Kinds ─ Kind        Patter
 | 2 | Refusal, Finding, Location, Verdict | 0, 1 |
 | 3 | Layer, Kind's words, Kinds, Filter, Selection, Place; Command, Exit | 0–2 |
 | 4 | Languages, Symbol, Id, Param, Signature, Declaration, Node, Nodes, Name, Target, Origin, Origins, Reference, Pattern, Code | 0–3 |
-| 4 | Version, Need, Source, Dependency, Offer, Manifest | 0–2 |
+| 4 | Need, Source, Dependency, Offer, Manifest | 0–2 |
 | 5 | Instance, Instances, Package, Unit, File | 0–3 |
 | 6 | Repository, Programs | 0–5 |
 | 7 | Rule | all |
@@ -292,7 +291,7 @@ rustfmt:
   nothing else changes.
 - **Languages** are the linter's: it says which kinds the project's languages have, which kinds a file's language
   says each of, and what a unit is. A new language changes the linter, and the SDK stays the same.
-- **Closed choices**: where a name leads (Target), where a dependency comes from (Source), its Version and Need,
+- **Closed choices**: where a name leads (Target), where a dependency comes from (Source), its Need,
   where a finding is (Location), and what a rule answers (Verdict). Each case holds only what it needs. What all
   cases are asked is answered by the choice itself. Adding a case touches only that choice, and its conversion from
   the contract.
@@ -335,8 +334,9 @@ rustfmt:
 - A source that does not begin with `//!` describes nothing.
 - A failed run's finding is its first line, `` `<command>` ended with status <n>: `` or `` `<command>` was ended by a
   signal: ``, then the 20 lines on lines of their own; the command is the one that ran.
-- What a package has only through others is a Need of its own, `Through`: the linter leaves it out of a manifest's
-  dependencies, and may still tell it of a replacement or an offer.
+- A Need, a Source and a version have the cases rules tell apart, and no more: a build, a test and what a package
+  has only through others are one `Other` need; a package of this project and one nowhere known are one `Other`
+  source; a version not written, or not known, is none.
 - Left out, because no rule asks for them: the modules around a declaration, a member's type as text, the path a
   name is written in, the name of what a name means, the name code uses for a dependency or whether it is renamed,
   and which library a name leads into. Left to the linter: sorting findings and telling each once, exceptions, line
