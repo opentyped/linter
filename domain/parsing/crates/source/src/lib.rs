@@ -6,7 +6,6 @@ mod excerpt;
 mod languages;
 mod repository;
 mod root;
-pub mod wasm;
 
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use excerpt::Excerpt;

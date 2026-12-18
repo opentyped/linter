@@ -6,10 +6,8 @@ use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
 use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
-use source::{
-    Code, Languages, Root, Selection,
-    wasm::runtime::{self, Engine},
-};
+use source::{Code, Languages, Root, Selection};
+use wasm::runtime::{self, Engine};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
 /// Literals and comments differ with the syntax around them.

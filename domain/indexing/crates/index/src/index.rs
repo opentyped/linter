@@ -3,8 +3,9 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 use anyhow::{Context as _, Result};
 use download::Cache;
 use graph::{Graph, Mention};
-use source::{Code, Entry, Languages, Repository, Root, Selection, wasm::runtime};
+use source::{Code, Entry, Languages, Repository, Root, Selection};
 use store::{Declaration, Directory, Document, Snapshot, Store};
+use wasm::runtime;
 
 use crate::{
     answer::Status,

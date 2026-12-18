@@ -4,14 +4,12 @@ use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
-use source::{
-    Code, Entries, Entry, Installation, Languages, Selection,
-    wasm::{
-        Location, PinMap,
-        runtime::{self, Engine},
-    },
-};
+use source::{Code, Entries, Entry, Installation, Languages, Selection};
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
+use wasm::{
+    module::{Location, PinMap},
+    runtime::{self, Engine},
+};
 
 use crate::{
     Accepted, Arch,

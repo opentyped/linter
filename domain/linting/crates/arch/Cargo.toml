@@ -19,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 source.workspace = true
 spec.workspace = true
+wasm.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

@@ -10,11 +10,9 @@ use std::{
 use anyhow::{Context as _, Result, bail, ensure};
 use download::{Cache, Sha256};
 use lang::Definition;
-use source::{
-    Entries, Repository, Root,
-    wasm::{Location, PinMap},
-};
+use source::{Entries, Repository, Root};
 use spec::{Added, Address, DigestMap, Lock, Module, Quoted, Spec, Stored};
+use wasm::module::{Location, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},

@@ -1,8 +1,7 @@
 # Requirements: the source of the code
 
-It finds a repository's files and the root they are seen from, reads each file in its language, and fetches and
-keeps, pinned by SHA-256, the modules that read code and check it. The index, the checks, `place`, the architects
-and every program ask it.
+It finds a repository's files and the root they are seen from, loads the languages that read code, and reads each
+file in its language. The index, the checks, `place`, the architects and every program ask it.
 
 ## What it is given
 
@@ -12,8 +11,7 @@ and every program ask it.
 - Language definitions: the ones the program was built with, or ones named by a spec, each as a path from the root
   or as an `https://` address. A definition names its grammars, each with a SHA-256, and may name what reads its
   packages' manifests, which files are tests, and what marks a directory as installed.
-- The SHA-256 each address must have, as a lock says it.
-- The network, for an address whose content is not kept yet.
+- Where what is fetched is kept (`download::Cache`), and the runtime modules run in (`wasm::runtime`).
 
 ## What it gives back
 
@@ -29,9 +27,8 @@ and every program ask it.
    paths that were left out. Given the paths, what to leave out and what else is test code; or given only the
    paths, which it reads in the languages it was built with.
 4. **Installed directories**: each with how many of the paths are in it.
-5. **Modules**: a module's bytes, from a path or an address; a definition read from one; the languages loaded from
-   definitions; one mark that changes whenever a built-in definition does; one runtime for
-   every module.
+5. **Languages**: those loaded from definitions, each grammar and package reader they name loaded as `wasm`
+   loads a module; one mark that changes whenever a built-in definition does.
 
 ## The rules it keeps
 
@@ -78,15 +75,8 @@ first such file in path order, naming its path: the same each time.
 **Languages.** Two definitions of one name are refused, naming the second. A grammar or a package reader that is
 named by a relative path is beside its definition: `languages/go.toml` with `go.wasm` is `languages/go.wasm`, from
 the root; an absolute path or an address is taken as it is. Beside a definition at an address, it is at an address
-too. A file that does not parse as a definition is refused, naming it.
-
-**Modules.** A module is at an address when it starts with `https://`; otherwise it is a path from the root. A
-module of a spec at an address must be locked: one that is not is refused. A file that has a SHA-256 given must have
-it: `go.wasm is not <given>, but <found>`; one with none given is taken. An address with no SHA-256 given is refused.
-What is at an address is had as `download` has it: kept, or fetched and kept.
-
-**The runtime** keeps what it compiles on disk, so a module is compiled once, not each run. It not starting is an
-error that says so.
+too. One at an address must have a SHA-256 given, or is refused, naming the definition. A file that does not parse
+as a definition is refused, naming it.
 
 ## What is not required
 

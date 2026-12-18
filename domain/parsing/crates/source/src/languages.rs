@@ -7,11 +7,12 @@ use download::{Cache, Sha256};
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
-
-use crate::{
-    Entry, Root,
-    wasm::{Location, Pin, runtime::Engine},
+use wasm::{
+    module::{Location, Pin},
+    runtime::Engine,
 };
+
+use crate::{Entry, Root};
 
 /// The files of the definitions a program was built with, as they were then: what each names may
 /// be beside it.
