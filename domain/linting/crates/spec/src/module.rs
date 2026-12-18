@@ -1,9 +1,3 @@
-//! A module a spec names, and where a file it names is.
-
-mod address;
-
-pub use address::Address;
-
 use std::fmt::{self, Display, Formatter};
 
 use crate::{keyword::Keyword, quoted::Quoted};

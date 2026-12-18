@@ -7,12 +7,8 @@ pub use check::Check;
 pub use permission::Permission;
 
 use crate::{
-    document::Node,
-    keyword::Keyword,
-    line::Line,
-    mistake::Mistake,
-    module::{Address, Module},
-    name::Name,
+    address::Address, document::Node, keyword::Keyword, line::Line, mistake::Mistake,
+    module::Module, name::Name,
 };
 
 /// What judges checks: the name they call it by, where its module is, and what it may run.

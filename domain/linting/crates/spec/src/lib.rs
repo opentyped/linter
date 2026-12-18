@@ -2,6 +2,7 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
+mod address;
 mod document;
 mod form;
 mod glob;
@@ -13,7 +14,7 @@ mod layers;
 mod line;
 mod lock;
 mod mistake;
-pub mod module;
+mod module;
 mod name;
 mod path;
 mod quoted;
@@ -25,6 +26,7 @@ mod spec;
 mod stored;
 
 pub use add::{Added, add};
+pub use address::Address;
 pub use form::format;
 pub use glob::Glob;
 pub use globs::Globs;

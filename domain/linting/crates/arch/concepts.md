@@ -13,7 +13,7 @@ that is not kept: this package never opens the network itself; and the packages 
 
 - `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is
   an error at its line), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
-  `layer::File` (a file as layers see it), `module::Address` (where a language is); `Lock`, and `Stored`, a file
+  `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file
   kept in `arch/` that reads from its text and writes as it.
 - `lang`: a language's `Definition`. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a
   location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is
@@ -23,7 +23,7 @@ that is not kept: this package never opens the network itself; and the packages 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. Where a module is, as the spec writes it, is a `spec::module::Address` (`Address::as_str`, `Module::address`): a
+below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
 location; one that parses as a `source::Address` is a URL, and only it is locked.
 
 ### Values

@@ -13,7 +13,7 @@ use source::{
     Cache, Entries, Repository, Root, Sha256,
     wasm::{Location, PinMap},
 };
-use spec::{Added, Digest, DigestMap, Lock, Module, Quoted, Spec, Stored, module::Address};
+use spec::{Added, Address, Digest, DigestMap, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
