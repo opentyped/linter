@@ -7,8 +7,8 @@ The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
 its line: it makes one of each line, and refuses what it leaves unread in the same words.
 
-How general a layer is, its `Level`, is not here: it is the spec's (`spec::layer::Level`), and a rule is given the
-contract's twin of it (`sdk::layer::Level`).
+What a file says of itself, which the spec and every rule need as well, is no line of the spec: it is `doc::about`,
+in `packages/doc`.
 
 ## 1. The concepts
 
@@ -156,8 +156,8 @@ setting.unread():
   none
 
 the spec reads one of its own lines              -- language "rust"
-  node.read(keep, reader)
-    setting = the line, with the lines inside that keep keeps
+  node.read(reader), or node.read_own(reader)    -- with every line inside, or with none
+    setting = node.setting(keep)          -- a check keeps all but its `except` lines
     reader(setting)                       -- asks it as a rule would
     setting.unread() is r                 -> the spec's refusal of the line, saying r
 
@@ -189,7 +189,10 @@ more case and its sentence; nothing that makes the others changes.
 - When several properties were not read, the one told is the first by key: the properties are kept by key, and
   the requirement asks one, the same each time.
 - Asking for the lines inside ticks only that they were asked for. Every line inside is given; none is chosen.
-- `argument()` judges kind before count, as the code did: `returns 3 4` is `` `returns`: expected text, found 3 ``.
+- The lines inside are the `Setting`'s own list and tick, not a type of their own as `Arguments` are: that type would
+  hold `Setting`s and be held by one, a circle between two files.
+- `argument()` judges kind before count, as `texts()` does and as a value of the wrong kind is wrong at any count:
+  `returns 3 4` is `` `returns`: expected text, found 3 ``.
 - A property not written, asked for as what may not be left out, names the key alone, as the requirement says:
   `` `lines` takes `max=` ``. Serde's words are told only of a value written of the wrong kind, and are the
   words of that refusal: `` `lines`: `max` is something else: invalid type: string "forty", expected u32 ``.
@@ -203,6 +206,7 @@ more case and its sentence; nothing that makes the others changes.
   rule saw it, in other words.
 - The text is the JSON serde makes of a `Setting`: `{"name", "arguments": [values], "properties": {key: value},
   "inside": [lines]}`. A text is a JSON string, an integer a JSON integer, a float a number with a point or an
-  exponent, yes or no a boolean. It is not checked when read back: the linter wrote it. Read back, a line has read
-  nothing, and its name, arguments, properties and lines inside are those written out. The contract's field that
-  carries it is still called `config`: rules built apart are bound to that name.
+  exponent, yes or no a boolean. It is not checked when read back, but for what a `Value` holds (a float is
+  finite): the linter wrote it. Read back, a line has read nothing, and its name, arguments, properties and lines
+  inside are those written out. The contract's field that carries it is still called `config`: rules built apart
+  are bound to that name.
