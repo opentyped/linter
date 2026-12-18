@@ -6,7 +6,7 @@ use include_dir::{Dir, File, include_dir};
 use crate::{Architect, Refusal, architect::Defect, repository::Path};
 
 /// The files of its architects.
-static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");
+static ARCHITECTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../team");
 
 /// Their skills, each `<name>.md`.
 static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
@@ -16,7 +16,7 @@ static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 /// # Errors
 ///
 /// Never, when the program is as it was tested.
-pub(crate) fn team() -> Result<Vec<Architect>, Refusal> {
+pub(crate) fn architects() -> Result<Vec<Architect>, Refusal> {
     let text = |file: &File| file.contents_utf8().map(str::to_owned).context("it is no text");
     let skill =
         |name: &str| text(SKILLS.get_file(format!("{name}.md")).context("it is not there")?);
@@ -26,7 +26,7 @@ pub(crate) fn team() -> Result<Vec<Architect>, Refusal> {
         let text = text(file).map_err(|error| invalid(Defect::Unreadable(error)))?;
         Architect::read(&text, skill).map_err(invalid)
     };
-    AGENTS.files().map(read).collect()
+    ARCHITECTS.files().map(read).collect()
 }
 
 #[cfg(test)]
@@ -36,7 +36,7 @@ mod tests {
     /// None of them is ever refused.
     #[test]
     fn each_reads() -> Result<(), Refusal> {
-        assert!(!super::team()?.is_empty());
+        assert!(!super::architects()?.is_empty());
         Ok(())
     }
 }

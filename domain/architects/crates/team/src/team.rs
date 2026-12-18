@@ -32,7 +32,7 @@ impl Team {
     /// When one of them is refused, or their order.
     pub(crate) fn of(spec: Option<&Spec>) -> Result<Self, Refusal> {
         let named = spec.map_or(Ok(Vec::new()), Self::named)?;
-        Self::assemble(named, builtin::team()?)
+        Self::assemble(named, builtin::architects()?)
     }
 
     /// Those `spec` names, as it names them, each read from its file, with its skills beside the directory of it.

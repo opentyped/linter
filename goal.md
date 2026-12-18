@@ -31,7 +31,7 @@ What that needs:
 
 ## Architects
 
-One file each, as a language is one: `domain/architects/agents/<name>.yaml`. It is data: no architect is
+One file each, as a language is one: `domain/architects/team/<name>.yaml`. It is data: no architect is
 known to the program, and a project may bring its own.
 
 ```yaml
