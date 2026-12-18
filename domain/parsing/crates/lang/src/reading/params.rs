@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use tree_sitter::Node;
 
-use super::{Match, Matches, Source};
+use super::{Match, Matches, Text};
 use crate::{Param, Shape, Span, WrittenType, language::Capture};
 
 /// What a file writes of the types of its parameters: the one type each is of, and the literals
@@ -17,21 +17,21 @@ pub(crate) struct ParamTypes {
 }
 
 impl ParamTypes {
-    /// Those `matches` capture, in `source`.
-    pub(crate) fn of(source: Source, matches: &Matches) -> Self {
+    /// Those `matches` capture, in `text`.
+    pub(crate) fn of(text: Text, matches: &Matches) -> Self {
         let one_of = |one: &Match| {
-            Some((one.get(Capture::Param)?.id(), source.line(one.get(Capture::ParamOf)?)))
+            Some((one.get(Capture::Param)?.id(), text.line(one.get(Capture::ParamOf)?)))
         };
         let literals = matches.captured(Capture::Shape(Shape::Literal));
         let literals = literals.map(|(_, literal)| literal.byte_range().into());
         Self { of: matches.into_iter().filter_map(one_of).collect(), literals: literals.collect() }
     }
 
-    /// The parameter `one` captures as `node`, in `source`.
-    pub(crate) fn param(&self, source: Source, one: &Match, node: Node) -> Option<Param> {
-        let name = source.line(one.get(Capture::Name)?);
+    /// The parameter `one` captures as `node`, in `text`.
+    pub(crate) fn param(&self, text: Text, one: &Match, node: Node) -> Option<Param> {
+        let name = text.line(one.get(Capture::Name)?);
         let written = one.get(Capture::Type).map(|kind| WrittenType {
-            text: source.line(kind),
+            text: text.line(kind),
             span: self.plain(kind.byte_range().into()),
         });
         Some(Param { name, written, of: self.of.get(&node.id()).cloned() })

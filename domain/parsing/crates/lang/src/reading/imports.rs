@@ -2,41 +2,41 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Match, Matches, Source, Specifier, Tested};
+use super::{Declarations, Match, Matches, Specifier, Tested, Text};
 use crate::{Binding, Import, Name, Naming, language::Capture};
 
-/// What `source` imports, in the order `matches` capture it, in `declarations`; `tested` marks
+/// What `text` imports, in the order `matches` capture it, in `declarations`; `tested` marks
 /// test code.
 pub(crate) fn imports(
-    source: Source,
+    text: Text,
     matches: &Matches,
     declarations: &Declarations,
     tested: &Tested,
 ) -> Vec<Import> {
     let all = matches.captured(Capture::Import);
-    all.flat_map(|(one, node)| import(source, one, node, declarations, tested)).collect()
+    all.flat_map(|(one, node)| import(text, one, node, declarations, tested)).collect()
 }
 
 /// What the import `one` captures as `node` names, groups spread: `a.{b => _, _}` is all of `a`
 /// but `b`.
 fn import(
-    source: Source,
+    text: Text,
     one: &Match,
     node: Node,
     declarations: &Declarations,
     tested: &Tested,
 ) -> Vec<Import> {
-    let modules = &source.language.definition.imports;
-    let text = source.unmarked(&source.line(node)).to_owned();
+    let modules = &text.language.definition.imports;
+    let written = text.unmarked(&text.line(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
-        Specifier::read(&text, modules).into_iter().partition(|one| {
+        Specifier::read(&written, modules).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
         });
-    let selection = Selection::of(source, one, &out);
+    let selection = Selection::of(text, one, &out);
     let import = |specifier: Specifier| Import {
         declaration: declarations.around(node),
         point: node.into(),
-        binds: selection.binds(source, &specifier),
+        binds: selection.binds(text, &specifier),
         name: Name {
             text: specifier.path,
             member: selection.member.clone(),
@@ -62,15 +62,15 @@ struct Selection {
 }
 
 impl Selection {
-    /// What `one` says, in `source`; `out` are what its text leaves out.
-    fn of(source: Source, one: &Match, out: &[Specifier]) -> Self {
-        let modules = &source.language.definition.imports;
-        let said = |capture| one.get(capture).map(|name| source.text(name).to_owned());
+    /// What `one` says, in `text`; `out` are what its text leaves out.
+    fn of(text: Text, one: &Match, out: &[Specifier]) -> Self {
+        let modules = &text.language.definition.imports;
+        let said = |capture| one.get(capture).map(|name| text.text(name).to_owned());
         let nameless = one.get(Capture::Nameless).and_then(|_| modules.spelling.nameless.clone());
         let last = |path: &str| path.rsplit(modules.separator.as_str()).next().map(str::to_owned);
         let but = out.iter().filter_map(|one| last(&one.path));
         let left = one.captures.iter().filter(|(capture, _)| *capture == Capture::But);
-        let but = but.chain(left.map(|(_, name)| source.line(*name))).collect();
+        let but = but.chain(left.map(|(_, name)| text.line(*name))).collect();
         Self {
             member: said(Capture::Name).or(nameless),
             alias: said(Capture::Alias),
@@ -80,8 +80,8 @@ impl Selection {
     }
 
     /// What `specifier`, of an import that selects this, makes known, and by which name.
-    fn binds(&self, source: Source, specifier: &Specifier) -> Binding {
-        let modules = &source.language.definition.imports;
+    fn binds(&self, text: Text, specifier: &Specifier) -> Binding {
+        let modules = &text.language.definition.imports;
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);
         let name =
             self.alias.clone().or_else(|| specifier.alias.clone()).or_else(|| self.member.clone());
@@ -91,8 +91,12 @@ impl Selection {
             (None, Naming::Last) => Binding::Name(parts.last().unwrap_or_default()),
             (None, Naming::Declared) => Binding::Declared,
             (None, Naming::First) => {
-                let text = parts.next().unwrap_or_default();
-                Binding::Root(Name { text, member: self.member.clone(), rooted: specifier.rooted })
+                let first = parts.next().unwrap_or_default();
+                Binding::Root(Name {
+                    text: first,
+                    member: self.member.clone(),
+                    rooted: specifier.rooted,
+                })
             }
         }
     }

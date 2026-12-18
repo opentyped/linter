@@ -12,12 +12,13 @@ mod matches;
 mod modules;
 mod names;
 mod nested;
+mod node;
 mod params;
 mod pieces;
 mod references;
-mod source;
 mod specifier;
 mod tested;
+mod text;
 
 use tree_sitter::Tree;
 
@@ -33,12 +34,13 @@ use self::{
     modules::{namespaces, test_modules},
     names::names,
     nested::Nested,
+    node::{marked, row, siblings},
     params::ParamTypes,
     pieces::pieces,
     references::references,
-    source::{Source, marked, row, siblings},
     specifier::Specifier,
     tested::Tested,
+    text::Text,
 };
 use crate::{
     Language, Unit,
@@ -54,39 +56,39 @@ pub(crate) fn read(
     text: &str,
     stem: &str,
 ) -> Unit {
-    let source = Source { language, text };
     let matches = Matches::of(dialect, tree, text);
-    let declarations = declarations(source, &matches, stem);
+    let text = Text { language, text };
+    let declarations = declarations(text, &matches, stem);
     let tested = Tested::of(&matches);
     Unit {
-        pieces: pieces(source, &matches, &declarations),
-        names: names(source, &matches, &declarations, &tested),
-        locals: locals(source, &matches, &declarations),
-        exports: exports(source, &matches),
-        namespaces: namespaces(source, &matches),
-        test_modules: test_modules(source, &matches, &tested),
-        allows: allows(source, &matches, &declarations),
+        pieces: pieces(text, &matches, &declarations),
+        names: names(text, &matches, &declarations, &tested),
+        locals: locals(text, &matches, &declarations),
+        exports: exports(text, &matches),
+        namespaces: namespaces(text, &matches),
+        test_modules: test_modules(text, &matches, &tested),
+        allows: allows(text, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }
 }
 
-/// The declarations `matches` capture in `source`, called `stem`, with all that is said of each:
+/// The declarations `matches` capture in `text`, called `stem`, with all that is said of each:
 /// what is written in clauses made one, where each starts with its comments, the owner of each
 /// member, what of each is test code, and the type each makes.
-fn declarations(source: Source, matches: &Matches, stem: &str) -> Declarations {
+fn declarations(text: Text, matches: &Matches, stem: &str) -> Declarations {
     let nested = Nested::all(matches, |capture| match capture {
         Capture::Kind(kind) => Some(kind),
         _ => None,
     });
-    let (mut declarations, map) = Declarations::declare(source, stem, &nested);
-    declarations.describe(source, matches, &map);
-    if source.language.definition.syntax.clauses {
+    let (mut declarations, map) = Declarations::declare(text, stem, &nested);
+    declarations.describe(text, matches, &map);
+    if text.language.definition.syntax.clauses {
         declarations.join_clauses();
     }
-    declarations.lead(source, matches);
+    declarations.lead(text, matches);
     declarations.own();
     declarations.count_tests();
-    declarations.make(source, matches);
+    declarations.make(text, matches);
     declarations
 }

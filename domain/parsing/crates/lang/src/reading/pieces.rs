@@ -2,11 +2,11 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Matches, Nested, Source};
+use super::{Declarations, Matches, Nested, Text};
 use crate::{Lines, Piece, Shape, Span, language::Capture};
 
-/// The code of `source` that `matches` capture, in the order it starts, in `declarations`.
-pub(crate) fn pieces(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {
+/// The code of `text` that `matches` capture, in the order it starts, in `declarations`.
+pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {
     let mut attributes = matches.spans(Capture::Attribute);
     attributes.sort_by_key(|bytes| bytes.start);
     let shaped = Nested::all(matches, |capture| match capture {
@@ -19,7 +19,7 @@ pub(crate) fn pieces(source: Source, matches: &Matches, declarations: &Declarati
         declaration: declarations.around(one.node),
         lines: Lines::of(one.node, one.last),
         attribute: within(&attributes, one.node),
-        text: text(source, one),
+        text: said(text, one),
     };
     shaped.iter().map(piece).collect()
 }
@@ -31,14 +31,19 @@ fn parent(shaped: &[Nested<Shape>], one: &Nested<Shape>) -> Option<u32> {
     around.find(|at| one.meaning != Shape::Arm || shaped[*at as usize].meaning != Shape::Arm)
 }
 
-/// What a piece says: what a call calls, or a literal or comment; nothing of other shapes.
-fn text(source: Source, one: &Nested<Shape>) -> String {
+/// What a piece says: what a call calls, from where it is written (`\\exec` is `exec`), or a
+/// literal or comment; nothing of other shapes.
+fn said(text: Text, one: &Nested<Shape>) -> String {
     match one.meaning {
-        Shape::Call => one
-            .name
-            .map_or_else(|| source.call(one.node, one.arguments), |name| source.call(name, None)),
+        Shape::Call => {
+            let called = match one.name {
+                Some(name) => text.called(name, None),
+                None => text.called(one.node, one.arguments),
+            };
+            text.language.definition.imports.unrooted(&called).0.to_owned()
+        }
         // Text between tags has what indents it around it.
-        Shape::Literal | Shape::Comment => source.text(one.node).trim().to_owned(),
+        Shape::Literal | Shape::Comment => text.text(one.node).trim().to_owned(),
         _ => String::new(),
     }
 }
