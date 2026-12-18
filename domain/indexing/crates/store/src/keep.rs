@@ -9,10 +9,9 @@ use sha2::{Digest as _, Sha256};
 
 use crate::{
     Store,
+    code::{Declarations, Files, Mentions, Usages},
     models::{
-        file::{self, File},
         meaning::{self, Meaning},
-        mention, symbol, usage,
         word::{self, Words},
     },
 };
@@ -51,23 +50,12 @@ impl Store {
     pub fn keep(&self, stamp: &str, code: &Code, encoder: Option<&impl Encoder>) -> Result<()> {
         let Code { graph, texts, mentions } = code;
         self.write(|on| {
-            // What is of others first.
-            mention::db::clear(on)?;
-            usage::db::clear(on)?;
-            symbol::db::clear(on)?;
-            file::db::clear(on)?;
-            let file = |(id, file): (u32, &graph::File)| File {
-                id,
-                path: file.path.clone(),
-                language: file.language.as_ref().map(|it| it.name().to_owned()),
-                test: file.test,
-            };
-            file::db::add(on, (0..).zip(&graph.files).map(file).collect())?;
+            Files::replace(on, &graph.files)?;
             let marks: HashMap<u32, Vec<u8>> =
                 texts.iter().map(|text| (text.node, mark(text))).collect();
-            symbol::db::add(on, graph, &marks)?;
-            usage::db::add(on, graph)?;
-            mention::db::add(on, mentions)?;
+            Declarations::replace(on, graph, &marks)?;
+            Usages::replace(on, graph)?;
+            Mentions::replace(on, mentions)?;
             let words = |text: &Document| Words {
                 symbol: text.node,
                 words: text.terms().into_iter().collect(),

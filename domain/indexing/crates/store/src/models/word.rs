@@ -18,9 +18,9 @@ pub(crate) mod db {
     use super::Words;
     use crate::{
         Store,
+        code::DeclarationColumn as Symbol,
         db::{fill, rows, run},
         models::Hits,
-        tables::SymbolColumn as Symbol,
         tables::WordColumn as Column,
     };
 

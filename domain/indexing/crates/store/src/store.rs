@@ -5,6 +5,7 @@ use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Query};
 
 use crate::{
+    code::{Declarations, Files, Mentions, Reach, Usages},
     db::{Database, rows, run},
     tables::StampColumn,
 };
@@ -56,6 +57,36 @@ impl Store {
         let mut keep = Query::insert();
         keep.into_table(StampColumn::Table).columns([StampColumn::Text]).values([stamp.into()])?;
         run(on, &keep)
+    }
+
+    /// The files of the code, as last read.
+    #[must_use]
+    pub fn files(&self) -> Files<'_> {
+        Files::from(&self.database)
+    }
+
+    /// What is declared in the code, as last read.
+    #[must_use]
+    pub fn declarations(&self) -> Declarations<'_> {
+        Declarations::from(&self.database)
+    }
+
+    /// What uses what in the code, as last read.
+    #[must_use]
+    pub fn usages(&self) -> Usages<'_> {
+        Usages::from(&self.database)
+    }
+
+    /// Where names are written in the code, as last read, and it is not known of what.
+    #[must_use]
+    pub fn mentions(&self) -> Mentions<'_> {
+        Mentions::from(&self.database)
+    }
+
+    /// How far a change goes, in the code as last read.
+    #[must_use]
+    pub fn reach(&self) -> Reach<'_> {
+        Reach::from(&self.database)
     }
 
     /// Has `change` made as a whole, or not at all.

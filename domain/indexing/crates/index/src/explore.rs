@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
-use store::{Symbol, usage};
+use store::{Declaration, Id};
 
 use crate::{
     found::{Excerpt, Explored, Piece, Place},
@@ -15,11 +15,12 @@ const ROOM: usize = 24_000;
 const WHOLE: u32 = 60;
 
 /// `found`, with its code as far as there is room for it, and how it hangs together.
-pub(crate) fn explore(reader: Reader, found: &[Symbol]) -> Result<Explored> {
+pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Explored> {
     // What is in something that is shown whole is shown with it.
-    let is_shown = |one: &&Symbol| !found.iter().any(|it| it.holds(one) && is_whole(it, found));
+    let is_shown =
+        |one: &&Declaration| !found.iter().any(|it| it.holds(one) && is_whole(it, found));
     let mut room = ROOM;
-    let mut files: Vec<(&str, BTreeMap<u32, Piece>)> = Vec::new();
+    let mut files: Vec<(&str, BTreeMap<Id, Piece>)> = Vec::new();
     for one in found.iter().filter(is_shown) {
         let piece = piece(reader, one, is_whole(one, found), &mut room)?;
         let at = files.iter().position(|(path, _)| *path == one.path).unwrap_or(files.len());
@@ -28,7 +29,7 @@ pub(crate) fn explore(reader: Reader, found: &[Symbol]) -> Result<Explored> {
         }
         files[at].1.insert(one.id, piece);
     }
-    let part = |(path, pieces): (&str, BTreeMap<u32, Piece>)| Excerpt {
+    let part = |(path, pieces): (&str, BTreeMap<Id, Piece>)| Excerpt {
         path: path.to_owned(),
         pieces: pieces.into_values().collect(),
     };
@@ -36,12 +37,13 @@ pub(crate) fn explore(reader: Reader, found: &[Symbol]) -> Result<Explored> {
 }
 
 /// Whether all of `one` is shown: what is long is told by what in it was found.
-fn is_whole(one: &Symbol, found: &[Symbol]) -> bool {
-    one.lines.1 - one.lines.0 < WHOLE || !found.iter().any(|other| one.holds(other))
+fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
+    let (first, last) = one.lines.into();
+    last - first < WHOLE || !found.iter().any(|other| one.holds(other))
 }
 
 /// `one`, with its code when it is to be `whole` and there is `room` left.
-fn piece(reader: Reader, one: &Symbol, whole: bool, room: &mut usize) -> Result<Piece> {
+fn piece(reader: Reader, one: &Declaration, whole: bool, room: &mut usize) -> Result<Piece> {
     let code = if whole { Some(reader.code(one)?) } else { None };
     let cut = code.as_ref().is_some_and(|code| code.len() > *room);
     let code = code.filter(|_| !cut);
@@ -58,12 +60,12 @@ fn piece(reader: Reader, one: &Symbol, whole: bool, room: &mut usize) -> Result<
 }
 
 /// Which of `found` uses which.
-fn links(reader: Reader, found: &[Symbol]) -> Result<Vec<String>> {
+fn links(reader: Reader, found: &[Declaration]) -> Result<Vec<String>> {
     let mut links = BTreeSet::new();
     for to in found {
-        let used = usage::db::of(&reader.0.store, to)?;
+        let used = reader.0.store.usages().find_of(to)?;
         links.extend(used.iter().filter_map(|used| {
-            let is_user = |from: &&Symbol| from.id == used.by.id || from.holds(&used.by);
+            let is_user = |from: &&Declaration| from.id == used.by.id || from.holds(&used.by);
             let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;
             Some(format!("{} uses {} at {}:{}", from.name, to.name, used.by.path, used.line))
         }));

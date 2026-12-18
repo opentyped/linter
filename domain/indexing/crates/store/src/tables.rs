@@ -3,63 +3,10 @@
 use sea_query::Iden;
 
 #[derive(Clone, Copy, Iden)]
-#[iden = "file"]
-pub(crate) enum FileColumn {
-    Table,
-    Id,
-    Path,
-    Language,
-    Test,
-}
-
-#[derive(Clone, Copy, Iden)]
 #[iden = "stamp"]
 pub(crate) enum StampColumn {
     Table,
     Text,
-}
-
-#[derive(Clone, Copy, Iden)]
-#[iden = "symbol"]
-pub(crate) enum SymbolColumn {
-    Table,
-    Id,
-    File,
-    Parent,
-    Kind,
-    Name,
-    Lower,
-    Says,
-    First,
-    Last,
-    Public,
-    Test,
-    /// Whether it is there as its type implements something, and is asked for by that.
-    Given,
-    Text,
-}
-
-#[derive(Clone, Copy, Iden)]
-#[iden = "used"]
-pub(crate) enum UsedColumn {
-    Table,
-    By,
-    Line,
-    Name,
-    Symbol,
-    File,
-    Package,
-    Library,
-}
-
-#[derive(Clone, Copy, Iden)]
-#[iden = "mention"]
-pub(crate) enum MentionColumn {
-    Table,
-    By,
-    Line,
-    Name,
-    Called,
 }
 
 #[derive(Clone, Copy, Iden)]

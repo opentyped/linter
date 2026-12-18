@@ -46,8 +46,6 @@ fn aside(table: &str) -> String {
 /// Has the tables made as `schema.sql` makes them. What lasts comes along, as far as there is still a column
 /// for it.
 pub(crate) fn remake(on: &Connection) -> Result<()> {
-    // A table may go before those that refer to it: they go too, before this is done.
-    on.pragma_update(None, "defer_foreign_keys", true)?;
     let tables = tables(on)?;
     let lasting: Vec<&String> = tables.iter().filter(|it| LASTING.contains(&it.as_str())).collect();
     for table in &lasting {

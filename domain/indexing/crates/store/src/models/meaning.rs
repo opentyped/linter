@@ -15,10 +15,10 @@ pub(crate) mod db {
     use super::Meaning;
     use crate::{
         Store,
+        code::DeclarationColumn as Symbol,
         db::{fill, rows, run},
         models::Hits,
         tables::MeaningColumn as Column,
-        tables::SymbolColumn as Symbol,
     };
 
     /// A vector, as `SQLite` has it.
@@ -31,7 +31,7 @@ pub(crate) mod db {
         let far = Func::cust("vec_distance_cosine")
             .arg(Expr::col((Column::Table, Column::Vector)))
             .arg(bytes(vector));
-        let is = Expr::col((Symbol::Table, Symbol::Text)).equals((Column::Table, Column::Text));
+        let is = Expr::col((Symbol::Table, Symbol::Digest)).equals((Column::Table, Column::Text));
         let query = Query::select()
             .columns([(Symbol::Table, Symbol::Id), (Symbol::Table, Symbol::File)])
             .from(Column::Table)
@@ -45,9 +45,9 @@ pub(crate) mod db {
 
     /// Forgets those of texts that are gone, and those another model than `model` made.
     pub(crate) fn tidy(on: &Connection, model: &str) -> Result<()> {
-        let text = Expr::col((Symbol::Table, Symbol::Text));
+        let text = Expr::col((Symbol::Table, Symbol::Digest));
         let texts = Query::select()
-            .column((Symbol::Table, Symbol::Text))
+            .column((Symbol::Table, Symbol::Digest))
             .from(Symbol::Table)
             .and_where(text.is_not_null())
             .take();

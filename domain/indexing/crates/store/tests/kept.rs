@@ -9,7 +9,7 @@ use anyhow::Result;
 use graph::Document;
 use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
-use store::{Code, Encoder, Note, Store, Symbol, about, note, symbol, usage};
+use store::{Code, Declaration, Encoder, Note, Store, about, note};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -82,19 +82,20 @@ fn code_is_found_again() -> Result<()> {
     assert!(!store.is_of("first")?);
     store.keep("first", &Code { graph: &graph, texts: &texts, mentions: &[] }, Some(&Letters))?;
     assert!(store.is_of("first")? && !store.is_of("second")?);
-    let save = symbol::db::one(&store, "save")?;
-    assert_eq!((save.path.as_str(), save.lines), ("bank.x", (2, 2)));
+    let save = store.declarations().get_named("save")?;
+    assert_eq!((save.path.as_str(), save.lines.into()), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
-        assert_eq!(symbol::db::named(&store, name, 9)?, std::slice::from_ref(&save), "{name}");
+        let found = store.declarations().find_called(name, 9)?;
+        assert_eq!(found, std::slice::from_ref(&save), "{name}");
     }
-    let users = usage::db::of(&store, &save)?;
-    assert_eq!((users.len(), users[0].by.name.as_str(), users[0].line), (1, "pay", 7));
+    let users = store.usages().find_of(&save)?;
+    assert_eq!((users.len(), users[0].by.name.as_str(), u32::from(users[0].line)), (1, "pay", 7));
     // A file uses what is used in it.
-    let used = usage::db::by(&store, &symbol::db::one(&store, "shop.x")?)?;
-    assert_eq!(used[0].of.as_ref(), Some(&save));
+    let used = store.usages().find_by(&store.declarations().get_named("shop.x")?)?;
+    assert_eq!(used[0].target, store::Target::Declaration(save));
     // By its words, whatever form they have, and by what it means.
     let names =
-        |found: Vec<Symbol>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
+        |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
     assert_eq!(names(about(&store, "who is keeping what?", None, 9)?), ["save"]);
     assert_eq!(names(about(&store, "", Some(&[0.0, 1.0]), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
@@ -111,7 +112,8 @@ fn code_is_found_again() -> Result<()> {
         Some(&Letters),
     )?;
     assert!(
-        symbol::db::one(&store, "save").is_err() && about(&store, "keeping", None, 9)?.is_empty()
+        store.declarations().get_named("save").is_err()
+            && about(&store, "keeping", None, 9)?.is_empty()
     );
     assert_eq!(note::db::of(&store, "bank.x")?, [says]);
     // Who closes it last leaves one file.
@@ -146,7 +148,7 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     note::db::forget(&store, "me", &["bank.x".to_owned()])?;
     assert!(note::db::every(&store)?.is_empty());
     // The code is read again, and a table of the form before is no more.
-    assert!(!store.is_of("first")? && symbol::db::one(&store, "save").is_err());
+    assert!(!store.is_of("first")? && store.declarations().get_named("save").is_err());
     let tables = "select count(*) from sqlite_schema where name = 'gone'";
     assert_eq!(
         Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,

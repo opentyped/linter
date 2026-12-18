@@ -58,3 +58,8 @@ pub(crate) fn fill<const N: usize>(
     }
     Ok(())
 }
+
+/// Has `table` be empty.
+pub(crate) fn clear(on: &Connection, table: impl IntoIden) -> Result<()> {
+    run(on, Query::delete().from_table(table.into_iden()))
+}

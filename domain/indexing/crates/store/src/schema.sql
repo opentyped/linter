@@ -7,46 +7,46 @@ create table if not exists file(
     test integer not null
 ) strict;
 
-create table if not exists symbol(
+create table if not exists declaration(
     id integer primary key,
     file integer not null references file(id),
     parent integer,
     kind text not null,
     name text not null,
     -- The same in small letters: SQLite knows those of English alone.
-    lower text not null,
-    says text not null,
+    lowercase text not null,
+    qualified text not null,
+    signature text not null,
     first integer not null,
     last integer not null,
-    public integer not null,
     test integer not null,
-    given integer not null,
-    text blob
+    implementing integer not null,
+    digest blob
 ) strict;
 
-create index if not exists symbol_name on symbol(name);
+create index if not exists declaration_name on declaration(name);
 
-create index if not exists symbol_file on symbol(file);
+create index if not exists declaration_file on declaration(file);
 
-create table if not exists used(
-    by integer not null references symbol(id),
+create table if not exists usage(
+    by integer not null references declaration(id),
     line integer not null,
     name text not null,
-    symbol integer,
+    declaration integer,
     file integer,
     package text,
     library text
 ) strict;
 
-create index if not exists used_by on used(by);
+create index if not exists usage_by on usage(by);
 
-create index if not exists used_symbol on used(symbol);
+create index if not exists usage_declaration on usage(declaration);
 
-create index if not exists used_file on used(file);
+create index if not exists usage_file on usage(file);
 
 -- Where a name is written, and it is not known of what.
 create table if not exists mention(
-    by integer not null references symbol(id),
+    by integer not null references declaration(id),
     line integer not null,
     name text not null,
     called integer not null
@@ -72,8 +72,7 @@ create table if not exists note(
     path text not null,
     symbol text not null,
     author text not null,
-    text text not null,
-    at integer not null default (unixepoch())
+    text text not null
 ) strict;
 
-create index if not exists note_at on note(path, symbol);
+create index if not exists note_path on note(path, symbol);

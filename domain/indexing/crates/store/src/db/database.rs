@@ -71,10 +71,12 @@ impl Database {
         self.connection.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Has `change` made as a whole, or not at all.
+    /// Has `change` made as a whole, or not at all. What a row refers to is looked for when it is made: a table
+    /// may be emptied or filled before those that refer to it.
     pub(crate) fn write(&self, change: impl FnOnce(&Connection) -> Result<()>) -> Result<()> {
         let mut connection = self.connection();
         let on = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        on.pragma_update(None, "defer_foreign_keys", true)?;
         change(&on)?;
         on.commit()?;
         drop(connection);

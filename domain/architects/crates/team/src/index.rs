@@ -1,6 +1,6 @@
 use anyhow::Result;
 use source::Cache;
-use store::{file, note};
+use store::note;
 
 use crate::{Subject, architect::Name, repository::Path};
 
@@ -19,7 +19,7 @@ impl Index {
 
     /// The paths of the files of code at `path` or under it, tests aside.
     fn code(&self, path: &Path) -> Result<Vec<String>> {
-        let files = file::db::under(&self.0.store, &path.to_string())?;
+        let files = self.0.store.files().find_under(&path.to_string())?;
         let code = files.iter().filter(|file| !file.test && file.language.is_some());
         Ok(code.map(|file| file.path.clone()).collect())
     }

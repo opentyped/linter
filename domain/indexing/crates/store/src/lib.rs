@@ -3,6 +3,7 @@
 //!
 //! Each model is a file in `models`: what one is, what several are, and in `db` how they are kept.
 
+mod code;
 mod db;
 mod keep;
 mod models;
@@ -10,14 +11,11 @@ mod search;
 mod store;
 mod tables;
 
-pub use keep::{Code, Encoder};
-pub use models::{
-    file::{self, File},
-    mention::{self, Mention},
-    note::{self, Note},
-    reach::{self, Reached},
-    symbol::{self, Symbol},
-    usage::{self, Usage},
+pub use code::{
+    Declaration, Declarations, Dependent, File, Files, Id, Line, Mention, Mentions, Reach, Span,
+    Target, Usage, Usages,
 };
+pub use keep::{Code, Encoder};
+pub use models::note::{self, Note};
 pub use search::about;
 pub use store::Store;

@@ -6,8 +6,9 @@ use anyhow::Result;
 use graph::Kind;
 
 use crate::{
-    Store, Symbol,
-    models::{meaning, symbol, word},
+    Store,
+    code::{Declaration, Id},
+    models::{meaning, word},
 };
 
 /// How little the first places of a ranking differ: <https://dl.acm.org/doi/10.1145/1571941.1572114>.
@@ -28,7 +29,7 @@ pub fn about(
     question: &str,
     vector: Option<&[f32]>,
     max: usize,
-) -> Result<Vec<Symbol>> {
+) -> Result<Vec<Declaration>> {
     let mut rankings = vec![word::db::about(store, question, DEEP)?];
     rankings.extend(vector.map(|vector| meaning::db::near(store, vector, DEEP)).transpose()?);
     let (mut symbols, mut files) = (BTreeMap::new(), BTreeMap::new());
@@ -43,12 +44,13 @@ pub fn about(
         }
     }
     let whole =
-        |((symbol, file), own): ((u32, u32), f64)| (symbol, own + files.get(&file).unwrap_or(&0.0));
-    let mut all: Vec<(u32, f64)> = symbols.into_iter().map(whole).collect();
+        |((symbol, file), own): ((Id, u32), f64)| (symbol, own + files.get(&file).unwrap_or(&0.0));
+    let mut all: Vec<(Id, f64)> = symbols.into_iter().map(whole).collect();
     all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let found = all.into_iter().map(|(id, _)| symbol::db::with(store, id));
+    let found = all.into_iter().map(|(id, _)| store.declarations().get_by_id(id));
     // A file or an `impl` is shown by what is in it.
     let whole = [Kind::File, Kind::Impl].map(Kind::as_str);
-    let is = |one: &Result<Symbol>| !one.as_ref().is_ok_and(|it| whole.contains(&it.kind.as_str()));
+    let is =
+        |one: &Result<Declaration>| !one.as_ref().is_ok_and(|it| whole.contains(&it.kind.as_str()));
     found.filter(is).take(max).collect()
 }
