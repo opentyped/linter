@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use anyhow::Result;
 use arch::{Arch, Catalog};
@@ -14,10 +17,10 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let mut arch = Arch::open(directory, cache)?;
     arch.locked()??;
     let catalog = Catalog::released()?;
-    let (pairs, gone) = readdresses(&arch.text().parse()?, &catalog);
-    arch::readdress(&mut arch, &pairs)?;
+    let (addresses, gone) = counterparts(&arch.text().parse()?, &catalog);
+    arch.replace(&addresses)?;
     lock::relock(&arch)?;
-    let mut says = vec![format!("{} of {} now, and locked", pairs.len(), catalog.version)];
+    let mut says = vec![format!("{} of {} now, and locked", addresses.len(), catalog.version)];
     says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
     says.extend(gone);
     Ok(says.join("\n"))
@@ -25,17 +28,17 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 
 /// Each address `spec` names of a release beside that of `catalog`, with its counterpart in that one; and, of each
 /// that one has no more, that it stays.
-fn readdresses(spec: &Spec, catalog: &Catalog) -> (Vec<(String, String)>, BTreeSet<String>) {
-    let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
+fn counterparts(spec: &Spec, catalog: &Catalog) -> (BTreeMap<String, String>, BTreeSet<String>) {
+    let (mut addresses, mut gone) = (BTreeMap::new(), BTreeSet::new());
     for url in spec.modules().map(Module::source) {
         let Some((to, file)) = counterpart(url, catalog) else { continue };
         if catalog.entries.iter().any(|entry| entry.url == to) {
-            pairs.insert((url.to_owned(), to));
+            addresses.insert(url.to_owned(), to);
         } else {
             gone.insert(format!("{} has no {file}: {url} stays", catalog.version));
         }
     }
-    (pairs.into_iter().collect(), gone)
+    (addresses, gone)
 }
 
 /// What `url`, `<releases>/<version>/<file>`, would be in the release of `catalog`, and its file; nothing when it is

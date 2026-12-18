@@ -1,8 +1,8 @@
-use std::{fs, io::ErrorKind, path::Path};
+use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use source::{Cache, Folder, Modules, digest, is_remote};
-use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Source, Spec, Stored};
+use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
     Unlocked,
@@ -153,6 +153,21 @@ impl Arch {
         }
         self.rewrite(text)?;
         Ok(added)
+    }
+
+    /// Has its spec name, wherever it names one of `addresses`, the address that one is mapped to: each is looked
+    /// for as the spec writes it.
+    ///
+    /// # Errors
+    ///
+    /// When the spec does not read then, or cannot be written.
+    pub fn replace(&mut self, addresses: &BTreeMap<String, String>) -> Result<()> {
+        let quoted = |text: &str| Quoted(text).to_string();
+        let text = addresses
+            .iter()
+            .fold(self.text.clone(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
+        text.parse::<Draft>()?;
+        self.rewrite(text).map(drop)
     }
 
     /// Where the modules its spec names are had from, as `digests` pins them: those at a URL only when it does.
