@@ -8,7 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Kind, Line, Path, Place, Programs, Refusal, Repository, Verdict, code};
+use sdk::{
+    Config, Finding, Kind, Line, Path, Place, Programs, Refusal, Repository, Verdict, code::Shape,
+};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
@@ -67,7 +69,7 @@ fn same(one: &[(Line, String)], other: &[(Line, String)]) -> usize {
 fn bodies(repository: &Repository, path: &Path) -> Result<Vec<Body>, Refusal> {
     let text = repository.file(path).text()?.unwrap_or_default();
     let comments =
-        repository.code(path).nodes().into_iter().filter(|it| it.shape == code::Shape::Comment);
+        repository.code(path).nodes().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<Line> = comments
         .filter(|it| {

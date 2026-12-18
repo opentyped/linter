@@ -4,7 +4,10 @@
 //! nesting max=3
 //! ```
 
-use sdk::{Config, Finding, Place, Programs, Repository, Verdict, code};
+use sdk::{
+    Config, Finding, Place, Programs, Repository, Verdict,
+    code::{Node, Nodes, Shape},
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let max: usize = config.prop("max")?;
@@ -21,15 +24,12 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     Ok(found)
 }
 
-fn nests(node: &code::Node) -> bool {
-    matches!(
-        node.shape,
-        code::Shape::Branch | code::Shape::Match | code::Shape::Loop | code::Shape::Closure
-    )
+fn nests(node: &Node) -> bool {
+    matches!(node.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Closure)
 }
 
 /// How many nodes that nest `node` is in, in its own declaration, itself included.
-fn depth(nodes: &code::Nodes, node: &code::Node) -> usize {
+fn depth(nodes: &Nodes, node: &Node) -> usize {
     let outer = std::iter::successors(Some(node), |node| nodes.parent(node));
     outer
         .take_while(|outer| outer.declaration == node.declaration)

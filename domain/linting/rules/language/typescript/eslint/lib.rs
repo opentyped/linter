@@ -5,7 +5,7 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, programs};
+use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, programs::Command};
 use serde_json::Value;
 
 /// What it ends with when all it has to say is what it found.
@@ -23,7 +23,7 @@ fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) ->
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
     let mut found = Vec::new();
     for directory in &place.instances {
-        let run = programs.run(programs::Command::new(PROGRAM, &args, directory))?;
+        let run = programs.run(Command::new(PROGRAM, &args, directory))?;
         if !matches!(run.status, Some(0 | FOUND)) {
             found.push(run.failure());
             continue;

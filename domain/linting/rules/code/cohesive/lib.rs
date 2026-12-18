@@ -15,13 +15,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
     Config, Declaration, Filter, Finding, Id, Kind, Path, Place, Programs, Refusal, Repository,
-    Verdict, filter,
+    Verdict, filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
-    let filter::Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
         let declarations = repository.code(path).declarations();
         for declaration in declarations

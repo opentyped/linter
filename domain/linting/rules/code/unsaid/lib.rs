@@ -10,8 +10,8 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict, code,
-    filter,
+    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict,
+    code::Shape, filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -21,7 +21,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".into());
     }
-    let filter::Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
     for path in &paths {
         let mut said = BTreeSet::new();
         for (line, text) in texts(repository, path)? {
@@ -44,7 +44,7 @@ fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Re
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
     let nodes = repository.code(path).nodes().into_iter();
-    let said = nodes.filter(|it| matches!(it.shape, code::Shape::Literal | code::Shape::Comment));
+    let said = nodes.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(said.map(|it| (it.line, it.text)).collect())
 }
 

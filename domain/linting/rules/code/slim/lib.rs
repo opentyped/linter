@@ -12,8 +12,9 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Path, Place, Programs, Repository, Verdict, code,
-    filter,
+    Config, Declaration, Filter, Finding, Kind, Path, Place, Programs, Repository, Verdict,
+    code::{Node, Shape},
+    filter::Selection,
 };
 
 /// How many of the heaviest are named.
@@ -31,7 +32,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     let (lines, decisions, most): (u32, usize, usize) =
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
-    let filter::Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
     for path in &paths {
         let Some(package) = repository.file(path).package else { continue };
@@ -68,13 +69,10 @@ fn weights(repository: &Repository, path: &Path) -> Vec<Weight> {
 }
 
 /// How heavy `function` is, of the `nodes` of its file at `path`.
-fn weight(function: &Declaration, nodes: &[code::Node], path: &Path) -> Weight {
-    let decides = |node: &&code::Node| {
+fn weight(function: &Declaration, nodes: &[Node], path: &Path) -> Weight {
+    let decides = |node: &&Node| {
         node.declaration == function.id
-            && matches!(
-                node.shape,
-                code::Shape::Branch | code::Shape::Match | code::Shape::Loop | code::Shape::Return
-            )
+            && matches!(node.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
     };
     Weight {
         name: function.symbol.name.clone(),

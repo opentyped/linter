@@ -7,7 +7,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, programs};
+use sdk::{
+    Config, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    programs::{Command, Run},
+};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
@@ -16,7 +19,7 @@ fn check(_: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verd
     let mut found = Vec::new();
     for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let run = programs.run(programs::Command::new(PROGRAM, &args, directory))?;
+        let run = programs.run(Command::new(PROGRAM, &args, directory))?;
         let errors: Vec<Finding> =
             run.printed.lines().filter_map(|line| read(line, &run)).collect();
         if run.failed() && errors.is_empty() {
@@ -43,7 +46,7 @@ fn is_own(directory: &Path, path: &Path) -> bool {
 
 /// `src/a.ts(3,5): error TS2322: Type …`, or without a place `error TS18003: No inputs …`.
 /// What goes on over more lines is indented: the first says what is wrong.
-fn read(line: &str, run: &programs::Run) -> Option<Finding> {
+fn read(line: &str, run: &Run) -> Option<Finding> {
     let (place, error) = line.split_once("error TS").filter(|_| !line.starts_with(' '))?;
     let (code, message) = error.split_once(": ")?;
     let message = format!("{message} (TS{code})");

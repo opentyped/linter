@@ -15,11 +15,11 @@ mod pattern;
 mod select;
 
 use each::Each;
-use sdk::{Config, Filter, Kind, Place, Programs, Repository, Verdict, filter};
+use sdk::{Config, Filter, Kind, Place, Programs, Repository, Verdict, filter::Selection};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let each = Each::read(config, place, repository)?;
-    let filter::Selection { paths, findings: mut found } =
+    let Selection { paths, findings: mut found } =
         Filter::from(each.select.path.clone()).select(&place.code);
     for path in &paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {

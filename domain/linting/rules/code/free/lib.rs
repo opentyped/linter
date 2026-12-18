@@ -10,14 +10,14 @@
 
 use sdk::{
     Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Programs, Repository, Symbol,
-    Verdict, filter,
+    Verdict, filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
-    let filter::Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
         found.extend(takers(repository, path, &kinds).map(|(function, of)| {
             let message =

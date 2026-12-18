@@ -7,7 +7,10 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Verdict, code, filter};
+use sdk::{
+    Config, Filter, Finding, Path, Place, Programs, Repository, Verdict, code::Shape,
+    filter::Selection,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = config.texts()?;
@@ -16,7 +19,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     if globs.is_empty() {
         return Err("`documented` takes the files that say what something is".into());
     }
-    let filter::Selection { paths, findings: mut found } =
+    let Selection { paths, findings: mut found } =
         Filter::from(Some(globs.join("|"))).select(&place.code);
     for path in &paths {
         let wrong = match said(repository, path) {
@@ -32,7 +35,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
 /// How many lines of comment `file` starts with: none when there is code before them.
 fn said(repository: &Repository, path: &Path) -> u32 {
     let nodes = repository.code(path).nodes();
-    let comments = || nodes.iter().filter(|node| node.shape == code::Shape::Comment);
+    let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
     let declared = repository.code(path).declarations().into_iter().skip(1);
@@ -43,7 +46,7 @@ fn said(repository: &Repository, path: &Path) -> u32 {
         .into_iter()
         .filter(|one| one.imported)
         .map(|one| one.line);
-    let lines = nodes.iter().filter(|it| it.shape != code::Shape::Comment && !it.attribute);
+    let lines = nodes.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
     let lines = lines.map(|it| it.line);
     if declared.chain(named).chain(lines).any(|line| line < start) {
         return 0;

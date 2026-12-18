@@ -8,7 +8,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Path, Pattern, Place, Programs, Repository, Verdict, dependency};
+use sdk::{
+    Config, Finding, Line, Path, Pattern, Place, Programs, Repository, Verdict,
+    dependency::{Purpose, Source},
+};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -41,14 +44,12 @@ fn carried(repository: &Repository, path: &Path) -> Vec<(String, Way)> {
     while let Some(way) = next.pop() {
         let name = way.manifest.name().to_owned();
         let needed = repository.manifest(&way.manifest).dependencies().into_iter();
-        let used = needed.filter(|one| {
-            matches!(one.purpose, dependency::Purpose::Unsaid | dependency::Purpose::Use)
-        });
+        let used = needed.filter(|one| matches!(one.purpose, Purpose::Unsaid | Purpose::Use));
         let used = used.filter(|one| way.through.is_empty() || !one.optional);
         for one in used {
             let line = Some(way.line.unwrap_or(one.line));
             let mut through = way.through.clone();
-            let dependency::Source::Directory(directory) = &one.source else {
+            let Source::Directory(directory) = &one.source else {
                 let way = Way { line, manifest: Path::default(), through };
                 all.extend(seen.insert(format!("{} ", one.name)).then_some((one.name, way)));
                 continue;

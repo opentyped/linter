@@ -6,7 +6,10 @@
 //! clippy "--all-features"
 //! ```
 
-use sdk::{Config, Finding, Line, Place, Programs, Repository, Verdict, programs};
+use sdk::{
+    Config, Finding, Line, Place, Programs, Repository, Verdict,
+    programs::{Command, Run},
+};
 use serde_json::Value;
 
 const COMMAND: [&str; 6] =
@@ -17,7 +20,7 @@ fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) ->
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
     for directory in &place.instances {
-        let run = programs.run(programs::Command::new("cargo", &args, directory))?;
+        let run = programs.run(Command::new("cargo", &args, directory))?;
         let lines = run.printed.lines().filter(|line| line.starts_with('{'));
         let lines: Vec<Value> = lines
             .map(|line| serde_json::from_str(line).map_err(|error| format!("cargo: {error}")))
@@ -34,7 +37,7 @@ fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) ->
     Ok(found)
 }
 
-fn read<'a>(messages: &'a [&Value], run: &'a programs::Run) -> impl Iterator<Item = Finding> + 'a {
+fn read<'a>(messages: &'a [&Value], run: &'a Run) -> impl Iterator<Item = Finding> + 'a {
     let placed = |line: &Value| place(&line["message"]).is_some();
     messages.iter().filter_map(move |line| {
         let message = &line["message"];
@@ -55,7 +58,7 @@ fn place(message: &Value) -> Option<&Value> {
     message["spans"].as_array()?.iter().find(|span| span["is_primary"] == true)
 }
 
-fn said(message: &Value, span: &Value, run: &programs::Run) -> Option<Finding> {
+fn said(message: &Value, span: &Value, run: &Run) -> Option<Finding> {
     let code = message["code"]["code"].as_str().map(|code| format!(" ({code})"));
     let text = format!("{}{}", message["message"].as_str()?, code.unwrap_or_default());
     // Help about a place is how to fix it; help about none is a link to the lint.

@@ -10,7 +10,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Dependency, Finding, Place, Programs, Repository, Verdict, dependency, manifest,
+    Config, Dependency, Finding, Place, Programs, Repository, Verdict,
+    dependency::{Purpose, Source},
+    manifest::Offer,
 };
 
 fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -40,12 +42,12 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
 }
 
 /// The one of `offers` that `one` is, or could be.
-fn has<'a>(offers: &'a [manifest::Offer], one: &Dependency) -> Option<&'a manifest::Offer> {
+fn has<'a>(offers: &'a [Offer], one: &Dependency) -> Option<&'a Offer> {
     offers.iter().find(|offer| match &one.inherited {
         Some(name) => offer.name == *name,
         // What will do for who takes it is a range of its own.
-        None if one.purpose == dependency::Purpose::Peer => false,
-        None => offer.dependency.name == one.name && one.source == dependency::Source::Registry,
+        None if one.purpose == Purpose::Peer => false,
+        None => offer.dependency.name == one.name && one.source == Source::Registry,
     })
 }
 
