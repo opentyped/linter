@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Name, Refusal, Subject, Team, outside::Index};
+use crate::{Brief, Name, Plan, Refusal, Roster, Subject, Team, outside::Index};
 
 /// What can be asked of the architects: by an agent, as a tool of its own each.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -42,8 +42,10 @@ impl Question {
     pub fn answer(&self, directory: &path::Path, cache: &Cache) -> Result<String> {
         let team = Team::of(directory, cache)?;
         match self {
-            Self::Architects {} => Ok(team.says()?.join("\n")),
-            Self::Plan {} => team.plan(),
+            Self::Architects {} => {
+                Ok(Roster::of(&team, team.repository(), team.spec())?.to_string())
+            }
+            Self::Plan {} => Ok(Plan::of(&team, team.repository(), team.spec()).to_string()),
             Self::Architect { name, subject } => {
                 let index = Index::open(directory, cache)?;
                 let subject = Subject::of(subject.as_deref());
@@ -53,7 +55,9 @@ impl Question {
                 let one = team.ready(&Name::from(name.clone()), &subject)?;
                 // Who looks again says it again: what it said before, there, is forgotten.
                 index.forget(&one.name, &subject)?;
-                Ok(team.told(one, &subject))
+                let status = team.status(one, &subject);
+                let root = team.repository().root();
+                Ok(Brief { architect: one, subject: &subject, status, root }.to_string())
             }
         }
     }

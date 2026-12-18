@@ -14,7 +14,6 @@ problems {
     slim "domain/parsing/crates/manifest/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "domain/parsing/crates/source/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "packages/word/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    whole "domain/architects/crates/agents/src/plan.rs" "an `impl` of `Team` is written apart from it"
     whole "domain/indexing/crates/graph/src/link.rs" "an `impl` of `Graph` is written apart from it"
     whole "domain/indexing/crates/index/src/answer.rs" "an `impl` of `Index` is written apart from it"
     whole "domain/indexing/crates/index/src/answer.rs" "an `impl` of `Query` is written apart from it"

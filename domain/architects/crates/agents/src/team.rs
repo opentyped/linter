@@ -1,12 +1,11 @@
 use std::path;
 
 use anyhow::Result;
-use arch::Accepted;
 use source::Cache;
 
 use crate::{
     Architect, Defect, Name, Path, Refusal, Status, Subject,
-    architect::{Phase, Waits},
+    architect::Waits,
     builtin, ordered,
     outside::{Repository, Spec},
 };
@@ -78,6 +77,16 @@ impl Team {
         one.role.status(subject, &self.repository, self.spec.as_ref())
     }
 
+    /// The files of its repository.
+    pub(crate) const fn repository(&self) -> &Repository {
+        &self.repository
+    }
+
+    /// The spec in force, if there is one.
+    pub(crate) const fn spec(&self) -> Option<&Spec> {
+        self.spec.as_ref()
+    }
+
     /// The one called `name`, when those it waits for are done.
     ///
     /// # Errors
@@ -97,62 +106,5 @@ impl Team {
             }
         }
         Ok(one)
-    }
-
-    /// All that `one` is told, of `subject` or of all the code.
-    #[must_use]
-    pub(crate) fn told(&self, one: &Architect, subject: &Subject) -> String {
-        let status = self.status(one, subject);
-        let task = one.task.render(subject);
-        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.purpose, task.trim())];
-        let sight = one.role.sight();
-        parts.push(sight.describe(subject, self.repository.root()));
-        if let Subject::Directory(path) = subject {
-            parts.push(sight.subject(path));
-        }
-        parts.push(one.role.ending(&one.name, subject));
-        if let Status::ToDo(lacks) = &status {
-            let lacks = lacks.iter().map(ToString::to_string).collect::<Vec<_>>();
-            parts.push(format!(
-                "The linter says when it is done. Until then:\n\n- {}",
-                lacks.join("\n- ")
-            ));
-        } else if one.role.phase() == Phase::Writing {
-            let well = "It is done, as far as the linter can tell: look whether it still is right.";
-            parts.push(well.to_owned());
-        }
-        parts.extend(one.skills.iter().map(ToString::to_string));
-        parts.join("\n\n")
-    }
-
-    /// Each on a line, whether its work holds, and else what is missing.
-    ///
-    /// # Errors
-    ///
-    /// When what is accepted does not read.
-    pub(crate) fn says(&self) -> Result<Vec<String>> {
-        let mut lines = Vec::new();
-        for one in &self.all {
-            let status = self.status(one, &Subject::Whole);
-            let state = one.role.state(&status);
-            let after = one.waits.to_string();
-            let after = if after.is_empty() { after } else { format!(", after {after}") };
-            lines.push(format!("{} ({state}{after}): {}", one.name, one.purpose));
-            lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
-        }
-        let Some(spec) = &self.spec else { return Ok(lines) };
-        let unasked = spec.running().iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
-        if !unasked.is_empty() {
-            lines.push(format!("not asked, as they run programs: {unasked}; `linter check` does"));
-        }
-        // It holds because somebody said that it may: who reads this is to know.
-        let known = spec.accepted()?;
-        if known > 0 {
-            lines.push(format!(
-                "{known} problems are accepted in {}, and still there",
-                Accepted::FILE
-            ));
-        }
-        Ok(lines)
     }
 }
