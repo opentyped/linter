@@ -13,6 +13,7 @@ mod params;
 mod pieces;
 mod references;
 mod source;
+mod specifier;
 mod tested;
 
 use tree_sitter::Tree;
@@ -30,6 +31,7 @@ use self::{
     pieces::pieces,
     references::references,
     source::{Source, marked, row, siblings},
+    specifier::Specifier,
     tested::Tested,
 };
 use crate::{

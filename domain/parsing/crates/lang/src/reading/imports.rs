@@ -2,11 +2,10 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source, Tested};
+use super::{Declarations, Source, Specifier, Tested};
 use crate::{
     Given, Import, Name, Naming,
     language::{Capture, Match, Matches},
-    specifier::Specifier,
 };
 
 /// What `source` imports, in the order `matches` capture it, in `declarations`; `tested` marks

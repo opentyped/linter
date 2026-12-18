@@ -11,7 +11,6 @@ mod parser;
 mod point;
 mod reading;
 mod span;
-mod specifier;
 mod unit;
 
 pub use allow::{Allow, Reach};
