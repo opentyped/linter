@@ -8,7 +8,8 @@ brief: |
   1. First the paths alone, and nothing opened: `files` of the code you judge. For each directory and each file,
      write one sentence of what you expect it holds, as a newcomer who knows the field would, from its path and from
      nothing else. Keep these sentences: they are what you judge against, and they must be written before you look.
-  2. Then look: `outline` each file, `show` what you need. For each, say what it really holds, in one sentence.
+  2. Then look: `outline` each file, `show` what you need, and `callers` of what it declares. For each, say in one
+     sentence what it really holds and what it is for; what it is for is told by who uses it, not by its comment.
   3. Compare the two. Where the first sentence was wrong, the path misleads; where it was right but vague, the path
      says too little; where several things of different kinds share one directory, it is a bucket.
   4. Read each type and function with its path, as one phrase: `shop::order::Line`, `cart::Item::Reserved`.

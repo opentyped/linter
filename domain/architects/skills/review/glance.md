@@ -26,6 +26,8 @@ What reads badly:
   sorting; `customer`, `client` and `buyer` for one person.
 - A name that only the code explains: an adjective or a manner used as a noun, a `Pending`, a `Rest`, a `Done`. If
   the reader needs the code to know what it is, the name has not said it.
+- A thing put where it was made, not where it is used: the words a search cuts from a text, kept with names because
+  names are cut too. What a thing is for is told by who uses it; it lives with them.
 - A part repeated as a prefix below it: `order/order_line.rs`, `cart::CartItem`.
 
 A way to fix it is a path that would have been guessed right, and it is said with the finding: where it goes, what it
