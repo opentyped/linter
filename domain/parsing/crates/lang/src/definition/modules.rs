@@ -65,7 +65,8 @@ impl ModuleSystem {
         start.and_then(|start| name.split_once(start.as_str())).map_or(name, |(name, _)| name)
     }
 
-    /// Of how many others the generic `name` is as written, where that tells it from others.
+    /// How many generic arguments `name` is written with, where the language tells `Wallet<T>` from
+    /// `Wallet`.
     #[must_use]
     pub fn arity(&self, name: &str) -> Option<usize> {
         let start = self.spelling.generics.as_ref().filter(|_| self.scope.types.arity)?;

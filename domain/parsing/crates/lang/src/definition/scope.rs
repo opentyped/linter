@@ -35,7 +35,8 @@ pub enum Inheritance {
     Nothing,
     /// Each.
     All,
-    /// A class the first, and a struct none: the others are interfaces. An interface each.
+    /// A class the first, and a struct or an enum none: the others are interfaces. An interface
+    /// each.
     First,
 }
 

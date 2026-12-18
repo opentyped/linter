@@ -18,7 +18,8 @@ pub struct Reference {
     pub role: Role,
     /// Where looking it up starts.
     pub start: Start,
-    /// Of how many others it is, where that tells it from one of the same name.
+    /// How many generic arguments it is written with, where the language tells `Wallet<T>` from
+    /// `Wallet`.
     pub arity: Option<usize>,
 }
 
