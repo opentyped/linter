@@ -7,7 +7,7 @@ use lang::{DeclarationId, Here, Import, Path};
 use super::{
     Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, locator, namespace,
 };
-use crate::{Name, Target, symbol::kept};
+use crate::{Name, Target};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(
@@ -108,7 +108,7 @@ fn settle(
         Binding::Imported(one) => {
             Some(locator::lead(resolver, site.import(one), Want::PATH, one.bound(), &parts[1..]))
         }
-        Binding::Globs(globs) => opened(resolver, site, &globs, parts),
+        Binding::Globs(globs) => open_in(resolver, site, &globs, parts),
         Binding::Inherited => inherited(resolver, site, want, &parts[0]),
     }
 }
@@ -122,19 +122,6 @@ fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<
     let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
     let mut found = types.map(|of| supertypes(of.id()).member(want, site.language, name));
     found.find_map(|found| found).map(|found| found.resolution)
-}
-
-/// What `parts` are of what `globs`, imports of everything at `site`, give: used there as if an
-/// import had named it.
-fn opened(
-    resolver: &Resolver,
-    site: Site,
-    globs: &[&Import],
-    parts: &[String],
-) -> Option<Resolution> {
-    let key = (globs.iter().map(|one| kept(one)).collect(), parts.to_vec());
-    let work = || open_in(resolver, site, globs, parts);
-    resolver.opened.get_or(site.from.node.file, key, work)
 }
 
 /// What `parts` are of what `opens` give at `site`: the declaration all that know one agree on,

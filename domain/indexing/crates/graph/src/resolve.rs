@@ -4,7 +4,6 @@
 mod binding;
 mod locator;
 mod look;
-mod memo;
 mod namespace;
 mod qualified;
 mod resolution;
@@ -18,7 +17,6 @@ mod want;
 pub(crate) use binding::Binding;
 pub(crate) use locator::locate;
 pub(crate) use look::look;
-pub(crate) use memo::Memo;
 pub(crate) use qualified::Qualified;
 pub(crate) use resolution::{Export, Resolution};
 pub(crate) use resolver::Resolver;
