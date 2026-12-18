@@ -3,17 +3,17 @@
 
 mod cache;
 mod code;
-mod folder;
 mod installed;
 mod languages;
 mod modules;
 mod repository;
+mod root;
 mod tests;
 
 pub use cache::{Cache, digest, is_remote};
 pub use code::{Code, Parsed, Paths};
-pub use folder::Folder;
 pub use installed::Installed;
 pub use languages::{Languages, engine};
 pub use modules::Modules;
 pub use repository::{Files, Repository};
+pub use root::{Excerpt, Root};

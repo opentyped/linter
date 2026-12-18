@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use source::{Cache, Files, Folder, Modules, Repository, digest, is_remote};
+use source::{Cache, Files, Modules, Repository, Root, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
 /// and what was accepted; with where the repository is.
 pub struct Arch {
     /// Where it is.
-    pub folder: Folder,
+    pub root: Root,
     /// Its spec's text.
     text: String,
     /// What was fetched of what its spec names.
@@ -48,14 +48,13 @@ impl Arch {
     ///
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let Some(folder) = Folder::find(directory, |above| above.join(Spec::FILE).is_file())?
-        else {
-            let old = Folder::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+        let Some(root) = Root::find(directory, |above| above.join(Spec::FILE).is_file())? else {
+            let old = Root::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
             ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
             return Ok(None);
         };
-        let text = fs::read_to_string(folder.root.join(Spec::FILE)).context(Spec::FILE)?;
-        Ok(Some(Self { folder, text, cache: cache.clone() }))
+        let text = root.text(Spec::FILE)?;
+        Ok(Some(Self { root, text, cache: cache.clone() }))
     }
 
     /// Writes a spec to begin with in `directory`, in the languages of its files, from `catalog`, and locks it: the
@@ -69,17 +68,17 @@ impl Arch {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let has_spec = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Folder { root, .. }) = Folder::find(&directory, has_spec)? {
+        if let Some(Root { directory: root, .. }) = Root::find(&directory, has_spec)? {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }
         let Files { all, .. } = Repository::open(&directory)?.files(&directory)?;
         let text = beginning(&all, catalog)?;
-        let folder = Folder { root: directory.clone(), directory };
-        let arch = Self { folder, text, cache: cache.clone() };
+        let root = Root { directory: directory.clone(), here: directory };
+        let arch = Self { root, text, cache: cache.clone() };
         // What it names is had before anything is written, and its lock kept after it: no lock is of no spec.
         let lock = arch.pin(&catalog.digests())?;
-        write(&arch.folder.root, Spec::FILE, &arch.text)?;
+        write(&arch.root.directory, Spec::FILE, &arch.text)?;
         arch.save(&lock)?;
         Ok(arch)
     }
@@ -96,7 +95,7 @@ impl Arch {
     ///
     /// When it is there, but cannot be read, or does not read as a `T`.
     pub fn read<T: Stored>(&self) -> Result<Option<T>> {
-        let text = match fs::read_to_string(self.folder.root.join(T::FILE)) {
+        let text = match fs::read_to_string(self.root.directory.join(T::FILE)) {
             Ok(text) => text,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error).context(T::FILE),
@@ -110,7 +109,7 @@ impl Arch {
     ///
     /// When it cannot be written.
     pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
-        write(&self.folder.root, T::FILE, &file.to_string())
+        write(&self.root.directory, T::FILE, &file.to_string())
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
@@ -152,7 +151,7 @@ impl Arch {
         if text == self.text {
             return Ok(false);
         }
-        write(&self.folder.root, Spec::FILE, &text)?;
+        write(&self.root.directory, Spec::FILE, &text)?;
         self.text = text;
         Ok(true)
     }
@@ -210,7 +209,7 @@ impl Arch {
     ) -> Modules {
         let locked =
             digests.into_iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
-        Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
+        Modules { root: self.root.directory.clone(), cache: self.cache.clone(), locked }
     }
 }
 

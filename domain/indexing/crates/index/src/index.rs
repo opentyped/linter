@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Folder, Repository};
+use source::{Cache, Code, Repository, Root};
 use store::{Declaration, Directory, Reading, Stamp, Store};
 
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
 /// The index of a repository.
 pub struct Index {
     /// Where the repository is, and where in it who asks is.
-    pub(crate) folder: Folder,
+    pub(crate) root: Root,
     /// What is known of it, as of when it was last brought up to date.
     pub(crate) store: Store,
     /// Where it is kept.
@@ -36,11 +36,11 @@ impl Index {
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let folder = repository(directory)?;
+        let root = repository(directory)?;
         let definition = Definition::own()?;
         let model = Model::fetch(&definition, cache)?;
-        let location = Location::arch(&folder.root);
-        Self::of(folder, location, cache, definition, Some(model))
+        let location = Location::arch(&root.directory);
+        Self::of(root, location, cache, definition, Some(model))
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -51,15 +51,15 @@ impl Index {
     ///
     /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let folder = repository(directory)?;
-        let location = Location::of(&folder.root, cache);
-        Self::of(folder, location, cache, Definition::own()?, None)
+        let root = repository(directory)?;
+        let location = Location::of(&root.directory, cache);
+        Self::of(root, location, cache, Definition::own()?, None)
     }
 
-    /// The one of the repository at `folder`, kept at `location`, as its code is now, searched with the model
+    /// The one of the repository at `root`, kept at `location`, as its code is now, searched with the model
     /// `definition` says; `model` is that model, where it was read already.
     fn of(
-        folder: Folder,
+        root: Root,
         location: Location,
         cache: &Cache,
         definition: Definition,
@@ -68,7 +68,7 @@ impl Index {
         location.prepare()?;
         // Who makes one makes it alone.
         let lock = Lock::take(&location)?;
-        let (own, before) = (location.file(), Location::cache(&folder.root, cache).file());
+        let (own, before) = (location.file(), Location::cache(&root.directory, cache).file());
         // What was noted while it was elsewhere comes with it.
         if !own.exists() && before.exists() {
             Store::open(&before)?.copy(&own)?;
@@ -76,7 +76,7 @@ impl Index {
         let store = Store::open(&own)?;
         drop(lock);
         let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
-        let index = Self { folder, store, location, cache, definition, model };
+        let index = Self { root, store, location, cache, definition, model };
         index.refresh()?;
         Ok(index)
     }
@@ -88,7 +88,7 @@ impl Index {
     ///
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
-        let root = &self.folder.root;
+        let root = &self.root.directory;
         let mut files = Repository::open(root)?.files(root)?.all;
         files.retain(|path| !self.location.holds(path));
         let fingerprint = Fingerprint::of(root, &files, self.has_model())?;
@@ -112,7 +112,7 @@ impl Index {
     /// The directory of the repository.
     #[must_use]
     pub fn root(&self) -> &Path {
-        &self.folder.root
+        &self.root.directory
     }
 
     /// What is known of the repository, as of when it was last brought up to date.
@@ -124,7 +124,7 @@ impl Index {
     /// Whether it would be opened elsewhere now: in `arch/`, as soon as the repository has a place for it there.
     #[must_use]
     pub fn has_moved(&self) -> bool {
-        self.location != Location::of(&self.folder.root, &self.cache)
+        self.location != Location::of(&self.root.directory, &self.cache)
     }
 
     /// What is about `question`, the most first.
@@ -159,7 +159,7 @@ impl Index {
         }
         Ok(Status {
             languages,
-            root: self.folder.root.display().to_string(),
+            root: self.root.directory.display().to_string(),
             files: files.len(),
             tests: files.iter().filter(|file| file.test).count(),
             declared: self.store.declarations().count()?,
@@ -169,8 +169,8 @@ impl Index {
 }
 
 /// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
-fn repository(directory: &Path) -> Result<Folder> {
+fn repository(directory: &Path) -> Result<Root> {
     let repository = Repository::open(directory)?;
     let has_place = |above: &Path| Location::has_arch(above) || above == repository.top();
-    Folder::find(directory, has_place)?.context("it is in no directory")
+    Root::find(directory, has_place)?.context("it is in no directory")
 }
