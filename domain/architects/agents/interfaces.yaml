@@ -12,10 +12,13 @@ brief: |
      list, its items and their parts.
   3. For each, say what the question means in one sentence, true of every one that answers it. Where the meaning
      differs, it is not one: leave it.
-  4. Prefer an interface the language already has (`Iterator`, `Display`, `From`, `io::Read`; `io.Reader`,
-     `fmt.Stringer`) to one of your own. A new one is one method where it can be, named as the field names it.
+  4. Look for what the language has, and a type should be: a type that holds a list and loops over it, but is no
+     `IntoIterator`; a function that makes it text, but no `Display`; a function that makes it of another, but no
+     `From`, `TryFrom` or `FromStr`; what is compared or a key, but no `Ord` or `Hash`. Prefer an interface the
+     language already has (`Iterator`, `Display`, `From`, `io::Read`; `io.Reader`, `fmt.Stringer`) to one of your
+     own. A new one is one method where it can be, named as the field names it.
   5. `show` the callers: which would be written once against it, and what goes away then. Where no caller gains,
      leave it.
   6. `note` each on the entities it unifies, the first of them carrying the whole: the interface, its method, who
-     has it, and which callers become one.
+     has it, the `impl` to write as code, and which callers become one and how they read then.
   7. End with the one interface that would make the most code simpler, and why.

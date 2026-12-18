@@ -18,6 +18,22 @@ Well-known ones, before a new one:
   `Iterable`, `toString`, `toJSON`.
 - Python: `__iter__`, `__len__`, `__str__`, context managers; `typing.Protocol` for one's own.
 
+What the language has, a type should have where it is so. Each makes the type work where the language's own do,
+with nothing new to learn:
+
+- A type that holds a list, with an `iter()` of its own, or functions that loop over what it holds: it is
+  `IntoIterator` (for `&T` too), and what walks it is an `Iterator`; then `for`, `map`, `filter` and `collect`
+  take it. A function that gives back a `Vec` only to be looped over gives back an iterator.
+- A function that makes a type into text, as `says`, `show`, `to_text`, or a `format!` of its fields written where it
+  is shown: it is `Display` (`fmt::Display`, `String()` in Go, `__str__`, `toString`); then `{}` and `to_string`
+  take it.
+- A function that makes one type of another, as `of(x)`, `from_x`, `to_y`, `new(x)` that only wraps: it is `From`
+  (or `TryFrom` where it can fail), and then `into()` and `?` take it; a function that reads a type from text is
+  `FromStr`, and then `parse()` takes it.
+- A type that is compared, sorted or a key by what it holds: `Ord`, `Hash`, `Eq`, derived where they can be. A type
+  with one plain value to start from: `Default`. One whose text or path is asked for: `AsRef<str>`, `AsRef<Path>`.
+  `Deref` only for a type that is what it wraps, as a list that is its items.
+
 How one is found:
 
 - The same question, asked of several things: methods of the same name and shape on several types, or functions
