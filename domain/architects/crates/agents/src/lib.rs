@@ -4,6 +4,7 @@
 
 mod architect;
 mod condition;
+mod defect;
 mod lack;
 mod name;
 mod order;
@@ -11,6 +12,7 @@ mod outside;
 mod path;
 mod plan;
 mod question;
+mod refusal;
 mod rule;
 mod skill;
 mod status;
@@ -20,11 +22,13 @@ mod template;
 
 pub(crate) use architect::{Architect, Definition};
 pub(crate) use condition::Condition;
+pub(crate) use defect::Defect;
 pub(crate) use lack::Lack;
 pub use name::Name;
 pub(crate) use order::ordered;
 pub(crate) use path::Path;
 pub use question::{Question, order};
+pub(crate) use refusal::Refusal;
 pub(crate) use rule::Rule;
 pub(crate) use skill::Skill;
 pub(crate) use status::Status;

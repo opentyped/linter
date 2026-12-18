@@ -1,6 +1,4 @@
-use anyhow::{Result, bail, ensure};
-
-use crate::{Architect, Name, architect::ALL};
+use crate::{Architect, Name, Refusal, architect::ALL};
 
 /// Those of `all` that `one` waits for: those it names, and for one after all the others, each of those.
 fn awaited<'a>(one: &Architect, all: &'a [Architect]) -> Vec<&'a Architect> {
@@ -12,18 +10,14 @@ fn awaited<'a>(one: &Architect, all: &'a [Architect]) -> Vec<&'a Architect> {
 }
 
 /// The first circle of those that wait for each other, walking from `one` along `path`: each who waits, and for whom.
-fn circle<'a>(
-    one: &'a Architect,
-    all: &'a [Architect],
-    path: &mut Vec<&'a Architect>,
-) -> Option<Vec<(&'a str, &'a str)>> {
-    let name = |one: &'a Architect| one.definition.name.as_ref();
-    if let Some(at) = path.iter().position(|it| name(it) == name(one)) {
+fn circle(one: &Architect, all: &[Architect], path: &mut Vec<Name>) -> Option<Vec<(Name, Name)>> {
+    let name = &one.definition.name;
+    if let Some(at) = path.iter().position(|it| it == name) {
         let ring = &path[at..];
-        let next = ring.iter().skip(1).copied().chain([one]);
-        return Some(ring.iter().zip(next).map(|(a, b)| (name(a), name(b))).collect());
+        let next = ring.iter().skip(1).chain([name]);
+        return Some(ring.iter().cloned().zip(next.cloned()).collect());
     }
-    path.push(one);
+    path.push(name.clone());
     let found = awaited(one, all).into_iter().find_map(|before| circle(before, all, path));
     path.pop();
     found
@@ -35,20 +29,17 @@ fn circle<'a>(
 /// # Errors
 ///
 /// When one waits for another that is not there, or they wait for each other.
-pub(crate) fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>> {
-    for one in all.iter().map(|one| &one.definition) {
-        for before in one.after.iter().filter(|before| before.as_ref() != ALL) {
-            let known = all.iter().any(|other| other.definition.name == *before);
-            ensure!(known, "`{}` comes after `{before}`, and no architect is called so", one.name);
-        }
+pub(crate) fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>, Refusal> {
+    let known = |name: &Name| {
+        name.as_ref() == ALL || all.iter().any(|other| other.definition.name == *name)
+    };
+    let unknown = |one: &Architect| one.definition.after.iter().find(|name| !known(name)).cloned();
+    let unknown = all.iter().find_map(|one| Some((one.definition.name.clone(), unknown(one)?)));
+    if let Some((who, after)) = unknown {
+        return Err(Refusal::Unknown { who, after });
     }
-    if let Some(ring) = all.iter().find_map(|one| circle(one, &all, &mut Vec::new())) {
-        let edges: Vec<String> = ring.iter().map(|(a, b)| format!("`{a}` after `{b}`")).collect();
-        match edges.split_last() {
-            Some((last, [])) => bail!("{last}"),
-            Some((last, rest)) => bail!("{}, and {last}", rest.join(", ")),
-            None => {}
-        }
+    if let Some(edges) = all.iter().find_map(|one| circle(one, &all, &mut Vec::new())) {
+        return Err(Refusal::Circle(edges));
     }
     // Ready is who waits for none of those of its phase that are left.
     let is_ready = |one: &Architect, left: &[Architect]| {
@@ -76,7 +67,7 @@ mod tests {
         let text = format!(
             "name: {name}\nabout: x\nafter: [{after}]\nwrites: [arch.spec]\nskills: [a]\ndone: {{ clean: true }}\nbrief: x\n"
         );
-        Architect::parse(&text, |name| Ok(format!("all of {name}")))
+        Ok(Architect::parse(&text, |name| Ok(format!("all of {name}")))?)
     }
 
     #[test]

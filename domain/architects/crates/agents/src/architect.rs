@@ -1,8 +1,8 @@
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use include_dir::{Dir, File};
 use serde::Deserialize;
 
-use crate::{Condition, Name, Skill, Subject, Template};
+use crate::{Condition, Defect, Name, Path, Refusal, Skill, Subject, Template};
 
 /// What `after` says of one that comes after all the others.
 pub(crate) const ALL: &str = "*";
@@ -104,44 +104,53 @@ impl Architect {
     /// # Errors
     ///
     /// When it is not one, or a skill is not to be had.
-    pub(crate) fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
-        let definition: Definition = serde_saphyr::from_str(text)?;
+    pub(crate) fn parse(
+        text: &str,
+        skill: impl Fn(&str) -> Result<String>,
+    ) -> Result<Self, Defect> {
+        let definition: Definition =
+            serde_saphyr::from_str(text).map_err(|error| Defect::Unreadable(error.into()))?;
         let Definition { name, done, brief, writes, reads, skills, after, .. } = &definition;
-        let held = !done.is_empty() || writes.is_empty();
-        let name = name.as_ref();
-        ensure!(held, "`{name}` changes files, and does not say when it is done");
-        ensure!(!brief.to_string().trim().is_empty(), "`{name}` has nothing to do");
-        for path in writes.iter().chain(reads) {
-            path.glob()?;
-        }
-        let read = |name: &String| {
-            let text = skill(name).with_context(|| format!("the skill `{name}`"))?;
-            Ok(Skill::from(text.as_str()))
+        let require = |is: bool, defect: fn(Name) -> Defect| {
+            if is { Ok(()) } else { Err(defect(name.clone())) }
         };
-        let knows = skills.iter().map(read).collect::<Result<_>>()?;
+        require(!done.is_empty() || writes.is_empty(), Defect::NotDone)?;
+        require(!brief.to_string().trim().is_empty(), Defect::Idle)?;
+        for path in writes.iter().chain(reads) {
+            path.glob().map_err(Defect::BadGlob)?;
+        }
+        let read = |name: &String| match skill(name) {
+            Ok(text) => Ok(Skill::from(text.as_str())),
+            Err(error) => Err(Defect::NoSkill(name.clone(), error)),
+        };
+        let knows = skills.iter().map(read).collect::<Result<_, _>>()?;
         let last = definition.is_last();
-        ensure!(
+        let contradiction = |is: bool, why: &str| {
+            if is { Ok(()) } else { Err(Defect::Contradiction(format!("`{name}` {why}"))) }
+        };
+        contradiction(
             !last || after.len() == 1,
-            "`{name}` comes after all the others, and after some by name"
-        );
-        let sums = !last || writes.is_empty() && reads.is_empty() && done.is_empty();
-        ensure!(
-            sums,
-            "`{name}` sums up what the others said, and changes, reads or says when it is done"
-        );
-        let notes = !writes.is_empty() || reads.is_empty() && done.is_empty();
-        ensure!(
-            notes,
-            "`{name}` changes nothing, and reads only some files or says when it is done"
-        );
+            "comes after all the others, and after some by name",
+        )?;
+        contradiction(
+            !last || writes.is_empty() && reads.is_empty() && done.is_empty(),
+            "sums up what the others said, and changes, reads or says when it is done",
+        )?;
+        contradiction(
+            !writes.is_empty() || reads.is_empty() && done.is_empty(),
+            "changes nothing, and reads only some files or says when it is done",
+        )?;
         Ok(Self { definition, knows })
     }
 
     /// The one `file` is, which knows what of `skills` it names.
-    pub(crate) fn known(file: &File, skills: &Dir) -> Result<Self> {
+    pub(crate) fn known(file: &File, skills: &Dir) -> Result<Self, Refusal> {
         let text = |file: &File| file.contents_utf8().map(str::to_owned).context("it is no text");
         let skill =
             |name: &str| text(skills.get_file(format!("{name}.md")).context("it is not there")?);
-        Self::parse(&text(file)?, skill).with_context(|| file.path().display().to_string())
+        let path = Path::from(&*file.path().display().to_string());
+        let invalid = |defect| Refusal::Invalid(path.clone(), defect);
+        Self::parse(&text(file).map_err(|error| invalid(Defect::Unreadable(error)))?, skill)
+            .map_err(invalid)
     }
 }

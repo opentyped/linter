@@ -1,12 +1,13 @@
 use std::path;
 
-use anyhow::{Context as _, Result, anyhow, ensure};
+use anyhow::Result;
 use arch::Accepted;
 use include_dir::{Dir, include_dir};
 use source::Cache;
 
 use crate::{
-    Architect, Condition, Definition, Name, Path, Status, Subject, Template, ordered,
+    Architect, Condition, Defect, Definition, Name, Path, Refusal, Status, Subject, Template,
+    ordered,
     outside::{Repository, Spec},
 };
 
@@ -23,10 +24,12 @@ static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");
 static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
 /// The one the file at `path` of `spec` is: its skills are in `skills`, beside the directory it is in.
-fn own(spec: &Spec, path: &Path) -> Result<Architect> {
+fn own(spec: &Spec, path: &Path) -> Result<Architect, Refusal> {
     let skills = path.parent().parent().join("skills");
     let skill = |name: &str| spec.read(&skills.join(&format!("{name}.md")));
-    Architect::parse(&spec.read(path)?, skill).with_context(|| path.to_string())
+    let invalid = |defect| Refusal::Invalid(path.clone(), defect);
+    let text = spec.read(path).map_err(|error| invalid(Defect::Unreadable(error)))?;
+    Architect::parse(&text, skill).map_err(invalid)
 }
 
 impl Team {
@@ -44,9 +47,9 @@ impl Team {
         {
             let one = own(spec, path)?;
             let name = &one.definition.name;
-            let taken = all.iter().any(|other: &Architect| other.definition.name == *name);
-            let refused = || anyhow!("another architect of the spec is called `{name}`");
-            ensure!(!taken, refused().context(path.to_string()));
+            if all.iter().any(|other: &Architect| other.definition.name == *name) {
+                return Err(Refusal::Invalid(path.clone(), Defect::Taken(name.clone())).into());
+            }
             all.push(one);
         }
         for file in AGENTS.files() {
@@ -70,9 +73,9 @@ impl Team {
     /// # Errors
     ///
     /// When there is none.
-    pub(crate) fn find(&self, name: &Name) -> Result<&Architect> {
+    pub(crate) fn find(&self, name: &Name) -> Result<&Architect, Refusal> {
         let found = self.all.iter().find(|one| one.definition.name == *name);
-        found.with_context(|| format!("no architect is called `{name}`"))
+        found.ok_or_else(|| Refusal::Nobody(name.clone()))
     }
 
     /// Whether the work `done` says holds, of `subject`.
@@ -86,19 +89,18 @@ impl Team {
     /// # Errors
     ///
     /// When there is none, or another comes first.
-    pub(crate) fn ready(&self, name: &Name, subject: &Subject) -> Result<&Architect> {
+    pub(crate) fn ready(&self, name: &Name, subject: &Subject) -> Result<&Architect, Refusal> {
         let one = self.find(name)?;
-        let named = one.definition.after.iter().map(|before| self.find(before));
-        let mut before: Vec<&Architect> =
-            named.filter(|it| it.is_ok() || !one.definition.is_last()).collect::<Result<_>>()?;
-        if one.definition.is_last() {
-            before.extend(self.all.iter().filter(|other| !other.definition.is_last()));
-        }
+        let before: Vec<&Architect> = if one.definition.is_last() {
+            self.all.iter().filter(|other| !other.definition.is_last()).collect()
+        } else {
+            one.definition.after.iter().map(|before| self.find(before)).collect::<Result<_, _>>()?
+        };
         for before in before {
             let Definition { name: before, done, .. } = &before.definition;
-            let status = self.status(done, subject);
-            let lacks: Vec<String> = status.lacks().iter().map(ToString::to_string).collect();
-            ensure!(lacks.is_empty(), "`{before}` comes first: {}", lacks.join("; "));
+            if let Status::ToDo(lacks) = self.status(done, subject) {
+                return Err(Refusal::NotYet(before.clone(), lacks));
+            }
         }
         Ok(one)
     }

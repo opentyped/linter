@@ -1,0 +1,50 @@
+use std::{error::Error, fmt};
+
+use crate::Name;
+
+/// Why the definition of one architect is refused.
+#[derive(Debug)]
+pub(crate) enum Defect {
+    /// It cannot be read: there is no such file, it is no YAML, or a field of it is unknown or missing.
+    Unreadable(anyhow::Error),
+    /// It has nothing to do.
+    Idle(Name),
+    /// A glob of it is none.
+    BadGlob(globset::Error),
+    /// A skill it names is not there, by its name.
+    NoSkill(String, anyhow::Error),
+    /// What it says does not fit together: why.
+    Contradiction(String),
+    /// It changes files and does not say when it is done.
+    NotDone(Name),
+    /// Another architect of the spec is called so.
+    Taken(Name),
+}
+
+impl fmt::Display for Defect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unreadable(error) => write!(f, "{error}"),
+            Self::Idle(name) => write!(f, "`{name}` has nothing to do"),
+            Self::BadGlob(error) => write!(f, "{error}"),
+            Self::NoSkill(skill, _) => write!(f, "the skill `{skill}`"),
+            Self::Contradiction(why) => f.write_str(why),
+            Self::NotDone(name) => {
+                write!(f, "`{name}` changes files, and does not say when it is done")
+            }
+            Self::Taken(name) => write!(f, "another architect of the spec is called `{name}`"),
+        }
+    }
+}
+
+/// What went wrong outside, where it did.
+impl Error for Defect {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Unreadable(error) => error.source(),
+            Self::BadGlob(error) => error.source(),
+            Self::NoSkill(_, error) => Some(error.as_ref()),
+            Self::Idle(_) | Self::Contradiction(_) | Self::NotDone(_) | Self::Taken(_) => None,
+        }
+    }
+}

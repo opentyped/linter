@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Name, Subject, Team, outside::Index};
+use crate::{Name, Refusal, Subject, Team, outside::Index};
 
 /// What can be asked of the architects: by an agent, as a tool of its own each.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -48,7 +48,7 @@ impl Question {
                 let index = Index::open(directory, cache)?;
                 let subject = Subject::of(subject.as_deref());
                 if let Subject::Directory(path) = &subject {
-                    ensure!(index.has_code(path)?, "there is no code in `{path}`");
+                    ensure!(index.has_code(path)?, Refusal::NoCode(path.clone()));
                 }
                 let one = team.ready(&Name::from(name.clone()), &subject)?;
                 // Who looks again says it again: what it said before, there, is forgotten.
