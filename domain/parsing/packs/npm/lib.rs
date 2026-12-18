@@ -1,8 +1,8 @@
 //! What a `package.json` says: <https://docs.npmjs.com/cli/configuring-npm/package-json>, and
 //! what pnpm and Yarn add to how a dependency is written.
 
-mod aliases;
 mod offered;
+mod tsconfig;
 
 use anyhow::Result;
 use nodejs_semver as semver;
@@ -116,7 +116,7 @@ impl Pack for Npm {
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
     fn alias_file(name: &str, text: &Text) -> Result<Settings> {
-        if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
+        if name == "package.json" { tsconfig::imports(text) } else { tsconfig::settings(text) }
     }
 }
 
