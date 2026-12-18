@@ -40,6 +40,8 @@ rule "untracked" "target/wasm32-wasip2/release/untracked.wasm"
 rule "nesting" "target/wasm32-wasip2/release/nesting.wasm"
 rule "copies" "target/wasm32-wasip2/release/copies.wasm"
 rule "agree" "target/wasm32-wasip2/release/agree.wasm"
+rule "whole" "target/wasm32-wasip2/release/whole.wasm"
+rule "slim" "target/wasm32-wasip2/release/slim.wasm"
 
 ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
 
@@ -74,6 +76,10 @@ unused
 resolved
 cycles "files"
 siblings max=2
+// A type is read whole where it is declared: every impl of it is in its file.
+whole "struct|enum|union|trait" path="**/*.rs"
+// Most functions of a package can be read at a glance.
+slim lines=15 decisions=3 most=80 path="domain/*/crates/**/*.rs|packages/**/*.rs|apps/**/*.rs"
 documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" \
     "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 \
     hint="say what it is for, as who takes it would ask"
