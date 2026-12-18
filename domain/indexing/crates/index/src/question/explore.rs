@@ -10,7 +10,7 @@ use crate::{
     subject::Subject,
 };
 
-/// Up to how many lines apart its first and last are, something that holds others found is given whole.
+/// Under how many lines something that holds others found is given whole.
 const LINES: u32 = 60;
 
 /// `found`, with its code as far as there is room for it, by file, the files by the first found in each and
@@ -45,7 +45,7 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
 /// Whether all of `one` is given: what is long is told by what in it was found.
 fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
     let (first, last) = one.lines.into();
-    last - first < LINES || !found.iter().any(|other| one.holds(other))
+    last - first + 1 < LINES || !found.iter().any(|other| one.holds(other))
 }
 
 /// `subject`, with what is given of its `code`.

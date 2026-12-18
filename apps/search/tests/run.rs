@@ -226,6 +226,27 @@ fn says_all_there_is_or_that_there_is_more() -> Result<()> {
     Ok(())
 }
 
+/// A class of `lines` lines, with a method that keeps what is left.
+fn class(name: &str, lines: usize) -> String {
+    let head = format!(
+        "class {name}:\n    \"\"\"Keeps what is left.\"\"\"\n\n    def keep(self):\n        \"\"\"Keeps what is left.\"\"\"\n"
+    );
+    head + &"        left = 1\n".repeat(lines - 5)
+}
+
+#[test]
+fn gives_whole_what_is_under_sixty_lines() -> Result<()> {
+    let place = made("sized")?;
+    write(place.join("short.py"), class("Short", 59))?;
+    write(place.join("long.py"), class("Long", 60))?;
+    let explored = ask(&place, &["explore", "keeps what is left", "--max", "20"])?;
+    let found = |line: &str| explored.lines().any(|it| it.starts_with(line));
+    assert!(found("short.py:1  ") && found("long.py:1  ") && found("long.py:4  "), "{explored}");
+    // What is longer is told by what in it was found.
+    assert!(found("1\tclass Short:") && !found("1\tclass Long:"), "{explored}");
+    Ok(())
+}
+
 #[test]
 fn a_note_is_of_one_thing_and_stays() -> Result<()> {
     let place = made("kept")?;
