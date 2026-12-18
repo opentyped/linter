@@ -1,5 +1,5 @@
-//! The types the signatures of a file's declarations write, looked up: what a function takes and
-//! makes, and the type a member is of.
+//! The types the signatures of a file's declarations write, linked: what a function takes and makes, and the type a
+//! member is of.
 
 use lang::{
     DeclarationId, Language, Span,

@@ -16,7 +16,6 @@ mod occurrence;
 mod package;
 mod reference;
 mod resolve;
-mod signature;
 mod symbol;
 mod text;
 mod unit;

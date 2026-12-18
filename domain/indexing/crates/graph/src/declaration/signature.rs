@@ -1,7 +1,33 @@
-//! One line of a declaration, the same in every language: `pub method save(conn: &Conn, count:
-//! u32): u32`, `pub class Shop is Store { id: u32 }`.
+//! A declaration's signature: what the types it writes were found to be, and the whole of it in one line, the same
+//! in every language: `pub method save(conn: &Conn, count: u32): u32`, `pub class Shop is Store { id: u32 }`.
 
-use lang::unit::declaration::{Kind, Param};
+use lang::{
+    DeclarationId,
+    unit::declaration::{Kind, Param},
+};
+
+/// What the types a declaration's signature writes were found to be, among the project's.
+#[derive(Clone, Debug, Default)]
+pub struct Types {
+    /// The type of the project it returns, or its field is of.
+    pub makes: Option<DeclarationId>,
+    /// The type of the project it is a member of, wherever it is written.
+    pub owner: Option<DeclarationId>,
+    /// What the type of each of its parameters is.
+    pub params: Vec<ParamType>,
+}
+
+/// What the type a parameter is written with was found to be.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ParamType {
+    /// Not known: not written, or naming what was not found.
+    #[default]
+    Unknown,
+    /// This declaration of the project: of `&Wallet`, not of `Vec<Wallet>`.
+    Of(DeclarationId),
+    /// Nothing of the project: all it names is from outside.
+    Outside,
+}
 
 /// What `declaration` is in one line: its kind and name, what it takes and returns, and its
 /// `parts`.

@@ -1,6 +1,10 @@
-//! A declaration of the project, placed among all, and what linking found of its types.
+//! A declaration of the project, placed among all.
+
+pub(crate) mod signature;
 
 use lang::DeclarationId;
+
+pub use signature::{ParamType, Types};
 
 /// A declaration of the project: what its file says of it, numbered among all.
 #[derive(Clone, Debug)]
@@ -27,27 +31,4 @@ impl Declaration {
         let types = Types { params, ..Types::default() };
         Self { id, file, test, syntax, types }
     }
-}
-
-/// What the types a declaration's signature writes were found to be, among the project's.
-#[derive(Clone, Debug, Default)]
-pub struct Types {
-    /// The type of the project it returns, or its field is of.
-    pub makes: Option<DeclarationId>,
-    /// The type of the project it is a member of, wherever it is written.
-    pub owner: Option<DeclarationId>,
-    /// What the type of each of its parameters is.
-    pub params: Vec<ParamType>,
-}
-
-/// What the type a parameter is written with was found to be.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ParamType {
-    /// Not known: not written, or naming what was not found.
-    #[default]
-    Unknown,
-    /// This declaration of the project: of `&Wallet`, not of `Vec<Wallet>`.
-    Of(DeclarationId),
-    /// Nothing of the project: all it names is from outside.
-    Outside,
 }
