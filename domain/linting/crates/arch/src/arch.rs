@@ -10,23 +10,8 @@ use crate::{
     upgrade::OLD_SPEC,
 };
 
-/// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
-const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
-
-/// What a person does next, written below what holds already.
-const NEXT: &str = "\
-// Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
-//
-//     layer \"packages\" \"packages/*\" { uses }
-//     layer \"apps\" \"apps/*\" { uses \"packages\" }
-//
-// `linter catalog` lists what else can be held, and `linter add <name>` takes it in. `linter lock` after a change.
-//
-// What is wrong today need not be mended first: once the layers are there, `linter accept` keeps it as known, and
-// checks tell what is new from then on. That is for a person to decide.
-";
-
-/// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
+/// What is kept of a repository in `arch/`: the text of its spec, and beside it the files of what that is locked to
+/// and what was accepted; with where the repository is.
 pub struct Arch {
     /// Where it is.
     pub folder: Folder,
@@ -37,8 +22,8 @@ pub struct Arch {
 }
 
 impl Arch {
-    /// The one `directory` is in: the nearest above it that has an `arch.spec`. Downloads
-    /// are kept in `cache`.
+    /// That of the repository `directory` is in: the nearest above it, or itself, that has an `arch/arch.spec`.
+    /// What its spec names is fetched into `cache`.
     ///
     /// # Errors
     ///
@@ -55,7 +40,7 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When its spec cannot be read.
+    /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(folder) = Folder::find(directory, |above| above.join(Spec::FILE).is_file())?
         else {
@@ -223,6 +208,22 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
     fs::write(path, text).with_context(|| name.to_owned())
 }
+
+/// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
+const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
+
+/// What a person does next, written below what holds already.
+const NEXT: &str = "\
+// Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
+//
+//     layer \"packages\" \"packages/*\" { uses }
+//     layer \"apps\" \"apps/*\" { uses \"packages\" }
+//
+// `linter catalog` lists what else can be held, and `linter add <name>` takes it in. `linter lock` after a change.
+//
+// What is wrong today need not be mended first: once the layers are there, `linter accept` keeps it as known, and
+// checks tell what is new from then on. That is for a person to decide.
+";
 
 /// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that
 /// hold in any repository with their checks, and what a person does next.
