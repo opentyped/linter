@@ -8,7 +8,7 @@ use crate::{
     Target,
     code::Code,
     found::Found,
-    scope::{Scope, Site},
+    scope::{Scope, Site, Wanted},
 };
 
 /// What the types around a name extend, up to the last that is here.
@@ -59,7 +59,7 @@ impl Ancestry<'_, '_> {
             let path = Path { text: text.to_owned(), member: None, rooted };
             // What it extends is said outside it.
             let site = Site {
-                space: Some(Space::Type),
+                wanted: Wanted::Name(Space::Type),
                 arity,
                 ..Site::new(Scope::of(self.code, parent), language)
             };

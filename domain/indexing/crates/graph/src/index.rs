@@ -19,7 +19,7 @@ use crate::{
     imported::{Imported, from},
     memo::{Memo, Opened, kept},
     packages::Packages,
-    scope::{Scope, Site, only},
+    scope::{Scope, Site, Wanted, only},
     symbols::Symbols,
 };
 
@@ -183,7 +183,7 @@ impl<'a> Index<'a> {
         let site = Site {
             scope: Scope::of(&self.code, named.from),
             at: named.at,
-            space: named.space,
+            wanted: Wanted::of(named.space),
             outside: named.stand == Stand::Outside,
             arity: named.arity,
             ..site
@@ -210,7 +210,7 @@ impl<'a> Index<'a> {
         if imports.here == Here::Anywhere {
             return self.anywhere().look(site, path);
         }
-        let Some(space) = site.space else {
+        let Wanted::Name(space) = site.wanted else {
             let mut found = self.imported().resolve(site, path, &[]);
             if found.target == Target::Unknown {
                 found = self.imported().other(site, path).unwrap_or(found);
@@ -227,7 +227,8 @@ impl<'a> Index<'a> {
         }
         if space == Space::Near {
             let own = self.near(site, path).map(|own| (written(), own));
-            return own.or_else(|| self.look(Site { space: Some(Space::Value), ..site }, path));
+            return own
+                .or_else(|| self.look(Site { wanted: Wanted::Name(Space::Value), ..site }, path));
         }
         let parts = imports.split(&path.text, imports.member());
         let parts: Vec<String> =

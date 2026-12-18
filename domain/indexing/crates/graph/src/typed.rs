@@ -8,7 +8,7 @@ use crate::{
     Graph, Spelled, Target,
     found::Found,
     index::Index,
-    scope::{Scope, Site},
+    scope::{Scope, Site, Wanted},
     words::is_letter,
 };
 
@@ -85,7 +85,7 @@ impl Typing<'_, '_> {
     fn kind(&self, node: u32, name: &str) -> Option<u32> {
         let file = &self.index.code.graph.files[self.index.code.file(node) as usize];
         let site = Site {
-            space: Some(Space::Type),
+            wanted: Wanted::Name(Space::Type),
             ..Site::new(Scope::of(&self.index.code, node), file.language.as_ref()?)
         };
         let (name, rooted) = site.language.imports().unrooted(name);

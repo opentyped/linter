@@ -104,6 +104,22 @@ impl<'a> Scope<'a> {
     }
 }
 
+/// What a name is wanted as, where it is written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Wanted {
+    /// A path to something that has members, as an import names one.
+    Path,
+    /// Something of a space: a type, a value, a member.
+    Name(Space),
+}
+
+impl Wanted {
+    /// As what is named is said to be: without a space, a path.
+    pub(crate) fn of(space: Option<Space>) -> Self {
+        space.map_or(Self::Path, Self::Name)
+    }
+}
+
 /// Where a name is written.
 #[derive(Clone, Copy)]
 pub(crate) struct Site<'a> {
@@ -111,8 +127,8 @@ pub(crate) struct Site<'a> {
     pub(crate) language: &'a Language,
     /// Its first byte; 0 is before everything that is known only after something else.
     pub(crate) at: usize,
-    /// What it is the name of; `None` for an import.
-    pub(crate) space: Option<Space>,
+    /// What it is the name of.
+    pub(crate) wanted: Wanted,
     /// Whether it is meant as outside of its scope.
     pub(crate) outside: bool,
     /// Of how many others what is named is, when that is known and counts.
@@ -122,7 +138,7 @@ pub(crate) struct Site<'a> {
 impl<'a> Site<'a> {
     /// Where something is imported in `scope`.
     pub(crate) const fn new(scope: Scope<'a>, language: &'a Language) -> Self {
-        Self { scope, language, at: 0, space: None, outside: false, arity: None }
+        Self { scope, language, at: 0, wanted: Wanted::Path, outside: false, arity: None }
     }
 
     /// The same, where `binding` has what it names.
@@ -142,7 +158,7 @@ impl<'a> Site<'a> {
 
     /// The same name, as one that has what is named inside it.
     pub(crate) fn around(self) -> Self {
-        Self { space: None, arity: self.arity.map(|_| 0), ..self }
+        Self { wanted: Wanted::Path, arity: self.arity.map(|_| 0), ..self }
     }
 
     /// Whether what is named here can be `one`: where a type is meant, a type of as many others. A
@@ -152,14 +168,14 @@ impl<'a> Site<'a> {
         let is_type = kind.is_type() || kind == Kind::TypeAlias;
         let module = kind == Kind::Module && self.language.lacks("class");
         let counts = self.arity.filter(|_| is_type);
-        (self.space != Some(Space::Type) || is_type || module)
+        (self.wanted != Wanted::Name(Space::Type) || is_type || module)
             && counts.is_none_or(|arity| one.code.symbols.arity(one.node.id) == arity)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
     /// thing that is called so and has members of its own.
     pub(crate) fn pick(self, nodes: &[u32], left: bool) -> Option<u32> {
-        if self.space == Some(Space::Type) && !left {
+        if self.wanted == Wanted::Name(Space::Type) && !left {
             return nodes.first().copied();
         }
         let graph = self.scope.code.graph;
@@ -181,7 +197,7 @@ impl<'a> Site<'a> {
     }
 
     /// The whole name of the namespace it is in, in its parts.
-    pub(crate) fn space(self) -> Vec<String> {
+    pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.imports().separator.as_str();
         let home = self.home().join(separator);
         let said = || self.scope.names().namespace.clone().unwrap_or_default();

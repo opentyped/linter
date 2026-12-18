@@ -14,7 +14,7 @@ use crate::{
     code::Code,
     found::Found,
     memo::{Memo, kept},
-    scope::{Scope, Site, only},
+    scope::{Scope, Site, Wanted, only},
     sight::Sight,
 };
 
@@ -36,7 +36,8 @@ impl<'i> Anywhere<'i, '_> {
     pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Found)> {
         let parts = split(site, path);
         let first = parts.first()?;
-        if site.space.is_some_and(|space| site.scope.is_local(space, first, site.at)) {
+        if matches!(site.wanted, Wanted::Name(space) if site.scope.is_local(space, first, site.at))
+        {
             return None;
         }
         let mut found = self.lead(site, &parts, &mut Vec::new());
@@ -44,7 +45,7 @@ impl<'i> Anywhere<'i, '_> {
             found.target = Target::of(self.sight(site).files(&found.name));
         }
         let text = found.name.join(&site.language.imports().separator);
-        let path = if site.space.is_none() { text.len() } else { 0 };
+        let path = if site.wanted == Wanted::Path { text.len() } else { 0 };
         Some((Spelled { text, path }, found))
     }
 
@@ -63,7 +64,8 @@ impl<'i> Anywhere<'i, '_> {
                 return self.either(site, parts, found, used);
             }
             let given = gives(around, first);
-            let itself = |one: &Binding| site.space.is_none() && split(site, &one.path) == parts;
+            let itself =
+                |one: &Binding| site.wanted == Wanted::Path && split(site, &one.path) == parts;
             let given = given.filter(|one| !used.contains(&kept(one)) && !itself(one));
             if let Some(binding) = given {
                 used.push(kept(binding));
@@ -100,7 +102,7 @@ impl<'i> Anywhere<'i, '_> {
         if !imports.scope.types.either || parts.len() == 1 || !found.to.is_some_and(|id| is(&id)) {
             return found;
         }
-        let site = Site { space: Some(Space::Type), arity: None, ..site };
+        let site = Site { wanted: Wanted::Name(Space::Type), arity: None, ..site };
         let of = self.lead(site, &parts[..1], used).to;
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
         match of.map_or(&[][..], |of| self.code.declarations.has(of, &parts[1])) {
@@ -112,7 +114,7 @@ impl<'i> Anywhere<'i, '_> {
     /// What `name`, written at `site`, is of what `of` inherits, when that is a type.
     fn inherited(&self, site: Site, of: Scope, name: &str) -> Option<Found> {
         let inherits = site.language.imports().scope.inherited != Inherited::Nothing;
-        if !inherits || site.space.is_none() || !of.node.kind.is_type() {
+        if !inherits || site.wanted == Wanted::Path || !of.node.kind.is_type() {
             return None;
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
@@ -129,7 +131,7 @@ impl<'i> Anywhere<'i, '_> {
         }
         // Where modules are in no other, only a function comes with everything of one.
         let comes = scope.around != Around::Nothing
-            || (parts.len() == 1 && site.space == Some(Space::Value));
+            || (parts.len() == 1 && site.wanted == Wanted::Name(Space::Value));
         let opens = site.scope.opening(&parts[0]);
         let opens = opens.filter(|one| comes && !used.contains(&kept(one)));
         let sources: Vec<Vec<String>> = opens.map(|open| self.source_of(site, open)).collect();
@@ -179,7 +181,7 @@ impl<'i> Anywhere<'i, '_> {
     /// What `parts` is at `site`, from outside its file: of the namespaces around it, the innermost
     /// first, or of what is imported; `used` are the imports that made it what it is.
     pub(crate) fn nested(&self, site: Site, parts: &[String], used: &[usize]) -> Found {
-        let space = site.space();
+        let space = site.namespace();
         let mut around = (0..=space.len()).rev().filter_map(|end| {
             let found = self.sight(site).right_in(&space[..end], parts)?;
             Some((end, found))

@@ -13,7 +13,7 @@ use crate::{
     found::Found,
     memo::kept,
     module::Place,
-    scope::{Scope, Site, only},
+    scope::{Scope, Site, Wanted, only},
 };
 
 /// What imports lead to.
@@ -250,7 +250,7 @@ impl<'i> Imported<'i, '_> {
         }
         let beside = match imports.here {
             Here::Module => modules.find(&here, &all, 1),
-            Here::Namespace if site.space.is_none() => modules.find("", &all, 1),
+            Here::Namespace if site.wanted == Wanted::Path => modules.find("", &all, 1),
             Here::Namespace => modules.find(&here, &all, 1).or_else(|| modules.find("", &all, 1)),
             // Where a path with no root is from here too, nothing is that root.
             Here::Directory if imports.roots.contains_key("") => {

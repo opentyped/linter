@@ -6,7 +6,7 @@ use crate::{
     borders::Borders,
     declarations::{Declarations, Namespace},
     found::Found,
-    scope::{Scope, Site},
+    scope::{Scope, Site, Wanted},
 };
 
 /// The project from where a name is written.
@@ -123,7 +123,7 @@ impl<'i> Sight<'i> {
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
         let flat = site.language.imports().scope.around == Around::Nothing;
-        let value = site.space == Some(Space::Value);
+        let value = site.wanted == Wanted::Name(Space::Value);
         let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
         (least..=parts.len()).rev().find_map(|used| {
             let name = [base, &parts[..used]].concat();
@@ -141,7 +141,7 @@ impl<'i> Sight<'i> {
             }
             let node = site.pick(&nodes, left)?;
             let found = Found::named([base, parts].concat());
-            let known = !left || site.space != Some(Space::Type);
+            let known = !left || site.wanted != Wanted::Name(Space::Type);
             let Found { target, to, .. } = site.scope.code.symbols.found(&[node]);
             Some(if known { Found { target, to, ..found } } else { found })
         })
