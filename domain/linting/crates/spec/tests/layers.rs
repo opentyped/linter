@@ -1,7 +1,7 @@
 //! Where a file is among the layers of a spec.
 
 use anyhow::Result;
-use spec::{File, Path, Spec};
+use spec::{Path, Spec, layer::File};
 
 const LAYERS: &str = r#"
 layer "apps" "apps/*" {

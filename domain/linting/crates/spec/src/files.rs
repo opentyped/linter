@@ -1,6 +1,6 @@
 use std::slice::Iter;
 
-use crate::{file::File, glob::Glob};
+use crate::{glob::Glob, layer::File};
 
 /// All the files there are.
 #[derive(Clone, Debug, Default)]

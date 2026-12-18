@@ -4,16 +4,16 @@
 mod chain;
 mod claim;
 mod description;
+mod file;
 mod level;
 
 pub use chain::Chain;
 pub(crate) use claim::Claim;
 pub use description::Description;
+pub use file::File;
 pub use level::{Level, UnknownLevel};
 
-use crate::{
-    file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word,
-};
+use crate::{globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word};
 
 /// A part of the repository, named, and the layers inside it.
 #[derive(Clone, Debug)]

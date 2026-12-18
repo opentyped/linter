@@ -5,7 +5,7 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{Code, Files, Installed, Languages, Modules, Paths, engine};
-use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
+use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 
 use crate::{Accepted, Arch};
 
