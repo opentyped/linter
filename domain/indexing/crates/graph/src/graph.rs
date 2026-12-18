@@ -7,10 +7,9 @@ use packaging::Project;
 use source::{Code, Parsed};
 
 use crate::{
-    Declaration, Package, Packages, ParamType, Reference, Workspaces,
+    Declaration, Package, Packages, Reference, Workspaces,
     file::{File, Files},
-    link::{self, Part, Typed},
-    signature,
+    link, signature,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -64,25 +63,12 @@ impl Graph {
         self.files.push(file);
     }
 
-    /// Writes what `typed` says of the types of one file's declarations.
-    fn sign(&mut self, typed: Typed) {
-        let Typed { types, mut owners, outside } = typed;
-        for (node, part, of) in types {
-            let found = &mut self.declarations[node.index()].types;
-            match part {
-                Part::Param(param) => found.params[param] = ParamType::Of(of),
-                Part::Returns => found.makes = Some(of),
-            }
-        }
-        for (node, param) in outside {
-            self.declarations[node.index()].types.params[param] = ParamType::Outside;
-        }
-        owners.sort_unstable();
-        for (id, owner) in owners {
-            let node = &mut self.declarations[id.index()];
-            node.types.owner = Some(owner);
-            if node.syntax.parent != Some(owner) {
-                self.owned.entry(owner).or_default().push(id);
+    /// What is written for each type outside of it, by the type: of each declaration, the type
+    /// its types say it is a member of, where that is not what it is in.
+    fn owned(&mut self) {
+        for one in &self.declarations {
+            if let Some(owner) = one.types.owner.filter(|owner| one.syntax.parent != Some(*owner)) {
+                self.owned.entry(owner).or_default().push(one.id);
             }
         }
     }
@@ -149,12 +135,15 @@ impl From<Code> for Graph {
         link::test(&mut graph.files, &mut graph.declarations, &names);
         let files = Files { all: &graph.files, declarations: &graph.declarations, names: &names };
         let found = link::link(files, &packages, &aliases);
-        for (at, (references, known)) in found.into_iter().enumerate() {
+        for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);
             graph.files[at].references = first..graph.references.len() as u32;
-            graph.sign(known);
+            let own = graph.files[at].declarations.clone();
+            let declarations = &mut graph.declarations[own.start as usize..own.end as usize];
+            declarations.iter_mut().zip(types).for_each(|(one, types)| one.types = types);
         }
+        graph.owned();
         graph.packages = packages;
         graph.workspaces = workspaces;
         graph

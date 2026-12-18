@@ -1,11 +1,11 @@
 //! Linking: what each name a file writes is, and what the types its signatures write are, found
 //! from all that is known of the code as it was read.
 
-mod typed;
+mod signatures;
 
 use std::{collections::HashMap, slice};
 
-use crate::Declaration;
+use crate::{Declaration, Types};
 use lang::{DeclarationId, Language, Names, Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
@@ -22,20 +22,18 @@ use crate::{
     symbol::{Import, ImportMap, PreludeMap, Table},
 };
 
-pub(crate) use typed::{Part, Typed};
-
 /// Of each of `files`, whose packages are `all` with `aliases` for their paths, what it names
-/// and what the types its signatures write are, on every core.
+/// and what the types the signatures of its declarations write are, on every core.
 pub(crate) fn link(
     files: Files,
     all: &[Package],
     aliases: &HashMap<String, alias::Files>,
-) -> Vec<(Vec<Reference>, Typed)> {
+) -> Vec<(Vec<Reference>, Vec<Types>)> {
     let resolver = resolver(files, all, aliases);
     let look = |file: u32| {
         let found = found(&resolver, file);
-        let known = Typed::of(&resolver, file, &found);
-        (references(&resolver, file, found), known)
+        let types = signatures::of(&resolver, file, &found);
+        (references(&resolver, file, found), types)
     };
     (0..files.all.len() as u32).into_par_iter().map(look).collect()
 }
