@@ -38,10 +38,10 @@ pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
 pub use module::bindings::export;
 pub use module::bindings::opentyped::packages::manifests::{
-    Dependency, Fit, Linking, Members, Name, Offer, Offers, Pattern, Purpose, Reach, Replacement,
-    Requirement, Source, Version, Visibility, Workspace,
+    Dependency, Entry, Fit, Layout, Linking, Members, Name, Offer, Offers, Package, Parent,
+    Pattern, Place, Purpose, Reach, Replacement, Requirement, Source, Version, Visibility,
+    Workspace,
 };
 pub use pack::Pack;
-pub use package::{Entry, Layout, Package, Parent};
 pub use path::Path;
 pub use text::Text;

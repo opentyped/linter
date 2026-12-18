@@ -3,25 +3,22 @@
 
 #[doc(hidden)]
 pub mod bindings;
-mod manifest;
 mod names;
 
-use bindings::{
-    Guest,
-    opentyped::packages::{aliases, manifests},
-};
+use bindings::{Guest, opentyped::packages::aliases};
 
-use crate::{Fit, Pack, Text};
+use crate::{Fit, Pack, Package, Text, Workspace};
 
 impl<T: Pack> Guest for T {
-    fn describe(text: String, above: Vec<String>) -> Result<manifests::Manifest, String> {
+    fn manifest(text: String, above: Vec<String>) -> Result<Package, String> {
         let above: Vec<Text> = above.iter().map(|one| Text::from(one.as_str())).collect();
-        let package = T::manifest(&Text::from(text.as_str()), &above);
-        package.map(Into::into).map_err(|error| format!("{error:#}"))
+        let package = <T as Pack>::manifest(&Text::from(text.as_str()), &above);
+        package.map_err(|error| format!("{error:#}"))
     }
 
-    fn gather(text: String) -> Result<manifests::Workspace, String> {
-        T::workspace(&Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
+    fn workspace(text: String) -> Result<Workspace, String> {
+        let workspace = <T as Pack>::workspace(&Text::from(text.as_str()));
+        workspace.map_err(|error| format!("{error:#}"))
     }
 
     fn aliases(name: String, text: String) -> Result<aliases::Aliasing, String> {
@@ -30,7 +27,7 @@ impl<T: Pack> Guest for T {
     }
 
     fn fits(version: Option<String>, range: String) -> Fit {
-        T::fits(version.as_deref(), &range)
+        <T as Pack>::fits(version.as_deref(), &range)
     }
 }
 

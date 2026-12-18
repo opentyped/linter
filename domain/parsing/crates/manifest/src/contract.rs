@@ -3,13 +3,14 @@
 
 use word::path::along;
 
-use crate::pack::opentyped::packages::manifests::Workspace;
-use crate::{Dependency, Manifest, Source};
+use crate::pack::opentyped::packages::manifests::{self, Workspace};
+use crate::{Dependency, Source};
 
 /// Makes every path `manifest` writes, in `directory`, from the root, but those of its entries
 /// and its parent: those are followed where they are asked.
-pub(crate) fn root(manifest: &mut Manifest, directory: &str) {
-    for one in manifest.roots.iter_mut().chain(&mut manifest.programs) {
+pub(crate) fn root(manifest: &mut manifests::Package, directory: &str) {
+    let layout = &mut manifest.layout;
+    for one in layout.roots.iter_mut().chain(&mut layout.programs) {
         *one = along(directory, one);
     }
     stated(manifest).for_each(|one| root_dependency(one, directory));
@@ -27,8 +28,8 @@ pub(crate) fn root_workspace(workspace: &mut Workspace, directory: &str) {
 }
 
 /// Every package `manifest` states it takes: what it needs, and what it takes instead.
-pub(crate) fn stated(manifest: &mut Manifest) -> impl Iterator<Item = &mut Dependency> {
-    let replaced = manifest.instead.iter_mut().map(|one| &mut one.by);
+pub(crate) fn stated(manifest: &mut manifests::Package) -> impl Iterator<Item = &mut Dependency> {
+    let replaced = manifest.replacements.iter_mut().map(|one| &mut one.by);
     manifest.dependencies.iter_mut().chain(replaced)
 }
 

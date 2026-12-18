@@ -60,7 +60,8 @@ impl<'a> Modules<'a> {
     /// The file `package` is entered by, or its manifest.
     pub(crate) fn entry(&self, package: &Package) -> Option<u32> {
         let modules = self.of(&package.language)?;
-        let roots = || package.manifest.roots.iter().find_map(|root| modules.get(root).first());
+        let roots =
+            || package.manifest.layout.roots.iter().find_map(|root| modules.get(root).first());
         let entry = match self.offered(package, "") {
             Some(files) => files.first().copied(),
             None => roots().copied(),

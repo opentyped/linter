@@ -4,8 +4,9 @@ use std::iter;
 
 use word::path::{parent, within};
 
+use crate::pack::opentyped::packages::manifests;
 use crate::{
-    Dependency, Manifest, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
+    Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
     manifests::ManifestMap,
 };
 
@@ -30,21 +31,25 @@ impl Ancestry {
             found.extend((0..workspaces.len()).filter(|at| workspaces[*at].path == manifest));
         }
         // A parent that is not followed is not known: outside the project, or come round again.
-        let mut whole = match manifests.get(last).map(|one| &one.parent) {
+        let mut whole = match manifests.get(last).and_then(|one| one.inherits.as_ref()) {
             Some(Parent::Nearest) => {
                 let nearest = nearest(manifests, workspaces, last);
                 found.extend(&nearest);
                 !nearest.is_empty()
             }
             Some(Parent::At(_) | Parent::Elsewhere) => false,
-            Some(Parent::None) | None => true,
+            None => true,
         };
         whole &= found.iter().all(|at| workspaces[*at].says.offers.is_whole());
         Self { workspaces: found, whole }
     }
 
     /// The same, filled in with what `manifest` does not say itself of what it takes.
-    pub(crate) fn inherit(&self, mut manifest: Manifest, workspaces: &[Workspace]) -> Manifest {
+    pub(crate) fn inherit(
+        &self,
+        mut manifest: manifests::Package,
+        workspaces: &[Workspace],
+    ) -> manifests::Package {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].says.offers).collect();
         contract::stated(&mut manifest).for_each(|one| self.fill(one, &offers));

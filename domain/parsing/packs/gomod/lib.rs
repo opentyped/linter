@@ -51,7 +51,7 @@ impl Pack for Go {
             }
         }
         Ok(Package {
-            layout: Layout { roots: vec!["".into()], ..Layout::default() },
+            layout: Layout { roots: vec![String::new()], ..Layout::default() },
             dependencies,
             visibility: Visibility::Workspace,
             replacements: instead,

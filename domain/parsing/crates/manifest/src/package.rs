@@ -5,7 +5,8 @@ use std::sync::Arc;
 use lang::Language;
 use word::path::{join, parent, within};
 
-use crate::{Manifest, Name};
+use crate::Name;
+use crate::pack::opentyped::packages::manifests;
 use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
 
 /// A package of the project.
@@ -17,7 +18,7 @@ pub struct Package {
     pub path: String,
     /// What that says. Directories are from the root, and what it has from other manifests is
     /// filled in.
-    pub manifest: Manifest,
+    pub manifest: manifests::Package,
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<usize>,
     /// What it has for others, by the names after its own.
@@ -34,14 +35,14 @@ impl Package {
     pub(crate) fn new(
         language: &Arc<Language>,
         path: &str,
-        manifest: Manifest,
+        manifest: manifests::Package,
         ancestry: Ancestry,
         membership: &Membership,
     ) -> Self {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            exports: Exports::new(parent(path), &manifest.entries),
+            exports: Exports::new(parent(path), &manifest.layout.entries),
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
@@ -82,7 +83,7 @@ impl Package {
     /// Where the modules of the program at `path` start, when it is one of several here.
     #[must_use]
     pub fn program(&self, path: &str) -> Option<String> {
-        self.manifest.programs.iter().find_map(|programs| {
+        self.manifest.layout.programs.iter().find_map(|programs| {
             let rest = path.strip_prefix(programs.as_str())?.strip_prefix('/')?;
             let name = rest.split(['/', '.']).next()?;
             Some(join(programs, &[name.to_owned()]))

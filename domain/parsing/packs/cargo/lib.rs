@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Fit, Key, Layout, Members, Name, Offer, Offers, Pack, Package, Parent, Path,
-    Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
+    Dependency, Entry, Fit, Key, Layout, Members, Name, Offer, Offers, Pack, Package, Parent,
+    Pattern, Place, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
     toml::{Item, Root},
 };
 use semver::{Version as Exact, VersionReq};
@@ -42,7 +42,7 @@ impl Pack for Cargo {
         let library = text_at(&["lib", "name"]).map(str::to_owned);
         let workspace = document.at(&["workspace"]);
         let inherits = match text_at(&["package", "workspace"]) {
-            Some(path) => Some(Parent::At { path: path.into(), name: None, version: None }),
+            Some(path) => Some(Parent::At(Place { path: path.into(), name: None, version: None })),
             None if workspace.is_none() => Some(Parent::Nearest),
             None => None,
         };
@@ -120,11 +120,7 @@ fn layout(document: Item) -> Layout {
     }
     let library = document.at(&["lib", "path"]).and_then(Item::text).into_iter();
     let entry = |path: &str| Entry { name: String::new(), path: path.into() };
-    Layout {
-        roots: roots.into_iter().map(Path::from).collect(),
-        programs: vec!["src/bin".into()],
-        entries: library.map(entry).collect(),
-    }
+    Layout { roots, programs: vec!["src/bin".into()], entries: library.map(entry).collect() }
 }
 
 /// What the table called `table` in `value` says is needed.
@@ -193,7 +189,7 @@ mod tests {
         let said = Cargo::manifest(&Text::from(TEXT), &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
         assert_eq!(said.layout.roots.len(), 2);
-        assert_eq!(said.layout.entries[0].path, "lib/lib.rs".into());
+        assert_eq!(said.layout.entries[0].path, "lib/lib.rs");
         assert_eq!(said.inherits, Some(Parent::Nearest));
         let all = said.dependencies.iter().chain(said.replacements.iter().map(|one| &one.by));
         let find = |name: &str| {

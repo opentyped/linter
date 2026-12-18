@@ -7,8 +7,8 @@ mod tag;
 use anyhow::Result;
 use chain::{Chain, Managed};
 use pack::{
-    Dependency, Fit, Line, Members, Name, Pack, Package, Parent, Pattern, Purpose, Requirement,
-    Source, Text, Version, Workspace,
+    Dependency, Fit, Line, Members, Name, Pack, Package, Parent, Pattern, Place, Purpose,
+    Requirement, Source, Text, Version, Workspace,
 };
 use roxmltree::{Document, Node};
 use tag::Tag;
@@ -61,11 +61,11 @@ fn parent(parent: Node) -> Parent {
     };
     let whole = |text: &&str| !text.contains("${");
     match parent.text_of("groupId").zip(parent.text_of("artifactId")) {
-        Some((group, name)) if !path.is_empty() => Parent::At {
+        Some((group, name)) if !path.is_empty() => Parent::At(Place {
             path: path.into(),
             name: Some(format!("{group}:{name}")),
             version: parent.text_of("version").filter(whole).map(str::to_owned),
-        },
+        }),
         _ => Parent::Elsewhere,
     }
 }
@@ -100,7 +100,7 @@ fn dependency(chain: &Chain, one: Node) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Parent, Purpose, Requirement, Text};
+    use pack::{Parent, Place, Purpose, Requirement, Text};
 
     use pack::Pack as _;
 
@@ -135,11 +135,11 @@ mod tests {
     fn fills_in_what_it_says_itself() -> Result<()> {
         let said = Maven::manifest(&Text::from(TEXT), &[])?;
         assert_eq!(said.name.as_deref(), Some("org.shop:api"));
-        let parent = Parent::At {
+        let parent = Parent::At(Place {
             path: "..".into(),
             name: Some("org.shop:all".to_owned()),
             version: Some("2".to_owned()),
-        };
+        });
         assert_eq!(said.inherits, Some(parent));
         let of = said.dependencies.iter();
         let of = of.map(|one| (&*one.package, one.requirement.clone(), one.line));

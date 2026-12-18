@@ -69,15 +69,20 @@ impl<'a> Membership<'a> {
             self.workspaces_of(path).iter().map(|at| &self.workspaces[*at]).collect();
         let Some(nearest) = around.iter().map(|one| one.directory()).max_by_key(|it| it.len())
         else {
-            return self.manifests.get(path).into_iter().flat_map(|one| &one.instead).collect();
+            return self
+                .manifests
+                .get(path)
+                .into_iter()
+                .flat_map(|one| &one.replacements)
+                .collect();
         };
         let there: Vec<&Workspace> =
             around.into_iter().filter(|one| one.directory() == nearest).collect();
         let said = there.iter().flat_map(|one| &one.says.replacements);
-        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.instead);
+        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
         let joint = there.iter().any(|one| one.says.reach == Reach::Workspace);
         let beside = self.manifests.into_iter().filter(|(one, _)| joint && self.beside(one, path));
-        said.chain(roots).chain(beside.flat_map(|(_, one)| &one.instead)).collect()
+        said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
     }
 
     /// The manifests of the family.

@@ -56,7 +56,7 @@ impl Pack for Pyproject {
         Ok(Package {
             // `PyYAML` is `yaml` in code, and only an installed one says so.
             called: None,
-            layout: Layout { roots: vec!["".into(), "src".into()], ..Layout::default() },
+            layout: Layout { roots: vec![String::new(), "src".to_owned()], ..Layout::default() },
             dependencies: needed(document),
             workspace,
             replacements: instead.collect(),

@@ -49,7 +49,7 @@ impl Pack for Npm {
             packages.flat_map(Value::items).filter_map(Value::text).map(Pattern::written);
         Ok(Package {
             layout: Layout {
-                roots: vec!["".into()],
+                roots: vec![String::new()],
                 entries: entries(document),
                 ..Layout::default()
             },
@@ -336,8 +336,7 @@ mod tests {
         let text = r#"{ "name": "page", "exports": { ".": { "types": "./a.d.ts", "default": "./a.js" }, "./b": "./src/b.js", "./c/*": "./c/*.js" },
             "peerDependencies": { "react": ">=18" }, "overrides": { "far": "owner/far", "deep": { "one": "1" } } }"#;
         let said = Npm::manifest(&Text::from(text), &[])?;
-        let entries =
-            said.layout.entries.iter().map(|one| (&*one.name, String::from(one.path.clone())));
+        let entries = said.layout.entries.iter().map(|one| (&*one.name, one.path.clone()));
         assert_eq!(
             entries.collect::<Vec<_>>(),
             [("*", ""), ("", "./a.d.ts"), ("", "./a.js"), ("b", "./src/b.js"), ("c/*", "./c/*.js")]

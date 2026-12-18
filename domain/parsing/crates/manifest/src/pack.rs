@@ -19,7 +19,7 @@ use bindings::{
         Aliaser, AliaserPre,
         opentyped::packages::aliases::{Aliasing, Covers},
     },
-    opentyped::packages::manifests::{Manifest, Workspace},
+    opentyped::packages::manifests::{Package, Workspace},
 };
 
 pub(crate) use bindings::{aliaser, opentyped};
@@ -87,14 +87,14 @@ impl Pack {
 
     /// What the manifest that is `text` says, with the texts of those it inherits from `above`,
     /// the nearest first.
-    pub(crate) fn manifest(&self, text: &str, above: &[String]) -> Result<Manifest> {
-        let said = self.call(|module, store| module.call_describe(store, text, above))?;
+    pub(crate) fn manifest(&self, text: &str, above: &[String]) -> Result<Package> {
+        let said = self.call(|module, store| module.call_manifest(store, text, above))?;
         said.map_err(|error| anyhow!(error))
     }
 
     /// What the workspace file that is `text` says.
     pub(crate) fn workspace(&self, text: &str) -> Result<Workspace> {
-        let said = self.call(|module, store| module.call_gather(store, text))?;
+        let said = self.call(|module, store| module.call_workspace(store, text))?;
         said.map_err(|error| anyhow!(error))
     }
 

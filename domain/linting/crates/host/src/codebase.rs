@@ -117,7 +117,7 @@ impl packages::Host for Codebase {
         let graph = &self.repository.graph;
         let packages = graph.packages.iter().filter(|package| package.path == path);
         let workspaces = graph.workspaces.iter().filter(|workspace| workspace.path == path);
-        let own = packages.flat_map(|package| &package.manifest.instead);
+        let own = packages.flat_map(|package| &package.manifest.replacements);
         let all = own.chain(workspaces.flat_map(|workspace| &workspace.says.replacements));
         all.map(|one| Dependency::from(&one.by)).collect()
     }

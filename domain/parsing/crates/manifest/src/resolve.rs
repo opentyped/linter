@@ -3,9 +3,9 @@
 use anyhow::Result;
 use word::path::parent;
 
+use crate::pack::opentyped::packages::manifests;
 use crate::{
-    Dependency, Manifest, Name, Pack, Requirement, Source, Version, answer::Answer,
-    membership::Membership,
+    Dependency, Name, Pack, Requirement, Source, Version, answer::Answer, membership::Membership,
 };
 
 /// Has `one`, which the manifest at `path` states, be from where it is taken: a package of the
@@ -55,7 +55,7 @@ fn named(one: &Dependency, path: &str, membership: &Membership, pack: &Pack) -> 
 /// and its workspaces `link` what fits.
 fn together(
     path: &str,
-    said: &Manifest,
+    said: &manifests::Package,
     needed: &Requirement,
     links: Answer,
     pack: &Pack,

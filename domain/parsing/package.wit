@@ -89,20 +89,19 @@ interface manifests {
 
     /// Where a manifest is.
     record place {
-        /// From this one's directory: the file, or the directory it is in.
+        /// The manifest, or the directory it is in, from this one's directory.
         path: string,
-        /// What the package there is called. When another is there, it is not the one.
+        /// What the package there is called: when it is another, it is not the one.
         name: option<string>,
-        /// And which version of it, when that is known.
+        /// And its version, when that is said.
         version: option<string>,
     }
 
     /// What a package inherits from.
     variant parent {
-        none,
         /// The nearest workspace around it.
         nearest,
-        /// Another package: its workspace, and what that inherits.
+        /// The package of another manifest: its workspace, and what that inherits.
         at(place),
         /// Something that is not in the project: what it says is not known.
         elsewhere,
@@ -193,6 +192,16 @@ interface manifests {
         path: string,
     }
 
+    /// Where a package's code is, from its manifest's directory.
+    record layout {
+        /// The directories its modules start in.
+        roots: list<string>,
+        /// The directories where each file or directory is a program, with modules of its own.
+        programs: list<string>,
+        /// The files code gets by a name.
+        entries: list<entry>,
+    }
+
     /// What packages code of a package can name besides its own.
     enum visibility {
         /// Those its manifest needs.
@@ -214,24 +223,26 @@ interface manifests {
         unknown,
     }
 
-    record manifest {
-        /// What other manifests call the package.
+    /// What a manifest says of its package.
+    record %package {
+        /// What other manifests call it.
         name: option<string>,
-        version: version,
         /// What code of others calls it, when that is known.
         called: option<string>,
-        parent: parent,
-        /// When it is the root of one.
+        /// The version it is.
+        version: version,
+        /// What it inherits from, when it does.
+        inherits: option<parent>,
+        /// The workspace it is the root of, when it is one.
         workspace: option<workspace>,
-        /// The directories its modules start in, from its own.
-        roots: list<string>,
-        /// The directories where each file or directory is a program, with modules of its own.
-        programs: list<string>,
-        entries: list<entry>,
+        /// Where its code is.
+        layout: layout,
+        /// What it needs, in the order written.
         dependencies: list<dependency>,
+        /// What packages its code can name.
         visibility: visibility,
-        /// For itself, and what it needs.
-        instead: list<replacement>,
+        /// What is taken instead, for itself and what it needs.
+        replacements: list<replacement>,
     }
 }
 
@@ -300,14 +311,14 @@ world pack {
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,
 /// as what a lock file says, is another world: a module that does not answer it still loads.
 world packager {
-    use manifests.{manifest, workspace, fit};
+    use manifests.{%package, workspace, fit};
 
     /// What the manifest that is `text` says. An error is a mistake in it. `above` are those it
     /// inherits from by their place, the nearest first, as far as they are in the project: none
-    /// when it is asked the first time. Not `read`: built for a test, that would be everybody's.
-    export describe: func(text: string, above: list<string>) -> result<manifest, string>;
+    /// when it is asked the first time.
+    export manifest: func(text: string, above: list<string>) -> result<%package, string>;
     /// What the file that is `text`, and only says what a workspace is, says.
-    export gather: func(text: string) -> result<workspace, string>;
+    export workspace: func(text: string) -> result<workspace, string>;
     /// Whether a package of `version`, if it says one, is one that `range` takes.
     export fits: func(version: option<string>, range: string) -> fit;
 }
