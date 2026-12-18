@@ -23,53 +23,44 @@ pub(crate) fn references(
     references
 }
 
-/// What code names, imports and names being given left out.
+/// What code names: not a name being given, a part of a wider name, or what is in an import.
 fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Reference> {
-    let mut references = matches.references();
+    let references = matches.references();
     let captured: HashSet<usize> = references.iter().map(|(.., node)| node.id()).collect();
-    // Where a name is given, nothing is named by it.
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
-    references.retain(|(.., node)| !given.contains(&node.id()));
-    let within = Within {
-        imports: matches.spans(Capture::Import),
-        receivers: matches.spans(Capture::Receiver),
-        extended: matches.spans(Capture::Implements),
-    };
+    let imports = matches.spans(Capture::Import);
+    // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking up is slow,
+    // so only from inside another.
     let mut end = 0;
-    let mut used = Vec::new();
-    for (role, one, node) in references {
-        let bytes = one.bytes(node);
-        // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking
-        // up is slow, so only from inside another.
+    let mut is_part = |node: Node, bytes: Span| {
         let inside = bytes.end <= end;
         end = end.max(bytes.end);
-        let part = || node.parent().is_some_and(|outer| captured.contains(&outer.id()));
-        if (inside && part()) || within.imports.hold(bytes) {
-            continue;
-        }
-        let start = within.start(role, bytes);
-        used.push(Reference { start, ..reference(text, role, one, node, declarations) });
-    }
-    used
+        inside && node.parent().is_some_and(|outer| captured.contains(&outer.id()))
+    };
+    let used = references.into_iter().filter(|(_, one, node)| {
+        let bytes = one.bytes(*node);
+        !given.contains(&node.id()) && !is_part(*node, bytes) && !imports.hold(bytes)
+    });
+    let (extended, receivers) =
+        (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
+    let reference = |(role, one, node): (Role, &Match, Node)| {
+        let start = start(role, one.bytes(node), &extended, &receivers);
+        Reference { start, ..reference(text, role, one, node, declarations) }
+    };
+    used.map(reference).collect()
 }
 
-/// What a name may be written in that says where looking it up starts.
-struct Within {
-    imports: Spans,
-    receivers: Spans,
-    extended: Spans,
-}
-
-impl Within {
-    /// Where looking up what stands as `role` on `bytes` starts.
-    fn start(&self, role: Role, bytes: Span) -> Start {
-        match role {
-            _ if self.extended.hold(bytes) => Start::Outside,
-            Role::Type => Start::Inside,
-            _ if self.receivers.hold(bytes) => Start::Receiver,
-            _ => Start::Inside,
-        }
+/// Where looking up what stands as `role` on `bytes` starts: outside its declaration where it is
+/// in what that extends, one of `extended`; in the receiver where it is no type and is in code
+/// with one, one of `receivers`; else in its declaration.
+fn start(role: Role, bytes: Span, extended: &Spans, receivers: &Spans) -> Start {
+    if extended.hold(bytes) {
+        Start::Outside
+    } else if role != Role::Type && receivers.hold(bytes) {
+        Start::Receiver
+    } else {
+        Start::Inside
     }
 }
 
