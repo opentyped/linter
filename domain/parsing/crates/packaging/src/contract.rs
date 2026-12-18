@@ -3,7 +3,7 @@
 
 use word::path::along;
 
-use crate::pack::opentyped::packages::manifests::{self, Workspace};
+use crate::pack::manifests::{self, Workspace};
 use crate::{Dependency, Source};
 
 /// Makes every path `manifest` writes, in `directory`, from the root, but those of its entries

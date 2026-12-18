@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::Result;
 
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{Pack, Package, Settings, Tree, Workspace};
 use crate::{
     ancestry::Ancestry, contract, manifests::ManifestMap, membership::Membership, resolve::resolve,
@@ -39,7 +39,7 @@ impl Packages {
         for pack in &packs {
             let manifests = ManifestMap::read(tree, pack)?;
             workspaces.extend(manifests.workspaces()?);
-            let files = pack.workspaces().into_iter().flat_map(|name| tree.find_by_name(name));
+            let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
             for path in files {
                 workspaces.push(Workspace::read(tree, pack, path)?);
             }

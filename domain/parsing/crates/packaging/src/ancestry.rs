@@ -4,7 +4,7 @@ use std::iter;
 
 use word::path::{parent, within};
 
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{
     Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
     manifests::ManifestMap,

@@ -6,7 +6,7 @@ use lang::Language;
 use word::path::{join, parent, within};
 
 use crate::Name;
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{ancestry::Ancestry, exports::Exports, membership::Membership};
 
 /// A package of the project.

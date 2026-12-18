@@ -26,7 +26,7 @@ mod workspace;
 
 pub use pack::{
     Pack,
-    opentyped::packages::manifests::{
+    manifests::{
         Dependency, Entry, Fit, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
         Replacement, Requirement, Source, Version, Visibility,
     },

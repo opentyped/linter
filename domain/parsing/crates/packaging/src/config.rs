@@ -5,7 +5,7 @@ use std::iter;
 use anyhow::{Context as _, Result};
 use word::path::{along, parent, starts};
 
-use crate::pack::mapper::opentyped::packages::mappings::{self as said, File};
+use crate::pack::mappings::{self as said, File};
 use crate::{
     Pack, Package, Tree,
     alias::{Alias, Aliases},

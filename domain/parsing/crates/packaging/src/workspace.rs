@@ -6,7 +6,7 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use word::path::parent;
 
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{Pack, Tree, contract, members::Members};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.

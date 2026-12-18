@@ -25,7 +25,7 @@ impl Settings {
             }
             Ok(all)
         };
-        pack.kinds().iter().map(read).collect::<Result<_>>().map(Self)
+        pack.alias_kinds().iter().map(read).collect::<Result<_>>().map(Self)
     }
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.

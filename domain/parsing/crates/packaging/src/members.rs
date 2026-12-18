@@ -4,7 +4,7 @@ use anyhow::Result;
 use word::path::along;
 
 use crate::glob::Glob;
-use crate::pack::opentyped::packages::manifests::{self, Pattern};
+use crate::pack::manifests;
 
 /// The globs a workspace takes its packages by, in order: the last that matches one decides.
 #[derive(Clone, Debug)]
@@ -20,11 +20,15 @@ enum Clause {
 impl Members {
     /// What `members`, said in `directory`, are: its own directory first, when it is one.
     pub(crate) fn new(directory: &str, members: &manifests::Members) -> Result<Self> {
-        let root = members.root.then(|| Pattern::Include(".".to_owned()));
-        let clause = |pattern: &Pattern| {
+        let root = members.root.then(|| manifests::Pattern::Include(".".to_owned()));
+        let clause = |pattern: &manifests::Pattern| {
             Ok(match pattern {
-                Pattern::Include(glob) => Clause::Include(along(directory, glob).parse()?),
-                Pattern::Exclude(glob) => Clause::Exclude(along(directory, glob).parse()?),
+                manifests::Pattern::Include(glob) => {
+                    Clause::Include(along(directory, glob).parse()?)
+                }
+                manifests::Pattern::Exclude(glob) => {
+                    Clause::Exclude(along(directory, glob).parse()?)
+                }
             })
         };
         let all = root.iter().chain(&members.patterns);

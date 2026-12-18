@@ -6,7 +6,7 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use word::path::{along, parent};
 
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{Pack, Parent, Place, Tree, Version, Workspace, contract};
 
 /// What each manifest of a family of languages says, by its path, in the order of the files. Paths
@@ -22,7 +22,7 @@ impl ManifestMap {
     /// What those `pack` reads in `tree` say. One that inherits from others by their place is
     /// read again with their texts: where they are is only known from what each says alone.
     pub(crate) fn read(tree: Tree, pack: &Pack) -> Result<Self> {
-        let named = pack.manifests().into_iter().flat_map(|name| tree.find_by_name(name));
+        let named = pack.manifest_name().into_iter().flat_map(|name| tree.find_by_name(name));
         let texts = named.map(|path| Ok((path.as_str(), tree.text(path)?)));
         let texts: BTreeMap<&str, String> = texts.collect::<Result<_>>()?;
         let read =

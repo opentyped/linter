@@ -3,7 +3,7 @@
 use anyhow::Result;
 use word::path::parent;
 
-use crate::pack::opentyped::packages::manifests;
+use crate::pack::manifests;
 use crate::{
     Dependency, Name, Pack, Requirement, Source, Version, answer::Answer, membership::Membership,
 };
