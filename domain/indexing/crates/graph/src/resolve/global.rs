@@ -5,7 +5,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{Anchor, DeclarationId, Given, Inheritance, Kind, Outer};
+use lang::{Anchor, DeclarationId, Given, Inheritance, Kind, Nesting};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
@@ -168,11 +168,11 @@ fn elsewhere<'a>(
     chase: &Chase<'_, 'a>,
 ) -> Qualified {
     let (scope, sight) = (site.language.definition.imports.scope, Sight { resolver, site });
-    if scope.around == Outer::All {
+    if scope.around == Nesting::All {
         return nested(resolver, site, want, parts, chase);
     }
     // Where modules are in no other, only a function comes with everything of one.
-    let comes = scope.around != Outer::Nothing || (parts.len() == 1 && want.role == Role::Value);
+    let comes = scope.around != Nesting::Nothing || (parts.len() == 1 && want.role == Role::Value);
     let opens = ImportMap::opening(site.files, site.from, &parts[0]);
     let opens = opens.filter(|one| comes && !chase.used.contains(one));
     let sources: Vec<Vec<String>> =

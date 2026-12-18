@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Kind, Language, Outer};
+use lang::{Kind, Language, Nesting};
 
 use crate::file::Files;
 
@@ -25,7 +25,7 @@ impl<'a> NamespaceMap<'a> {
             let separator = &language.definition.imports.separator;
             // One that is written around what is in it says so itself.
             let modules = files.declarations_of(file).iter().filter(|node| {
-                language.definition.imports.scope.around == Outer::All
+                language.definition.imports.scope.around == Nesting::All
                     && node.syntax.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module.id).join(separator));

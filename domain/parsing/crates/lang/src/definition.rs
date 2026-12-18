@@ -8,7 +8,7 @@ mod home;
 mod inheritance;
 mod modules;
 mod naming;
-mod outer;
+mod nesting;
 mod packaging;
 mod query;
 mod scope;
@@ -21,7 +21,7 @@ use serde::Deserialize;
 pub(crate) use self::query::Query;
 pub use self::{
     anchor::Anchor, bare::Bare, grammar::Grammar, home::Home, inheritance::Inheritance,
-    modules::ModuleSystem, naming::Naming, outer::Outer, packaging::Packaging, scope::Scope,
+    modules::ModuleSystem, naming::Naming, nesting::Nesting, packaging::Packaging, scope::Scope,
     typing::Typing,
 };
 use crate::Kind;
