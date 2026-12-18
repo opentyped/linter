@@ -20,7 +20,6 @@ use crate::{
 pub enum Question {
     /// List the architects: agents that each judge one thing of an architecture, in the order they work, and
     /// whose work holds. The linter says so, and not who did it.
-    #[command(name = "list")]
     Architects {},
     /// Say how to have the architects judge this repository: which agents to start, in which order, each told
     /// by `architect`, and who writes the report. Ask this first.
@@ -28,7 +27,6 @@ pub enum Question {
     /// Say all that one of them is told: what to do, with what, and when it is done. Give it to an agent of
     /// its own. Refused while one before it is not done. A new look begins: what it noted before, of its subject,
     /// is forgotten.
-    #[command(name = "told")]
     Architect {
         /// What it is called.
         name: String,
