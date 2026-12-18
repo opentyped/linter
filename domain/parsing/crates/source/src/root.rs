@@ -29,7 +29,7 @@ impl Root {
     /// # Errors
     ///
     /// When there is no `here`.
-    pub fn find(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
+    pub fn nearest(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
         let here = here.canonicalize().with_context(|| here.display().to_string())?;
         // What is in no repository has no edge.
         let top = Repository::open(&here).ok().map(|repository| repository.top().to_owned());

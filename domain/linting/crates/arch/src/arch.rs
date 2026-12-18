@@ -49,8 +49,8 @@ impl Arch {
     ///
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let Some(root) = Root::find(directory, |above| above.join(Spec::FILE).is_file())? else {
-            let old = Root::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+        let Some(root) = Root::nearest(directory, |above| above.join(Spec::FILE).is_file())? else {
+            let old = Root::nearest(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
             ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
             return Ok(None);
         };
@@ -69,7 +69,7 @@ impl Arch {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let has_spec = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Root { directory: root, .. }) = Root::find(&directory, has_spec)? {
+        if let Some(Root { directory: root, .. }) = Root::nearest(&directory, has_spec)? {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }

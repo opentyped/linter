@@ -176,5 +176,5 @@ impl Index {
 fn repository(directory: &Path) -> Result<Root> {
     let repository = Repository::open(directory)?;
     let has_place = |above: &Path| Storage::has_arch(above) || above == repository.top();
-    Root::find(directory, has_place)?.context("it is in no directory")
+    Root::nearest(directory, has_place)?.context("it is in no directory")
 }
