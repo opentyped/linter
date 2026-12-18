@@ -11,10 +11,12 @@ brief: |
      mark, and what belongs in the second is not yours to plan.
   2. Take each function and type of the code you judge: `outline`, `show`. It is generic where what it takes, gives
      and uses is the language's own, or of the generic layer, and not one word of the domain is needed to say what it
-     does. Classify each by the part of the standard library it extends, and that is the word it lives under: `time`
-     for `now()`, `fs` for a walk up the directories, `hash` for a digest in hex.
+     does. Classify each by its subject, what its main input means, not how it is
+     stored, and by the reference that gathers the operations on that subject: a part of Go's, Rust's, Python's,
+     Java's or .NET's standard library, or a widely used library. That reference is the word it lives under and
+     its boundary: `time` for `now()`, `path` for a slash-separated path's parent, `strings` for a text's prefix.
      Where it extends no part of the standard library, ask what one must know to write it, and walk up from its word
-     to the field it is a word of: a doc comment is a part of a language's syntax. The field names the package, and
+     to the field it is a word of: a header is a part of an HTTP message. The field names the package, and
      says where it lives: here, from a well-known library, or in the domain.
   3. Read the marks left before, here and in other packages: `notes`, those by "generic". Look across the whole
      codebase for the same work written elsewhere, `like` and `find`, and in the generic layer for where it already
