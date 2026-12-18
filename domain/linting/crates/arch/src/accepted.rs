@@ -145,6 +145,14 @@ mod tests {
     }
 
     #[test]
+    fn what_a_rule_not_asked_found_is_never_gone() {
+        let accepted: Accepted = [found("by a program", 1)].iter().collect();
+        let mut report = Report { unasked: vec!["each".to_owned()], ..Report::default() };
+        accepted.settle(&mut report);
+        assert!(report.findings.is_empty());
+    }
+
+    #[test]
     fn only_problems_are_read_and_layers_passed_over() {
         // What each layer used, kept up to 0.1.3, says nothing that is read: a line of it may name nothing.
         assert_eq!("layers {\n    api\n}\n".parse::<Accepted>().ok(), Some(Accepted::default()));
