@@ -11,10 +11,7 @@ use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder, Languages, digest};
 use store::{Declaration, Reading, Store};
 
-use crate::{
-    definition::{Definition, Part},
-    model::Model,
-};
+use crate::embedding::{Definition, Model};
 
 /// Where a repository keeps it, beside what else is kept of one.
 const HOME: &str = "arch";
@@ -41,7 +38,7 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = folder(directory)?;
-        Model::new(&Definition::own()?, |part| cache.get(&part.url, &part.sha256))?;
+        Model::fetch(&Definition::own()?, cache)?;
         let home = folder.root.join(HOME);
         Self::of(folder, home, cache)
     }
@@ -130,16 +127,13 @@ impl Index {
     ///
     /// Never, when this was built as it was tested.
     pub fn has_meaning(&self) -> Result<bool> {
-        let definition = Definition::own()?;
-        let parts = [&definition.weights, &definition.words, &definition.config];
-        Ok(parts.iter().all(|part| self.cache.has(&part.sha256)))
+        Ok(Definition::own()?.is_kept(&self.cache))
     }
 
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
         if self.model.get().is_none() && self.has_meaning()? {
-            let kept = |part: &Part| self.cache.get(&part.url, &part.sha256);
-            let model = Model::new(&Definition::own()?, kept)?;
+            let model = Model::fetch(&Definition::own()?, &self.cache)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }
         Ok(self.model.get())

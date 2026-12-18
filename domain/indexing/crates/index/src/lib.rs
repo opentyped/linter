@@ -2,11 +2,10 @@
 //! finds what is there now. What can be asked of it is the same for who types it and for an agent.
 
 mod answer;
-mod definition;
+mod embedding;
 mod explore;
 mod found;
 mod index;
-mod model;
 mod query;
 mod reader;
 mod says;
