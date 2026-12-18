@@ -50,12 +50,12 @@ impl From<spec::Place> for Place {
     }
 }
 
-impl From<&manifest::Version> for Version {
-    fn from(version: &manifest::Version) -> Self {
-        match version {
-            manifest::Version::Unsaid => Self::Unsaid,
-            manifest::Version::Unknown => Self::Unknown,
-            manifest::Version::Is(version) => Self::Is(version.clone()),
+impl From<&manifest::Requirement> for Version {
+    fn from(requirement: &manifest::Requirement) -> Self {
+        match requirement {
+            manifest::Requirement::Unsaid => Self::Unsaid,
+            manifest::Requirement::Unknown => Self::Unknown,
+            manifest::Requirement::Said(range) => Self::Is(range.clone()),
         }
     }
 }
@@ -64,9 +64,9 @@ impl From<&manifest::Source> for Source {
     fn from(source: &manifest::Source) -> Self {
         match source {
             manifest::Source::Registry => Self::Registry,
-            manifest::Source::Project => Self::Project,
-            manifest::Source::Together => Self::Together,
-            manifest::Source::Directory(path) => Self::Directory(path.clone()),
+            manifest::Source::Member => Self::Project,
+            manifest::Source::Linked => Self::Together,
+            manifest::Source::Local(path) => Self::Directory(path.clone()),
             manifest::Source::Address(address) => Self::Address(address.clone()),
             manifest::Source::Inherited(name) => Self::Inherited(name.clone()),
             manifest::Source::Unknown => Self::Unknown,
@@ -77,10 +77,10 @@ impl From<&manifest::Source> for Source {
 impl From<&manifest::Dependency> for Dependency {
     fn from(one: &manifest::Dependency) -> Self {
         Self {
-            called: one.called.clone(),
-            renamed: one.renamed,
+            called: one.called.text().map(str::to_owned),
+            renamed: matches!(one.called, manifest::Name::Given(_)),
             package: one.package.clone(),
-            version: (&one.version).into(),
+            version: (&one.requirement).into(),
             purpose: one.purpose.map(Purpose::from),
             optional: one.optional,
             source: (&one.source).into(),

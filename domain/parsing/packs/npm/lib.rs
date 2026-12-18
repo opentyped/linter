@@ -8,9 +8,9 @@ use anyhow::Result;
 use nodejs_semver as semver;
 use offered::entries;
 use pack::{
-    Called, Dependency, Fit, Key, Layout, Line, Linking, Mapping, Members, Offer, Offers, Pack,
-    Package, Parent, Pattern, Purpose, Range, Replacement, Source, Stated, Text, Version,
-    Visibility, Workspace,
+    Dependency, Fit, Key, Layout, Line, Linking, Mapping, Members, Name, Offer, Offers, Pack,
+    Package, Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
+    Workspace,
     json::{Document, Value},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
@@ -54,7 +54,8 @@ impl Pack for Npm {
                 ..Layout::default()
             },
             dependencies: TABLES.iter().flat_map(needs).collect(),
-            version: Version::written(document.at("version").and_then(Value::text)).into(),
+            version: Version::written(document.at("version").and_then(Value::text))
+                .unwrap_or_default(),
             // Bun has its catalogs here; those of others are elsewhere.
             workspace: root.map(|root| Workspace {
                 offers: Offers::Partial(offers(document).chain(offers(root)).collect()),
@@ -102,13 +103,13 @@ impl Pack for Npm {
     }
 
     /// Whether npm links a package of `version` where `needed` is asked for.
-    fn fits(version: Option<&Version>, range: &Range) -> Fit {
-        if range.as_ref() == ANY {
+    fn fits(version: Option<&str>, range: &str) -> Fit {
+        if range == ANY {
             return Fit::Yes;
         }
         // A name, as `latest`, is a version only the registry knows.
-        let Ok(range) = semver::Range::parse(range.as_ref()) else { return Fit::Unknown };
-        let version = version.and_then(|it| semver::Version::parse(it.as_ref()).ok());
+        let Ok(range) = semver::Range::parse(range) else { return Fit::Unknown };
+        let version = version.and_then(|it| semver::Version::parse(it).ok());
         version.is_some_and(|it| it.satisfies(&range)).into()
     }
 
@@ -132,7 +133,7 @@ fn instead(document: Value) -> Vec<Replacement> {
         let Some(name) = asked(&one.by) else { continue };
         let own = |(table, _): &(&str, _)| document.at(table)?.at(&name)?.text();
         if let Some(how) = TABLES.iter().find_map(own) {
-            one.by = dependency(&one.by.package, one.by.line, how);
+            one.by = dependency(&one.by.package, Line::from(one.by.line), how);
         }
     }
     instead
@@ -172,7 +173,11 @@ fn dependency(name: &str, line: Line, how: &str) -> Dependency {
     }
     // Nothing is any version.
     let how = if how.trim().is_empty() { ANY } else { how };
-    Dependency { requirement: Range::written(Some(how)).into(), source: Source::Linked, ..own }
+    Dependency {
+        requirement: Requirement::written(Some(how)).unwrap_or_default(),
+        source: Source::Linked,
+        ..own
+    }
 }
 
 /// What the catalog without a name is called.
@@ -216,14 +221,14 @@ fn replacement(key: Key, how: &str, of: Option<&str>) -> Replacement {
     let name = overridden(key.name, of);
     // One that is only for some says which in more than its name.
     let certain = key.name == "." || (name == key.name && of.is_none());
-    let version = if certain { Stated::Unsaid } else { Stated::Unknown };
+    let version = if certain { Version::Unsaid } else { Version::Unknown };
     Replacement { version, ..Replacement::of(dependency(name, key.line, how)) }
 }
 
 /// What `one`, when it is `$name`, is called.
 fn asked(one: &Dependency) -> Option<String> {
-    let Stated::Said(range) = &one.requirement else { return None };
-    range.as_ref().strip_prefix('$').map(str::to_owned)
+    let Requirement::Said(range) = &one.requirement else { return None };
+    range.strip_prefix('$').map(str::to_owned)
 }
 
 /// What the mapping `value` says in text: each key, its line and that.
@@ -255,14 +260,15 @@ fn other(own: Dependency, rest: &str) -> Dependency {
         None if rest
             .starts_with(|first: char| first.is_ascii_digit() || "^~><=*".contains(first)) =>
         {
-            return Dependency { requirement: Range::written(Some(rest)).into(), ..own };
+            let requirement = Requirement::written(Some(rest)).unwrap_or_default();
+            return Dependency { requirement, ..own };
         }
         None => (rest, ""),
     };
     Dependency {
         package: package.to_owned(),
-        called: Called::Renamed(own.package.clone()),
-        requirement: Range::written(Some(version)).into(),
+        called: Name::Given(own.package.clone()),
+        requirement: Requirement::written(Some(version)).unwrap_or_default(),
         ..own
     }
 }
@@ -270,7 +276,7 @@ fn other(own: Dependency, rest: &str) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Line, Purpose, Range, Source, Stated, Text, Version};
+    use pack::{Line, Purpose, Requirement, Source, Text, Version};
 
     use pack::{Fit, Pack as _};
 
@@ -282,7 +288,7 @@ mod tests {
             let one = dependency("own", Line::from(1), how);
             (one.package, one.source, one.requirement)
         };
-        let is = |text: &str| Range::written(Some(text)).into();
+        let is = |text: &str| Requirement::Said(text.to_owned());
         let own = |source, version| ("own".to_owned(), source, version);
         let other = |name: &str, source, version| (name.to_owned(), source, version);
         assert_eq!(read("^19"), own(Source::Linked, is("^19")));
@@ -294,7 +300,7 @@ mod tests {
         for path in
             ["../near", "file:../near", "link:../near", "portal:../near", "workspace:../near"]
         {
-            assert_eq!(read(path), own(Source::Local("../near".into()), Stated::Unsaid));
+            assert_eq!(read(path), own(Source::Local("../near".to_owned()), Requirement::Unsaid));
         }
         for far in [
             "owner/far#main",
@@ -304,30 +310,25 @@ mod tests {
             "./y.tgz",
             "x.tgz",
         ] {
-            assert_eq!(read(far), own(Source::Address(far.to_owned()), Stated::Unsaid));
+            assert_eq!(read(far), own(Source::Address(far.to_owned()), Requirement::Unsaid));
         }
         assert_eq!(
             read("catalog:"),
-            own(Source::Inherited("default:own".to_owned()), Stated::Unsaid)
+            own(Source::Inherited("default:own".to_owned()), Requirement::Unsaid)
         );
         assert_eq!(
             read("catalog:old"),
-            own(Source::Inherited("old:own".to_owned()), Stated::Unsaid)
+            own(Source::Inherited("old:own".to_owned()), Requirement::Unsaid)
         );
     }
 
     #[test]
-    fn links_what_fits() -> Result<()> {
-        let fits = |version: Option<&str>, range: &str| -> Result<Fit> {
-            let range = Range::written(Some(range)).ok_or_else(|| anyhow::anyhow!("no range"))?;
-            Ok(Npm::fits(Version::written(version).as_ref(), &range))
-        };
-        assert_eq!(fits(Some("1.4.0"), "^1.2")?, Fit::Yes);
-        assert_eq!(fits(Some("2.0.0"), "1.x || >=2.0.0 <3")?, Fit::Yes);
-        assert_eq!(fits(Some("10.0.0"), "5.5.4")?, Fit::No);
-        assert_eq!((fits(None, "*")?, fits(None, "^1")?), (Fit::Yes, Fit::No));
-        assert_eq!(fits(Some("1.0.0"), "latest")?, Fit::Unknown);
-        Ok(())
+    fn links_what_fits() {
+        assert_eq!(Npm::fits(Some("1.4.0"), "^1.2"), Fit::Yes);
+        assert_eq!(Npm::fits(Some("2.0.0"), "1.x || >=2.0.0 <3"), Fit::Yes);
+        assert_eq!(Npm::fits(Some("10.0.0"), "5.5.4"), Fit::No);
+        assert_eq!((Npm::fits(None, "*"), Npm::fits(None, "^1")), (Fit::Yes, Fit::No));
+        assert_eq!(Npm::fits(Some("1.0.0"), "latest"), Fit::Unknown);
     }
 
     #[test]
@@ -344,7 +345,7 @@ mod tests {
         );
         assert_eq!(said.dependencies[0].purpose, Some(Purpose::Peer));
         let instead = said.replacements.iter();
-        let instead = instead.map(|one| (&*one.by.package, one.version == Stated::Unsaid));
+        let instead = instead.map(|one| (&*one.by.package, one.version == Version::Unsaid));
         assert_eq!(instead.collect::<Vec<_>>(), [("far", true), ("one", false)]);
         Ok(())
     }

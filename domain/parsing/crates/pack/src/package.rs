@@ -8,7 +8,7 @@ pub use layout::Layout;
 pub use parent::Parent;
 pub use visibility::Visibility;
 
-use crate::{Dependency, Replacement, Stated, Version, Workspace};
+use crate::{Dependency, Replacement, Version, Workspace};
 
 /// What a manifest says of its package.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub struct Package {
     /// What code of others calls it, when that is known.
     pub called: Option<String>,
     /// The version it is.
-    pub version: Stated<Version>,
+    pub version: Version,
     /// What it inherits from, when it does.
     pub inherits: Option<Parent>,
     /// The workspace it is the root of, when it is one.
@@ -40,7 +40,7 @@ impl Package {
         Self {
             called: name.clone(),
             name,
-            version: Stated::Unsaid,
+            version: Version::Unsaid,
             inherits: None,
             workspace: None,
             layout: Layout::default(),

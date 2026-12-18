@@ -5,7 +5,7 @@ use std::sync::Arc;
 use lang::Language;
 use word::path::{join, parent, within};
 
-use crate::Manifest;
+use crate::{Manifest, Name};
 use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
 
 /// A package of the project.
@@ -76,7 +76,7 @@ impl Package {
     /// Whether code calls what it needs as its manifest does.
     #[must_use]
     pub fn calls_so(&self) -> bool {
-        self.manifest.dependencies.iter().all(|one| one.called.is_some())
+        self.manifest.dependencies.iter().all(|one| one.called != Name::Namespaced)
     }
 
     /// Where the modules of the program at `path` start, when it is one of several here.

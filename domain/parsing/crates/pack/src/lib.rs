@@ -17,7 +17,6 @@
 //! `manifest`.
 
 mod dependency;
-mod fit;
 pub mod json;
 mod key;
 mod line;
@@ -28,28 +27,23 @@ mod pack;
 mod package;
 mod path;
 mod pattern;
-mod range;
 mod replacement;
-mod stated;
 mod text;
 pub mod toml;
 mod version;
 mod workspace;
 
-pub use dependency::{Called, Dependency, Purpose, Source};
-pub use fit::Fit;
 pub use key::Key;
 pub use line::Line;
 pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
 pub use module::bindings::export;
+pub use module::bindings::opentyped::packages::manifests::{
+    Dependency, Fit, Name, Purpose, Replacement, Requirement, Source, Version,
+};
 pub use pack::Pack;
 pub use package::{Entry, Layout, Package, Parent, Visibility};
 pub use path::Path;
 pub use pattern::Pattern;
-pub use range::Range;
-pub use replacement::Replacement;
-pub use stated::Stated;
 pub use text::Text;
-pub use version::Version;
 pub use workspace::{Linking, Members, Offer, Offers, Reach, Workspace};

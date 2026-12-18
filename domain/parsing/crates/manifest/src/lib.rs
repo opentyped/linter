@@ -15,6 +15,7 @@ mod mapping;
 mod mappings;
 mod members;
 mod membership;
+mod name;
 mod pack;
 mod package;
 mod packages;
@@ -28,8 +29,8 @@ pub use pack::{
     Pack,
     aliaser::opentyped::packages::aliases::{Alias as Said, Aliasing, Covers, Other, Spot},
     opentyped::packages::manifests::{
-        Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
-        Version,
+        Dependency, Entry, Fit, Manifest, Name, Offer, Parent, Place, Purpose, Reach, Replacement,
+        Requirement, Source, Version,
     },
 };
 pub use package::Package;

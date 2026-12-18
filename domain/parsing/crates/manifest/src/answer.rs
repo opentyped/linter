@@ -1,5 +1,7 @@
 //! Answers to what may not be known.
 
+use crate::Fit;
+
 /// The answer to a question of yes or no, which may not be known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
@@ -15,6 +17,16 @@ impl Answer {
             (Self::No, _) | (_, Self::No) => Self::No,
             (Self::Yes, Self::Yes) => Self::Yes,
             _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<Fit> for Answer {
+    fn from(fit: Fit) -> Self {
+        match fit {
+            Fit::Yes => Self::Yes,
+            Fit::No => Self::No,
+            Fit::Unknown => Self::Unknown,
         }
     }
 }

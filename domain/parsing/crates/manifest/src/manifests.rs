@@ -68,7 +68,7 @@ impl ManifestMap {
         let at = |one: &str| one == full || parent(one) == full && name(one) == name(path);
         let called = |one: &Manifest| place.name.is_none() || one.name == place.name;
         let of = |one: &Manifest| match (&place.version, &one.version) {
-            (Some(asked), Version::Is(version)) => asked == version,
+            (Some(asked), Version::Said(version)) => asked == version,
             _ => true,
         };
         let found = self.map.iter().find(|(one, said)| at(one) && called(said) && of(said));

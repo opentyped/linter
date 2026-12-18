@@ -57,9 +57,9 @@ impl<'a> Packages<'a> {
         let far = around.first()?.manifest.reach == Reach::Around;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
-            let needs = needs
-                .filter(|one| one.called.as_ref().is_some_and(|it| starts(text, it, separator)));
-            needs.max_by_key(|one| one.called.as_ref().map_or(0, String::len))
+            let needs =
+                needs.filter(|one| one.called.text().is_some_and(|it| starts(text, it, separator)));
+            needs.max_by_key(|one| one.called.text().map_or(0, str::len))
         })
     }
 
@@ -73,8 +73,8 @@ impl<'a> Packages<'a> {
     ) -> Option<(&'a Package, usize)> {
         let separator = &language.imports().separator;
         if let Some(one) = self.dependency(language, file, text) {
-            let Source::Directory(directory) = &one.source else { return None };
-            let called = one.called.as_ref().map_or(0, String::len);
+            let Source::Local(directory) = &one.source else { return None };
+            let called = one.called.text().map_or(0, str::len);
             return Some((self.of(language).find(|one| one.directory() == directory)?, called));
         }
         let near = self.around(language, file).into_iter().next();

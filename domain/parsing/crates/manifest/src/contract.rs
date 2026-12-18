@@ -33,7 +33,7 @@ pub(crate) fn stated(manifest: &mut Manifest) -> impl Iterator<Item = &mut Depen
 }
 
 fn root_dependency(one: &mut Dependency, directory: &str) {
-    if let Source::Directory(path) = &mut one.source {
+    if let Source::Local(path) = &mut one.source {
         *path = along(directory, path);
     }
 }

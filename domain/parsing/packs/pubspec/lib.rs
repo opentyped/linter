@@ -2,8 +2,8 @@
 
 use anyhow::{Context as _, Result};
 use pack::{
-    Called, Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Range,
-    Replacement, Source, Stated, Text, Version, Workspace,
+    Dependency, Fit, Layout, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Requirement, Source, Text, Version, Workspace,
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
@@ -40,7 +40,7 @@ impl Pack for Pub {
         let name = said(&document, "name");
         Ok(Package {
             called: name.map(called),
-            version: Version::written(said(&document, "version")).into(),
+            version: Version::written(said(&document, "version")).unwrap_or_default(),
             workspace: (!together.is_empty()).then(|| Workspace::of(Members::of(together))),
             layout: Layout { roots: vec!["lib".into()], ..Layout::default() },
             dependencies: TABLES.iter().flat_map(needs).collect(),
@@ -50,7 +50,7 @@ impl Pack for Pub {
     }
 
     /// One of the workspace is taken, or nothing is: <https://dart.dev/tools/pub/workspaces>.
-    fn fits(_: Option<&Version>, _: &Range) -> Fit {
+    fn fits(_: Option<&str>, _: &str) -> Fit {
         Fit::Yes
     }
 }
@@ -70,11 +70,11 @@ fn dependency(name: &str, line: Line, how: &MarkedYaml) -> Dependency {
         (_, Some(path)) => Source::Local(path.into()),
         _ => Source::Linked,
     };
-    let range = Range::written(how.data.as_str().or_else(|| said(how, "version")));
+    let requirement = Requirement::written(how.data.as_str().or_else(|| said(how, "version")));
     Dependency {
-        called: Called::Package(called(name)),
+        called: Name::Own(called(name)),
         // None is whatever the SDK has, or anything.
-        requirement: range.map_or(Stated::Unknown, Stated::Said),
+        requirement: requirement.unwrap_or(Requirement::Unknown),
         source,
         ..Dependency::on(name, line)
     }
@@ -88,7 +88,7 @@ fn said<'a>(value: &'a MarkedYaml, key: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source, Stated, Text};
+    use pack::{Purpose, Requirement, Source, Text};
 
     use pack::Pack as _;
 
@@ -100,17 +100,17 @@ mod tests {
         let said = Pub::manifest(&Text::from(text), &[])?;
         assert_eq!(said.called.as_deref(), Some("package:app"));
         let all = said.dependencies.iter();
-        let all = all.map(|one| (&*one.package, &one.source, u32::from(one.line)));
+        let all = all.map(|one| (&*one.package, &one.source, one.line));
         assert_eq!(
             all.collect::<Vec<_>>(),
             [
                 ("http", &Source::Linked, 5),
                 ("flutter", &Source::Linked, 6),
-                ("near", &Source::Local("../near".into()), 8),
+                ("near", &Source::Local("../near".to_owned()), 8),
                 ("far", &Source::Address("https://x.y/far".to_owned()), 11),
             ]
         );
-        assert_eq!(said.dependencies[1].requirement, Stated::Unknown);
+        assert_eq!(said.dependencies[1].requirement, Requirement::Unknown);
         assert_eq!(said.dependencies[3].purpose, Some(Purpose::Development));
         Ok(())
     }

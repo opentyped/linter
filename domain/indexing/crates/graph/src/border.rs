@@ -32,7 +32,7 @@ impl Borders {
         for one in bound() {
             let family = one.language.family();
             let others = one.manifest.dependencies.iter().filter_map(|other| match &other.source {
-                Source::Directory(directory) => known.get(&(family, directory.as_str())),
+                Source::Local(directory) => known.get(&(family, directory.as_str())),
                 _ => None,
             });
             direct[known[&(family, one.directory())]].extend(others);

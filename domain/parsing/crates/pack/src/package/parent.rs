@@ -1,4 +1,4 @@
-use crate::{Path, Version};
+use crate::Path;
 
 /// What a package inherits from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,7 +12,7 @@ pub enum Parent {
         /// What the package there is called: when it is another, it is not the one.
         name: Option<String>,
         /// And its version, when that is said.
-        version: Option<Version>,
+        version: Option<String>,
     },
     /// Something that is not in the project: what it says is not known.
     Elsewhere,

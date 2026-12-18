@@ -4,8 +4,8 @@
 
 use anyhow::Result;
 use pack::{
-    Called, Dependency, Layout, Line, Members, Pack, Package, Pattern, Purpose, Range, Replacement,
-    Source, Stated, Text, Workspace,
+    Dependency, Layout, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Requirement, Source, Text, Workspace,
     toml::{Item, Root},
 };
 
@@ -116,7 +116,7 @@ fn normal(name: &str) -> String {
 }
 
 fn named(name: &str, line: Line) -> Dependency {
-    Dependency { called: Called::Unnamed, ..Dependency::on(&normal(name), line) }
+    Dependency { called: Name::Namespaced, ..Dependency::on(&normal(name), line) }
 }
 
 /// Where uv says what is taken from where.
@@ -125,9 +125,11 @@ const SOURCES: &[&str] = &["tool", "uv", "sources"];
 /// `one`, from where `how`, a version or a table, says; from each of several, by where it runs:
 /// one at least.
 fn sourced(one: &Dependency, how: Item) -> Vec<Dependency> {
-    let each =
-        how.items().flat_map(|how| sourced(&Dependency { line: how.line(), ..one.clone() }, how));
-    let each: Vec<_> = each.map(|one| Dependency { requirement: Stated::Unknown, ..one }).collect();
+    let each = how
+        .items()
+        .flat_map(|how| sourced(&Dependency { line: how.line().into(), ..one.clone() }, how));
+    let each: Vec<_> =
+        each.map(|one| Dependency { requirement: Requirement::Unknown, ..one }).collect();
     if !each.is_empty() {
         return each;
     }
@@ -141,8 +143,8 @@ fn sourced(one: &Dependency, how: Item) -> Vec<Dependency> {
     };
     let requirement = match how.text().or_else(|| said("version")) {
         // Only somewhere: elsewhere it may be another.
-        _ if said("markers").or_else(|| said("python")).is_some() => Stated::Unknown,
-        Some(version) => Range::written(Some(version)).into(),
+        _ if said("markers").or_else(|| said("python")).is_some() => Requirement::Unknown,
+        Some(version) => Requirement::written(Some(version)).unwrap_or_default(),
         None => one.requirement.clone(),
     };
     // Poetry's extras.
@@ -171,9 +173,11 @@ fn dependency(text: &str, line: Line) -> Dependency {
     }
     let (version, only) = rest.split_once(';').unwrap_or((rest, ""));
     let requirement = match only.trim() {
-        "" => Range::written(Some(version.trim().trim_matches(['(', ')']))).into(),
+        "" => {
+            Requirement::written(Some(version.trim().trim_matches(['(', ')']))).unwrap_or_default()
+        }
         // Only somewhere: elsewhere it may be another.
-        _ => Stated::Unknown,
+        _ => Requirement::Unknown,
     };
     Dependency { requirement, ..own }
 }
@@ -181,7 +185,7 @@ fn dependency(text: &str, line: Line) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Line, Purpose, Range, Source, Stated, Text};
+    use pack::{Line, Purpose, Requirement, Source, Text};
 
     use pack::Pack as _;
 
@@ -193,10 +197,10 @@ mod tests {
         let socks = dependency("requests[socks]>=2, <3", line);
         assert_eq!(
             (&*socks.package, socks.requirement),
-            ("requests", Range::written(Some(">=2, <3")).into())
+            ("requests", Requirement::Said(">=2, <3".to_owned()))
         );
         let some = dependency("requests==1; os_name == \"nt\"", line);
-        assert_eq!(some.requirement, Stated::Unknown);
+        assert_eq!(some.requirement, Requirement::Unknown);
         assert_eq!(dependency("Py_YAML", line).package, "py-yaml");
         let far = dependency("far @ https://x.y/far.zip ; python_version > \"3\"", line);
         assert_eq!(far.source, Source::Address("https://x.y/far.zip".to_owned()));
@@ -224,7 +228,7 @@ mod tests {
             all.collect::<Vec<_>>(),
             [
                 ("hatchling", &Source::Registry, Some(Purpose::Build)),
-                ("near", &Source::Local("../near".into()), Some(Purpose::Use)),
+                ("near", &Source::Local("../near".to_owned()), Some(Purpose::Use)),
                 ("own", &Source::Member, Some(Purpose::Use)),
                 ("far", &Source::Address("https://x.y/far".to_owned()), Some(Purpose::Development)),
             ]

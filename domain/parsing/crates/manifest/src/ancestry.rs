@@ -5,7 +5,7 @@ use std::iter;
 use word::path::{parent, within};
 
 use crate::{
-    Dependency, Manifest, Offer, Parent, Purpose, Source, Version, Workspace, contract,
+    Dependency, Manifest, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
     manifests::ManifestMap,
 };
 
@@ -60,19 +60,22 @@ impl Ancestry {
             if inherited {
                 one.source = what.source.clone();
                 one.package.clone_from(&what.package);
-                one.renamed |= what.renamed;
+                // What the workspace gives another name is renamed where it is inherited too.
+                if let (Name::Own(called), Name::Given(_)) = (&one.called, &what.called) {
+                    one.called = Name::Given(called.clone());
+                }
                 one.inherited = Some(name);
             }
-            if one.version == Version::Unsaid {
-                one.version.clone_from(&what.version);
+            if one.requirement == Requirement::Unsaid {
+                one.requirement.clone_from(&what.requirement);
             }
             one.purpose = one.purpose.or(what.purpose);
         } else if !self.whole {
             if inherited {
                 one.source = Source::Unknown;
             }
-            if one.version == Version::Unsaid {
-                one.version = Version::Unknown;
+            if one.requirement == Requirement::Unsaid {
+                one.requirement = Requirement::Unknown;
             }
         }
         one.purpose = one.purpose.or(Some(Purpose::Use));

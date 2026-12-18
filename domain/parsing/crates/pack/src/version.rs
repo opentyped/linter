@@ -1,18 +1,26 @@
-/// The version a package says it is, as written: `1.4.0`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Version(String);
+mod fit;
+mod requirement;
+
+use crate::Version;
 
 impl Version {
-    /// `text` without the blanks around it; none when nothing is left, or there is no text.
+    /// What `text` says, without the blanks around it; none when nothing is left, or there is no
+    /// text: a reader never knows that a version is not known.
     #[must_use]
     pub fn written(text: Option<&str>) -> Option<Self> {
-        let text = text.map(str::trim).filter(|text| !text.is_empty());
-        text.map(|text| Self(text.to_owned()))
+        said(text).map(Self::Said)
     }
 }
 
-impl AsRef<str> for Version {
-    fn as_ref(&self) -> &str {
-        &self.0
+impl Default for Version {
+    /// None is said.
+    fn default() -> Self {
+        Self::Unsaid
     }
+}
+
+/// `text` without the blanks around it; none when nothing is left, or there is no text.
+fn said(text: Option<&str>) -> Option<String> {
+    let text = text.map(str::trim).filter(|text| !text.is_empty());
+    text.map(str::to_owned)
 }

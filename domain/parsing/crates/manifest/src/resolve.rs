@@ -3,7 +3,10 @@
 use anyhow::Result;
 use word::path::parent;
 
-use crate::{Dependency, Manifest, Pack, Source, Version, answer::Answer, membership::Membership};
+use crate::{
+    Dependency, Manifest, Name, Pack, Requirement, Source, Version, answer::Answer,
+    membership::Membership,
+};
 
 /// Has `one`, which the manifest at `path` states, be from where it is taken: a package of the
 /// project it is by its name, then what is taken instead of one from a registry or from nowhere
@@ -15,16 +18,16 @@ pub(crate) fn resolve(
     membership: &Membership,
     pack: &Pack,
 ) -> Result<()> {
-    if matches!(one.source, Source::Project | Source::Together) {
+    if matches!(one.source, Source::Member | Source::Linked) {
         one.source = named(one, path, membership, pack)?;
     }
     if matches!(one.source, Source::Registry | Source::Unknown) {
         one.source = replaced(one, path, membership, pack)?.unwrap_or_else(|| one.source.clone());
     }
-    let Source::Directory(directory) = &one.source else { return Ok(()) };
+    let Source::Local(directory) = &one.source else { return Ok(()) };
     let mut there = membership.manifests().in_directory(directory);
-    if let Some((_, here)) = there.next().filter(|_| !one.renamed && one.called.is_some()) {
-        one.called.clone_from(&here.called);
+    if let Some((_, here)) = there.next().filter(|_| matches!(one.called, Name::Own(_))) {
+        one.called = here.called.clone().map_or(Name::Namespaced, Name::Own);
     }
     Ok(())
 }
@@ -36,13 +39,13 @@ fn named(one: &Dependency, path: &str, membership: &Membership, pack: &Pack) -> 
     let all = membership.manifests().find_by_name(&one.package);
     let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
-        (Source::Together, [(it, said)], _) => {
+        (Source::Linked, [(it, said)], _) => {
             let links = membership.links(path);
-            together(it, said, &one.version, links, pack)?
+            together(it, said, &one.requirement, links, pack)?
         }
-        (Source::Together, [], _) => Source::Registry,
-        (Source::Project, [(it, _)], _) | (Source::Project, [], [(it, _)]) => {
-            Source::Directory(parent(it).to_owned())
+        (Source::Linked, [], _) => Source::Registry,
+        (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
+            Source::Local(parent(it).to_owned())
         }
         _ => Source::Unknown,
     })
@@ -53,18 +56,18 @@ fn named(one: &Dependency, path: &str, membership: &Membership, pack: &Pack) -> 
 fn together(
     path: &str,
     said: &Manifest,
-    needed: &Version,
+    needed: &Requirement,
     links: Answer,
     pack: &Pack,
 ) -> Result<Source> {
     let own = match &said.version {
-        Version::Is(version) => Some(version.as_str()),
+        Version::Said(version) => Some(version.as_str()),
         Version::Unsaid => None,
         Version::Unknown => return Ok(Source::Unknown),
     };
-    let Version::Is(needed) = needed else { return Ok(Source::Unknown) };
+    let Requirement::Said(needed) = needed else { return Ok(Source::Unknown) };
     Ok(match pack.fits(own, needed)?.and(links) {
-        Answer::Yes => Source::Directory(parent(path).to_owned()),
+        Answer::Yes => Source::Local(parent(path).to_owned()),
         Answer::No => Source::Registry,
         Answer::Unknown => Source::Unknown,
     })
@@ -81,20 +84,23 @@ fn replaced(
     let replacements = membership.replacements(path);
     for it in replacements.into_iter().filter(|it| it.by.package == one.package) {
         let source = match &it.by.source {
-            Source::Project => named(&it.by, path, membership, pack)?,
+            Source::Member => named(&it.by, path, membership, pack)?,
             source => source.clone(),
         };
-        if !matches!(source, Source::Directory(_) | Source::Address(_)) {
+        if !matches!(source, Source::Local(_) | Source::Address(_)) {
             continue;
         }
-        let of = match &it.of {
-            Version::Unsaid => Answer::Yes,
-            Version::Is(_) if it.of == one.version => Answer::Yes,
-            Version::Is(_) => Answer::No,
-            Version::Unknown => Answer::Unknown,
+        let of = match (&it.version, &one.requirement) {
+            (Version::Unsaid, _) => Answer::Yes,
+            (Version::Said(of), Requirement::Said(needed)) if of == needed => Answer::Yes,
+            (Version::Said(_), _) => Answer::No,
+            (Version::Unknown, _) => Answer::Unknown,
         };
-        let fits =
-            if it.fitting { fits(&it.by, &one.version, membership, pack)? } else { Answer::Yes };
+        let fits = if it.when_fits {
+            fits(&it.by, &one.requirement, membership, pack)?
+        } else {
+            Answer::Yes
+        };
         match of.and(fits) {
             Answer::No => {}
             Answer::Yes => return Ok(Some(source)),
@@ -105,11 +111,16 @@ fn replaced(
 }
 
 /// Whether the package in the directory `by` is taken from is what `needed` asks for.
-fn fits(by: &Dependency, needed: &Version, membership: &Membership, pack: &Pack) -> Result<Answer> {
-    let Source::Directory(directory) = &by.source else { return Ok(Answer::Unknown) };
+fn fits(
+    by: &Dependency,
+    needed: &Requirement,
+    membership: &Membership,
+    pack: &Pack,
+) -> Result<Answer> {
+    let Source::Local(directory) = &by.source else { return Ok(Answer::Unknown) };
     let mut there = membership.manifests().in_directory(directory);
     match (there.next().map(|(_, it)| &it.version), needed) {
-        (Some(Version::Is(own)), Version::Is(needed)) => pack.fits(Some(own), needed),
+        (Some(Version::Said(own)), Requirement::Said(needed)) => pack.fits(Some(own), needed),
         _ => Ok(Answer::Unknown),
     }
 }

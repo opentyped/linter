@@ -11,7 +11,7 @@ use bindings::{
     opentyped::packages::{aliases, manifests},
 };
 
-use crate::{Fit, Pack, Range, Text, Version};
+use crate::{Fit, Pack, Text};
 
 impl<T: Pack> Guest for T {
     fn describe(text: String, above: Vec<String>) -> Result<manifests::Manifest, String> {
@@ -30,14 +30,8 @@ impl<T: Pack> Guest for T {
         names.map(Into::into).map_err(|error| format!("{error:#}"))
     }
 
-    fn fits(version: Option<String>, needed: String) -> Option<bool> {
-        // The linter asks only of a range a pack said, which is never empty.
-        let range = Range::written(Some(&needed))?;
-        match T::fits(Version::written(version.as_deref()).as_ref(), &range) {
-            Fit::Yes => Some(true),
-            Fit::No => Some(false),
-            Fit::Unknown => None,
-        }
+    fn fits(version: Option<String>, range: String) -> Fit {
+        T::fits(version.as_deref(), &range)
     }
 }
 

@@ -1,4 +1,4 @@
-package opentyped:packages@0.2.0;
+package opentyped:packages@0.3.0;
 
 /// What a package says of itself, whatever its manifest is written in. Something that is not
 /// certain is said to be so: nothing is concluded from it.
@@ -18,51 +18,73 @@ interface manifests {
         indirect,
     }
 
-    /// Where a dependency is taken from.
+    /// Where a dependency's package is taken from.
     variant source {
         /// Where packages are published.
         registry,
-        /// The package of this project that has that name, whatever its version.
-        project,
-        /// One worked on together with this one, when it has that name and its version `fits`;
-        /// published when none has.
-        together,
+        /// The package of the project that has its name, one of its workspace first, whatever its
+        /// version.
+        member,
+        /// The package of its workspace that has its name, where its version fits and the
+        /// workspace links it; the registry where none has.
+        linked,
         /// This directory, from the manifest's.
-        directory(string),
+        local(string),
         /// A repository or a file elsewhere, by its address.
         address(string),
-        /// Where the workspace this one inherits from says, which calls it so.
+        /// Where the workspace its package inherits from says, which calls it so.
         inherited(string),
+        /// Not known: who reads all manifests says so where it cannot tell.
         unknown,
     }
 
+    /// A version a manifest says: the one its package is, or the one a replacement replaces.
     variant version {
-        /// Not here: what this one inherits from may.
+        /// None: what the package inherits from may say it, and a replacement replaces every one.
         unsaid,
-        /// It depends on something that is not here.
+        /// It depends on what is not in the texts given.
         unknown,
-        /// As written.
-        %is(string),
+        /// As written, without the blanks around it: `1.4.0`.
+        said(string),
     }
 
-    /// Another package that is needed.
+    /// The versions a dependency takes, as its manifest says them.
+    variant requirement {
+        /// None: what the dependency inherits from may say them.
+        unsaid,
+        /// It depends on what is not in the texts given.
+        unknown,
+        /// As written, without the blanks around it: `^1.2`, `>=1, <2`.
+        said(string),
+    }
+
+    /// The name code calls a dependency by.
+    variant name {
+        /// Its package's own name, as code writes it: the package found there may say another.
+        %own(string),
+        /// A name its manifest gives it, whatever its package's is.
+        given(string),
+        /// None: code names what is in packages, as namespaces, and not packages.
+        namespaced,
+    }
+
+    /// A package a manifest names as needed, at a line.
     record dependency {
-        /// What code calls it, when the manifest decides that. Where it is the package's own
-        /// name that code uses, `renamed` says whether it is another one here.
-        called: option<string>,
-        renamed: bool,
         /// What manifests call it.
         %package: string,
-        version: version,
-        /// When it is not said, it is as inherited, or else `use`.
+        /// What code calls it.
+        called: name,
+        /// Where the manifest names it.
+        line: u32,
+        requirement: requirement,
+        /// What it is for: as inherited when it is not said, or else for use.
         purpose: option<purpose>,
         /// Whether it is there only when who takes the package asks for it, as one of its options.
         optional: bool,
         source: source,
-        /// What it is called in the workspace it was inherited from, when it was: filled in by
-        /// who reads all manifests.
+        /// What the workspace it was inherited from calls it, when it was: who reads all manifests
+        /// says so.
         inherited: option<string>,
-        line: u32,
     }
 
     /// Where a manifest is.
@@ -93,12 +115,13 @@ interface manifests {
         what: dependency,
     }
 
-    /// What is taken instead of what is asked for.
+    /// A package taken in place of another wherever that one is needed.
     record replacement {
-        /// Which version of it: all of them when not said.
-        of: version,
-        /// Whether only where the version of what is taken `fits` what is asked for.
-        fitting: bool,
+        /// Which version of the package it replaces.
+        version: version,
+        /// Whether it is taken only where its own version fits what is needed.
+        when-fits: bool,
+        /// What is taken in its place: the replaced package, from elsewhere or of another version.
         by: dependency,
     }
 
@@ -139,6 +162,15 @@ interface manifests {
         together,
         /// Those that manifests above it need too.
         around,
+    }
+
+    /// Whether a version is one that a range takes.
+    enum fit {
+        yes,
+        no,
+        /// The pack cannot tell: its manager's versions are not compared, or one of the two is not
+        /// what it can read.
+        unknown,
     }
 
     record manifest {
@@ -227,7 +259,7 @@ world pack {
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,
 /// as what a lock file says, is another world: a module that does not answer it still loads.
 world packager {
-    use manifests.{manifest, workspace};
+    use manifests.{manifest, workspace, fit};
 
     /// What the manifest that is `text` says. An error is a mistake in it. `above` are those it
     /// inherits from by their place, the nearest first, as far as they are in the project: none
@@ -235,7 +267,6 @@ world packager {
     export describe: func(text: string, above: list<string>) -> result<manifest, string>;
     /// What the file that is `text`, and only says what a workspace is, says.
     export gather: func(text: string) -> result<workspace, string>;
-    /// Whether a package of `version`, if it says one, is what `needed` asks for; nothing when
-    /// that is not known.
-    export fits: func(version: option<string>, needed: string) -> option<bool>;
+    /// Whether a package of `version`, if it says one, is one that `range` takes.
+    export fits: func(version: option<string>, range: string) -> fit;
 }

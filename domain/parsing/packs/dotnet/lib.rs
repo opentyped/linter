@@ -3,9 +3,7 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{
-    Called, Dependency, Line, Pack, Package, Range, Source, Stated, Text, Version, Visibility,
-};
+use pack::{Dependency, Line, Name, Pack, Package, Requirement, Source, Text, Version, Visibility};
 use roxmltree::{Document, Node};
 
 /// .NET, as its projects say.
@@ -26,7 +24,7 @@ impl Pack for Dotnet {
         Ok(Package {
             // Code names namespaces, whatever project they are in.
             called: None,
-            version: Version::written(version).map_or(Stated::Unknown, Stated::Said),
+            version: Version::written(version).unwrap_or(Version::Unknown),
             dependencies: packages.chain(projects).collect(),
             visibility: Visibility::Transitive,
             ..Package::named(None)
@@ -39,9 +37,9 @@ pack::module!(Dotnet);
 fn package(one: Node) -> Option<Dependency> {
     let version = said(one, "VersionOverride").or_else(|| said(one, "Version"));
     Some(Dependency {
-        called: Called::Unnamed,
+        called: Name::Namespaced,
         // One that is not here is in a file for all projects.
-        requirement: Range::written(version.and_then(known)).map_or(Stated::Unknown, Stated::Said),
+        requirement: Requirement::written(version.and_then(known)).unwrap_or(Requirement::Unknown),
         source: Source::Registry,
         ..Dependency::on(one.attribute("Include")?, line(one))
     })
@@ -56,7 +54,7 @@ fn project(one: Node) -> Option<Dependency> {
     let (directory, file) = path.rsplit_once('/').unwrap_or((".", &path));
     let name = file.rsplit_once('.').map_or(file, |(name, _)| name);
     Some(Dependency {
-        called: Called::Unnamed,
+        called: Name::Namespaced,
         source: Source::Local(directory.into()),
         ..Dependency::on(name, line(one))
     })
@@ -79,7 +77,7 @@ fn line(node: Node) -> Line {
 
 #[cfg(test)]
 mod tests {
-    use pack::{Range, Source, Stated, Text};
+    use pack::{Requirement, Source, Text};
 
     use pack::Pack as _;
 
@@ -100,14 +98,14 @@ mod tests {
             ),
             &[],
         )?;
-        let needs = said.dependencies.iter().map(|one| (&*one.package, u32::from(one.line)));
+        let needs = said.dependencies.iter().map(|one| (&*one.package, one.line));
         assert_eq!(
             needs.collect::<Vec<_>>(),
             [("Serilog", 3), ("Moq", 4), ("Far", 5), ("Shop.Db", 6)]
         );
-        assert_eq!(said.dependencies[1].requirement, Range::written(Some("4.1")).into());
-        assert_eq!(said.dependencies[2].requirement, Stated::Unknown);
-        assert_eq!(said.dependencies[3].source, Source::Local("../Shop.Db".into()));
+        assert_eq!(said.dependencies[1].requirement, Requirement::Said("4.1".to_owned()));
+        assert_eq!(said.dependencies[2].requirement, Requirement::Unknown);
+        assert_eq!(said.dependencies[3].source, Source::Local("../Shop.Db".to_owned()));
         Ok(())
     }
 }
