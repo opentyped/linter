@@ -1,0 +1,23 @@
+name: dependencies
+about: Draws the graph of what uses what, from the layers down to the types, and makes it flow one way, main to domain to external to std, with no circle.
+skills: [structure/dependencies, structure/levels, structure/layers]
+brief: |
+  Draw the graph of what uses what in the code you judge, and make it flow one way: from where a program starts,
+  through the domain, to what any project could use, down to the standard library. No circle, at any level.
+
+  1. The layers: `overview`. Say each one's level, and which it uses. Judge the level by what the code does, not by
+     the layer it is in: a package of the domain that would mean the same in any project is std, wherever it sits.
+  2. The packages: from their manifests and `place`, which package uses which. Draw it as a tree, from the
+     entrypoints down, each package once, in its level.
+  3. The modules of each package: `outline` and `callees` of what each declares, and draw which module uses which. Then
+     the types inside each module, where they need each other.
+  4. Find what breaks the flow: every circle, at every level, with its path; every edge upward; every edge that skips
+     a level or goes sideways into the insides of another; every thing at the wrong level; every dependency reached
+     for that should be passed in. `check` says what the rules already find: build on it, do not repeat it.
+  5. For each, decide how it is turned: what moves to which level, which third concept is missing and where it goes,
+     what is passed in instead, what is merged. Say how the graph then reads.
+  6. Say what of it a rule can hold from then on, as spec lines: `uses`, `cycles`, the level of each layer.
+  7. `note` each on the thing that is the wrong end of the edge: the edge, why it breaks the flow, and the turn.
+  8. End with the graph as it should be, the packages and their modules in one tree from main down to std, each
+     using only what is below it; then the turns in the order to make them, each leaving the code built and its
+     tests passing; then the spec lines.
