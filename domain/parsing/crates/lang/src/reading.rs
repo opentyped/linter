@@ -11,11 +11,11 @@ mod locals;
 mod matches;
 mod modules;
 mod names;
-mod nested;
 mod node;
 mod params;
 mod pieces;
 mod references;
+mod region;
 mod specifier;
 mod tested;
 mod text;
@@ -33,11 +33,11 @@ use self::{
     matches::{Match, Matches},
     modules::{namespaces, test_modules},
     names::names,
-    nested::Nested,
     node::{marked, row, siblings},
     params::ParamTypes,
     pieces::pieces,
     references::references,
+    region::Region,
     specifier::Specifier,
     tested::Tested,
     text::Text,
@@ -77,11 +77,11 @@ pub(crate) fn read(
 /// what is written in clauses made one, where each starts with its comments, the owner of each
 /// member, what of each is test code, and the type each makes.
 fn declarations(text: Text, matches: &Matches, stem: &str) -> Declarations {
-    let nested = Nested::all(matches, |capture| match capture {
+    let regions = Region::all(matches, |capture| match capture {
         Capture::Kind(kind) => Some(kind),
         _ => None,
     });
-    let (mut declarations, map) = Declarations::declare(text, stem, &nested);
+    let (mut declarations, map) = Declarations::declare(text, stem, &regions);
     declarations.describe(text, matches, &map);
     if text.language.definition.syntax.clauses {
         declarations.join_clauses();

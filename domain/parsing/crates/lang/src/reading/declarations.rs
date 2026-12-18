@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Match, Matches, Nested, ParamTypes, Text, marked, row};
+use super::{Declared, Match, Matches, ParamTypes, Region, Text, marked, row};
 use crate::{Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test, language::Capture};
 
 /// The declarations of a file, in the order they start, the file first, while what is said of
@@ -15,18 +15,19 @@ pub(crate) struct Declarations(Vec<Declared>);
 pub(crate) type DeclaredMap = HashMap<usize, DeclarationId>;
 
 impl Declarations {
-    /// The file `text`, called `stem`, and each declaration of `nested`, with its name, its lines
+    /// The file `text`, called `stem`, and each declaration of `regions`, with its name, its lines
     /// and its type; with the declaration each node declares.
-    pub(crate) fn declare(text: Text, stem: &str, nested: &[Nested<Kind>]) -> (Self, DeclaredMap) {
+    pub(crate) fn declare(text: Text, stem: &str, regions: &[Region<Kind>]) -> (Self, DeclaredMap) {
         let file = Declaration::bare(Kind::File, stem, text.lines());
         let mut all = vec![Declared { declaration: file, span: Span::ALL }];
         let mut map = DeclaredMap::new();
-        for (at, one) in nested.iter().enumerate() {
+        for (at, one) in regions.iter().enumerate() {
             let lines = Lines::of(one.node, one.last);
-            let bare = Declaration::bare(one.meaning, &name(text, nested, at), lines);
+            let bare = Declaration::bare(one.meaning, &name(text, regions, at), lines);
             let parent = Some(one.parent.map_or(DeclarationId::FILE, |parent| (parent + 1).into()));
             let mut declaration = Declaration { parent, ..bare };
-            declaration.signature.returns = one.kind.map(|kind| text.line(kind));
+            declaration.signature.returns =
+                one.found.get(Capture::Type).map(|kind| text.line(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
             map.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
@@ -188,14 +189,14 @@ impl From<Declarations> for Vec<Declaration> {
     }
 }
 
-/// The name of the declaration at `at` of `nested`, as `text` writes it: without what it is
+/// The name of the declaration at `at` of `regions`, as `text` writes it: without what it is
 /// written between, and without generic arguments. A field without a name is called by its place:
 /// `.0`.
-fn name(text: Text, nested: &[Nested<Kind>], at: usize) -> String {
-    let one = &nested[at];
+fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
+    let one = &regions[at];
     let place =
-        || nested[..at].iter().filter(|other| other.parent == one.parent).count().to_string();
-    let name = match one.name {
+        || regions[..at].iter().filter(|other| other.parent == one.parent).count().to_string();
+    let name = match one.found.get(Capture::Name) {
         Some(name) => text.text(name).to_owned(),
         None if one.meaning == Kind::Field => place(),
         None => String::new(),

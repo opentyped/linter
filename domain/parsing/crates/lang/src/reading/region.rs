@@ -1,39 +1,41 @@
-//! The syntax a query gives a meaning, each under the one around it.
+//! A stretch of syntax the query says is something, under the one around it.
 
 use std::{cmp::Reverse, collections::HashMap};
 
 use tree_sitter::Node;
 
-use super::Matches;
+use super::{Match, Matches};
 use crate::language::Capture;
 
-/// Syntax the query gave a meaning, and what its match captured beside it.
-pub(crate) struct Nested<'t, M> {
+/// A stretch of syntax the query says is something, a declaration or a piece of code, from the
+/// node captured so to what it ends with.
+pub(crate) struct Region<'m, 't, M> {
     /// What the query says it is.
     pub(crate) meaning: M,
     pub(crate) node: Node<'t>,
-    /// What it ends with: itself, or what comes right after it and is of it.
+    /// What it ends with: the node, or what comes right after it and is of it.
     pub(crate) last: Node<'t>,
-    pub(crate) name: Option<Node<'t>>,
-    pub(crate) kind: Option<Node<'t>>,
-    pub(crate) arguments: Option<Node<'t>>,
+    /// The match that captured it, which says more of it.
+    pub(crate) found: &'m Match<'t>,
     /// The one around it, by its place in the same list.
     pub(crate) parent: Option<u32>,
 }
 
-impl<'t, M: Copy> Nested<'t, M> {
+impl<'m, 't, M: Copy> Region<'m, 't, M> {
     /// Every syntax whose capture has a `meaning`, in the order they start, each under the one
     /// around it. When patterns disagree on one, the last decides.
-    pub(crate) fn all(matches: &Matches<'t>, meaning: impl Fn(Capture) -> Option<M>) -> Vec<Self> {
+    pub(crate) fn all(
+        matches: &'m Matches<'t>,
+        meaning: impl Fn(Capture) -> Option<M>,
+    ) -> Vec<Self> {
         // By where each starts and ends: one syntax may go on to several ends.
         let mut latest: HashMap<usize, HashMap<usize, Self>> = HashMap::new();
-        for one in matches {
-            for &(capture, node) in &one.captures {
+        for found in matches {
+            for &(capture, node) in &found.captures {
                 if let Some(meaning) = meaning(capture) {
-                    let (name, kind) = (one.get(Capture::Name), one.get(Capture::Type));
-                    let (last, arguments) = (one.last(node), one.get(Capture::Arguments));
-                    let nested = Self { meaning, node, last, name, kind, arguments, parent: None };
-                    latest.entry(node.id()).or_default().insert(last.id(), nested);
+                    let last = found.last(node);
+                    let region = Self { meaning, node, last, found, parent: None };
+                    latest.entry(node.id()).or_default().insert(last.id(), region);
                 }
             }
         }

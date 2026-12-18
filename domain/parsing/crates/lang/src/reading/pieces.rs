@@ -2,18 +2,18 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Matches, Nested, Text};
+use super::{Declarations, Matches, Region, Text};
 use crate::{Lines, Piece, Shape, Span, language::Capture};
 
 /// The code of `text` that `matches` capture, in the order it starts, in `declarations`.
 pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {
     let mut attributes = matches.spans(Capture::Attribute);
     attributes.sort_by_key(|bytes| bytes.start);
-    let shaped = Nested::all(matches, |capture| match capture {
+    let shaped = Region::all(matches, |capture| match capture {
         Capture::Shape(shape) => Some(shape),
         _ => None,
     });
-    let piece = |one: &Nested<Shape>| Piece {
+    let piece = |one: &Region<Shape>| Piece {
         shape: one.meaning,
         parent: parent(&shaped, one),
         declaration: declarations.around(one.node),
@@ -26,19 +26,19 @@ pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations)
 
 /// The piece around `one`, of all that are `shaped`. In some languages an `else if` is inside the
 /// `else` before it, in others beside it: here, every arm is right under its branch.
-fn parent(shaped: &[Nested<Shape>], one: &Nested<Shape>) -> Option<u32> {
+fn parent(shaped: &[Region<Shape>], one: &Region<Shape>) -> Option<u32> {
     let mut around = std::iter::successors(one.parent, |at| shaped[*at as usize].parent);
     around.find(|at| one.meaning != Shape::Arm || shaped[*at as usize].meaning != Shape::Arm)
 }
 
 /// What a piece says: what a call calls, from where it is written (`\\exec` is `exec`), or a
 /// literal or comment; nothing of other shapes.
-fn said(text: Text, one: &Nested<Shape>) -> String {
+fn said(text: Text, one: &Region<Shape>) -> String {
     match one.meaning {
         Shape::Call => {
-            let called = match one.name {
+            let called = match one.found.get(Capture::Name) {
                 Some(name) => text.called(name, None),
-                None => text.called(one.node, one.arguments),
+                None => text.called(one.node, one.found.get(Capture::Arguments)),
             };
             text.language.definition.imports.unrooted(&called).0.to_owned()
         }
