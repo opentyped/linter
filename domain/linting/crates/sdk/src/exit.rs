@@ -33,13 +33,13 @@ impl Exit {
         self.root.locate(printed, self.command.directory())
     }
 
-    /// That `said` did not work: what it was to find is not known, so it must not pass.
+    /// That it did not work: what it was to find is not known, so it must not pass.
     #[must_use]
-    pub fn failure(&self, said: &str) -> Finding {
+    pub fn failure(&self) -> Finding {
         const ENOUGH: usize = 20;
         let told = if self.complained.trim().is_empty() { &self.printed } else { &self.complained };
         let told = told.trim().lines().take(ENOUGH).collect::<Vec<_>>().join("\n");
-        let message = format!("`{said}` ended with status {}:\n{told}", self.status);
+        let message = format!("`{}` ended with status {}:\n{told}", self.command, self.status);
         Finding::at(self.command.directory(), None, message)
     }
 }

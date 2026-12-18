@@ -14,7 +14,7 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
         let exit = project.run(Command::new("cargo", &args, directory))?;
         let files: Vec<&str> = exit.printed.lines().filter(|line| !line.is_empty()).collect();
         if exit.failed() && files.is_empty() {
-            found.push(exit.failure("cargo fmt --check"));
+            found.push(exit.failure());
         }
         let wrong = |path| {
             let path = exit.locate(path);

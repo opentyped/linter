@@ -24,7 +24,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     for directory in &place.instances {
         let exit = project.run(Command::new(PROGRAM, &args, directory))?;
         if !matches!(exit.status, 0 | DIFFER) {
-            found.push(exit.failure("prettier"));
+            found.push(exit.failure());
         }
         let files = exit.printed.lines().filter(|line| !line.is_empty());
         let wrong = |path| {

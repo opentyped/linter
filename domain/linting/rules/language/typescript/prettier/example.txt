@@ -2,6 +2,14 @@
 rule "prettier" { run "node_modules/.bin/prettier" }
 
 layer "page" "ui" { prettier "src" }
+layer "admin" "admin" { prettier "src" }
+-- admin/node_modules/.bin/prettier --
+#!/bin/sh
+# Fails as prettier does when it cannot read what it is given.
+echo "[error] No parser could be inferred for file: src/page.vue" >&2
+exit 2
+-- admin/src/page.vue --
+<template></template>
 -- ui/node_modules/.bin/prettier --
 #!/bin/sh
 # Says what prettier said of these files, without installing it.
@@ -18,4 +26,6 @@ export { kept };
 -- ui/src/good.ts --
 export const good = 1;
 -- findings --
+admin: `node_modules/.bin/prettier --list-different src` ended with status 2:
+[error] No parser could be inferred for file: src/page.vue
 ui/src/bad.ts: is not formatted

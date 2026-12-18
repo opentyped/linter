@@ -20,7 +20,7 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
         let errors: Vec<Finding> =
             exit.printed.lines().filter_map(|line| read(line, &exit)).collect();
         if exit.failed() && errors.is_empty() {
-            found.push(exit.failure("tsc"));
+            found.push(exit.failure());
         }
         let seen = exit.printed.lines().map(|line| exit.locate(line));
         let seen: BTreeSet<Path> = seen.collect();

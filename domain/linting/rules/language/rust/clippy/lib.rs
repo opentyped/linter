@@ -27,7 +27,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         let errors = messages.iter().any(|line| line["message"]["level"] == "error");
         // Cargo fails for an error it told, or for something else entirely.
         if exit.failed() && !errors {
-            found.push(exit.failure("cargo clippy"));
+            found.push(exit.failure());
         }
         found.extend(read(&messages, &exit));
     }
