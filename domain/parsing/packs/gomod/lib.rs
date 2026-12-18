@@ -5,6 +5,7 @@ use pack::{
     Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Reach, Replacement,
     Requirement, Source, Text, Version, Visibility, Workspace,
 };
+use word::path::within;
 
 /// Go's modules, as `go.mod` and `go.work` say.
 struct Go;
@@ -34,8 +35,7 @@ impl Pack for Go {
         }
         for tool in &tools {
             // Of two modules that have it, it is of the longer: one may be in the other.
-            let all =
-                dependencies.iter_mut().filter(|one: &&mut Dependency| is_in(tool, &one.package));
+            let all = dependencies.iter_mut().filter(|one| within(&one.package, tool));
             if let Some(one) = all.max_by_key(|one| one.package.len()) {
                 one.purpose = one
                     .purpose
@@ -113,11 +113,6 @@ fn pinned(one: &Dependency, instead: &[Replacement]) -> Option<Requirement> {
         _ => false,
     };
     own.find(of).map(|it| it.by.requirement.clone())
-}
-
-/// Whether the package `path` is in `module`.
-fn is_in(path: &str, module: &str) -> bool {
-    path.strip_prefix(module).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// `keyword word…`, a keyword before a block with each line in it.
