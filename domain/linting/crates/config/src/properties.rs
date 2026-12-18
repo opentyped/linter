@@ -19,7 +19,7 @@ impl PropertyMap {
     /// The property `key` as a `T`. One not written is taken only by what may be left out: an `Option`.
     pub(crate) fn get<T: DeserializeOwned>(&self, key: &str) -> Result<T, Fault> {
         let Some(property) = self.0.get(key) else {
-            // Why else nothing is no `T` is not the person's to read, who cannot write nothing.
+            // Serde's why is not told: who wrote the spec cannot write a value that is nothing.
             let absent = serde_json::from_value(serde_json::Value::Null).ok();
             return absent.ok_or_else(|| Fault::MissingProperty(key.to_owned()));
         };

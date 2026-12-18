@@ -15,7 +15,7 @@ pub struct Config {
     properties: PropertyMap,
     inside: Vec<Self>,
     #[serde(skip)]
-    asked: Mark,
+    inside_read: Mark,
 }
 
 impl Config {
@@ -28,7 +28,7 @@ impl Config {
         inside: Vec<Self>,
     ) -> Self {
         let (arguments, properties) = (Arguments::from(arguments), PropertyMap::from(properties));
-        Self { name: name.to_owned(), arguments, properties, inside, asked: Mark::default() }
+        Self { name: name.to_owned(), arguments, properties, inside, inside_read: Mark::default() }
     }
 
     /// Its first word: the outermost line's is its rule's.
@@ -73,7 +73,7 @@ impl Config {
     /// The lines inside it, in order.
     #[must_use]
     pub fn inside(&self) -> &[Self] {
-        self.asked.set();
+        self.inside_read.set();
         &self.inside
     }
 
@@ -87,7 +87,7 @@ impl Config {
         if let Some(key) = self.properties.unread() {
             return Some(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
-        if let Some(inner) = self.inside.first().filter(|_| !self.asked.is_set()) {
+        if let Some(inner) = self.inside.first().filter(|_| !self.inside_read.is_set()) {
             return Some(self.refuse(Fault::UnreadInside(inner.name.clone())));
         }
         self.inside.iter().find_map(Self::unread)

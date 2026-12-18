@@ -8,24 +8,24 @@ use crate::{Value, mark::Mark};
 pub(crate) struct Property {
     value: Value,
     #[serde(skip)]
-    asked: Mark,
+    read: Mark,
 }
 
 impl From<Value> for Property {
     fn from(value: Value) -> Self {
-        Self { value, asked: Mark::default() }
+        Self { value, read: Mark::default() }
     }
 }
 
 impl Property {
     /// Its value as a `T`. Asking reads it, whether it is one or not.
     pub(crate) fn read<T: DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
-        self.asked.set();
+        self.read.set();
         serde_json::from_value(serde_json::Value::from(&self.value))
     }
 
     /// Whether it was asked for.
     pub(crate) fn is_read(&self) -> bool {
-        self.asked.is_set()
+        self.read.is_set()
     }
 }

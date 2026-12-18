@@ -8,19 +8,19 @@ use crate::{Value, fault::Fault, mark::Mark};
 pub(crate) struct Arguments {
     values: Vec<Value>,
     #[serde(skip)]
-    asked: Mark,
+    read: Mark,
 }
 
 impl From<Vec<Value>> for Arguments {
     fn from(values: Vec<Value>) -> Self {
-        Self { values, asked: Mark::default() }
+        Self { values, read: Mark::default() }
     }
 }
 
 impl Arguments {
     /// All of them, as written.
     pub(crate) fn values(&self) -> &[Value] {
-        self.asked.set();
+        self.read.set();
         &self.values
     }
 
@@ -41,6 +41,6 @@ impl Arguments {
 
     /// The first of them, when they were never asked for.
     pub(crate) fn unread(&self) -> Option<&Value> {
-        self.values.first().filter(|_| !self.asked.is_set())
+        self.values.first().filter(|_| !self.read.is_set())
     }
 }
