@@ -2,6 +2,7 @@
 
 mod instance;
 mod instances;
+mod level;
 
 use std::fmt;
 
