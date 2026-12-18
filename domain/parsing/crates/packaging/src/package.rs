@@ -61,7 +61,7 @@ impl Package {
 
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
-    pub fn offered(&self, name: &str) -> Vec<String> {
+    pub fn exported(&self, name: &str) -> Vec<String> {
         self.exports.paths(name).unwrap_or_default()
     }
 
