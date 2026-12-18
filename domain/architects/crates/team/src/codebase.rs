@@ -4,10 +4,10 @@ use store::Directory;
 
 use crate::{Refusal, Subject, architect::Name, repository::Path};
 
-/// The code of a repository as its index knows it, with the notes kept on it.
-pub(crate) struct Code(index::Index);
+/// The code of a repository, as its index knows it, with the notes kept on it.
+pub(crate) struct Codebase(index::Index);
 
-impl Code {
+impl Codebase {
     /// That of the repository `directory` is in, as it is now. Downloads are kept in `cache`.
     ///
     /// # Errors

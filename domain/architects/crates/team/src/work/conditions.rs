@@ -2,9 +2,9 @@ use serde::Deserialize;
 
 use crate::{
     Subject, Template,
-    done::{Condition, Status},
     repository::Repository,
     spec::{Rule, Spec},
+    work::{Condition, Status},
 };
 
 /// All an architect says of being done, in the order its file says them: the files, the rules, and last whether

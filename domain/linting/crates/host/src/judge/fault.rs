@@ -12,9 +12,9 @@ use spec::{
 };
 
 use crate::{
-    answer::Answer,
-    layout::Layout,
-    report::{finding::Finding, line::Line},
+    finding::{Finding, line::Line},
+    places::Places,
+    verdict::Verdict,
 };
 
 /// Something wrong that the host tells itself.
@@ -56,12 +56,12 @@ impl<'a> Fault<'a> {
         graph.files.iter().filter_map(stop).collect()
     }
 
-    /// The layers of `spec` that have the same files of `layout`: once for any two, as that is
+    /// The layers of `spec` that have the same files of `places`: once for any two, as that is
     /// one mistake, with the first of those files and how many more.
-    pub(crate) fn overlaps(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+    pub(crate) fn overlaps(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let mut pairs: BTreeMap<(Chain, Chain), (Path, usize)> = BTreeMap::new();
-        for overlap in layers.overlaps(layout.files()) {
+        for overlap in layers.overlaps(places.files()) {
             let pair = pairs.entry((overlap.first, overlap.second));
             pair.and_modify(|(_, more)| *more += 1).or_insert((overlap.file, 0));
         }
@@ -76,13 +76,13 @@ impl<'a> Fault<'a> {
         pairs.into_iter().filter_map(fault).collect()
     }
 
-    /// The paths of the layers of `spec` where no file of `layout` is.
-    pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+    /// The paths of the layers of `spec` where no file of `places` is.
+    pub(crate) fn empty_layer_paths(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let fault = |Vacancy { layer, glob }: Vacancy<'a>| {
             Some(Self::EmptyLayerPath { layer: layers.get(&layer)?, path: glob.as_str() })
         };
-        layers.vacancies(layout.files()).into_iter().filter_map(fault).collect()
+        layers.vacancies(places.files()).into_iter().filter_map(fault).collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`
@@ -122,18 +122,18 @@ impl<'a> Fault<'a> {
         spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
-    /// The commands a rule may run, and none of its checks that `answered` asked for. A rule
+    /// The commands a rule may run, and none of its checks of `verdicts` asked for. A rule
     /// none of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, answered: &[(&Check, Answer)]) -> Vec<Self> {
+    pub(crate) fn unused_permissions(spec: &'a Spec, verdicts: &[(&Check, Verdict)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in spec.rules().iter() {
-            let of_rule = answered.iter().filter(|(check, _)| check.rule() == rule.name());
-            let answers: Vec<&Answer> = of_rule.map(|(_, answer)| answer).collect();
-            if answers.is_empty() {
+            let of_rule = verdicts.iter().filter(|(check, _)| check.rule() == rule.name());
+            let of_rule: Vec<&Verdict> = of_rule.map(|(_, verdict)| verdict).collect();
+            if of_rule.is_empty() {
                 continue;
             }
             let is_used = |permission: &&Permission| {
-                answers.iter().any(|answer| answer.used.contains(permission))
+                of_rule.iter().any(|verdict| verdict.used.contains(permission))
             };
             let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
@@ -157,7 +157,7 @@ impl<'a> Fault<'a> {
     pub(crate) fn finding(self) -> Finding {
         match self {
             Self::ParseStop { path, line } => {
-                let message = "does not parse from here: that part is not checked".to_owned();
+                let message = "does not parse from here: that part is not checked";
                 Finding::new("parse", path, line, message)
                     .hint("fix it, or `ignore` it in arch.spec")
             }
@@ -208,6 +208,6 @@ impl<'a> Fault<'a> {
 /// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
 fn wrong(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
     let line = Some(Line::from(comment.line));
-    Finding::new("allow", &file.path, line, message.into())
+    Finding::new("allow", &file.path, line, message)
         .hint("linter:allow <rule> -- <why>, or remove it")
 }

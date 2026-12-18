@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Linter};
 use graph::{DeclarationId, File, Graph, Reference, Target};
-use host::{Layout, Repository};
+use host::{Places, Repository};
 use spec::{
     Glob, Layer, Spec,
     layer::{Chain, Instance},
@@ -44,7 +44,7 @@ impl Overview {
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
-        let layout = Layout::new(&spec, &graph);
+        let places = Places::new(&spec, &graph);
         let mut overview = Self {
             spec,
             extents: BTreeMap::new(),
@@ -52,10 +52,10 @@ impl Overview {
             unlayered: BTreeMap::new(),
             ignored: graph.ignored.len(),
         };
-        for (file, places) in graph.files.iter().zip(&layout) {
-            overview.add(&file.path, places, lines(&graph, file));
+        for (file, instances) in graph.files.iter().zip(&places) {
+            overview.add(&file.path, instances, lines(&graph, file));
         }
-        for (from, to) in uses(&graph, &layout) {
+        for (from, to) in uses(&graph, &places) {
             if let Some((from, to)) = parting(from, to) {
                 overview.uses.entry(from).or_default().insert(to);
             }
@@ -118,11 +118,11 @@ fn lines(graph: &Graph, file: &File) -> usize {
     graph.declarations_of(file).first().map_or(0, |node| node.syntax.lines.last as usize)
 }
 
-/// The layers of each file and of each it names, test code left out, as `layout` has them: as the rule `uses` sees
+/// The layers of each file and of each it names, test code left out, as `places` has them: as the rule `uses` sees
 /// it, also where only the package that is named is known. Of what is in several files, any may be meant.
 fn uses<'a>(
     graph: &'a Graph,
-    layout: &'a Layout,
+    places: &'a Places,
 ) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
     let file = |node: DeclarationId| graph.declarations[node.index()].file;
     let named = move |reference: &Reference| {
@@ -131,7 +131,7 @@ fn uses<'a>(
             Target::File { file, .. } => *file,
             _ => return None,
         };
-        Some((layout.of(file(reference.from)), layout.of(to)))
+        Some((places.of(file(reference.from)), places.of(to)))
     };
     graph.references.iter().filter(|reference| !reference.test).filter_map(named)
 }
