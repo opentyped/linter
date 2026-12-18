@@ -8,6 +8,10 @@ wasmtime::component::bindgen!({
     additional_derives: [PartialEq, Eq],
 });
 
+/// The names of what a module built for `packager` exports: what else a pack exports is how it
+/// reads alias files.
+pub(crate) const PACKAGER: [&str; 3] = ["manifest", "workspace", "fits"];
+
 pub(crate) mod aliaser {
     wasmtime::component::bindgen!({
         path: "../../package.wit",

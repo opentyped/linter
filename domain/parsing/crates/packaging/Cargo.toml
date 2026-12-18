@@ -18,5 +18,9 @@ wasmtime-wasi.workspace = true
 wasmtime.workspace = true
 word.workspace = true
 
+[dev-dependencies]
+wit-component.workspace = true
+wit-parser.workspace = true
+
 [lints]
 workspace = true

@@ -8,13 +8,13 @@ use anyhow::{Context as _, Result, anyhow};
 use lang::{Language, Packaging};
 use wasmtime::{
     Engine, Store,
-    component::{Component, Linker, ResourceTable},
+    component::{Component, InstancePre, Linker, ResourceTable},
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
 use crate::wildcard::Wildcard;
 use contract::{
-    Packager, PackagerPre,
+    PACKAGER, Packager, PackagerPre,
     aliaser::{
         Aliaser, AliaserPre,
         opentyped::packages::aliases::{Coverage, Settings},
@@ -52,17 +52,18 @@ impl Pack {
     ///
     /// # Errors
     ///
-    /// When it is none.
+    /// When it is none, or it reads alias files as another contract says.
     pub fn load(engine: &Engine, wasm: &[u8], language: Arc<Language>) -> Result<Self> {
         let load = || -> wasmtime::Result<_> {
             let component = Component::new(engine, wasm)?;
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
             let module = linker.instantiate_pre(&component)?;
-            Ok((PackagerPre::new(module.clone())?, AliaserPre::new(module).ok()))
+            Ok((PackagerPre::new(module.clone())?, module))
         };
-        let (packager, aliaser) =
+        let (packager, module) =
             load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
+        let aliaser = aliaser(engine, module)?;
         Ok(Self { language, engine: engine.clone(), packager, aliaser })
     }
 
@@ -130,8 +131,86 @@ impl Pack {
     }
 }
 
+/// What reads the alias files of `module`: none when it exports only what a packager does.
+///
+/// # Errors
+///
+/// When it exports more, and that is not the aliaser: it was built for another contract.
+fn aliaser(engine: &Engine, module: InstancePre<Wasi>) -> Result<Option<AliaserPre<Wasi>>> {
+    let component = module.component().component_type();
+    if component.exports(engine).all(|(name, _)| PACKAGER.contains(&name)) {
+        return Ok(None);
+    }
+    let aliaser = AliaserPre::new(module).map_err(|error| anyhow!("{error:#}"));
+    aliaser.map(Some).context("was built for another contract")
+}
+
 /// What an alias file says that says nothing.
 const fn nothing() -> Settings {
     let coverage = Coverage { files: None, include: None, exclude: None };
     Settings { extends: Vec::new(), references: Vec::new(), base: None, aliases: None, coverage }
+}
+
+#[cfg(test)]
+mod tests {
+    use anyhow::Result;
+    use wasmtime::{
+        Engine,
+        component::{Component, Linker},
+    };
+    use wasmtime_wasi::p2::add_to_linker_sync;
+    use wit_component::{ComponentEncoder, IndexType, StringEncoding};
+    use wit_parser::{ManglingAndAbi, Resolve};
+
+    use super::aliaser;
+
+    /// The contract, as packs are built from it.
+    const CONTRACT: &str = include_str!("../../../package.wit");
+
+    /// Whether a module built for `world` of `contract` reads alias files, as a pack.
+    fn reads_alias_files(contract: &str, world: &str) -> Result<bool> {
+        let mut resolve = Resolve::default();
+        let package = resolve.push_str("package.wit", contract)?;
+        let world = resolve.select_world(&[package], Some(world))?;
+        let mut core = wit_component::dummy_module(
+            &resolve,
+            world,
+            ManglingAndAbi::Standard32,
+            IndexType::I32,
+        );
+        wit_component::embed_component_metadata(
+            &mut core,
+            &resolve,
+            world,
+            StringEncoding::UTF8,
+            false,
+        )?;
+        let wasm = ComponentEncoder::default().module(&core)?.validate(true).encode()?;
+        let engine = Engine::default();
+        let mut linker = Linker::new(&engine);
+        add_to_linker_sync(&mut linker)?;
+        let module = linker.instantiate_pre(&Component::new(&engine, wasm)?)?;
+        Ok(aliaser(&engine, module)?.is_some())
+    }
+
+    #[test]
+    fn a_packager_reads_no_alias_files() {
+        assert!(!reads_alias_files(CONTRACT, "packager").unwrap());
+    }
+
+    #[test]
+    fn a_pack_reads_alias_files() {
+        assert!(reads_alias_files(CONTRACT, "pack").unwrap());
+    }
+
+    #[test]
+    fn a_pack_built_for_another_contract_is_refused() {
+        // Before alias files were one word, a pack answered them as `mapping`.
+        let old = CONTRACT.replace("export alias-file:", "export mapping:");
+        let changed = CONTRACT.replace("-> result<settings, string>", "-> result<string, string>");
+        for contract in [old, changed] {
+            let error = reads_alias_files(&contract, "pack").unwrap_err();
+            assert!(format!("{error:#}").contains("was built for another contract"), "{error:#}");
+        }
+    }
 }
