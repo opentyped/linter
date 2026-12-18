@@ -17,8 +17,9 @@ pub struct Types {
     pub owner: Option<DeclarationId>,
     /// What the type of each of its parameters is.
     pub params: Vec<ParamType>,
-    /// Of an `impl`, where its name leads: to the type it is for.
-    pub named: Option<Target>,
+    /// Where the type it is written for leads: of an `impl`, the type its name says; of a method
+    /// written outside its type, its receiver's.
+    pub receiver: Option<Target>,
     /// Of an `impl`, where each name it says it implements leads, in their order.
     pub implemented: Vec<Target>,
 }

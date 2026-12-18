@@ -99,7 +99,8 @@ is listed in section 3.
   project's type it is one of or none, and whether its type is from outside.
 - **Signature**: what a declaration says beside its name, as written. *Holds*: its Params, what it returns (or a
   field's type), the Symbol of the project's type it makes, the Id of the type it is a member of, what it implements
-  or extends, and its attributes; of an `impl`, the Lead of its name and of each it implements.
+  or extends, and its attributes; the Lead of the type it is written for (an `impl`'s, a receiver's written outside its type) and, of an `impl`,
+  of each it implements.
 - **Lead** (`declaration/lead.rs`): where a name a declaration says of itself leads, as a Reference's does. *Holds*:
   its Target, and the Symbol it names when the project declares that.
 

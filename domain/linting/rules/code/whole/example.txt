@@ -1,5 +1,6 @@
 -- arch/arch.spec --
 language "rust"
+language "go"
 rule "whole"
 
 whole
@@ -97,7 +98,28 @@ impl Made {
         "made"
     }
 }
+-- go.mod --
+module example.com/app
+
+go 1.22
+-- wallet/wallet.go --
+package wallet
+
+type Wallet struct {
+	coins int
+}
+
+func (w *Wallet) Balance() int {
+	return w.coins
+}
+-- wallet/save.go --
+package wallet
+
+func (w *Wallet) Save() error {
+	return nil
+}
 -- findings --
 src/cluster.rs:3: an `impl` of `Links` is written apart from it
 src/paint/brush.rs:3: an `impl` of `Paint` is written below its directory
 src/view.rs:3: an `impl` of `Made` is written apart from it
+wallet/save.go:3: `Save` of `Wallet` is written apart from it

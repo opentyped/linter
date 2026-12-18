@@ -15,8 +15,9 @@ pub struct Signature {
     pub owner: Option<Id>,
     /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
     pub implements: Vec<String>,
-    /// Of an `impl`, where its name leads: to the type it is for.
-    pub named: Option<Lead>,
+    /// Where the type it is written for leads: of an `impl`, the type its name says; of a method
+    /// written outside its type, its receiver's.
+    pub receiver: Option<Lead>,
     /// Of an `impl`, where each of `implements` leads, in its order.
     pub implemented: Vec<Lead>,
     /// Its attributes, as written: `deprecated(since = "1")`.

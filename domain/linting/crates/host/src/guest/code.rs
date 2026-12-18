@@ -79,7 +79,7 @@ impl Code {
             of: signature.owner.clone(),
             owner: node.types.owner.map(u32::from),
             implements: signature.implements.clone(),
-            named: node.types.named.as_ref().map(|to| self.lead(to)),
+            receiver: node.types.receiver.as_ref().map(|to| self.lead(to)),
             implemented: node.types.implemented.iter().map(|to| self.lead(to)).collect(),
             attributes: node.syntax.attributes.clone(),
             scope,

@@ -30,8 +30,9 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
   first line and how many lines; whether public; its parameters, the receiver aside, each with a name, a type as
   written, the project's declaration that type is (kind, name, file), and whether the type is from outside; what it
   returns, or a field's type, as written; the project's type it returns, alone, optional or with an error; the
-  project's type it is a member of; what it implements or extends, as written; of an `impl`, where its name and each
-  it implements lead, as a name written does; its attributes as written
+  project's type it is a member of; what it implements or extends, as written; where the type it is written for
+  leads (of an `impl`, its name; of a method written outside its type, its receiver), and of an `impl` where each
+  it implements leads, as a name written does; its attributes as written
   (`deprecated(since = "1")`); a number for it and for the one around it; and what is directly inside it. The first
   declaration of a file is the file.
 - **A piece of code**: its shape (branch, arm, match, loop, closure, call, return, literal, comment); its text; its

@@ -44,7 +44,7 @@ impl From<code::Declaration> for Declaration {
             makes: told.makes.map(Symbol::from),
             owner: told.owner.map(Id::new),
             implements: told.implements,
-            named: told.named.map(Lead::from),
+            receiver: told.receiver.map(Lead::from),
             implemented: told.implemented.into_iter().map(Lead::from).collect(),
             attributes: told.attributes,
         };

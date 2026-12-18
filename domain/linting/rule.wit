@@ -84,8 +84,9 @@ interface code {
         owner: option<u32>,
         /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
         implements: list<string>,
-        /// Of an `impl`, where its name leads: to the type it is for.
-        named: option<lead>,
+        /// Where the type it is written for leads: of an `impl`, the type its name says; of a
+        /// method written outside its type, its receiver's.
+        receiver: option<lead>,
         /// Of an `impl`, where each of `implements` leads, in its order.
         implemented: list<lead>,
         attributes: list<string>,

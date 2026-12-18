@@ -36,8 +36,8 @@ pub(crate) fn of(
         let params = params.map(|param| self::param(env, declaration, param, &found)).collect();
         let makes = declaration.syntax.signature.makes.as_ref();
         let makes = makes.and_then(|makes| type_named(env, declaration.id, makes));
-        let (named, implemented) = implementing(env, declaration);
-        all.push(Types { makes, owner, params, named, implemented });
+        let (receiver, implemented) = implementing(env, declaration);
+        all.push(Types { makes, owner, params, receiver, implemented });
     }
     all
 }
@@ -77,14 +77,17 @@ fn owner(
     }
 }
 
-/// Of `declaration`, when it is an `impl`: where its name leads, and each name it says it implements,
-/// in `env`.
+/// Where the type `declaration` is written for leads, in `env`: of an `impl`, the type its name says,
+/// with each name it says it implements; of a method written outside its type, its receiver's.
 fn implementing(env: &Environment, declaration: &Declaration) -> (Option<Target>, Vec<Target>) {
     let syntax = &declaration.syntax;
-    if syntax.kind != Kind::Impl {
-        return (None, Vec::new());
-    }
     let lead = |name: &str| lead(env, declaration.id, name);
+    if syntax.kind != Kind::Impl {
+        let parent = syntax.parent.map(|parent| env.units.declaration(parent).syntax.kind);
+        let outside = parent.is_some_and(|kind| !kind.is_type() && kind != Kind::Impl);
+        let receiver = syntax.signature.owner.as_deref().filter(|_| outside);
+        return (receiver.and_then(lead), Vec::new());
+    }
     let implemented = syntax.signature.implements.iter().map(|name| lead(name));
     (lead(&syntax.name), implemented.map(|lead| lead.unwrap_or(Target::Unknown)).collect())
 }
