@@ -2668,6 +2668,7 @@ name = "rule-each"
 version = "0.1.3"
 dependencies = [
  "sdk",
+ "serde",
  "word",
 ]
 
@@ -4805,6 +4806,7 @@ dependencies = [
 name = "word"
 version = "0.1.3"
 dependencies = [
+ "serde",
  "strum",
 ]
 

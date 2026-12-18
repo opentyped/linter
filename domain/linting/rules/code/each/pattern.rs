@@ -1,4 +1,7 @@
+use std::str::FromStr;
+
 use sdk::Refusal;
+use serde::{Deserialize, Deserializer, de};
 use word::Case;
 
 /// A glob over names that may speak of the file or the declaration around it:
@@ -16,8 +19,10 @@ enum Part {
     Name(Option<Case>),
 }
 
-impl Pattern {
-    pub(crate) fn read(text: &str) -> Result<Self, Refusal> {
+impl FromStr for Pattern {
+    type Err = Refusal;
+
+    fn from_str(text: &str) -> Result<Self, Refusal> {
         let (mut parts, mut rest) = (Vec::new(), text);
         while let Some((before, after)) = rest.split_once('{') {
             let (inside, after) =
@@ -42,7 +47,16 @@ impl Pattern {
         parts.push(Part::Text(rest.to_owned()));
         Ok(Self { text: text.to_owned(), parts })
     }
+}
 
+/// It as it is written: `"{name.pascal}s"`.
+impl<'de> Deserialize<'de> for Pattern {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
+    }
+}
+
+impl Pattern {
     /// Itself, for the file called `file` and the declaration called `name` in it.
     pub(crate) fn fill(&self, file: &str, name: &str) -> String {
         let written = |text: &str, case: &Option<Case>| match case {

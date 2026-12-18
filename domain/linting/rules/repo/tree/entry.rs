@@ -63,8 +63,7 @@ impl Entry {
         } else {
             Contents { entries: Vec::new(), again: false, any: false }
         };
-        let case: Option<String> = config.prop("case")?;
-        let case = case.map(|case| case.parse()).transpose()?;
+        let case: Option<Case> = config.prop("case")?;
         let words: Option<usize> = config.prop("words")?;
         if (case.is_some() || words.is_some()) && !names.iter().any(|name| name.contains('*')) {
             return Err(

@@ -37,14 +37,10 @@ impl Select {
             repository.languages().admit(&kinds, place)?;
             kinds
         };
-        let pattern = |key| {
-            let text: Option<String> = config.prop(key)?;
-            text.as_deref().map(Pattern::read).transpose()
-        };
         let select = Self {
             kinds,
-            name: pattern("name")?,
-            not: pattern("not")?,
+            name: config.prop("name")?,
+            not: config.prop("not")?,
             attribute: config.prop("attribute")?,
             public: config.prop("public")?,
             path: config.prop("path")?,

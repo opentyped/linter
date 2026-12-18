@@ -68,7 +68,7 @@ impl Expect {
     }
 
     fn name(config: &Config) -> Result<Self, Refusal> {
-        let (not, case): (Option<String>, Option<String>) =
+        let (not, case): (Option<Pattern>, Option<Case>) =
             (config.prop("not")?, config.prop("case")?);
         let globs = config.texts()?;
         let words: Option<usize> = config.prop("words")?;
@@ -76,9 +76,9 @@ impl Expect {
             return Err("`name` says nothing of what a name is to be".into());
         }
         Ok(Self::Name {
-            globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_, _>>()?,
-            not: not.as_deref().map(Pattern::read).transpose()?,
-            case: case.map(|case| case.parse()).transpose()?,
+            globs: globs.iter().map(|glob| glob.parse()).collect::<Result<_, _>>()?,
+            not,
+            case,
             words,
         })
     }
