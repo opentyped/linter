@@ -21,9 +21,11 @@ pub mod json;
 mod key;
 mod line;
 mod manifest;
+mod mapping;
 #[doc(hidden)]
 pub mod module;
 mod pack;
+mod path;
 mod refusal;
 mod text;
 pub mod toml;
@@ -31,12 +33,13 @@ pub mod toml;
 pub use fit::Fit;
 pub use key::Key;
 pub use line::Line;
+pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
 pub use module::bindings::export;
-pub use module::bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
 pub use module::bindings::opentyped::packages::manifests::{
     Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
     Version, Workspace,
 };
 pub use pack::Pack;
+pub use path::Path;
 pub use text::Text;

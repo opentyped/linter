@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use pack::{
-    Alias, Aliasing, Covers, Pack, Spot, Text,
+    Alias, Location, Mapping, Pack, Text,
     toml::{Item, Root},
 };
 
@@ -13,7 +13,7 @@ struct Foundry;
 impl Pack for Foundry {
     /// What the file called `name`, that is `text`, says. A line is `<start of a path>=<what is there
     /// instead>`.
-    fn names(name: &str, text: &Text) -> Result<Aliasing> {
+    fn names(name: &str, text: &Text) -> Result<Mapping> {
         let settings = name == "foundry.toml";
         let lines: Vec<String> = if settings {
             let settings = Root::read(text)?;
@@ -29,19 +29,20 @@ impl Pack for Foundry {
             some.iter().filter_map(|(name, _)| Some(name.split_once(':')?.1)).collect();
         let certain =
             |name: &str| !parts.iter().any(|part| part.starts_with(name) || name.starts_with(part));
-        let spot = |path: String| Spot { path, asker: false };
-        let names = all.into_iter().map(|(name, path)| Alias {
+        let aliases = all.into_iter().map(|(name, path)| Alias {
             name: format!("{name}*"),
-            paths: if certain(name) { vec![spot(format!("{path}*"))] } else { Vec::new() },
+            targets: if certain(name) {
+                vec![Location::File(format!("{path}*").into())]
+            } else {
+                Vec::new()
+            },
         });
-        Ok(Aliasing {
-            extends: Vec::new(),
-            refers: Vec::new(),
+        Ok(Mapping {
             // Every other path is from where the project is.
-            base: settings.then(|| spot(".".to_owned())),
+            base: settings.then(|| Location::File(".".into())),
             // Of two that say as much, the compiler takes the last.
-            names: Some(names.rev().collect()),
-            covers: Covers { files: None, include: None, exclude: None },
+            aliases: Some(aliases.rev().collect()),
+            ..Mapping::default()
         })
     }
 }
@@ -50,15 +51,17 @@ pack::module!(Foundry);
 
 #[cfg(test)]
 mod tests {
-    use pack::{Pack as _, Text};
+    use pack::{Location, Pack as _, Text};
 
     use super::Foundry;
 
     fn names(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
-        let names = Foundry::names(name, &Text::from(text))?.names.unwrap_or_default();
-        let paths =
-            |one: &pack::Alias| one.paths.iter().map(|spot| spot.path.clone()).collect::<String>();
-        Ok(names.iter().map(|one| format!("{} {}", one.name, paths(one))).collect())
+        let aliases = Foundry::names(name, &Text::from(text))?.aliases.unwrap_or_default();
+        let path = |target: &Location| match target {
+            Location::File(path) | Location::Asker(path) => String::from(path.clone()),
+        };
+        let paths = |one: &pack::Alias| one.targets.iter().map(path).collect::<String>();
+        Ok(aliases.iter().map(|one| format!("{} {}", one.name, paths(one))).collect())
     }
 
     #[test]

@@ -3,13 +3,12 @@
 
 #[doc(hidden)]
 pub mod bindings;
+mod names;
 
 use bindings::{
     Guest,
-    opentyped::packages::{
-        aliases::Aliasing,
-        manifests::{Manifest, Workspace},
-    },
+    opentyped::packages::aliases as wit,
+    opentyped::packages::manifests::{Manifest, Workspace},
 };
 
 use crate::{Fit, Pack, Text};
@@ -24,8 +23,9 @@ impl<T: Pack> Guest for T {
         T::workspace(&Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
     }
 
-    fn aliases(name: String, text: String) -> Result<Aliasing, String> {
-        T::names(&name, &Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
+    fn aliases(name: String, text: String) -> Result<wit::Aliasing, String> {
+        let names = T::names(&name, &Text::from(text.as_str()));
+        names.map(Into::into).map_err(|error| format!("{error:#}"))
     }
 
     fn fits(version: Option<String>, needed: String) -> Option<bool> {

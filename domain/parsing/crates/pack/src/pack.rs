@@ -1,11 +1,8 @@
 use anyhow::Result;
 
 use crate::{
-    Fit, Text,
-    module::bindings::opentyped::packages::{
-        aliases::Aliasing,
-        manifests::{Manifest, Workspace},
-    },
+    Fit, Mapping, Text,
+    module::bindings::opentyped::packages::manifests::{Manifest, Workspace},
     refusal::Refusal,
 };
 
@@ -36,7 +33,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or nothing of the manager gives such names.
-    fn names(_: &str, _: &Text) -> Result<Aliasing> {
+    fn names(_: &str, _: &Text) -> Result<Mapping> {
         Err(Refusal::Names.into())
     }
 

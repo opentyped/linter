@@ -8,7 +8,7 @@ use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
 use offered::entries;
 use pack::{
-    Aliasing, Dependency, Fit, Key, Line, Manifest, Offer, Pack, Parent, Purpose, Reach,
+    Dependency, Fit, Key, Line, Manifest, Mapping, Offer, Pack, Parent, Purpose, Reach,
     Replacement, Source, Text, Version, Workspace,
     json::{Document, Value},
 };
@@ -99,7 +99,7 @@ impl Pack for Npm {
     }
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
-    fn names(name: &str, text: &Text) -> Result<Aliasing> {
+    fn names(name: &str, text: &Text) -> Result<Mapping> {
         if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
     }
 }
