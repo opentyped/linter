@@ -43,10 +43,8 @@ fn origin(source: &dependency::Source) -> Option<(&'static str, &str)> {
         dependency::Source::Directory(path) => Some((ALL[1], path.text())),
         dependency::Source::Address(address) => Some((ALL[2], address)),
         // Nothing above says where: that is what is wrong, whatever is allowed.
-        dependency::Source::Inherited(_) => Some(("", "a manifest above, which does not say")),
-        dependency::Source::Project
-        | dependency::Source::Workspace
-        | dependency::Source::Unknown => None,
+        dependency::Source::Inherited => Some(("", "a manifest above, which does not say")),
+        dependency::Source::Other => None,
     }
 }
 
