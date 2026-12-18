@@ -1,5 +1,6 @@
 //! The whole project at once: its layers, what each is for, how large it is and what it uses.
 
+mod extent;
 mod size;
 mod top;
 
@@ -10,10 +11,10 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
-use graph::{Graph, Target};
-use spec::{Chain, Description, Layer, Path, Pattern, Place, Spec};
+use graph::{File, Graph, Reference, Target};
+use spec::{Chain, Description, Layer, Pattern, Place, Spec};
 
-use self::{size::Size, top::Top};
+use self::{extent::Extent, size::Size, top::Top};
 use crate::chains;
 
 /// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
@@ -22,10 +23,8 @@ use crate::chains;
 pub struct Overview {
     /// The spec, whose layers are told as it nests them.
     spec: Spec,
-    /// How large each layer is that a file is in, its inner layers' files too, by its chain.
-    sizes: BTreeMap<Chain, Size>,
-    /// The instances of each layer that a file is in, by its chain.
-    instances: BTreeMap<Chain, BTreeSet<Path>>,
+    /// How much there is of each layer that a file is in, by its chain.
+    extents: BTreeMap<Chain, Extent>,
     /// The layers each uses, by its chain: where the layers of a file of it and of one it uses part.
     uses: BTreeMap<Chain, BTreeSet<Chain>>,
     /// How large what is in no layer is, by where it is at the top.
@@ -46,18 +45,16 @@ impl Overview {
             graph.files.iter().map(|file| spec.layers().place(&locate(file))).collect();
         let mut overview = Self {
             spec,
-            sizes: BTreeMap::new(),
-            instances: BTreeMap::new(),
+            extents: BTreeMap::new(),
             uses: BTreeMap::new(),
             tops: BTreeMap::new(),
             ignored: graph.ignored.len(),
         };
         for (file, places) in graph.files.iter().zip(&places) {
-            let lines = graph.nodes_of(file).first().map_or(0, |node| node.span.last as usize);
-            overview.add(&file.path, places, lines);
+            overview.add(&file.path, places, lines(&graph, file));
         }
-        for (from, to) in uses(&graph) {
-            if let Some((from, to)) = parting(&places[from as usize], &places[to as usize]) {
+        for (from, to) in uses(&graph, &places) {
+            if let Some((from, to)) = parting(from, to) {
                 overview.uses.entry(from).or_default().insert(to);
             }
         }
@@ -70,8 +67,7 @@ impl Overview {
             self.tops.entry(Top::from(path)).or_default().add(lines);
         }
         for (place, chain) in places.iter().zip(chains::of_places(places)) {
-            self.sizes.entry(chain.clone()).or_default().add(lines);
-            self.instances.entry(chain.clone()).or_default().insert(place.instance.clone());
+            self.extents.entry(chain).or_default().add(&place.instance, lines);
         }
     }
 
@@ -85,6 +81,7 @@ impl Overview {
         if paths != [name] {
             write!(f, " {}", paths.join(" "))?;
         }
+        // Only where it says so: a layer inside it is as general, and does not say it again.
         if let Some(level) = layer.description().and_then(Description::level) {
             write!(f, " [{level}]")?;
         }
@@ -92,19 +89,19 @@ impl Overview {
             write!(f, ": {}", description.what())?;
         }
         let several = paths.iter().any(|path| path.contains('*'));
-        self.size(f, chain, several)?;
+        self.extent(f, chain, several)?;
         writeln!(f)
     }
 
-    /// How large the layer of `chain` is, and what it uses, when a file is in it: how many instances of it there
-    /// are too, when there can be `several`.
-    fn size(&self, f: &mut Formatter, chain: &Chain, several: bool) -> fmt::Result {
-        let Some(size) = self.sizes.get(chain) else { return Ok(()) };
+    /// How much there is of the layer of `chain`, and what it uses, when a file is in it: how many instances of it
+    /// there are too, when there can be `several`.
+    fn extent(&self, f: &mut Formatter, chain: &Chain, several: bool) -> fmt::Result {
+        let Some(extent) = self.extents.get(chain) else { return Ok(()) };
         f.write_str(" (")?;
         if several {
-            write!(f, "{} of them, ", self.instances.get(chain).map_or(0, BTreeSet::len))?;
+            write!(f, "{} of them, ", extent.instances())?;
         }
-        write!(f, "{size}")?;
+        write!(f, "{}", extent.size())?;
         if let Some(uses) = self.uses.get(chain) {
             let uses: Vec<String> = uses.iter().map(ToString::to_string).collect();
             write!(f, "; uses {}", uses.join(", "))?;
@@ -113,20 +110,29 @@ impl Overview {
     }
 }
 
-/// Which file names which other, each once, test code left out: as the rule `uses` sees it, also where only the
-/// package that is named is known. Of what is in several files, any may be meant.
-fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
-    let mut uses = BTreeSet::new();
-    for reference in graph.references.iter().filter(|reference| !reference.test) {
-        let from = graph.nodes[reference.from as usize].file;
+/// How many lines `file` of `graph` has: where its first node, the file itself, ends. Of what no language reads, none
+/// are known.
+fn lines(graph: &Graph, file: &File) -> usize {
+    graph.nodes_of(file).first().map_or(0, |node| node.span.last as usize)
+}
+
+/// The layers of each file and of each it names, test code left out, of those `places` has by file: as the rule
+/// `uses` sees it, also where only the package that is named is known. Of what is in several files, any may be
+/// meant.
+fn uses<'a>(
+    graph: &'a Graph,
+    places: &'a [Vec<Place>],
+) -> impl Iterator<Item = (&'a [Place], &'a [Place])> {
+    let file = |node: u32| graph.nodes[node as usize].file;
+    let named = move |reference: &Reference| {
         let to = match (reference.to, &reference.target) {
-            (Some(node), _) => graph.nodes[node as usize].file,
-            (None, Target::File(file)) => *file,
-            _ => continue,
+            (Some(node), _) => file(node),
+            (None, Target::File(to)) => *to,
+            _ => return None,
         };
-        uses.insert((from, to));
-    }
-    uses
+        Some((places[file(reference.from) as usize].as_slice(), places[to as usize].as_slice()))
+    };
+    graph.references.iter().filter(|reference| !reference.test).filter_map(named)
 }
 
 /// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
