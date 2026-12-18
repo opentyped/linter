@@ -13,7 +13,7 @@ use anyhow::Result;
 use arch::{Arch, Setup};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use host::{Layout, Repository};
-use spec::{Chain, Description, Glob, Instance, Layer, Spec};
+use spec::{Chain, Glob, Instance, Layer, Spec};
 
 use self::{directory::Directory, extent::Extent, size::Size};
 
@@ -80,11 +80,11 @@ impl Overview {
         if paths != [name] {
             write!(f, " {}", paths.join(" "))?;
         }
-        // Only where it says so: a layer inside it is as general, and does not say it again.
-        if let Some(level) = layer.description().and_then(Description::level) {
-            write!(f, " [{level}]")?;
-        }
         if let Some(description) = layer.description() {
+            // Only where it says so: a layer inside it is as general, and does not say it again.
+            if let Some(level) = description.level() {
+                write!(f, " [{level}]")?;
+            }
             write!(f, ": {}", description.what())?;
         }
         let several = paths.iter().any(|path| path.contains('*'));
@@ -134,7 +134,8 @@ fn uses<'a>(
 }
 
 /// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
-/// when either is in no layer there, as within one layer, or in none.
+/// where they do not part: both are within one layer, the layer of one is inside that of the other, or one is in
+/// no layer.
 fn parting(from: &[Instance], to: &[Instance]) -> Option<(Chain, Chain)> {
     let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
     Some((from.get(same)?.chain(), to.get(same)?.chain()))
