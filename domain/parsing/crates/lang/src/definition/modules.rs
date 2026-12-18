@@ -1,10 +1,10 @@
-//! How a language's imports become files, and how it writes paths.
+//! How a language's imports become files, and how it writes paths and imports.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use super::{Anchor, Home, Scope, Spelling};
+use super::Scope;
 
 /// How an import becomes a file.
 #[derive(Debug, Deserialize)]
@@ -103,4 +103,77 @@ impl ModuleSystem {
         let rest = rest.filter(|_| self.home != Home::Directory);
         rest.map_or((path, false), |rest| (rest, true))
     }
+}
+
+/// Where a path that starts with a word of its own points: `crate`, `self`, `super`.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Anchor {
+    /// The package's source directory; where no file is a module, what is in nothing.
+    Package,
+    /// The file's [`Home`]: the module or directory it is. The file's word is `here`.
+    #[serde(rename = "here")]
+    Home,
+    /// The one above [`Self::Home`].
+    Parent,
+}
+
+/// The module a file's code is in: where a path that starts with no root and no
+/// [`Anchor`] starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Home {
+    /// The namespace it declares, `@namespace`, wherever it is.
+    Namespace,
+    /// The file's own module, which has what is in the directory of its name.
+    Module,
+    /// The directory it is in.
+    Directory,
+    /// Nothing: no file is a module. What is declared has one name in all of them, with those of
+    /// what is around it and of the `@namespace`s it is in: it is known anywhere by it, as its
+    /// word says.
+    #[serde(rename = "anywhere")]
+    Nothing,
+}
+
+/// How an import's text is spelled, and what it is called by where it says nothing.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spelling {
+    /// What comes between an imported name and what is inside it; the separator if not said.
+    pub(crate) member: Option<String>,
+    /// What an import's own text starts with, when that has no syntax of its own: `import `.
+    pub keyword: Option<String>,
+    /// What comes between a path and its alias inside an import's own text.
+    #[serde(default)]
+    pub alias: Vec<String>,
+    /// What opens, parts and closes several in one import: `a::{b, c}`.
+    pub groups: Option<[char; 3]>,
+    /// The last part of a path that stands for everything in what is before it, and, as an alias,
+    /// for nothing.
+    #[serde(default)]
+    pub all: Vec<String>,
+    /// What starts the arguments of a generic name: `Wallet<T>` is `Wallet`.
+    pub generics: Option<String>,
+    /// The last part of a path that stands for what is before it.
+    pub itself: Option<String>,
+    /// What an import without an alias is called.
+    #[serde(default)]
+    pub default: Naming,
+    /// What the one thing a file may export without a name is known as.
+    pub nameless: Option<String>,
+}
+
+/// The name an import is known by where its text gives none: no alias, no group.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Naming {
+    /// The last part of its path.
+    #[default]
+    Last,
+    /// The first: `import a.b` is used as `a.b`.
+    First,
+    /// What the imported file's `@namespace` says. The file's word is `inside`.
+    #[serde(rename = "inside")]
+    Declared,
 }

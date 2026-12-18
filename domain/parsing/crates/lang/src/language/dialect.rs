@@ -8,7 +8,7 @@ use tree_sitter::{
 };
 
 use super::Capture;
-use crate::{Definition, Grammar, Kind, Shape};
+use crate::{Definition, Kind, Shape, definition::Grammar};
 
 /// A grammar, loaded, with its query: `.tsx` is a dialect of the language of `.ts`.
 #[derive(Debug)]

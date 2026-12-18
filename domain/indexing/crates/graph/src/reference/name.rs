@@ -1,7 +1,7 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
 use itertools::Itertools as _;
-use lang::{Language, ModuleSystem};
+use lang::{Language, definition::ModuleSystem};
 
 /// A name in full.
 #[derive(Clone, Debug, PartialEq, Eq)]

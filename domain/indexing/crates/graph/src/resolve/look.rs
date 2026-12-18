@@ -2,7 +2,7 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Home};
+use lang::{DeclarationId, definition::modules::Home};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
 use crate::{Name, symbol::Import};

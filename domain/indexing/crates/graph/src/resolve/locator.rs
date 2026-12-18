@@ -4,7 +4,10 @@
 use std::collections::HashSet;
 
 use itertools::Itertools as _;
-use lang::{Anchor, DeclarationId, Home, Kind, Language};
+use lang::{
+    DeclarationId, Kind, Language,
+    definition::modules::{Anchor, Home},
+};
 use word::path::{parent, within};
 
 use super::{Export, Resolution, Resolver, Role, Site, Want, outside};

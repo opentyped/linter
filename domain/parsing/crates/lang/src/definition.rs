@@ -1,29 +1,18 @@
 //! A language's definition: what a file of `languages/` says, read whole and checked, with no
 //! grammar loaded.
 
-mod anchor;
 mod grammar;
-mod home;
-mod inheritance;
-mod modules;
-mod naming;
-mod nesting;
+pub mod modules;
 mod packaging;
 mod query;
-mod scope;
-mod spelling;
-mod typing;
+pub mod scope;
 
 use std::{fmt, str::FromStr};
 
 use serde::Deserialize;
 
 pub(crate) use self::query::Query;
-pub use self::{
-    anchor::Anchor, grammar::Grammar, home::Home, inheritance::Inheritance, modules::ModuleSystem,
-    naming::Naming, nesting::Nesting, packaging::Packaging, scope::Scope, spelling::Spelling,
-    typing::Typing,
-};
+pub use self::{grammar::Grammar, modules::ModuleSystem, packaging::Packaging, scope::Scope};
 use crate::Kind;
 
 /// A language's file, as written in `languages/`.

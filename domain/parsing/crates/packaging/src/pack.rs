@@ -5,7 +5,7 @@ mod contract;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use lang::{Language, Packaging};
+use lang::{Language, definition::Packaging};
 use wasmtime::{
     Engine, Store,
     component::{Component, InstancePre, Linker, ResourceTable},

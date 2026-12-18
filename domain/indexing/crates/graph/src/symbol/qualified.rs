@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::Declaration;
-use lang::{DeclarationId, Home, Kind, Language};
+use lang::{DeclarationId, Kind, Language, definition::modules::Home};
 
 use crate::file::Files;
 

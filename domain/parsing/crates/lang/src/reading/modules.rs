@@ -1,7 +1,7 @@
 //! The modules a file is in, and those of its own that are test code.
 
 use super::{Matches, Text};
-use crate::{Home, language::Capture, spans::Spans};
+use crate::{definition::modules::Home, language::Capture, spans::Spans};
 
 /// The namespaces `text` is in, as `matches` capture them, each whole: where a name is one in
 /// all files, each it says is in the one before; elsewhere the first is the file's.

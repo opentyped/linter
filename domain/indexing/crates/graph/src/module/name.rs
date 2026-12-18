@@ -1,7 +1,7 @@
 //! The name of the module a file is: `src/models/wallet.rs` is the module `src/models/wallet`,
 //! `src/models/mod.rs` is `src/models`, and a namespace `App\Models` is `App/Models`.
 
-use lang::{Home, Language};
+use lang::{Language, definition::modules::Home};
 use word::path::parent;
 
 /// The module the file at `path`, in `language`, is, in a package of its `namespace`.

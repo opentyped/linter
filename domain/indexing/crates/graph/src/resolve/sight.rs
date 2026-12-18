@@ -1,6 +1,6 @@
 //! What is declared by its qualified name, as far as it can be seen from where a name is written.
 
-use lang::{DeclarationId, Nesting};
+use lang::{DeclarationId, definition::scope::Nesting};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Want};
 use crate::{

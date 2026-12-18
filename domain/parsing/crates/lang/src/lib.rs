@@ -3,7 +3,7 @@
 //! refers to is for who has all files.
 
 mod allow;
-mod definition;
+pub mod definition;
 mod language;
 mod lines;
 mod name;
@@ -15,10 +15,7 @@ mod spans;
 mod unit;
 
 pub use allow::{Allow, Reach};
-pub use definition::{
-    Anchor, Definition, Grammar, Home, Inheritance, ModuleSystem, Naming, Nesting, Packaging,
-    Scope, Spelling, Typing,
-};
+pub use definition::Definition;
 pub use language::Language;
 pub use lines::Lines;
 pub use name::Name;

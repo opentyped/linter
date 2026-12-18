@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
 use include_dir::{Dir, File, include_dir};
-use lang::{Definition, Language, Packaging};
+use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 

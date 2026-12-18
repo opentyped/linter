@@ -5,7 +5,13 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{Anchor, Binding, DeclarationId, Inheritance, Kind, Nesting};
+use lang::{
+    Binding, DeclarationId, Kind,
+    definition::{
+        modules::Anchor,
+        scope::{Inheritance, Nesting},
+    },
+};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};

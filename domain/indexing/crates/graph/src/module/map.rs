@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Home, ModuleSystem};
+use lang::definition::{ModuleSystem, modules::Home};
 use word::path::join;
 
 use super::Place;

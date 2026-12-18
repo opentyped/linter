@@ -1,6 +1,9 @@
 //! The scopes a name is looked for in, where files are modules.
 
-use lang::{DeclarationId, Home, Inheritance, Kind};
+use lang::{
+    DeclarationId, Kind,
+    definition::{modules::Home, scope::Inheritance},
+};
 
 use super::{Binding, Resolver, Site};
 use crate::{
