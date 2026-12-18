@@ -1,6 +1,6 @@
 use crate::{
     Subject,
-    architect::{After, Clash, Defect, Globs, Name, Phase, Sight},
+    architect::{After, Contradiction, Defect, Globs, Name, Phase, Sight},
     done::{Conditions, Status},
     repository::Repository,
     spec::Spec,
@@ -47,12 +47,14 @@ impl Role {
     ) -> Result<Self, Defect> {
         // One that says nothing of files written, files read or being done notes, or sums up.
         let says_nothing = writes.is_empty() && reads.is_empty() && done.is_empty();
-        let contradiction = |clash| Err(Defect::Contradiction(name.clone(), clash));
+        let contradiction = |how| Err(Defect::Contradiction(name.clone(), how));
         match after {
             After::All if says_nothing => Ok(Self::Summarizer),
-            After::All => contradiction(Clash::AllAndAuthor),
+            After::All => contradiction(Contradiction::AllAndAuthor),
             After::Named(_) if says_nothing => Ok(Self::Reviewer),
-            After::Named(_) if writes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
+            After::Named(_) if writes.is_empty() => {
+                contradiction(Contradiction::AuthorWithoutWrites)
+            }
             After::Named(_) if reads.is_empty() => Ok(Self::Author { writes, done }),
             After::Named(_) => Ok(Self::BlindAuthor { writes, reads, done }),
         }

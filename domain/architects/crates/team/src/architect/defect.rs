@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use crate::architect::{Clash, Name};
+use crate::architect::{Contradiction, Name};
 
 /// Why the definition of one architect is refused.
 #[derive(Debug)]
@@ -14,7 +14,7 @@ pub(crate) enum Defect {
     /// A skill it names is not there, by its name.
     NoSkill(String, anyhow::Error),
     /// What it says does not fit together, and how.
-    Contradiction(Name, Clash),
+    Contradiction(Name, Contradiction),
     /// It changes files and does not say when it is done.
     NotDone(Name),
     /// Another architect of the spec is called so.
@@ -28,7 +28,7 @@ impl fmt::Display for Defect {
             Self::Idle(name) => write!(f, "`{name}` has nothing to do"),
             Self::BadGlob(error) => write!(f, "{error}"),
             Self::NoSkill(skill, _) => write!(f, "the skill `{skill}`"),
-            Self::Contradiction(name, clash) => write!(f, "`{name}` {clash}"),
+            Self::Contradiction(name, how) => write!(f, "`{name}` {how}"),
             Self::NotDone(name) => {
                 write!(f, "`{name}` changes files, and does not say when it is done")
             }

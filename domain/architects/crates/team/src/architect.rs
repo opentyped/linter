@@ -1,5 +1,5 @@
 mod after;
-mod clash;
+mod contradiction;
 mod defect;
 mod file;
 mod glob;
@@ -16,7 +16,7 @@ use file::File;
 use crate::Template;
 
 pub(crate) use after::After;
-pub(crate) use clash::Clash;
+pub(crate) use contradiction::Contradiction;
 pub(crate) use defect::Defect;
 pub(crate) use glob::Glob;
 pub(crate) use globs::Globs;

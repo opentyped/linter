@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::architect::{Clash, Defect, Name};
+use crate::architect::{Contradiction, Defect, Name};
 
 /// What `after` says of one that comes after all the others.
 const ALL: &str = "*";
@@ -24,7 +24,7 @@ impl After {
         match after.iter().position(|it| it.as_ref() == ALL) {
             None => Ok(Self::Named(after)),
             Some(_) if after.len() == 1 => Ok(Self::All),
-            Some(_) => Err(Defect::Contradiction(name.clone(), Clash::AllAndNamed)),
+            Some(_) => Err(Defect::Contradiction(name.clone(), Contradiction::AllAndNamed)),
         }
     }
 
