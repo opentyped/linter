@@ -103,7 +103,7 @@ impl<'t> Matches<'t> {
 
     /// What is said of declarations, in the order it is written, each with its match: what a
     /// parameter that is a function takes left out.
-    pub(crate) fn said(&self) -> Vec<(&Match<'t>, Capture, Node<'t>)> {
+    pub(crate) fn said(&self) -> impl Iterator<Item = (&Match<'t>, Capture, Node<'t>)> {
         let mut said: Vec<_> = self.captures().filter(|(_, capture, _)| capture.says()).collect();
         said.sort_by_key(|(.., node)| node.start_byte());
         let mut end = 0;
@@ -112,13 +112,13 @@ impl<'t> Matches<'t> {
             end = if *capture == Capture::Param { end.max(node.end_byte()) } else { end };
             !inner
         });
-        said
+        said.into_iter()
     }
 
     /// Each name captured as a reference, what it stands for, and its match, in the order they
     /// start: of a syntax that patterns see less and more of, the widest, and of as wide the first
     /// role `Role` declares; and no part of a wider one captured too.
-    pub(crate) fn references(&self) -> Vec<(Role, &Match<'t>, Node<'t>)> {
+    pub(crate) fn references(&self) -> impl Iterator<Item = (Role, &Match<'t>, Node<'t>)> {
         let each = |&role| {
             self.captured(Capture::Reference(role)).map(move |(one, node)| (role, one, node))
         };
@@ -139,7 +139,7 @@ impl<'t> Matches<'t> {
             end = end.max(bytes.end);
             !inside || !node.parent().is_some_and(|outer| captured.contains(&outer.id()))
         });
-        all
+        all.into_iter()
     }
 
     /// The bytes of each node `captured` as `capture`.

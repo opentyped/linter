@@ -41,7 +41,6 @@ fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Refer
     };
     let used = matches
         .references()
-        .into_iter()
         .filter(|(_, one, node)| !given.contains(&node.id()) && !imports.hold(one.bytes(*node)));
     used.map(reference).collect()
 }
