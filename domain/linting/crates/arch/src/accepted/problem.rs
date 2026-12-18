@@ -1,4 +1,6 @@
+use anyhow::{Context as _, Error, Result};
 use host::Finding;
+use kdl::{KdlEntry, KdlNode, KdlValue};
 
 /// A finding without its line: the same one after the code around it moved.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -15,5 +17,20 @@ impl From<&Finding> for Problem {
     fn from(found: &Finding) -> Self {
         let Finding { rule, path, message, .. } = found.clone();
         Self { rule, path, message }
+    }
+}
+
+/// One is read from its line of `arch.accepted`: its rule, then its path and its message, each quoted.
+impl TryFrom<&KdlNode> for Problem {
+    type Error = Error;
+
+    fn try_from(line: &KdlNode) -> Result<Self> {
+        let text = line.entries().iter().map(KdlEntry::value);
+        let mut words = text.filter_map(KdlValue::as_string).map(str::to_owned);
+        Ok(Self {
+            rule: line.name().value().to_owned(),
+            path: words.next().context("arch.accepted: a line names nothing")?,
+            message: words.next().context("arch.accepted: a problem says nothing")?,
+        })
     }
 }
