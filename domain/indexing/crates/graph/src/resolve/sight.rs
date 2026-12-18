@@ -1,6 +1,6 @@
 //! What is declared by its qualified name, as far as it can be seen from where a name is written.
 
-use lang::Around;
+use lang::Outer;
 
 use super::{Qualified, Resolution, Resolver, Role, Site};
 use crate::symbol::{Declaration, Id, Namespace};
@@ -130,7 +130,7 @@ fn longest(
     let (files, partial) = (resolver.files, &resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
-    let flat = site.language.imports().scope.around == Around::Nothing;
+    let flat = site.language.definition.imports.scope.around == Outer::Nothing;
     let value = site.role == Role::Value;
     let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
     (least..=parts.len()).rev().find_map(|used| {

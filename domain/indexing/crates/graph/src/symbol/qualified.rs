@@ -21,14 +21,15 @@ impl<'a> QualifiedMap<'a> {
             .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
         {
             let language = files.all[node.file as usize].language.as_ref();
-            let Some(language) = language.filter(|it| it.imports().here == Here::Anywhere) else {
+            let Some(language) = language.filter(|it| it.definition.imports.here == Here::Nothing)
+            else {
                 continue;
             };
             let around: Vec<&Node> =
                 files.around(node).filter(|node| node.declaration.parent.is_some()).collect();
             // What is written for something is called through that.
-            let makes =
-                language.imports().scope.types.makes && node.declaration.kind == Kind::Method;
+            let makes = language.definition.imports.scope.types.makes
+                && node.declaration.kind == Kind::Method;
             let made =
                 around.first().filter(|of| makes && of.declaration.name == node.declaration.name);
             if made.is_some() || around.iter().any(|node| node.declaration.kind == Kind::Impl) {
@@ -38,7 +39,8 @@ impl<'a> QualifiedMap<'a> {
             if let Some(space) = files.names[node.file as usize].namespace.as_deref() {
                 names.insert(0, space);
             }
-            let name = (language.family(), names.join(&language.imports().separator));
+            let name =
+                (language.definition.family(), names.join(&language.definition.imports.separator));
             known.entry(name).or_default().push(Id::of(node));
         }
         Self(known)
@@ -46,8 +48,8 @@ impl<'a> QualifiedMap<'a> {
 
     /// Every node that `name` is the qualified name of.
     pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<Id> {
-        let name = name.join(&language.imports().separator);
-        self.0.get(&(language.family(), name)).cloned().unwrap_or_default()
+        let name = name.join(&language.definition.imports.separator);
+        self.0.get(&(language.definition.family(), name)).cloned().unwrap_or_default()
     }
 
     /// The nodes of each qualified name.

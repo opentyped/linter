@@ -60,7 +60,7 @@ fn dependencies<'a>(graph: &'a Graph, node: &Node) -> Vec<&'a Reference> {
 /// Whether the language `node` is in says that it has no `word`.
 fn lacks(graph: &Graph, node: &Node, word: &str) -> bool {
     let language = graph.files[node.file as usize].language.as_ref();
-    language.is_some_and(|language| language.lacks(word))
+    language.is_some_and(|language| language.definition.lacks(word))
 }
 
 #[test]

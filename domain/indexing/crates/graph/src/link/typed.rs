@@ -45,10 +45,10 @@ fn outside(
 ) -> Vec<(Id, usize)> {
     let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
     let named = &resolver.files.names[at as usize].named;
-    let roots = &language.imports().roots;
+    let roots = &language.definition.imports.roots;
     let ours = |found: &Option<Reference>| {
         let Some(found) = found else { return false };
-        let imports = &language.imports();
+        let imports = &language.definition.imports;
         let start = imports.split(&found.name.text, &imports.separator);
         let rooted = start.first().is_some_and(|start| roots.contains_key(start));
         matches!(found.target, Target::File(_)) || (found.target == Target::Unknown && rooted)
@@ -89,7 +89,7 @@ fn kind(resolver: &Resolver, node: Id, name: &str) -> Option<Id> {
     let files = resolver.files;
     let language = files.all[files.file_of(node) as usize].language.as_ref()?;
     let site = Site { role: Role::Type, ..Site::new(Declaration::of(files, node), language) };
-    let (name, rooted) = site.language.imports().unrooted(name);
+    let (name, rooted) = site.language.definition.imports.unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.

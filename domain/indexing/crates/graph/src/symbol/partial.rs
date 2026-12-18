@@ -24,7 +24,7 @@ impl PartialMap {
             let mut types: HashMap<_, Vec<Id>> = HashMap::new();
             let parts = |id: Id| {
                 let file = &files.all[files.file_of(id) as usize];
-                file.language.as_ref().is_some_and(|it| it.imports().scope.parts)
+                file.language.as_ref().is_some_and(|it| it.definition.imports.scope.parts)
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
                 let node = files.node(id);

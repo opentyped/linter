@@ -60,7 +60,7 @@ impl<'a> Declaration<'a> {
     /// a file exports without a name is not among all it has.
     pub(crate) fn opening(self, name: &str) -> impl Iterator<Item = &'a Import> {
         let language = self.file().language.as_ref();
-        let nameless = language.and_then(|one| one.imports().names.nameless.as_ref());
+        let nameless = language.and_then(|one| one.definition.imports.names.nameless.as_ref());
         let is = nameless.is_none_or(|nameless| nameless != name);
         let around: Vec<Id> = self.upward().map(Self::id).collect();
         let name = name.to_owned();

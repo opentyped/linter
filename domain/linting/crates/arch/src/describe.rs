@@ -20,7 +20,7 @@ pub fn describe(arch: &Arch, name: &str) -> Result<Option<String>> {
     for found in definitions(spec.languages(), &modules) {
         let (_, language) = found?;
         if language.name == name {
-            return Ok(Some(language.about()));
+            return Ok(Some(language.to_string()));
         }
     }
     Ok(None)

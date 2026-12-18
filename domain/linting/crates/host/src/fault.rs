@@ -117,10 +117,10 @@ impl<'a> Fault<'a> {
         let is_used = |name: &str| {
             let files = graph.files.iter().filter_map(|file| file.language.as_deref());
             let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
-            all.any(|one| one.name() == name)
+            all.any(|one| one.definition.name == name)
         };
         // The graph has the spec's languages, in its order.
-        let names = graph.languages.iter().map(|language| language.name());
+        let names = graph.languages.iter().map(|language| language.definition.name.as_str());
         let unused = spec.languages().iter().zip(names).filter(move |(_, name)| !is_used(name));
         unused.map(|(language, name)| Self::UnusedLanguage { name, language })
     }

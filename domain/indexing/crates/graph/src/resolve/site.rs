@@ -98,7 +98,7 @@ impl<'a> Site<'a> {
 
     /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
-        let separator = self.language.imports().separator.as_str();
+        let separator = self.language.definition.imports.separator.as_str();
         let space = self.module().join(separator);
         let said = || self.from.names().namespace.clone().unwrap_or_default();
         let space = if space.is_empty() { said() } else { space };
@@ -107,7 +107,7 @@ impl<'a> Site<'a> {
 
     /// The first part of `path`, as a member of the type around: none when it is local.
     pub(crate) fn near(self, path: &Path) -> Option<String> {
-        let names = self.language.imports();
+        let names = &self.language.definition.imports;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         (!self.from.is_local(Space::Value, &first, self.at)).then_some(first)
     }
@@ -116,7 +116,7 @@ impl<'a> Site<'a> {
     /// those written around it in the file; the directory; or the declared namespace. None where
     /// no file is a module.
     pub(crate) fn start(self, module: &str) -> Option<String> {
-        Some(match self.language.imports().here {
+        Some(match self.language.definition.imports.here {
             Here::Module => {
                 let in_file =
                     self.from.upward().filter(|one| one.node.declaration.kind == Kind::Module);
@@ -126,7 +126,7 @@ impl<'a> Site<'a> {
                 join(module, &names)
             }
             Here::Directory => parent(&self.from.file().path).to_owned(),
-            Here::Anywhere => return None,
+            Here::Nothing => return None,
             Here::Namespace => module.to_owned(),
         })
     }
@@ -173,7 +173,7 @@ impl Role {
     /// Whether what is of `kind` can be named here, in `language`: where a type is wanted, a type,
     /// an alias, or a module where the language has no classes.
     pub(crate) fn fits(self, kind: Kind, language: &Language) -> bool {
-        let module = kind == Kind::Module && language.lacks("class");
+        let module = kind == Kind::Module && language.definition.lacks("class");
         self != Self::Type || kind.is_type() || kind == Kind::TypeAlias || module
     }
 }

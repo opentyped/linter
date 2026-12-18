@@ -89,12 +89,12 @@ impl code::Host for Codebase {
         let file = self.repository.graph.file(&path);
         // What has no language has no declarations.
         let language = file.and_then(|file| file.language.as_ref());
-        language.is_none_or(|language| language.tells(kind.into()))
+        language.is_none_or(|language| language.definition.tells(kind.into()))
     }
 
     fn is_spoken(&mut self, kind: Kind) -> bool {
         let word = graph::Kind::from(kind).into();
-        self.repository.graph.languages.iter().any(|language| !language.lacks(word))
+        self.repository.graph.languages.iter().any(|language| !language.definition.lacks(word))
     }
 }
 

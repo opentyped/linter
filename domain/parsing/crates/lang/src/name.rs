@@ -9,10 +9,11 @@ use std::{
 use tree_sitter::Node as Piece;
 
 use crate::{
-    definition::{Called, Here},
+    definition::{Bare, Here},
     language::{Role, Space},
     outline::{Match, row},
     reader::Reader,
+    specifier::Specifier,
 };
 
 /// What a file names, not looked up yet.
@@ -149,7 +150,7 @@ impl Namer<'_, '_> {
         let separator = &self.reader.source.language.definition.imports.separator;
         let mut spaces: Vec<String> = Vec::new();
         // Where a file is in one namespace, the first is it.
-        let nest = self.reader.source.language.definition.imports.here == Here::Anywhere;
+        let nest = self.reader.source.language.definition.imports.here == Here::Nothing;
         let most = if nest { usize::MAX } else { 1 };
         for (_, syntax) in of(Role::Namespace).into_iter().take(most) {
             let outer =
@@ -327,9 +328,10 @@ impl Namer<'_, '_> {
         let (member, alias) = (said(Role::Name).or(nameless), said(Role::Alias));
         let (open, hidden) = (one.get(Role::Open).is_some(), self.reader.is_tested(syntax));
         // `a.{b => _, _}` is all of `a` but `b`.
-        let (out, read): (Vec<_>, Vec<_>) = imports.read(&text).into_iter().partition(|one| {
-            one.alias.as_ref().is_some_and(|name| imports.names.all.contains(name))
-        });
+        let (out, read): (Vec<_>, Vec<_>) =
+            Specifier::read(&text, imports).into_iter().partition(|one| {
+                one.alias.as_ref().is_some_and(|name| imports.names.all.contains(name))
+            });
         let last = |path: &str| path.rsplit(imports.separator.as_str()).next().map(str::to_owned);
         let but = out.iter().filter_map(|one| last(&one.path));
         let left = one.captures.iter().filter(|(role, _)| *role == Role::But);
@@ -348,9 +350,9 @@ impl Namer<'_, '_> {
             let gives = match (name, imports.names.default) {
                 _ if all => Gives::All,
                 (Some(name), _) => Gives::Name(name),
-                (None, Called::Last) => Gives::Name(parts.last().unwrap_or_default()),
-                (None, Called::Inside) => Gives::Inside,
-                (None, Called::First) => {
+                (None, Bare::Last) => Gives::Name(parts.last().unwrap_or_default()),
+                (None, Bare::Inside) => Gives::Inside,
+                (None, Bare::First) => {
                     to.text = parts.next().unwrap_or_default();
                     Gives::Name(to.text.clone())
                 }

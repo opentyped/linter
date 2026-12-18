@@ -42,7 +42,10 @@ impl Host for Arc<Layout> {
 
     fn unit(&mut self, path: String) -> String {
         let file = self.repository.graph.file(&path);
-        if !file.and_then(|file| file.language.as_ref()).is_some_and(|language| language.shares()) {
+        if !file
+            .and_then(|file| file.language.as_ref())
+            .is_some_and(|language| language.definition.shares())
+        {
             return path;
         }
         // The root is `.` to rules.
@@ -67,6 +70,6 @@ impl Host for Arc<Layout> {
 #[must_use]
 pub fn locate(file: &File) -> spec::File {
     let path = Path::from(&*file.path);
-    let joined = file.language.as_ref().is_some_and(|language| language.joins());
+    let joined = file.language.as_ref().is_some_and(|language| language.definition.joins());
     if joined { spec::File::Stem(path) } else { spec::File::Plain(path) }
 }

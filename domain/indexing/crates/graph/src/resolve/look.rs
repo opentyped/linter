@@ -9,8 +9,8 @@ use crate::{Name, Target, symbol::kept};
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resolution)> {
-    let imports = &site.language.imports();
-    if imports.here == Here::Anywhere {
+    let imports = &site.language.definition.imports;
+    if imports.here == Here::Nothing {
         return namespace::look(resolver, site, path);
     }
     let written = || Name::new(&path.text);
@@ -34,7 +34,7 @@ fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
     if !found.is_unknown() {
         return found;
     }
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator);
     let beside = Scope::beside(site.from, &resolver.modules, &parts);
     let bound = |scope: &Scope| settle(resolver, site, &parts, scope.bind(resolver, &parts));
@@ -57,7 +57,7 @@ fn member(resolver: &Resolver, site: Site, path: &Path) -> Option<Resolution> {
 /// What `path`, neither a member nor from the root, is at `site`, and its name in full: what
 /// the scopes around say, else unknown, or where a path of several parts leads.
 fn named(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resolution)> {
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
         parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();

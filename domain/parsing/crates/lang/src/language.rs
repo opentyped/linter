@@ -9,7 +9,7 @@ use tree_sitter::{
 
 use crate::{
     Kind, Shape,
-    definition::{Definition, Grammar, Imports},
+    definition::{Definition, Grammar},
 };
 
 /// A language ready to read files with.
@@ -138,8 +138,7 @@ impl Definition {
         let shapes =
             Shape::VARIANTS.iter().map(|shape| (<&str>::from(shape), Role::Shapes(*shape)));
         for (word, role) in kinds.chain(shapes) {
-            match (roles.contains(&role), self.query.without.iter().any(|without| without == word))
-            {
+            match (roles.contains(&role), self.lacks(word)) {
                 (false, false) => bail!("nothing captures `@{word}`, and it is not in `without`"),
                 (true, true) => bail!("`{word}` is in `without`, and captured"),
                 _ => {}
@@ -155,12 +154,6 @@ impl Definition {
 }
 
 impl Language {
-    /// What it is called.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.definition.name
-    }
-
     /// The language of `definition`, each of its grammars read by `load`.
     ///
     /// # Errors
@@ -189,46 +182,10 @@ impl Language {
         self.dialects.iter().find(reads)
     }
 
-    /// How its imports become files.
-    #[must_use]
-    pub fn imports(&self) -> &Imports {
-        &self.definition.imports
-    }
-
     /// Whether files ending in `extension` are its.
     #[must_use]
     pub fn speaks(&self, extension: &str) -> bool {
         self.dialect(extension).is_some()
-    }
-
-    /// Whether a file is one with the directory of its name.
-    #[must_use]
-    pub fn joins(&self) -> bool {
-        self.definition.joins()
-    }
-
-    /// Whether all files of a directory are one module.
-    #[must_use]
-    pub fn shares(&self) -> bool {
-        self.definition.shares()
-    }
-
-    /// Whether its syntax says each `kind` there is.
-    #[must_use]
-    pub fn tells(&self, kind: Kind) -> bool {
-        !self.definition.query.partial.contains(&kind)
-    }
-
-    /// Whether it has no such kind or shape at all, by its word.
-    #[must_use]
-    pub fn lacks(&self, word: &str) -> bool {
-        self.definition.query.without.iter().any(|without| without == word)
-    }
-
-    /// What it shares files with: its family's name, or its own.
-    #[must_use]
-    pub fn family(&self) -> &str {
-        self.definition.family.as_deref().unwrap_or(&self.definition.name)
     }
 }
 

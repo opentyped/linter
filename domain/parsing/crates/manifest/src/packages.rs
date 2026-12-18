@@ -31,8 +31,10 @@ impl Packages {
     /// When one of them cannot be read, or is none.
     pub fn read(project: Project, packs: &[Arc<Pack>]) -> Result<Self> {
         let mut families = HashSet::new();
-        let packs: Vec<&Arc<Pack>> =
-            packs.iter().filter(|one| families.insert(one.language.family().to_owned())).collect();
+        let packs: Vec<&Arc<Pack>> = packs
+            .iter()
+            .filter(|one| families.insert(one.language.definition.family().to_owned()))
+            .collect();
         let (mut all, mut workspaces) = (Vec::new(), Vec::new());
         for pack in &packs {
             let manifests = ManifestMap::read(project, pack)?;
@@ -44,7 +46,7 @@ impl Packages {
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
         let settings = packs.iter().map(|pack| {
-            Ok((pack.language.family().to_owned(), Settings::read(pack, project, &all)?))
+            Ok((pack.language.definition.family().to_owned(), Settings::read(pack, project, &all)?))
         });
         let settings = settings.collect::<Result<_>>()?;
         Ok(Self { all, workspaces, settings })

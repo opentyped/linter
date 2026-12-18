@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Here, Imports};
+use lang::{Here, ModuleSystem};
 use word::path::join;
 
 use super::Place;
@@ -35,7 +35,7 @@ impl ModuleMap {
     /// What is at `parts` under `base`, then `rest` inside it.
     pub(crate) fn under(
         &self,
-        imports: &Imports,
+        imports: &ModuleSystem,
         base: &str,
         parts: &[String],
         rest: &[String],
@@ -57,7 +57,12 @@ impl ModuleMap {
     }
 
     /// The files of the module at `parts` under `base`, all of them.
-    pub(crate) fn exact(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
+    pub(crate) fn exact(
+        &self,
+        imports: &ModuleSystem,
+        base: &str,
+        parts: &[String],
+    ) -> Option<&[u32]> {
         let exact = |parts: &[String]| self.indexed(imports, base, parts);
         exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
@@ -71,7 +76,7 @@ impl ModuleMap {
     /// The files of the module at `parts` under `base`: by its name, or as the index file that
     /// stands for its directory. `../index` is the module `..`, when that is no file beside the
     /// directory too.
-    fn indexed(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
+    fn indexed(&self, imports: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[u32]> {
         let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
         files.or_else(|| {
             let (last, outer) = parts.split_last()?;

@@ -1,6 +1,6 @@
 //! The scopes a name is looked for in, where files are modules.
 
-use lang::{Here, Inherited, Kind};
+use lang::{Here, Inheritance, Kind};
 
 use super::{Binding, Resolver};
 use crate::{
@@ -16,7 +16,7 @@ pub(crate) enum Scope<'a> {
     /// What the types around inherit, where the language says a type has it.
     Ancestors(Declaration<'a>),
     /// The imports nearest to the name that give its first part.
-    Imports(Declaration<'a>),
+    ModuleSystem(Declaration<'a>),
     /// What the modules around declare in this file; not what a type does.
     Module(Declaration<'a>),
     /// What the files of its module declare.
@@ -41,7 +41,7 @@ impl<'a> Scope<'a> {
         modules: &'a Modules<'_>,
         parts: &[String],
     ) -> Vec<Self> {
-        let mut chain = vec![Self::Imports(from)];
+        let mut chain = vec![Self::ModuleSystem(from)];
         chain.extend(Self::beside(from, modules, parts));
         chain.push(Self::Globs(from));
         chain
@@ -65,7 +65,7 @@ impl<'a> Scope<'a> {
         let language = from.file().language.as_ref()?;
         let home = modules.name(from.node.file);
         let files = modules.of(language)?.get(home);
-        let nameless = language.imports().here == Here::Namespace && home.is_empty();
+        let nameless = language.definition.imports.here == Here::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         (!nameless).then_some(Self::Siblings(place))
     }
@@ -76,7 +76,7 @@ impl<'a> Scope<'a> {
         match self {
             Self::Body(from) => Binding::declared(table.nested.member(*from, &parts[0])),
             Self::Ancestors(from) => Self::inherits(*from),
-            Self::Imports(from) => table
+            Self::ModuleSystem(from) => table
                 .imports
                 .innermost(*from, &parts[0])
                 .first()
@@ -92,8 +92,8 @@ impl<'a> Scope<'a> {
     /// Whether the types around `from` have what they inherit, as its language says.
     fn inherits(from: Declaration<'a>) -> Binding<'a> {
         let language = from.file().language.as_ref();
-        let inherits =
-            language.is_some_and(|it| it.imports().scope.inherited != Inherited::Nothing);
+        let inherits = language
+            .is_some_and(|it| it.definition.imports.scope.inherited != Inheritance::Nothing);
         if inherits { Binding::Inherited } else { Binding::Unbound }
     }
 

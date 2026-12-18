@@ -85,7 +85,7 @@ impl Resolution {
                 _ => Self::Target(Target::External(one.package.clone())),
             };
         }
-        let separator = &language.imports().separator;
+        let separator = &language.definition.imports.separator;
         let library = language.definition.package.iter().flat_map(|package| &package.library);
         let mut library = library.filter(|root| starts(text, root, separator));
         library.next().map_or(Self::Target(Target::Unknown), |root| {

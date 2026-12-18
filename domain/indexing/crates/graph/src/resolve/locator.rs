@@ -21,7 +21,7 @@ pub(crate) fn lead(resolver: &Resolver, site: Site, path: &Path, more: &[String]
     let Some(place) = locate(modules, packages, site, path, more) else {
         return unplaced(resolver, site, path);
     };
-    let (here, own) = (site.language.imports().here, place.file(site.from.node.file));
+    let (here, own) = (site.language.definition.imports.here, place.file(site.from.node.file));
     let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
         // A module of several files is none of them: the first only says where it is.
         let one = place.files.len() == 1;
@@ -80,7 +80,7 @@ fn passed_on(resolver: &Resolver, own: u32, place: &Place) -> Resolution {
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
 pub(crate) fn file(resolver: &Resolver, site: Site, path: &Path) -> Option<u32> {
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
     if imports.here == Here::Directory && imports.roots.contains_key(&first) {
         return resolver.files.beside(site.from.file(), &path.text);
@@ -143,7 +143,8 @@ impl Trail {
         for at in place.files.iter() {
             let file = &files.all[*at as usize];
             let Some(language) = &file.language else { continue };
-            let (naming, rest) = (&language.imports(), files.declared_as(*at, &place.rest));
+            let (naming, rest) =
+                (&language.definition.imports, files.declared_as(*at, &place.rest));
             let Some((root, rest)) = deepest(resolver, *at, &rest) else { continue };
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
@@ -210,7 +211,7 @@ pub(crate) fn locate<'a>(
     path: &Path,
     more: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let map = modules.of(site.language)?;
     let parts = imports.split(&path.text, &imports.separator);
     let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
@@ -238,7 +239,7 @@ pub(crate) fn locate<'a>(
         Here::Directory if imports.roots.contains_key("") => {
             map.under(imports, &here, &parts, &rest)
         }
-        Here::Directory | Here::Anywhere => None,
+        Here::Directory | Here::Nothing => None,
     };
     let aliased = || {
         let find = |path: &str| modules.at(site.language, path);
@@ -257,7 +258,7 @@ fn packaged<'a>(
     parts: &[String],
     rest: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.imports();
+    let imports = &site.language.definition.imports;
     let map = modules.of(site.language)?;
     if imports.here == Here::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);

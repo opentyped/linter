@@ -3,7 +3,7 @@
 //! inside out: what is nearer hides what is further.
 
 use itertools::Itertools as _;
-use lang::{Around, Binding as Import, Gives, Inherited, Kind, Path, Root};
+use lang::{Binding as Import, Gives, Inheritance, Kind, Outer, Path, Root};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, sight};
 use crate::{
@@ -22,14 +22,14 @@ pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name
     if found.resolution.is_unknown() {
         found.resolution = Resolution::files(sight::files(resolver, site, &found.path));
     }
-    let text = found.path.join(&site.language.imports().separator);
+    let text = found.path.join(&site.language.definition.imports.separator);
     let module_end = if site.role == Role::Path { text.len() } else { 0 };
     Some((Name { text, module_end }, found.resolution))
 }
 
 /// Where `parts` leads from `site`; `used` are the imports that made it what it is.
 fn lead(resolver: &Resolver, site: Site, parts: &[String], used: &mut Vec<usize>) -> Qualified {
-    let imports = site.language.imports();
+    let imports = &site.language.definition.imports;
     let Some(first) = parts.first() else { return Qualified::named(Vec::new()) };
     match imports.roots.get(first) {
         Some(Root::Here) => {
@@ -75,7 +75,7 @@ fn either(
     found: Qualified,
     used: &mut Vec<usize>,
 ) -> Qualified {
-    let imports = site.language.imports();
+    let imports = &site.language.definition.imports;
     let files = resolver.files;
     let is = |id: Id| {
         let node = files.node(id);
@@ -105,7 +105,7 @@ fn either(
 
 /// What `name`, written at `site`, is of what `of` inherits, when that is a type.
 fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Option<Qualified> {
-    let inherits = site.language.imports().scope.inherited != Inherited::Nothing;
+    let inherits = site.language.definition.imports.scope.inherited != Inheritance::Nothing;
     if !inherits || site.role == Role::Path || !of.node.declaration.kind.is_type() {
         return None;
     }
@@ -116,12 +116,12 @@ fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Op
 /// What `parts`, written at `site`, is from outside its file: of what is imported with everything
 /// of something, beside the file in its namespaces, or by its qualified name.
 fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> Qualified {
-    let scope = site.language.imports().scope;
-    if scope.around == Around::All {
+    let scope = site.language.definition.imports.scope;
+    if scope.around == Outer::All {
         return nested(resolver, site, parts, used);
     }
     // Where modules are in no other, only a function comes with everything of one.
-    let comes = scope.around != Around::Nothing || (parts.len() == 1 && site.role == Role::Value);
+    let comes = scope.around != Outer::Nothing || (parts.len() == 1 && site.role == Role::Value);
     let opens = site.from.opening(&parts[0]);
     let opens = opens.filter(|one| comes && !used.contains(&kept(one)));
     let sources: Vec<Vec<String>> = opens.map(|open| source_of(resolver, site, open)).collect();
@@ -137,7 +137,7 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
     let ours = |source: &Vec<String>| sight::has(resolver, site, source);
     let hidden = scope.hides && !sources.iter().all(ours);
     let spaces = &site.from.names().spaces;
-    let separator = site.language.imports().separator.as_str();
+    let separator = site.language.definition.imports.separator.as_str();
     for space in spaces.iter().rev() {
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
         let full = || [space.as_slice(), parts].concat();
@@ -231,7 +231,7 @@ fn gives<'a>(resolver: &Resolver<'a>, from: Declaration, name: &str) -> Option<&
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.
 fn split(site: Site, path: &Path) -> Vec<String> {
-    let imports = site.language.imports();
+    let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator).into_iter();
     parts.chain(path.member.clone()).collect()
 }

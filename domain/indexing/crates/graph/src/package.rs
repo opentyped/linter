@@ -52,7 +52,7 @@ impl<'a> Packages<'a> {
         file: &str,
         text: &str,
     ) -> Option<&'a Dependency> {
-        let separator = &language.imports().separator;
+        let separator = &language.definition.imports.separator;
         let around = self.around(language, file);
         let far = around.first()?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
@@ -71,7 +71,7 @@ impl<'a> Packages<'a> {
         file: &str,
         text: &str,
     ) -> Option<(&'a Package, usize)> {
-        let separator = &language.imports().separator;
+        let separator = &language.definition.imports.separator;
         if let Some(one) = self.dependency(language, file, text) {
             let Source::Local(directory) = &one.source else { return None };
             let called = one.called.text().map_or(0, str::len);
@@ -105,6 +105,6 @@ impl<'a> Packages<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.aliases.get(language.family())?.find(file, text, find)
+        self.aliases.get(language.definition.family())?.find(file, text, find)
     }
 }

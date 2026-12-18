@@ -109,7 +109,7 @@ fn lost_imports(graph: &Graph) -> Vec<String> {
     for file in &graph.files {
         let named = &graph.references[file.references.start as usize..file.references.end as usize];
         let Some(language) = &file.language else { continue };
-        let imports = language.imports();
+        let imports = &language.definition.imports;
         let start = |name: &'_ str| -> usize {
             let end = name.find(&imports.separator).filter(|end| *end > 0);
             end.filter(|end| !imports.roots.contains_key(&name[..*end])).unwrap_or(name.len())

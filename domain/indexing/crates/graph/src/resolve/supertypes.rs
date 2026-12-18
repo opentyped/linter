@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use lang::{Inherited, Kind, Path};
+use lang::{Inheritance, Kind, Path};
 
 use super::{Qualified, Resolver, Role, Site};
 use crate::symbol::{Declaration, Id};
@@ -76,16 +76,16 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (Some(language), Some(parent)) = (&file.language, node.declaration.parent) else {
             return Said::Nothing;
         };
-        let inherited = language.imports().scope.inherited;
+        let inherited = language.definition.imports.scope.inherited;
         let Some(above) =
             inherited.of(node.declaration.kind, &node.declaration.signature.implements).get(at)
         else {
             return Said::Nothing;
         };
         let above = above.split('(').next().unwrap_or_default();
-        let arity = language.imports().arity(above);
-        let above = language.imports().plain(above);
-        let (text, rooted) = language.imports().unrooted(above.trim());
+        let arity = language.definition.imports.arity(above);
+        let above = language.definition.imports.plain(above);
+        let (text, rooted) = language.definition.imports.unrooted(above.trim());
         let path = Path { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
         let site = Site {
@@ -97,7 +97,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let Some(above) = look(site, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);
         };
-        let first = inherited == Inherited::First && node.declaration.kind == Kind::Class;
+        let first = inherited == Inheritance::First && node.declaration.kind == Kind::Class;
         if first && kind(above) == Kind::Interface {
             return Said::Interface;
         }

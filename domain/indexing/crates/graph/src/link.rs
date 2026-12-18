@@ -112,7 +112,7 @@ fn find(resolver: &Resolver, language: &Language, named: &Named) -> Option<Refer
     let (mut name, lead) = look(resolver, site, &named.path)?;
     let lead = if named.stand == Stand::Given { Resolution::Target(Target::Unknown) } else { lead };
     if named.all {
-        name.text = [&name.text, site.language.imports().member(), "*"].concat();
+        name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
     }
     let lead = lead.told(resolver.files, &resolver.table.overloads);
     let from = &resolver.files.nodes[named.from as usize];

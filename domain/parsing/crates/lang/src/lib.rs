@@ -2,12 +2,10 @@
 //! means, make one tree of declarations, code and names. What a name refers to is for who has
 //! all files.
 
-mod about;
 mod allow;
 mod clause;
 mod definition;
 mod extract;
-mod import;
 mod kind;
 mod language;
 mod lines;
@@ -17,10 +15,14 @@ mod outline;
 mod parser;
 mod reader;
 mod shape;
+mod specifier;
 mod suppression;
 mod typed;
 
-pub use definition::{Around, Definition, Here, Imports, Inherited, Packaging, Root};
+pub use definition::{
+    Bare, Definition, Grammar, Here, Inheritance, ModuleSystem, Naming, Outer, Packaging, Root,
+    Scope, Typing,
+};
 pub use extract::Extract;
 pub use kind::Kind;
 pub use language::{Language, Space};
