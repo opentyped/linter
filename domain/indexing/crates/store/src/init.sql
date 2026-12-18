@@ -18,6 +18,8 @@ create table if not exists symbol(
     says text not null,
     first integer not null,
     last integer not null,
+    -- Where it starts with the comments and attributes right above it.
+    lead integer not null,
     public integer not null,
     test integer not null,
     given integer not null,

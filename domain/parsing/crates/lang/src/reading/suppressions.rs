@@ -37,9 +37,7 @@ fn about(
     matches: &Matches,
     declarations: &Declarations,
 ) -> Option<Lines> {
-    let before = &source.text[..comment.start_byte()];
-    let beside = before.rsplit('\n').next().is_some_and(|line| !line.trim().is_empty());
-    if beside {
+    if !source.starts_line(comment) {
         return None;
     }
     let attributes = matches.spans(Capture::Attribute);

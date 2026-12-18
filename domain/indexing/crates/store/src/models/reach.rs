@@ -38,7 +38,7 @@ pub mod db {
     use super::{Reach, Reached};
     use crate::{
         Store, Symbol,
-        models::symbol::db::{other, parts},
+        models::symbol::db::{PARTS, other, parts},
         query::all,
         tables::{
             FileColumn as File, MentionColumn as Called, SymbolColumn as Symbols,
@@ -160,7 +160,8 @@ pub mod db {
             .cte(table(START, &["id"], inside(one)))
             .cte(table(REACH, &["id", DEPTH], reach))
             .to_owned();
-        let read = |row: &Row| Ok(Reached { symbol: Symbol::read(row, 0)?, depth: row.get(8)? });
+        let read =
+            |row: &Row| Ok(Reached { symbol: Symbol::read(row, 0)?, depth: row.get(PARTS)? });
         store.read(|on| all(on, &with.query(found), read)).map(Reach)
     }
 

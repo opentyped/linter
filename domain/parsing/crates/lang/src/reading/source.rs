@@ -49,6 +49,12 @@ impl<'a> Source<'a> {
         self.language.definition.imports.unrooted(&text).0.to_owned()
     }
 
+    /// Whether nothing but space is before `node` on the line it starts on.
+    pub(crate) fn starts_line(self, node: Node) -> bool {
+        let before = self.text[..node.start_byte()].rsplit('\n').next();
+        before.is_none_or(|before| before.trim().is_empty())
+    }
+
     /// All its lines; one where it has none.
     pub(crate) fn lines(self) -> Lines {
         Lines { first: 1, last: self.text.lines().count().max(1) as u32 }

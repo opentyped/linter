@@ -14,6 +14,9 @@ pub struct Declaration {
     pub name: String,
     /// The lines it is on.
     pub lines: Lines,
+    /// The line it starts on with what is written right above it of it: its comments and
+    /// attributes. Its first line where there are none.
+    pub lead: u32,
     /// Whether it can be named from outside.
     pub public: bool,
     /// How much of it is test code.
@@ -28,7 +31,7 @@ impl Declaration {
     /// A `kind` called `name` on `lines`, of which nothing else is known: a manifest is one.
     #[must_use]
     pub fn bare(kind: Kind, name: &str, lines: Lines) -> Self {
-        Self { kind, name: name.to_owned(), lines, ..Self::default() }
+        Self { kind, name: name.to_owned(), lines, lead: lines.first, ..Self::default() }
     }
 
     /// Whether all of it is test code.

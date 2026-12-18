@@ -46,7 +46,7 @@ pub mod db {
     use super::{Usage, Usages};
     use crate::{
         Store, Symbol,
-        models::symbol::db::{other, parts},
+        models::symbol::db::{PARTS, other, parts},
         query::{all, fill, run},
         tables::UsedColumn as Column,
         tables::{FileColumn as File, SymbolColumn as Symbols},
@@ -57,14 +57,14 @@ pub mod db {
 
     impl Usage {
         fn read(row: &Row) -> rusqlite::Result<Self> {
-            let is_known = row.get::<_, Option<u32>>(12)?.is_some();
+            let is_known = row.get::<_, Option<u32>>(PARTS + 4)?.is_some();
             Ok(Self {
                 by: Symbol::read(row, 0)?,
-                line: row.get(8)?,
-                name: row.get(9)?,
-                package: row.get(10)?,
-                library: row.get(11)?,
-                of: is_known.then(|| Symbol::read(row, 12)).transpose()?,
+                line: row.get(PARTS)?,
+                name: row.get(PARTS + 1)?,
+                package: row.get(PARTS + 2)?,
+                library: row.get(PARTS + 3)?,
+                of: is_known.then(|| Symbol::read(row, PARTS + 4)).transpose()?,
             })
         }
     }

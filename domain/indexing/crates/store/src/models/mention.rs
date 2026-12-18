@@ -35,7 +35,7 @@ pub mod db {
     use super::{Mention, Mentions};
     use crate::{
         Store, Symbol,
-        models::symbol::db::parts,
+        models::symbol::db::{PARTS, parts},
         query::{all, fill, run},
         tables::{FileColumn as File, MentionColumn as Column, SymbolColumn as Symbols},
     };
@@ -74,7 +74,7 @@ pub mod db {
             query.and_where(Expr::col((Column::Table, Column::Called)).eq(true));
         }
         let read =
-            |row: &rusqlite::Row| Ok(Mention { by: Symbol::read(row, 0)?, line: row.get(8)? });
+            |row: &rusqlite::Row| Ok(Mention { by: Symbol::read(row, 0)?, line: row.get(PARTS)? });
         store.read(|on| all(on, &query, read)).map(Mentions)
     }
 

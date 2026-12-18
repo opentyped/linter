@@ -100,6 +100,16 @@ fn declarations_are_the_same() -> Result<()> {
     Ok(())
 }
 
+/// Each starts where the comment right above `save` starts: `Keeps it.`.
+#[test]
+fn a_declaration_starts_with_its_comments() -> Result<()> {
+    for (language, graph) in graphs()? {
+        let save = &node(&graph, "save")?.declaration;
+        assert_eq!(save.lead, save.lines.first - 1, "{language}");
+    }
+    Ok(())
+}
+
 #[test]
 fn code_is_the_same() -> Result<()> {
     for (language, graph) in graphs()? {

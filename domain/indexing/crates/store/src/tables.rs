@@ -33,6 +33,7 @@ pub(crate) enum SymbolColumn {
     Says,
     First,
     Last,
+    Lead,
     Public,
     Test,
     /// Whether it is there as its type implements something, and is asked for by that.

@@ -60,7 +60,8 @@ pub(crate) fn read(
 }
 
 /// The declarations `matches` capture in `source`, called `stem`, with all that is said of each:
-/// what is written in clauses made one, the owner of each member, and what of each is test code.
+/// what is written in clauses made one, where each starts with its comments, the owner of each
+/// member, what of each is test code, and the type each makes.
 fn declarations(source: Source, matches: &Matches, stem: &str) -> Declarations {
     let nested = Nested::all(matches, |capture| match capture {
         Capture::Kind(kind) => Some(kind),
@@ -71,6 +72,7 @@ fn declarations(source: Source, matches: &Matches, stem: &str) -> Declarations {
     if source.language.definition.query.clauses {
         declarations.join_clauses();
     }
+    declarations.lead(source, matches);
     declarations.own();
     declarations.count_tests();
     declarations.make(source, matches);

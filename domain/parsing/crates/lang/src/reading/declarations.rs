@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Nested, ParamTypes, Source, tested::next};
+use super::{Declared, Nested, ParamTypes, Source, row, tested::next};
 use crate::{
-    Declaration, Kind, Lines, Param, Span, Test,
+    Declaration, Kind, Lines, Param, Shape, Span, Test,
     language::{Capture, Match, Matches},
 };
 
@@ -29,18 +29,14 @@ impl Declarations {
         let mut all = vec![Declared { declaration: file, span: Span::ALL }];
         let mut map = DeclaredMap::new();
         for (at, one) in nested.iter().enumerate() {
-            let declaration = Declaration {
-                parent: Some(one.parent.map_or(0, |parent| parent + 1)),
-                kind: one.meaning,
-                name: name(source, nested, at),
-                lines: Lines::of(one.node, one.last),
-                ..Declaration::default()
-            };
-            let mut declared =
-                Declared { declaration, span: (one.node.start_byte()..one.last.end_byte()).into() };
-            declared.declaration.signature.returns = one.kind.map(|kind| source.line(kind));
+            let lines = Lines::of(one.node, one.last);
+            let bare = Declaration::bare(one.meaning, &name(source, nested, at), lines);
+            let parent = Some(one.parent.map_or(0, |parent| parent + 1));
+            let mut declaration = Declaration { parent, ..bare };
+            declaration.signature.returns = one.kind.map(|kind| source.line(kind));
+            let span = Span::from(one.node.start_byte()..one.last.end_byte());
             map.insert(one.node.id(), at as u32 + 1);
-            all.push(declared);
+            all.push(Declared { declaration, span });
         }
         (Self(all), map)
     }
@@ -90,6 +86,10 @@ impl Declarations {
             else {
                 continue;
             };
+            if matches!(capture, Capture::Attribute | Capture::Derives | Capture::Test) {
+                let declaration = self.get(at);
+                declaration.lead = declaration.lead.min(row(node));
+            }
             let text = source.line(node);
             let param = || types.param(source, one, node);
             say(self.get(at), capture, text, param);
@@ -131,6 +131,25 @@ impl Declarations {
             into.push(at);
         }
         self.0 = joined;
+    }
+
+    /// Starts each declaration where the comments right above it start: each on lines of its own,
+    /// the last on the line before it or its attributes, the others each on the line before the
+    /// next.
+    pub(crate) fn lead(&mut self, source: Source, matches: &Matches) {
+        let comments = matches.captured(Capture::Shape(Shape::Comment));
+        let alone = comments.filter(|(_, comment)| source.starts_line(*comment));
+        // The first line of each, by its last.
+        let above: HashMap<u32, u32> = alone
+            .map(|(_, comment)| Lines::of(comment, comment))
+            .map(|lines| (lines.last, lines.first))
+            .collect();
+        for one in &mut self.0[1..] {
+            let lead = &mut one.declaration.lead;
+            while let Some(first) = lead.checked_sub(1).and_then(|line| above.get(&line)) {
+                *lead = *first;
+            }
+        }
     }
 
     /// Says of each member which type it is of, where nothing else says: the one it is in.

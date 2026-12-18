@@ -17,6 +17,9 @@ pub struct Symbol {
     pub says: String,
     /// Its first line, from 1, and its last.
     pub lines: (u32, u32),
+    /// The line it starts on with the comments and attributes right above it; its first where
+    /// there are none.
+    pub lead: u32,
     /// Whether it is test code.
     pub test: bool,
 }
@@ -70,9 +73,12 @@ pub mod db {
         tables::{FileColumn as File, MentionColumn as Mention, UsedColumn as Used},
     };
 
+    /// How many columns [`parts`] gives.
+    pub(crate) const PARTS: usize = 9;
+
     /// The parts of a symbol, of the tables that are called `symbol` and `file` in a query, as
     /// [`Symbol::read`] takes them.
-    pub(crate) fn parts(symbol: &DynIden, file: &DynIden) -> [(DynIden, DynIden); 8] {
+    pub(crate) fn parts(symbol: &DynIden, file: &DynIden) -> [(DynIden, DynIden); PARTS] {
         let of = |column: Column| (symbol.clone(), column.into_iden());
         [
             of(Column::Id),
@@ -83,6 +89,7 @@ pub mod db {
             of(Column::First),
             of(Column::Last),
             of(Column::Test),
+            of(Column::Lead),
         ]
     }
 
@@ -97,6 +104,7 @@ pub mod db {
                 says: row.get(at + 4)?,
                 lines: (row.get(at + 5)?, row.get(at + 6)?),
                 test: row.get(at + 7)?,
+                lead: row.get(at + 8)?,
             })
         }
     }
@@ -343,6 +351,7 @@ pub mod db {
                 graph.line(node).into(),
                 node.declaration.lines.first.into(),
                 node.declaration.lines.last.into(),
+                node.declaration.lead.into(),
                 node.declaration.public.into(),
                 node.test.into(),
                 is_given(node).into(),
@@ -359,6 +368,7 @@ pub mod db {
             Column::Says,
             Column::First,
             Column::Last,
+            Column::Lead,
             Column::Public,
             Column::Test,
             Column::Given,
