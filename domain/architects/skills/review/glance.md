@@ -21,6 +21,10 @@ joins a library's catalog to a conversation, though nobody says a catalog has an
 reply are how a caller talks to the program, words of its surface, and live in the app that speaks them; inside the
 domain a thing is named for what it does, not for who calls it.
 
+The first part of a package, its name, has no parent in the code to be a sub-concept of: it is the parent, and
+names a field, a body of knowledge with words of its own, large enough to hold many children. A name that is itself
+a word of some field, `doc` for the comments a file begins with, is the child of a package nobody named.
+
 A path that reads well:
 
 - Reads as a phrase, from the outside in, and the phrase is true: `shop/order/line.rs` is a line of an order of the

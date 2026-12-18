@@ -14,6 +14,17 @@ the time now, as `std::time`; `fs` for a directory found by walking up; `hash` f
 a name cut into its words; `collections` for a map kept in order. Where the standard library has no such part, the
 word is the field's, one word, as the standard library would have named it.
 
+A package is named for a field, never for a word of one. A field is a body of knowledge one can be expert in, with
+its own words, and mostly a reference that writes them down: the standard library, a language's syntax, a format, a
+protocol. To find it, ask what one must know to write the code, and walk up from the word to whose words it is: a
+doc comment is a kind of comment, a comment is a part of a language's source, and the source's syntax is a field. The
+walk stops at the first word that holds many things to ask; that is the package, and what it does today is one of
+them, below it. A package named for a word under a field, `doc` for the comments a file begins with, holds too little
+because its name allows no more.
+
+The field then says where it lives: the standard library's, as a generic package here; one a well-known library
+already owns, used from that library, and nothing made; one of the domain, in the domain.
+
 What is generic:
 
 - It knows nothing of the domain: what it takes and gives are the language's own types, or its own, or those of other
