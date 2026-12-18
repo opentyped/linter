@@ -225,14 +225,14 @@ layer "domain" "domain" {
         uses "parsing" "indexing"
         layer "rules" "rules" {
             describe "one directory, one rule, one WASM module"
-            files { only "arch" "code" "repo" "tool" }
+            files { only "architecture" "code" "files" "tool" }
             owned
             each "file" name="lib" { has "function" name="check" min=1 max=1 }
             deny "pack" hint="a rule is written with `sdk`"
             deny "std::time" hint="a module is given what it needs"
             deny "std::collections::HashMap" "std::collections::HashSet" \
                 hint="its order is not the same every time: take a BTree"
-            layer "generic" "arch/*" "code/*" "repo/*" {
+            layer "generic" "architecture/*" "code/*" "files/*" {
                 describe "for any language: what may use what, what code is like, which files there are"
                 tree {
                     file "Cargo.toml" "lib.rs" "example.txt" required=#true

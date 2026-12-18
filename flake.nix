@@ -122,10 +122,8 @@
             }
 
             {
-              for it in linting/rules/arch/*; do rule architecture $it; done
-              for it in linting/rules/code/*; do rule code $it; done
-              for it in linting/rules/repo/*; do rule files $it; done
-              for it in linting/rules/tool/*; do rule tool $it; done
+              # A rule's directory is in the one of what it is about.
+              for it in linting/rules/*/*; do rule $(basename $(dirname $it)) $it; done
               for it in parsing/languages/*.toml; do language $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';
