@@ -1,7 +1,3 @@
-mod allow;
-pub(crate) mod allows;
-pub(crate) mod excepts;
-pub(crate) mod fault;
 pub(crate) mod finding;
 pub(crate) mod line;
 

@@ -6,8 +6,11 @@ use std::collections::BTreeMap;
 use graph::{File, Graph};
 use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
 
-use super::{finding::Finding, line::Line};
-use crate::{answer::Answer, layout::Layout};
+use crate::{
+    answer::Answer,
+    layout::Layout,
+    report::{finding::Finding, line::Line},
+};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {

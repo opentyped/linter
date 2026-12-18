@@ -1,7 +1,8 @@
 use graph::File;
 use spec::{Name, Rules};
 
-use super::{allow::Allow, fault::Fault, finding::Finding};
+use super::{allow::Allow, fault::Fault};
+use crate::report::finding::Finding;
 
 /// The `linter:allow` comments of the repository's files.
 pub(crate) struct Allows<'a> {

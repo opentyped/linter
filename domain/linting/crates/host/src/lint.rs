@@ -5,13 +5,8 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule};
 
 use crate::{
-    answer::Answer,
-    bindings::Request,
-    layout::Layout,
-    module::map::ModuleMap,
-    report::{Report, allows::Allows, excepts::Excepts, fault::Fault, finding::Finding},
-    repository::Repository,
-    trust::Trust,
+    answer::Answer, bindings::Request, judge::judge, layout::Layout, module::map::ModuleMap,
+    report::Report, repository::Repository, trust::Trust,
 };
 
 /// Runs every check of the spec of `repository` with `modules`, as far as `trust` lets, and
@@ -53,47 +48,4 @@ fn ask(
         module.check(repository, layout, &request).map(Some)
     };
     answer().with_context(|| format!("{}: {}", check.line(), check.rule()))
-}
-
-/// What the checks that `answered` found, as comments and the spec's excepts let it stand, and
-/// what the host finds itself of `repository`, laid out in `layout`; `unasked` are the rules
-/// that were not asked.
-fn judge(
-    repository: &Repository,
-    layout: &Layout,
-    answered: Vec<(&Check, Answer)>,
-    unasked: Vec<String>,
-) -> Report {
-    let (spec, graph) = (&repository.spec, &repository.graph);
-    let mut report = Report { unasked, ..Report::default() };
-    let mut faults = Fault::unused_permissions(spec, &answered);
-    let mut allows = Allows::new(&graph.files, spec.rules());
-    for (check, answer) in answered {
-        let mut excepts = Excepts::new(check);
-        for finding in answer.found.into_iter().map(|found| Finding::placed(found, check)) {
-            // Comments first: an except that covers only what they let off covers nothing.
-            if allows.let_off(&finding) || excepts.let_stand(&finding) {
-                report.excepted.push(finding);
-            } else {
-                report.findings.push(finding);
-            }
-        }
-        faults.extend(excepts.faults());
-    }
-    faults.extend(allows.faults(&report.unasked));
-    let own = [
-        Fault::parse_stops(graph),
-        Fault::overlaps(spec, layout),
-        Fault::empty_layer_paths(spec, layout),
-        Fault::unused_globs(spec, graph),
-        Fault::unused_languages(spec, graph),
-        Fault::unused_rules(spec),
-        Fault::excepted_code_files(spec, graph),
-    ];
-    // Last, so that none is let off.
-    let faults = faults.into_iter().chain(own.into_iter().flatten());
-    report.findings.extend(faults.map(Fault::finding));
-    report.findings.sort();
-    report.findings.dedup();
-    report
 }

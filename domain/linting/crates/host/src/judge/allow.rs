@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use graph::File;
 
-use super::{fault::Fault, finding::Finding};
+use super::fault::Fault;
+use crate::report::finding::Finding;
 
 /// A `linter:allow` comment of a file, as it lets findings off: with the rules it names that
 /// have let one off.

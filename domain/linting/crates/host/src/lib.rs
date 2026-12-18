@@ -7,6 +7,7 @@
 mod answer;
 mod bindings;
 mod guest;
+mod judge;
 mod layout;
 mod lint;
 mod module;
