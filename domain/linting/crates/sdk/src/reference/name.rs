@@ -1,6 +1,9 @@
 use std::fmt;
 
-use crate::{contract::opentyped::linter::code, pattern::Subject};
+use crate::{
+    contract::opentyped::linter::code,
+    pattern::{self, Subject},
+};
 
 /// A name as it is written, in its parts: `std::process::Command` is `std`, then `std::process`, then all of
 /// it, however the language joins them.
@@ -27,7 +30,7 @@ impl Name {
     /// so does not see where it is from.
     #[must_use]
     pub(crate) fn opens(&self, glob: &str) -> bool {
-        self.text.strip_suffix('*').is_some_and(|start| word::reaches(glob, start))
+        self.text.strip_suffix('*').is_some_and(|start| pattern::glob::reaches(glob, start))
     }
 }
 

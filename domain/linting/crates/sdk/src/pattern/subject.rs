@@ -8,6 +8,6 @@ pub trait Subject {
 /// A name as it is written: a glob names it when it matches all of it.
 impl Subject for str {
     fn is_named(&self, glob: &str) -> bool {
-        word::matches(glob, self)
+        super::glob::matches(glob, self)
     }
 }

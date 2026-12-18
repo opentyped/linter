@@ -3,7 +3,7 @@ name = "word"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Words in names: case, globs"
+description = "Words in names: case, and words in a text"
 
 [lib]
 doctest = false

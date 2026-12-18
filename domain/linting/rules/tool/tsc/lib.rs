@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use sdk::{
     Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
+    pattern::Subject,
     programs::{Command, Run},
 };
 
@@ -41,7 +42,7 @@ fn check(_: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Ver
 
 /// Whether the file at `path` is in `directory`, and TypeScript.
 fn is_own(directory: &Path, path: &Path) -> bool {
-    path.inside(directory).is_some() && word::matches("*.ts|*.tsx|*.mts|*.cts", path.text())
+    path.inside(directory).is_some() && path.text().is_named("*.ts|*.tsx|*.mts|*.cts")
 }
 
 /// `src/a.ts(3,5): error TS2322: Type …`, or without a place `error TS18003: No inputs …`.

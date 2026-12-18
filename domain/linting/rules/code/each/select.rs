@@ -1,4 +1,4 @@
-use sdk::{Declaration, Place, Refusal, Repository, Setting, declaration::Kinds};
+use sdk::{Declaration, Place, Refusal, Repository, Setting, declaration::Kinds, pattern::Subject};
 
 use crate::pattern::Pattern;
 
@@ -71,9 +71,8 @@ impl Select {
     ) -> bool {
         let within =
             within.map_or(declaration.symbol.name.as_str(), |declaration| &declaration.symbol.name);
-        let like = |pattern: &Pattern| {
-            word::matches(&pattern.fill(file, within), &declaration.symbol.name)
-        };
+        let like =
+            |pattern: &Pattern| declaration.symbol.name.is_named(&pattern.fill(file, within));
         self.kinds.has(declaration.symbol.kind)
             && self.name.as_ref().is_none_or(like)
             && !self.not.as_ref().is_some_and(like)
@@ -100,6 +99,6 @@ impl Select {
 pub(crate) fn has_attribute(declaration: &Declaration, glob: &str) -> bool {
     declaration.signature.attributes.iter().any(|attribute| {
         let name = attribute.split(['(', '=', ' ']).next().unwrap_or_default();
-        word::matches(glob, name) || word::matches(glob, attribute)
+        name.is_named(glob) || attribute.is_named(glob)
     })
 }

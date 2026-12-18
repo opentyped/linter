@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sdk::{
     Declaration, Filter, Finding, Path, Place, Programs, Refusal, Repository, Setting, Verdict,
     declaration::{Id, Kind},
+    pattern::Subject,
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -98,7 +99,7 @@ fn groups(
     let makes = |one: &Declaration| {
         one.signature.makes.as_ref().is_some_and(|it| it.name == declaration.symbol.name)
     };
-    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.symbol.name));
+    let left = |one: &Declaration| but.is_some_and(|but| one.symbol.name.is_named(but));
     // What is written for a trait is in an `impl` of it.
     let given: BTreeSet<Id> = inside
         .iter()

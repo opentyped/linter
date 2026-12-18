@@ -1,4 +1,4 @@
-use sdk::{Declaration, Refusal, Setting, Value};
+use sdk::{Declaration, Refusal, Setting, Value, pattern::Subject};
 
 /// What a declaration takes at one place: `param 1 name="conn" type="&mut Conn"`.
 pub(crate) struct Param {
@@ -24,7 +24,7 @@ impl Param {
         let mut wanted: Vec<String> = name.iter().map(|name| format!("`{name}`")).collect();
         wanted.extend(kind.iter().map(|kind| format!("a `{kind}`")));
         let like = |glob: &Option<String>, text: &str| {
-            glob.as_ref().is_none_or(|glob| word::matches(glob, text))
+            glob.as_ref().is_none_or(|glob| text.is_named(glob))
         };
         let param = declaration.signature.params.get(at - 1);
         let is = param.is_some_and(|param| {

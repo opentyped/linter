@@ -1,4 +1,4 @@
-use sdk::{Declaration, Refusal, Setting};
+use sdk::{Declaration, Refusal, Setting, pattern::Subject};
 use word::Case;
 
 use crate::pattern::Pattern;
@@ -28,7 +28,7 @@ impl Name {
     pub(crate) fn fails(&self, declaration: &Declaration, file: &str) -> Option<String> {
         let name = &declaration.symbol.name;
         let what = format!("`{name}` is {}", one(declaration));
-        let like = |glob: &Pattern| word::matches(&glob.fill(file, name), name);
+        let like = |glob: &Pattern| name.is_named(&glob.fill(file, name));
         if !self.globs.is_empty() && !self.globs.iter().any(like) {
             let globs: Vec<&str> = self.globs.iter().map(Pattern::text).collect();
             return Some(format!("{what} not named `{}`", globs.join("|")));

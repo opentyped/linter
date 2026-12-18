@@ -1,4 +1,4 @@
-use sdk::{Declaration, Place, Refusal, Repository, Setting, Value};
+use sdk::{Declaration, Place, Refusal, Repository, Setting, Value, pattern::Subject};
 
 use crate::{
     name::Name,
@@ -87,13 +87,13 @@ impl Expect {
             }
             Self::Returns(glob) => {
                 let returns = declaration.signature.returns.as_deref().unwrap_or_default();
-                (!word::matches(glob, returns)).then(|| format!("{what} does not return `{glob}`"))
+                (!returns.is_named(glob)).then(|| format!("{what} does not return `{glob}`"))
             }
             Self::Avoids(globs) => {
                 let taken =
                     declaration.signature.params.iter().filter_map(|param| param.type_.as_deref());
                 let mut all = taken.chain(declaration.signature.returns.as_deref());
-                let is = |kind: &&str| globs.iter().any(|glob| word::matches(glob, kind));
+                let is = |kind: &&str| globs.iter().any(|glob| kind.is_named(glob));
                 all.find(is)
                     .map(|kind| format!("{what} says `{kind}`, which says nothing of what it is"))
             }

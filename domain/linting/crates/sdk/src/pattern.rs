@@ -1,5 +1,6 @@
-//! Globs of words, and what they are matched against.
+//! Globs of words, as the spec writes them, and what they are matched against.
 
+pub(crate) mod glob;
 mod subject;
 
 use std::fmt;
