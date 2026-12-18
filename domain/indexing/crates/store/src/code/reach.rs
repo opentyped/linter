@@ -49,6 +49,13 @@ pub struct Dependent {
     pub depth: u32,
 }
 
+impl Dependent {
+    /// The one of `row`: the [`Declaration::columns`] of what depends, then by how many uses.
+    fn read(row: &rusqlite::Row) -> rusqlite::Result<Self> {
+        Ok(Self { declaration: Declaration::read(row, 0)?, depth: row.get(Declaration::WIDTH)? })
+    }
+}
+
 /// Whether a declaration is reached.
 fn is_reached() -> Expr {
     Expr::col((DeclarationColumn::Table, DeclarationColumn::Id)).eq(ReachedColumn::Id.expr())
@@ -140,13 +147,7 @@ impl Reach<'_> {
             .with()
             .cte(table(reach, &[ReachedColumn::Id, ReachedColumn::Depth]))
             .to_owned();
-        let read = |row: &rusqlite::Row| {
-            Ok(Dependent {
-                declaration: Declaration::read(row, 0)?,
-                depth: row.get(Declaration::WIDTH)?,
-            })
-        };
-        self.database.read(|on| rows(on, &with.query(found), read))
+        self.database.read(|on| rows(on, &with.query(found), Dependent::read))
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses, or is one of

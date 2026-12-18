@@ -55,10 +55,7 @@ impl Mentions<'_> {
     }
 
     fn find(&self, query: &SelectStatement) -> Result<Vec<Mention>> {
-        let read = |row: &rusqlite::Row| {
-            Ok(Mention { by: Declaration::read(row, 0)?, line: row.get(Declaration::WIDTH)? })
-        };
-        self.database.read(|on| rows(on, query, read))
+        self.database.read(|on| rows(on, query, Mention::read))
     }
 
     /// Has `mentions` be all there are.
