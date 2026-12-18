@@ -13,9 +13,9 @@ mod package;
 mod packager;
 mod packages;
 mod pattern;
+mod project;
 mod settings;
 mod settle;
-mod tree;
 mod workspace;
 
 pub use bindings::{
@@ -29,6 +29,6 @@ pub use ecosystem::Ecosystem;
 pub use package::Package;
 pub use packager::Packager;
 pub use packages::Packages;
+pub use project::Project;
 pub use settings::Settings;
-pub use tree::Tree;
 pub use workspace::Workspace;

@@ -4,11 +4,12 @@
 use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::{Context as _, Result};
-use word::path::{above, along, parent, within};
+use word::path::{above, along, parent, starts, within};
 
-use crate::{Aliasing, Spot};
+use crate::{Aliasing, Covers, Other, Spot};
 use crate::{
-    Ecosystem, Package, glob::Glob, lead::Lead, mapping::Mapping, mappings::Mappings, tree::Tree,
+    Ecosystem, Package, Project, glob::Glob, lead::Lead, mapping::Mapping, mappings::Mappings,
+    pattern::Pattern,
 };
 
 /// What each directory that has such a file says, by its path: for each kind of them, those that
@@ -33,15 +34,16 @@ struct Setting {
 }
 
 impl Settings {
-    /// What those in `tree` say that `of` knows: in each directory, the first kind before others.
-    pub(crate) fn read(of: &Ecosystem, tree: Tree, packages: &[Package]) -> Result<Self> {
+    /// What those in `project` say that `of` knows: in each directory, the first kind before
+    /// others.
+    pub(crate) fn read(of: &Ecosystem, project: Project, packages: &[Package]) -> Result<Self> {
         let setting = |path: &str| -> Result<(Setting, Aliasing)> {
-            let (from, says) = of.says(tree, packages, path, &mut Vec::new())?;
+            let (from, says) = says(of, project, packages, path, &mut Vec::new())?;
             Ok((Setting::new(path, &from, &says)?, says))
         };
         let whole = |path: &String| -> Result<Setting> {
             let (own, says) = setting(path)?;
-            let refers = says.refers.iter().filter_map(|one| tree.meant(packages, path, one));
+            let refers = says.refers.iter().filter_map(|one| meant(project, packages, path, one));
             let refers = refers.map(|one| Ok(setting(&one)?.0)).collect::<Result<_>>()?;
             Ok(Setting { refers, ..own })
         };
@@ -49,7 +51,7 @@ impl Settings {
             of.language.definition.package.as_ref().into_iter().flat_map(|one| &one.aliases);
         let read = |called: &Vec<String>| {
             let mut all = HashMap::new();
-            let paths = called.iter().flat_map(|name| tree.called(move |own| own == name));
+            let paths = called.iter().flat_map(|name| project.find_named(Pattern::from(&**name)));
             for path in paths {
                 let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
                 first.insert(whole(path)?);
@@ -74,6 +76,67 @@ impl Settings {
             let first = found.next()?;
             found.all(|other| other == first).then_some(first)
         })
+    }
+}
+
+/// What the settings file at `path` says, with what it takes from others, and the directory its
+/// names are from. A path is from the root, or from who asks.
+fn says(
+    of: &Ecosystem,
+    project: Project,
+    packages: &[Package],
+    path: &str,
+    seen: &mut Vec<String>,
+) -> Result<(String, Aliasing)> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let directory = parent(path).to_owned();
+    if seen.iter().any(|one| one == path) {
+        return Ok((directory, nothing()));
+    }
+    seen.push(path.to_owned());
+    let own = of.packager.aliases(name, &project.text(path)?);
+    let own = own.with_context(|| path.to_owned())?;
+    let mut own = own.unwrap_or_else(nothing);
+    let covers = &mut own.covers;
+    let covers = [&mut covers.files, &mut covers.include, &mut covers.exclude];
+    let spots = covers.into_iter().flatten().flatten().chain(&mut own.base);
+    for spot in spots.filter(|spot| !spot.asker) {
+        spot.path = along(&directory, &spot.path);
+    }
+    // The last it takes something from comes before others.
+    let (mut from, mut names) = (directory, own.names.take());
+    for other in own.extends.iter().rev().filter_map(|one| meant(project, packages, path, one)) {
+        let (where_from, other) = says(of, project, packages, &other, seen)?;
+        if names.is_none() && other.names.is_some() {
+            (from, names) = (where_from, other.names);
+        }
+        own.base = own.base.or(other.base);
+        own.covers.files = own.covers.files.or(other.covers.files);
+        own.covers.include = own.covers.include.or(other.covers.include);
+        own.covers.exclude = own.covers.exclude.or(other.covers.exclude);
+    }
+    seen.pop();
+    Ok((from, Aliasing { names, ..own }))
+}
+
+/// What a file says that says nothing.
+const fn nothing() -> Aliasing {
+    let covers = Covers { files: None, include: None, exclude: None };
+    Aliasing { extends: Vec::new(), refers: Vec::new(), base: None, names: None, covers }
+}
+
+/// The file of `project` that the one at `path` means by `other`. One of a package from outside is
+/// not there.
+fn meant(project: Project, packages: &[Package], path: &str, other: &Other) -> Option<String> {
+    let here = |path: &String| project.has(path);
+    match other {
+        Other::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
+        Other::Packaged(names) => names.iter().find_map(|name| {
+            let of = packages.iter().filter(|one| starts(name, one.called(), "/"));
+            let of = of.max_by_key(|one| one.called().len())?;
+            let rest = &name[of.called().len()..];
+            Some(along(of.directory(), rest)).filter(here)
+        }),
     }
 }
 
