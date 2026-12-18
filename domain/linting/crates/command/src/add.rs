@@ -59,6 +59,18 @@ impl Addition {
         let idle = added.iter().filter(idle).cloned().collect();
         Self { added, locked, lacking, idle }
     }
+
+    /// What is to be done next: name what it lacks, or else lock it, when it is not.
+    fn next(&self) -> Option<String> {
+        if !self.lacking.is_empty() {
+            let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
+            return Some(format!(
+                "it uses others it does not name: linter add {}",
+                lacking.join(" ")
+            ));
+        }
+        (!self.locked).then(|| "it is not locked, as it was changed before: linter lock".to_owned())
+    }
 }
 
 /// What it named, and what is to be done next, a line each.
@@ -73,12 +85,7 @@ impl Display for Addition {
             let idle = self.idle.join(" ");
             says.push(format!("no line uses it yet, and how one does: linter describe {idle}"));
         }
-        let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
-        if !lacking.is_empty() {
-            says.push(format!("it uses others it does not name: linter add {}", lacking.join(" ")));
-        } else if !self.locked {
-            says.push("it is not locked, as it was changed before: linter lock".to_owned());
-        }
+        says.extend(self.next());
         f.write_str(&says.join("\n"))
     }
 }

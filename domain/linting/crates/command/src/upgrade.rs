@@ -23,12 +23,12 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     Ok(says.join("\n"))
 }
 
-/// Each address `spec` names of another release of `catalog`'s, with what it is in this one; and what is said of
-/// each this one has no more.
+/// Each address `spec` names of a release beside that of `catalog`, with its counterpart in that one; and, of each
+/// that one has no more, that it stays.
 fn readdresses(spec: &Spec, catalog: &Catalog) -> (Vec<(String, String)>, BTreeSet<String>) {
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
     for url in spec.modules().map(Module::location) {
-        let Some((to, file)) = here(url, catalog) else { continue };
+        let Some((to, file)) = counterpart(url, catalog) else { continue };
         if catalog.entries.iter().any(|entry| entry.url == to) {
             pairs.insert((url.to_owned(), to));
         } else {
@@ -38,12 +38,12 @@ fn readdresses(spec: &Spec, catalog: &Catalog) -> (Vec<(String, String)>, BTreeS
     (pairs.into_iter().collect(), gone)
 }
 
-/// What `url`, `<releases>/<version>/<file>`, is in the release of `catalog`, and its file; nothing when it is of
-/// that release already, or of none that one is beside.
-fn here<'a>(url: &'a str, catalog: &Catalog) -> Option<(String, &'a str)> {
+/// What `url`, `<releases>/<version>/<file>`, would be in the release of `catalog`, and its file; nothing when it is
+/// of that release already, or of none that one is beside.
+fn counterpart<'a>(url: &'a str, catalog: &Catalog) -> Option<(String, &'a str)> {
     let (of, file) = url.rsplit_once('/')?;
     let (releases, version) = of.rsplit_once('/')?;
-    let here = format!("{releases}/{}/", catalog.version);
-    let beside = catalog.entries.iter().any(|entry| entry.url.starts_with(&here));
-    (version != catalog.version && beside).then(|| (here + file, file))
+    let release = format!("{releases}/{}/", catalog.version);
+    let beside = catalog.entries.iter().any(|entry| entry.url.starts_with(&release));
+    (version != catalog.version && beside).then(|| (release + file, file))
 }
