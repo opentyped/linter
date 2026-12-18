@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-use spec::Permission;
+use spec::rule::Permission;
 
 use super::{program::Program, refusal::Refusal};
 use crate::bindings::opentyped::linter::process::{Host, Output};

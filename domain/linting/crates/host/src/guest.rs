@@ -9,7 +9,7 @@ mod refusal;
 
 use std::sync::Arc;
 
-use spec::Permission;
+use spec::rule::Permission;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 

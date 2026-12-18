@@ -1,6 +1,12 @@
+//! A rule, and what it may run.
+
+mod permission;
+
+pub use permission::Permission;
+
 use crate::{
-    line::Line, module::Module, name::Name, node::Node, permission::Permission, refusal::Refusal,
-    source::Source, word::Word,
+    line::Line, module::Module, name::Name, node::Node, refusal::Refusal, source::Source,
+    word::Word,
 };
 
 /// What judges checks: the name they call it by, where its module is, and what it may run.
