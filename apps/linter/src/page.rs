@@ -4,7 +4,7 @@
 use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Result, anyhow};
-use arch::{Arch, Trust};
+use arch::{Arch, Setup, Trust};
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
 use source::Cache;
@@ -33,7 +33,9 @@ pub(crate) fn serve(
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
-            "/problems.json" => Answer::json(open().and_then(|arch| arch.check(Trust::Programs))),
+            "/problems.json" => {
+                Answer::json(open().and_then(|arch| Setup::locked(&arch)?.check(Trust::Programs)))
+            }
             path => Answer::page(path),
         };
         #[expect(clippy::let_underscore_must_use, reason = "who asked is gone: nobody to tell")]

@@ -1,11 +1,10 @@
-use std::{fs, io::ErrorKind, path::Path, sync::Arc};
+use std::{fs, io::ErrorKind, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Finding, ModuleMap, Report, Repository, Trust};
-use source::{Cache, Folder, Modules, digest, engine};
-use spec::{Digest, Lock, Rule, Spec, Stored};
+use source::{Cache, Folder, Modules, digest};
+use spec::{Digest, Lock, Spec, Stored};
 
-use crate::{Accepted, Unlocked, read::read, upgrade::OLD_SPEC};
+use crate::{Unlocked, upgrade::OLD_SPEC};
 
 /// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
 pub struct Arch {
@@ -119,49 +118,6 @@ impl Arch {
         let locked =
             digests.into_iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
-    }
-
-    /// What is read for a check: its spec, and the graph of its code, in the languages as they are locked.
-    ///
-    /// # Errors
-    ///
-    /// When it is not locked, the spec does not read, or a language is not what is locked.
-    pub fn project(&self) -> Result<Repository> {
-        let modules = self.modules(self.locked()??.digests());
-        read(self.spec()?, &modules)
-    }
-
-    /// What every check finds, with the modules as they are locked, as far as `trust` lets. Nothing is known yet:
-    /// see [`Self::check`].
-    ///
-    /// # Errors
-    ///
-    /// When it is not locked, the spec does not work, or a module is not what is locked.
-    pub fn lint(&self, trust: Trust) -> Result<Report> {
-        let modules = self.modules(self.locked()??.digests());
-        let project = Arc::new(read(self.spec()?, &modules)?);
-        let read = |rule: &Rule| modules.module(rule.source().as_str());
-        let rules = ModuleMap::load(&engine()?, project.spec.rules(), read)?;
-        host::lint(&project, &rules, trust)
-    }
-
-    /// What every check finds, with what was accepted set aside, and the spec itself held to its one form: what
-    /// `linter check` tells.
-    ///
-    /// # Errors
-    ///
-    /// When it is not locked, or a check or `arch.accepted` does not work.
-    pub fn check(&self, trust: Trust) -> Result<Report> {
-        let mut report = self.lint(trust)?;
-        if let Some(accepted) = self.read::<Accepted>()? {
-            accepted.settle(&mut report);
-        }
-        if spec::format(&self.text)? != self.text {
-            let message = "is not written as `linter fmt` writes it".to_owned();
-            let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
-            report.findings.push(finding);
-        }
-        Ok(report)
     }
 }
 

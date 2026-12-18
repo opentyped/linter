@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Repository, locate};
+use arch::{Arch, Repository, Setup, locate};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use spec::{Chain, Description, Glob, Instance, Layer, Spec};
 
@@ -39,7 +39,7 @@ impl Overview {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { spec, graph, .. } = arch.project()?;
+        let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
         let places: Vec<Vec<Instance>> =
             graph.files.iter().map(|file| spec.layers().place(&locate(file))).collect();
         let mut overview = Self {

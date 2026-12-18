@@ -1,7 +1,7 @@
 use std::fmt::{self, Formatter};
 
 use anyhow::Result;
-use arch::{Arch, Finding, Line, Report, Trust};
+use arch::{Arch, Finding, Line, Report, Setup, Trust};
 
 /// What every check of `arch` finds, as far as `trust` lets, of what is in one of `paths`, files or directories as
 /// who asks writes them, or about a directory one of them is in: all of it when there is none.
@@ -12,7 +12,7 @@ use arch::{Arch, Finding, Line, Report, Trust};
 pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Report> {
     let within = paths.iter().map(|path| arch.folder.existing(path));
     let within = within.collect::<Result<Vec<_>>>()?;
-    let mut report = arch.check(trust)?;
+    let mut report = Setup::locked(arch)?.check(trust)?;
     report.narrow(&within);
     Ok(report)
 }

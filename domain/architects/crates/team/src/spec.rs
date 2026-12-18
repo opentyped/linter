@@ -3,7 +3,7 @@ mod rule;
 use std::sync::OnceLock;
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Trust};
+use arch::{Accepted, Arch, Setup, Trust};
 use source::Cache;
 
 pub(crate) use rule::Rule;
@@ -77,7 +77,8 @@ impl Spec {
     /// How many problems `check` finds without the rules that run programs, those accepted not counted, and one
     /// more when the spec is not written as `linter fmt` writes it; or why it cannot tell. It is asked once.
     pub(crate) fn problems(&self) -> Result<usize, String> {
-        let found = || match self.arch.check(Trust::Nothing) {
+        let found = || match Setup::locked(&self.arch).and_then(|setup| setup.check(Trust::Nothing))
+        {
             Ok(report) => Ok(report.findings.len()),
             Err(error) => Err(format!("{error:#}")),
         };

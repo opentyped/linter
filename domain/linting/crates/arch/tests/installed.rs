@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 use anyhow::Result;
-use arch::{Arch, DigestMap};
+use arch::{Arch, DigestMap, Setup};
 use git2::Repository;
 use host::Trust;
 use source::Cache;
@@ -28,7 +28,7 @@ fn installed_code_is_refused() -> Result<()> {
         fs::write(place.join("arch/arch.spec"), spec)?;
         let arch = Arch::open(&place, &cache)?;
         arch::lock(&arch, &DigestMap::default())?;
-        arch.lint(Trust::Programs).map(drop)
+        Setup::locked(&arch)?.lint(Trust::Programs).map(drop)
     };
 
     let refused = check(&spec).err().map(|error| format!("{error:#}")).unwrap_or_default();

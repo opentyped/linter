@@ -10,8 +10,8 @@ mod describe;
 mod init;
 mod lock;
 mod place;
-mod read;
 mod readdress;
+mod setup;
 mod unlocked;
 mod upgrade;
 
@@ -25,6 +25,7 @@ pub use init::init;
 pub use lock::lock;
 pub use place::place;
 pub use readdress::readdress;
+pub use setup::Setup;
 pub use spec::{DigestMap, Lock, Stored};
 pub use unlocked::Unlocked;
 pub use upgrade::upgrade;

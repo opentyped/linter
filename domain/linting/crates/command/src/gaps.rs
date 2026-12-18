@@ -15,7 +15,7 @@ pub(crate) use max::Max;
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock, Repository, Stored};
+use arch::{Accepted, Arch, Lock, Repository, Setup, Stored};
 use graph::File;
 use spec::Spec;
 
@@ -32,7 +32,7 @@ impl Gaps {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch, max: Max) -> Result<Self> {
-        let Repository { spec, graph, .. } = arch.project()?;
+        let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
         let files: Vec<&File> =
