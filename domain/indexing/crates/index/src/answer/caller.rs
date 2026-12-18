@@ -9,9 +9,9 @@ use super::split::Item;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Caller {
     /// Where the use is written: a path and a line.
-    pub at: String,
+    pub(crate) at: String,
     /// What uses: its kind and name.
-    pub what: String,
+    pub(crate) what: String,
 }
 
 impl Caller {

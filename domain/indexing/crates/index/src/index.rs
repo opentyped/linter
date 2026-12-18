@@ -22,7 +22,9 @@ pub struct Index {
     /// Where it is kept.
     pub(crate) location: Location,
     cache: Cache,
-    /// What it is searched with beside words, once that was asked for.
+    /// The model it is searched with beside words, where that is in the cache.
+    definition: Definition,
+    /// That model, once it was read.
     model: OnceLock<Model>,
 }
 
@@ -35,9 +37,9 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = repository(directory)?;
-        Model::fetch(&Definition::own()?, cache)?;
+        let model = Model::fetch(&Definition::own()?, cache)?;
         let location = Location::arch(&folder.root);
-        Self::of(folder, location, cache)
+        Self::of(folder, location, cache, OnceLock::from(model))
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -50,10 +52,15 @@ impl Index {
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = repository(directory)?;
         let location = Location::of(&folder.root, cache);
-        Self::of(folder, location, cache)
+        Self::of(folder, location, cache, OnceLock::new())
     }
 
-    fn of(folder: Folder, location: Location, cache: &Cache) -> Result<Self> {
+    fn of(
+        folder: Folder,
+        location: Location,
+        cache: &Cache,
+        model: OnceLock<Model>,
+    ) -> Result<Self> {
         location.prepare()?;
         // Who makes one makes it alone.
         let lock = Lock::take(&location)?;
@@ -64,7 +71,8 @@ impl Index {
         }
         let store = Store::open(&own)?;
         drop(lock);
-        let index = Self { folder, store, location, cache: cache.clone(), model: OnceLock::new() };
+        let (cache, definition) = (cache.clone(), Definition::own()?);
+        let index = Self { folder, store, location, cache, definition, model };
         index.refresh()?;
         Ok(index)
     }
@@ -79,7 +87,7 @@ impl Index {
         let root = &self.folder.root;
         let mut files = Files::of(root)?.all;
         files.retain(|path| !self.location.holds(path));
-        let fingerprint = Fingerprint::of(root, &files, self.has_meaning()?)?;
+        let fingerprint = Fingerprint::of(root, &files, self.has_meaning())?;
         if self.store.is_of(fingerprint.as_ref())? {
             return Ok(false);
         }
@@ -125,18 +133,14 @@ impl Index {
     }
 
     /// Whether it is searched by what a question means, beside its words.
-    ///
-    /// # Errors
-    ///
-    /// Never, when this was built as it was tested.
-    pub(crate) fn has_meaning(&self) -> Result<bool> {
-        Ok(Definition::own()?.is_kept(&self.cache))
+    pub(crate) fn has_meaning(&self) -> bool {
+        self.definition.is_kept(&self.cache)
     }
 
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
-        if self.model.get().is_none() && self.has_meaning()? {
-            let model = Model::fetch(&Definition::own()?, &self.cache)?;
+        if self.model.get().is_none() && self.has_meaning() {
+            let model = Model::fetch(&self.definition, &self.cache)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }
         Ok(self.model.get())
@@ -155,7 +159,7 @@ impl Index {
             files: files.len(),
             tests: files.iter().filter(|file| file.test).count(),
             declared: self.store.declarations().count()?,
-            meaning: self.has_meaning()?,
+            meaning: self.has_meaning(),
         })
     }
 }

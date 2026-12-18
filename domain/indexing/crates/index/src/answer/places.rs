@@ -9,8 +9,8 @@ use super::Place;
 #[derive(Debug)]
 pub struct Places {
     all: Vec<Place>,
-    /// Whether more were found.
-    more: bool,
+    /// Whether it is cut at what was asked for: more were found.
+    cut: bool,
 }
 
 impl Places {
@@ -18,25 +18,25 @@ impl Places {
     #[must_use]
     pub(crate) fn first(found: &[Declaration], max: usize) -> Self {
         let all = found.iter().take(max).map(Place::from).collect();
-        Self { all, more: found.len() > max }
+        Self { all, cut: found.len() > max }
     }
 
     /// What says that there are more, where there are.
     fn more(&self) -> Option<String> {
         let first = self.all.len();
-        self.more.then(|| format!("these are the first {first}: there are more"))
+        self.cut.then(|| format!("these are the first {first}: there are more"))
     }
 }
 
 impl From<&[Declaration]> for Places {
     fn from(found: &[Declaration]) -> Self {
-        Self { all: found.iter().map(Place::from).collect(), more: false }
+        Self { all: found.iter().map(Place::from).collect(), cut: false }
     }
 }
 
 impl From<Place> for Places {
     fn from(one: Place) -> Self {
-        Self { all: vec![one], more: false }
+        Self { all: vec![one], cut: false }
     }
 }
 

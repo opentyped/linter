@@ -7,10 +7,10 @@ use store::Declaration;
 #[derive(Clone, Debug, Serialize)]
 pub struct Place {
     /// Its path and first line: `bank.py:12`.
-    pub at: String,
+    pub(crate) at: String,
     /// What it takes and gives: `pub function save(amount)`.
     #[serde(rename = "is")]
-    pub header: String,
+    pub(crate) header: String,
 }
 
 impl From<&Declaration> for Place {

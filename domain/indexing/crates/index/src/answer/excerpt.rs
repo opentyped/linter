@@ -8,9 +8,9 @@ use super::Piece;
 #[derive(Debug, Serialize)]
 pub struct Excerpt {
     /// Its path.
-    pub path: String,
+    pub(crate) path: String,
     /// What in it, in its order.
-    pub pieces: Vec<Piece>,
+    pub(crate) pieces: Vec<Piece>,
 }
 
 impl Display for Excerpt {

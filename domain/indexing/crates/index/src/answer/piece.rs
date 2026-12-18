@@ -9,17 +9,17 @@ use super::{Code, Place, Remark};
 pub struct Piece {
     /// What it is.
     #[serde(flatten)]
-    pub place: Place,
+    pub(crate) place: Place,
     /// What was noted on it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub notes: Vec<Remark>,
+    pub(crate) notes: Vec<Remark>,
     /// How many are known to use it.
-    pub users: usize,
+    pub(crate) users: usize,
     /// How many more may, by its name alone.
-    pub maybe: usize,
+    pub(crate) maybe: usize,
     /// What is given of its code.
     #[serde(flatten)]
-    pub code: Code,
+    pub(crate) code: Code,
 }
 
 impl Display for Piece {

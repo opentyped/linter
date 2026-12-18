@@ -29,7 +29,7 @@ pub enum Question {
         /// The question in plain words, or the names of what it is about.
         question: String,
         /// How many things to show.
-        #[arg(long, default_value_t = 12)]
+        #[arg(long, default_value_t = shown())]
         #[serde(default = "shown")]
         max: u32,
     },
@@ -38,7 +38,7 @@ pub enum Question {
         /// The question, in plain words.
         question: String,
         /// How many to list.
-        #[arg(long, default_value_t = 12)]
+        #[arg(long, default_value_t = shown())]
         #[serde(default = "shown")]
         max: u32,
     },
@@ -47,7 +47,7 @@ pub enum Question {
         /// A name or a part of one; `*` is any text.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = 30)]
+        #[arg(long, default_value_t = listed())]
         #[serde(default = "listed")]
         max: u32,
     },
@@ -56,7 +56,7 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = 12)]
+        #[arg(long, default_value_t = shown())]
         #[serde(default = "shown")]
         max: u32,
     },
@@ -73,7 +73,7 @@ pub enum Question {
     /// List the files in a directory, or all.
     Files {
         /// The directory, by its path.
-        #[arg(default_value = ".")]
+        #[arg(default_value_t = everywhere())]
         #[serde(default = "everywhere")]
         within: String,
     },
@@ -93,7 +93,7 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// By how many uses.
-        #[arg(long, default_value_t = 3)]
+        #[arg(long, default_value_t = deep())]
         #[serde(default = "deep")]
         depth: u32,
     },
@@ -109,7 +109,7 @@ pub enum Question {
     /// remove one.
     Unused {
         /// In which directory or file, by its path; everywhere without one.
-        #[arg(default_value = ".")]
+        #[arg(default_value_t = everywhere())]
         #[serde(default = "everywhere")]
         within: String,
     },
@@ -128,7 +128,7 @@ pub enum Question {
     /// List all that was noted, and what of it is of something that is there no more.
     Notes {
         /// Of which directory or file, by its path; everywhere without one.
-        #[arg(default_value = ".")]
+        #[arg(default_value_t = everywhere())]
         #[serde(default = "everywhere")]
         within: String,
     },

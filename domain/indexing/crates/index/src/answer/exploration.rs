@@ -2,15 +2,15 @@ use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
 
-use super::Excerpt;
+use super::{Excerpt, Link};
 
 /// What a question is about, with its code, by file, and how that hangs together.
 #[derive(Debug, Serialize)]
 pub struct Exploration {
     /// By file, the most first.
-    pub files: Vec<Excerpt>,
+    pub(crate) files: Vec<Excerpt>,
     /// Which of what is shown uses which: `pay uses save at bank.py:8`.
-    pub links: Vec<String>,
+    pub(crate) links: Vec<Link>,
 }
 
 impl Display for Exploration {

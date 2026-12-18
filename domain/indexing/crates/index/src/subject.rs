@@ -1,6 +1,6 @@
 use anyhow::{Result, ensure};
 use graph::Kind;
-use store::{Declaration, Dependent, Note};
+use store::{Declaration, Note};
 
 use crate::{
     Index,
@@ -54,11 +54,7 @@ impl<'a> Subject<'a> {
         let all = self.index.store.notes().find_in_file(&one.path)?;
         let of =
             all.iter().filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
-        let says = |Note { qualified, author, text, .. }: &Note| match qualified.as_str() {
-            "" => format!("{author}: {text}"),
-            _ => format!("{author} on {qualified}: {text}"),
-        };
-        Ok(of.map(says).map(Remark::from).collect())
+        Ok(of.map(Remark::from).collect())
     }
 
     /// What uses it: where that is certain, and what may, by its name alone.
@@ -139,8 +135,7 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn impact(&self, depth: u32) -> Result<Impact> {
         let found = self.index.store.reach().find_dependents(&self.declaration, depth)?;
-        let step = |it: &Dependent| Step { depth: it.depth, place: (&it.declaration).into() };
-        let steps = found.iter().map(step).collect();
+        let steps = found.iter().map(Step::from).collect();
         Ok(Impact { steps, maybe: self.callers()?.into_maybe() })
     }
 

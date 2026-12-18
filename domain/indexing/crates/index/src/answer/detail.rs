@@ -9,15 +9,15 @@ use super::{Callee, Caller, Place, Remark, Split};
 pub struct Detail {
     /// What it is.
     #[serde(flatten)]
-    pub place: Place,
+    pub(crate) place: Place,
     /// What was noted on it.
-    pub notes: Vec<Remark>,
+    pub(crate) notes: Vec<Remark>,
     /// What uses it.
-    pub used_by: Split<Caller>,
+    pub(crate) used_by: Split<Caller>,
     /// What it uses.
-    pub uses: Vec<Callee>,
+    pub(crate) uses: Vec<Callee>,
     /// Its code, each line with its number; none for a file.
-    pub code: String,
+    pub(crate) code: String,
 }
 
 impl Display for Detail {

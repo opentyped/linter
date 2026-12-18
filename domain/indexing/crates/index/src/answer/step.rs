@@ -1,6 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
+use store::Dependent;
 
 use super::Place;
 
@@ -8,10 +9,16 @@ use super::Place;
 #[derive(Debug, Serialize)]
 pub struct Step {
     /// By how many uses, the fewest.
-    pub depth: u32,
+    pub(crate) depth: u32,
     /// What.
     #[serde(flatten)]
-    pub place: Place,
+    pub(crate) place: Place,
+}
+
+impl From<&Dependent> for Step {
+    fn from(dependent: &Dependent) -> Self {
+        Self { depth: dependent.depth, place: Place::from(&dependent.declaration) }
+    }
 }
 
 impl Display for Step {

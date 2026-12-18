@@ -9,10 +9,10 @@ use super::{Caller, Item as _, Step};
 pub struct Impact {
     /// What is known to use it, however far, the nearest first.
     #[serde(rename = "sure")]
-    pub steps: Vec<Step>,
+    pub(crate) steps: Vec<Step>,
     /// What may use it, by its name alone: what those go to is for who looks at them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub maybe: Vec<Caller>,
+    pub(crate) maybe: Vec<Caller>,
 }
 
 impl Display for Impact {

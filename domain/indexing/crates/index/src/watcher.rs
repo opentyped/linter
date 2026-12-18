@@ -31,15 +31,15 @@ impl<'a> Watcher<'a> {
         Ok(Self { index, changes, _system: system })
     }
 
-    /// Has the index know the code whenever that changes, for as long as `told`, which is told each time, says so,
-    /// and something says what changes.
+    /// Has the index know the code whenever that changes, for as long as `listener`, which is told each time it
+    /// was read, says so, and something says what changes.
     ///
     /// # Errors
     ///
     /// When the code cannot be read.
-    pub fn run(&self, mut told: impl FnMut() -> bool) -> Result<()> {
+    pub fn run(&self, mut listener: impl FnMut() -> bool) -> Result<()> {
         // What changed before anybody watched.
-        if self.index.refresh()? && !told() {
+        if self.index.refresh()? && !listener() {
             return Ok(());
         }
         loop {
@@ -47,7 +47,7 @@ impl<'a> Watcher<'a> {
             let Some(more) = Debounce::CODE.settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
-            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !told() {
+            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener() {
                 return Ok(());
             }
         }

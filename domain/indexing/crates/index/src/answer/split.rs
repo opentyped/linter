@@ -31,13 +31,13 @@ impl<T: Item> Split<T> {
 
     /// What is certain.
     #[must_use]
-    pub fn certain(&self) -> &[T] {
+    pub(crate) fn certain(&self) -> &[T] {
         &self.certain
     }
 
     /// What may be, by a name alone.
     #[must_use]
-    pub fn maybe(&self) -> &[T] {
+    pub(crate) fn maybe(&self) -> &[T] {
         &self.maybe
     }
 

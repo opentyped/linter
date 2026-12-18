@@ -7,23 +7,22 @@ use store::{Target, Usage};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Callee {
     /// Where it is declared, or the package or library it is of.
-    pub at: String,
+    pub(crate) at: String,
     /// What it is: its kind and the name it is used by.
-    pub what: String,
+    pub(crate) what: String,
 }
 
 impl Callee {
     /// What `usage` is of, where that is known.
     pub(crate) fn of(usage: &Usage) -> Option<Self> {
-        let at = match &usage.target {
-            Target::Declaration(of) => {
-                return Some(Self { at: of.place(), what: format!("{} {}", of.kind, usage.name) });
-            }
-            Target::Package(package) => format!("package {package}"),
-            Target::Library(library) => format!("the language's own {library}"),
+        let name = usage.name.clone();
+        let (at, what) = match &usage.target {
+            Target::Declaration(of) => (of.place(), format!("{} {name}", of.kind)),
+            Target::Package(package) => (format!("package {package}"), name),
+            Target::Library(library) => (format!("the language's own {library}"), name),
             Target::Unresolved => return None,
         };
-        Some(Self { at, what: usage.name.clone() })
+        Some(Self { at, what })
     }
 }
 

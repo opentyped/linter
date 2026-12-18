@@ -1,8 +1,8 @@
 use crate::answer::Code;
 
-/// The room left for code in one answer: more at once is not read.
+/// The room left for code in one answer, in bytes: more at once is not read.
 pub(crate) struct Budget {
-    /// How many letters.
+    /// How many bytes.
     left: usize,
 }
 
