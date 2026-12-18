@@ -8,7 +8,7 @@ use super::Location;
 use crate::{Address, Cache, Root, Sha256};
 
 /// A module, with the SHA-256 it must have.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Pin {
     /// A file, by its path from the root or from `/`, which has to be `sha256` where that is given.
     File {
@@ -57,7 +57,7 @@ impl Pin {
 }
 
 /// The SHA-256 each address must have, as a lock says.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug)]
 pub struct PinMap(BTreeMap<Address, Sha256>);
 
 impl PinMap {

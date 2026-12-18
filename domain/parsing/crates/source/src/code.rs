@@ -19,7 +19,6 @@ use crate::{Entry, Languages, Root, wasm::runtime::Engine};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.
-#[derive(Default)]
 pub struct Code {
     /// Each file read, in the order given.
     pub files: Vec<File>,

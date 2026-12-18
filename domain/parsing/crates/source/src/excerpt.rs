@@ -5,7 +5,7 @@ use std::fmt::{self, Display, Formatter};
 use lang::Lines;
 
 /// Some whole lines of a text, one after another.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Excerpt {
     /// The number of the first, from 1.
     first: u32,

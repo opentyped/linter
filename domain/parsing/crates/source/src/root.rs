@@ -11,7 +11,7 @@ use lang::Lines;
 use crate::{Excerpt, Repository};
 
 /// The directory the paths of who asks are said from, and where in it they are.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Root {
     /// Where it is.
     pub directory: PathBuf,
