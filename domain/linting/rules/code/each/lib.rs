@@ -9,25 +9,25 @@
 //! each "method" public=#true { avoids "u32" "(*" }
 //! ```
 
-mod each;
 mod expect;
 mod pattern;
+mod requirement;
 mod select;
 
-use each::Each;
+use requirement::Requirement;
 use sdk::{Filter, Place, Programs, Repository, Setting, Verdict, declaration::Kind};
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let each = Each::read(setting, place, repository)?;
-    let filter = Filter::from(each.select.path.clone());
+    let requirement = Requirement::read(setting, place, repository)?;
+    let filter = Filter::from(requirement.select.path.clone());
     let mut found = filter.faults(&place.sources);
     for path in filter.select(&place.sources) {
-        for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
+        for kind in Kind::ALL.iter().filter(|kind| requirement.counts(**kind)) {
             repository.code(path).says_each(*kind)?;
         }
         let declarations = repository.code(path).declarations();
         for declaration in &declarations {
-            each.look(repository, (&declarations[0].symbol.name, declaration), &mut found);
+            requirement.look(repository, (&declarations[0].symbol.name, declaration), &mut found);
         }
     }
     Ok(found)

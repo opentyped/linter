@@ -7,14 +7,14 @@ use crate::{
 };
 
 /// What every declaration of a kind has to be.
-pub(crate) struct Each {
+pub(crate) struct Requirement {
     pub(crate) select: Select,
     expects: Vec<Expect>,
     /// What to do about it, in the spec's words.
     hint: Option<String>,
 }
 
-impl Each {
+impl Requirement {
     pub(crate) fn read(
         setting: &Setting,
         place: &Place,
@@ -57,7 +57,7 @@ impl Each {
     pub(crate) fn counts(&self, kind: Kind) -> bool {
         self.expects.iter().any(|expect| match expect {
             Expect::Has { select, .. } => select.kinds.has(kind),
-            Expect::Each(each) => each.counts(kind),
+            Expect::Requirement(inner) => inner.counts(kind),
             _ => false,
         })
     }
@@ -73,7 +73,7 @@ impl Each {
             return;
         }
         for expect in &self.expects {
-            if let Expect::Each(each) = expect {
+            if let Expect::Requirement(each) = expect {
                 for inner in repository.members(declaration) {
                     each.look(repository, (file, &inner), found);
                 }

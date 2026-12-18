@@ -3,8 +3,8 @@ use sdk::{Declaration, Place, Refusal, Repository, Setting, Value};
 use word::Case;
 
 use crate::{
-    each::Each,
     pattern::Pattern,
+    requirement::Requirement,
     select::{Asked, Select, has_attribute},
 };
 
@@ -29,7 +29,7 @@ pub(crate) enum Expect {
     /// `has "method" name="new" min=1 max=1`: how many are directly inside it.
     Has { select: Select, min: usize, max: Option<usize>, hint: Option<String> },
     /// `each "function" { … }`: what those directly inside it look like.
-    Each(Each),
+    Requirement(Requirement),
 }
 
 impl Expect {
@@ -39,7 +39,7 @@ impl Expect {
         repository: &Repository,
     ) -> Result<Self, Refusal> {
         Ok(match setting.name() {
-            "each" => Self::Each(Each::inner(setting, place, repository)?),
+            "each" => Self::Requirement(Requirement::inner(setting, place, repository)?),
             "has" => Self::has(setting, place, repository)?,
             "name" => Self::name(setting)?,
             "param" => {
@@ -142,7 +142,7 @@ impl Expect {
                 let max = max.filter(|max| count > *max)?;
                 Some(format!("{what} has {count} {wanted}, more than {max}"))
             }
-            Self::Each(_) => None,
+            Self::Requirement(_) => None,
         }
     }
 
