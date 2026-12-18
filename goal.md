@@ -60,8 +60,8 @@ Some change the spec. They work in an order, each on what the one before made ce
 3. **domains**: what a large project is split into, by how generic each part is.
 4. **entities**: which types there are, and what each answers for.
 
-Others change nothing, and work at once, each on a part of the code: **slop**, **duplicates**, **weak**, **names**. What
-they find they note on the code itself, and whoever asks for that code is told. **report** comes last: from what they
+Others change nothing, and work at once, each on a part of the code: as **slop**, what is there for nothing, or
+**concepts**, what is not simple; `architect list` has them all. What they find they note on the code itself, and whoever asks for that code is told. **report** comes last: from what they
 noted, a short report anyone can read.
 
 The linter says whether work is done, and not who did it. What an agent is, and what model it is, is the agent's
