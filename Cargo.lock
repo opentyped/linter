@@ -1871,6 +1871,7 @@ dependencies = [
  "anyhow",
  "globset",
  "lang",
+ "pathfinding",
  "wasmtime",
  "wasmtime-wasi",
  "word",

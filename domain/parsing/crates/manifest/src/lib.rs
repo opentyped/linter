@@ -1,23 +1,27 @@
 //! What the manifests of a project say together: its packages, which of them are worked on as one,
 //! what one takes from another, and the names there are for its own files.
 
+mod ancestry;
 mod answer;
 mod config;
+mod contract;
 mod coverage;
 mod exports;
 mod glob;
 mod lead;
 mod location;
+mod manifests;
 mod mapping;
 mod mappings;
 mod members;
+mod membership;
 mod pack;
 mod package;
 mod packages;
 mod pattern;
 mod project;
+mod resolve;
 mod settings;
-mod settle;
 mod workspace;
 
 pub use pack::Pack;

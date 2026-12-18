@@ -12,6 +12,7 @@ doctest = false
 anyhow.workspace = true
 globset.workspace = true
 lang.workspace = true
+pathfinding.workspace = true
 wasmtime-wasi.workspace = true
 wasmtime.workspace = true
 word.workspace = true

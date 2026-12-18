@@ -1,20 +1,12 @@
 //! Packages: a name, a directory, and what its manifest says it depends on.
 
-use std::{slice, sync::Arc};
+use std::sync::Arc;
 
 use lang::Language;
-use word::path::{along, join, parent, within};
+use word::path::{join, parent, within};
 
-use crate::{Dependency, Manifest, Parent, Place, Source, Version};
-use crate::{exports::Exports, lead::Lead};
-
-/// Makes the directory `one` is taken from, when it is, start at the root: it is said from
-/// `directory`.
-pub(crate) fn rooted(one: &mut Dependency, directory: &str) {
-    if let Source::Directory(path) = &mut one.source {
-        *path = along(directory, path);
-    }
-}
+use crate::Manifest;
+use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -30,61 +22,31 @@ pub struct Package {
     pub inherits: Vec<usize>,
     /// What it has for others, by the names after its own.
     offers: Exports,
-    /// The workspaces it is in.
-    pub(crate) workspaces: Vec<usize>,
+    /// The workspaces it is a member of.
+    workspaces: Vec<usize>,
     /// Whether one of those is taken where it fits, when that is known.
     pub links: Option<bool>,
 }
 
 impl Package {
-    /// The package whose manifest is at `path` and says what is in it.
-    pub(crate) fn new(language: &Arc<Language>, path: &str, mut manifest: Manifest) -> Self {
-        let full = |directory: &String| match directory.as_str() {
-            "" => parent(path).to_owned(),
-            _ => join(parent(path), slice::from_ref(directory)),
-        };
-        manifest.roots = manifest.roots.iter().map(full).collect();
-        manifest.programs = manifest.programs.iter().map(full).collect();
-        let replaced = manifest.instead.iter_mut().map(|one| &mut one.by);
-        for one in manifest.dependencies.iter_mut().chain(replaced) {
-            rooted(one, parent(path));
-        }
+    /// The package whose manifest is at `path` and says `manifest`, of `language`: it inherits
+    /// from what `ancestry` says, and is a member of what `membership` says.
+    pub(crate) fn new(
+        language: &Arc<Language>,
+        path: &str,
+        manifest: Manifest,
+        ancestry: Ancestry,
+        membership: &Membership,
+    ) -> Self {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
             offers: Exports::new(parent(path), &manifest.entries),
             manifest,
-            inherits: Vec::new(),
-            workspaces: Vec::new(),
-            links: None,
+            inherits: ancestry.workspaces(),
+            workspaces: membership.workspaces_of(path).to_vec(),
+            links: membership.links(path).into(),
         }
-    }
-
-    /// Those of `packages` that the one at `at` inherits from by their place, the nearest first.
-    pub(crate) fn above(packages: &[Self], at: usize) -> Vec<usize> {
-        let (mut all, mut next) = (Vec::new(), at);
-        while let Parent::At(place) = &packages[next].manifest.parent {
-            match packages[next].find(packages, place) {
-                Some(above) if above != at && !all.contains(&above) => all.push(above),
-                _ => break,
-            }
-            next = all[all.len() - 1];
-        }
-        all
-    }
-
-    /// Which of `packages` is at `place`, as its manifest says it.
-    pub(crate) fn find(&self, packages: &[Self], place: &Place) -> Option<usize> {
-        let full = along(self.directory(), &place.path);
-        let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
-        let same = |one: &Self| name(&one.path) == name(&self.path);
-        let at = |one: &Self| one.path == full || one.directory() == full && same(one);
-        let called = |one: &Self| place.name.is_none() || one.manifest.name == place.name;
-        let of = |one: &Self| match (&place.version, &one.manifest.version) {
-            (Some(asked), Version::Is(version)) => asked == version,
-            _ => true,
-        };
-        packages.iter().position(|one| at(one) && called(one) && of(one))
     }
 
     /// Where its manifest is.

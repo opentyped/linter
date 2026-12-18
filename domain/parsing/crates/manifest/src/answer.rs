@@ -28,3 +28,13 @@ impl From<Option<bool>> for Answer {
         }
     }
 }
+
+impl From<Answer> for Option<bool> {
+    fn from(answer: Answer) -> Self {
+        match answer {
+            Answer::Yes => Some(true),
+            Answer::No => Some(false),
+            Answer::Unknown => None,
+        }
+    }
+}

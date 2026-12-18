@@ -4,8 +4,12 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
+use word::path::parent;
 
-use crate::{Pack, Package, Project, Settings, Workspace, pattern::Pattern, settle::settle};
+use crate::{Manifest, Pack, Package, Project, Settings, Workspace};
+use crate::{
+    ancestry::Ancestry, contract, manifests::ManifestMap, membership::Membership, resolve::resolve,
+};
 
 /// The packages of a project, each filled in with what others say of it.
 #[derive(Default)]
@@ -27,26 +31,22 @@ impl Packages {
     /// When one of them cannot be read, or is none.
     pub fn read(project: Project, packs: &[Arc<Pack>]) -> Result<Self> {
         let mut families = HashSet::new();
-        let packs: Vec<&Pack> = packs
-            .iter()
-            .map(|one| &**one)
-            .filter(|one| families.insert(one.language.family()))
-            .collect();
+        let packs: Vec<&Pack> = packs.iter().map(|one| &**one).collect();
+        let packs: Vec<&Pack> =
+            packs.into_iter().filter(|one| families.insert(one.language.family())).collect();
         let (mut all, mut workspaces) = (Vec::new(), Vec::new());
         for pack in &packs {
-            let more = read(project, pack)?;
-            let roots = more.iter().filter_map(|package| {
-                let says = package.manifest.workspace.clone()?;
-                Some(Workspace::new(&pack.language, &package.path, says))
-            });
-            workspaces.extend(roots.collect::<Result<Vec<_>>>()?);
-            for (path, text) in texts(project, pack.workspaces())? {
-                let says = pack.workspace(&text).with_context(|| path.clone())?;
-                workspaces.push(Workspace::new(&pack.language, &path, says)?);
+            let manifests = ManifestMap::read(project, pack)?;
+            workspaces.extend(manifests.workspaces()?);
+            let files = pack.workspaces().into_iter().flat_map(|name| project.find_named(name));
+            for path in files {
+                let mut says =
+                    pack.workspace(&project.text(path)?).with_context(|| path.clone())?;
+                contract::root_workspace(&mut says, parent(path));
+                workspaces.push(Workspace::new(&pack.language, path, says)?);
             }
-            all.extend(more);
+            all.extend(packages(&manifests, &workspaces, pack)?);
         }
-        settle(&mut all, &workspaces, &packs)?;
         let settings = packs.iter().map(|pack| {
             Ok((pack.language.family().to_owned(), Settings::read(pack, project, &all)?))
         });
@@ -55,28 +55,23 @@ impl Packages {
     }
 }
 
-/// The paths and texts of the files `name` names in `project`.
-fn texts(project: Project, name: Option<Pattern>) -> Result<Vec<(String, String)>> {
-    let named = name.into_iter().flat_map(|name| project.find_named(name));
-    named.map(|path| Ok((path.clone(), project.text(path)?))).collect()
-}
-
-/// What the manifests `pack` reads in `project` say. One that inherits from others is read again
-/// with those: where they are is only known from what each says.
-fn read(project: Project, pack: &Pack) -> Result<Vec<Package>> {
-    let manifests = texts(project, pack.manifests())?;
-    let package = |path: &str, text: &str, above: &[String]| {
-        let manifest = pack.manifest(text, above).with_context(|| path.to_owned())?;
-        Ok(Package::new(&pack.language, path, manifest))
-    };
-    let alone = manifests.iter().map(|(path, text)| package(path, text, &[]));
-    let alone: Vec<Package> = alone.collect::<Result<_>>()?;
-    let whole = manifests.iter().enumerate().map(|(at, (path, text))| {
-        let above = Package::above(&alone, at).into_iter().map(|at| manifests[at].1.clone());
-        match above.collect::<Vec<_>>().as_slice() {
-            [] => Ok(alone[at].clone()),
-            above => package(path, text, above),
+/// The packages `manifests` are, with what they inherit from `workspaces` and are members of,
+/// and where what each takes is taken from, `pack` telling which versions fit.
+fn packages(
+    manifests: &ManifestMap,
+    workspaces: &[Workspace],
+    pack: &Pack,
+) -> Result<Vec<Package>> {
+    // Where a manifest's parents are does not change with what it inherits: it is walked again.
+    let ancestry = |path: &str| Ancestry::of(path, manifests, workspaces);
+    let inherited = manifests.map(|path, manifest| ancestry(path).inherit(manifest, workspaces));
+    let membership = Membership::of(&inherited, workspaces);
+    let package = |(path, manifest): (&String, &Manifest)| {
+        let mut manifest = manifest.clone();
+        for one in contract::stated(&mut manifest) {
+            resolve(one, path, &membership, pack)?;
         }
-    });
-    whole.collect()
+        Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))
+    };
+    inherited.into_iter().map(package).collect()
 }
