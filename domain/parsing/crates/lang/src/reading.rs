@@ -1,9 +1,9 @@
 //! Reading a file into a unit: what its language's query captures in its syntax tree, put in
 //! words that are the same for every language.
 
-mod broken;
 mod comments;
 mod declarations;
+mod error;
 mod exports;
 mod imports;
 mod locals;
@@ -20,9 +20,9 @@ mod test;
 use tree_sitter::Tree;
 
 use self::{
-    broken::broken,
     comments::comments,
     declarations::Declarations,
+    error::error,
     exports::exports,
     imports::imports,
     locals::locals,
@@ -60,7 +60,7 @@ pub(crate) fn read(
         namespaces: namespaces(definition, text, &matches),
         test_modules: test_modules(text, &matches, &test_code),
         comments: comments(definition, text, &matches, &declarations),
-        broken: broken(tree, &matches),
+        error: error(tree, &matches),
         declarations: declarations.into(),
     }
 }

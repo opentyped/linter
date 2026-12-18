@@ -140,7 +140,7 @@ impl From<Code> for Graph {
             exports.push(unit.exports);
             namespaces.push(unit.namespaces);
             test_modules.push(unit.test_modules);
-            let (pieces, comments, broken) = (unit.pieces, unit.comments, unit.broken);
+            let (pieces, comments, broken) = (unit.pieces, unit.comments, unit.error);
             let file = File { path, language, test, broken, pieces, comments, ..File::default() };
             graph.push(file, unit.declarations);
         }

@@ -38,7 +38,7 @@ pub struct Unit {
     /// Its comments, in the order they start.
     pub comments: Vec<Comment>,
     /// The line of the first part of it that did not parse.
-    pub broken: Option<u32>,
+    pub error: Option<u32>,
 }
 
 impl Renumber for Unit {

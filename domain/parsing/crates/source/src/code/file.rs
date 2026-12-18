@@ -47,7 +47,7 @@ impl File {
         parser: &mut Parser,
     ) -> Result<Self> {
         if root.directory.join(&path).is_symlink() {
-            let unit = Unit { broken: Some(0), ..Unit::default() };
+            let unit = Unit { error: Some(0), ..Unit::default() };
             return Ok(Self { path, test, unit, ..Self::default() });
         }
         let code = String::from_utf8_lossy(&root.read(&path)?).into_owned();
