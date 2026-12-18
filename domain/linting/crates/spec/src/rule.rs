@@ -1,6 +1,6 @@
 use crate::{
-    command::Command, line::Line, location::Location, name::Name, node::Node, reason::Reason,
-    refusal::Refusal, word::Word,
+    command::Command, line::Line, location::Location, module::Module, name::Name, node::Node,
+    reason::Reason, refusal::Refusal, word::Word,
 };
 
 /// What judges checks: the name they call it by, where its module is, and the commands it may run.
@@ -59,6 +59,12 @@ impl Rule {
     #[must_use]
     pub fn commands(&self) -> &[Command] {
         &self.commands
+    }
+
+    /// It as a module the spec names.
+    #[must_use]
+    pub fn module(&self) -> Module<'_> {
+        Module::Rule(self.name.as_str(), self.location.as_str())
     }
 
     /// Its line in the spec.

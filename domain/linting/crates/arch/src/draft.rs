@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::catalog::{Entry, Subject};
 use anyhow::{Result, ensure};
 use source::Modules;
-use spec::Quoted;
+use spec::{Added, Quoted};
 
 use crate::kept::Kept;
 
@@ -25,9 +25,12 @@ impl Draft<'_> {
     pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
         let (mut text, mut added) = (self.kept.text.clone(), Vec::new());
         for entry in entries {
-            let more = entry.named().within(&text)?;
-            added.push(more.is_some());
-            text = more.unwrap_or(text);
+            if let Added::Now(more) = spec::add(&text, entry.module())? {
+                text = more;
+                added.push(true);
+            } else {
+                added.push(false);
+            }
         }
         let spec: spec::Draft = text.parse()?;
         let languages = entries.iter().filter(|entry| entry.subject == Subject::Language);

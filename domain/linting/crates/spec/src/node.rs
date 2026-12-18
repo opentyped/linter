@@ -7,17 +7,13 @@ use crate::{line::Line, reason::Reason, refusal::Refusal, value::Value};
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Node<'a> {
-    kdl: &'a KdlNode,
+    /// It, as the KDL library has it.
+    pub(crate) kdl: &'a KdlNode,
     /// The whole text it is in.
-    text: &'a str,
+    pub(crate) text: &'a str,
 }
 
 impl<'a> Node<'a> {
-    /// `kdl`, a node of `text`.
-    pub(crate) fn new(kdl: &'a KdlNode, text: &'a str) -> Self {
-        Self { kdl, text }
-    }
-
     /// The word it starts with.
     pub(crate) fn word(self) -> &'a str {
         self.kdl.name().value()
@@ -34,9 +30,18 @@ impl<'a> Node<'a> {
         self.text.get(span.offset()..span.offset() + span.len()).unwrap_or_default().trim()
     }
 
+    /// Where something can come after it in its text: at the end of its line, when only a comment is left there.
+    pub(crate) fn end(self) -> usize {
+        let span = self.kdl.span();
+        let end = self.text[..span.offset() + span.len()].trim_end().len();
+        let rest = self.text[end..].lines().next().unwrap_or_default();
+        let comment = rest.trim().is_empty() || rest.trim_start().starts_with("//");
+        if comment { end + rest.len() } else { end }
+    }
+
     /// The lines inside it.
     pub(crate) fn inside(self) -> Vec<Self> {
-        self.kdl.iter_children().map(|kdl| Self::new(kdl, self.text)).collect()
+        self.kdl.iter_children().map(|kdl| Self { kdl, text: self.text }).collect()
     }
 
     /// That it is wrong so, at its line.

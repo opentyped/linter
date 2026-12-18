@@ -5,8 +5,8 @@ use config::Level;
 use crate::{
     architect::Architect, chain::Chain, check::Check, checks::Checks, document::Document,
     ignore::Ignore, language::Language, layer::Layer, layers::Layers, location::Location,
-    node::Node, reason::Reason, refusal::Refusal, rule::Rule, rules::Rules, tests::Tests,
-    word::Word,
+    module::Module, node::Node, reason::Reason, refusal::Refusal, rule::Rule, rules::Rules,
+    tests::Tests, word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
@@ -65,9 +65,9 @@ impl Draft {
     }
 
     /// Where every module it names is: the languages', then the rules'.
-    pub fn modules(&self) -> impl Iterator<Item = &Location> {
-        let rules = self.rules.iter().map(Rule::location);
-        self.languages.iter().map(Language::location).chain(rules)
+    pub fn modules(&self) -> impl Iterator<Item = Module<'_>> {
+        let rules = self.rules.iter().map(Rule::module);
+        self.languages.iter().map(Language::module).chain(rules)
     }
 
     /// The checks whose rule it does not declare.

@@ -19,8 +19,8 @@ const INDENT: &str = "    ";
 /// When it is no KDL.
 pub fn format(text: &str) -> Result<String, Refusal> {
     let document = Document::read(text)?;
-    let document = document.kdl();
-    let first = document.nodes().first().map(leading).unwrap_or_default();
+    let nodes: Vec<&KdlNode> = document.nodes().into_iter().map(|node| node.kdl).collect();
+    let first = nodes.first().copied().map(leading).unwrap_or_default();
     // What is above the first line, and apart from it, is about all of it: it stays at the top.
     let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
     let mut form = Form::default();
@@ -29,7 +29,7 @@ pub fn format(text: &str) -> Result<String, Refusal> {
     let section =
         |node: &KdlNode| Word::of(node.name().value()).map_or(Section::Checks, Word::section);
     let mut nodes: Vec<(usize, Section, &KdlNode)> =
-        document.nodes().iter().enumerate().map(|(at, node)| (at, section(node), node)).collect();
+        nodes.into_iter().enumerate().map(|(at, node)| (at, section(node), node)).collect();
     nodes.sort_by_key(|(_, section, _)| *section);
     let mut last = None;
     for (at, section, node) in nodes {
@@ -40,7 +40,7 @@ pub fn format(text: &str) -> Result<String, Refusal> {
         form.line(node, if at == 0 { own } else { leading(node) }, 0);
         last = Some(section);
     }
-    form.comments(document.format().map(|it| it.trailing.as_str()).unwrap_or_default(), 0);
+    form.comments(document.footer(), 0);
     Ok(form.text())
 }
 

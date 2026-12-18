@@ -1,4 +1,6 @@
-use crate::{line::Line, location::Location, node::Node, reason::Reason, refusal::Refusal};
+use crate::{
+    line::Line, location::Location, module::Module, node::Node, reason::Reason, refusal::Refusal,
+};
 
 /// A language files are read in: where its file is.
 #[derive(Clone, Debug)]
@@ -25,6 +27,12 @@ impl Language {
     #[must_use]
     pub fn location(&self) -> &Location {
         &self.location
+    }
+
+    /// It as a module the spec names.
+    #[must_use]
+    pub fn module(&self) -> Module<'_> {
+        Module::Language(self.location.as_str())
     }
 
     /// Its line in the spec.

@@ -2,6 +2,7 @@
 //! apply in them. `about.rs` says how one is written.
 
 mod about;
+mod add;
 mod architect;
 mod chain;
 mod check;
@@ -22,8 +23,8 @@ mod layers;
 mod line;
 mod location;
 mod lock;
+mod module;
 mod name;
-mod named;
 mod node;
 mod overlap;
 mod path;
@@ -43,6 +44,7 @@ mod value;
 mod word;
 
 pub use about::{about, word};
+pub use add::{Added, add};
 pub use architect::Architect;
 pub use chain::Chain;
 pub use check::Check;
@@ -62,8 +64,8 @@ pub use layers::Layers;
 pub use line::Line;
 pub use location::Location;
 pub use lock::Lock;
+pub use module::Module;
 pub use name::Name;
-pub use named::Named;
 pub use overlap::Overlap;
 pub use path::Path;
 pub use pattern::Pattern;

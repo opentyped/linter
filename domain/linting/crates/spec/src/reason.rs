@@ -49,6 +49,8 @@ pub enum Reason {
     Number(String),
     /// A type annotation, which nothing reads.
     Annotation(String),
+    /// A module whose line, where it goes, is not read as one: the line.
+    NoPlace(String),
     /// A check whose rule is not declared.
     Undeclared(String),
 }
@@ -82,6 +84,9 @@ impl Display for Reason {
                 write!(f, "{number} is no whole number of 64 bits, nor a fraction")
             }
             Self::Annotation(name) => write!(f, "`({name})` is read by nothing: leave it out"),
+            Self::NoPlace(line) => {
+                write!(f, "no place for `{line}`: write it where modules are named")
+            }
             Self::Undeclared(name) => {
                 write!(f, "no `rule \"{name}\" \"<url>\"` is declared: linter add {name}")
             }
