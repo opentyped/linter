@@ -4,9 +4,9 @@ use anyhow::Result;
 
 use crate::{
     Notes, Reading,
-    code::{Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
+    code::{Declaration, Declarations, DigestMap, Files, Mentions, Reach, Stamp, Usages},
     database::Database,
-    search::{Embeddings, Encoder, Fusion, Postings},
+    search::{Embeddings, Encoder, Fusion, Postings, TextMap},
 };
 
 /// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
@@ -53,16 +53,16 @@ impl Store {
     /// When it cannot be written.
     pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
         let Reading { stamp, graph, documents, mentions } = *reading;
-        let texts = Texts::from(documents);
+        let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
-            Declarations::replace(on, graph, &texts)?;
+            Declarations::replace(on, graph, &digests)?;
             Usages::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;
             // After the declarations: what they no longer have a text of is no more of use.
             if let Some(encoder) = encoder {
-                Embeddings::update(on, encoder, &texts)?;
+                Embeddings::update(on, encoder, &TextMap::from(documents))?;
             }
             Stamp::from(stamp).keep(on)
         })

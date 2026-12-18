@@ -4,9 +4,9 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 
-use super::Encoder;
+use super::{Encoder, TextMap};
 use crate::{
-    code::{Declaration, DeclarationColumn, Digest, FileColumn, Texts},
+    code::{Declaration, DeclarationColumn, Digest, FileColumn},
     database::{Database, fill, rows, run},
 };
 
@@ -53,16 +53,16 @@ impl Embeddings<'_> {
 
     /// Has there be one of each of `texts`, by what `encoder` makes, and of no text a declaration no longer
     /// has: those it made before are kept, and it is given only the others.
-    pub(crate) fn update(on: &Connection, encoder: &impl Encoder, texts: &Texts) -> Result<()> {
+    pub(crate) fn update(on: &Connection, encoder: &impl Encoder, texts: &TextMap) -> Result<()> {
         let model = encoder.name();
         Self::forget(on, model)?;
         let kept =
             Query::select().column(EmbeddingColumn::Digest).from(EmbeddingColumn::Table).take();
         let kept: HashSet<Digest> = rows(on, &kept, |row| row.get(0))?.into_iter().collect();
         let (digests, new): (Vec<Digest>, Vec<String>) = texts
-            .by_digest()
-            .filter(|(digest, _)| !kept.contains(digest))
-            .map(|(digest, text)| (digest, text.to_owned()))
+            .into_iter()
+            .filter(|(digest, _)| !kept.contains(*digest))
+            .map(|(digest, text)| (*digest, (*text).to_owned()))
             .unzip();
         let row = |(digest, vector): (Digest, Vec<f32>)| {
             [digest.into(), model.into(), bytes(&vector).into()]

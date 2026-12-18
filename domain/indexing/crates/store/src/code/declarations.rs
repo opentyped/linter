@@ -7,7 +7,7 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, Directory, FileColumn, MentionColumn, Texts, UsageColumn,
+    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn, UsageColumn,
     declaration,
 };
 use crate::database::{Database, clear, fill, row, rows};
@@ -239,8 +239,8 @@ impl Declarations<'_> {
         self.database.read(|on| row(on, &query, |row| row.get(0)))
     }
 
-    /// Has what `graph` declares be all there is, each with what its text in `texts` is known by.
-    pub(crate) fn replace(on: &Connection, graph: &Graph, texts: &Texts) -> Result<()> {
+    /// Has what `graph` declares be all there is, each with what its text is known by in `digests`.
+    pub(crate) fn replace(on: &Connection, graph: &Graph, digests: &DigestMap) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &graph::Declaration| {
             let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
@@ -261,7 +261,7 @@ impl Declarations<'_> {
                 node.syntax.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                texts.digest(node.id.into()).map_or(Value::Bytes(None), Value::from),
+                digests.get(node.id).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [
