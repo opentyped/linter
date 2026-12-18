@@ -13,7 +13,7 @@ Well-known ones, before a new one:
 - Go: `io.Reader`, `io.Writer`, `io.Closer` and their pairs; `fmt.Stringer` (`String() string`); `error`;
   `sort.Interface` (`Len`, `Less`, `Swap`); `http.Handler` (`ServeHTTP`); `context.Context`.
 - Rust: `Iterator` (`next`), `IntoIterator`; `Display`, `Debug`; `From`/`Into`, `TryFrom`; `AsRef`, `Borrow`;
-  `io::Read`, `io::Write`; `Default`, `Clone`; `Ord`, `Hash`; `FromStr`; `Deref` only for what is a pointer.
+  `io::Read`, `io::Write`; `Default`, `Clone`; `Ord`, `Hash`; `FromStr`; `Deref`.
 - TypeScript: a type is what it can be asked: an interface of one method is met by anything that has it.
   `Iterable`, `toString`, `toJSON`.
 - Python: `__iter__`, `__len__`, `__str__`, context managers; `typing.Protocol` for one's own.
