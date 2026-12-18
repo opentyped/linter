@@ -98,5 +98,4 @@ left out: `Wallet.save`; a file's is empty.
 
 Nobody asks whether a declaration is public, what a file is known by, any count but that of declarations, which use
 is of several or unknown, or the mentions but as above; for a declaration by what it is known; nor to change or
-forget one note. Those are not to be
-offered.
+forget one note. Those are not to be offered.
