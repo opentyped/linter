@@ -3,8 +3,8 @@
 import type * as map from "./map";
 import type { Finding, Report } from "./report";
 
-/** Something wrong; `new` when it was not known before. */
-export type Problem = Finding & { new: boolean };
+/** Something wrong; `known` when it was accepted before, and is not new. */
+export type Problem = Finding & { known: boolean };
 
 /** `sure`: it is that file, and not just something in its package. */
 export type Link = { file: File; count: number; sure: boolean };
@@ -75,8 +75,8 @@ function centers(files: File[]): string[] {
 /** What is wrong with it: this runs every rule, and whatever tools the spec names. */
 export async function check(): Promise<Problem[]> {
   const { findings, known } = (await read(PROBLEMS)) as Report;
-  const tell = (fresh: boolean) => (one: Finding) => ({ ...one, new: fresh });
-  return [...findings.map(tell(true)), ...known.map(tell(false))];
+  const tell = (accepted: boolean) => (one: Finding) => ({ ...one, known: accepted });
+  return [...findings.map(tell(false)), ...known.map(tell(true))];
 }
 
 async function read(path: string): Promise<unknown> {

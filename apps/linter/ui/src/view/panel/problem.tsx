@@ -24,8 +24,8 @@ export function Problems({ problems, files, onSelect }: Props) {
   return (
     <section className="fill">
       <h2>{shown.length ? `${shown.length.toLocaleString()} ${title}` : "Nothing is wrong"}</h2>
-      <List items={shown.toSorted((a, b) => Number(b.new) - Number(a.new))} size={84}>
-        {({ path, line, rule, message, hint, new: fresh }) => (
+      <List items={shown.toSorted((a, b) => Number(a.known) - Number(b.known))} size={84}>
+        {({ path, line, rule, message, hint, known }) => (
           <div className="problem">
             <button
               onClick={() => {
@@ -34,7 +34,7 @@ export function Problems({ problems, files, onSelect }: Props) {
             >
               {line === null ? path : `${path}:${line}`}
             </button>
-            <div className={fresh ? "new" : undefined}>{message}</div>
+            <div className={known ? undefined : "new"}>{message}</div>
             <p>{hint === null ? rule : `${rule}: ${hint}`}</p>
           </div>
         )}
