@@ -372,8 +372,6 @@ What the design said, and the code does not, and why:
 - **`Node.read(keep, reader)`**: two readers, `read` (all inside) and `read_own` (its own line alone), as a
   function that keeps all or none at every place but one was a mode; a check, which keeps all but its excepts, asks
   `setting(keep)`. **`File.claims()`** is the file's own; who asks gives `claim` what a path must match.
-- **The one form within 120 columns**: a line inside kept on one line is let be 121 columns wide, as the code
-  counts " { " and " }" as four; it did so before, and what the form writes stays the same this round.
 - **`Lock.of`**: `Lock::new`. **`Glossary` is the head of `glossary.rs`**, as `about.rs` was; a point is its text.
 - **`add` between two line breaks where more follows the anchor on its line**: the code puts the line after the
   anchor, before what followed, which reads the same; it did so before.

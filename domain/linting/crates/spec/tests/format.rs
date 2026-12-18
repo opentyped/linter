@@ -75,3 +75,15 @@ fn what_is_refused_when_read_is_among_the_checks() -> Result<()> {
     assert_eq!(formatted, "language \"b\"\n\nmodel \"a\"\nx\n");
     Ok(())
 }
+
+#[test]
+fn lines_inside_stay_on_one_line_within_120_columns() -> Result<()> {
+    // `files { only "…" }` is 17 columns and the path.
+    let line = |path: &str| format!("files {{ only \"{path}\" }}\n");
+    let fits = line(&"a".repeat(103));
+    assert_eq!(fits.len(), 121);
+    assert_eq!(spec::format(&fits)?, fits);
+    let path = "a".repeat(104);
+    assert_eq!(spec::format(&line(&path))?, format!("files {{\n    only \"{path}\"\n}}\n"));
+    Ok(())
+}
