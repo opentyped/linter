@@ -341,7 +341,7 @@ pub(crate) fn locate<'a>(
         Home::Directory | Home::Nothing => None,
     };
     let aliased = || {
-        let find = |path: &str| modules.at(site.language, path);
+        let find = |path: &str| modules.at(site.units, site.language, path);
         let files = borders.aliased(site.language, &site.file().path, &path.text, find)?;
         Some(Place { files: files.into(), rest: rest.clone() })
     };
@@ -376,7 +376,7 @@ fn packaged<'a>(
     let text = parts.join(&imports.separator);
     let (package, name) = borders.longest(site.language, site.units.file_of(site.from), &text)?;
     let after = imports.split(&text[name..], &imports.separator);
-    if let Some(files) = modules.exported(package, &after.join(&imports.separator)) {
+    if let Some(files) = modules.exported(site.units, package, &after.join(&imports.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
         return Some(Place { files: files.into(), rest: rest.to_vec() });
     }

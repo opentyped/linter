@@ -10,8 +10,8 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, Package, Packages, Reference, Workspaces, file::File, link, package, signature,
-    unit::Units,
+    Declaration, Package, Packages, Reference, Workspaces, file::File, link, module::Modules,
+    package, signature, unit::Units,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -63,6 +63,14 @@ impl Graph {
         self.declarations.extend(nodes);
         file.declarations = first..self.declarations.len() as u32;
         self.files.push(file);
+    }
+
+    /// Makes test code of the file `file`, and of all it declares.
+    fn test(&mut self, file: u32) {
+        let file = &mut self.files[file as usize];
+        file.test = true;
+        let own = file.declarations.start as usize..file.declarations.end as usize;
+        self.declarations[own].iter_mut().for_each(|one| one.test = true);
     }
 
     /// What is written for each type outside of it, by the type: of each declaration, the type
@@ -136,7 +144,8 @@ impl From<Code> for Graph {
             let file = File { path, language, test, broken, pieces, allows, ..File::default() };
             graph.push(file, unit.declarations);
         }
-        link::test(&mut graph.files, &mut graph.declarations, &namespaces, &test_modules);
+        let modules = Modules::new(&graph.files, &namespaces);
+        modules.tests(&test_modules).into_iter().for_each(|file| graph.test(file));
         let units = Units {
             files: &graph.files,
             declarations: &graph.declarations,
@@ -145,7 +154,7 @@ impl From<Code> for Graph {
             exports: &exports,
             namespaces: &namespaces,
         };
-        let found = link::link(units, &packages, &aliases);
+        let found = link::link(units, modules, &packages, &aliases);
         for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

@@ -8,7 +8,7 @@ use crate::{module::Modules, package::Borders, symbol::Table, unit::Units};
 pub(crate) struct Resolver<'a> {
     pub(crate) units: Units<'a>,
     pub(crate) table: Table<'a>,
-    pub(crate) modules: Modules<'a>,
+    pub(crate) modules: Modules,
     pub(crate) borders: Borders<'a>,
 }
 
@@ -17,7 +17,7 @@ impl<'a> Resolver<'a> {
     pub(crate) fn new(
         units: Units<'a>,
         table: Table<'a>,
-        modules: Modules<'a>,
+        modules: Modules,
         borders: Borders<'a>,
     ) -> Self {
         Self { units, table, modules, borders }

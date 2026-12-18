@@ -42,7 +42,7 @@ impl<'a> Scope<'a> {
 
     /// Those any other name written at `site`, as `parts`, is looked for in, of `modules`, the
     /// innermost first.
-    pub(crate) fn chain(site: Site, modules: &'a Modules<'_>, parts: &[String]) -> Vec<Self> {
+    pub(crate) fn chain(site: Site, modules: &'a Modules, parts: &[String]) -> Vec<Self> {
         let mut chain = vec![Self::Imports(site.from)];
         chain.extend(Self::beside(site, modules, parts));
         chain.push(Self::Globs(site.from));
@@ -51,7 +51,7 @@ impl<'a> Scope<'a> {
 
     /// Those of what is beside `site`: the modules around it in its file, then the files of its
     /// module, of `modules`, where `parts` is looked for.
-    pub(crate) fn beside(site: Site, modules: &'a Modules<'_>, parts: &[String]) -> Vec<Self> {
+    pub(crate) fn beside(site: Site, modules: &'a Modules, parts: &[String]) -> Vec<Self> {
         let mut beside = vec![Self::Module(site.from)];
         beside.extend(Self::siblings(site, modules, parts));
         beside
@@ -59,7 +59,7 @@ impl<'a> Scope<'a> {
 
     /// The files of the module of `site`, where `parts` is looked for; none in a namespace that
     /// has no name.
-    fn siblings(site: Site, modules: &'a Modules<'_>, parts: &[String]) -> Option<Self> {
+    fn siblings(site: Site, modules: &'a Modules, parts: &[String]) -> Option<Self> {
         let language = site.file().language.as_ref()?;
         let home = modules.name(site.units.file_of(site.from));
         let files = modules.of(language)?.get(home);

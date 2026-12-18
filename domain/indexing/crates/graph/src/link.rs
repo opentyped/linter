@@ -3,18 +3,18 @@
 
 mod signatures;
 
-use std::{collections::HashMap, slice};
+use std::collections::HashMap;
 
-use crate::{Declaration, Types};
+use crate::Types;
 use lang::{DeclarationId, Include, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
-use word::path::{along, join, parent, within};
+use word::path::{along, parent};
 
 use crate::{
     Name, Outside, Reference,
     file::File,
-    module::{self, Modules},
+    module::Modules,
     occurrence::Occurrence,
     package::Borders,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
@@ -26,10 +26,11 @@ use crate::{
 /// and what the types the signatures of its declarations write are, on every core.
 pub(crate) fn link(
     units: Units,
+    modules: Modules,
     all: &[Package],
     aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
-    let resolver = resolver(units, all, aliases);
+    let resolver = resolver(units, modules, all, aliases);
     let look = |file: u32| {
         let found = found(&resolver, file);
         let types = signatures::of(&resolver, file, &found);
@@ -38,44 +39,15 @@ pub(crate) fn link(
     (0..units.files.len() as u32).into_par_iter().map(look).collect()
 }
 
-/// Makes test code of the `files`, in `namespaces`, that are modules others say are, as their
-/// `test_modules`, and of their `declarations`.
-pub(crate) fn test(
-    files: &mut [File],
-    nodes: &mut [Declaration],
-    namespaces: &[Vec<String>],
-    test_modules: &[Vec<String>],
-) {
-    let of = |(file, spaces): (&File, &Vec<String>)| {
-        let language = file.language.as_ref()?;
-        Some(module::name::of(language, &file.path, spaces.last().map(String::as_str)))
-    };
-    let modules: Vec<Option<String>> = files.iter().zip(namespaces).map(of).collect();
-    let mut tests = Vec::new();
-    for (module, test_modules) in modules.iter().zip(test_modules) {
-        let below = |name| Some(join(module.as_ref()?, slice::from_ref(name)));
-        tests.extend(test_modules.iter().filter_map(below));
-    }
-    let is_test = |module: &Option<String>| {
-        module.as_ref().is_some_and(|module| tests.iter().any(|test| within(test, module)))
-    };
-    for at in (0..modules.len()).filter(|at| is_test(&modules[*at])) {
-        files[at].test = true;
-        let own = files[at].declarations.clone();
-        for node in &mut nodes[own.start as usize..own.end as usize] {
-            node.test = true;
-        }
-    }
-}
-
 /// What is known of `units`, whose packages are `all`, and which have `aliases` for their paths,
 /// all of it made before a name is looked up.
 fn resolver<'a>(
     units: Units<'a>,
+    modules: Modules,
     all: &'a [Package],
     aliases: &'a HashMap<String, alias::Files>,
 ) -> Resolver<'a> {
-    let (borders, modules) = (Borders::new(all, aliases, units.files), Modules::new(units));
+    let borders = Borders::new(all, aliases, units.files);
     let nameless = |import| nameless(units, &modules, &borders, import);
     let imports = ImportMap::new(units, nameless);
     let prelude = PreludeMap::new(units, |at| borders.of_file(at).map(Package::directory));
@@ -168,7 +140,7 @@ fn depends(
     let here = |directory: &String| {
         let mut all = resolver.borders.of(&from.language);
         let package = all.find(|one| one.directory() == directory);
-        package.and_then(|package| resolver.modules.entry(package))
+        package.and_then(|package| resolver.modules.entry(resolver.units, package))
     };
     let lead = match &stated.source {
         Source::Local(directory) => {
