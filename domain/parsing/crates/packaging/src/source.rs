@@ -5,27 +5,31 @@ use word::path::parent;
 
 use crate::pack::manifests;
 use crate::{
-    Dependency, Name, Pack, Requirement, Source, Version, answer::Answer, manifest::Membership,
+    Dependency, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
+    answer::Answer,
+    manifest::{Map, Membership},
 };
 
-/// Has `one`, which the manifest at `path` states, be from where it is taken: a package of the
-/// project it is by its name, then what is taken instead of one from a registry or from nowhere
-/// known. What code calls one that lands on a package of the project is what that calls itself,
-/// where the manifest does not rename it.
+/// Has `one`, which the manifest at `path` of `manifests` states, be from where it is taken: a
+/// package of the project it is by its name, then what is taken instead of one from a registry or
+/// from nowhere known. What code calls one that lands on a package of the project is what that
+/// calls itself, where the manifest does not rename it.
 pub(crate) fn resolve(
     one: &mut Dependency,
     path: &str,
+    manifests: &Map,
     membership: &Membership,
     pack: &Pack,
 ) -> Result<()> {
     if matches!(one.source, Source::Member | Source::Linked) {
-        one.source = named(one, path, membership, pack)?;
+        one.source = named(one, path, manifests, membership, pack)?;
     }
     if matches!(one.source, Source::Registry | Source::Unknown) {
-        one.source = replaced(one, path, membership, pack)?.unwrap_or_else(|| one.source.clone());
+        let replaced = replaced(one, path, manifests, membership, pack)?;
+        one.source = replaced.unwrap_or_else(|| one.source.clone());
     }
     let Source::Local(directory) = &one.source else { return Ok(()) };
-    let mut there = membership.manifests().in_directory(directory);
+    let mut there = manifests.in_directory(directory);
     if let Some((_, here)) = there.next().filter(|_| matches!(one.called, Name::Own(_))) {
         one.called = here.called.clone().map_or(Name::Namespaced, Name::Own);
     }
@@ -35,8 +39,14 @@ pub(crate) fn resolve(
 /// Where the package of the project that `one`, stated at `path`, is by its name is: the one
 /// beside it of that name, else the one in the project, when it is by name; when together, the
 /// one beside it where it fits, else a registry.
-fn named(one: &Dependency, path: &str, membership: &Membership, pack: &Pack) -> Result<Source> {
-    let all = membership.manifests().find_by_name(&one.package);
+fn named(
+    one: &Dependency,
+    path: &str,
+    manifests: &Map,
+    membership: &Membership,
+    pack: &Pack,
+) -> Result<Source> {
+    let all = manifests.find_by_name(&one.package);
     let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
@@ -51,10 +61,10 @@ fn named(one: &Dependency, path: &str, membership: &Membership, pack: &Pack) -> 
     })
 }
 
-/// Where the manifest at `path`, which says `said`, is taken from, when `needed` is what will do
+/// Where the manifest at `found`, which says `said`, is taken from, when `needed` is what will do
 /// and its workspaces `link` what fits.
 fn together(
-    path: &str,
+    found: &str,
     said: &manifests::Package,
     needed: &Requirement,
     links: Answer,
@@ -67,7 +77,7 @@ fn together(
     };
     let Requirement::Said(needed) = needed else { return Ok(Source::Unknown) };
     Ok(match pack.fits(own, needed)?.and(links) {
-        Answer::Yes => Source::Local(parent(path).to_owned()),
+        Answer::Yes => Source::Local(parent(found).to_owned()),
         Answer::No => Source::Registry,
         Answer::Unknown => Source::Unknown,
     })
@@ -78,13 +88,14 @@ fn together(
 fn replaced(
     one: &Dependency,
     path: &str,
+    manifests: &Map,
     membership: &Membership,
     pack: &Pack,
 ) -> Result<Option<Source>> {
-    let replacements = membership.replacements(path);
+    let replacements = replacements(path, manifests, membership);
     for it in replacements.into_iter().filter(|it| it.by.package == one.package) {
         let source = match &it.by.source {
-            Source::Member => named(&it.by, path, membership, pack)?,
+            Source::Member => named(&it.by, path, manifests, membership, pack)?,
             source => source.clone(),
         };
         if !matches!(source, Source::Local(_) | Source::Address(_)) {
@@ -97,7 +108,7 @@ fn replaced(
             (Version::Unknown, _) => Answer::Unknown,
         };
         let fits = if it.when_fits {
-            fits(&it.by, &one.requirement, membership, pack)?
+            fits(&it.by, &one.requirement, manifests, pack)?
         } else {
             Answer::Yes
         };
@@ -110,15 +121,33 @@ fn replaced(
     Ok(None)
 }
 
-/// Whether the package in the directory `by` is taken from is what `needed` asks for.
-fn fits(
-    by: &Dependency,
-    needed: &Requirement,
-    membership: &Membership,
-    pack: &Pack,
-) -> Result<Answer> {
+/// What the manifest at `path` of `manifests` takes instead of what it asks for, the first that
+/// holds deciding: what its workspaces in the deepest directory that has one say, then the
+/// manifests there, then where one of those workspaces is joint, those beside it. Its own, where
+/// it is in none.
+fn replacements<'a>(
+    path: &str,
+    manifests: &'a Map,
+    membership: &Membership<'a>,
+) -> Vec<&'a Replacement> {
+    let around: Vec<&Workspace> = membership.workspaces(path).collect();
+    let Some(nearest) = around.iter().map(|one| one.directory()).max_by_key(|it| it.len()) else {
+        return manifests.get(path).into_iter().flat_map(|one| &one.replacements).collect();
+    };
+    let there: Vec<&Workspace> =
+        around.into_iter().filter(|one| one.directory() == nearest).collect();
+    let said = there.iter().flat_map(|one| &one.replacements);
+    let roots = manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
+    let joint = there.iter().any(|one| one.reach == Reach::Workspace);
+    let beside = manifests.into_iter().filter(|(one, _)| joint && membership.beside(one, path));
+    said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
+}
+
+/// Whether the package of `manifests` in the directory `by` is taken from is what `needed` asks
+/// for.
+fn fits(by: &Dependency, needed: &Requirement, manifests: &Map, pack: &Pack) -> Result<Answer> {
     let Source::Local(directory) = &by.source else { return Ok(Answer::Unknown) };
-    let mut there = membership.manifests().in_directory(directory);
+    let mut there = manifests.in_directory(directory);
     match (there.next().map(|(_, it)| &it.version), needed) {
         (Some(Version::Said(own)), Requirement::Said(needed)) => pack.fits(Some(own), needed),
         _ => Ok(Answer::Unknown),

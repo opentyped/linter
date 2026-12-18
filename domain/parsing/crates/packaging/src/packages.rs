@@ -9,7 +9,7 @@ use crate::pack::manifests;
 use crate::{Pack, Package, Settings, Tree, Workspace};
 use crate::{
     manifest::{self, Ancestry, Membership},
-    resolve::resolve,
+    source::resolve,
 };
 
 /// The packages of a project, each filled in with what others say of it.
@@ -68,7 +68,7 @@ fn packages(
     let package = |(path, manifest): (&String, &manifests::Package)| {
         let mut manifest = manifest.clone();
         for one in manifest.stated() {
-            resolve(one, path, &membership, pack)?;
+            resolve(one, path, &inherited, &membership, pack)?;
         }
         Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))
     };

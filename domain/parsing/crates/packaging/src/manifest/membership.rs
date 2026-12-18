@@ -5,12 +5,11 @@ use std::collections::BTreeMap;
 use pathfinding::prelude::dfs_reach;
 
 use super::Map;
-use crate::{Reach, Replacement, Workspace, answer::Answer};
+use crate::{Workspace, answer::Answer};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
 /// and those of a member that is a workspace itself, however deep.
 pub(crate) struct Membership<'a> {
-    manifests: &'a Map,
     workspaces: &'a [Workspace],
     /// The workspaces each manifest is a member of, by their place in `workspaces`.
     of: BTreeMap<&'a str, Vec<usize>>,
@@ -38,7 +37,7 @@ impl<'a> Membership<'a> {
                 of.entry(member).or_default().push(at);
             }
         }
-        Self { manifests, workspaces, of }
+        Self { workspaces, of }
     }
 
     /// The workspaces the manifest at `path` is a member of, by their place.
@@ -54,40 +53,15 @@ impl<'a> Membership<'a> {
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
     pub(crate) fn links(&self, path: &str) -> Answer {
-        let mut links = self.workspaces_of(path).iter().map(|at| self.workspaces[*at].linking);
+        let mut links = self.workspaces(path).map(|one| one.linking);
         match links.next() {
             Some(first) if links.all(|one| one == first) => Answer::from(first),
             _ => Answer::Unknown,
         }
     }
 
-    /// What the manifest at `path` takes instead of what it asks for, the first that holds
-    /// deciding: what its workspaces in the deepest directory that has one say, then the
-    /// manifests there, then where one of those workspaces is joint, those beside it. Its own,
-    /// where it is in none.
-    pub(crate) fn replacements(&self, path: &str) -> Vec<&'a Replacement> {
-        let around: Vec<&Workspace> =
-            self.workspaces_of(path).iter().map(|at| &self.workspaces[*at]).collect();
-        let Some(nearest) = around.iter().map(|one| one.directory()).max_by_key(|it| it.len())
-        else {
-            return self
-                .manifests
-                .get(path)
-                .into_iter()
-                .flat_map(|one| &one.replacements)
-                .collect();
-        };
-        let there: Vec<&Workspace> =
-            around.into_iter().filter(|one| one.directory() == nearest).collect();
-        let said = there.iter().flat_map(|one| &one.replacements);
-        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
-        let joint = there.iter().any(|one| one.reach == Reach::Workspace);
-        let beside = self.manifests.into_iter().filter(|(one, _)| joint && self.beside(one, path));
-        said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
-    }
-
-    /// The manifests of the family.
-    pub(crate) const fn manifests(&self) -> &'a Map {
-        self.manifests
+    /// The workspaces the manifest at `path` is a member of.
+    pub(crate) fn workspaces(&self, path: &str) -> impl Iterator<Item = &'a Workspace> {
+        self.workspaces_of(path).iter().map(|at| &self.workspaces[*at])
     }
 }

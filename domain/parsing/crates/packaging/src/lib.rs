@@ -17,8 +17,8 @@ mod pack;
 mod package;
 mod packages;
 mod pattern;
-mod resolve;
 mod settings;
+mod source;
 mod tree;
 mod workspace;
 
