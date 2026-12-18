@@ -4,9 +4,7 @@
 use itertools::Itertools as _;
 use lang::DeclarationId;
 
-use super::{
-    Binding, Environment, Member, Resolution, Role, Scope, Site, Supertypes, Want, locator,
-};
+use super::{Binding, Environment, Member, Resolution, Role, Scope, Site, Supertypes, Want, path};
 use crate::{Name, symbol::Import};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
@@ -21,7 +19,7 @@ pub(crate) fn look(
     match want.role {
         Role::Path => Some((Name::of(system, path, &[]), import(env, site, path))),
         Role::Member => member(env, site, want, path).map(|lead| (written(), lead)),
-        _ if path.rooted => Some((written(), locator::lead(env, site, want, path, &[]))),
+        _ if path.rooted => Some((written(), path::lead(env, site, want, path, &[]))),
         Role::Near => {
             let near = member(env, site, want, path).map(|lead| (written(), lead));
             near.or_else(|| look(env, site, Want { role: Role::Value, ..want }, path))
@@ -34,14 +32,14 @@ pub(crate) fn look(
 /// module, something in the file itself, as in `use Role::Name`, or a file that is no code, as
 /// in `import "./style.css"`.
 fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
-    let found = locator::lead(env, site, Want::PATH, path, &[]);
+    let found = path::lead(env, site, Want::PATH, path, &[]);
     if !found.is_unknown() {
         return found;
     }
     let system = &site.language.definition.modules;
     let parts = system.split(&path.text, &system.separator);
     let near = first(env, site, Want::PATH, &parts, Scope::beside(site, &env.modules, &parts));
-    let file = || locator::file(env, site, path).map(Resolution::File);
+    let file = || path::file(env, site, path).map(Resolution::File);
     near.or_else(file).unwrap_or(found)
 }
 
@@ -91,7 +89,7 @@ fn named(
     // Declared and imported nowhere, the language has it for everyone; what starts with no
     // known name is named all the same, and where it is, is unknown.
     let one = parts.len() == 1;
-    let lead = if one { Resolution::UNKNOWN } else { locator::lead(env, site, want, path, &[]) };
+    let lead = if one { Resolution::UNKNOWN } else { path::lead(env, site, want, path, &[]) };
     Some((written(), lead))
 }
 
@@ -109,7 +107,7 @@ fn settle(
         Binding::Unknown => Some(Resolution::UNKNOWN),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
-            Some(locator::lead(env, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
+            Some(path::lead(env, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
         }
         Binding::Globs(globs) => open_in(env, site, &globs, parts),
         Binding::Inherited => inherited(env, site, want, &parts[0]),
@@ -142,7 +140,7 @@ fn open_in(
 ) -> Option<Resolution> {
     let opened = opens
         .iter()
-        .map(|open| locator::lead(env, site.import(open), Want::PATH, open.bound(), parts));
+        .map(|open| path::lead(env, site.import(open), Want::PATH, open.bound(), parts));
     let (known, rest): (Vec<Resolution>, Vec<Resolution>) =
         opened.partition(|found| found.declaration().is_some());
     if !known.is_empty() {

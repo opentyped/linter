@@ -4,9 +4,9 @@
 mod binding;
 mod environment;
 mod global;
-mod locator;
 mod modular;
 mod occurrence;
+mod path;
 mod qualified;
 mod resolution;
 mod role;
@@ -16,8 +16,8 @@ mod supertypes;
 
 pub(crate) use binding::Binding;
 pub(crate) use environment::Environment;
-pub(crate) use locator::locate;
 pub(crate) use occurrence::Occurrence;
+pub(crate) use path::locate;
 pub(crate) use resolution::{Export, Resolution};
 pub(crate) use role::{Role, Want};
 pub(crate) use scope::Scope;
