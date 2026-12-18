@@ -178,7 +178,6 @@ impl Declarations<'_> {
     /// When the store cannot be read.
     pub fn find_unused(&self, directory: &Directory) -> Result<Vec<Declaration>> {
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
-        // Of two that are called the same, which is meant may be for a system or a setting to say.
         let namesake = Alias::new("namesake").into_iden();
         let of = |column: DeclarationColumn| Expr::col((namesake.clone(), column.into_iden()));
         let by = || Expr::col((ReferenceColumn::Table, ReferenceColumn::By));

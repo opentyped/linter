@@ -6,7 +6,6 @@ use rusqlite::{
     types::{FromSql, FromSqlResult, Type, ValueRef},
 };
 use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden, Value};
-
 use strum::VariantArray as _;
 
 use super::{FileColumn, Line, Span};
