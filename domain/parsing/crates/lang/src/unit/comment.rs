@@ -7,7 +7,8 @@ use crate::text::Lines;
 pub struct Comment {
     /// The line it starts on.
     pub line: u32,
-    /// Its text, without what closes it (`*/`).
+    /// Its text, without what closes it (`*/`). What opens it is kept: the definition does not say
+    /// it.
     pub text: String,
     /// The lines it is about: its own where code is before it on its line, or nothing follows it;
     /// else from it to the end of what follows it, the attributes of what that is left out.
