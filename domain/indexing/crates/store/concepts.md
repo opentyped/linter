@@ -12,7 +12,7 @@ the notes on it, and it answers questions about all three.
 | `Path` | where a file is, from the root | `/`-separated text | — |
 | `Directory` | a path and everything below it; the default is the root | a Path | `has(column)`: the path in it is that of a file in it, or is it, taken literally (`[a]` is itself) |
 | `Language` | what a file is written in | a name | — |
-| `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … (`graph::Kind`) | a name | its traits, as lists of kinds (§5.1) |
+| `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … (`graph::Kind`) | a name | `is_callable`, `is_member` (§5.1) |
 | `Name` | what a declaration is called | text | in small letters, for **called so** |
 | `Qualified` | its own name after the names of all that hold it, the file left out: `Wallet.save`; a file's is empty | text, worked out when the code is kept | ends with a name, where a name of it begins |
 | `Line` | a line, counted from 1 | number | order, its text |
@@ -20,8 +20,8 @@ the notes on it, and it answers questions about all three.
 | `Signature` | the one line that says a declaration | text | — |
 | `Place` | where a declaration begins: `bank.py:12` | Path, Line | its text |
 | `Stamp` | the reader's word for which state of the code it read | text | `is_kept`, `keep` |
-| `Id` | what a declaration is known by until the code is read again | the node's ordinal | order: of two in a file, the one declared first is the less |
-| `Extent` | a declaration and all it holds, at any depth | its Id | as a table of a query: `with`, `ids`, `has(column)` |
+| `declaration::Id` | what a declaration is known by until the code is read again | the node's ordinal | order: of two in a file, the one declared first is the less |
+| `Subtree` | a declaration and all it holds, at any depth | its Id | as a table of a query: `with`, `ids`, `has(column)` |
 | `Pattern` | a name asked for in **called so** | text; with `*` the whole name must fit | — |
 | `Selector` | a name asked for in **the one** | text | its readings (§5.5) |
 | `Digest` | what a text is known by: the SHA-256 of it | 32 bytes | equality, order |
@@ -36,16 +36,18 @@ the notes on it, and it answers questions about all three.
 
 - **`File`** — a file of the code. Holds Path (its identity), Language when known, whether it is of tests.
 - **`Declaration`** — something declared; a file is one too. Holds Id, Path, Kind, Name, Qualified, Signature,
-  Span (`lines`), test code. Asked: its Place, `is_callable`, `holds(other)`: both in one file, its lines around
-  the other's, and the other declared after it. What holds it, whether that implements something, and the Digest
-  of its text are kept with it and asked only in queries.
-- **`Target`** — what a use is of: a Declaration (a file, when it is named as a whole: `import bank`), a Package
-  (`requests`), the Library (`std`), or Unresolved: one of several, a file but not what in it, or unknown.
-- **`Usage`** — a declaration's use of a Target, on a Line. Holds who uses (`by`, a Declaration), Line, the name
-  as written, Target.
+  Span (`span`), the Line it begins on with the comments and attributes right above it (`lead`, which the index
+  shows its code from), test code. Asked: its Place, `is_callable`, `holds(other)`: both in one file, its lines
+  around the other's, and the other declared after it. What holds it, whether that implements something, and the
+  Digest of its text are kept with it and asked only in queries.
+- **`reference::Target`** — what a use is of: a Declaration (a file, when it is named as a whole: `import bank`),
+  an External package (`requests`, graph's word), the Library (`std`), or Unresolved: one of several, a file but
+  not what in it, or unknown.
+- **`Reference`** — a declaration's use of a Target, on a Line, as graph calls it. Holds who uses (`by`, a
+  Declaration), Line, the name as written, Target.
 - **`Mention`** — a name written by a declaration, and not known of what. As given back: who writes it (`by`, a
   Declaration) and the Line; as kept, also the Name and whether it is called there.
-- **`Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
+- **`reach::Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
 - **`Note`** — what an Author wrote on an Anchor: Path, Qualified, Author, text; the order noted is its row's.
   It knows no Id, so it outlives every reading.
 - **`Encoder`** — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It makes the vectors
@@ -53,9 +55,9 @@ the notes on it, and it answers questions about all three.
 
 ### The reading
 
-- **`Reading`** — the code as read, given whole: the Stamp, the graph (files, declarations, uses), the documents
-  (the text and words of each declaration that has one) and the mentions. It is kept as it is given: nothing in
-  it is checked.
+- **`Reading`** — the code as read, given whole: its Stamp, the graph (files, declarations, references), the
+  documents (the text and words of each declaration that has one) and the mentions. It is kept as it is given:
+  nothing in it is checked. The index makes the Stamp of its fingerprint, asks `is_of` with it, and keeps by it.
 
 ### Collections and indexes
 
@@ -65,12 +67,13 @@ Each that is read holds the Database and reads it in one query; each that is kep
 | Name | Finds what, by what | Asked |
 |---|---|---|
 | `Files` | File by Directory | `find_under(Directory)` by path; `replace(files)` |
-| `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_called(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph, Texts)` |
-| `Usages` | Usage by the Extent of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is outside it or not certain); `replace(references)` |
+| `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_called(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph, DigestMap)`; `CONTAINERS` (§5.1) |
+| `References` | Reference by the Subtree of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is outside it or not certain); `replace(references)` |
 | `Mentions` | Mention by Name | `find_of(Declaration)` (§4); `replace(mentions)` |
-| `Texts` | the Digest of each declaration's text, and each text once by its Digest | made of the documents of a Reading, and not kept |
+| `DigestMap` (`code`) | the Digest of each declaration's text, by the declaration | `get(declaration)`; made of the documents of a Reading for `Declarations::replace`, and not kept |
+| `TextMap` (`search`) | each text once, by its Digest, in the order of the Digests | iterated; made of the documents of a Reading for `Embeddings::update`, only with an Encoder, and not kept |
 | `Postings` | the words of each declaration, as a full-text index (FTS5, porter stemming) | `rank(question, max)`; `replace(documents)` |
-| `Embeddings` | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, Texts)` |
+| `Embeddings` | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, TextMap)` |
 | `Notes` | Note by Path, Directory, Author | `add(Note)` (in place of what its author said there before), `find_under(Directory)` and `find_by_author(Author)` by path then as noted, `find_in_file(Path)` as noted, `forget(Author, Paths)` |
 
 ### The file
@@ -79,25 +82,26 @@ Each that is read holds the Database and reads it in one query; each that is kep
   another at most a minute; a writing is all or nothing, and what a row refers to is checked when it is done; the
   last to close it leaves the one file and nothing beside it. Asked: `open(path)` (made when absent, in the form of
   the schema), `read`, `write`, `copy(to)`.
-- **`schema`** — the tables as `schema.sql` makes them; its form is a number taken from the SHA-256 of that text.
-  `is_current`, and `remake`: the tables the file has go, those of `schema.sql` are made, and the survivors
-  (`embedding`, `note`) come back with the columns both forms have.
-- **`statement`** — what sea-query builds, run on a connection: `rows`, `row`, `run`, `fill`, `clear`; a value
-  of a kind the store never gives `SQLite` is an error.
+- **`database::schema`** — the tables as `schema.sql` makes them; its form is a number taken from the SHA-256 of
+  that text. `is_current`, and `remake`: the tables the file has go, those of `schema.sql` are made, and the
+  survivors (`embedding`, `note`) come back with the columns both forms have.
+- **`database::statement`** — what sea-query builds, run on a connection: `rows`, `row`, `run`, `fill`, `clear`; a
+  value of a kind the store never gives `SQLite` is an error.
 
 ### Following and ranking
 
 - **`Reach`** — what depends on declarations, over all the code: `find_dependents(Declaration, depth)`,
-  `find_tests(Paths)`, `find_tests_calling(Paths)` (§4). It is recursive SQL over Usages, Declarations and
+  `find_tests(Paths)`, `find_tests_calling(Paths)` (§4). It is recursive SQL over References, Declarations and
   Mentions, with Dependents as its pieces (§5.3).
 - **`Fusion`** — rankings made one, with what is found in one file lifting each other. Holds each Declaration with
-  its score, and each file's. Asked: `add(Ranking)`, `ranked()` (§5.4).
+  its score, and each file's. Asked: `add(Ranking)`, `ranked()` (§5.4); `PLACES`, how many places of each
+  ranking are fused (1000).
 
 ### The whole
 
 - **`Store`** — the file `arch.db` (`Store::FILE`, which who keeps it asks for to find it and to leave it out of
   the code). Holds the Database. Asked: `open`, `copy`, `is_of(Stamp)`, `keep(Reading, Encoder?)`,
-  `about(question, Encoder?, max)`, and the collections that are read: `files`, `declarations`, `usages`,
+  `about(question, Encoder?, max)`, and the collections that are read: `files`, `declarations`, `references`,
   `mentions`, `reach`, `notes`.
 
 ## 2. How the smaller make the larger
@@ -108,11 +112,13 @@ Store
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
 ├── Stamp
 ├── Files ── File ── Path, Language
-├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span (Line), Place
-├── Usages ── Usage ── Declaration, Line, Target ── Extent
+├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span (Line), lead (Line), Place
+│                └── DigestMap ── Digest
+├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
-├── Reach ── Dependent ── Extent
-├── Postings, Embeddings ── Texts ── Digest
+├── Reach ── Dependent ── Subtree
+├── Postings
+├── Embeddings ── TextMap ── Digest
 └── Fusion ── Ranking
 given: Reading (Stamp, graph, documents, mentions), Encoder, Question, Pattern, Selector, Directory
 ```
@@ -121,22 +127,25 @@ given: Reading (Stamp, graph, documents, mentions), Encoder, Question, Pattern, 
 
 | Layer | Concepts | Needs |
 |---|---|---|
-| 0 `db` | Database, schema, statement | nothing of the store |
-| 1 values | Id, Line, Span, Digest, Directory, Kind's lists | nothing |
-| 2 entities | File, Declaration, Target, Usage, Mention, Dependent, Stamp, Texts, Extent | 0, 1 |
-| 3 collections of code | Files, Declarations, Usages, Mentions, Reach | 0, 1, 2 — each its own table, joined with others in its queries |
-| 4 search | Encoder, Postings, Embeddings, Fusion | 0, 1, 2 |
-| 5 the root | Reading, Note, Notes, Store | 0 to 4 |
+| 0 `database` | Database, schema, statement | nothing of the store |
+| 1 values | Id, Line, Span, Digest, Directory, the kinds a query asks for (`declaration::kinds`) | nothing |
+| 2 entities | File, Declaration, Target, Reference, Mention, Dependent, Stamp, Reading, DigestMap, Subtree | 0, 1 |
+| 3 collections of code | Files, Declarations, References, Mentions, Reach | 0, 1, 2 — each its own table, joined with others in its queries |
+| 4 search | Encoder, Postings, Embeddings, TextMap, Fusion | 0, 1, 2 |
+| 5 the root | Note, Notes, Store | 0 to 4 |
 
-**Modules.** Layer 0 is `db`. Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the other
-way round. The root holds Reading, Note, Notes and Store; Notes needs `code` for the Directory, and Store needs all.
+**Modules.** Layer 0 is `database` (`database.rs`, with `database/schema.rs` and `database/statement.rs`; the text
+`schema.sql` is at the root of `src`). Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
+other way round. The root holds Note, Notes and Store; Notes needs `code` for the Directory, and Store needs all.
+Outside the crate a Declaration's Id is `store::declaration::Id`, a use's Target `store::reference::Target`, and a
+step of a reach `store::reach::Dependent`; the rest is at the top, `store::Declaration` and so on.
 No collection knows the Store or the Reading: the Store gives each the Database, and the parts of the Reading
 they keep. None of these comes back to itself.
 
 Where two seemed to need each other, a value stands between them, and only the higher one knows it:
 
 - A Declaration and its holder: the holder is an id kept with it, and Qualified a text worked out when kept.
-- Uses and declarations ("in it", "most used"): Usages take an Extent; Declarations count uses in a query.
+- Uses and declarations ("in it", "most used"): References take a Subtree; Declarations count uses in a query.
 - Notes and declarations: a note is on an Anchor, not on an Id.
 - Embeddings and declarations: both know the Digest.
 - Remaking and notes: the schema names the tables that survive it, and copies the columns both forms share.
@@ -151,13 +160,14 @@ Store.open(path):
             if not schema.is_current: schema.remake        -- survivors kept by shared columns; code gone
 
 Store.keep(reading, encoder?):
-    texts = Texts(reading.documents)                       -- each digest taken once
+    digests = DigestMap(reading.documents)
     with database.write():                                 -- all or nothing; the encoder is asked inside it
-        files, declarations (with qualified, digest), usages, mentions, postings .replace(the reading's)
-        if encoder: embeddings.update(encoder, texts)      -- after the declarations, whose digests say what is gone
-        stamp.keep(reading.stamp)
+        files, declarations (with qualified, digest), references, mentions, postings .replace(the reading's)
+        if encoder:                                        -- after the declarations, whose digests say what is gone
+            embeddings.update(encoder, TextMap(reading.documents))
+        reading.stamp.keep()
 
-Embeddings.update(encoder, texts):
+Embeddings.update(encoder, texts):                         -- texts: a TextMap
     forget those of another model, and those of a digest no declaration has
     give encoder only the texts with no vector yet, in the order of their digests; keep what it makes
 
@@ -182,9 +192,9 @@ all in a file (path):   declarations.find_in_file: as declared, the file first
 how many:               declarations.count, files counted
 files under (dir):      files.find_under(dir), by path
 
-uses of (d):   with d's extent: the usages whose target is in it and whose user is not, by user then line;
+uses of (d):   with d's subtree: the references whose target is in it and whose user is not, by user then line;
                one per user, name and line
-uses by (d):   with d's extent: the usages whose user is in it and whose target is not in it or not certain
+uses by (d):   with d's subtree: the references whose user is in it and whose target is not in it or not certain
 
 maybe uses (d):                                            -- Mentions.find_of
     if d is a file: none
@@ -198,10 +208,10 @@ unused (dir):
     and that no mention of its name has a writer other than itself
 
 reach (d, depth):                                          -- Reach.find_dependents, recursive SQL
-    reached = d's extent at 0
+    reached = d's subtree at 0
             ∪ users of what is reached, at its depth + 1, while that depth < depth
             ∪ holders of what is reached (§5.3), at the same depth
-    give each once at its least depth, not in d's extent, by depth then as declared
+    give each once at its least depth, not in d's subtree, by depth then as declared
 
 tests of (paths):                                          -- Reach.find_tests
     reached = all declared in the files at paths ∪ who uses one of those files as a whole (`import bank`)
@@ -211,8 +221,8 @@ tests of (paths), by calls too:                            -- Reach.find_tests_c
     the same, where also who calls a function or a method that is reached, by its name alone, is reached
 
 about (question, encoder?, max):
-    fusion.add(postings.rank(question, 1000))
-    if encoder: fusion.add(embeddings.rank(encoder.name, encoder.vectors([question]), 1000))
+    fusion.add(postings.rank(question, Fusion::PLACES))
+    if encoder: fusion.add(embeddings.rank(encoder.name, encoder.vectors([question]), Fusion::PLACES))
     give fusion.ranked() without files and impls, the first max
 
 notes:   find_under(dir) and find_by_author(author) by path then as noted; find_in_file(path) as noted
@@ -223,9 +233,12 @@ copy:    database.copy(to): `vacuum into`, whoever else has it open
 
 ## 5. Where the cases differ
 
-**5.1 `Kind`.** Each question leaves out kinds by a list of `graph::Kind`: `CALLABLES` (function, method),
-`MEMBERS` (field, enum member), `CONTAINERS` (file, impl: what is shown by what is in it). A kind in none of the
-lists is ordinary.
+**5.1 `Kind`.** Each question leaves out kinds by what a kind is. That it can be called (function, method) and that
+it is a member (field, enum member) the kind says itself, as lang's `Kind::is_callable` and `Kind::is_member`;
+that it is shown by what is in it (file, impl) is the store's own rule, `Declarations::CONTAINERS`. A query asks for
+the kinds of such a predicate by `declaration::kinds`, which goes through every kind there is (strum's list of
+them), so no list of kinds is written twice. `find_unused` leaves out the containers, modules and members. A kind
+that is none of these is ordinary.
 
 | Kind | called so | the one | in a file | may be unused | in reach | about |
 |---|---|---|---|---|---|---|
@@ -242,7 +255,7 @@ else the library, else Unresolved.
 | Target | in uses of | in uses by | counts for unused |
 |---|---|---|---|
 | Declaration | when in it, from outside | when outside | when it is the declaration or a namesake of it |
-| Package (`requests`) | no | yes | no |
+| External (`requests`) | no | yes | no |
 | Library (`std`) | no | yes | no |
 | Unresolved (several, a file but not what in it, unknown) | no | yes | no |
 
@@ -267,7 +280,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
 
 - The reading is kept as it is given. The design checked it (one file declaration first, holders by lines, spans
   that never cross) and refused a malformed one; nothing asked for that, and today's store never refused one, so it
-  does not. An Extent is therefore a recursive table of what holds what, not a range of Ids.
+  does not. A Subtree is therefore a recursive table of what holds what, not a range of Ids.
 - An Id is the node's ordinal in the reading, and stale Ids are not told apart: nobody asks by an Id, and the
   requirement to was taken out.
 - The encoder is asked inside the writing, as before: a keeper waits for the model while it holds the lock.
@@ -275,15 +288,26 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   places of each file, as before; the design's BM25 by hand, Snowball, k = 60 and lift of 0.1 would have given
   other answers.
 - Unused is as before: a namesake's use or a mention counts when its user or writer is anything but the
-  declaration itself, not anything outside its extent.
+  declaration itself, not anything outside its subtree.
 - There is no `Code` beside the Store: it would only have handed out the collections, and the Store already holds
   the Database and keeps the reading. There is no Snapshot: each question is one query under the connection's
   lock.
-- What a declaration's text is known by is a column of the declaration, not a table of Texts; `Texts` is made of
-  a reading only to keep it.
+- What a declaration's text is known by is a column of the declaration, not a table of texts. A `DigestMap` and a
+  `TextMap` are made of a reading only to keep it: two maps for their two users, so the digest of a text is taken
+  once more when there is an encoder.
 - Pattern, Selector, Name, Path, Language, Author and Anchor are text: each is asked in one place, and that place
   says how it is read.
 - The note's qualified name stays in the column `symbol`, so that notes of older files come along. The table of
   vectors is `embedding`, keyed by `digest`; those kept as `meaning` before are made again once.
 - The question is compared only with vectors of the encoder's own model.
-- `Reading` carries the stamp with the code, so `keep` takes what was read and the encoder, and no more.
+- `Reading` carries the stamp with the code, so `keep` takes what was read and the encoder, and no more. Both are
+  of `code`, the code as read; the Stamp is a type of its own that the index makes, not a bare text.
+- One thing has one word across graph, store and index: a use is a `Reference`, as graph keeps it, and a package
+  from outside is `External`, graph's `Outside` case. Who uses and who writes a name stay `by`, the store's column,
+  where graph says `from`: `from` is a word of SQL, and the tables would have to quote it.
+- Where a type is only a part of another (a declaration's Id, a use's Target, a step of a reach), it is declared in
+  the file of the other and read through its module: `declaration::Id`, `reference::Target`, `reach::Dependent`. The
+  tree of arch.spec allows Rust files one directory below `src` at most, so none has a file of its own below its
+  owner's; for the same reason `schema.sql` is at the root of `src`, beside the module `database` that reads it.
+- A Declaration keeps the line it leads with, `lead`, which the requirements leave out and the index shows a
+  declaration's code from.
