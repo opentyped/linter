@@ -17,11 +17,11 @@
 //!
 //! The path is from the layer's directory; without one, it is that.
 
-mod entry;
+mod contents;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use entry::{Contents, Entry};
+use contents::{Contents, Entry};
 use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.

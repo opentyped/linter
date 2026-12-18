@@ -14,20 +14,13 @@ pub(crate) struct Select {
     pub(crate) path: Option<String>,
 }
 
-/// What is asked of how many are found, beside which.
-pub(crate) struct Asked {
-    pub(crate) min: Option<usize>,
-    pub(crate) max: Option<usize>,
-    pub(crate) hint: Option<String>,
-}
-
 impl Select {
-    /// Reads the argument and the properties of `setting`.
+    /// Reads the argument of `setting`, and the properties that say which.
     pub(crate) fn read(
         setting: &Setting,
         area: &Area,
         repository: &Repository,
-    ) -> Result<(Self, Asked), Refusal> {
+    ) -> Result<Self, Refusal> {
         let word = setting.argument()?;
         // `*` is any, and so of whatever language.
         let kinds = if word == "*" {
@@ -37,16 +30,14 @@ impl Select {
             repository.languages().admit(&kinds, area)?;
             kinds
         };
-        let select = Self {
+        Ok(Self {
             kinds,
             name: setting.property("name")?,
             not: setting.property("not")?,
             attribute: setting.property("attribute")?,
             public: setting.property("public")?,
             path: setting.property("path")?,
-        };
-        let (min, max) = (setting.property("min")?, setting.property("max")?);
-        Ok((select, Asked { min, max, hint: setting.property("hint")? }))
+        })
     }
 
     /// The same, of what is inside something, and so in the file of that.
@@ -54,12 +45,12 @@ impl Select {
         setting: &Setting,
         area: &Area,
         repository: &Repository,
-    ) -> Result<(Self, Asked), Refusal> {
-        let (select, asked) = Self::read(setting, area, repository)?;
+    ) -> Result<Self, Refusal> {
+        let select = Self::read(setting, area, repository)?;
         if select.path.is_some() {
             return Err("`path=` is for the outermost `each`".into());
         }
-        Ok((select, asked))
+        Ok(select)
     }
 
     /// Whether `declaration` is meant, in the file called `file`, inside `within`.
