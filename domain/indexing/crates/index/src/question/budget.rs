@@ -1,4 +1,4 @@
-use crate::answer::Code;
+use crate::answer::exploration::Code;
 
 /// The room left for code in one answer, in characters: more at once is not read.
 pub(crate) struct Budget {

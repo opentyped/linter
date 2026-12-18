@@ -1,12 +1,15 @@
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use store::{Declaration, Usage};
+use store::Declaration;
 
 use super::budget::Budget;
 use crate::{
     Index,
-    answer::{Code, Excerpt, Exploration, Link, Piece, Place},
+    answer::{
+        Place,
+        exploration::{Code, Exploration, File, Piece, Usage},
+    },
     subject::Subject,
 };
 
@@ -32,14 +35,14 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
     let given: Vec<&str> = pieces.iter().map(|(one, _)| one.path.as_str()).collect();
     let rank = |path: &str| given.iter().position(|it| *it == path);
     pieces.sort_by_key(|(one, _)| (rank(&one.path), one.id));
-    let mut files: Vec<Excerpt> = Vec::new();
+    let mut files: Vec<File> = Vec::new();
     for (one, piece) in pieces {
         match files.last_mut().filter(|file| file.path == one.path) {
             Some(file) => file.pieces.push(piece),
-            None => files.push(Excerpt { path: one.path.clone(), pieces: vec![piece] }),
+            None => files.push(File { path: one.path.clone(), pieces: vec![piece] }),
         }
     }
-    Ok(Exploration { files, links: links(index, found)? })
+    Ok(Exploration { files, usages: usages(index, found)? })
 }
 
 /// Whether all of `one` is given: what is long is told by what in it was found.
@@ -61,19 +64,23 @@ fn piece(subject: &Subject, code: Code) -> Result<Piece> {
 }
 
 /// Which of `found` uses which, and where.
-fn links(index: &Index, found: &[Declaration]) -> Result<Vec<Link>> {
-    let mut links = BTreeSet::new();
+fn usages(index: &Index, found: &[Declaration]) -> Result<Vec<Usage>> {
+    let mut all = BTreeSet::new();
     for to in found {
         let usages = index.store.usages().find_of(to)?;
-        links.extend(usages.iter().filter_map(|usage| link(found, to, usage)));
+        all.extend(usages.iter().filter_map(|usage| tell(found, to, usage)));
     }
-    Ok(links.into_iter().collect())
+    Ok(all.into_iter().collect())
 }
 
-/// How `usage` of `to` is told: by the first of `found` that is its user or holds it, and does not hold `to`.
-fn link(found: &[Declaration], to: &Declaration, usage: &Usage) -> Option<Link> {
-    let Usage { by, line, .. } = usage;
+/// Tells `usage` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
+fn tell(found: &[Declaration], to: &Declaration, usage: &store::Usage) -> Option<Usage> {
+    let store::Usage { by, line, .. } = usage;
     let is_user = |from: &&Declaration| from.id == by.id || from.holds(by);
     let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;
-    Some(Link { user: from.name.clone(), used: to.name.clone(), at: format!("{}:{line}", by.path) })
+    Some(Usage {
+        user: from.name.clone(),
+        used: to.name.clone(),
+        at: format!("{}:{line}", by.path),
+    })
 }

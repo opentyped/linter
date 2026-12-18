@@ -2,14 +2,10 @@
 
 mod callee;
 mod caller;
-mod code;
 mod detail;
-mod excerpt;
-mod exploration;
+pub mod exploration;
 pub mod impact;
-mod link;
 mod note;
-mod piece;
 mod place;
 mod places;
 mod remark;
@@ -21,14 +17,10 @@ use std::fmt::{self, Display, Formatter};
 
 pub use callee::Callee;
 pub use caller::Caller;
-pub use code::Code;
 pub use detail::Detail;
-pub use excerpt::Excerpt;
 pub use exploration::Exploration;
 pub use impact::Impact;
-pub use link::Link;
 pub use note::Note;
-pub use piece::Piece;
 pub use place::Place;
 pub use places::Places;
 pub use remark::Remark;
