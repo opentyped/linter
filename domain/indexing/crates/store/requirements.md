@@ -20,7 +20,10 @@ the architects, which read and forget notes and list the files of a directory.
     or unknown. A use may name a file and nothing in it: `import bank`, `./wallet`.
   - Mentions: where a name is written and it is not known of what (`w.pay()` of a value nobody types), by whom, on
     which line, and whether it is called there.
-  - Texts: of each declaration, its name with the one around it, and its text.
+  - Texts, made of what is declared and of the files under the root, which graph reads: one for each declaration
+    that is no test, no field, member of an enum or variable, and in no function; its name with the one around it,
+    and its file's path with its lines and the attributes and comments right above, less the lines of those inside
+    it that have their own and of test code.
 - Optionally, a model of meaning: a name, and for texts a vector each.
 - Questions, as below; a question in words, of which the model, when there is one, makes the vector.
 - Notes: of a file, the whole name in it (`Wallet.save`; none for the file itself), who wrote it, and the text.

@@ -49,9 +49,8 @@ search and the page are made of.
   type is, when it is one type of the project wholly (`Wallet.Kind` is no `Wallet`); parameters whose written type
   names nothing of the project.
 - **One line of a declaration**: `pub method save(conn: &Conn, count: u32): u32`, `pub class Shop is Store { id: u32 }`.
-- **Texts**: one for each declaration that is no test, no field, member of an enum or variable, and in no function;
-  its name with the one around it, and its file's path with its lines and the attributes and comments right above,
-  less the lines of those inside it that have their own and of test code.
+- **The text of its files**, read all at once from under the root, for what is made of each file: the store's
+  texts of declarations, and the mentions.
 - **Mentions**: each name of a declaration written in code outside comments, where no declaration starts by that
   name on that line and no reference there leads to one of that name; one by innermost declaration and name, called
   where any is followed by `(` (`println!(` too).
