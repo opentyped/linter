@@ -12,9 +12,9 @@ the repository a directory is in, `Files::of` lists the files below one, and whi
 itself; and the packages below:
 
 - `spec`: the spec read strictly (`Spec`, where a check that names an undeclared rule is an error at its line) or
-  leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`, `File`
-  (a file as layers see it), `Source` (where a language is); `Lock`, and `Stored`, a file kept in `arch/` that reads
-  from its text and writes as it.
+  leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
+  `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file kept in `arch/`
+  that reads from its text and writes as it.
 - `lang`: a language's `Definition`. `source`: `Modules`, the bytes of a location as a lock pins it; `Languages`,
   `Code`, `Installed`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the
   rules loaded), `lint`, which runs them, and `describe`, what a rule's module says of itself. `graph`.
@@ -22,8 +22,8 @@ itself; and the packages below:
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. An address is a location that `source::is_remote` says is one; only it is locked. Neither has a type of its
-own: a location is the text the spec writes, as `Source::as_str` and `Module::source` give it.
+below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
+location; one that `source::is_remote` says is remote is a URL, and only it is locked.
 
 ### Values
 

@@ -8,7 +8,7 @@ The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
 its line: it makes one of each line, and refuses what it leaves unread in the same words.
 
-How general a layer is, its `Level`, is not here: it is the spec's (`spec::Level`), and a rule is given the
+How general a layer is, its `Level`, is not here: it is the spec's (`spec::layer::Level`), and a rule is given the
 contract's twin of it (`sdk::layer::Level`).
 
 ## 1. The concepts
