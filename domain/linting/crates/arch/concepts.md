@@ -140,7 +140,7 @@ Catalog ── Entry ── Kind ── Subject · Example | Definition
 
 | layer | files | uses |
 |---|---|---|
-| 0 | `catalog/subject`, `catalog/example`, `accepted/problem` | the packages below |
+| 0 | `catalog/subject`, `catalog/example` | the packages below |
 | 1 | `catalog/record` | 0 |
 | 2 | `catalog/entry` | 0, 1 |
 | 3 | `catalog`, `accepted` | 0, 2 |
