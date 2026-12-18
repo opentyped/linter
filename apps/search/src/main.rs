@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use index::{Index, Query};
+use index::{Index, Query, Watcher};
 use source::Cache;
 
 /// Finds its way in a codebase: what is about a question, what uses what, what was noted.
@@ -46,7 +46,7 @@ fn main() -> Result<()> {
         Command::Watch => {
             let index = Index::open(&directory, &cache)?;
             line(&format!("{} is watched", index.folder.root.display()));
-            index.watch(|| line("the code changed, and is indexed"))?;
+            Watcher::new(&index)?.run(|| line("the code changed, and is indexed"))?;
         }
         Command::Query(query) => {
             let found = query.answer(&Index::open(&directory, &cache)?)?;
