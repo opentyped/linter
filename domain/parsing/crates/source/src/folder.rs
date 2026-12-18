@@ -97,7 +97,7 @@ impl Folder {
         let text = fs::read(self.root.join(path)).with_context(|| path.to_owned())?;
         let text = String::from_utf8_lossy(&text);
         let before = lines.0.saturating_sub(1) as usize;
-        let lines = text.lines().skip(before).take(lines.1 as usize - before);
+        let lines = text.lines().skip(before).take((lines.1 as usize).saturating_sub(before));
         Ok(lines.collect::<Vec<_>>().join("\n"))
     }
 }
