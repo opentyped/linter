@@ -1,7 +1,7 @@
 //! What the host itself finds wrong, and no rule: in the spec, and in how the repository says
 //! what is checked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{File, Graph};
 use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
@@ -101,14 +101,12 @@ impl<'a> Fault<'a> {
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
     /// only manifests, they are what it is there for.
     pub(crate) fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let is_used = |name: &str| {
-            let files = graph.files.iter().filter_map(|file| file.language.as_deref());
-            let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
-            all.any(|one| one.definition.name == name)
-        };
+        let files = graph.files.iter().filter_map(|file| file.language.as_deref());
+        let all = files.chain(graph.packages.iter().map(|package| &*package.language));
+        let used: BTreeSet<&str> = all.map(|one| one.definition.name.as_str()).collect();
         // The graph has the spec's languages, in its order.
         let names = graph.languages.iter().map(|language| language.definition.name.as_str());
-        let unused = spec.languages().iter().zip(names).filter(|(_, name)| !is_used(name));
+        let unused = spec.languages().iter().zip(names).filter(|(_, name)| !used.contains(name));
         unused.map(|(language, name)| Self::UnusedLanguage { name, language }).collect()
     }
 
@@ -189,20 +187,20 @@ impl<'a> Fault<'a> {
                 Finding::of_spec(except.line(), message)
                     .hint("a comment there: linter:allow <rule> -- <why>")
             }
-            Self::AllowWithoutRule(file, comment) => allow(file, comment, "names no rule"),
+            Self::AllowWithoutRule(file, comment) => wrong(file, comment, "names no rule"),
             Self::AllowUnknownRule(file, comment, rule) => {
-                allow(file, comment, format!("names `{rule}`, which is no rule of arch.spec"))
+                wrong(file, comment, format!("names `{rule}`, which is no rule of arch.spec"))
             }
-            Self::AllowWithoutReason(file, comment) => allow(file, comment, "does not say why"),
+            Self::AllowWithoutReason(file, comment) => wrong(file, comment, "does not say why"),
             Self::AllowLetsOffNothing(file, comment, rule) => {
-                allow(file, comment, format!("lets `{rule}` off, which finds nothing here"))
+                wrong(file, comment, format!("lets `{rule}` off, which finds nothing here"))
             }
         }
     }
 }
 
 /// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
-fn allow(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
+fn wrong(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
     let line = Some(Line::from(comment.line));
     Finding::new("allow", &file.path, line, message.into())
         .hint("linter:allow <rule> -- <why>, or remove it")

@@ -27,7 +27,17 @@ pub(crate) fn judge(
 ) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
-    let mut faults = Fault::unused_permissions(spec, &answered);
+    let own = [
+        Fault::parse_stops(graph),
+        Fault::overlaps(spec, layout),
+        Fault::empty_layer_paths(spec, layout),
+        Fault::unused_globs(spec, graph),
+        Fault::unused_languages(spec, graph),
+        Fault::unused_rules(spec),
+        Fault::unused_permissions(spec, &answered),
+        Fault::excepted_code_files(spec, graph),
+    ];
+    let mut faults = Vec::new();
     let mut allows = Allows::default();
     for file in &graph.files {
         for made in file.allows.iter().map(|comment| Allow::new(file, comment, spec.rules())) {
@@ -50,16 +60,7 @@ pub(crate) fn judge(
         faults.extend(excepts.idle());
     }
     faults.extend(allows.idle(&report.unasked));
-    let own = [
-        Fault::parse_stops(graph),
-        Fault::overlaps(spec, layout),
-        Fault::empty_layer_paths(spec, layout),
-        Fault::unused_globs(spec, graph),
-        Fault::unused_languages(spec, graph),
-        Fault::unused_rules(spec),
-        Fault::excepted_code_files(spec, graph),
-    ];
-    // Last, so that none is let off.
+    // None of what the host finds is let off.
     let faults = faults.into_iter().chain(own.into_iter().flatten());
     report.findings.extend(faults.map(Fault::finding));
     report.findings.sort();

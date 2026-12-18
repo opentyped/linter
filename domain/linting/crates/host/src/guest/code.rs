@@ -23,10 +23,10 @@ impl Code {
         Self { repository, layout }
     }
 
-    /// What `reference`, in the file at `path`, names.
-    fn reference(&self, path: &str, reference: &graph::Reference) -> Reference {
+    /// What `reference`, in `file`, names.
+    fn reference(&self, file: &graph::File, reference: &graph::Reference) -> Reference {
         let graph = &self.repository.graph;
-        let language = graph.file(path).and_then(|file| file.language.as_deref());
+        let language = file.language.as_deref();
         let name =
             |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let origin = |origin: &graph::Origin| Origin {
@@ -35,7 +35,7 @@ impl Code {
         };
         let declared = reference.to.map(|to| graph.path(&graph.nodes[to.index()]).to_owned());
         Reference {
-            path: path.to_owned(),
+            path: file.path.clone(),
             line: reference.line,
             name: name(&reference.name),
             origins: reference.origins.iter().map(origin).collect(),
@@ -80,7 +80,7 @@ impl Host for Code {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
-        references.map(|reference| self.reference(&path, reference)).collect()
+        references.map(|reference| self.reference(file, reference)).collect()
     }
 
     fn tells(&mut self, path: String, kind: Kind) -> bool {
