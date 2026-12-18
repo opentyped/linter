@@ -66,7 +66,9 @@ impl Database {
     /// When there is one already, or it cannot be written.
     pub(crate) fn copy(&self, path: &Path) -> Result<()> {
         let path = path.to_str().with_context(|| format!("{} is not UTF-8", path.display()))?;
-        self.read(|on| Ok(on.execute("vacuum into ?1", [path]).map(drop)?))
+        // It is one state of the file by itself, and is refused inside a transaction.
+        self.connection().execute("vacuum into ?1", [path])?;
+        Ok(())
     }
 
     fn connection(&self) -> MutexGuard<'_, Connection> {
@@ -86,8 +88,13 @@ impl Database {
         Ok(())
     }
 
-    /// What `ask` finds.
+    /// What `ask` finds, of one state of the file: a change made meanwhile is all in it, or none of it.
     pub(crate) fn read<T>(&self, ask: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        ask(&self.connection())
+        let mut connection = self.connection();
+        let on = connection.transaction_with_behavior(TransactionBehavior::Deferred)?;
+        let found = ask(&on)?;
+        on.commit()?;
+        drop(connection);
+        Ok(found)
     }
 }
