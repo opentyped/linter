@@ -6,7 +6,7 @@ use spec::Check;
 
 use crate::{
     guest::{bindings::Request, layout::Layout, modules::ModuleMap, run::Run},
-    report::{Report, allows, excepts, fault::Fault, finding::Finding},
+    report::{Report, comments::Comments, excepts::Excepts, fault::Fault, finding::Finding},
     repository::Repository,
     trust::Trust,
 };
@@ -64,18 +64,31 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
     let faults = faults.chain(Fault::unused_globs(spec, graph));
     let faults =
         faults.chain(Fault::unused_languages(spec, graph)).chain(Fault::unused_rules(spec));
-    let faults = faults.chain(Fault::unused_permissions(spec, &ran));
+    let mut faults: Vec<Fault> = faults.chain(Fault::unused_permissions(spec, &ran)).collect();
+    let mut found = Vec::new();
+    for (check, run) in ran {
+        let mut excepts = Excepts::new(check);
+        for finding in run.found.into_iter().map(|found| Finding::placed(found, check)) {
+            if excepts.let_stand(&finding) {
+                report.excepted.push(finding);
+            } else {
+                found.push(finding);
+            }
+        }
+        faults.extend(excepts.faults());
+    }
     // Before comments let findings off: one that names a rule the spec calls `parse` or `spec`
     // lets the host's off as well.
+    let mut comments = Comments::new(&graph.files, spec.rules());
+    for finding in faults.into_iter().map(Fault::finding).chain(found) {
+        if comments.let_off(&finding) {
+            report.excepted.push(finding);
+        } else {
+            report.findings.push(finding);
+        }
+    }
+    let faults = comments.faults(&report.unasked).chain(Fault::excepted_code_files(spec, graph));
     report.findings.extend(faults.map(Fault::finding));
-    for (check, Run { found, .. }) in ran {
-        let found = found.into_iter().map(|found| Finding::placed(found, check)).collect();
-        excepts::let_stand(check, found, &mut report);
-    }
-    for file in &graph.files {
-        allows::let_off(file, spec.rules(), &mut report);
-    }
-    report.findings.extend(Fault::excepted_code_files(spec, graph).into_iter().map(Fault::finding));
     report.findings.sort();
     report.findings.dedup();
     report
