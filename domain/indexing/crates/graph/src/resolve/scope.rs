@@ -12,7 +12,7 @@ use super::{Binding, Environment, Site};
 use crate::{
     Declaration,
     module::{Modules, Place},
-    symbol::ImportMap,
+    symbol::Import,
     unit::Units,
 };
 
@@ -85,9 +85,7 @@ impl<'a> Scope<'a> {
                 .map_or(Binding::Unbound, |one| Binding::Imported(*one)),
             Self::Module(from) => Self::enclosing(env, *from, parts),
             Self::Siblings(place) => Binding::declared(place.declared(units, &table.nested)),
-            Self::Globs(from) => {
-                Binding::globs(ImportMap::opening(units, *from, &parts[0]).collect())
-            }
+            Self::Globs(from) => Binding::globs(Import::opening(units, *from, &parts[0]).collect()),
         }
     }
 

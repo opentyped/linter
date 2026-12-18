@@ -18,10 +18,7 @@ use super::{
     Environment, Member, Resolution, Role, Site, Supertypes, Want,
     qualified::{self, View},
 };
-use crate::{
-    Declaration, Name, Package,
-    symbol::{Import, ImportMap},
-};
+use crate::{Declaration, Name, Package, symbol::Import};
 
 /// What each import of everything is of, by its qualified name, by the file that asks and the
 /// import: found while one name is looked up.
@@ -185,7 +182,7 @@ fn elsewhere<'a>(
     }
     // Where modules are in no other, only a function comes with everything of one.
     let comes = scope.nesting != Nesting::Nothing || (parts.len() == 1 && want.role == Role::Value);
-    let opens = ImportMap::opening(site.units, site.from, &parts[0]);
+    let opens = Import::opening(site.units, site.from, &parts[0]);
     let opens = opens.filter(|one| comes && !chase.used.contains(one));
     let sources: Vec<Vec<String>> =
         opens.map(|open| source_of(env, site, open, chase.sources)).collect();
@@ -264,7 +261,7 @@ fn nested<'a>(
     }
     let file = env.units.root(site.units.file_of(site.from));
     let prelude = prelude(env, site);
-    let opens = ImportMap::opening(site.units, site.from, &parts[0]).chain(prelude);
+    let opens = Import::opening(site.units, site.from, &parts[0]).chain(prelude);
     let opens = opens
         .filter(|one| matches!(one.binds, Binding::Everything(_)) && !chase.used.contains(one));
     let (mut given, mut inner) = (Vec::new(), false);

@@ -16,7 +16,7 @@ use crate::{
     Name, Origin,
     module::{Modules, Place},
     package::Borders,
-    symbol::{Import, ImportMap},
+    symbol::Import,
 };
 
 /// Where `path`, written at `site` and wanted as `want`, leads; then `more` inside it.
@@ -115,7 +115,7 @@ impl<'a> Relay<'a> {
         if !given.is_empty() {
             return Self::Given(given);
         }
-        Self::Opened(ImportMap::opening(units, root, name).filter(|one| one.passed).collect())
+        Self::Opened(Import::opening(units, root, name).filter(|one| one.passed).collect())
     }
 }
 

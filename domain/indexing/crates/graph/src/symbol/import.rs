@@ -27,6 +27,25 @@ impl<'a> Import<'a> {
         let all = units.names[file as usize].imports.iter().enumerate();
         all.map(move |(at, syntax)| Self { file, at, syntax })
     }
+
+    /// The imports around the declaration `from` of `units` that make everything in a module known
+    /// there, of those that may give `name`: what a file exports without a name is not among all it
+    /// has.
+    pub(crate) fn opening(
+        units: Units<'a>,
+        from: DeclarationId,
+        name: &str,
+    ) -> impl Iterator<Item = Import<'a>> {
+        let language = units.file(from).language.as_ref();
+        let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_ref());
+        let around: Vec<DeclarationId> = units.upward(from).map(|one| one.id).collect();
+        let name = name.to_owned();
+        Import::of(units, units.file_of(from)).filter(move |one| {
+            let opens =
+                matches!(one.binds, Binding::Everything(_)) && around.contains(&one.declaration);
+            opens && nameless.is_none_or(|it| *it != name) && !one.binds.but().contains(&name)
+        })
+    }
 }
 
 impl PartialEq for Import<'_> {
@@ -88,24 +107,5 @@ impl<'a> ImportMap<'a> {
     ) -> Vec<Import<'a>> {
         let mut given = units.upward(from).map(|one| self.given(one.id, name));
         given.find(|given| !given.is_empty()).unwrap_or_default()
-    }
-
-    /// The imports around the declaration `from` of `units` that make everything in a module known
-    /// there, of those that may give `name`: what a file exports without a name is not among all it
-    /// has.
-    pub(crate) fn opening(
-        units: Units<'a>,
-        from: DeclarationId,
-        name: &str,
-    ) -> impl Iterator<Item = Import<'a>> {
-        let language = units.file(from).language.as_ref();
-        let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_ref());
-        let around: Vec<DeclarationId> = units.upward(from).map(|one| one.id).collect();
-        let name = name.to_owned();
-        Import::of(units, units.file_of(from)).filter(move |one| {
-            let opens =
-                matches!(one.binds, Binding::Everything(_)) && around.contains(&one.declaration);
-            opens && nameless.is_none_or(|it| *it != name) && !one.binds.but().contains(&name)
-        })
     }
 }
