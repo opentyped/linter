@@ -35,8 +35,9 @@ impl Fusion {
     /// All that was found, the most first; of two that count the same, the one declared first.
     pub(crate) fn ranked(self) -> Vec<Declaration> {
         let Self { found, files } = self;
+        // Each was added with its file.
         let whole = |(one, own): (Declaration, f64)| {
-            let file = files.get(&one.path).copied().unwrap_or_default();
+            let file = files[&one.path];
             (one, own + file)
         };
         let mut all: Vec<(Declaration, f64)> = found.into_values().map(whole).collect();

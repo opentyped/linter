@@ -1,3 +1,4 @@
+use rusqlite::Row;
 use sea_query::Iden;
 
 use super::{Declaration, Line};
@@ -9,6 +10,13 @@ pub struct Mention {
     pub by: Declaration,
     /// On which line.
     pub line: Line,
+}
+
+impl Mention {
+    /// The one of `row`: the [`Declaration::columns`] of who writes it, then its line.
+    pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
+        Ok(Self { by: Declaration::read(row, 0)?, line: row.get(Declaration::WIDTH)? })
+    }
 }
 
 /// The table mentions are kept in, and its columns.

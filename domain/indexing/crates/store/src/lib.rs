@@ -1,7 +1,7 @@
 //! What is known of a codebase, kept in one file beside it: what is declared, what uses what, what each
 //! is about, and notes on it. Several programs may have it open at once.
 //!
-//! The `Store` keeps a `Reading` of the code, and gives what was read in `code` and the `Notes` on it; `search`
+//! The `Store` keeps a `Snapshot` of the code, and gives what was read in `code` and the `Notes` on it; `search`
 //! finds what a question is about, and `database` is the file all of it is kept in.
 
 mod code;
@@ -12,8 +12,8 @@ mod search;
 mod store;
 
 pub use code::{
-    Declaration, Declarations, Directory, File, Files, Line, Mention, Mentions, Reach, Reading,
-    Reference, References, Span, Stamp, declaration, reach, reference,
+    Declaration, Declarations, Directory, File, Files, Fingerprint, Line, Mention, Mentions, Reach,
+    Reference, References, Snapshot, Span, declaration, reach, reference,
 };
 pub use note::Note;
 pub use notes::Notes;

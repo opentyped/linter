@@ -1,14 +1,14 @@
 use anyhow::{Result, bail};
 use graph::{Graph, Kind};
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 use sea_query::{
     Alias, Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
-    Value, extension::sqlite::SqliteBinOper,
+    extension::sqlite::SqliteBinOper,
 };
 
 use super::{
-    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn,
-    ReferenceColumn, declaration,
+    Declaration, DeclarationColumn, Directory, FileColumn, MentionColumn, ReferenceColumn,
+    declaration,
 };
 use crate::database::{Database, clear, fill, row, rows};
 
@@ -32,11 +32,6 @@ fn query() -> SelectStatement {
         .take()
 }
 
-/// Whether a declaration is of a kind that `is` says.
-fn is_kind(is: impl Fn(Kind) -> bool + 'static) -> Expr {
-    Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind)).is_in(declaration::kinds(is))
-}
-
 /// Whether a declaration is in the file at `path`.
 fn is_in(path: &str) -> Expr {
     Expr::col((FileColumn::Table, FileColumn::Path)).eq(path)
@@ -56,6 +51,27 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
     names.join(".")
 }
 
+/// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
+/// where it is a number, and else what is called so, or by its last part after a `.`. Never files or impls.
+fn named(path: &str, own: &str) -> SelectStatement {
+    let is_called = own.parse::<u32>().map_or_else(
+        |_| {
+            // A name may have a dot of its own.
+            let last = own.rsplit_once('.').map_or(own, |(_, last)| last);
+            Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
+        },
+        |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
+    );
+    let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
+    let mut query = query();
+    query
+        .and_where(is_called)
+        .and_where(declaration::is_kind(DeclarationColumn::Table, is_container).not())
+        .and_where_option((!path.is_empty()).then(|| is_in(path)))
+        .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
+    query
+}
+
 impl Declarations<'_> {
     /// The kinds that hold others and are shown by them, and never by themselves: a file is found by its path,
     /// and an impl by nothing.
@@ -71,7 +87,7 @@ impl Declarations<'_> {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_called(&self, name: &str, max: u32) -> Result<Vec<Declaration>> {
+    pub fn find_by_name(&self, name: &str, max: u32) -> Result<Vec<Declaration>> {
         let name = name.to_lowercase();
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
@@ -85,7 +101,9 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(own().binary(SqliteBinOper::Glob, glob))
-            .and_where(is_kind(|kind| kind == Kind::Impl).not())
+            .and_where(
+                declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::Impl).not(),
+            )
             .order_by_expr(own().ne(name), Order::Asc)
             .order_by_expr(Expr::SubQuery(None, Box::new(times.into())), Order::Desc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
@@ -101,26 +119,16 @@ impl Declarations<'_> {
     /// When there is none, or several.
     pub fn get_named(&self, name: &str) -> Result<Declaration> {
         let mut file = query();
-        file.and_where(is_in(name)).and_where(is_kind(|kind| kind == Kind::File));
-        if let Some(file) = self.find(&file)?.pop() {
+        file.and_where(is_in(name))
+            .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
+        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
+        let read = |row: &Row| Declaration::read(row, 0);
+        let (file, mut found) = self
+            .database
+            .read(|on| Ok((rows(on, &file, read)?.pop(), rows(on, &named(path, own), read)?)))?;
+        if let Some(file) = file {
             return Ok(file);
         }
-        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
-        let is_called = own.parse::<u32>().map_or_else(
-            |_| {
-                // A name may have a dot of its own.
-                let last = own.rsplit('.').next().unwrap_or(own);
-                Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
-            },
-            |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
-        );
-        let mut query = query();
-        query
-            .and_where(is_called)
-            .and_where(is_kind(|kind| Self::CONTAINERS.contains(&kind)).not())
-            .and_where_option((!path.is_empty()).then(|| is_in(path)))
-            .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
-        let mut found = self.find(&query)?;
         if own.contains('.') {
             let is_own = |qualified: &str| {
                 let rest = qualified.strip_suffix(own);
@@ -149,8 +157,10 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(is_in(path))
-            .and_where(is_kind(|kind| kind == Kind::File).not())
-            .and_where(is_kind(Kind::is_member).not())
+            .and_where(
+                declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File).not(),
+            )
+            .and_where(declaration::is_kind(DeclarationColumn::Table, Kind::is_member).not())
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
         self.find(&query)
     }
@@ -216,7 +226,7 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(directory.has((FileColumn::Table, FileColumn::Path)))
-            .and_where(is_kind(left_out).not())
+            .and_where(declaration::is_kind(DeclarationColumn::Table, left_out).not())
             .and_where(is(DeclarationColumn::Test).not())
             .and_where(Expr::col((FileColumn::Table, FileColumn::Test)).eq(false))
             .and_where(is(DeclarationColumn::Implementing).not())
@@ -239,8 +249,8 @@ impl Declarations<'_> {
         self.database.read(|on| row(on, &query, |row| row.get(0)))
     }
 
-    /// Has what `graph` declares be all there is, each with what its text is known by in `digests`.
-    pub(crate) fn replace(on: &Connection, graph: &Graph, digests: &DigestMap) -> Result<()> {
+    /// Has what `graph` declares be all there is.
+    pub(crate) fn replace(on: &Connection, graph: &Graph) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &graph::Declaration| {
             let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
@@ -261,7 +271,6 @@ impl Declarations<'_> {
                 node.syntax.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                digests.get(node.id).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [
@@ -278,7 +287,6 @@ impl Declarations<'_> {
             DeclarationColumn::Lead,
             DeclarationColumn::Test,
             DeclarationColumn::Implementing,
-            DeclarationColumn::Digest,
         ];
         fill(on, DeclarationColumn::Table, columns, graph.declarations.iter().map(row))
     }

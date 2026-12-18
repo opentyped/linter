@@ -4,11 +4,9 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{
-        Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, References, Stamp,
-    },
+    code::{Declaration, Declarations, Files, Fingerprint, Mentions, Reach, References, Snapshot},
     database::Database,
-    search::{Embeddings, Encoder, Fusion, Postings, TextMap},
+    search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };
 
 /// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
@@ -38,35 +36,36 @@ impl Store {
         self.database.copy(path)
     }
 
-    /// Whether it has what was read of the code as `stamp` says it is.
+    /// Whether it has what was read of the code as `fingerprint` says it is.
     ///
     /// # Errors
     ///
     /// When it cannot be read.
-    pub fn is_of(&self, stamp: Stamp) -> Result<bool> {
-        self.database.read(|on| stamp.is_kept(on))
+    pub fn is_of(&self, fingerprint: &Fingerprint) -> Result<bool> {
+        self.database.read(|on| fingerprint.is_kept(on))
     }
 
-    /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
+    /// Keeps the code as `snapshot` has it: what was read before goes, but for what `encoder` made of a text that
     /// is still there.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
-        let Reading { stamp, graph, documents, mentions } = *reading;
+    pub fn keep(&self, snapshot: &Snapshot, encoder: Option<&impl Encoder>) -> Result<()> {
+        let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
         let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
-            Declarations::replace(on, graph, &digests)?;
+            Declarations::replace(on, graph)?;
+            digests.keep(on)?;
             References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
-            Postings::replace(on, documents)?;
-            // After the declarations: what they no longer have a text of is no more of use.
+            Postings::from(on).replace(documents)?;
+            // After the digests: the meaning of a text no declaration has any more is of no use.
             if let Some(encoder) = encoder {
-                Embeddings::update(on, encoder, &TextMap::from(documents))?;
+                Embeddings::from(on).update(encoder, &TextMap::from(documents))?;
             }
-            stamp.keep(on)
+            fingerprint.keep(on)
         })
     }
 
@@ -82,14 +81,18 @@ impl Store {
         encoder: Option<&impl Encoder>,
         max: usize,
     ) -> Result<Vec<Declaration>> {
-        let mut fusion = Fusion::default();
-        fusion.add(Postings::from(&self.database).rank(question, Fusion::PLACES)?);
-        if let Some(encoder) = encoder
-            && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
-        {
-            let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::PLACES)?);
-        }
+        let meaning = encoder.and_then(|encoder| {
+            let vector = encoder.vectors(&[question.to_owned()]).pop()?;
+            Some((encoder.name(), vector))
+        });
+        let fusion = self.database.read(|on| {
+            let mut fusion = Fusion::default();
+            fusion.add(Postings::from(on).rank(question, Fusion::PLACES)?);
+            if let Some((model, vector)) = &meaning {
+                fusion.add(Embeddings::from(on).rank(model, vector, Fusion::PLACES)?);
+            }
+            Ok(fusion)
+        })?;
         let found =
             fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())

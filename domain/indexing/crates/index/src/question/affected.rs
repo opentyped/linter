@@ -11,5 +11,5 @@ pub(crate) fn answer(index: &Index, files: &[String]) -> Result<Users<Suite>> {
     let paths = files.iter().map(|file| index.root.existing(file)).collect::<Result<Vec<_>>>()?;
     let reach = index.store.reach();
     let suites = |paths: Vec<String>| paths.into_iter().map(Suite::from).collect();
-    Ok(Users::new(suites(reach.find_tests(&paths)?), suites(reach.find_tests_calling(&paths)?)))
+    Ok(Users::new(suites(reach.find_tests(&paths)?), suites(reach.find_tests_mentioning(&paths)?)))
 }

@@ -1,10 +1,10 @@
-//! The model that finds code by what a text means: what it is (`Definition`), its files (`Part`), and the model
+//! The model that finds code by what a text means: what it is (`Definition`), its files (`Download`), and the model
 //! read from them (`Model`).
 
 mod definition;
+mod download;
 mod model;
-mod part;
 
 pub(crate) use definition::Definition;
+use download::Download;
 pub(crate) use model::Model;
-use part::Part;

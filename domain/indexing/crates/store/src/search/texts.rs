@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, btree_map::Iter};
 
 use graph::Document;
 
-use crate::code::Digest;
+use super::Digest;
 
 /// The texts of the declarations, each once, by what it is known by.
 pub(crate) struct TextMap<'a>(BTreeMap<Digest, &'a str>);

@@ -5,10 +5,9 @@ pub mod answer;
 mod embedding;
 mod fingerprint;
 mod index;
-mod location;
 mod lock;
 mod question;
-mod subject;
+mod storage;
 mod watcher;
 
 pub use index::Index;

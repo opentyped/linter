@@ -1,10 +1,11 @@
 //! What can be asked of an index, and how each is answered.
 
 mod affected;
-mod default;
+mod defaults;
 mod explore;
 mod find;
 mod notes;
+mod subject;
 
 use anyhow::{Result, ensure};
 use clap::Subcommand;
@@ -12,7 +13,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use store::{Declaration, Directory};
 
-use crate::{Index, answer::Answer, subject::Subject};
+use subject::Subject;
+
+use crate::{Index, answer::Answer};
 
 /// What can be asked. Something is called by its name or its path, or, where several are called
 /// so, as `path:name` or `path:line`.
@@ -25,8 +28,8 @@ pub enum Question {
         /// The question in plain words, or the names of what it is about.
         question: String,
         /// How many things to show.
-        #[arg(long, default_value_t = default::ranking())]
-        #[serde(default = "default::ranking")]
+        #[arg(long, default_value_t = defaults::ranking())]
+        #[serde(default = "defaults::ranking")]
         max: u32,
     },
     /// List what is about a question, the most first, each in one line.
@@ -34,8 +37,8 @@ pub enum Question {
         /// The question, in plain words.
         question: String,
         /// How many to list.
-        #[arg(long, default_value_t = default::ranking())]
-        #[serde(default = "default::ranking")]
+        #[arg(long, default_value_t = defaults::ranking())]
+        #[serde(default = "defaults::ranking")]
         max: u32,
     },
     /// List what is called so.
@@ -43,8 +46,8 @@ pub enum Question {
         /// A name or a part of one; `*` is any text.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = default::matches())]
-        #[serde(default = "default::matches")]
+        #[arg(long, default_value_t = defaults::matches())]
+        #[serde(default = "defaults::matches")]
         max: u32,
     },
     /// List what is like something: ask before writing another, and to find what could be one.
@@ -52,8 +55,8 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = default::ranking())]
-        #[serde(default = "default::ranking")]
+        #[arg(long, default_value_t = defaults::ranking())]
+        #[serde(default = "defaults::ranking")]
         max: u32,
     },
     /// Show one thing: its code, what uses it, what it uses, and what was noted on it.
@@ -69,8 +72,8 @@ pub enum Question {
     /// List the files in a directory, or all.
     Files {
         /// The directory, by its path.
-        #[arg(default_value_t = default::within())]
-        #[serde(default = "default::within")]
+        #[arg(default_value_t = defaults::within())]
+        #[serde(default = "defaults::within")]
         within: String,
     },
     /// Say what uses something: where that is certain, and what may, by its name alone.
@@ -89,8 +92,8 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// By how many uses.
-        #[arg(long, default_value_t = default::depth())]
-        #[serde(default = "default::depth")]
+        #[arg(long, default_value_t = defaults::depth())]
+        #[serde(default = "defaults::depth")]
         depth: u32,
     },
     /// List the files with tests that changes of these files may break. Of one that is gone, ask before you
@@ -105,8 +108,8 @@ pub enum Question {
     /// remove one.
     Unused {
         /// In which directory or file, by its path; everywhere without one.
-        #[arg(default_value_t = default::within())]
-        #[serde(default = "default::within")]
+        #[arg(default_value_t = defaults::within())]
+        #[serde(default = "defaults::within")]
         within: String,
     },
     /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
@@ -118,14 +121,14 @@ pub enum Question {
         text: String,
         /// Who says so.
         #[arg(long, default_value = "me")]
-        #[serde(default = "default::author")]
+        #[serde(default = "defaults::author")]
         by: String,
     },
     /// List all that was noted, and what of it is of something that is there no more.
     Notes {
         /// Of which directory or file, by its path; everywhere without one.
-        #[arg(default_value_t = default::within())]
-        #[serde(default = "default::within")]
+        #[arg(default_value_t = defaults::within())]
+        #[serde(default = "defaults::within")]
         within: String,
     },
     /// Say what is indexed.

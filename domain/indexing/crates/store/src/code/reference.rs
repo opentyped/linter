@@ -44,7 +44,7 @@ impl Reference {
 /// What a use is of.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// Something declared here; a file, where it is named as a whole: `import bank`.
+    /// Something declared here.
     Declaration(Declaration),
     /// In a package from outside the project that its manifest names: `requests`.
     External(String),

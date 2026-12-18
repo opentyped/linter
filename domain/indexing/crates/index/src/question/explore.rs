@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use anyhow::Result;
 use store::Declaration;
 
+use super::Subject;
 use crate::{
     Index,
     answer::{
         self,
         exploration::{Code, Exploration, File, Piece, Reference},
     },
-    subject::Subject,
 };
 
 /// Under how many lines something that holds others found is given whole.
@@ -30,7 +30,7 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
     let mut pieces = Vec::new();
     for &(one, whole) in sized.iter().filter(|(one, _)| !held(one)) {
         let subject = Subject::new(index, one.clone());
-        let code = if whole { budget.take(subject.code()?) } else { Code::Parts };
+        let code = if whole { budget.take(subject.code()?) } else { Code::Members };
         pieces.push((one, piece(&subject, code)?));
     }
     // A file comes where the first given of it comes; of two in a file, the one declared first has the lesser id.

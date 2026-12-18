@@ -4,7 +4,7 @@ use store::Declaration;
 
 use crate::{
     Index,
-    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Step},
+    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Dependent},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -107,7 +107,7 @@ impl<'a> Subject<'a> {
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {
-            let same = other.kind == one.kind || one.is_callable() && other.is_callable();
+            let same = other.kind == one.kind || one.kind.is_callable() && other.kind.is_callable();
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
         });
         let found: Vec<Declaration> = found.take(max).collect();
@@ -137,8 +137,8 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn impact(&self, depth: u32) -> Result<Impact> {
         let found = self.index.store.reach().find_dependents(&self.declaration, depth)?;
-        let steps = found.iter().map(Step::from).collect();
-        Ok(Impact { steps, maybe: self.callers()?.into_maybe() })
+        let dependents = found.iter().map(Dependent::from).collect();
+        Ok(Impact { dependents, maybe: self.callers()?.into_maybe() })
     }
 
     /// Keeps what `author` says of it: in place of what they said of it before.

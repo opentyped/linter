@@ -12,14 +12,14 @@ const ARCH: &str = "arch";
 
 /// Where the index of a repository is kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Location {
+pub(crate) enum Storage {
     /// In the repository's `arch/`, beside what else is kept of it.
     Arch(PathBuf),
     /// In the cache, where the repository has no place for it: nothing is written where nobody asked for it.
     Cache(PathBuf),
 }
 
-impl Location {
+impl Storage {
     /// Where the index of the repository at `root` is kept: in its `arch/` where that is a place for it, and else
     /// in `cache`.
     pub(crate) fn of(root: &Path, cache: &Cache) -> Self {

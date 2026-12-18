@@ -27,7 +27,7 @@ pub(crate) struct Database {
 
 /// Has every database that is opened from now on know vectors: to say it again changes nothing.
 #[expect(unsafe_code, reason = "an extension that is built in is told of to SQLite by its address")]
-fn vectors() -> Result<()> {
+fn register_vectors() -> Result<()> {
     let start = sqlite_vec::sqlite3_vec_init as *const ();
     // SAFETY: it is the start of the extension, which has this shape whatever its binding says.
     let start: RawAutoExtension = unsafe { std::mem::transmute(start) };
@@ -43,7 +43,7 @@ impl Database {
     ///
     /// When it cannot be written, or is something else.
     pub(crate) fn open(path: &Path) -> Result<Self> {
-        vectors()?;
+        register_vectors()?;
         let connection = Connection::open(path).with_context(|| path.display().to_string())?;
         connection.busy_timeout(PATIENCE)?;
         // Several may read while one writes. What that takes beside the file goes with the last to close it.
@@ -66,7 +66,9 @@ impl Database {
     /// When there is one already, or it cannot be written.
     pub(crate) fn copy(&self, path: &Path) -> Result<()> {
         let path = path.to_str().with_context(|| format!("{} is not UTF-8", path.display()))?;
-        self.read(|on| Ok(on.execute("vacuum into ?1", [path]).map(drop)?))
+        // It is one state of the file by itself, and is refused inside a transaction.
+        self.connection().execute("vacuum into ?1", [path])?;
+        Ok(())
     }
 
     fn connection(&self) -> MutexGuard<'_, Connection> {
@@ -86,8 +88,13 @@ impl Database {
         Ok(())
     }
 
-    /// What `ask` finds.
+    /// What `ask` finds, of one state of the file: a change made meanwhile is all in it, or none of it.
     pub(crate) fn read<T>(&self, ask: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        ask(&self.connection())
+        let mut connection = self.connection();
+        let on = connection.transaction_with_behavior(TransactionBehavior::Deferred)?;
+        let found = ask(&on)?;
+        on.commit()?;
+        drop(connection);
+        Ok(found)
     }
 }

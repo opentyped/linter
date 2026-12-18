@@ -76,8 +76,8 @@ impl Display for Piece {
 pub enum Code {
     /// All of it, each line with its number.
     Whole(String),
-    /// None: it is told by what in it was found, each with its own.
-    Parts,
+    /// None: it is told by its members that were found, each with its own.
+    Members,
     /// None: there was no room left for it.
     NoRoom,
 }
@@ -88,7 +88,7 @@ impl Serialize for Code {
         let mut map = serializer.serialize_map(None)?;
         match self {
             Self::Whole(text) => map.serialize_entry("code", text)?,
-            Self::Parts => {}
+            Self::Members => {}
             Self::NoRoom => map.serialize_entry("cut", &true)?,
         }
         map.end()
@@ -99,7 +99,7 @@ impl Display for Code {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
             Self::Whole(text) => f.write_str(text),
-            Self::Parts => Ok(()),
+            Self::Members => Ok(()),
             Self::NoRoom => writeln!(f, "there is no room for its code: `show` it"),
         }
     }

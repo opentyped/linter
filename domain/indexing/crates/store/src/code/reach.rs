@@ -8,8 +8,7 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, FileColumn, MentionColumn, ReferenceColumn, Subtree,
-    declaration,
+    Declaration, DeclarationColumn, FileColumn, MentionColumn, ReferenceColumn, declaration,
 };
 use crate::database::{Database, rows};
 
@@ -50,6 +49,13 @@ pub struct Dependent {
     pub depth: u32,
 }
 
+impl Dependent {
+    /// The one of `row`: the [`Declaration::columns`] of what depends, then by how many uses.
+    fn read(row: &rusqlite::Row) -> rusqlite::Result<Self> {
+        Ok(Self { declaration: Declaration::read(row, 0)?, depth: row.get(Declaration::WIDTH)? })
+    }
+}
+
 /// Whether a declaration is reached.
 fn is_reached() -> Expr {
     Expr::col((DeclarationColumn::Table, DeclarationColumn::Id)).eq(ReachedColumn::Id.expr())
@@ -68,10 +74,8 @@ fn users() -> SelectStatement {
 /// What holds what is reached as a part: a type its field, a function what is in it.
 fn holders() -> SelectStatement {
     let holder = Alias::new("holder").into_iden();
-    let holder_kind = Expr::col((holder.clone(), DeclarationColumn::Kind.into_iden()));
-    let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
-    let is_member = kind.is_in(declaration::kinds(Kind::is_member));
-    let in_callable = holder_kind.is_in(declaration::kinds(Kind::is_callable));
+    let is_member = declaration::is_kind(DeclarationColumn::Table, Kind::is_member);
+    let in_callable = declaration::is_kind(holder.clone(), Kind::is_callable);
     Query::select()
         .column((DeclarationColumn::Table, DeclarationColumn::Parent))
         .from(DeclarationColumn::Table)
@@ -87,9 +91,9 @@ fn holders() -> SelectStatement {
         .take()
 }
 
-/// Who calls something by the name of what is reached, on a value nobody says the type of.
-fn callers() -> SelectStatement {
-    let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
+/// Who mentions a function or a method that is reached: calls it by its name alone, on a value nobody says the
+/// type of.
+fn mentioners() -> SelectStatement {
     let same = Expr::col((MentionColumn::Table, MentionColumn::Name))
         .equals((DeclarationColumn::Table, DeclarationColumn::Name));
     Query::select()
@@ -97,7 +101,7 @@ fn callers() -> SelectStatement {
         .from(DeclarationColumn::Table)
         .inner_join(ReachedColumn::Table, is_reached())
         .inner_join(MentionColumn::Table, same)
-        .and_where(kind.is_in(declaration::kinds(Kind::is_callable)))
+        .and_where(declaration::is_kind(DeclarationColumn::Table, Kind::is_callable))
         .and_where(Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true))
         .take()
 }
@@ -110,16 +114,16 @@ fn table(of: SelectStatement, columns: &[ReachedColumn]) -> CommonTableExpressio
 }
 
 impl Reach<'_> {
-    /// What uses `one`, or something in it, by `depth` uses or fewer, the nearest first; only where that is
+    /// What uses `one`, or something in it, by `max` uses or fewer, the nearest first; only where that is
     /// certain.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_dependents(&self, one: &Declaration, depth: u32) -> Result<Vec<Dependent>> {
-        let start = Subtree::ids().expr(Expr::val(0)).take();
+    pub fn find_dependents(&self, one: &Declaration, max: u32) -> Result<Vec<Dependent>> {
+        let start = declaration::Subtree::ids().expr(Expr::val(0)).take();
         let mut next = users().expr(ReachedColumn::Depth.expr().add(1)).take();
-        next.and_where(ReachedColumn::Depth.expr().lt(depth));
+        next.and_where(ReachedColumn::Depth.expr().lt(max));
         let mut reach = start;
         reach
             .union(UnionType::Distinct, next)
@@ -131,22 +135,16 @@ impl Reach<'_> {
             .from(ReachedColumn::Table)
             .inner_join(DeclarationColumn::Table, is_reached())
             .inner_join(FileColumn::Table, DeclarationColumn::in_file())
-            .and_where(Subtree::has((ReachedColumn::Table, ReachedColumn::Id)).not())
+            .and_where(declaration::Subtree::has((ReachedColumn::Table, ReachedColumn::Id)).not())
             .group_by_col((DeclarationColumn::Table, DeclarationColumn::Id))
             .order_by_expr(least().into(), Order::Asc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
             .take();
-        let with = Subtree::from(one.id)
+        let with = declaration::Subtree::from(one.id)
             .with()
             .cte(table(reach, &[ReachedColumn::Id, ReachedColumn::Depth]))
             .to_owned();
-        let read = |row: &rusqlite::Row| {
-            Ok(Dependent {
-                declaration: Declaration::read(row, 0)?,
-                depth: row.get(Declaration::WIDTH)?,
-            })
-        };
-        self.database.read(|on| rows(on, &with.query(found), read))
+        self.database.read(|on| rows(on, &with.query(found), Dependent::read))
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses, or is one of
@@ -160,14 +158,15 @@ impl Reach<'_> {
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses, or is one of
-    /// them; where also who calls a function or a method by its name alone uses it, so that these are more.
+    /// them; where also who mentions a function or a method, calling it by its name alone, uses it, so that these
+    /// are more.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_tests_calling(&self, paths: &[String]) -> Result<Vec<String>> {
+    pub fn find_tests_mentioning(&self, paths: &[String]) -> Result<Vec<String>> {
         let mut reached = Self::reached_from(paths);
-        reached.union(UnionType::Distinct, callers());
+        reached.union(UnionType::Distinct, mentioners());
         self.tests(reached)
     }
 

@@ -7,17 +7,17 @@ use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::Sql
 
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
-    database::{Database, fill, rows, run},
+    database::{fill, rows, run},
 };
 
-/// The words of each declaration, as a full-text index has them.
+/// The words of each declaration, as a full-text index has them, on a connection to the file they are in.
 pub(crate) struct Postings<'a> {
-    database: &'a Database,
+    on: &'a Connection,
 }
 
-impl<'a> From<&'a Database> for Postings<'a> {
-    fn from(database: &'a Database) -> Self {
-        Self { database }
+impl<'a> From<&'a Connection> for Postings<'a> {
+    fn from(on: &'a Connection) -> Self {
+        Self { on }
     }
 }
 
@@ -46,21 +46,21 @@ impl Postings<'_> {
             .order_by((PostingColumn::Table, PostingColumn::Rowid), Order::Asc)
             .limit(max.into())
             .take();
-        self.database.read(|on| rows(on, &query, |row| Declaration::read(row, 0)))
+        rows(self.on, &query, |row| Declaration::read(row, 0))
     }
 
     /// Has the words of `documents`, as often as each counts, be all there are.
-    pub(crate) fn replace(on: &Connection, documents: &[Document]) -> Result<()> {
+    pub(crate) fn replace(&self, documents: &[Document]) -> Result<()> {
         let mut clear = Query::insert();
         clear.into_table(PostingColumn::Table).columns([PostingColumn::Itself]);
         clear.values(["delete-all".into()])?;
-        run(on, &clear)?;
+        run(self.on, &clear)?;
         let row = |one: &Document| {
             let words: Vec<String> = one.terms().into_iter().collect();
             [u32::from(one.declaration).into(), words.join(" ").into()]
         };
         let columns = [PostingColumn::Rowid, PostingColumn::Words];
-        fill(on, PostingColumn::Table, columns, documents.iter().map(row))
+        fill(self.on, PostingColumn::Table, columns, documents.iter().map(row))
     }
 }
 
