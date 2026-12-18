@@ -12,7 +12,6 @@ mod lint;
 mod module;
 mod report;
 mod repository;
-mod request;
 mod trust;
 mod verdict;
 

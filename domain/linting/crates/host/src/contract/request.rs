@@ -2,7 +2,8 @@ use anyhow::Result;
 use graph::File;
 use spec::{Check, Name, layer::Chain};
 
-use crate::{contract::Request, layout::Layout, repository::Repository};
+use super::Request;
+use crate::{layout::Layout, repository::Repository};
 
 /// What one check covers: the request its rule is asked with.
 impl Request {

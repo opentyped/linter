@@ -1,6 +1,8 @@
 //! The contract a rule is built for: the types of `rule.wit`, and how those of the graph, the
 //! spec and manifests become them.
 
+mod request;
+
 use spec::layer;
 
 use self::opentyped::linter::{
