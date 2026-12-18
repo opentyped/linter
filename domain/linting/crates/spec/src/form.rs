@@ -4,7 +4,7 @@
 
 use kdl::{KdlDocument, KdlEntry, KdlNode};
 
-use crate::{document::Document, refusal::Refusal, section::Section, word::Word};
+use crate::{document::Document, keyword::Keyword, refusal::Refusal, section::Section};
 
 /// How wide a block written in one line may be, to stay one.
 const WIDE: usize = 120;
@@ -23,9 +23,9 @@ pub fn format(text: &str) -> Result<String, Refusal> {
     let first = nodes.first().copied().map(leading).unwrap_or_default();
     // What is above the first line, and apart from it, is about all of it: it stays at the top.
     let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
-    // What is no word of the spec's own is a check.
+    // What starts with no keyword is a check.
     let section =
-        |node: &KdlNode| Word::of(node.name().value()).map_or(Section::Checks, Word::section);
+        |node: &KdlNode| Keyword::of(node.name().value()).map_or(Section::Checks, Keyword::section);
     let mut nodes: Vec<(Section, &str, &KdlNode)> = (nodes.iter().enumerate())
         .map(|(at, node)| (section(node), if at == 0 { own } else { leading(node) }, *node))
         .collect();

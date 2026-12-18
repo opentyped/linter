@@ -3,6 +3,7 @@ use std::str::FromStr;
 use crate::{
     check::Check,
     document::Document,
+    keyword::Keyword,
     layer::{Chain, Layer, Level},
     layers::Layers,
     module::Module,
@@ -12,7 +13,6 @@ use crate::{
     rules::Rules,
     scope::Scope,
     source::Source,
-    word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
@@ -105,22 +105,24 @@ impl Draft {
         level: Option<Level>,
         layers: &mut Vec<Layer>,
     ) -> Result<(), Refusal> {
-        match Word::of(node.word()) {
-            Some(Word::Model) => {
+        match Keyword::of(node.word()) {
+            Some(Keyword::Model) => {
                 return Err(node.refuse(
                     "`model` is not said here since 0.1.4, as `search` has its own: remove it",
                 ));
             }
-            Some(word) if !around.names().is_empty() && !word.said_inside() => {
-                return Err(node.refuse(format!("`{}` belongs outside every layer", word.as_str())));
+            Some(keyword) if !around.names().is_empty() && !keyword.said_inside() => {
+                return Err(
+                    node.refuse(format!("`{}` belongs outside every layer", keyword.as_str()))
+                );
             }
-            Some(Word::Layer) => {
+            Some(Keyword::Layer) => {
                 let layer = Layer::read(node, level)?;
                 // The layer has read its `describe`.
                 let inner: Vec<Node> = node
                     .inside()
                     .into_iter()
-                    .filter(|inner| inner.word() != Word::Describe.as_str())
+                    .filter(|inner| inner.word() != Keyword::Describe.as_str())
                     .collect();
                 let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
                 if layers.iter().any(|known| known.name() == layer.name()) {
@@ -128,13 +130,13 @@ impl Draft {
                 }
                 layers.push(layer.holding(inner));
             }
-            Some(Word::Language) => add_source(&mut self.languages, node)?,
-            Some(Word::Architect) => add_source(&mut self.architects, node)?,
-            Some(Word::Rule) => self.rules.add(Rule::read(node)?)?,
-            Some(Word::Ignore) => self.ignores.push(Scope::justified(node)?),
-            Some(Word::Tests) => self.tests.push(Scope::read(node)?),
+            Some(Keyword::Language) => add_source(&mut self.languages, node)?,
+            Some(Keyword::Architect) => add_source(&mut self.architects, node)?,
+            Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
+            Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
+            Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
             // At the top, `describe` is a check, of a rule nobody declares.
-            Some(Word::Describe) | None => self.checks.push(Check::read(node, around)?),
+            Some(Keyword::Describe) | None => self.checks.push(Check::read(node, around)?),
         }
         Ok(())
     }

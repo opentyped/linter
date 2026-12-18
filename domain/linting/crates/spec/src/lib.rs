@@ -9,6 +9,7 @@ mod form;
 mod glob;
 mod globs;
 mod glossary;
+mod keyword;
 pub mod layer;
 mod layers;
 mod line;
@@ -26,7 +27,6 @@ mod section;
 mod source;
 mod spec;
 mod stored;
-mod word;
 
 pub use add::{Added, add};
 pub use check::Check;

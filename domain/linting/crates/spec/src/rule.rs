@@ -5,8 +5,8 @@ mod permission;
 pub use permission::Permission;
 
 use crate::{
-    line::Line, module::Module, name::Name, node::Node, refusal::Refusal, source::Source,
-    word::Word,
+    keyword::Keyword, line::Line, module::Module, name::Name, node::Node, refusal::Refusal,
+    source::Source,
 };
 
 /// What judges checks: the name they call it by, where its module is, and what it may run.
@@ -30,9 +30,9 @@ impl Rule {
             let Ok(texts) = <[String; 2]>::try_from(texts) else {
                 return Err(node.refuse("rule \"<name>\" \"<url>\""));
             };
-            match Word::of(&texts[0]) {
-                Some(word) => {
-                    Err(node.refuse(format!("`{}` is the spec's own word", word.as_str())))
+            match Keyword::of(&texts[0]) {
+                Some(keyword) => {
+                    Err(node.refuse(format!("`{}` is the spec's own word", keyword.as_str())))
                 }
                 None => Ok(texts),
             }

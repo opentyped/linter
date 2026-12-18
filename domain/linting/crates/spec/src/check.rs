@@ -14,7 +14,7 @@ pub struct Check {
 }
 
 impl Check {
-    /// What `node`, a line of no word of the spec's own, asks inside the layers of `chain`.
+    /// What `node`, a line that starts with no keyword, asks inside the layers of `chain`.
     ///
     /// # Errors
     ///

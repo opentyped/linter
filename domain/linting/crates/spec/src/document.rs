@@ -1,6 +1,6 @@
 use kdl::KdlDocument;
 
-use crate::{line::Line, node::Node, refusal::Refusal, word::Word};
+use crate::{keyword::Keyword, line::Line, node::Node, refusal::Refusal};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]
@@ -35,9 +35,9 @@ impl<'a> Document<'a> {
         self.kdl.nodes().iter().map(|kdl| Node { kdl, text: self.text }).collect()
     }
 
-    /// Its last line at the top of `word`.
-    pub(crate) fn last(&self, word: Word) -> Option<Node<'_>> {
-        self.nodes().into_iter().rfind(|node| node.word() == word.as_str())
+    /// Its last line at the top that starts with `keyword`.
+    pub(crate) fn last(&self, keyword: Keyword) -> Option<Node<'_>> {
+        self.nodes().into_iter().rfind(|node| node.word() == keyword.as_str())
     }
 
     /// Its text with `node`, a node as text, after `after`, or first; and the line it is on. It goes after the whole

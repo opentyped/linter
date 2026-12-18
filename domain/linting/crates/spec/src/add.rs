@@ -19,12 +19,13 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
         let texts = node.setting(&|_| false).ok().and_then(|setting| setting.texts().ok());
-        node.word() == module.word().as_str() && texts.is_some_and(|texts| texts == module.texts())
+        node.word() == module.keyword().as_str()
+            && texts.is_some_and(|texts| texts == module.texts())
     };
     if document.nodes().iter().any(names) {
         return Ok(Added::Already);
     }
-    let anchor = module.anchors().iter().find_map(|word| document.last(*word));
+    let anchor = module.anchors().iter().find_map(|keyword| document.last(*keyword));
     let (more, line) = document.with_node(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),

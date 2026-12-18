@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::{quoted::Quoted, word::Word};
+use crate::{keyword::Keyword, quoted::Quoted};
 
 /// A file of code a spec names by where it is, of one of two kinds.
 #[derive(Clone, Copy, Debug)]
@@ -12,11 +12,11 @@ pub enum Module<'a> {
 }
 
 impl<'a> Module<'a> {
-    /// The word of its line.
-    pub(crate) fn word(self) -> Word {
+    /// The keyword of its line.
+    pub(crate) fn keyword(self) -> Keyword {
         match self {
-            Self::Language(_) => Word::Language,
-            Self::Rule(..) => Word::Rule,
+            Self::Language(_) => Keyword::Language,
+            Self::Rule(..) => Keyword::Rule,
         }
     }
 
@@ -36,11 +36,11 @@ impl<'a> Module<'a> {
         }
     }
 
-    /// The words after whose last line its line goes, the first there is.
-    pub(crate) fn anchors(self) -> &'static [Word] {
+    /// The keywords after whose last line its line goes, the first there is.
+    pub(crate) fn anchors(self) -> &'static [Keyword] {
         match self {
-            Self::Language(_) => &[Word::Language],
-            Self::Rule(..) => &[Word::Rule, Word::Language],
+            Self::Language(_) => &[Keyword::Language],
+            Self::Rule(..) => &[Keyword::Rule, Keyword::Language],
         }
     }
 }
@@ -48,7 +48,7 @@ impl<'a> Module<'a> {
 /// Its line: `rule "uses" "<url>"`.
 impl Display for Module<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str(self.word().as_str())?;
+        f.write_str(self.keyword().as_str())?;
         self.texts().into_iter().try_for_each(|text| write!(f, " {}", Quoted(text)))
     }
 }

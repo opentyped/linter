@@ -21,7 +21,7 @@ pub use level::{Level, UnknownLevel};
 pub use overlap::Overlap;
 pub use vacancy::Vacancy;
 
-use crate::{globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word};
+use crate::{globs::Globs, keyword::Keyword, line::Line, name::Name, node::Node, refusal::Refusal};
 
 /// A part of the repository, named, and the layers inside it.
 #[derive(Clone, Debug)]
@@ -55,7 +55,7 @@ impl Layer {
         let describes: Vec<Node> = node
             .inside()
             .into_iter()
-            .filter(|inner| inner.word() == Word::Describe.as_str())
+            .filter(|inner| inner.word() == Keyword::Describe.as_str())
             .collect();
         if let [_, second, ..] = describes[..] {
             return Err(second.refuse(format!("`{name}` is described twice")));
