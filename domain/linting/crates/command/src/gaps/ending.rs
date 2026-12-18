@@ -1,0 +1,19 @@
+use std::fmt::{self, Display, Formatter};
+
+/// What a file's name ends in, from its last dot: `.ts`; its whole name when it has none: `Makefile`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Ending<'a>(&'a str);
+
+impl<'a> From<&'a str> for Ending<'a> {
+    /// That of the file at `path`.
+    fn from(path: &'a str) -> Self {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        Self(name.rfind('.').map_or(name, |at| &name[at..]))
+    }
+}
+
+impl Display for Ending<'_> {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}

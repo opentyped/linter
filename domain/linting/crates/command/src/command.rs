@@ -10,7 +10,7 @@ use source::Cache;
 
 use crate::{
     Answer, Decision, Max, accept, add::Addition, catalog, check, describe::Description, fmt,
-    forget, gaps, lock, overview, place::Placement, upgrade,
+    forget, gaps::Gaps, lock, overview, place::Placement, upgrade,
 };
 
 /// What can be done.
@@ -114,7 +114,7 @@ impl Command {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };
                 Answer::Report(check::check(&open()?, paths, trust)?)
             }
-            Self::Gaps { max } => Answer::Message(gaps::answer(&open()?, *max)?),
+            Self::Gaps { max } => Answer::Gaps(Gaps::of(&open()?, *max)?),
             Self::Catalog {} => Answer::Catalog(
                 Catalog::released()?.entries.iter().map(catalog::Line::from).collect(),
             ),

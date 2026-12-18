@@ -1,18 +1,19 @@
 use std::fmt::{self, Display, Formatter};
 
 use arch::Report;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
-use crate::{add::Addition, catalog, check, describe::Description, place::Placement};
+use crate::{add::Addition, catalog, check, describe::Description, gaps::Gaps, place::Placement};
 
 /// What came of it.
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
+#[derive(Debug)]
 pub enum Answer {
     /// What was done, in words.
     Message(String),
     /// What a check found.
     Report(Report),
+    /// What is left to describe.
+    Gaps(Gaps),
     /// Where a file is, or would be.
     Placement(Placement),
     /// The rules and languages of the release.
@@ -36,10 +37,25 @@ impl Display for Answer {
         match self {
             Self::Message(text) => f.write_str(text),
             Self::Report(report) => check::write(f, report),
+            Self::Gaps(gaps) => gaps.fmt(f),
             Self::Placement(placement) => placement.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
             Self::Descriptions(all) => all.iter().try_for_each(|one| write!(f, "{one}")),
             Self::Addition(addition) => addition.fmt(f),
+        }
+    }
+}
+
+/// What it gives back: its own data, where it has some, and else what it says.
+impl Serialize for Answer {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Report(report) => report.serialize(serializer),
+            Self::Placement(placement) => placement.serialize(serializer),
+            Self::Catalog(lines) => lines.serialize(serializer),
+            Self::Descriptions(all) => all.serialize(serializer),
+            Self::Addition(addition) => addition.serialize(serializer),
+            Self::Message(_) | Self::Gaps(_) => serializer.collect_str(self),
         }
     }
 }
