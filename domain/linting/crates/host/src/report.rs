@@ -1,14 +1,21 @@
+mod comment;
+pub(crate) mod comments;
+pub(crate) mod excepts;
+pub(crate) mod fault;
+pub(crate) mod finding;
+pub(crate) mod line;
+
 use serde::Serialize;
 use spec::Spec;
 use ts_rs::TS;
 use word::path::within;
 
-use crate::finding::Finding;
+use self::finding::Finding;
 
 /// All that a lint of the repository says.
 #[derive(Debug, Default, Serialize, TS)]
 pub struct Report {
-    /// What has to be fixed, by path.
+    /// What has to be fixed.
     pub findings: Vec<Finding>,
     /// What is wrong, and was accepted: see `arch.accepted`.
     #[serde(rename = "known")]
@@ -37,7 +44,7 @@ impl Report {
         }
     }
 
-    /// Everything that is wrong, accepted or not.
+    /// Everything that is wrong, accepted or not: not what the spec or a comment lets stand.
     pub fn all(&self) -> impl Iterator<Item = &Finding> {
         self.findings.iter().chain(&self.accepted)
     }

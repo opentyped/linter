@@ -13,7 +13,7 @@ pub(crate) enum Refusal {
     /// No program of the repository is at that path, in the directory or above it.
     NotFound(String),
     /// The program did not start.
-    Failed(String, io::Error),
+    NotStarted(String, io::Error),
 }
 
 impl Display for Refusal {
@@ -24,7 +24,7 @@ impl Display for Refusal {
             Self::NotFound(program) => {
                 write!(f, "there is no `{program}` in or above the directory")
             }
-            Self::Failed(program, error) => write!(f, "running `{program}`: {error}"),
+            Self::NotStarted(program, error) => write!(f, "running `{program}`: {error}"),
         }
     }
 }

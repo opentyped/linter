@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use spec::Rule;
+use spec::{Name, Rule};
 use wasmtime::Engine;
 
-use crate::module::Module;
+use super::module::Module;
 
 /// The module of each rule, by the rule's name.
-pub struct ModuleMap(HashMap<String, Module>);
+pub struct ModuleMap(HashMap<Name, Module>);
 
 impl ModuleMap {
     /// The modules of `rules`, each read by `read`.
@@ -20,15 +20,13 @@ impl ModuleMap {
         rules: &[Rule],
         read: impl Fn(&Rule) -> Result<Vec<u8>>,
     ) -> Result<Self> {
-        let load = |rule: &Rule| {
-            let name = rule.name().as_str();
-            Ok((name.to_owned(), Module::load(engine, name, &read(rule)?)?))
-        };
+        let load =
+            |rule: &Rule| Ok((rule.name().clone(), Module::load(engine, rule, &read(rule)?)?));
         rules.iter().map(load).collect::<Result<_>>().map(Self)
     }
 
     /// The module of the rule called `rule`.
-    pub(crate) fn get(&self, rule: &str) -> Option<&Module> {
+    pub(crate) fn get(&self, rule: &Name) -> Option<&Module> {
         self.0.get(rule)
     }
 }
