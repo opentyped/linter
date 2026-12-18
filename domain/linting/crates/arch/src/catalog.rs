@@ -2,7 +2,7 @@
 
 mod entry;
 mod example;
-mod release;
+mod record;
 mod subject;
 
 pub use entry::{Entry, Kind};
@@ -12,12 +12,12 @@ pub use subject::Subject;
 use std::str::FromStr;
 
 use anyhow::{Context as _, Error, Result};
+use serde::Deserialize;
 use spec::DigestMap;
 
-use release::REFUSAL;
-
 /// All there is in a release: its rules and languages.
-#[derive(Debug)]
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Catalog {
     /// The release: `v0.1.4`.
     pub version: String,
@@ -76,8 +76,19 @@ impl FromStr for Catalog {
     type Err = Error;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let release::Release { version, entries } = serde_json::from_str(text).context(REFUSAL)?;
-        let entries = entries.into_iter().map(Entry::try_from).collect::<Result<_>>()?;
-        Ok(Self { version, entries })
+        serde_json::from_str(text).context("is no catalog")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Catalog;
+
+    #[test]
+    fn a_definition_that_does_not_read_is_named() {
+        let entry = r#"{ "name": "pascal", "subject": "language", "definition": "[", "url": "https://x.y/p" }"#;
+        let text = format!(r#"{{ "version": "v1", "entries": [{entry}] }}"#);
+        let refused = text.parse::<Catalog>().err().map(|error| format!("{error:#}"));
+        assert!(refused.is_some_and(|said| said.starts_with("is no catalog: pascal: ")));
     }
 }
