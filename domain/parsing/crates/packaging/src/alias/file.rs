@@ -7,7 +7,7 @@ use word::path::{along, parent, starts};
 
 use super::{Alias, Aliases, Coverage, Location};
 use crate::pack::mappings;
-use crate::{Pack, Package, Tree, glob::Glob};
+use crate::{Pack, Packages, Tree, glob::Glob};
 
 /// An alias file, with what it extends: what holds for the files below it. Paths are from the
 /// root.
@@ -32,7 +32,7 @@ struct Part {
 impl File {
     /// What the alias file at `path` says, with what it extends and what it refers to. What it
     /// names in a package is looked for among `packages`.
-    pub(crate) fn read(pack: &Pack, tree: Tree, packages: &[Package], path: &str) -> Result<Self> {
+    pub(crate) fn read(pack: &Pack, tree: Tree, packages: &Packages, path: &str) -> Result<Self> {
         let alone = |path: &str| -> Result<(Self, Part)> {
             let own = Part::read(pack, tree, path)?;
             let extended = own.extended(pack, tree, packages, &mut vec![path.to_owned()])?;
@@ -126,7 +126,7 @@ impl Part {
         &self,
         pack: &Pack,
         tree: Tree,
-        packages: &[Package],
+        packages: &Packages,
         seen: &mut Vec<String>,
     ) -> Result<Vec<Self>> {
         let mut parts = Vec::new();
@@ -165,7 +165,7 @@ fn first<'a, T>(
 
 /// The file of `tree` that the alias file at `path` means by `file`. One of a package from
 /// outside is not there.
-fn meant(tree: Tree, packages: &[Package], path: &str, file: &mappings::File) -> Option<String> {
+fn meant(tree: Tree, packages: &Packages, path: &str, file: &mappings::File) -> Option<String> {
     let here = |path: &String| tree.has(path);
     match file {
         mappings::File::Beside(paths) => {

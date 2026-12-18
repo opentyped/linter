@@ -14,9 +14,11 @@ mod pack;
 mod package;
 mod packages;
 mod pattern;
+mod project;
 mod source;
 mod tree;
 mod workspace;
+mod workspaces;
 
 pub use pack::{
     Pack,
@@ -27,5 +29,7 @@ pub use pack::{
 };
 pub use package::Package;
 pub use packages::Packages;
+pub use project::Project;
 pub use tree::Tree;
 pub use workspace::Workspace;
+pub use workspaces::Workspaces;

@@ -1,79 +1,41 @@
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+//! The packages of a project.
 
-use anyhow::Result;
+use std::{ops::Deref, slice};
 
-use crate::pack::manifests;
-use crate::{Pack, Package, Tree, Workspace, alias};
-use crate::{
-    manifest::{self, Ancestry, Membership},
-    source::resolve,
-};
+use crate::Package;
 
-/// The packages of a project, each filled in with what others say of it.
-#[derive(Default)]
-pub struct Packages {
-    /// Each of them.
-    pub all: Vec<Package>,
-    /// What says which of them are worked on together.
-    pub workspaces: Vec<Workspace>,
-    /// The names there are for the project's own files, by family of languages.
-    pub aliases: HashMap<String, alias::Files>,
-}
+/// The packages of a project, one for each manifest of each family of languages, each filled in
+/// with what others say of it.
+#[derive(Clone, Debug, Default)]
+pub struct Packages(Vec<Package>);
 
 impl Packages {
-    /// What the manifests, workspace files and alias files in `tree` say, read by `packs`.
-    /// Languages that share files share their packages: the first pack of each family reads them.
-    ///
-    /// # Errors
-    ///
-    /// When one of them cannot be read, or is none.
-    pub fn read(tree: Tree, packs: &[Arc<Pack>]) -> Result<Self> {
-        let mut families = HashSet::new();
-        let packs: Vec<&Arc<Pack>> = packs
-            .iter()
-            .filter(|one| families.insert(one.language.definition.family().to_owned()))
-            .collect();
-        let (mut all, mut workspaces) = (Vec::new(), Vec::new());
-        for pack in &packs {
-            let manifests = manifest::Map::read(tree, pack)?;
-            workspaces.extend(manifests.workspaces()?);
-            let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
-            for path in files {
-                workspaces.push(Workspace::read(tree, pack, path)?);
-            }
-            all.extend(packages(&manifests, &workspaces, pack)?);
-        }
-        let aliases = packs.iter().map(|pack| {
-            Ok((
-                pack.language.definition.family().to_owned(),
-                alias::Files::read(pack, tree, &all)?,
-            ))
-        });
-        let aliases = aliases.collect::<Result<_>>()?;
-        Ok(Self { all, workspaces, aliases })
+    /// The one whose manifest is at `path`.
+    #[must_use]
+    pub fn get_by_path(&self, path: &str) -> Option<&Package> {
+        self.0.iter().find(|one| one.path == path)
     }
 }
 
-/// The packages `manifests` are, with what they inherit from `workspaces` and are members of,
-/// and where what each takes is taken from, `pack` telling which versions fit.
-fn packages(
-    manifests: &manifest::Map,
-    workspaces: &[Workspace],
-    pack: &Pack,
-) -> Result<Vec<Package>> {
-    // Where a manifest's parents are does not change with what it inherits: it is walked again.
-    let ancestry = |path: &str| Ancestry::of(path, manifests, workspaces);
-    let inherited = manifests.map(|path, manifest| ancestry(path).inherit(manifest, workspaces));
-    let membership = Membership::of(&inherited, workspaces);
-    let package = |(path, manifest): (&String, &manifests::Package)| {
-        let mut manifest = manifest.clone();
-        for one in manifest.stated() {
-            resolve(one, path, &inherited, &membership, pack)?;
-        }
-        Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))
-    };
-    inherited.into_iter().map(package).collect()
+impl From<Vec<Package>> for Packages {
+    fn from(all: Vec<Package>) -> Self {
+        Self(all)
+    }
+}
+
+impl Deref for Packages {
+    type Target = [Package];
+
+    fn deref(&self) -> &[Package] {
+        &self.0
+    }
+}
+
+impl<'a> IntoIterator for &'a Packages {
+    type Item = &'a Package;
+    type IntoIter = slice::Iter<'a, Package>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
 }

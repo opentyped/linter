@@ -27,7 +27,7 @@ pub use graph::Graph;
 pub use lang::{Declaration, DeclarationId, Kind, Lines, Param, Piece, Shape, Suppression};
 pub use name::Name;
 pub use node::{Node, ParamType, Types};
-pub use packaging::{Package, Workspace};
+pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::Reference;
 pub use search::{Document, Mention, Terms};
 pub use target::{Origin, Target};

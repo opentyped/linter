@@ -3,10 +3,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use lang::{Declaration, DeclarationId, Kind, Language, Numbered as _, Unit};
+use packaging::Project;
 use source::{Code, Parsed};
 
 use crate::{
-    Node, Package, ParamType, Reference, Workspace,
+    Node, Package, Packages, ParamType, Reference, Workspaces,
     file::{File, Files},
     link::{self, Part, Typed},
     signature,
@@ -22,11 +23,11 @@ pub struct Graph {
     /// By file, then in source order.
     pub references: Vec<Reference>,
     /// The project's packages.
-    pub packages: Vec<Package>,
+    pub packages: Packages,
     /// What is read of it, as the spec has them.
     pub languages: Vec<Arc<Language>>,
     /// What says which of them are worked on together.
-    pub workspaces: Vec<Workspace>,
+    pub workspaces: Workspaces,
     /// The paths that were not looked at, but for what Git ignores.
     pub ignored: Vec<String>,
     /// What is written for a type outside of it, by the type.
@@ -133,7 +134,8 @@ impl Graph {
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
     fn from(code: Code) -> Self {
-        let Code { files, packages, languages, ignored } = code;
+        let Code { files, project, languages, ignored } = code;
+        let Project { packages, workspaces, aliases } = project;
         let mut graph = Self { languages, ignored, ..Self::default() };
         let mut names = Vec::with_capacity(files.len());
         for Parsed { path, language, test, unit } in files {
@@ -146,15 +148,15 @@ impl From<Code> for Graph {
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let found = link::link(files, &packages.all, &packages.aliases);
+        let found = link::link(files, &packages, &aliases);
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);
             graph.files[at].references = first..graph.references.len() as u32;
             graph.sign(known);
         }
-        graph.packages = packages.all;
-        graph.workspaces = packages.workspaces;
+        graph.packages = packages;
+        graph.workspaces = workspaces;
         graph
     }
 }

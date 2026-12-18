@@ -34,7 +34,7 @@ impl Host for Packages {
     fn replacements(&mut self, path: String) -> Vec<Dependency> {
         let graph = &self.0.graph;
         let packages = graph.packages.iter().filter(|package| package.path == path);
-        let workspaces = graph.workspaces.iter().filter(|workspace| workspace.path == path);
+        let workspaces = graph.workspaces.find_by_path(&path);
         let own = packages.flat_map(|package| &package.manifest.replacements);
         let all = own.chain(workspaces.flat_map(|workspace| &workspace.replacements));
         all.map(|one| Dependency::from(&one.by)).collect()
@@ -58,5 +58,5 @@ impl Host for Packages {
 
 /// The package of `graph` with the manifest at `path`.
 fn package<'a>(graph: &'a Graph, path: &str) -> Option<&'a graph::Package> {
-    graph.packages.iter().find(|package| package.path == path)
+    graph.packages.get_by_path(path)
 }
