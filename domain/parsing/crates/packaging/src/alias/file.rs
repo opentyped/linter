@@ -26,7 +26,7 @@ pub(crate) struct File {
 /// One of the files an alias file is made of, itself the first: where it is, and what it says.
 struct Part {
     path: String,
-    said: aliases::Settings,
+    settings: aliases::Settings,
 }
 
 impl File {
@@ -40,7 +40,7 @@ impl File {
         };
         let (file, own) = alone(path)?;
         let references =
-            own.said.references.iter().filter_map(|one| meant(tree, packages, path, one));
+            own.settings.references.iter().filter_map(|one| meant(tree, packages, path, one));
         let references = references.map(|one| Ok(alone(&one)?.0)).collect::<Result<_>>()?;
         Ok(Self { references, ..file })
     }
@@ -57,14 +57,14 @@ impl File {
             let globs = at(found).into_iter().map(|glob| glob.parse::<Glob>());
             globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
-        let base = first(&parts, |said| said.base.as_ref());
+        let base = first(&parts, |one| one.base.as_ref());
         let base = base.map(|(part, one)| Path::new(part.directory(), one).at(directory));
         let coverage = Coverage {
-            files: first(&parts, |said| said.coverage.files.as_ref()).map(at),
-            include: first(&parts, |said| said.coverage.include.as_ref()).map(globs).transpose()?,
-            exclude: first(&parts, |said| said.coverage.exclude.as_ref()).map(globs).transpose()?,
+            files: first(&parts, |one| one.coverage.files.as_ref()).map(at),
+            include: first(&parts, |one| one.coverage.include.as_ref()).map(globs).transpose()?,
+            exclude: first(&parts, |one| one.coverage.exclude.as_ref()).map(globs).transpose()?,
         };
-        let written = first(&parts, |said| said.aliases.as_ref());
+        let written = first(&parts, |one| one.aliases.as_ref());
         let aliases = written.map(|found| Self::aliases(found, directory, base.as_deref()));
         let (directory, references) = (directory.to_owned(), Vec::new());
         Ok(Self { directory, base, aliases: aliases.unwrap_or_default(), coverage, references })
@@ -116,8 +116,8 @@ impl Part {
     /// What the alias file at `path` says.
     fn read(pack: &Pack, tree: Tree, path: &str) -> Result<Self> {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let said = pack.alias_file(name, &tree.text(path)?).with_context(|| path.to_owned())?;
-        Ok(Self { path: path.to_owned(), said })
+        let settings = pack.alias_file(name, &tree.text(path)?).with_context(|| path.to_owned())?;
+        Ok(Self { path: path.to_owned(), settings })
     }
 
     /// What it extends, the last extended first, each followed by what it extends in turn: one
@@ -130,7 +130,7 @@ impl Part {
         seen: &mut Vec<String>,
     ) -> Result<Vec<Self>> {
         let mut parts = Vec::new();
-        let extends = self.said.extends.iter().rev();
+        let extends = self.settings.extends.iter().rev();
         for other in extends.filter_map(|one| meant(tree, packages, &self.path, one)) {
             if seen.contains(&other) {
                 continue;
@@ -155,12 +155,12 @@ impl Part {
     }
 }
 
-/// The first of `parts` that says what `said` finds in what it says, with that.
+/// The first of `parts` whose settings say what `find` looks for, with that.
 fn first<'a, T>(
     parts: &[&'a Part],
-    said: impl Fn(&'a aliases::Settings) -> Option<&'a T>,
+    find: impl Fn(&'a aliases::Settings) -> Option<&'a T>,
 ) -> Option<(&'a Part, &'a T)> {
-    parts.iter().find_map(|part| Some((*part, said(&part.said)?)))
+    parts.iter().find_map(|part| Some((*part, find(&part.settings)?)))
 }
 
 /// The file of `tree` that the alias file at `path` means by `file`. One of a package from
