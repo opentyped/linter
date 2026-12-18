@@ -1,7 +1,10 @@
-//! Where a file is among the layers of a spec.
+//! Where a file is among the layers of a spec, and what is wrong of layers against the files there are.
 
 use anyhow::Result;
-use spec::{Path, Spec, layer::File};
+use spec::{
+    Name, Path, Spec,
+    layer::{Chain, File, Files},
+};
 
 const LAYERS: &str = r#"
 layer "apps" "apps/*" {
@@ -30,5 +33,84 @@ fn places_nest() -> Result<()> {
     assert_eq!(places("apps/server/src/main.rs"), [server, pair("main", "apps/server/src/main")]);
     assert_eq!(places("README.md"), []);
     assert_eq!(places(""), []);
+    Ok(())
+}
+
+#[test]
+fn a_plain_file_is_only_itself() -> Result<()> {
+    let spec: Spec = LAYERS.parse()?;
+    let places = |path: &str| -> Vec<String> {
+        let places = spec.layers().place(&File::Plain(Path::from(path)));
+        places.into_iter().map(|place| format!("{} {}", place.layer, place.path)).collect()
+    };
+    // `src/api` does not claim `src/api.rs`, which `src/*.rs` does.
+    assert_eq!(
+        places("apps/server/src/api.rs"),
+        ["apps apps/server", "main apps/server/src/api.rs"]
+    );
+    assert_eq!(
+        places("apps/server/src/main.rs"),
+        ["apps apps/server", "main apps/server/src/main.rs"]
+    );
+    Ok(())
+}
+
+/// Layers of which two beside each other claim one file, at the top and inside, and paths no file is in.
+const CROWDED: &str = r#"
+layer "a" "src" {
+    layer "x" "*.rs"
+    layer "y" "lib.rs" "mod.rs"
+}
+layer "b" "src/main.rs"
+layer "c" "docs" "none"
+layer "d" "empty" { layer "z" "z" }
+"#;
+
+fn files() -> Files {
+    ["src/lib.rs", "src/main.rs", "docs/readme.md"]
+        .map(|path| File::Plain(Path::from(path)))
+        .into_iter()
+        .collect()
+}
+
+fn chain(names: &[&str]) -> Chain {
+    names.iter().copied().map(Name::from).collect()
+}
+
+#[test]
+fn the_first_two_beside_each_other_overlap() -> Result<()> {
+    let spec: Spec = CROWDED.parse()?;
+    let overlaps = spec.layers().overlaps(&files());
+    let told: Vec<String> = overlaps
+        .iter()
+        .map(|overlap| format!("{} {} {}", overlap.file, overlap.first, overlap.second))
+        .collect();
+    assert_eq!(told, ["src/lib.rs a/x a/y", "src/main.rs a b"]);
+    Ok(())
+}
+
+#[test]
+fn a_path_no_file_is_in_is_vacant() -> Result<()> {
+    let spec: Spec = CROWDED.parse()?;
+    let vacancies = spec.layers().vacancies(&files());
+    let told: Vec<String> =
+        vacancies.iter().map(|vacancy| format!("{} {}", vacancy.layer, vacancy.glob)).collect();
+    // What a layer before it holds counts; inside one that claims nothing, nothing is told.
+    assert_eq!(told, ["a/y mod.rs", "c none", "d empty"]);
+    Ok(())
+}
+
+#[test]
+fn the_layers_inside_a_chain_are_named_from_there() -> Result<()> {
+    let spec: Spec = CROWDED.parse()?;
+    let inside = |names: &[&str]| -> Vec<String> {
+        spec.layers().inside(&chain(names)).iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(inside(&[]), ["a", "a/x", "a/y", "b", "c", "d", "d/z"]);
+    assert_eq!(inside(&["a"]), ["x", "y"]);
+    assert_eq!(inside(&["q"]), Vec::<String>::new());
+    let line = spec.layers().get(&chain(&["a", "y"])).map(|layer| layer.line().number());
+    assert_eq!(line, Some(4));
+    assert!(spec.layers().get(&chain(&["y"])).is_none());
     Ok(())
 }
