@@ -2,13 +2,8 @@
 
 use lang::DeclarationId;
 
-use packaging::Source;
-use word::path::starts;
-
-use super::Site;
-use crate::{Origin, Outside, Target};
 use crate::{
-    package::Borders,
+    Origin, Outside, Target,
     symbol::{Overloads, PartialMap},
     unit::Units,
 };
@@ -148,21 +143,4 @@ impl Resolution {
             Self::Outside(outside) => outside.into(),
         }
     }
-}
-
-/// Where `text`, named at `site`, leads when it is in no file here: the package from outside that a
-/// manifest around it needs, as `borders` has them,, the root of the language's own library it starts with,
-/// or nothing known.
-pub(crate) fn outside(borders: &Borders, site: Site, text: &str) -> Outside {
-    let language = site.language;
-    if let Some(one) = borders.dependency(language, site.units.file_of(site.from), text) {
-        return match one.source {
-            Source::Local(_) => Outside::Unknown,
-            _ => Outside::External(one.package.clone()),
-        };
-    }
-    let separator = &language.definition.modules.separator;
-    let library = language.definition.package.iter().flat_map(|package| &package.library);
-    let mut library = library.filter(|root| starts(text, root, separator));
-    library.next().map_or(Outside::Unknown, |root| Outside::Library(root.clone()))
 }

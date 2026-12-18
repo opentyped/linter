@@ -12,7 +12,7 @@ use packaging::{Dependency, Linking, Package, Source, Visibility, alias};
 use pathfinding::directed::dfs::dfs_reach;
 use word::path::{above, starts};
 
-use crate::File;
+use crate::{File, Outside};
 
 /// Of each file of the project, the package it is in and the one that bounds what its code sees,
 /// where a manifest does; and the names the project has for paths of its own.
@@ -163,6 +163,22 @@ impl<'a> Borders<'a> {
         let named = named.into_iter().filter(|package| package.called().len() == longest);
         // When several share a name, the name does not say which.
         named.exactly_one().ok().map(|package| (package, longest))
+    }
+
+    /// Where `text`, named in the file `file` in `language`, leads when it is in no file here: the
+    /// package from outside that a manifest around it needs, the root of the language's own
+    /// library it starts with, or nothing known.
+    pub(crate) fn outside(&self, language: &Language, file: u32, text: &str) -> Outside {
+        if let Some(one) = self.dependency(language, file, text) {
+            return match one.source {
+                Source::Local(_) => Outside::Unknown,
+                _ => Outside::External(one.package.clone()),
+            };
+        }
+        let separator = &language.definition.modules.separator;
+        let library = language.definition.package.iter().flat_map(|package| &package.library);
+        let mut library = library.filter(|root| starts(text, root, separator));
+        library.next().map_or(Outside::Unknown, |root| Outside::Library(root.clone()))
     }
 
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the

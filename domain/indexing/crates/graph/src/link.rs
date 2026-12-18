@@ -6,7 +6,7 @@ mod signatures;
 use std::{collections::HashMap, slice};
 
 use crate::{Declaration, Types};
-use lang::{DeclarationId, Language, unit::reference::Start};
+use lang::{DeclarationId, Include, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
@@ -130,8 +130,7 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
         return dependencies(resolver, file);
     }
     let includes = resolver.units.names[at as usize].includes.iter();
-    let files =
-        includes.map(|one| beside_file(resolver, file, one.declaration, one.point.line, &one.path));
+    let files = includes.map(|one| beside_file(resolver, file, one));
     found.into_iter().flatten().chain(files).collect()
 }
 
@@ -147,22 +146,16 @@ fn dependencies(resolver: &Resolver, file: &File) -> Vec<Reference> {
     })
 }
 
-/// What is at `path` from the directory of `file`, which names it.
-fn beside_file(
-    resolver: &Resolver,
-    file: &File,
-    from_node: DeclarationId,
-    line: u32,
-    path: &str,
-) -> Reference {
-    let units = resolver.units;
+/// What `include` names by its path from the directory of `file`, which has it.
+fn beside_file(resolver: &Resolver, file: &File, include: &Include) -> Reference {
+    let (units, Include { declaration, point, path }) = (resolver.units, include);
     let at = units.beside(file, path);
     // One in no known language has no node.
     let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(units, at));
     let name = along(parent(&file.path), path);
     let (name, target) = (Name::imported(name), lead.target(units));
-    let test = units.declaration(from_node).test;
-    Reference { from: from_node, line, name, target, test, imported: true }
+    let test = units.declaration(*declaration).test;
+    Reference { from: *declaration, line: point.line, name, target, test, imported: true }
 }
 
 fn depends(

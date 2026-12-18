@@ -11,7 +11,7 @@ use lang::{
 };
 use word::path::{parent, within};
 
-use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
+use super::{Export, Resolution, Resolver, Role, Site, Want};
 use crate::{
     Name, Origin,
     module::{Modules, Place},
@@ -63,7 +63,7 @@ pub(crate) fn lead(
 fn unplaced(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
     let (borders, file) = (&resolver.borders, site.units.file_of(site.from));
     let Some((own, _)) = borders.longest(site.language, file, &path.text) else {
-        return Resolution::Outside(outside(borders, site, &path.text));
+        return Resolution::Outside(borders.outside(site.language, file, &path.text));
     };
     let file = resolver.units.get_by_path(&own.path);
     file.map_or(Resolution::UNKNOWN, |file| Resolution::file(resolver.units, file))
@@ -248,7 +248,9 @@ impl<'a> Trail<'a> {
         let (modules, borders) = (&resolver.modules, &resolver.borders);
         let Some(place) = locate(modules, borders, site, import.bound(), rest) else {
             let name = Name::of(&language.definition.modules, import.bound(), rest);
-            return vec![Origin { name, outside: outside(borders, site, &import.bound().text) }];
+            let file = resolver.units.file_of(import.declaration);
+            let outside = borders.outside(language, file, &import.bound().text);
+            return vec![Origin { name, outside }];
         };
         self.passed(resolver, &place)
     }
