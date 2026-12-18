@@ -30,7 +30,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         Finding::at(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
-    let paths = place.files.iter().flat_map(|path| parts(place, path.text()));
+    let paths = place.files.iter().flat_map(|path| parts(&place.instances, path.text()));
     for path in paths.collect::<BTreeSet<_>>() {
         let name = path.rsplit('/').next().unwrap_or_default();
         // What a file ends in says its format.
@@ -52,10 +52,11 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     Ok(found)
 }
 
-/// `path` and every directory it is in that is of the layer: what is above is not called here.
-fn parts<'a>(place: &'a Place, path: &'a str) -> impl Iterator<Item = &'a str> {
-    let instances = || place.instances.iter().filter(|instance| path.starts_with(instance.text()));
-    let start = instances().map(|instance| instance.text().len()).max().unwrap_or_default();
+/// `path` and every directory it is in that is of the layer, whose `instances` these are: what is above is not called
+/// here.
+fn parts<'a>(instances: &'a [Path], path: &'a str) -> impl Iterator<Item = &'a str> {
+    let within = instances.iter().filter(|instance| word::path::within(instance.text(), path));
+    let start = within.map(|instance| instance.text().len()).max().unwrap_or_default();
     let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
 }
@@ -70,3 +71,18 @@ fn is_named(declaration: &Declaration) -> bool {
 }
 
 sdk::rule!(check);
+
+#[cfg(test)]
+mod tests {
+    use sdk::Path;
+
+    use super::parts;
+
+    #[test]
+    fn a_path_is_in_an_instance_by_its_directories() {
+        let instances = [Path::from("a"), Path::from("a/b")];
+        let all: Vec<&str> = parts(&instances, "a/bc/d.rs").collect();
+        assert_eq!(all, ["a", "a/bc", "a/bc/d.rs"]);
+        assert_eq!(parts(&[Path::default()], "a/b").collect::<Vec<_>>(), ["a", "a/b"]);
+    }
+}

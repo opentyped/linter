@@ -14,8 +14,11 @@ use std::collections::BTreeSet;
 
 use sdk::{Finding, Path, Pattern, Place, Programs, Refusal, Repository, Setting, Verdict};
 
+/// What each directory must have, and what alone it may.
 struct Files {
+    /// Paths of files, from the directory.
     require: Vec<String>,
+    /// Names of what is directly inside.
     only: Option<Pattern>,
 }
 
@@ -40,7 +43,7 @@ impl Files {
     }
 
     /// Adds what is wrong in `directory`, which has the files `inside`.
-    fn look(&mut self, directory: &Path, inside: &[&str], found: &mut Vec<Finding>) {
+    fn look(&self, directory: &Path, inside: &[&str], found: &mut Vec<Finding>) {
         for missing in self.require.iter().filter(|path| !inside.contains(&path.as_str())) {
             let below = format!("{missing}/");
             let message = if inside.iter().any(|path| path.starts_with(&below)) {
@@ -50,20 +53,20 @@ impl Files {
             };
             found.push(Finding::at(directory, None, message));
         }
-        let Some(only) = &mut self.only else { return };
+        let Some(only) = &self.only else { return };
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
         let names: BTreeSet<String> = inside.iter().map(|path| top(path)).collect();
         for name in &names {
             let allowed = only.find(name.as_str()).is_some();
             if !allowed && !self.require.iter().any(|path| top(path) == *name) {
-                found.push(Finding::stray(&directory.join(name), &only));
+                found.push(Finding::stray(&directory.join(name), only));
             }
         }
     }
 }
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let (mut files, mut found) = (Files::read(setting)?, Vec::new());
+    let (files, mut found) = (Files::read(setting)?, Vec::new());
     for directory in &place.instances {
         // What the layer's path matches may be a file.
         if repository.file(directory).exists {

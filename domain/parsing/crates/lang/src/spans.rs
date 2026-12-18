@@ -21,8 +21,8 @@ impl Spans {
     /// Whether one of them is all in `span`.
     pub(crate) fn inside(&self, span: Span) -> bool {
         let first = self.all.partition_point(|one| one.start < span.start);
-        let from = self.all[first..].iter().take_while(|one| one.start <= span.end);
-        from.into_iter().any(|one| one.end <= span.end)
+        let mut from = self.all[first..].iter().take_while(|one| one.start <= span.end);
+        from.any(|one| one.end <= span.end)
     }
 }
 

@@ -4,7 +4,7 @@ use graph::Ties;
 use std::collections::HashMap;
 
 use anyhow::Result;
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use host::{Layout, Repository};
 use serde::Serialize;
 use spec::{Layers, layer::Chain};
@@ -35,7 +35,7 @@ struct Told {
 impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { root, spec, graph, .. } = Setup::locked(arch)?.repository()?;
+        let Repository { root, spec, graph, .. } = Linter::locked(arch)?.repository()?;
         let ties = Ties::of(&graph);
         let clusters = ties.clusters(&graph)?;
         let mut cluster_of = HashMap::new();

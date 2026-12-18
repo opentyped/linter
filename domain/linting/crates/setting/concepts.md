@@ -1,7 +1,7 @@
 # Concepts: a line of the spec, and what it says to its reader
 
-A line is a form, the `Setting` its reader is given. Its reader asks for its parts, and each part is ticked as it
-is given. When the reader is done, whatever was left unticked is a `Refusal`.
+A line is a form, the `Setting` its reader is given. Its reader asks for its parts, and each part is marked read as
+it is given. When the reader is done, whatever was left unread is a `Refusal`.
 
 The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and its `Line` is already a line of a
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
@@ -51,31 +51,31 @@ shown as one sentence: the name, then the fault's words. It carries no line numb
 
 ### Entities, each with what of it was read
 
-The ticks are the state here. A `Tick` is made once and never taken back. It is a `OnceLock`, as the spec's checks,
-which hold their lines, are shared by threads; it is never written into text, so a line read back from text has
-read nothing. Two lines written the same are still two lines, each read on its own.
+What was read is the state here. A `Read` marks that a part was asked for; once set it is never taken back. It is a
+`OnceLock`, as the spec's checks, which hold their lines, are shared by threads; it is never written into text, so a
+line read back from text has read nothing. Two lines written the same are still two lines, each read on its own.
 
-- **`Arguments`**: the values written after a line's name, read as a whole. It holds them in order and one tick.
-  Every ask ticks all of them, even an ask that is then refused. It is asked `values()` → the values;
+- **`Arguments`**: the values written after a line's name, read as a whole. It holds them in order and one `Read`.
+  Every ask reads all of them, even an ask that is then refused. It is asked `values()` → the values;
   `texts()` → the texts, or `NotText` with the first that is not one; `one()` → the one text, `NotText`, or
   `NotOneArgument`, kind judged before count; `unread()` → the first argument if never asked, or none. It needs
-  `Value`, `Tick` and `Fault`.
-- **`Property`**: the value written after a key. It holds a `Value` and one tick. It is asked `read::<T>()` → the
-  value as a `T`, or serde's error, ticking it either way; `is_read()`. It needs `Value` and `Tick`.
+  `Value`, `Read` and `Fault`.
+- **`Property`**: the value written after a key. It holds a `Value` and one `Read`. It is asked `read::<T>()` → the
+  value as a `T`, or serde's error, reading it either way; `is_read()`. It needs `Value` and `Read`.
 - **`PropertyMap`**: the properties written on a line, by key. It is asked `get::<T>(key)` → the `T`;
   `MissingProperty` when not written and `T` takes nothing (an `Option` takes nothing, as `None`); or `WrongKind`.
-  Asking for a key not written ticks nothing. `unread()` → the key of a property not read: the first by key, the
+  Asking for a key not written reads nothing. `unread()` → the key of a property not read: the first by key, the
   same each time. It needs `Property` and `Fault`.
 - **`Setting`**: one line of the spec, as written. It alone answers for the line as a whole: it names each fault of
   its parts in a `Refusal`, and is what is written as text. It holds a name, `Arguments`, a `PropertyMap`, the lines
-  inside in order, and one tick: whether the lines inside were asked for. It is asked:
+  inside in order, and one `Read`: whether the lines inside were asked for. It is asked:
   - `name()`;
   - `arguments()`, `texts()`, `argument()`, `property::<T>(key)`: its parts' answers, each fault a refusal of its
     name;
-  - `inside()` → the lines inside, in order, ticking only that they were asked for;
+  - `inside()` → the lines inside, in order, reading only that they were asked for;
   - `unread()` → the first refusal of what was never read, or none.
 
-  It is `Serialize` and `Deserialize`, which is its text. It needs `Arguments`, `PropertyMap`, `Value`, `Tick`,
+  It is `Serialize` and `Deserialize`, which is its text. It needs `Arguments`, `PropertyMap`, `Value`, `Read`,
   `Fault`, `Refusal`, and `Setting` for the lines inside.
 
 ## 2. How the smaller make the larger
@@ -83,10 +83,10 @@ read nothing. Two lines written the same are still two lines, each read on its o
 ```
 Setting
 ├── name
-├── Arguments ── Value*, Tick
-├── PropertyMap ── key → Property ── Value, Tick
+├── Arguments ── Value*, Read
+├── PropertyMap ── key → Property ── Value, Read
 ├── Setting*                             (inside: a line is made of smaller lines, a tree)
-└── Tick                                 (whether the lines inside were asked for)
+└── Read                                 (whether the lines inside were asked for)
 Refusal ── name, Fault
 Fault ── Value, key, serde's error
 ```
@@ -95,10 +95,10 @@ Fault ── Value, key, serde's error
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | `Float`, `Tick` | nothing |
+| 0 | `Float`, `Read` | nothing |
 | 1 | `Value` | `Float` |
 | 2 | `Fault` | `Value` |
-| 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Tick`, `Fault`. `Property`: `Value`, `Tick` |
+| 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Read`, `Fault`. `Property`: `Value`, `Read` |
 | 4 | `PropertyMap` | `Property`, `Fault` |
 | 5 | `Setting` | layers 0–4, and the lines inside |
 
@@ -106,8 +106,9 @@ Every need points to a lower layer. `Arguments`, `Property` and `PropertyMap` do
 they give a `Fault`, or serde's error, and the `Setting` names it. The one self-reference is a `Setting` holding the
 lines inside it: a tree, one concept.
 
-Modules, none needing one above it: `float`, `value`, `tick`, `fault`, `refusal`, `arguments`, `property`,
-`properties` (`PropertyMap`), `setting`.
+Modules, none needing one above it: `read`; `value`, with `value/float`, as a float is a kind of value; `refusal`,
+with `refusal/fault`, as a fault is the part of a refusal that has no name yet; `arguments`, `property`, `properties`
+(`PropertyMap`), `setting`. `Arguments` and `PropertyMap` reach `refusal` only for its `Fault`, which is below them.
 
 ## 4. Main flows
 
@@ -123,13 +124,13 @@ setting.property::<T>(key):
   properties.get::<T>(key)
     p = the property at key          or   -> T from nothing (None), or MissingProperty(key)
     p.read::<T>()
-      tick p
+      mark p read
       T from p's value, by serde     or   -> WrongKind(key, serde's error)
   a fault f                               -> Refusal(name, f)
 
 setting.texts():                                 -- avoids "a" "b"
   arguments.texts()
-    tick all
+    mark all read
     the first that is not a Text v        -> NotText(v)
     the texts
   a fault f                               -> Refusal(name, f)
@@ -143,7 +144,7 @@ setting.argument():                              -- returns "Result"
 
 setting.arguments():
   arguments.values()
-    tick all
+    mark all read
     the values, as written
 
 setting.unread():
@@ -188,15 +189,17 @@ more case and its sentence; nothing that makes the others changes.
   side, which read the line back. For a line of the spec's own, it is the spec.
 - When several properties were not read, the one told is the first by key: the properties are kept by key, and
   the requirement asks one, the same each time.
-- Asking for the lines inside ticks only that they were asked for. Every line inside is given; none is chosen.
-- The lines inside are the `Setting`'s own list and tick, not a type of their own as `Arguments` are: that type would
-  hold `Setting`s and be held by one, a circle between two files.
+- Asking for the lines inside reads only that they were asked for. Every line inside is given; none is chosen.
+- The lines inside are the `Setting`'s own list and `Read`, not a type of their own as `Arguments` are: that type
+  would hold `Setting`s and be held by one, a circle between two files.
+- The properties are a `PropertyMap`, not `Properties`: a type that wraps a map is named for what it holds, with
+  `Map`, as it is asked by a key. Its file is `properties.rs`, as a file's name is one word.
 - `argument()` judges kind before count, as `texts()` does and as a value of the wrong kind is wrong at any count:
   `returns 3 4` is `` `returns`: expected text, found 3 ``.
 - A property not written, asked for as what may not be left out, names the key alone, as the requirement says:
   `` `lines` takes `max=` ``. Serde's words are told only of a value written of the wrong kind, and are the
   words of that refusal: `` `lines`: `max` is something else: invalid type: string "forty", expected u32 ``.
-- The tick of a property is the property's own: it is read once asked for by its key, whether it is then
+- The `Read` of a property is the property's own: it is read once asked for by its key, whether it is then
   given or refused.
 - A value is shown as the spec writes it: yes or no as `#true` and `#false`, a text in double quotes and a number as
   JSON writes them, which for what the spec takes is as KDL writes them: `0.5`, `2.0`. A float is finite: the spec

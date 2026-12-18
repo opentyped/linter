@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Value, fault::Fault, property::Property};
+use crate::{Value, property::Property, refusal::Fault};
 
 /// The properties written on a line, by their keys.
 #[derive(Clone, Debug, Serialize, Deserialize)]

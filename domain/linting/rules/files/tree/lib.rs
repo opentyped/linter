@@ -48,8 +48,10 @@ fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verd
         let files = place.files.iter().filter_map(|path| path.inside(&root));
         let files: Vec<&str> = files.collect();
         if files.is_empty() {
-            // A layer may have files of its own, beside its directories.
-            let is_file = below.is_empty() && place.files.iter().any(|path| is_file(path, &root));
+            // A layer may have files of its own, beside its directories: the instance is one, with or
+            // without what it ends in.
+            let is = |path: &Path| word::path::starts(path.text(), root.text(), ".");
+            let is_file = below.is_empty() && place.files.iter().any(is);
             if !is_file {
                 found.push(Finding::unmatched(root.text()));
             }
@@ -58,12 +60,6 @@ fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verd
         Scope { contents: &contents, outer: None }.check(&root, &files, &mut found);
     }
     Ok(found)
-}
-
-/// Whether the file at `path` is what is called `instance`, with or without what it ends in.
-fn is_file(path: &Path, instance: &Path) -> bool {
-    let rest = path.text().strip_prefix(instance.text());
-    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 impl<'a> Scope<'a> {
@@ -87,8 +83,8 @@ impl<'a> Scope<'a> {
                 continue;
             };
             found.extend(entry.misnamed(name).map(|wrong| Finding::at(&at(name), None, wrong)));
-            if let Some(inside) = directories.get(name).filter(|_| *is_directory) {
-                let inner = Scope { contents: &entry.contents, outer: Some(scope) };
+            if let (Some(inside), Some(contents)) = (directories.get(name), &entry.contents) {
+                let inner = Scope { contents, outer: Some(scope) };
                 inner.check(&at(name), inside, found);
             }
         }

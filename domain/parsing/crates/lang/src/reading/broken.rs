@@ -11,7 +11,8 @@ use crate::{Point, language::Capture};
 /// first syntax `matches` say the grammar took for what it is not.
 pub(crate) fn broken(tree: &Tree, matches: &Matches) -> Option<u32> {
     // What a pattern knows by a `@_name` is no mistake of the grammar.
-    let known: HashSet<usize> = matches.ids(Capture::Own);
+    let known = matches.captures().filter(|(_, capture, _)| *capture == Capture::Own);
+    let known: HashSet<usize> = known.map(|(.., node)| node.id()).collect();
     let misread = matches
         .captures()
         .filter(|(_, capture, node)| *capture == Capture::Broken && !known.contains(&node.id()));

@@ -1,7 +1,7 @@
 use std::fmt::{self, Formatter};
 
 use anyhow::Result;
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use host::{Finding, Line, Report, Trust};
 
 /// What every check of `arch` finds, as far as `trust` lets, of what is in one of `paths`, files or directories as
@@ -13,7 +13,7 @@ use host::{Finding, Line, Report, Trust};
 pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Report> {
     let within = paths.iter().map(|path| arch.root.existing(path));
     let within = within.collect::<Result<Vec<_>>>()?;
-    let mut report = Setup::locked(arch)?.check(trust)?;
+    let mut report = Linter::locked(arch)?.check(trust)?;
     report.narrow(&within);
     Ok(report)
 }
