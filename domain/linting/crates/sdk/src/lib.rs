@@ -37,12 +37,12 @@ pub mod programs;
 pub mod reference;
 mod refusal;
 mod repository;
-mod rule;
+mod serve;
 mod verdict;
 
-#[doc(hidden)]
-pub use bindings::{Guest, Request, export};
 pub use code::Code;
+#[doc(hidden)]
+pub use config::doc;
 pub use config::{Config, Level, Value};
 pub use declaration::Declaration;
 pub use dependency::Dependency;
@@ -58,7 +58,8 @@ pub use programs::Programs;
 pub use reference::Reference;
 pub use refusal::Refusal;
 pub use repository::Repository;
-pub use rule::{Check, Rule};
+#[doc(hidden)]
+pub use serve::serve;
 pub use verdict::Verdict;
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.
@@ -67,18 +68,18 @@ macro_rules! rule {
     ($check:path) => {
         struct Module;
 
-        const RULE: $crate::Rule = $crate::Rule::new(include_str!("lib.rs"), $check);
-
-        impl $crate::Guest for Module {
+        impl $crate::bindings::Guest for Module {
             fn about() -> String {
-                RULE.describe()
+                $crate::doc(include_str!("lib.rs"))
             }
 
-            fn check(request: $crate::Request) -> Result<Vec<$crate::bindings::Finding>, String> {
-                RULE.serve(request)
+            fn check(
+                request: $crate::bindings::Request,
+            ) -> Result<Vec<$crate::bindings::Finding>, String> {
+                $crate::serve($check, request)
             }
         }
 
-        $crate::export!(Module with_types_in $crate::bindings);
+        $crate::bindings::export!(Module with_types_in $crate::bindings);
     };
 }
