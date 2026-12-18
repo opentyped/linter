@@ -9,14 +9,14 @@ use store::note;
 
 use crate::{Team, subject::Subject};
 
-/// What can be asked of architects.
+/// What can be asked of the architects: by an agent, as a tool of its own each.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[expect(
     clippy::empty_enum_variants_with_brackets,
     reason = "what a tool takes is an object, also when there is nothing in it"
 )]
-pub enum Judge {
+pub enum Question {
     /// List the architects: agents that each judge one thing of an architecture, in the order they work, and
     /// whose work holds. The linter says so, and not who did it.
     Architects {},
@@ -35,13 +35,13 @@ pub enum Judge {
     },
 }
 
-impl Judge {
+impl Question {
     /// The answer, for the repository `directory` is in.
     ///
     /// # Errors
     ///
     /// When an architect is not ready, or the code or the spec does not read.
-    pub fn run(&self, directory: &Path, cache: &Cache) -> Result<String> {
+    pub fn answer(&self, directory: &Path, cache: &Cache) -> Result<String> {
         let team = Team::of(directory, cache)?;
         match self {
             Self::Architects {} => Ok(team.says()?.join("\n")),
@@ -66,4 +66,15 @@ impl Judge {
             }
         }
     }
+}
+
+/// The names of the architects of the repository `directory` is in, in the order they work: what they noted is
+/// shown so.
+///
+/// # Errors
+///
+/// When one does not read.
+pub fn order(directory: &Path, cache: &Cache) -> Result<Vec<String>> {
+    let team = Team::of(directory, cache)?;
+    Ok(team.all().iter().map(|one| one.definition.name.clone()).collect())
 }

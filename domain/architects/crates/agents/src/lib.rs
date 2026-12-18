@@ -3,13 +3,13 @@
 //! own, as the plan says, with the tools of this server.
 
 mod architect;
-mod judge;
 mod order;
 mod plan;
+mod question;
 mod subject;
 mod team;
 
-pub use architect::{Architect, Definition, Done, Skill};
-pub use judge::Judge;
-pub use order::ordered;
-pub use team::Team;
+pub(crate) use architect::{Architect, Definition, Done};
+pub(crate) use order::ordered;
+pub use question::{Question, order};
+pub(crate) use team::Team;

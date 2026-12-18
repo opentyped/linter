@@ -11,7 +11,7 @@ impl Team {
     /// # Errors
     ///
     /// When the code or the spec does not read.
-    pub fn plan(&self) -> Result<String> {
+    pub(crate) fn plan(&self) -> Result<String> {
         let all = self.all().iter();
         let (changes, rest): (Vec<&Architect>, Vec<&Architect>) =
             all.partition(|one| !one.definition.writes.is_empty());

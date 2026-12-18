@@ -35,7 +35,7 @@ fn circle<'a>(
 /// # Errors
 ///
 /// When one waits for another that is not there, or they wait for each other.
-pub fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>> {
+pub(crate) fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>> {
     for one in all.iter().map(|one| &one.definition) {
         for before in one.after.iter().filter(|before| *before != ALL) {
             let known = all.iter().any(|other| other.definition.name == *before);
@@ -86,7 +86,6 @@ mod tests {
             all.iter().map(|one| &*one.definition.name).collect::<Vec<_>>(),
             ["a", "b", "c"]
         );
-        assert!(all[0].may_write("arch.spec") && !all[0].may_write("src/a/b.rs"));
         assert_eq!(all[0].knows[0].text, "all of a");
         let wrong = |all| ordered(all).err().map(|error| error.to_string()).unwrap_or_default();
         assert_eq!(wrong(vec![one("a", "b")?, one("b", "a")?]), "`a` after `b`, and `b` after `a`");

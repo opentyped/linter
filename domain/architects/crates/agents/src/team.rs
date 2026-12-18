@@ -9,7 +9,7 @@ use spec::Spoken;
 use crate::{Architect, Definition, Done, ordered, subject::Subject};
 
 /// The architects of a repository, in the order they work.
-pub struct Team {
+pub(crate) struct Team {
     /// Where its repository is.
     root: PathBuf,
     arch: Option<Arch>,
@@ -38,7 +38,7 @@ impl Team {
     /// # Errors
     ///
     /// When one does not read.
-    pub fn of(directory: &Path, cache: &Cache) -> Result<Self> {
+    pub(crate) fn of(directory: &Path, cache: &Cache) -> Result<Self> {
         let arch = Arch::find(directory, cache)?;
         let mut all = Vec::new();
         if let Some(arch) = &arch {
@@ -63,7 +63,7 @@ impl Team {
 
     /// Each of them.
     #[must_use]
-    pub fn all(&self) -> &[Architect] {
+    pub(crate) fn all(&self) -> &[Architect] {
         &self.all
     }
 
@@ -72,14 +72,14 @@ impl Team {
     /// # Errors
     ///
     /// When there is none.
-    pub fn find(&self, name: &str) -> Result<&Architect> {
+    pub(crate) fn find(&self, name: &str) -> Result<&Architect> {
         let found = self.all.iter().find(|one| one.definition.name == name);
         found.with_context(|| format!("no architect is called `{name}`"))
     }
 
     /// What `done` asks for and is not so.
     #[must_use]
-    pub fn missing(&self, done: &Done) -> Vec<String> {
+    pub(crate) fn missing(&self, done: &Done) -> Vec<String> {
         if !done.is_held() {
             return Vec::new();
         }
@@ -118,7 +118,7 @@ impl Team {
     /// # Errors
     ///
     /// When there is none, or another comes first.
-    pub fn ready(&self, name: &str, subject: Option<&str>) -> Result<&Architect> {
+    pub(crate) fn ready(&self, name: &str, subject: Option<&str>) -> Result<&Architect> {
         let one = self.find(name)?;
         let named = one.definition.after.iter().map(|before| self.find(before));
         let mut before: Vec<&Architect> =
@@ -137,7 +137,7 @@ impl Team {
     /// All that `one` is told, of `subject` or of all the code.
     #[must_use]
     pub(crate) fn told(&self, one: &Architect, subject: Option<&Subject>) -> String {
-        let Architect { definition: one, knows, .. } = one;
+        let Architect { definition: one, knows } = one;
         let one = &one.of(subject.map(|subject| subject.directory.as_str()));
         let missing = self.missing(&one.done);
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
@@ -183,7 +183,7 @@ impl Team {
     /// # Errors
     ///
     /// When what is accepted does not read.
-    pub fn says(&self) -> Result<Vec<String>> {
+    pub(crate) fn says(&self) -> Result<Vec<String>> {
         let mut lines = Vec::new();
         for Architect { definition: one, .. } in &self.all {
             let missing = self.missing(&one.of(None).done);

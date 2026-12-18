@@ -1,5 +1,5 @@
 use anyhow::{Context as _, Result, ensure};
-use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use globset::GlobBuilder;
 use include_dir::{Dir, File};
 use serde::Deserialize;
 
@@ -12,45 +12,45 @@ const SUBJECT: &str = "{subject}";
 /// One, as written in its file.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Definition {
+pub(crate) struct Definition {
     /// What it is called.
-    pub name: String,
+    pub(crate) name: String,
     /// What it is for, in a few words.
-    pub about: String,
+    pub(crate) about: String,
     /// Those whose work has to hold before it starts; `*` is all the others, and it sums up what they said.
     #[serde(default)]
-    pub after: Vec<String>,
+    pub(crate) after: Vec<String>,
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default)]
-    pub writes: Vec<String>,
+    pub(crate) writes: Vec<String>,
     /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
     /// that is to design from what is asked, and not from what there is, reads only what is asked.
     #[serde(default)]
-    pub reads: Vec<String>,
+    pub(crate) reads: Vec<String>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     skills: Vec<String>,
     /// When it is done, for one that changes something.
     #[serde(default)]
-    pub done: Done,
+    pub(crate) done: Done,
     /// What it is to do.
-    pub brief: String,
+    pub(crate) brief: String,
 }
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who
 /// did it.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Done {
+pub(crate) struct Done {
     /// Files that are there.
     #[serde(default)]
-    pub files: Vec<String>,
+    pub(crate) files: Vec<String>,
     /// Rules the spec has a check of.
     #[serde(default)]
-    pub rules: Vec<String>,
+    pub(crate) rules: Vec<String>,
     /// Whether nothing may be found.
     #[serde(default)]
-    pub clean: bool,
+    pub(crate) clean: bool,
 }
 
 impl Done {
@@ -62,25 +62,24 @@ impl Done {
 
 /// One, with what it should know.
 #[derive(Clone, Debug)]
-pub struct Architect {
+pub(crate) struct Architect {
     /// What its file says.
-    pub definition: Definition,
+    pub(crate) definition: Definition,
     /// Its skills, read.
-    pub knows: Vec<Skill>,
-    own: GlobSet,
+    pub(crate) knows: Vec<Skill>,
 }
 
 /// Something an architect should know.
 #[derive(Clone, Debug)]
-pub struct Skill {
+pub(crate) struct Skill {
     /// All of it, in Markdown.
-    pub text: String,
+    pub(crate) text: String,
 }
 
 impl Definition {
     /// The same, for the directory `subject` of the code, or all of it.
     #[must_use]
-    pub fn of(&self, subject: Option<&str>) -> Self {
+    pub(crate) fn of(&self, subject: Option<&str>) -> Self {
         let fill = |text: &String| match subject {
             Some(subject) => text.replace(SUBJECT, subject),
             None => text.replace(&format!("{SUBJECT}/"), "").replace(SUBJECT, "."),
@@ -95,7 +94,7 @@ impl Definition {
 
     /// Whether it comes after all the others, and sums up what they said.
     #[must_use]
-    pub fn is_last(&self) -> bool {
+    pub(crate) fn is_last(&self) -> bool {
         self.after.iter().any(|one| one == ALL)
     }
 
@@ -151,17 +150,13 @@ impl Architect {
     /// # Errors
     ///
     /// When it is not one, or a skill is not to be had.
-    pub fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
+    pub(crate) fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
         let Definition { name, done, brief, writes, reads, skills, after, .. } = &definition;
         let held = done.is_held() || writes.is_empty();
         ensure!(held, "`{name}` changes files, and does not say when it is done");
         ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
-        let mut own = GlobSetBuilder::new();
-        for path in writes {
-            own.add(GlobBuilder::new(path).literal_separator(true).build()?);
-        }
-        for path in reads {
+        for path in writes.iter().chain(reads) {
             GlobBuilder::new(path).literal_separator(true).build()?;
         }
         let read = |name: &String| {
@@ -184,7 +179,7 @@ impl Architect {
             notes,
             "`{name}` changes nothing, and reads only some files or says when it is done"
         );
-        Ok(Self { knows, own: own.build()?, definition })
+        Ok(Self { definition, knows })
     }
 
     /// The one `file` is, which knows what of `skills` it names.
@@ -193,11 +188,5 @@ impl Architect {
         let skill =
             |name: &str| text(skills.get_file(format!("{name}.md")).context("it is not there")?);
         Self::parse(&text(file)?, skill).with_context(|| file.path().display().to_string())
-    }
-
-    /// Whether what is at `path` is for it to change.
-    #[must_use]
-    pub fn may_write(&self, path: &str) -> bool {
-        self.own.is_match(path)
     }
 }

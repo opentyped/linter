@@ -7,7 +7,7 @@ use std::{
     process::ExitCode,
 };
 
-use agents::{Judge, Team};
+use agents::{Question, order};
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
@@ -51,13 +51,12 @@ fn main() -> Result<ExitCode> {
     let cache = Cache::own()?;
     // What the tools of `mcp` answer, the same.
     let asked = match command {
-        Command::List => Judge::Architects {},
-        Command::Plan => Judge::Plan {},
-        Command::Told { name, subject } => Judge::Architect { name, subject },
+        Command::List => Question::Architects {},
+        Command::Plan => Question::Plan {},
+        Command::Told { name, subject } => Question::Architect { name, subject },
         Command::Notes { names } => {
-            let (team, index) = (Team::of(&directory, &cache)?, Index::open(&directory, &cache)?);
-            let all = team.all().iter().map(|one| &one.definition.name);
-            for name in all.filter(|name| names.is_empty() || names.contains(name)) {
+            let (all, index) = (order(&directory, &cache)?, Index::open(&directory, &cache)?);
+            for name in all.iter().filter(|name| names.is_empty() || names.contains(name)) {
                 for note in note::db::by(&index.store, name)?.iter() {
                     line(&noted(note));
                 }
@@ -65,7 +64,7 @@ fn main() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
     };
-    line(&asked.run(&directory, &cache)?);
+    line(&asked.answer(&directory, &cache)?);
     Ok(ExitCode::SUCCESS)
 }
 
