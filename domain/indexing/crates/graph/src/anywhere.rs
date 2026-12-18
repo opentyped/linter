@@ -8,11 +8,11 @@ use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
 
 use crate::{
     Name, Target,
-    addresses::Addresses,
     ancestry::Ancestry,
     meaning::Meaning,
     memo::{Memo, kept},
     name::Role,
+    package::Packages,
     scope::{Site, only},
     sight::Sight,
     source::{Code, Declaration},
@@ -22,14 +22,14 @@ use crate::{
 /// Names that are looked up from the inside out.
 pub(crate) struct Anywhere<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
-    pub(crate) addresses: &'i Addresses<'a>,
+    pub(crate) packages: &'i Packages<'a>,
     /// What imports of everything are of, by where each is kept.
     pub(crate) sources: &'i Memo<usize, Vec<String>>,
 }
 
 impl<'i> Anywhere<'i, '_> {
     const fn sight<'s>(&'s self, site: Site<'s>) -> Sight<'s> {
-        Sight::new(&self.addresses.packages, site)
+        Sight::new(self.packages, site)
     }
 
     /// What `path` is at `site`, and its name in full; nothing when it is local.
@@ -217,7 +217,7 @@ impl<'i> Anywhere<'i, '_> {
     /// The imports that every file of the package `site` is in has.
     pub(crate) fn imports_of_all(&self, site: Site) -> Vec<&'i Binding> {
         let package = |path: &str| {
-            let around = self.addresses.packages.around(site.language, path);
+            let around = self.packages.around(site.language, path);
             around.first().map(|one| one.directory())
         };
         let own = package(&site.from.file().path);

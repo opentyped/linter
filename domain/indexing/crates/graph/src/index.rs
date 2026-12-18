@@ -9,12 +9,12 @@ use manifest::Settings;
 
 use crate::{
     File, Name, Package, Reference, Target,
-    addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
     imported::{Imported, from},
     meaning::Meaning,
     memo::{Memo, Opened, kept},
+    module::Modules,
     name::Role,
     package::{Aliases, Packages},
     scope::{Site, only},
@@ -24,7 +24,9 @@ use crate::{
 /// Everything names are looked up in.
 pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
-    addresses: Addresses<'a>,
+    modules: Modules<'a>,
+    packages: Packages<'a>,
+    aliases: Aliases<'a>,
     /// What names came to with everything of something.
     opened: Memo<Opened, Option<Meaning>>,
     /// What imports of everything are of, by where each is kept.
@@ -53,7 +55,9 @@ impl<'a> Index<'a> {
                 parts,
                 arity,
             },
-            addresses: Addresses::new(files, names, packages, Aliases(settings)),
+            modules: Modules::new(files, names),
+            packages,
+            aliases: Aliases(settings),
             opened: Memo::new(files.all.len()),
             sources: Memo::new(files.all.len()),
         };
@@ -74,12 +78,17 @@ impl<'a> Index<'a> {
 
     /// Where files are modules.
     const fn imported(&self) -> Imported<'_, 'a> {
-        Imported { code: &self.code, addresses: &self.addresses }
+        Imported {
+            code: &self.code,
+            modules: &self.modules,
+            packages: &self.packages,
+            aliases: &self.aliases,
+        }
     }
 
     /// Where none is.
     const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        Anywhere { code: &self.code, addresses: &self.addresses, sources: &self.sources }
+        Anywhere { code: &self.code, packages: &self.packages, sources: &self.sources }
     }
 
     /// The names of imports that are called what the imported file says.
@@ -114,7 +123,7 @@ impl<'a> Index<'a> {
                 .map(|(from, line, path)| self.beside_file(file, *from, *line, path));
             return names.named.iter().filter_map(find).chain(files).collect();
         }
-        let package = self.addresses.packages.get_by_path(&file.path);
+        let package = self.packages.get_by_path(&file.path);
         package.map_or_else(Vec::new, |package| {
             let depends = |stated| self.depends(package, file.nodes.start, stated);
             let used = package.manifest.dependencies.iter();
@@ -146,9 +155,9 @@ impl<'a> Index<'a> {
 
     fn depends(&self, from: &Package, node: u32, stated: &Dependency) -> Reference {
         let here = |directory: &String| {
-            let mut all = self.addresses.packages.of(&from.language);
+            let mut all = self.packages.of(&from.language);
             let package = all.find(|one| one.directory() == directory);
-            package.and_then(|package| self.addresses.entry(package))
+            package.and_then(|package| self.modules.entry(package))
         };
         let (target, file) = match &stated.source {
             Source::Directory(directory) => {
