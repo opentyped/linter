@@ -137,10 +137,9 @@ fn depends(
     stated: &Dependency,
 ) -> Reference {
     let units = env.units;
-    let here = |directory: &String| {
-        let mut all = env.borders.of(&from.language);
-        let package = all.find(|one| one.directory() == directory);
-        package.and_then(|package| env.modules.entry(env.units, package))
+    let here = |directory: &str| {
+        let package = env.borders.local(&from.language, directory)?;
+        env.modules.entry(env.units, package)
     };
     let lead = match &stated.source {
         Source::Local(directory) => {

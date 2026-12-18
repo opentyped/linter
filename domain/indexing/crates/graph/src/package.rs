@@ -34,9 +34,15 @@ pub(crate) struct Borders<'a> {
 /// language whose directory holds it.
 pub(crate) fn holding<'a>(all: &'a [Package], file: &File) -> Option<&'a Package> {
     let own = all.iter().find(|one| one.path == file.path);
-    let of_family = |one: &&Package| file.language.as_ref().is_some_and(|it| one.is_of_family(it));
-    let around = all.iter().filter(of_family).filter(|one| one.holds(&file.path));
-    own.or_else(|| around.min_by_key(|one| Reverse(one.directory().len())))
+    own.or_else(|| around(all, file.language.as_ref()?, &file.path).first().copied())
+}
+
+/// Those of `all` of `language` whose directory the file at `path` is in, the nearest first.
+fn around<'a>(all: &'a [Package], language: &Language, path: &str) -> Vec<&'a Package> {
+    let mut around: Vec<_> =
+        all.iter().filter(|one| one.is_of_family(language) && one.holds(path)).collect();
+    around.sort_by_key(|package| Reverse(package.directory().len()));
+    around
 }
 
 impl<'a> Borders<'a> {
@@ -93,6 +99,11 @@ impl<'a> Borders<'a> {
         self.all.iter().filter(move |one| one.is_of_family(language))
     }
 
+    /// The package of the project of `language` whose directory is `directory`.
+    pub(crate) fn local(&self, language: &Language, directory: &str) -> Option<&'a Package> {
+        self.of(language).find(|one| one.directory() == directory)
+    }
+
     /// Which of those whose code sees only what they refer to the file `file` is in.
     pub(crate) fn bound(&self, file: u32) -> Option<usize> {
         self.bounds[file as usize]
@@ -105,13 +116,6 @@ impl<'a> Borders<'a> {
         self.sees[from].contains(&to)
     }
 
-    /// The packages whose directory the file at `path` is in, the nearest first.
-    fn around(&self, language: &Language, path: &str) -> Vec<&'a Package> {
-        let mut around: Vec<_> = self.of(language).filter(|one| one.holds(path)).collect();
-        around.sort_by_key(|package| Reverse(package.directory().len()));
-        around
-    }
-
     /// What a manifest around the file `file`, in `language`, needs and `text`, named there,
     /// starts with: of the nearest, or of all around where they reach that far.
     pub(crate) fn dependency(
@@ -121,7 +125,7 @@ impl<'a> Borders<'a> {
         text: &str,
     ) -> Option<&'a Dependency> {
         let separator = &language.definition.modules.separator;
-        let around = self.around(language, &self.files[file as usize].path);
+        let around = around(self.all, language, &self.files[file as usize].path);
         let far = self.of_file(file)?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
@@ -144,7 +148,7 @@ impl<'a> Borders<'a> {
         if let Some(one) = self.dependency(language, file, text) {
             let Source::Local(directory) = &one.source else { return None };
             let called = one.called.text().map_or(0, str::len);
-            return Some((self.of(language).find(|one| one.directory() == directory)?, called));
+            return Some((self.local(language, directory)?, called));
         }
         let near = self.of_file(file);
         let reached = |one: &&Package| {
