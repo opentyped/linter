@@ -161,4 +161,13 @@ mod tests {
             assert!(text.parse::<Accepted>().is_err(), "{text}");
         }
     }
+
+    #[test]
+    fn a_line_says_a_problem_and_no_more() {
+        let more = ["\"x\" \"y\"", "\"x\" 1", "1 \"x\"", "\"x\" said=\"y\"", "\"x\" { y; }"];
+        for more in more {
+            let text = format!("problems {{\n    each \"a.rs\" {more}\n}}\n");
+            assert!(text.parse::<Accepted>().is_err(), "{text}");
+        }
+    }
 }

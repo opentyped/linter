@@ -89,7 +89,8 @@ The project is its root, its spec, its code read and its untracked files. Before
 - To forget is to keep only what was accepted and is still found.
 - The file begins with a comment, and has one line for each problem in a `problems` block. Any text reads back as it
   was: quotes, backslashes, line breaks, tabs, other control characters. A `layers` block, kept up to 0.1.3, is
-  passed over; any other block, a line that names nothing, or a problem that says nothing, is an error.
+  passed over; any other block, a line that names nothing, a problem that says nothing, or one that says more than
+  its rule, its path and its message, is an error.
 
 ## Writing the spec
 
