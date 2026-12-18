@@ -20,11 +20,8 @@ fn examples_are_found_wrong() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules"))? {
         let (place, expected) = apart("examples", &rule).with_context(|| rule.clone())?;
         let arch = Arch::open(&place, &cache)?;
-        let found = arch
-            .check(arch.current(&DigestMap::default())?.digests(), Trust::Programs)
-            .with_context(|| rule.clone())?
-            .report
-            .findings;
+        arch::lock(&arch, &DigestMap::default())?;
+        let found = arch.lint(Trust::Programs).with_context(|| rule.clone())?.findings;
         let found = found.iter().map(|one| {
             let line = one.line.map(|line| format!(":{line}")).unwrap_or_default();
             format!("{}{line}: {}\n", one.path, one.message)
@@ -45,8 +42,8 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules/language"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
-        let found =
-            arch.check(arch.current(&DigestMap::default())?.digests(), Trust::Nothing)?.report;
+        arch::lock(&arch, &DigestMap::default())?;
+        let found = arch.lint(Trust::Nothing)?;
         let name = rule.rsplit('/').next().unwrap_or_default();
         assert_eq!(found.unasked, [name]);
         assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");
@@ -107,6 +104,8 @@ fn apart(under: &str, rule: &str) -> Result<(PathBuf, String)> {
         }
     }
     Repository::init(&place)?;
+    // The lock a test writes is no file of the example.
+    fs::write(place.join(".git/info/exclude"), "/arch/arch.lock\n")?;
     Ok((place, expected))
 }
 

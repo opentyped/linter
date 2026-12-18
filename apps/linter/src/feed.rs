@@ -34,8 +34,7 @@ struct Told {
 impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { root, spec, graph, .. } =
-            arch.repository(arch.kept.locked()?.digests())?;
+        let Repository { root, spec, graph, .. } = arch.project()?;
         let links = Links::of(&graph);
         let clusters = links.clusters(&graph)?;
         let mut cluster_of = HashMap::new();

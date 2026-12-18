@@ -1,0 +1,30 @@
+use std::{fs, path::Path};
+
+use anyhow::{Context as _, Result};
+use source::Folder;
+use spec::{Lock, Spec, Stored as _};
+
+use crate::Accepted;
+
+/// Where a spec was up to 0.1.3: beside the code.
+pub(crate) const BESIDE: &str = "arch.spec";
+
+/// What was beside the code up to 0.1.3, and where it is now.
+const MOVES: [(&str, &str); 3] =
+    [(BESIDE, Spec::FILE), ("arch.lock", Lock::FILE), ("arch.view", Accepted::FILE)];
+
+/// Moves what was kept beside the code of the repository `directory` is in, up to 0.1.3, to `arch/`, where it is
+/// since; whether there was such.
+///
+/// # Errors
+///
+/// When a file cannot be moved.
+pub fn upgrade(directory: &Path) -> Result<bool> {
+    let is_old = |above: &Path| above.join(BESIDE).is_file() && !above.join(Spec::FILE).exists();
+    let Some(Folder { root, .. }) = Folder::find(directory, is_old)? else { return Ok(false) };
+    fs::create_dir_all(root.join("arch"))?;
+    for (from, to) in MOVES.iter().filter(|(from, _)| root.join(from).is_file()) {
+        fs::rename(root.join(from), root.join(to)).with_context(|| (*from).to_owned())?;
+    }
+    Ok(true)
+}

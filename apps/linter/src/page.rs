@@ -33,9 +33,7 @@ pub(crate) fn serve(
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
-            "/problems.json" => {
-                Answer::json(open().and_then(|arch| Ok(arch.judge(Trust::Programs)?.report)))
-            }
+            "/problems.json" => Answer::json(open().and_then(|arch| arch.check(Trust::Programs))),
             path => Answer::page(path),
         };
         #[expect(clippy::let_underscore_must_use, reason = "who asked is gone: nobody to tell")]

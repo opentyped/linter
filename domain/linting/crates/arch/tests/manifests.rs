@@ -1241,9 +1241,9 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
             fs::write(path, text)?;
         }
         let arch = Arch::open(&place, &cache)?;
-        let checked =
-            arch.check(arch.current(&DigestMap::default())?.digests(), Trust::Programs)?;
-        let about = checked.report.findings.iter().filter(|one| one.path != "arch/arch.spec");
+        arch::lock(&arch, &DigestMap::default())?;
+        let report = arch.lint(Trust::Programs)?;
+        let about = report.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));

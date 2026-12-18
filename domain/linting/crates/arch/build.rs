@@ -13,11 +13,11 @@ use serde_json::Value;
 fn main() -> io::Result<()> {
     let mut cargo = io::stdout().lock();
     writeln!(cargo, "cargo:rerun-if-env-changed=LINTER_CATALOG")?;
-    let mut offered = String::new();
+    let mut text = String::new();
     if let Ok(path) = env::var("LINTER_CATALOG") {
         writeln!(cargo, "cargo:rerun-if-changed={path}")?;
-        offered = fs::read_to_string(&path)?;
-        let catalog: Value = serde_json::from_str(&offered)?;
+        text = fs::read_to_string(&path)?;
+        let catalog: Value = serde_json::from_str(&text)?;
         let own = concat!("v", env!("CARGO_PKG_VERSION"));
         if catalog["version"] != own {
             let version = &catalog["version"];
@@ -25,5 +25,5 @@ fn main() -> io::Result<()> {
         }
     }
     let out = env::var("OUT_DIR").map_err(io::Error::other)?;
-    fs::write(Path::new(&out).join("offered.json"), offered)
+    fs::write(Path::new(&out).join("catalog.json"), text)
 }

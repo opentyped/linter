@@ -9,6 +9,8 @@ use host::{Finding, Report};
 use kdl::{KdlDocument, KdlEntry, KdlValue};
 use spec::{Quoted, Stored};
 
+use crate::problem::Problem;
+
 /// What its text starts with.
 const HEAD: &str = "// Problems that were accepted. `linter check` tells what is new since.\n";
 
@@ -16,49 +18,24 @@ const HEAD: &str = "// Problems that were accepted. `linter check` tells what is
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Accepted {
     /// What was wrong: each as often as it was found.
-    pub problems: Vec<Problem>,
-}
-
-/// A finding without its line: the same one after the code around it moved.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Problem {
-    /// The rule that says so.
-    pub rule: String,
-    /// Where.
-    pub path: String,
-    /// What is wrong.
-    pub message: String,
-}
-
-impl Problem {
-    fn gone(&self) -> Finding {
-        let message = format!("knows a problem that is gone: {}: {}", self.path, self.message);
-        stale(message, "`linter forget` drops it")
-    }
-}
-
-impl From<&Finding> for Problem {
-    fn from(found: &Finding) -> Self {
-        let Finding { rule, path, message, .. } = found.clone();
-        Self { rule, path, message }
-    }
+    problems: Vec<Problem>,
 }
 
 impl Accepted {
-    /// All that `report` finds wrong, accepted.
+    /// How many problems it has, each as often as it was accepted.
     #[must_use]
-    pub fn new(report: &Report) -> Self {
-        let all = report.all().filter(|found| is_kept(&found.rule));
-        let mut problems: Vec<Problem> = all.map(Problem::from).collect();
-        problems.sort();
-        Self { problems }
+    pub fn len(&self) -> usize {
+        self.problems.len()
+    }
+
+    /// Whether it has none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.problems.is_empty()
     }
 
     /// Moves the problems of `report` that were accepted to the accepted ones. One that was
-    /// accepted and is gone is a finding: what is kept has to be what is there.
-    ///
-    /// What does not parse, or is wrong in the spec itself, is never known: nothing was
-    /// checked there. A comment that lets nothing off is not either: it only has to go.
+    /// accepted and is gone is a finding.
     pub fn know(&self, report: &mut Report) {
         let mut seen: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
@@ -76,8 +53,15 @@ impl Accepted {
         }
         let asked = |problem: &Problem| !report.unasked.contains(&problem.rule);
         let gone = seen.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
-        left.extend(gone.map(|(problem, _)| problem.gone()));
+        left.extend(gone.map(|(problem, _)| Self::gone(problem)));
         report.findings = left;
+    }
+
+    /// That `problem` was accepted, and is found no more: what is kept has to be what is there.
+    fn gone(problem: &Problem) -> Finding {
+        let Problem { path, message, .. } = problem;
+        let message = format!("knows a problem that is gone: {path}: {message}");
+        Finding::new("accepted", Self::FILE, None, message).hint("`linter forget` drops it")
     }
 }
 
@@ -124,14 +108,19 @@ impl Display for Accepted {
     }
 }
 
-/// Whether what `rule` says can be known, and left for later.
-fn is_kept(rule: &str) -> bool {
-    !matches!(rule, "parse" | "spec" | "allow")
-}
-
-/// That what is kept is not what there is.
-fn stale(message: String, hint: &str) -> Finding {
-    Finding::new("accepted", Accepted::FILE, None, message).hint(hint)
+/// What is found, accepted as it is: each problem a rule finds, as often as it is found. What does not parse, or is
+/// wrong in the spec or in what was accepted, is not: nothing was checked there. A comment that lets nothing off is not
+/// either: it only has to go.
+impl<'a> FromIterator<&'a Finding> for Accepted {
+    fn from_iter<T: IntoIterator<Item = &'a Finding>>(iter: T) -> Self {
+        let acceptable = |found: &&Finding| {
+            !matches!(found.rule.as_str(), "parse" | "spec" | "allow" | "accepted")
+        };
+        let mut problems: Vec<Problem> =
+            iter.into_iter().filter(acceptable).map(Problem::from).collect();
+        problems.sort();
+        Self { problems }
+    }
 }
 
 #[cfg(test)]
@@ -144,9 +133,8 @@ mod tests {
 
     #[test]
     fn what_was_accepted_is_known() -> anyhow::Result<()> {
-        let mut accepted = Accepted::default();
         let seen = [found("a \"quoted\" one", 1), found("gone", 2), found("twice", 3)];
-        accepted.problems = seen.iter().map(Problem::from).collect();
+        let accepted: Accepted = seen.iter().collect();
         let accepted = accepted.to_string().parse::<Accepted>().map(|again| {
             assert_eq!(again, accepted);
             again

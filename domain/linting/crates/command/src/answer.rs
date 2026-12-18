@@ -41,9 +41,9 @@ impl Display for Answer {
             Self::Text(text) => f.write_str(text),
             Self::Checked(found) => checked(f, found),
             Self::Placed(placed) => placed.fmt(f),
-            Self::Listed(all) => all.iter().try_for_each(|one| {
-                writeln!(f, "{:<13} {:<11} {}", one.subject.to_string(), one.name, one.is)
-            }),
+            Self::Listed(all) => all
+                .iter()
+                .try_for_each(|one| writeln!(f, "{:<13} {:<11} {}", one.subject, one.name, one.is)),
             Self::Described(all) => all.iter().try_for_each(|one| described(f, one)),
             Self::Taken(taken) => f.write_str(&taken.says()),
         }

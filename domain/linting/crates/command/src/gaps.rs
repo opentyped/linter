@@ -17,7 +17,7 @@ type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
 pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
-    let repository = arch.repository(arch.kept.locked()?.digests())?;
+    let repository = arch.project()?;
     let (spec, files) = (&repository.spec, &repository.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
