@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{File, Graph, Suppression};
-use spec::{Chain, Check, Files, Layer, Path, Patterns, Permission, Rule, Scope, Source, Spec};
+use spec::{Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -75,7 +75,7 @@ impl<'a> Fault<'a> {
         let files: Files = graph.files.iter().map(locate).collect();
         let empty = layers.unmatched(&files).into_iter().filter_map(|unmatched| {
             let layer = layers.get(&unmatched.layer)?;
-            Some(Self::EmptyLayerPath { layer, path: unmatched.pattern.as_str() })
+            Some(Self::EmptyLayerPath { layer, path: unmatched.glob.as_str() })
         });
         empty.collect()
     }
@@ -87,15 +87,15 @@ impl<'a> Fault<'a> {
         let files: Vec<Path> = graph.files.iter().map(|file| Path::from(&*file.path)).collect();
         let of_ignore = spec.ignores().iter();
         let of_ignore =
-            of_ignore.flat_map(|one| Self::unmatched(one.patterns(), one.line(), &left_out));
+            of_ignore.flat_map(|one| Self::unmatched(one.globs(), one.line(), &left_out));
         let of_tests = spec.tests().iter();
-        let of_tests = of_tests.flat_map(|one| Self::unmatched(one.patterns(), one.line(), &files));
+        let of_tests = of_tests.flat_map(|one| Self::unmatched(one.globs(), one.line(), &files));
         of_ignore.chain(of_tests).collect()
     }
 
-    /// The globs of `patterns`, a line of the spec at `line`, that match none of `paths`.
-    pub(crate) fn unmatched(patterns: &'a Patterns, line: spec::Line, paths: &[Path]) -> Vec<Self> {
-        let unmatched = patterns.unmatched(paths).into_iter();
+    /// The globs of `globs`, a line of the spec at `line`, that match none of `paths`.
+    pub(crate) fn unmatched(globs: &'a Globs, line: spec::Line, paths: &[Path]) -> Vec<Self> {
+        let unmatched = globs.unused(paths).into_iter();
         unmatched.map(|glob| Self::UnusedGlob { line, glob: glob.as_str() }).collect()
     }
 
@@ -142,7 +142,7 @@ impl<'a> Fault<'a> {
         let code = graph.files.iter().filter(|file| file.language.is_some());
         let named = code.flat_map(|file| {
             let excepts = spec.checks().iter().flat_map(Check::excepts);
-            let named = excepts.filter(|except| except.patterns().names(&Path::from(&*file.path)));
+            let named = excepts.filter(|except| except.globs().names(&Path::from(&*file.path)));
             named.map(|except| Self::ExceptNamesCodeFile { except, file: &file.path })
         });
         named.collect()

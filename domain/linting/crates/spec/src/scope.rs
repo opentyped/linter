@@ -1,12 +1,12 @@
 use config::Config;
 
-use crate::{line::Line, node::Node, patterns::Patterns, refusal::Refusal};
+use crate::{globs::Globs, line::Line, node::Node, refusal::Refusal};
 
 /// The files a line of paths names: an `ignore` line, what is not looked at; a `tests` line, what more is test
 /// code; or an `except` line of a check, where it does not hold.
 #[derive(Clone, Debug)]
 pub struct Scope {
-    patterns: Patterns,
+    globs: Globs,
     line: Line,
 }
 
@@ -15,7 +15,7 @@ impl Scope {
     ///
     /// # Errors
     ///
-    /// When a path is no pattern, or it has anything else.
+    /// When a path is no glob, or it has anything else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         node.read(&|_| true, |config| Self::of(node, config))
     }
@@ -24,11 +24,11 @@ impl Scope {
     ///
     /// # Errors
     ///
-    /// When it has no path, one that is no pattern, no reason, or anything else.
+    /// When it has no path, one that is no glob, no reason, or anything else.
     pub(crate) fn justified(node: Node) -> Result<Self, Refusal> {
         node.read(&|_| true, |config| {
             let scope = Self::of(node, config)?;
-            if scope.patterns.iter().next().is_none() {
+            if scope.globs.iter().next().is_none() {
                 return Err(node.refuse(format!("`{}` names no path", node.word())));
             }
             let reason: Option<String> = config.prop("reason").map_err(|it| node.refuse(it))?;
@@ -42,14 +42,14 @@ impl Scope {
     /// The paths of `config`, the line of `node`.
     fn of(node: Node, config: &Config) -> Result<Self, Refusal> {
         let texts = config.texts().map_err(|it| node.refuse(it))?;
-        let patterns = Patterns::read(texts.iter().map(String::as_str));
-        Ok(Self { patterns: patterns.map_err(|it| node.refuse(it))?, line: node.line() })
+        let globs = Globs::read(texts.iter().map(String::as_str));
+        Ok(Self { globs: globs.map_err(|it| node.refuse(it))?, line: node.line() })
     }
 
     /// Its paths.
     #[must_use]
-    pub fn patterns(&self) -> &Patterns {
-        &self.patterns
+    pub fn globs(&self) -> &Globs {
+        &self.globs
     }
 
     /// Its line in the spec.

@@ -1,8 +1,8 @@
 use config::Level;
 
 use crate::{
-    description::Description, file::File, instance::Instance, line::Line, name::Name, node::Node,
-    patterns::Patterns, refusal::Refusal,
+    description::Description, file::File, globs::Globs, instance::Instance, line::Line, name::Name,
+    node::Node, refusal::Refusal,
 };
 
 /// A part of the repository, named, and the layers inside it.
@@ -11,7 +11,7 @@ pub struct Layer {
     name: Name,
     description: Option<Description>,
     level: Option<Level>,
-    patterns: Patterns,
+    globs: Globs,
     inner: Vec<Self>,
     line: Line,
 }
@@ -22,17 +22,17 @@ impl Layer {
     ///
     /// # Errors
     ///
-    /// When it has no name and paths, a path that is no pattern, a property, or does not describe itself well.
+    /// When it has no name and paths, a path that is no glob, a property, or does not describe itself well.
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
         // The lines inside are read apart: its `describe` here, and the rest by the draft.
-        let (name, patterns) = node.read(&|_| false, |config| {
+        let (name, globs) = node.read(&|_| false, |config| {
             let texts = config.texts().map_err(|it| node.refuse(it))?;
             let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty())
             else {
                 return Err(node.refuse("layer \"<name>\" \"<path>\"…"));
             };
-            let patterns = Patterns::read(paths.iter().map(String::as_str));
-            Ok((name.clone(), patterns.map_err(|it| node.refuse(it))?))
+            let globs = Globs::read(paths.iter().map(String::as_str));
+            Ok((name.clone(), globs.map_err(|it| node.refuse(it))?))
         })?;
         let describes: Vec<Node> =
             node.inside().into_iter().filter(|inner| inner.word() == "describe").collect();
@@ -43,7 +43,7 @@ impl Layer {
             describes.first().map(|describe| Description::read(*describe)).transpose()?;
         let level = description.as_ref().and_then(Description::level).or(around);
         let name = Name::from(name.as_str());
-        Ok(Self { name, description, level, patterns, inner: Vec::new(), line: node.line() })
+        Ok(Self { name, description, level, globs, inner: Vec::new(), line: node.line() })
     }
 
     /// The same, holding `inner`.
@@ -71,8 +71,8 @@ impl Layer {
 
     /// Its paths, from the instance of the layer around it.
     #[must_use]
-    pub fn patterns(&self) -> &Patterns {
-        &self.patterns
+    pub fn globs(&self) -> &Globs {
+        &self.globs
     }
 
     /// The layers inside it.
@@ -87,8 +87,8 @@ impl Layer {
         self.line
     }
 
-    /// The instance in which it holds `file`: the first of the file's that one of its patterns matches.
+    /// The instance in which it holds `file`: the first of the file's that one of its globs matches.
     pub(crate) fn claim(&self, file: &File) -> Option<Instance> {
-        file.instances().into_iter().find(|instance| self.patterns.holds(&instance.tried))
+        file.instances().into_iter().find(|instance| self.globs.holds(&instance.tried))
     }
 }

@@ -6,10 +6,10 @@ use crate::path::Path;
 
 /// A path of the spec as written: `*` is one name and never crosses `/`, `**` any number of them.
 #[derive(Clone, Debug)]
-pub struct Pattern(GlobMatcher);
+pub struct Glob(GlobMatcher);
 
-impl Pattern {
-    /// `text` as a pattern; nothing when it is none.
+impl Glob {
+    /// `text` as a glob; nothing when it is none.
     #[must_use]
     pub fn read(text: &str) -> Option<Self> {
         let glob = GlobBuilder::new(text).literal_separator(true).build().ok()?;
@@ -29,7 +29,7 @@ impl Pattern {
     }
 }
 
-impl Display for Pattern {
+impl Display for Glob {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(self.as_str())
     }

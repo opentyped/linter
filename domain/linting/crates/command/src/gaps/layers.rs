@@ -25,7 +25,7 @@ pub(super) fn unmatched(spec: &Spec, graph: &Graph) -> Vec<String> {
     let (layers, files) = (spec.layers(), graph.files.iter().map(locate).collect::<Files>());
     let line = |unmatched: spec::Unmatched| {
         let layer = layers.get(&unmatched.layer)?;
-        Some(format!("{} {} ({})", layer.name(), unmatched.pattern, layer.line()))
+        Some(format!("{} {} ({})", layer.name(), unmatched.glob, layer.line()))
     };
     layers.unmatched(&files).into_iter().filter_map(line).collect()
 }

@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
 use graph::{DeclarationId, File, Graph, Reference, Target};
-use spec::{Chain, Description, Layer, Pattern, Place, Spec};
+use spec::{Chain, Description, Glob, Layer, Place, Spec};
 
 use self::{extent::Extent, size::Size, top::Top};
 use crate::chains;
@@ -76,7 +76,7 @@ impl Overview {
     fn line(&self, f: &mut Formatter, chain: &Chain, layer: &Layer) -> fmt::Result {
         let indent = "  ".repeat(chain.names().len() - 1);
         let name = layer.name().as_str();
-        let paths: Vec<&str> = layer.patterns().into_iter().map(Pattern::as_str).collect();
+        let paths: Vec<&str> = layer.globs().into_iter().map(Glob::as_str).collect();
         write!(f, "{indent}{name}")?;
         if paths != [name] {
             write!(f, " {}", paths.join(" "))?;

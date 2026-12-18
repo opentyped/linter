@@ -82,8 +82,8 @@ impl<'a> Layers<'a> {
         let mut all = Vec::new();
         for layer in self.0 {
             let chain = around.plus(layer.name());
-            let idle = layer.patterns().into_iter().filter(|pattern| !files.matched_by(pattern));
-            all.extend(idle.map(|pattern| Unmatched { layer: chain.clone(), pattern }));
+            let idle = layer.globs().into_iter().filter(|glob| !files.matched_by(glob));
+            all.extend(idle.map(|glob| Unmatched { layer: chain.clone(), glob }));
             let claims: Vec<_> =
                 files.into_iter().filter_map(|file| Some((file, layer.claim(file)?))).collect();
             if !claims.is_empty() {

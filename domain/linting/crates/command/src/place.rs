@@ -94,10 +94,10 @@ impl Note {
     /// What there is to know of the file at `path`, as `spec` has it: that no rule looks at it, or else that it
     /// is test code; nothing when neither is so.
     fn of(spec: &Spec, path: &Path) -> Option<Self> {
-        if spec.ignores().iter().any(|ignore| ignore.patterns().holds(path)) {
+        if spec.ignores().iter().any(|ignore| ignore.globs().holds(path)) {
             return Some(Self::Ignored);
         }
-        spec.tests().iter().any(|tests| tests.patterns().holds(path)).then_some(Self::Test)
+        spec.tests().iter().any(|tests| tests.globs().holds(path)).then_some(Self::Test)
     }
 }
 
