@@ -13,7 +13,7 @@ layer "packages" "packages/**"
 
 #[test]
 fn places_nest() -> Result<()> {
-    let spec = Spec::parse(LAYERS)?;
+    let spec: Spec = LAYERS.parse()?;
     let places = |path: &str| -> Vec<(String, String)> {
         let path = Path::from(path);
         let file =

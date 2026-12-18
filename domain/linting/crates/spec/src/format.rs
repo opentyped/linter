@@ -5,7 +5,7 @@
 use anyhow::Result;
 use kdl::{KdlDocument, KdlEntry, KdlNode};
 
-use crate::{Spec, parse::document};
+use crate::{document::Document, spec::Spec};
 
 /// How wide a block written in one line may be, to stay one.
 const WIDE: usize = 120;
@@ -20,7 +20,8 @@ impl Spec {
     ///
     /// When it is no KDL.
     pub fn format(text: &str) -> Result<String> {
-        let document = document(text)?;
+        let read = Document::read(text)?;
+        let document = read.kdl();
         let mut nodes: Vec<&KdlNode> = document.nodes().iter().collect();
         let first = nodes.first().map(|node| leading(node)).unwrap_or_default();
         // What is above the first, and apart from it, is about all of it: it stays at the top.

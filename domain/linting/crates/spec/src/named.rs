@@ -3,7 +3,7 @@ use std::fmt;
 use anyhow::{Result, ensure};
 use kdl::KdlNode;
 
-use crate::{parse::document, quoted::Quoted};
+use crate::{document::Document, quoted::Quoted};
 
 /// A module, as a spec names it.
 #[derive(Clone, Copy, Debug)]
@@ -32,7 +32,8 @@ impl Named<'_> {
     ///
     /// When `text` is not KDL.
     pub fn within(&self, text: &str) -> Result<Option<String>> {
-        let before = document(text)?;
+        let read = Document::read(text)?;
+        let before = read.kdl();
         if before.nodes().iter().any(|node| self.is(node)) {
             return Ok(None);
         }
@@ -45,7 +46,7 @@ impl Named<'_> {
             Some(end) => format!("{}\n{self}{}", &text[..end], &text[end..]),
             None => format!("{self}\n{text}"),
         };
-        let found = document(&more)?.nodes().iter().any(|node| self.is(node));
+        let found = Document::read(&more)?.kdl().nodes().iter().any(|node| self.is(node));
         ensure!(found, "arch.spec has no place for `{self}`: write it where modules are named");
         Ok(Some(more))
     }
@@ -76,7 +77,7 @@ fn end(text: &str, node: &KdlNode) -> usize {
 #[cfg(test)]
 mod tests {
     use super::Named;
-    use crate::Spec;
+    use crate::{Draft, Spec};
 
     /// Each a spec in which `uses` is not named yet, however it looks.
     const SPECS: [&str; 9] = [
@@ -96,10 +97,14 @@ mod tests {
         let uses = Named::Rule("uses", "https://x.y/uses.wasm");
         for text in SPECS {
             let more = uses.within(text)?.unwrap_or_default();
-            let (before, after) = (Spec::parse(text)?, Spec::parse(&more)?);
-            assert_eq!(after.rules.len(), before.rules.len() + 1, "{more}");
-            assert_eq!(after.checks.len(), before.checks.len(), "{more}");
-            assert_eq!(after.rules.last().map(|rule| &*rule.name), Some("uses"), "{more}");
+            let (before, after) = (text.parse::<Spec>()?, more.parse::<Spec>()?);
+            assert_eq!(after.rules().len(), before.rules().len() + 1, "{more}");
+            assert_eq!(after.checks().len(), before.checks().len(), "{more}");
+            assert_eq!(
+                after.rules().last().map(|rule| rule.name().as_str()),
+                Some("uses"),
+                "{more}"
+            );
             assert!(uses.within(&more)?.is_none(), "{more}");
         }
         Ok(())
@@ -108,8 +113,10 @@ mod tests {
     #[test]
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
         let more = Named::Rule("a\0b", "\"x\".wasm").within("")?.unwrap_or_default();
-        let rule = Spec::draft(&more)?.rules.pop().map(|rule| (rule.name, rule.module));
-        assert_eq!(rule, Some(("a\0b".to_owned(), "\"x\".wasm".to_owned())), "{more}");
+        let draft = more.parse::<Draft>()?;
+        let rule =
+            draft.rules().last().map(|rule| (rule.name().as_str(), rule.location().as_str()));
+        assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");
         Ok(())
     }
 

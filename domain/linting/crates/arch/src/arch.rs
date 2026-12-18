@@ -144,8 +144,8 @@ impl Arch {
     pub fn check(&self, lock: &Lock, trust: Trust) -> Result<Checked> {
         let repository = Arc::new(self.repository(lock)?);
         let (engine, modules) = (engine()?, self.modules(lock));
-        let read = |rule: &Rule| modules.module(&rule.module);
-        let modules = ModuleMap::load(&engine, &repository.spec.rules, read)?;
+        let read = |rule: &Rule| modules.module(rule.location().as_str());
+        let modules = ModuleMap::load(&engine, repository.spec.rules(), read)?;
         let report = host::lint(&repository, &modules, trust)?;
         Ok(Checked { repository, report })
     }

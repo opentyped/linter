@@ -58,10 +58,11 @@ impl Spec {
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
         let spec = arch.kept.spec()?;
-        let architects = spec.architects.iter().map(|it| Path::from(&*it.path)).collect();
-        let checks = spec.checks.iter().map(|it| Rule::from(&*it.config.name)).collect();
-        let running = spec.rules.iter().filter(|it| !it.run.is_empty());
-        let running = running.map(|it| Rule::from(&*it.name)).collect();
+        let architects = spec.architects().iter().map(|it| Path::from(it.location().as_str()));
+        let architects = architects.collect();
+        let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
+        let running = spec.rules().iter().filter(|it| !it.commands().is_empty());
+        let running = running.map(|it| Rule::from(it.name().as_str())).collect();
         Ok(Some(Self { arch, architects, checks, running, problems: OnceLock::new() }))
     }
 

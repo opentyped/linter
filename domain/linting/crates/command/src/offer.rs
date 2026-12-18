@@ -136,7 +136,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let Catalog { version, entries } = Catalog::released()?;
     let spec = arch.kept.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
-    for url in spec.modules() {
+    for url in spec.modules().map(spec::Location::as_str) {
         // `<releases>/<version>/<file>`.
         let Some((of, file)) = url.rsplit_once('/') else { continue };
         let Some((releases, other)) = of.rsplit_once('/') else { continue };

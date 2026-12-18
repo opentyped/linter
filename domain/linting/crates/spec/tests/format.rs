@@ -1,7 +1,7 @@
 //! A spec in the one form it has: the same spec, with its comments, and the same again when it is written so.
 
 use anyhow::Result;
-use spec::Spec;
+use spec::{Draft, Spec};
 
 const WRITTEN: &str = r#"// What it is held to.
 
@@ -48,8 +48,8 @@ fn a_spec_has_one_form() -> Result<()> {
     assert_eq!(formatted, FORMATTED);
     assert_eq!(Spec::format(&formatted)?, formatted);
     // It says what it said.
-    let (before, after) = (Spec::draft(WRITTEN)?, Spec::draft(&formatted)?);
-    assert_eq!(before.checks.len(), after.checks.len());
+    let (before, after) = (WRITTEN.parse::<Draft>()?, formatted.parse::<Draft>()?);
+    assert_eq!(before.checks().len(), after.checks().len());
     assert_eq!(before.layers().into_iter().count(), after.layers().into_iter().count());
     Ok(())
 }

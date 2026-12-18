@@ -16,7 +16,6 @@ mod lint;
 mod module;
 mod modules;
 mod outcome;
-mod permission;
 mod program;
 mod refusal;
 mod rejection;

@@ -1,4 +1,5 @@
 use anyhow::{Context as _, Result, anyhow};
+use spec::Command;
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker},
@@ -40,7 +41,7 @@ impl Module {
     pub(crate) fn check(
         &self,
         codebase: &Codebase,
-        permissions: &[String],
+        permissions: &[Command],
         request: &Request,
     ) -> Result<Run> {
         let run = || -> wasmtime::Result<_> {

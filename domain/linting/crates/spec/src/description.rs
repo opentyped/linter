@@ -1,11 +1,6 @@
-use anyhow::{Context as _, Error, Result, ensure};
 use config::Level;
-use kdl::KdlNode;
 
-use crate::node;
-
-/// The word of the line that describes a layer.
-const DESCRIBE: &str = "describe";
+use crate::{node::Node, reason::Reason, refusal::Refusal};
 
 /// What a layer says of itself: what it is for, and how general it is, when it says so.
 #[derive(Clone, Debug)]
@@ -19,17 +14,26 @@ impl Description {
     ///
     /// # Errors
     ///
-    /// When it says no more than a level, or what is no level where one goes.
-    pub(crate) fn read(node: &KdlNode) -> Result<Self> {
-        let config = node::config(node, &|_| true)?;
-        let mut words = config.words().map_err(Error::msg)?;
-        config.spent().map_err(Error::msg)?;
-        let said =
-            words.pop().filter(|said| !said.trim().is_empty() && said.parse::<Level>().is_err());
-        let what = said.with_context(|| format!("{DESCRIBE} <level> \"<what it is for>\""))?;
-        ensure!(words.len() < 2, "`{DESCRIBE}` takes a level, and what it is for");
-        let level = words.pop().map(|level| level.parse().map_err(Error::msg)).transpose()?;
-        Ok(Self { what, level })
+    /// When what it is for is not last, blank, or a level; when what goes before is more than one level, or no
+    /// level; when it has a property or a line inside.
+    pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
+        let mut texts = node.texts()?;
+        node.only(&[])?;
+        let what =
+            texts.pop().filter(|what| !what.trim().is_empty() && what.parse::<Level>().is_err());
+        let what = what.ok_or_else(|| node.refuse(Reason::NoText))?;
+        let level = match texts[..] {
+            [] => None,
+            [level] => {
+                Some(level.parse().map_err(|said: String| node.refuse(Reason::Level(said)))?)
+            }
+            _ => {
+                return Err(
+                    node.refuse(Reason::Usage("`describe` takes a level, and what it is for"))
+                );
+            }
+        };
+        Ok(Self { what: what.to_owned(), level })
     }
 
     /// What the layer is for.

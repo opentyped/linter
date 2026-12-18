@@ -23,7 +23,7 @@ impl Kept {
     ///
     /// When it does not read.
     pub fn spec(&self) -> Result<Spec> {
-        Spec::parse(&self.text)
+        Ok(self.text.parse()?)
     }
 
     /// What it is locked to.
@@ -58,7 +58,8 @@ impl Kept {
     pub(crate) fn current(&self, cache: &Cache, known: &Lock) -> Result<Lock> {
         let spec = self.spec()?;
         let mut lock = Lock { spec: digest(self.text.as_bytes()), ..Lock::default() };
-        for module in spec.modules().filter(|module| is_remote(module)) {
+        let urls = spec.modules().map(spec::Location::as_str).filter(|module| is_remote(module));
+        for module in urls {
             let sha256 = match known.modules.get(module) {
                 Some(sha256) => sha256.clone(),
                 None => cache.download(module)?,

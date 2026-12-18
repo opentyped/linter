@@ -7,9 +7,9 @@ use std::{
 };
 
 use graph::{Allow, File, Graph};
-use spec::{Check, Files, Layer, Path, Paths, Rule, Spec, Spoken};
+use spec::{Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
 
-use crate::{finding::Finding, layout::locate, line::Line, outcome::Run, permission::Permission};
+use crate::{finding::Finding, layout::locate, line::Line, outcome::Run};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -20,15 +20,15 @@ pub(crate) enum Fault<'a> {
     /// A path of a layer where no file is.
     EmptyLayerPath { layer: &'a Layer, path: &'a str },
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
-    UnusedGlob { paths: &'a Paths, glob: &'a str },
+    UnusedGlob { line: spec::Line, glob: &'a str },
     /// A language no file is in: its name, and where the spec names it.
-    UnusedLanguage { name: &'a str, spoken: &'a Spoken },
+    UnusedLanguage { name: &'a str, language: &'a Language },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
     /// A command a rule may run, and never asks for.
-    UnusedPermission { rule: &'a Rule, permission: &'a str },
+    UnusedPermission { rule: &'a Rule, permission: &'a Command },
     /// An `except` that names a code file, which can say so itself.
-    ExceptNamesCodeFile { paths: &'a Paths, file: &'a str },
+    ExceptNamesCodeFile { except: &'a Except, file: &'a str },
     /// A `linter:allow` comment that names no rule.
     CommentWithoutRule(&'a File, &'a Allow),
     /// A `linter:allow` comment that names a rule arch.spec has not.
@@ -66,10 +66,11 @@ impl<'a> Fault<'a> {
     pub(crate) fn unused(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let files: Vec<Path> = graph.files.iter().map(|file| Path::from(&*file.path)).collect();
         let ignored: Vec<Path> = graph.ignored.iter().map(|path| Path::from(&**path)).collect();
-        let unused = |paths| Self::unused_globs(paths, &ignored);
-        let mut faults: Vec<Self> = spec.ignore.iter().flat_map(unused).collect();
-        let unused = |paths| Self::unused_globs(paths, &files);
-        faults.extend(spec.tests.iter().flat_map(unused));
+        let lines = spec.ignores().iter();
+        let lines = lines.flat_map(|one| Self::unused_globs(one.patterns(), one.line(), &ignored));
+        let mut faults: Vec<Self> = lines.collect();
+        let tests = spec.tests().iter();
+        faults.extend(tests.flat_map(|one| Self::unused_globs(one.patterns(), one.line(), &files)));
         let layers = spec.layers();
         let all: Files = graph.files.iter().map(locate).collect();
         let empty = layers.unmatched(&all).into_iter().filter_map(|unmatched| {
@@ -78,8 +79,8 @@ impl<'a> Fault<'a> {
         });
         faults.extend(empty);
         faults.extend(Self::unused_languages(spec, graph));
-        let is_used = |rule: &&Rule| spec.checks.iter().any(|one| one.config.name == rule.name);
-        faults.extend(spec.rules.iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule));
+        let is_used = |rule: &&Rule| spec.checks().iter().any(|one| one.rule() == rule.name());
+        faults.extend(spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule));
         faults
     }
 
@@ -87,26 +88,27 @@ impl<'a> Fault<'a> {
     /// of whose checks ran is not judged so.
     pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Run)]) -> Vec<Self> {
         let mut faults = Vec::new();
-        for rule in &spec.rules {
-            let of_rule = ran.iter().filter(|(check, _)| check.config.name == rule.name);
+        for rule in spec.rules().iter() {
+            let of_rule = ran.iter().filter(|(check, _)| check.rule() == rule.name());
             let runs: Vec<&Run> = of_rule.map(|(_, run)| run).collect();
             if runs.is_empty() {
                 continue;
             }
-            let is_used = |words: &&String| {
-                let permission = Permission::from(words.as_str());
-                runs.iter().any(|run| run.used.contains(&permission))
-            };
-            let unused = rule.run.iter().filter(|words| !is_used(words));
+            let is_used = |command: &&Command| runs.iter().any(|run| run.used.contains(command));
+            let unused = rule.commands().iter().filter(|command| !is_used(command));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
         }
         faults
     }
 
-    /// The globs of `paths` that are none of `all`.
-    pub(crate) fn unused_globs(paths: &'a Paths, all: &[Path]) -> Vec<Self> {
-        let unused = paths.patterns.unmatched(all).into_iter();
-        unused.map(|glob| Self::UnusedGlob { paths, glob: glob.as_str() }).collect()
+    /// The globs of `patterns`, a line of the spec at `line`, that are none of `all`.
+    pub(crate) fn unused_globs(
+        patterns: &'a Patterns,
+        line: spec::Line,
+        all: &[Path],
+    ) -> Vec<Self> {
+        let unused = patterns.unmatched(all).into_iter();
+        unused.map(|glob| Self::UnusedGlob { line, glob: glob.as_str() }).collect()
     }
 
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
@@ -119,8 +121,8 @@ impl<'a> Fault<'a> {
         };
         // The graph has the spec's languages, in its order.
         let names = graph.languages.iter().map(|language| language.name());
-        let unused = spec.languages.iter().zip(names).filter(move |(_, name)| !is_used(name));
-        unused.map(|(spoken, name)| Self::UnusedLanguage { name, spoken })
+        let unused = spec.languages().iter().zip(names).filter(move |(_, name)| !is_used(name));
+        unused.map(|(language, name)| Self::UnusedLanguage { name, language })
     }
 
     /// The finding that tells it: a file's of the rule `parse` or `allow`, else arch.spec's at
@@ -142,14 +144,15 @@ impl<'a> Fault<'a> {
             Self::Overlap { later: layer, .. } | Self::EmptyLayerPath { layer, .. } => {
                 Finding::of_spec(Line::from(layer.line()), message)
             }
-            Self::UnusedGlob { paths, .. } | Self::ExceptNamesCodeFile { paths, .. } => {
-                Finding::of_spec(Line::from(paths.line), message)
+            Self::UnusedGlob { line, .. } => Finding::of_spec(Line::from(line), message),
+            Self::ExceptNamesCodeFile { except, .. } => {
+                Finding::of_spec(Line::from(except.line()), message)
             }
-            Self::UnusedLanguage { spoken, .. } => {
-                Finding::of_spec(Line::from(spoken.line), message)
+            Self::UnusedLanguage { language, .. } => {
+                Finding::of_spec(Line::from(language.line()), message)
             }
             Self::UnusedRule(rule) | Self::UnusedPermission { rule, .. } => {
-                Finding::of_spec(Line::from(rule.line), message)
+                Finding::of_spec(Line::from(rule.line()), message)
             }
         };
         finding.hint(hint)
@@ -190,9 +193,9 @@ impl Display for Fault<'_> {
             }
             Self::UnusedGlob { glob, .. } => write!(f, "`{glob}` covers nothing"),
             Self::UnusedLanguage { name, .. } => write!(f, "no file is in `{name}`"),
-            Self::UnusedRule(rule) => write!(f, "nothing is checked with `{}`", rule.name),
+            Self::UnusedRule(rule) => write!(f, "nothing is checked with `{}`", rule.name()),
             Self::UnusedPermission { rule, permission } => {
-                write!(f, "lets `{}` run `{permission}`, which it does not", rule.name)
+                write!(f, "lets `{}` run `{permission}`, which it does not", rule.name())
             }
             Self::ExceptNamesCodeFile { file, .. } => {
                 write!(f, "excepts {file}, which can say so itself")

@@ -1,7 +1,7 @@
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use source::{Code, Installed, Languages, Modules, Paths, engine};
-use spec::{File, Path, Spec, Spoken};
+use spec::{File, Language, Name, Path, Spec};
 
 /// How many directories are told: a vendored dependency may be one each.
 const TOLD: usize = 10;
@@ -16,19 +16,21 @@ impl Equipment {
     /// The graph of `all` its files, in the languages the spec names.
     pub(crate) fn read(&self, all: Vec<String>) -> Result<Graph> {
         let Self { spec, modules } = self;
-        let one_of = |paths: &[spec::Paths], path: &str| {
-            paths.iter().any(|one| one.patterns.holds(&Path::from(path)))
-        };
-        let ignore = |path: &str| one_of(&spec.ignore, path);
-        let tests = |path: &str| one_of(&spec.tests, path);
+        let ignore =
+            |path: &str| spec.ignores().iter().any(|one| one.patterns().holds(&Path::from(path)));
+        let tests =
+            |path: &str| spec.tests().iter().any(|one| one.patterns().holds(&Path::from(path)));
         if let Some(inner) = all.iter().find(|path| path.ends_with('/') && !ignore(path)) {
             bail!(
                 "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
                  leave it out, make it a submodule, or ignore it in arch.spec with a reason"
             );
         }
-        let definition = |one: &Spoken| Ok((one.path.clone(), modules.definition(&one.path)?));
-        let definitions = spec.languages.iter().map(definition).collect::<Result<_>>()?;
+        let definition = |one: &Language| {
+            let location = one.location().as_str();
+            Ok((location.to_owned(), modules.definition(location)?))
+        };
+        let definitions = spec.languages().iter().map(definition).collect::<Result<_>>()?;
         let languages = Languages::load(modules, definitions).context("arch.spec")?;
         let read: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
         refuse(&Installed::among(&modules.root, &read, &languages.all))?;
@@ -42,8 +44,8 @@ impl Equipment {
     ///
     /// When a language does not read.
     pub fn file(&self, path: &str) -> Result<File> {
-        for Spoken { path: language, .. } in &self.spec.languages {
-            let language = self.modules.definition(language)?;
+        for language in self.spec.languages() {
+            let language = self.modules.definition(language.location().as_str())?;
             if language.reads(path) && language.joins() {
                 return Ok(File::Stem(Path::from(path)));
             }
@@ -62,12 +64,12 @@ impl Equipment {
     /// When that cannot be read.
     pub fn about(&self, name: &str) -> Result<Option<String>> {
         let Self { spec, modules } = self;
-        if let Some(rule) = spec.rules.iter().find(|rule| rule.name == name) {
-            let wasm = modules.module(&rule.module)?;
+        if let Some(rule) = spec.rules().get(&Name::from(name)) {
+            let wasm = modules.module(rule.location().as_str())?;
             return host::describe(&engine()?, &wasm).map(Some);
         }
-        for language in &spec.languages {
-            let definition = modules.definition(&language.path)?;
+        for language in spec.languages() {
+            let definition = modules.definition(language.location().as_str())?;
             if definition.name == name {
                 return Ok(Some(definition.about()));
             }

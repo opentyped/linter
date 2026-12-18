@@ -20,8 +20,10 @@ impl ModuleMap {
         rules: &[Rule],
         read: impl Fn(&Rule) -> Result<Vec<u8>>,
     ) -> Result<Self> {
-        let load =
-            |rule: &Rule| Ok((rule.name.clone(), Module::load(engine, &rule.name, &read(rule)?)?));
+        let load = |rule: &Rule| {
+            let name = rule.name().as_str();
+            Ok((name.to_owned(), Module::load(engine, name, &read(rule)?)?))
+        };
         rules.iter().map(load).collect::<Result<_>>().map(Self)
     }
 

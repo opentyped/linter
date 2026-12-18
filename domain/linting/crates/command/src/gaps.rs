@@ -56,7 +56,7 @@ fn unsaid(spec: &Spec, files: &Files) -> [(String, Vec<String>); 3] {
     let layers = spec.layers();
     for chain in layers.inside(&Chain::default()) {
         let Some(layer) = layers.get(&chain) else { continue };
-        let name = format!("{chain} (arch.spec:{})", layer.line());
+        let name = format!("{chain} ({})", layer.line());
         // A layer is as general as the nearest around it that says so.
         if layer.description().is_none() || layer.level().is_none() {
             unsaid.push(name.clone());
@@ -67,7 +67,7 @@ fn unsaid(spec: &Spec, files: &Files) -> [(String, Vec<String>); 3] {
     }
     let idle = layers.unmatched(files).into_iter().filter_map(|unmatched| {
         let layer = layers.get(&unmatched.layer)?;
-        Some(format!("{} {} (arch.spec:{})", layer.name(), unmatched.pattern, layer.line()))
+        Some(format!("{} {} ({})", layer.name(), unmatched.pattern, layer.line()))
     });
     [
         ("layers that do not `describe` what they are, or how general".to_owned(), unsaid),
@@ -143,12 +143,7 @@ fn unsure_imports(graph: &Graph) -> Vec<String> {
 
 /// Whether a check is written in the layer of `chain`, or in one inside it.
 fn is_held(spec: &Spec, chain: &Chain) -> bool {
-    let names = chain.names();
-    let starts = |layers: &[String]| {
-        layers.len() >= names.len()
-            && layers.iter().zip(names).all(|(one, name)| one == name.as_str())
-    };
-    spec.checks.iter().any(|check| starts(&check.layers))
+    spec.checks().iter().any(|check| check.chain().names().starts_with(chain.names()))
 }
 
 /// What is `at` a path: how many files, and of what kind, when it is a directory.

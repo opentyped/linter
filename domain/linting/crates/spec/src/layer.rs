@@ -1,12 +1,12 @@
 use config::Level;
 
 use crate::{
-    description::Description, file::File, instance::Instance, line::Line, name::Name,
-    patterns::Patterns,
+    description::Description, file::File, instance::Instance, line::Line, name::Name, node::Node,
+    patterns::Patterns, reason::Reason, refusal::Refusal,
 };
 
 /// A part of the repository, named, and the layers inside it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Layer {
     name: Name,
     description: Option<Description>,
@@ -17,17 +17,30 @@ pub struct Layer {
 }
 
 impl Layer {
-    /// The one called `name` at `patterns`, described so or not, on `line`; `around` is the level of the nearest
-    /// layer around it that says one. Nothing is inside it yet.
-    pub(crate) fn new(
-        name: Name,
-        description: Option<Description>,
-        around: Option<Level>,
-        patterns: Patterns,
-        line: Line,
-    ) -> Self {
+    /// What `node`, a `layer` line, says of itself: its own line, and its `describe`. `around` is the level of the
+    /// nearest layer around it that says one. Nothing is inside it yet.
+    ///
+    /// # Errors
+    ///
+    /// When it has no name and paths, a path that is no pattern, a property, or does not describe itself well.
+    pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
+        let texts = node.texts()?;
+        let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty()) else {
+            return Err(node.refuse(Reason::Usage("layer \"<name>\" \"<path>\"…")));
+        };
+        node.properties_only(&[])?;
+        let patterns = Patterns::read(paths.iter().copied());
+        let patterns = patterns.map_err(|path| node.refuse(Reason::Pattern(path.to_owned())))?;
+        let describes: Vec<Node> =
+            node.inside().into_iter().filter(|inner| inner.word() == "describe").collect();
+        if let [_, second, ..] = describes[..] {
+            return Err(second.refuse(Reason::TwiceDescribed((*name).to_owned())));
+        }
+        let description =
+            describes.first().map(|describe| Description::read(*describe)).transpose()?;
         let level = description.as_ref().and_then(Description::level).or(around);
-        Self { name, description, level, patterns, inner: Vec::new(), line }
+        let name = Name::from(*name);
+        Ok(Self { name, description, level, patterns, inner: Vec::new(), line: node.line() })
     }
 
     /// The same, holding `inner`.

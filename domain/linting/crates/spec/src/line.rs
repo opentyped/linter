@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-/// Where in a text a line is, counted from 1.
+/// Where in the text of a spec a line is, counted from 1; shown as `arch.spec:2`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Line(u32);
 
@@ -21,6 +21,6 @@ impl Line {
 
 impl Display for Line {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        self.0.fmt(f)
+        write!(f, "arch.spec:{}", self.0)
     }
 }

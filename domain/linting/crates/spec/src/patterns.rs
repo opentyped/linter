@@ -17,12 +17,6 @@ impl Patterns {
         texts.into_iter().map(read).collect::<Result<_, _>>().map(Self)
     }
 
-    /// `texts` as patterns, for who reads with `anyhow`.
-    pub(crate) fn read_all(texts: &[String]) -> anyhow::Result<Self> {
-        let read = Self::read(texts.iter().map(String::as_str));
-        read.map_err(|path| anyhow::anyhow!("`{path}` is not a path pattern"))
-    }
-
     /// Each, in order.
     pub fn iter(&self) -> Iter<'_, Pattern> {
         self.0.iter()
