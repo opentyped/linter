@@ -17,8 +17,8 @@ pub(crate) struct Fusion {
 }
 
 impl Fusion {
-    /// How far down a ranking it is looked: what is after that says next to nothing.
-    pub(crate) const DEPTH: u32 = 1000;
+    /// How many places of a ranking are fused: what is after them says next to nothing.
+    pub(crate) const PLACES: u32 = 1000;
 
     /// Has `ranking`, the first first, count.
     pub(crate) fn add(&mut self, ranking: Vec<Declaration>) {

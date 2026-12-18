@@ -83,12 +83,12 @@ impl Store {
         max: usize,
     ) -> Result<Vec<Declaration>> {
         let mut fusion = Fusion::default();
-        fusion.add(Postings::from(&self.database).rank(question, Fusion::DEPTH)?);
+        fusion.add(Postings::from(&self.database).rank(question, Fusion::PLACES)?);
         if let Some(encoder) = encoder
             && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
         {
             let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::DEPTH)?);
+            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::PLACES)?);
         }
         let found =
             fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
