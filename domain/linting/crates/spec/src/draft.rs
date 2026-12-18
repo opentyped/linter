@@ -3,9 +3,9 @@ use std::str::FromStr;
 use config::Level;
 
 use crate::{
-    chain::Chain, check::Check, checks::Checks, document::Document, ignore::Ignore, layer::Layer,
-    layers::Layers, module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules,
-    source::Source, tests::Tests, word::Word,
+    chain::Chain, check::Check, document::Document, ignore::Ignore, layer::Layer, layers::Layers,
+    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, source::Source,
+    tests::Tests, word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
@@ -15,7 +15,7 @@ pub struct Draft {
     architects: Vec<Source>,
     rules: Rules,
     layers: Vec<Layer>,
-    checks: Checks,
+    checks: Vec<Check>,
     ignores: Vec<Ignore>,
     tests: Vec<Tests>,
 }
@@ -47,7 +47,7 @@ impl Draft {
 
     /// Every check, at any depth, in the order written.
     #[must_use]
-    pub fn checks(&self) -> &Checks {
+    pub fn checks(&self) -> &[Check] {
         &self.checks
     }
 
@@ -72,7 +72,7 @@ impl Draft {
 
     /// The checks whose rule it does not declare.
     pub fn undeclared(&self) -> impl Iterator<Item = &Check> {
-        self.checks.undeclared(&self.rules)
+        self.checks.iter().filter(|check| !self.rules.contains(check.rule()))
     }
 
     /// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
@@ -125,7 +125,7 @@ impl Draft {
             Some(Word::Ignore) => self.ignores.push(Ignore::read(node)?),
             Some(Word::Tests) => self.tests.push(Tests::read(node)?),
             // At the top, `describe` is a check, of a rule nobody declares.
-            Some(Word::Describe) | None => self.checks.add(Check::read(node, around)?),
+            Some(Word::Describe) | None => self.checks.push(Check::read(node, around)?),
         }
         Ok(None)
     }

@@ -4,7 +4,6 @@
 mod add;
 mod chain;
 mod check;
-mod checks;
 mod description;
 mod digest;
 mod digests;
@@ -46,7 +45,6 @@ mod word;
 pub use add::{Added, add};
 pub use chain::Chain;
 pub use check::Check;
-pub use checks::Checks;
 pub use config::Level;
 pub use description::Description;
 pub use digest::Digest;
