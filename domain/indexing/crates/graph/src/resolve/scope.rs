@@ -1,5 +1,7 @@
 //! The scopes a name is looked for in, where files are modules.
 
+use std::iter::once;
+
 use lang::{
     DeclarationId,
     definition::{modules::Home, scope::Inheritance},
@@ -34,27 +36,29 @@ pub(crate) enum Scope<'a> {
 impl<'a> Scope<'a> {
     /// Those a member of the type around `from` is looked for in; where it may be a value too,
     /// what the types around inherit after that.
-    pub(crate) fn members(from: DeclarationId, near: bool) -> Vec<Self> {
-        let mut chain = vec![Self::Body(from)];
-        chain.extend(near.then_some(Self::Ancestors(from)));
-        chain
+    pub(crate) fn members(from: DeclarationId, near: bool) -> impl Iterator<Item = Self> {
+        once(Self::Body(from)).chain(near.then_some(Self::Ancestors(from)))
     }
 
     /// Those any other name written at `site`, as `parts`, is looked for in, of `modules`, the
     /// innermost first.
-    pub(crate) fn chain(site: Site, modules: &'a Modules, parts: &[String]) -> Vec<Self> {
-        let mut chain = vec![Self::Imports(site.from)];
-        chain.extend(Self::beside(site, modules, parts));
-        chain.push(Self::Globs(site.from));
-        chain
+    pub(crate) fn chain(
+        site: Site,
+        modules: &'a Modules,
+        parts: &[String],
+    ) -> impl Iterator<Item = Self> {
+        let beside = Self::beside(site, modules, parts);
+        once(Self::Imports(site.from)).chain(beside).chain(once(Self::Globs(site.from)))
     }
 
     /// Those of what is beside `site`: the modules around it in its file, then the files of its
     /// module, of `modules`, where `parts` is looked for.
-    pub(crate) fn beside(site: Site, modules: &'a Modules, parts: &[String]) -> Vec<Self> {
-        let mut beside = vec![Self::Module(site.from)];
-        beside.extend(Self::siblings(site, modules, parts));
-        beside
+    pub(crate) fn beside(
+        site: Site,
+        modules: &'a Modules,
+        parts: &[String],
+    ) -> impl Iterator<Item = Self> {
+        once(Self::Module(site.from)).chain(Self::siblings(site, modules, parts))
     }
 
     /// The files of the module of `site`, where `parts` is looked for; none in a namespace that

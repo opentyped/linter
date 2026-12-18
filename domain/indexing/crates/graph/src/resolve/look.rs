@@ -43,9 +43,7 @@ fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
     }
     let imports = &site.language.definition.modules;
     let parts = imports.split(&path.text, &imports.separator);
-    let beside = Scope::beside(site, &env.modules, &parts);
-    let bound = |scope: &Scope| settle(env, site, Want::PATH, &parts, scope.bind(env, &parts));
-    let near = beside.iter().find_map(bound);
+    let near = first(env, site, Want::PATH, &parts, Scope::beside(site, &env.modules, &parts));
     let file = || locator::file(env, site, path).map(Resolution::File);
     near.or_else(file).unwrap_or(found)
 }
@@ -56,9 +54,18 @@ fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
 fn member(env: &Environment, site: Site, want: Want, path: &lang::Name) -> Option<Resolution> {
     let near = want.role == Role::Near;
     let parts = [if near { site.near(path)? } else { path.text.clone() }];
-    let scopes = Scope::members(site.from, near);
-    let bound = |scope: &Scope| settle(env, site, want, &parts, scope.bind(env, &parts));
-    scopes.iter().find_map(bound)
+    first(env, site, want, &parts, Scope::members(site.from, near))
+}
+
+/// What the first of `scopes` that binds `parts`, wanted as `want` at `site`, comes to.
+fn first<'a>(
+    env: &Environment<'a>,
+    site: Site,
+    want: Want,
+    parts: &[String],
+    scopes: impl IntoIterator<Item = Scope<'a>>,
+) -> Option<Resolution> {
+    scopes.into_iter().find_map(|scope| settle(env, site, want, parts, scope.bind(env, parts)))
 }
 
 /// What `path`, neither a member nor from the root, wanted as `want`, is at `site`, and its name in
