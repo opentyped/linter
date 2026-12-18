@@ -12,8 +12,9 @@
 //! of the project is functions about that one, and they are its.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Programs, Reference, Repository,
-    Verdict, filter::Selection,
+    Config, Declaration, Filter, Finding, Place, Programs, Reference, Repository, Verdict,
+    declaration::{Id, Kind, Kinds},
+    filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {

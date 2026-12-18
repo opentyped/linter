@@ -9,7 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Finding, Kind, Line, Path, Place, Programs, Refusal, Repository, Verdict, code::Shape,
+    Config, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict, code::Shape,
+    declaration::Kind,
 };
 
 /// The lines of one function, each with its number.

@@ -1,4 +1,4 @@
-use sdk::{Config, Declaration, Kinds, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Place, Refusal, Repository, declaration::Kinds};
 
 use crate::pattern::Pattern;
 

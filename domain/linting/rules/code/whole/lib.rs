@@ -10,7 +10,8 @@
 //! left.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Kinds, Place, Programs, Repository, Verdict,
+    Config, Declaration, Filter, Finding, Place, Programs, Repository, Verdict,
+    declaration::{Kind, Kinds},
     filter::Selection,
 };
 

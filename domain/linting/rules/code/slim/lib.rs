@@ -12,8 +12,9 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Path, Place, Programs, Repository, Verdict,
+    Config, Declaration, Filter, Finding, Path, Place, Programs, Repository, Verdict,
     code::{Node, Shape},
+    declaration::Kind,
     filter::Selection,
 };
 

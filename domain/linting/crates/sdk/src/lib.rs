@@ -23,13 +23,11 @@
 #[doc(hidden)]
 pub mod bindings;
 pub mod code;
-mod declaration;
+pub mod declaration;
 pub mod dependency;
 pub mod file;
 pub mod filter;
 mod finding;
-mod kind;
-mod kinds;
 pub mod layer;
 mod line;
 pub mod manifest;
@@ -41,21 +39,17 @@ mod reference;
 mod refusal;
 mod repository;
 mod rule;
-mod span;
-mod symbol;
 mod verdict;
 
-pub use bindings::opentyped::linter::code::Kind;
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use config::{Config, Level, Value};
-pub use declaration::{Declaration, Id, Param, Signature};
+pub use declaration::Declaration;
 pub use dependency::Dependency;
 pub use file::File;
 pub use filter::Filter;
 pub use finding::Finding;
-pub use kinds::Kinds;
 pub use layer::Layer;
 pub use line::Line;
 pub use manifest::Manifest;
@@ -67,8 +61,6 @@ pub use reference::{Name, Origin, Origins, Reference, Target};
 pub use refusal::Refusal;
 pub use repository::Repository;
 pub use rule::{Check, Rule};
-pub use span::Span;
-pub use symbol::Symbol;
 pub use verdict::Verdict;
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.

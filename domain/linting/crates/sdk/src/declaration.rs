@@ -1,12 +1,22 @@
+//! What a file declares.
+
 mod id;
+mod kind;
+mod kinds;
 mod param;
 mod signature;
+mod span;
+mod symbol;
 
 pub use id::Id;
+pub use kinds::Kinds;
 pub use param::Param;
 pub use signature::Signature;
+pub use span::Span;
+pub use symbol::Symbol;
 
-use crate::{Line, Path, Span, Symbol, bindings::opentyped::linter::code};
+pub use crate::bindings::opentyped::linter::code::Kind;
+use crate::{Line, Path, bindings::opentyped::linter::code};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]

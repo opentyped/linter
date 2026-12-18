@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Finding, Place, Refusal, Repository, declaration::Kind};
 
 use crate::{
     expect::Expect,

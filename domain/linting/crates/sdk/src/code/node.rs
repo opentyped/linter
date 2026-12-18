@@ -1,6 +1,7 @@
 use crate::{
-    Id, Line,
+    Line,
     bindings::opentyped::linter::code::{Piece, Shape},
+    declaration::Id,
 };
 
 /// A piece of code inside a declaration: the same tree for the same code in every language.

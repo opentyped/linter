@@ -15,7 +15,9 @@ mod pattern;
 mod select;
 
 use each::Each;
-use sdk::{Config, Filter, Kind, Place, Programs, Repository, Verdict, filter::Selection};
+use sdk::{
+    Config, Filter, Place, Programs, Repository, Verdict, declaration::Kind, filter::Selection,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let each = Each::read(config, place, repository)?;

@@ -65,7 +65,7 @@ impl FromStr for Kind {
 
 #[cfg(test)]
 mod tests {
-    use crate::Kind;
+    use crate::bindings::opentyped::linter::code::Kind;
 
     #[test]
     fn is_written_as_a_spec_writes_it() {

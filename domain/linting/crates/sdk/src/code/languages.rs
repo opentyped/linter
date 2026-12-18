@@ -1,6 +1,7 @@
 use crate::{
-    Kinds, Place, Refusal,
+    Place, Refusal,
     bindings::opentyped::linter::code::{self, Kind},
+    declaration::Kinds,
 };
 
 /// The languages the project is in, as the kinds of declaration they have.

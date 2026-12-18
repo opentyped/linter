@@ -10,7 +10,10 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Programs, Repository, Verdict};
+use sdk::{
+    Config, Declaration, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    declaration::Kind,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let words = config.texts()?;

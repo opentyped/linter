@@ -1,4 +1,4 @@
-use crate::{Id, Param, Symbol};
+use super::{Id, Param, Symbol};
 
 /// What a declaration says beside its name, as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
