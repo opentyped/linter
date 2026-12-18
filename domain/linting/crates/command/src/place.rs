@@ -10,32 +10,32 @@ use spec::{Check, Name, Path, Place, Spec};
 #[derive(Debug, Serialize)]
 pub struct Placement {
     /// Its path from the root.
-    pub path: String,
+    path: String,
     /// The layers it is in, outermost first.
-    pub layers: Vec<Layer>,
+    layers: Vec<Layer>,
     /// The checks every file is held to, as the spec writes them.
-    pub everywhere: Vec<String>,
+    everywhere: Vec<String>,
     /// What else there is to know of it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<Note>,
+    note: Option<Note>,
 }
 
 /// A layer a file is in.
 #[derive(Debug, Serialize)]
-pub struct Layer {
+pub(crate) struct Layer {
     /// Its name, and how general it is when it says so: `low [std]`.
     #[serde(rename = "layer")]
-    pub name: String,
+    name: String,
     /// The directory or file of it the file is in.
-    pub within: String,
+    within: String,
     /// The checks written in this layer and in none inside it, as the spec writes them.
     #[serde(rename = "to")]
-    pub checks: Vec<String>,
+    checks: Vec<String>,
 }
 
 /// What else there is to know of a file, beside its layers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Note {
+pub(crate) enum Note {
     /// The spec ignores it.
     Ignored,
     /// It is test code.

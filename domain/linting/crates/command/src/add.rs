@@ -14,13 +14,13 @@ use crate::lock;
 #[derive(Debug, Serialize)]
 pub struct Addition {
     /// What it names now and did not before.
-    pub added: Vec<String>,
+    added: Vec<String>,
     /// Whether it is locked. One that was changed before this is not: that is for who changed it.
-    pub locked: bool,
+    locked: bool,
     /// The rules it uses, and still does not name.
-    pub lacking: BTreeSet<String>,
+    lacking: BTreeSet<String>,
     /// Those it names now, and has no line of: they look at nothing yet.
-    pub idle: Vec<String>,
+    idle: Vec<String>,
 }
 
 /// Has the spec of `arch` name each of `names` of the release: all of them, or none. It is locked again only when
