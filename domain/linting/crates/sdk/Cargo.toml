@@ -9,11 +9,11 @@ description = "What a rule is written with"
 doctest = false
 
 [dependencies]
-doc.workspace = true
 globset.workspace = true
 relative-path.workspace = true
 serde_json.workspace = true
 setting.workspace = true
+syn.workspace = true
 wit-bindgen.workspace = true
 
 [lints]

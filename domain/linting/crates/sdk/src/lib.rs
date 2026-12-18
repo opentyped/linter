@@ -18,7 +18,7 @@
 //! what [`File`] is there, what its [`Code`] declares and names, and what its [`Manifest`] needs. The
 //! [`Programs`] run what the spec lets the rule run. What is wrong is a [`Finding`]; a line that cannot be
 //! checked is a [`Refusal`], said once and not per file. A [`Filter`] takes the files a line's paths name, and a
-//! [`Pattern`] the names, packages and calls its words name. What the rule's file starts with, in `//!`, is what
+//! [`Pattern`] the names, packages and calls its words name. What the rule's file says of itself, its inner doc, is what
 //! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
 pub mod code;
@@ -47,8 +47,6 @@ mod verdict;
 pub use code::Code;
 pub use declaration::Declaration;
 pub use dependency::Dependency;
-#[doc(hidden)]
-pub use doc::about;
 pub use file::File;
 pub use filter::Filter;
 pub use finding::Finding;
@@ -63,6 +61,7 @@ pub use programs::Programs;
 pub use reference::Reference;
 pub use refusal::Refusal;
 pub use repository::Repository;
+pub use rule::about;
 #[doc(hidden)]
 pub use rule::serve;
 pub use setting::{Setting, Value};

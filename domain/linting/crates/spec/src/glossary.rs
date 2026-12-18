@@ -101,9 +101,9 @@ impl Glossary {
     }
 }
 
-/// The one there is, kept in this file.
+/// The one there is, kept in this file: what it says of itself, as a rule says what it is.
 impl Default for Glossary {
     fn default() -> Self {
-        Self(doc::about(include_str!("glossary.rs")))
+        Self(sdk::about(include_str!("glossary.rs")))
     }
 }

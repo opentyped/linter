@@ -13,7 +13,6 @@ arch = { path = "domain/linting/crates/arch" }
 setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
 text = { path = "packages/text" }
-doc = { path = "packages/doc" }
 packaging = { path = "domain/parsing/crates/packaging" }
 source = { path = "domain/parsing/crates/source" }
 graph = { path = "domain/indexing/crates/graph" }
@@ -59,6 +58,8 @@ sha2 = "0.10"
 simple_txtar = "1.1"
 sqlite-vec = "0.1.9"
 strum = { version = "0.28", features = ["derive"] }
+# What a file of Rust says of itself: no proc-macro, as the rules are WASM.
+syn = { version = "3.0", default-features = false, features = ["parsing", "derive"] }
 thread_local = "1"
 tiny_http = "0.12"
 tokio = { version = "1.54", features = ["macros", "rt", "rt-multi-thread"] }

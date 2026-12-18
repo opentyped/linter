@@ -236,8 +236,8 @@ lines nest only finitely deep.
 ```
 rule!(check) → the contract's two exports:
 
-about: doc(the source of lib.rs): the lines it begins with that start with `//!`, each without it and one space,
-  joined by new lines; nothing when there are none            -- doc::about  
+about: about(the source of lib.rs): its inner doc as syn reads it (`//!`, `/*! */`, `#![doc = …]`), each line
+  one space less, joined by new lines; nothing when there is none; the spec's glossary is read alike
 
 check(request): serve(check, request)                         -- one call, one request
   setting ← the line, read from JSON
