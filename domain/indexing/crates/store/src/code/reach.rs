@@ -8,7 +8,7 @@ use super::{
     CALLABLES, Declaration, DeclarationColumn, Dependent, Extent, FileColumn, MEMBERS,
     MentionColumn, UsageColumn,
 };
-use crate::db::{Database, rows};
+use crate::database::{Database, rows};
 
 /// The table of what is reached, in a query, and its columns.
 #[derive(Clone, Copy, Iden)]

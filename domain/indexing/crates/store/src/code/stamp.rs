@@ -2,7 +2,7 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Iden, Query};
 
-use crate::db::{rows, run};
+use crate::database::{rows, run};
 
 /// Which state of the code was read, in the words of who read it.
 pub(crate) struct Stamp<'a>(&'a str);

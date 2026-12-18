@@ -10,7 +10,7 @@ use super::{
     CONTAINERS, Declaration, DeclarationColumn, Directory, FileColumn, MEMBERS, MentionColumn,
     Texts, UsageColumn,
 };
-use crate::db::{Database, clear, fill, row, rows};
+use crate::database::{Database, clear, fill, row, rows};
 
 /// What is declared in the code, as last read.
 pub struct Declarations<'a> {

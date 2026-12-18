@@ -6,7 +6,7 @@ use sea_query::{
 };
 
 use super::{Declaration, DeclarationColumn, Extent, FileColumn, Usage, UsageColumn};
-use crate::db::{Database, clear, fill, rows};
+use crate::database::{Database, clear, fill, rows};
 
 /// What uses what in the code, as last read.
 pub struct Usages<'a> {

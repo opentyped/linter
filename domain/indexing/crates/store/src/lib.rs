@@ -2,10 +2,10 @@
 //! is about, and notes on it. Several programs may have it open at once.
 //!
 //! The `Store` keeps a `Reading` of the code, and gives what was read in `code` and the `Notes` on it; `search`
-//! finds what a question is about, and `db` is the file all of it is kept in.
+//! finds what a question is about, and `database` is the file all of it is kept in.
 
 mod code;
-mod db;
+mod database;
 mod note;
 mod notes;
 mod reading;

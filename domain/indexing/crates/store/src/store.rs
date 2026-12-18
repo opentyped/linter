@@ -5,7 +5,7 @@ use anyhow::Result;
 use crate::{
     Notes, Reading,
     code::{CONTAINERS, Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
-    db::Database,
+    database::Database,
     search::{Embeddings, Encoder, Fusion, Postings},
 };
 

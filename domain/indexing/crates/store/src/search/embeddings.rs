@@ -7,7 +7,7 @@ use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 use super::Encoder;
 use crate::{
     code::{Declaration, DeclarationColumn, Digest, FileColumn, Texts},
-    db::{Database, fill, rows, run},
+    database::{Database, fill, rows, run},
 };
 
 /// What the texts of the declarations mean, each a vector a model made, kept by the digest of the text.
