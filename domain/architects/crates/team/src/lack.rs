@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{Rule, repository::Path};
+use crate::{repository::Path, spec::Rule};
 
 /// One thing still missing for an architect's work to hold.
 #[derive(Clone, Debug, PartialEq, Eq)]

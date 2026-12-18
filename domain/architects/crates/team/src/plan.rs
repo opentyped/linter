@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::{
-    Architect, Status, Subject, Team, architect::Phase, outside::Spec, repository::Repository,
+    Architect, Status, Subject, Team, architect::Phase, repository::Repository, spec::Spec,
 };
 
 /// The steps in which one's own agents do the team's work, each done before the next begins.

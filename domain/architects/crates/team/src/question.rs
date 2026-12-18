@@ -8,8 +8,9 @@ use source::Cache;
 
 use crate::{
     Architect, Brief, Defect, Name, Plan, Refusal, Roster, Status, Subject, Team, builtin,
-    outside::{Index, Spec},
+    index::Index,
     repository::{Path, Repository},
+    spec::Spec,
 };
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.

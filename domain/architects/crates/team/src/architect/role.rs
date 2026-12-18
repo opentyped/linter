@@ -1,8 +1,8 @@
 use crate::{
     Clash, Condition, Defect, Name, Status, Subject, Templates,
     architect::{Phase, Sight, Waits},
-    outside::Spec,
     repository::Repository,
+    spec::Spec,
 };
 
 /// What one that changes nothing may change.

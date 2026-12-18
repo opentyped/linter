@@ -1,9 +1,9 @@
 use serde::{Deserialize, Deserializer};
 
 use crate::{
-    Lack, Rule, Subject, Template,
-    outside::Spec,
+    Lack, Subject, Template,
     repository::{Path, Repository},
+    spec::{Rule, Spec},
 };
 
 /// One thing an architect says of being done.
