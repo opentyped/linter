@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     contract::opentyped::linter::files::{Host, Place},
-    layout::Layout,
+    places::Places,
     repository::Repository,
 };
 
@@ -10,13 +10,13 @@ use crate::{
 /// what module it is part of, and where it is in the layers.
 pub(crate) struct Files {
     repository: Arc<Repository>,
-    layout: Arc<Layout>,
+    places: Arc<Places>,
 }
 
 impl Files {
-    /// Those of `repository`, laid out in `layout`.
-    pub(crate) fn new(repository: Arc<Repository>, layout: Arc<Layout>) -> Self {
-        Self { repository, layout }
+    /// Those of `repository`, its files placed by `places`.
+    pub(crate) fn new(repository: Arc<Repository>, places: Arc<Places>) -> Self {
+        Self { repository, places }
     }
 }
 
@@ -44,7 +44,7 @@ impl Host for Files {
 
     fn places(&mut self, path: String) -> Vec<Place> {
         let Repository { spec, graph, .. } = &*self.repository;
-        let places = self.layout.place(spec, graph, &path).into_iter();
-        places.map(Place::from).collect()
+        let instances = self.places.place(spec, graph, &path).into_iter();
+        instances.map(Place::from).collect()
     }
 }

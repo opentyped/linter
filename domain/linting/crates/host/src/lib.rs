@@ -7,17 +7,17 @@
 mod contract;
 mod guest;
 mod judge;
-mod layout;
 mod lint;
 mod module;
+mod places;
 mod report;
 mod repository;
 mod trust;
 mod verdict;
 
-pub use layout::Layout;
 pub use lint::lint;
 pub use module::{describe, map::ModuleMap};
+pub use places::Places;
 pub use report::{Report, finding::Finding, line::Line};
 pub use repository::Repository;
 pub use trust::Trust;

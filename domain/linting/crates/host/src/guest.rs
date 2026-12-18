@@ -14,7 +14,7 @@ use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
 use self::{code::Code, files::Files, packages::Packages, process::Process};
-use crate::{contract::opentyped::linter, layout::Layout, repository::Repository};
+use crate::{contract::opentyped::linter, places::Places, repository::Repository};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface
@@ -29,10 +29,10 @@ pub(crate) struct Guest {
 }
 
 impl Guest {
-    /// One in `repository`, laid out in `layout`, where `permissions` let it run commands.
+    /// One in `repository`, its files placed by `places`, where `permissions` let it run commands.
     pub(crate) fn new(
         repository: &Arc<Repository>,
-        layout: &Arc<Layout>,
+        places: &Arc<Places>,
         permissions: &[Permission],
     ) -> wasmtime::Result<Self> {
         let root = repository.root.clone();
@@ -42,8 +42,8 @@ impl Guest {
         Ok(Self {
             wasi: wasi.build(),
             table: ResourceTable::new(),
-            files: Files::new(Arc::clone(repository), Arc::clone(layout)),
-            code: Code::new(Arc::clone(repository), Arc::clone(layout)),
+            files: Files::new(Arc::clone(repository), Arc::clone(places)),
+            code: Code::new(Arc::clone(repository), Arc::clone(places)),
             packages: Packages::new(Arc::clone(repository)),
             process: Process::new(root, permissions),
         })

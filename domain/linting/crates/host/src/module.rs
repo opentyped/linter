@@ -15,7 +15,7 @@ use self::rejection::Rejection;
 use crate::{
     contract::{Request, Rule, RulePre},
     guest::Guest,
-    layout::Layout,
+    places::Places,
     repository::Repository,
     verdict::Verdict,
 };
@@ -48,16 +48,16 @@ impl Module {
         Ok(Self { ready, permissions: rule.permissions().to_vec() })
     }
 
-    /// Runs it as a guest in `repository`, laid out in `layout`, where its permissions let it
-    /// run commands, and asks it `request`: what it found, and the permissions it used.
+    /// Runs it as a guest in `repository`, its files placed by `places`, where its permissions
+    /// let it run commands, and asks it `request`: what it found, and the permissions it used.
     pub(crate) fn check(
         &self,
         repository: &Arc<Repository>,
-        layout: &Arc<Layout>,
+        places: &Arc<Places>,
         request: &Request,
     ) -> Result<Verdict> {
         let ask = || -> wasmtime::Result<_> {
-            let guest = Guest::new(repository, layout, &self.permissions)?;
+            let guest = Guest::new(repository, places, &self.permissions)?;
             let mut store = Store::new(self.ready.engine(), guest);
             let found = self.ready.instantiate(&mut store)?.call_check(&mut store, request)?;
             Ok(found.map(|found| Verdict { found, used: store.into_data().used() }))

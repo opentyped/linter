@@ -10,18 +10,18 @@ use spec::Check;
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{
-    layout::Layout,
+    places::Places,
     report::{Report, finding::Finding},
     repository::Repository,
     verdict::Verdict,
 };
 
 /// What the checks of `verdicts` found, as `linter:allow` comments and the spec's excepts let
-/// it stand, and what the host finds itself of `repository`, laid out in `layout`; `unasked`
-/// are the rules that were not asked.
+/// it stand, and what the host finds itself of `repository`, its files placed by `places`;
+/// `unasked` are the rules that were not asked.
 pub(crate) fn judge(
     repository: &Repository,
-    layout: &Layout,
+    places: &Places,
     verdicts: Vec<(&Check, Verdict)>,
     unasked: Vec<String>,
 ) -> Report {
@@ -29,8 +29,8 @@ pub(crate) fn judge(
     let mut report = Report { unasked, ..Report::default() };
     let own = [
         Fault::parse_stops(graph),
-        Fault::overlaps(spec, layout),
-        Fault::empty_layer_paths(spec, layout),
+        Fault::overlaps(spec, places),
+        Fault::empty_layer_paths(spec, places),
         Fault::unused_globs(spec, graph),
         Fault::unused_languages(spec, graph),
         Fault::unused_rules(spec),

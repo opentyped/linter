@@ -11,7 +11,7 @@ use spec::{
 };
 
 use crate::{
-    layout::Layout,
+    places::Places,
     report::{finding::Finding, line::Line},
     verdict::Verdict,
 };
@@ -55,12 +55,12 @@ impl<'a> Fault<'a> {
         graph.files.iter().filter_map(stop).collect()
     }
 
-    /// The layers of `spec` that have the same files of `layout`: once for any two, as that is
+    /// The layers of `spec` that have the same files of `places`: once for any two, as that is
     /// one mistake, with the first of those files and how many more.
-    pub(crate) fn overlaps(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+    pub(crate) fn overlaps(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let mut pairs: BTreeMap<(Chain, Chain), (Path, usize)> = BTreeMap::new();
-        for overlap in layers.overlaps(layout.files()) {
+        for overlap in layers.overlaps(places.files()) {
             let pair = pairs.entry((overlap.first, overlap.second));
             pair.and_modify(|(_, more)| *more += 1).or_insert((overlap.file, 0));
         }
@@ -75,13 +75,13 @@ impl<'a> Fault<'a> {
         pairs.into_iter().filter_map(fault).collect()
     }
 
-    /// The paths of the layers of `spec` where no file of `layout` is.
-    pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+    /// The paths of the layers of `spec` where no file of `places` is.
+    pub(crate) fn empty_layer_paths(spec: &'a Spec, places: &Places) -> Vec<Self> {
         let layers = spec.layers();
         let fault = |Vacancy { layer, glob }: Vacancy<'a>| {
             Some(Self::EmptyLayerPath { layer: layers.get(&layer)?, path: glob.as_str() })
         };
-        layers.vacancies(layout.files()).into_iter().filter_map(fault).collect()
+        layers.vacancies(places.files()).into_iter().filter_map(fault).collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`

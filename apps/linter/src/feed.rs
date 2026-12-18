@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use arch::{Arch, Setup};
-use host::{Layout, Repository};
+use host::{Places, Repository};
 use serde::Serialize;
 use spec::{Layers, layer::Chain};
 use ts_rs::TS;
@@ -48,15 +48,15 @@ impl Sent {
             shown.filter(|at| !graph.files[*at].declarations.is_empty()).collect();
         let number: HashMap<u32, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
-        let layout = Layout::new(&spec, &graph);
+        let places = Places::new(&spec, &graph);
         let file = |at: &usize| {
             let file = &graph.files[*at];
-            let places = layout.of(*at as u32).iter();
+            let instances = places.of(*at as u32).iter();
             Told {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
-                places: places
+                places: instances
                     .map(|place| (place.layer.to_string(), place.path.to_string()))
                     .collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),

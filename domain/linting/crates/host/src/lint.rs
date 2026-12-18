@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule};
 
 use crate::{
-    contract::Request, judge::judge, layout::Layout, module::map::ModuleMap, report::Report,
+    contract::Request, judge::judge, module::map::ModuleMap, places::Places, report::Report,
     repository::Repository, trust::Trust, verdict::Verdict,
 };
 
@@ -17,35 +17,35 @@ use crate::{
 /// When a check fails: the first in the spec, every time.
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
-    let layout = Arc::new(Layout::new(spec, &repository.graph));
+    let places = Arc::new(Places::new(spec, &repository.graph));
     let (asked, unasked): (Vec<&Rule>, _) = spec.rules().iter().partition(|rule| trust.lets(rule));
     let is_asked = |check: &&Check| asked.iter().any(|rule| rule.name() == check.rule());
     let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();
-    let ask = |check: &&Check| ask(check, repository, &layout, modules);
+    let ask = |check: &&Check| ask(check, repository, &places, modules);
     let verdicts: Vec<Result<Option<Verdict>>> = checks.par_iter().map(ask).collect();
     // All are collected first, so that the failure told is the first in the spec's order.
     let verdicts: Vec<Option<Verdict>> = verdicts.into_iter().collect::<Result<_>>()?;
     let verdicts = checks.into_iter().zip(verdicts);
     let verdicts = verdicts.filter_map(|(check, verdict)| Some((check, verdict?)));
     let unasked = unasked.iter().map(|rule| rule.name().to_string()).collect();
-    Ok(judge(repository, &layout, verdicts.collect(), unasked))
+    Ok(judge(repository, &places, verdicts.collect(), unasked))
 }
 
-/// The verdict of the rule of `check`, run as a guest in `repository`, laid out in `layout`;
-/// nothing when its layer has no file. One that fails stops no other.
+/// The verdict of the rule of `check`, run as a guest in `repository`, its files placed by
+/// `places`; nothing when its layer has no file. One that fails stops no other.
 fn ask(
     check: &Check,
     repository: &Arc<Repository>,
-    layout: &Arc<Layout>,
+    places: &Arc<Places>,
     modules: &ModuleMap,
 ) -> Result<Option<Verdict>> {
     let verdict = || -> Result<Option<Verdict>> {
         let module = modules.get(check.rule()).context("its module is not loaded")?;
-        let request = Request::new(check, repository, layout)?;
+        let request = Request::new(check, repository, places)?;
         if request.files.is_empty() {
             return Ok(None);
         }
-        module.check(repository, layout, &request).map(Some)
+        module.check(repository, places, &request).map(Some)
     };
     verdict().with_context(|| format!("{}: {}", check.line(), check.rule()))
 }

@@ -6,7 +6,7 @@ use crate::{
     contract::opentyped::linter::code::{
         Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Target,
     },
-    layout::Layout,
+    places::Places,
     repository::Repository,
 };
 
@@ -14,13 +14,13 @@ use crate::{
 /// with test code left out.
 pub(crate) struct Code {
     repository: Arc<Repository>,
-    layout: Arc<Layout>,
+    places: Arc<Places>,
 }
 
 impl Code {
-    /// That of `repository`, laid out in `layout`.
-    pub(crate) fn new(repository: Arc<Repository>, layout: Arc<Layout>) -> Self {
-        Self { repository, layout }
+    /// That of `repository`, its files placed by `places`.
+    pub(crate) fn new(repository: Arc<Repository>, places: Arc<Places>) -> Self {
+        Self { repository, places }
     }
 
     /// What `reference`, in `file`, names.
@@ -31,7 +31,7 @@ impl Code {
             |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let origin = |origin: &graph::Origin| Origin {
             name: name(&origin.name),
-            target: target(graph, &self.layout, &origin.outside.clone().into()),
+            target: target(graph, &self.places, &origin.outside.clone().into()),
         };
         let declared = reference
             .target
@@ -42,7 +42,7 @@ impl Code {
             line: reference.line,
             name: name(&reference.name),
             origins: reference.target.origins().iter().map(origin).collect(),
-            target: target(graph, &self.layout, &reference.target),
+            target: target(graph, &self.places, &reference.target),
             imported: reference.imported,
             declared,
         }
@@ -135,8 +135,8 @@ fn declaration(graph: &Graph, node: &graph::Declaration) -> Declaration {
 }
 
 /// Where a name leads, as rules are told: of what several files write together, the first file
-/// of `graph` in each innermost instance of a layer of `layout`, and the first in none.
-fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
+/// of `graph` in each innermost instance of a layer it is in by `places`, and the first in none.
+fn target(graph: &Graph, places: &Places, target: &graph::Target) -> Target {
     let path = |file: &u32| graph.files[*file as usize].path.clone();
     match target {
         graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
@@ -144,7 +144,7 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
         }
         graph::Target::Several(files) => {
             let mut seen = HashSet::new();
-            let innermost = |file: &u32| layout.of(*file).last().map(|instance| &instance.path);
+            let innermost = |file: &u32| places.of(*file).last().map(|instance| &instance.path);
             let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
             Target::Several(one_each.map(path).collect())
         }
