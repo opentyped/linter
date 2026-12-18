@@ -101,7 +101,7 @@ pub(crate) fn file(env: &Environment, site: Site, path: &lang::Name) -> Option<u
 /// through its imports of everything that pass on what they import.
 enum Relay<'a> {
     /// These imports give the name.
-    Occurrence(Vec<Import<'a>>),
+    Given(Vec<Import<'a>>),
     /// These imports of everything may.
     Opened(Vec<Import<'a>>),
 }
@@ -113,7 +113,7 @@ impl<'a> Relay<'a> {
         let mut given = env.table.imports.innermost(units, root, name);
         given.retain(|import| import.passed);
         if !given.is_empty() {
-            return Self::Occurrence(given);
+            return Self::Given(given);
         }
         Self::Opened(ImportMap::opening(units, root, name).filter(|one| one.passed).collect())
     }
@@ -156,7 +156,7 @@ impl<'a> Trail<'a> {
         names: &[String],
     ) -> Vec<DeclarationId> {
         match relay {
-            Relay::Occurrence(given) => {
+            Relay::Given(given) => {
                 let mut to = |one| self.declared(env, language, one, &names[1..]);
                 given.into_iter().filter_map(&mut to).collect()
             }
@@ -217,7 +217,7 @@ impl<'a> Trail<'a> {
         rest: &[String],
     ) -> Option<Vec<Origin>> {
         match relay {
-            Relay::Occurrence(given) => {
+            Relay::Given(given) => {
                 let mut from = |one| self.origins(env, language, one, &rest[1..]);
                 Some(given.into_iter().flat_map(&mut from).collect())
             }
