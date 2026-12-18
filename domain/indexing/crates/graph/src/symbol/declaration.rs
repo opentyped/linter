@@ -1,36 +1,37 @@
-//! A declaration with the code it is in: what it is in, and what it names its own.
+//! A declaration as it is in the program, and its number.
 
 use std::iter::{once, successors};
 
 use lang::{Binding, Gives, Kind, Names, Node, Space};
 
-use crate::{File, source::Code};
+use super::Table;
+use crate::File;
 
 /// A declaration, as it is in the code: what is around it, and the names it has of its own.
 #[derive(Clone, Copy)]
 pub(crate) struct Declaration<'a> {
-    pub(crate) code: &'a Code<'a>,
+    pub(crate) table: &'a Table<'a>,
     pub(crate) node: &'a Node,
 }
 
 impl<'a> Declaration<'a> {
-    /// What `node` is in `code`.
-    pub(crate) fn of(code: &'a Code<'a>, node: u32) -> Self {
-        Self { code, node: &code.files.nodes[node as usize] }
+    /// The declaration `node` of `table`.
+    pub(crate) fn of(table: &'a Table<'a>, node: u32) -> Self {
+        Self { table, node: &table.files.nodes[node as usize] }
     }
 
     pub(crate) fn file(self) -> &'a File {
-        &self.code.files.all[self.node.file as usize]
+        &self.table.files.all[self.node.file as usize]
     }
 
     /// What its file names.
     pub(crate) fn names(self) -> &'a Names {
-        &self.code.names[self.node.file as usize]
+        &self.table.files.names[self.node.file as usize]
     }
 
     /// It and those around it, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = Self> {
-        successors(Some(self), |one| one.node.parent.map(|parent| Self::of(one.code, parent)))
+        successors(Some(self), |one| one.node.parent.map(|parent| Self::of(one.table, parent)))
     }
 
     /// Whether `name`, at the byte `at`, is one of its own, or of what is around it: a parameter, a
@@ -48,7 +49,7 @@ impl<'a> Declaration<'a> {
 
     /// The imports right in it that give `name`.
     pub(crate) fn given(self, name: &str) -> Vec<&'a Binding> {
-        self.code.given.get(&(self.node.id, name)).cloned().unwrap_or_default()
+        self.table.imports.given(self.node.id, name)
     }
 
     /// The innermost imports that give `name` its meaning. When one place has several, one of them
@@ -79,7 +80,7 @@ impl<'a> Declaration<'a> {
             let mut names: Vec<&str> =
                 once(name).chain(around.map(|one| one.node.name.as_str())).collect();
             names.reverse();
-            self.code.declarations.declared.get(self.node.file, &names)
+            self.table.nested.get(self.node.file, &names)
         })
     }
 
@@ -95,5 +96,21 @@ impl<'a> Declaration<'a> {
     pub(crate) fn name(self) -> Vec<String> {
         let own = self.around().into_iter().map(str::to_owned);
         self.names().namespace.clone().into_iter().chain(own).collect()
+    }
+}
+
+/// A declaration, by its number across the project: files in path order, then as written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Id(u32);
+
+impl From<u32> for Id {
+    fn from(at: u32) -> Self {
+        Self(at)
+    }
+}
+
+impl From<Id> for u32 {
+    fn from(id: Id) -> Self {
+        id.0
     }
 }

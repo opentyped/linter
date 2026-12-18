@@ -2,7 +2,7 @@
 
 use lang::Binding as Import;
 
-use crate::name::Id;
+use crate::symbol::Id;
 
 /// What a scope answers for a name: each case says where to go on.
 pub(crate) enum Binding<'a> {

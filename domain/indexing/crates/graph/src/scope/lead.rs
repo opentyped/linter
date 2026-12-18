@@ -6,9 +6,10 @@ use word::path::starts;
 use super::Site;
 use crate::{Origin, Target};
 use crate::{
-    name::Id,
+    file::Files,
     package::Packages,
-    source::{Code, Files, Overloads},
+    symbol::Id,
+    symbol::{Overloads, Table},
 };
 
 /// Where a name leads: each case holds what it is, and no more.
@@ -53,15 +54,15 @@ impl Lead {
         }
     }
 
-    /// Somewhere in the files `nodes` of `code` are in, of one name, which of them not said.
-    pub(crate) fn among(code: &Code, nodes: &[u32]) -> Self {
-        Self::files(code.parts.spread(code.files, nodes).0)
+    /// Somewhere in the files `nodes` of `table` are in, of one name, which of them not said.
+    pub(crate) fn among(table: &Table, nodes: &[u32]) -> Self {
+        Self::files(table.partial.spread(table.files, nodes).0)
     }
 
-    /// What `nodes` of `code`, of one name, are: the first, when they are one thing, or in one
+    /// What `nodes` of `table`, of one name, are: the first, when they are one thing, or in one
     /// file; else the files they are in.
-    pub(crate) fn declared(code: &Code, nodes: &[u32]) -> Self {
-        let (files, one) = code.parts.spread(code.files, nodes);
+    pub(crate) fn declared(table: &Table, nodes: &[u32]) -> Self {
+        let (files, one) = table.partial.spread(table.files, nodes);
         match (one, files.len()) {
             (None, _) => Self::files(files),
             (Some(one), 1) => Self::Declaration(one.into()),

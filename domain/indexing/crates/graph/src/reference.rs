@@ -1,6 +1,6 @@
 //! A place that names something, and where that leads.
 
-use crate::{Name, Origin, Target, scope::Lead, source::Files};
+use crate::{Name, Origin, Target, file::Files, scope::Lead};
 
 /// One place naming something.
 #[derive(Clone, Debug)]

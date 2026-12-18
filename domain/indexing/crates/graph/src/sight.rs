@@ -7,7 +7,7 @@ use crate::{
     package::Packages,
     scope::Site,
     scope::{Lead, Whole},
-    source::{Declaration, Declarations, Namespace},
+    symbol::{Declaration, Namespace, Table},
 };
 
 /// The project from where a name is written.
@@ -21,8 +21,8 @@ impl<'i> Sight<'i> {
         Self { packages, site }
     }
 
-    const fn declarations(&self) -> &Declarations<'i> {
-        &self.site.from.code.declarations
+    const fn table(&self) -> &Table<'i> {
+        self.site.from.table
     }
 
     fn sees(&self, file: u32) -> bool {
@@ -31,9 +31,9 @@ impl<'i> Sight<'i> {
 
     /// Every node that `name` is the whole name of, and that can be what `site` names.
     fn named(&self, site: Site, name: &[String]) -> Vec<u32> {
-        let mut named = self.declarations().wholes.named(site.language, name);
+        let mut named = self.table().qualified.named(site.language, name);
         named.retain(|node| {
-            let scope = Declaration::of(site.from.code, *node);
+            let scope = Declaration::of(site.from.table, *node);
             self.sees(scope.node.file) && site.fits(scope)
         });
         named
@@ -41,7 +41,7 @@ impl<'i> Sight<'i> {
 
     /// Whether `name` is a namespace some file is in, or one around that.
     pub(crate) fn is_space(&self, name: &[String]) -> bool {
-        let space = self.declarations().namespaces.get(self.site.language, name);
+        let space = self.table().namespaces.get(self.site.language, name);
         space.is_some_and(|it| it.own.iter().chain(&it.inside).any(|file| self.sees(*file)))
     }
 
@@ -56,13 +56,13 @@ impl<'i> Sight<'i> {
         let visible = |files: &[u32]| -> Vec<u32> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
         };
-        let space = self.declarations().namespaces.get(self.site.language, name);
+        let space = self.table().namespaces.get(self.site.language, name);
         let mut files = space.map_or_else(Vec::new, |Namespace { own, inside }| {
             let own = visible(own);
             if own.is_empty() { visible(inside) } else { own }
         });
         let named = self.named(self.site, name);
-        files.extend(named.into_iter().map(|node| self.site.from.code.file(node)));
+        files.extend(named.into_iter().map(|node| self.site.from.table.file(node)));
         files.sort_unstable();
         files.dedup();
         files
@@ -71,9 +71,9 @@ impl<'i> Sight<'i> {
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
     pub(crate) fn right_inside(&self, around: Declaration, parts: &[String]) -> Option<Whole> {
-        let of = around.code.parts.of(&around.node.id);
+        let of = around.table.partial.of(&around.node.id);
         let is = |node: &&u32| {
-            let inner = Declaration::of(around.code, **node);
+            let inner = Declaration::of(around.table, **node);
             match around.node.parent {
                 None => inner.node.file == around.node.file,
                 Some(_) => inner.upward().any(|it| of.contains(&it.node.id)),
@@ -92,9 +92,9 @@ impl<'i> Sight<'i> {
     /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
     /// certain; and so is it of what is in a namespace that does not declare it.
     pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Whole> {
-        let code = self.site.from.code;
+        let table = self.site.from.table;
         self.longest(base, parts, |name, nodes| {
-            let is_one = Lead::declared(code, nodes).declaration().is_some();
+            let is_one = Lead::declared(table, nodes).declaration().is_some();
             (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
         })
     }
@@ -133,17 +133,17 @@ impl<'i> Sight<'i> {
             let Some(nodes) = of(&name, &named) else {
                 let found = Whole::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
-                let lead = Lead::among(site.from.code, &named);
+                let lead = Lead::among(site.from.table, &named);
                 return Some(if self.is_space(&name) { found } else { Whole { lead, ..found } });
             };
-            let one = || Lead::declared(site.from.code, &nodes).declaration();
+            let one = || Lead::declared(site.from.table, &nodes).declaration();
             if !left && !nodes.is_empty() && one().is_none() {
                 return Some(Whole::named(name));
             }
             let node = site.pick(&nodes, left)?;
             let found = Whole::named([base, parts].concat());
             let known = !left || site.role != Role::Type;
-            let lead = Lead::declared(site.from.code, &[node]);
+            let lead = Lead::declared(site.from.table, &[node]);
             Some(if known { Whole { lead, ..found } } else { found })
         })
     }

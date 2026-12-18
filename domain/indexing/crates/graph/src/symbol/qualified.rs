@@ -1,0 +1,50 @@
+//! Declarations by their qualified name, where no file is a module.
+
+use std::collections::HashMap;
+
+use lang::{Here, Kind, Language, Node};
+
+use crate::file::Files;
+
+/// Where no file is a module, what is declared, by the language's family and all the names of each.
+pub(crate) struct QualifiedMap<'a>(HashMap<(&'a str, String), Vec<u32>>);
+
+impl<'a> QualifiedMap<'a> {
+    /// Every node by its whole name, in languages where that says what it is.
+    pub(crate) fn new(files: Files<'a>) -> Self {
+        let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
+        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        {
+            let language = files.all[node.file as usize].language.as_ref();
+            let Some(language) = language.filter(|it| it.imports().here == Here::Anywhere) else {
+                continue;
+            };
+            let around: Vec<&Node> =
+                files.around(node).filter(|node| node.parent.is_some()).collect();
+            // What is written for something is called through that.
+            let makes = language.imports().scope.types.makes && node.kind == Kind::Method;
+            let made = around.first().filter(|of| makes && of.name == node.name);
+            if made.is_some() || around.iter().any(|node| node.kind == Kind::Impl) {
+                continue;
+            }
+            let mut names = files.names_of(node);
+            if let Some(space) = files.names[node.file as usize].namespace.as_deref() {
+                names.insert(0, space);
+            }
+            let name = (language.family(), names.join(&language.imports().separator));
+            known.entry(name).or_default().push(node.id);
+        }
+        Self(known)
+    }
+
+    /// Every node that `name` is the whole name of.
+    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
+        let name = name.join(&language.imports().separator);
+        self.0.get(&(language.family(), name)).cloned().unwrap_or_default()
+    }
+
+    /// The nodes of each whole name.
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Vec<u32>> {
+        self.0.values()
+    }
+}

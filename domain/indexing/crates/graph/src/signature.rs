@@ -6,7 +6,7 @@ use std::{collections::HashMap, ops::Range};
 use lang::{Kind, Named, Node, Part, Path, Types};
 
 use crate::{
-    Name, Target, index::Index, name::Role, name::is_letter, scope::Site, source::Declaration,
+    Name, Target, index::Index, name::Role, name::is_letter, scope::Site, symbol::Declaration,
 };
 
 /// The types the signatures of one file's declarations name, looked up: those of parameters and
@@ -29,10 +29,10 @@ fn named(index: &Index, types: &Types) -> Vec<(u32, Part, u32)> {
 /// The parameters in the file at `at` whose type is known to name nothing of the project:
 /// the node, and which of its parameters.
 fn outside(index: &Index, at: u32, types: &Types) -> Vec<(u32, usize)> {
-    let file = &index.code.files.all[at as usize];
+    let file = &index.table.files.all[at as usize];
     let Some(language) = &file.language else { return Vec::new() };
-    let named = &index.code.names[at as usize].named;
-    let site = Site::new(Declaration::of(&index.code, file.nodes.start), language);
+    let named = &index.table.files.names[at as usize].named;
+    let site = Site::new(Declaration::of(&index.table, file.nodes.start), language);
     let roots = &language.imports().roots;
     let ours = |named: &Named| {
         let Some(found) = index.find(site, named) else { return false };
@@ -52,8 +52,8 @@ fn outside(index: &Index, at: u32, types: &Types) -> Vec<(u32, usize)> {
 /// The types of the project that what is in the file at `at` is a member of.
 fn owners(index: &Index, at: u32) -> Vec<(u32, u32)> {
     let mut owners: HashMap<u32, u32> = HashMap::new();
-    for node in index.code.files.nodes_of(&index.code.files.all[at as usize]) {
-        let parent = node.parent.map(|parent| &index.code.files.nodes[parent as usize]);
+    for node in index.table.files.nodes_of(&index.table.files.all[at as usize]) {
+        let parent = node.parent.map(|parent| &index.table.files.nodes[parent as usize]);
         let owner = match parent {
             _ if node.kind == Kind::Impl => kind(index, node.id, &node.name),
             Some(parent) if parent.kind.is_type() => Some(parent.id),
@@ -70,8 +70,9 @@ fn owners(index: &Index, at: u32) -> Vec<(u32, u32)> {
 
 /// The type of the project called `name` at `node`.
 fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
-    let language = index.code.files.all[index.code.file(node) as usize].language.as_ref()?;
-    let site = Site { role: Role::Type, ..Site::new(Declaration::of(&index.code, node), language) };
+    let language = index.table.files.all[index.table.file(node) as usize].language.as_ref()?;
+    let site =
+        Site { role: Role::Type, ..Site::new(Declaration::of(&index.table, node), language) };
     let (name, rooted) = site.language.imports().unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = index.look(site, &path)?;
@@ -80,7 +81,7 @@ fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
         let rest = text.strip_suffix(node.name.as_str());
         rest.is_some_and(|rest| !rest.ends_with(is_letter))
     };
-    let node = &index.code.files.nodes[u32::from(lead.declaration()?) as usize];
+    let node = &index.table.files.nodes[u32::from(lead.declaration()?) as usize];
     Some(node.id).filter(|_| node.kind.is_type() && whole(node))
 }
 

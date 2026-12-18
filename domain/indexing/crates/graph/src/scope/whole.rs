@@ -1,7 +1,7 @@
 //! What a name is where every name is known by the whole of it.
 
 use super::Lead;
-use crate::source::{Code, Declaration};
+use crate::symbol::{Declaration, Table};
 
 /// A whole name, and where it leads.
 #[derive(Clone)]
@@ -12,11 +12,11 @@ pub(crate) struct Whole {
 }
 
 impl Whole {
-    /// What `nodes` of `code` are, all of one name, and that in full.
-    pub(crate) fn found(code: &Code, nodes: &[u32]) -> Self {
+    /// What `nodes` of `table` are, all of one name, and that in full.
+    pub(crate) fn found(table: &Table, nodes: &[u32]) -> Self {
         let name =
-            nodes.first().map(|node| Declaration::of(code, *node).name()).unwrap_or_default();
-        Self { name, lead: Lead::declared(code, nodes) }
+            nodes.first().map(|node| Declaration::of(table, *node).name()).unwrap_or_default();
+        Self { name, lead: Lead::declared(table, nodes) }
     }
 
     /// What is called `name`, and nothing else is known of.

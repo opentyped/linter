@@ -2,21 +2,21 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Language, Names, Space};
+use lang::{Language, Space};
 
-use super::Files;
+use crate::file::Files;
 
 /// Of each generic declaration, how many type parameters it has, where that tells it from another of its name.
 pub(crate) struct ArityMap(HashMap<u32, usize>);
 
 impl ArityMap {
-    pub(crate) fn new(files: Files, names: &[Names]) -> Self {
+    pub(crate) fn new(files: Files) -> Self {
         let language = |node: u32| -> Option<&Arc<Language>> {
             let file = files.nodes[node as usize].file;
             files.all[file as usize].language.as_ref()
         };
         let mut arity = HashMap::new();
-        for (node, space, _) in names.iter().flat_map(|one| one.locals.keys()) {
+        for (node, space, _) in files.names.iter().flat_map(|one| one.locals.keys()) {
             let counts = || language(*node).is_some_and(|it| it.imports().scope.types.arity);
             if *space == Space::Type && counts() {
                 *arity.entry(*node).or_default() += 1;

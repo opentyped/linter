@@ -15,7 +15,7 @@ pub(crate) use whole::Whole;
 
 use crate::{
     module::{Modules, Place},
-    source::{Code, Declaration},
+    symbol::{Declaration, Table},
 };
 
 /// A region in which names are bound, where files are modules: each answers only from what it
@@ -29,8 +29,8 @@ pub(crate) enum Scope<'a> {
     Imports(Declaration<'a>),
     /// What the modules around declare in this file; not what a type does.
     Module(Declaration<'a>),
-    /// What the files of its module declare, of `code`.
-    Siblings(Place<'a>, &'a Code<'a>),
+    /// What the files of its module declare, in the symbol table.
+    Siblings(Place<'a>, &'a Table<'a>),
     /// The imports of everything around.
     Globs(Declaration<'a>),
 }
@@ -77,7 +77,7 @@ impl<'a> Scope<'a> {
         let files = modules.of(language)?.get(home);
         let nameless = language.imports().here == Here::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
-        (!nameless).then_some(Self::Siblings(place, from.code))
+        (!nameless).then_some(Self::Siblings(place, from.table))
     }
 
     /// What `parts`, a name in its parts, is here.
@@ -90,7 +90,7 @@ impl<'a> Scope<'a> {
                 .first()
                 .map_or(Binding::Unbound, |one| Binding::Imported(one)),
             Self::Module(from) => Self::enclosing(*from, parts),
-            Self::Siblings(place, code) => Binding::declared(place.declared(code)),
+            Self::Siblings(place, table) => Binding::declared(place.declared(table)),
             Self::Globs(from) => Binding::opened(from.opening(&parts[0]).collect()),
         }
     }
@@ -113,7 +113,7 @@ impl<'a> Scope<'a> {
         for one in around {
             let names: Vec<&str> =
                 one.around().into_iter().chain(parts.iter().map(String::as_str)).collect();
-            let Some(node) = from.code.declarations.declared.get(from.node.file, &names) else {
+            let Some(node) = from.table.nested.get(from.node.file, &names) else {
                 continue;
             };
             let module = one.node.kind == Kind::Module || one.node.parent.is_none();

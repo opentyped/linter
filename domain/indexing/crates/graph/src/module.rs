@@ -5,9 +5,9 @@ mod tree;
 
 use std::collections::{HashMap, HashSet};
 
-use lang::{Language, Names};
+use lang::Language;
 
-use crate::{Package, language::Naming, source::Files};
+use crate::{Package, file::Files, language::Naming};
 
 pub(crate) use tree::{ModuleMap, Place};
 
@@ -21,12 +21,12 @@ pub(crate) struct Modules<'a> {
 
 impl<'a> Modules<'a> {
     /// Those of `files`, whose names say the namespace each is in.
-    pub(crate) fn new(files: Files<'a>, names: &'a [Names]) -> Self {
+    pub(crate) fn new(files: Files<'a>) -> Self {
         let mut by_family: HashMap<&str, ModuleMap> = HashMap::new();
         let mut homes = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
-                let namespace = names[at].namespace.as_deref();
+                let namespace = files.names[at].namespace.as_deref();
                 let home = language.module_name(&file.path, namespace);
                 by_family.entry(language.family()).or_default().insert(home.clone(), at as u32);
                 home

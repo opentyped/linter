@@ -2,25 +2,26 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding as Import, Gives, Here, Named, Names, Path, Stand};
+use lang::{Binding as Import, Gives, Here, Named, Path, Stand};
 use manifest::Settings;
 
 use crate::{
     Name, Package, Reference,
     ancestry::Ancestry,
     anywhere::Anywhere,
+    file::Files,
     imported::Imported,
     memo::{Memo, Opened, kept},
     module::Modules,
     name::Role,
     package::{AliasMap, Packages},
     scope::{Binding, Lead, Scope, Site, only},
-    source::{ArityMap, Code, Declaration, Declarations, Files, Globals, PartMap},
+    symbol::{Declaration, Table},
 };
 
 /// Everything names are looked up in.
 pub(crate) struct Index<'a> {
-    pub(crate) code: Code<'a>,
+    pub(crate) table: Table<'a>,
     pub(crate) modules: Modules<'a>,
     pub(crate) packages: Packages<'a>,
     aliases: AliasMap<'a>,
@@ -33,33 +34,21 @@ pub(crate) struct Index<'a> {
 impl<'a> Index<'a> {
     pub(crate) fn new(
         files: Files<'a>,
-        names: &'a [Names],
         packages: &'a [Package],
         settings: &'a HashMap<String, Settings>,
     ) -> Self {
-        let (declarations, given) = (Declarations::new(files, names), HashMap::new());
         let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
         let packages = Packages::new(packages, paths);
-        let arity = ArityMap::new(files, names);
-        let parts = PartMap::new(files, &declarations.wholes, &arity, |file| packages.bound(file));
         let mut index = Self {
-            code: Code {
-                files,
-                names,
-                declarations,
-                given,
-                globals: Globals::new(names),
-                parts,
-                arity,
-            },
-            modules: Modules::new(files, names),
+            table: Table::new(files, |file| packages.bound(file)),
+            modules: Modules::new(files),
             packages,
             aliases: AliasMap(settings),
             opened: Memo::new(files.all.len()),
             sources: Memo::new(files.all.len()),
         };
         let called = index.call();
-        for (at, names) in names.iter().enumerate() {
+        for (at, names) in files.names.iter().enumerate() {
             for (of, binding) in names.bindings.iter().enumerate() {
                 let name = match &binding.gives {
                     Gives::Name(name) => Some(name.as_str()),
@@ -67,7 +56,7 @@ impl<'a> Index<'a> {
                     Gives::All => None,
                 };
                 let Some(name) = name else { continue };
-                index.code.given.entry((binding.within, name)).or_default().push(binding);
+                index.table.imports.give(binding.within, name, binding);
             }
         }
         index
@@ -76,7 +65,7 @@ impl<'a> Index<'a> {
     /// Where files are modules.
     pub(crate) const fn imported(&self) -> Imported<'_, 'a> {
         Imported {
-            code: &self.code,
+            table: &self.table,
             modules: &self.modules,
             packages: &self.packages,
             aliases: &self.aliases,
@@ -85,22 +74,23 @@ impl<'a> Index<'a> {
 
     /// Where none is.
     const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        Anywhere { code: &self.code, packages: &self.packages, sources: &self.sources }
+        Anywhere { table: &self.table, packages: &self.packages, sources: &self.sources }
     }
 
     /// The names of imports that are called what the imported file says.
     fn call(&self) -> HashMap<(u32, usize), &'a str> {
         let mut called = HashMap::new();
-        for (at, file) in self.code.files.all.iter().enumerate() {
+        for (at, file) in self.table.files.all.iter().enumerate() {
             let Some(language) = &file.language else { continue };
-            let nameless = self.code.names[at].bindings.iter().enumerate();
+            let nameless = self.table.files.names[at].bindings.iter().enumerate();
             for (of, binding) in
                 nameless.filter(|(_, binding)| matches!(binding.gives, Gives::Inside))
             {
-                let site = Site::new(Declaration::of(&self.code, binding.within), language);
+                let site = Site::new(Declaration::of(&self.table, binding.within), language);
                 let place = self.imported().locate(site, &binding.path, &[]);
-                let namespace = place
-                    .and_then(|place| self.code.names[place.files[0] as usize].namespace.as_ref());
+                let namespace = place.and_then(|place| {
+                    self.table.files.names[place.files[0] as usize].namespace.as_ref()
+                });
                 called.extend(namespace.map(|name| ((at as u32, of), name.as_str())));
             }
         }
@@ -110,7 +100,7 @@ impl<'a> Index<'a> {
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
     pub(crate) fn find(&self, site: Site, named: &Named) -> Option<Reference> {
         let site = Site {
-            from: Declaration::of(&self.code, named.from),
+            from: Declaration::of(&self.table, named.from),
             at: named.at,
             role: Role::of(named.space),
             outside: named.stand == Stand::Outside,
@@ -122,9 +112,9 @@ impl<'a> Index<'a> {
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
-        let lead = lead.told(self.code.files, &self.code.declarations.overloads);
-        let from = &self.code.files.nodes[named.from as usize];
-        let reference = Reference::new(from.id, named.line, name, lead, self.code.files);
+        let lead = lead.told(self.table.files, &self.table.overloads);
+        let from = &self.table.files.nodes[named.from as usize];
+        let reference = Reference::new(from.id, named.line, name, lead, self.table.files);
         let (test, imported) = (from.test || named.test, named.space.is_none());
         Some(Reference { test, imported, ..reference })
     }
@@ -213,7 +203,7 @@ impl<'a> Index<'a> {
                 let look = |site: Site, path: &Path| {
                     self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
                 };
-                let ancestry = Ancestry { code: &self.code, site, look: &look };
+                let ancestry = Ancestry { table: &self.table, site, look: &look };
                 ancestry.above(site.from.node.id, &parts[0]).map(|whole| whole.lead)
             }
         }

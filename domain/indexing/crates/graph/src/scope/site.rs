@@ -3,7 +3,7 @@
 use lang::{Binding, Here, Kind, Language, Path, Space};
 use word::path::{join, parent};
 
-use crate::{name::Role, source::Declaration};
+use crate::{name::Role, symbol::Declaration};
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -28,12 +28,12 @@ impl<'a> Site<'a> {
 
     /// The same, where `binding` has what it names.
     pub(crate) fn of(self, binding: &Binding) -> Self {
-        Self { from: Declaration::of(self.from.code, binding.within), outside: false, ..self }
+        Self { from: Declaration::of(self.from.table, binding.within), outside: false, ..self }
     }
 
     /// Where `binding` itself is written.
     pub(crate) fn import(self, binding: &Binding) -> Self {
-        Self::new(Declaration::of(self.from.code, binding.within), self.language)
+        Self::new(Declaration::of(self.from.table, binding.within), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -52,7 +52,7 @@ impl<'a> Site<'a> {
         let kind = one.node.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
         self.role.fits(kind, self.language)
-            && counts.is_none_or(|arity| one.code.arity.of(one.node.id) == arity)
+            && counts.is_none_or(|arity| one.table.arity.of(one.node.id) == arity)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
@@ -61,7 +61,7 @@ impl<'a> Site<'a> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
-        let graph = self.from.code.files;
+        let graph = self.from.table.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
         let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.

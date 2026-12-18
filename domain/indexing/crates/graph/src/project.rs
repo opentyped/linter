@@ -12,12 +12,13 @@ use word::path::{join, within};
 
 use crate::{
     Name, Package, Reference, Workspace,
+    file::{File, Files},
     imported::from,
     index::Index,
     language::Naming,
     scope::{Lead, Site},
     signature::Signatures,
-    source::{Declaration, File, Files},
+    symbol::Declaration,
 };
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -45,18 +46,14 @@ impl Graph {
     /// The file at `path`.
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&File> {
-        Some(&self.files[self.source().get_by_path(path)? as usize])
-    }
-
-    /// Its files and their declarations, as they were read.
-    pub(crate) fn source(&self) -> Files<'_> {
-        Files { all: &self.files, nodes: &self.nodes }
+        let at = self.files.binary_search_by(|file| file.path.as_str().cmp(path)).ok()?;
+        Some(&self.files[at])
     }
 
     /// What `file` declares, itself first.
     #[must_use]
     pub fn nodes_of(&self, file: &File) -> &[Node] {
-        self.source().nodes_of(file)
+        &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
     }
 
     /// What `file` names.
@@ -131,7 +128,8 @@ impl Graph {
 
     /// What `node` is in, innermost first.
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        self.source().around(node)
+        let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
+        std::iter::successors(outer(&node), outer)
     }
 
     /// What `each` makes of the text of every file of it that `wanted` says, all read at once from under `root`, as
@@ -177,7 +175,8 @@ impl From<Code> for Graph {
                 .push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
         }
         test(&mut graph, &names);
-        let index = Index::new(graph.source(), &names, &packages.all, &packages.settings);
+        let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
+        let index = Index::new(files, &packages.all, &packages.settings);
         let look = |file: u32| {
             (references(&index, file), Signatures::of(&index, file, &types[file as usize]))
         };
@@ -221,11 +220,11 @@ fn test(graph: &mut Graph, names: &[Names]) {
 
 /// What the file at `at` names: imports and paths, or a manifest's dependencies.
 fn references(index: &Index, at: u32) -> Vec<Reference> {
-    let file = &index.code.files.all[at as usize];
+    let file = &index.table.files.all[at as usize];
     if let Some(language) = &file.language {
-        let site = Site::new(Declaration::of(&index.code, file.nodes.start), language);
+        let site = Site::new(Declaration::of(&index.table, file.nodes.start), language);
         let find = |named| index.find(site, named);
-        let names = &index.code.names[at as usize];
+        let names = &index.table.files.names[at as usize];
         let files = names
             .files
             .iter()
@@ -246,10 +245,14 @@ fn references(index: &Index, at: u32) -> Vec<Reference> {
 fn beside_file(index: &Index, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
     let at = index.imported().file_at(file, path);
     // One in no known language has no node.
-    let lead = at.map_or(Lead::Unknown, |at| Lead::file(index.code.files, at));
+    let lead = at.map_or(Lead::Unknown, |at| Lead::file(index.table.files, at));
     let name = from(&file.path, path);
-    let reference = Reference::new(from_node, line, Name::imported(name), lead, index.code.files);
-    Reference { test: index.code.files.nodes[from_node as usize].test, imported: true, ..reference }
+    let reference = Reference::new(from_node, line, Name::imported(name), lead, index.table.files);
+    Reference {
+        test: index.table.files.nodes[from_node as usize].test,
+        imported: true,
+        ..reference
+    }
 }
 
 fn depends(index: &Index, from: &Package, node: u32, stated: &Dependency) -> Reference {
@@ -260,7 +263,7 @@ fn depends(index: &Index, from: &Package, node: u32, stated: &Dependency) -> Ref
     };
     let lead = match &stated.source {
         Source::Directory(directory) => {
-            here(directory).map_or(Lead::Unknown, |file| Lead::file(index.code.files, file))
+            here(directory).map_or(Lead::Unknown, |file| Lead::file(index.table.files, file))
         }
         Source::Unknown
         | Source::Inherited(_)
@@ -271,6 +274,7 @@ fn depends(index: &Index, from: &Package, node: u32, stated: &Dependency) -> Ref
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
-    let reference = Reference::new(node, stated.line, Name::imported(text), lead, index.code.files);
+    let reference =
+        Reference::new(node, stated.line, Name::imported(text), lead, index.table.files);
     Reference { imported: true, ..reference }
 }

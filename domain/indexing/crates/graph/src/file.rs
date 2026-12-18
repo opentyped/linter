@@ -1,16 +1,38 @@
-//! The files that were read, and what each declares, numbered across all of them.
+//! The files of the project as they were read, and what each declares and names.
 
-use std::iter::successors;
+use std::{iter::successors, ops::Range, sync::Arc};
 
-use lang::Node;
+use lang::{Allow, Language, Names, Node, Syntax};
 
-use super::File;
+/// A file of the project.
+#[derive(Clone, Debug, Default)]
+pub struct File {
+    /// Its path from the root, with `/`.
+    pub path: String,
+    /// Its language; `None` when no language knows it.
+    pub language: Option<Arc<Language>>,
+    /// Whether all of it is test code.
+    pub test: bool,
+    /// The line of the first part that did not parse, and is missing from the graph; 0 when all is.
+    pub broken: Option<u32>,
+    /// Its nodes, itself first; none when nothing is known of it.
+    pub nodes: Range<u32>,
+    /// Its code, in source order.
+    pub syntax: Vec<Syntax>,
+    /// What its comments let off.
+    pub allows: Vec<Allow>,
+    /// Its references; a package's manifest has its dependencies.
+    pub references: Range<u32>,
+}
 
-/// All files, sorted by path, and their declarations, by file and then as written.
+/// All files, sorted by path, their declarations, by file and then as written, and what each
+/// names.
 #[derive(Clone, Copy)]
 pub(crate) struct Files<'a> {
     pub(crate) all: &'a [File],
     pub(crate) nodes: &'a [Node],
+    /// By file.
+    pub(crate) names: &'a [Names],
 }
 
 impl<'a> Files<'a> {

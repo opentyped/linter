@@ -14,13 +14,13 @@ use crate::{
     package::{AliasMap, Packages},
     scope::{Lead, Passed},
     scope::{Site, only},
-    source::{Code, Declaration},
+    symbol::{Declaration, Table},
 };
 
 /// What imports lead to.
 #[derive(Clone, Copy)]
 pub(crate) struct Imported<'i, 'a> {
-    pub(crate) code: &'i Code<'a>,
+    pub(crate) table: &'i Table<'a>,
     pub(crate) modules: &'i Modules<'a>,
     pub(crate) packages: &'i Packages<'a>,
     pub(crate) aliases: &'i AliasMap<'a>,
@@ -29,24 +29,24 @@ pub(crate) struct Imported<'i, 'a> {
 impl<'i> Imported<'i, '_> {
     fn follow(&self, place: &Place, trail: &mut Trail) -> Option<u32> {
         for at in place.files.iter() {
-            let file = &self.code.files.all[*at as usize];
+            let file = &self.table.files.all[*at as usize];
             let (root, language) = (file.nodes.start, file.language.as_ref()?);
             if !trail.places.insert((*at, place.rest.clone())) {
                 continue;
             }
-            let names = self.code.inside(*at, &place.rest);
+            let names = self.table.inside(*at, &place.rest);
             let to = |binding: &Binding, rest: &[String], trail: &mut Trail| {
-                let site = Site::new(Declaration::of(self.code, binding.within), language);
+                let site = Site::new(Declaration::of(self.table, binding.within), language);
                 let place = self.locate(site, &binding.path, rest)?;
-                let whole = || self.code.files.all[place.files[0] as usize].nodes.start;
+                let whole = || self.table.files.all[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
-                whole.or_else(|| place.declared(self.code)).or_else(|| self.follow(&place, trail))
+                whole.or_else(|| place.declared(self.table)).or_else(|| self.follow(&place, trail))
             };
-            let mut bindings = Declaration::of(self.code, root).bindings(names.first()?);
+            let mut bindings = Declaration::of(self.table, root).bindings(names.first()?);
             bindings.retain(|binding| binding.passed);
             let found: Vec<u32> = if bindings.is_empty() {
                 let opening =
-                    Declaration::of(self.code, root).opening(&names[0]).filter(|one| one.passed);
+                    Declaration::of(self.table, root).opening(&names[0]).filter(|one| one.passed);
                 let opening: Vec<&Binding> = opening.filter(|one| trail.open(one)).collect();
                 opening.into_iter().filter_map(|one| to(one, &names, trail)).collect()
             } else {
@@ -65,32 +65,32 @@ impl<'i> Imported<'i, '_> {
     /// and any could have it, none is certain.
     pub(crate) fn passed(&self, place: &Place, trail: &mut Trail) -> Vec<Origin> {
         for at in place.files.iter() {
-            let file = &self.code.files.all[*at as usize];
+            let file = &self.table.files.all[*at as usize];
             let Some(language) = &file.language else { continue };
-            let (imports, rest) = (&language.imports(), self.code.inside(*at, &place.rest));
+            let (imports, rest) = (&language.imports(), self.table.inside(*at, &place.rest));
             let Some((root, rest)) = self.deepest(*at, &rest) else { continue };
             if !trail.places.insert((*at, place.rest.clone())) {
                 continue;
             }
             let from = |binding: &Binding, rest: &[String], trail: &mut Trail| {
-                let site = Site::new(Declaration::of(self.code, binding.within), language);
+                let site = Site::new(Declaration::of(self.table, binding.within), language);
                 match self.locate(site, &binding.path, rest) {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
                         name: Name::of(imports, &binding.path, rest),
                         target: Lead::outside(self.packages, site, &binding.path.text)
-                            .split(self.code.files)
+                            .split(self.table.files)
                             .0,
                     }],
                 }
             };
-            let mut bindings = Declaration::of(self.code, root).bindings(&rest[0]);
+            let mut bindings = Declaration::of(self.table, root).bindings(&rest[0]);
             bindings.retain(|binding| binding.passed);
             if !bindings.is_empty() {
                 return bindings.into_iter().flat_map(|one| from(one, &rest[1..], trail)).collect();
             }
             let opened =
-                Declaration::of(self.code, root).opening(&rest[0]).filter(|one| one.passed);
+                Declaration::of(self.table, root).opening(&rest[0]).filter(|one| one.passed);
             let opened =
                 opened.map(|one| if trail.open(one) { from(one, rest, trail) } else { Vec::new() });
             let mut opened = opened.filter(|origins| !origins.is_empty());
@@ -105,12 +105,12 @@ impl<'i> Imported<'i, '_> {
     /// of that; nothing when all of it is declared there.
     fn deepest<'r>(&self, at: u32, rest: &'r [String]) -> Option<(u32, &'r [String])> {
         let names: Vec<&str> = rest.iter().map(String::as_str).collect();
-        let mut root = self.code.files.all[at as usize].nodes.start;
+        let mut root = self.table.files.all[at as usize].nodes.start;
         for used in 1..=names.len() {
-            let Some(node) = self.code.declarations.declared.get(at, &names[..used]) else {
+            let Some(node) = self.table.nested.get(at, &names[..used]) else {
                 return Some((root, &rest[used - 1..]));
             };
-            if self.code.files.nodes[node as usize].kind != Kind::Module {
+            if self.table.files.nodes[node as usize].kind != Kind::Module {
                 return None;
             }
             root = node;
@@ -127,12 +127,13 @@ impl<'i> Imported<'i, '_> {
             return self.file_at(site.from.file(), &path.text);
         }
         let file = &site.from.file().path;
-        self.aliases.find(site.language, file, &path.text, |path| self.code.files.get_by_path(path))
+        self.aliases
+            .find(site.language, file, &path.text, |path| self.table.files.get_by_path(path))
     }
 
     /// The file at `path` from the directory of `file`.
     pub(crate) fn file_at(&self, file: &File, path: &str) -> Option<u32> {
-        self.code.files.get_by_path(&from(&file.path, path))
+        self.table.files.get_by_path(&from(&file.path, path))
     }
 
     /// Where `path`, written at `site`, leads; then `more` inside it.
@@ -142,9 +143,9 @@ impl<'i> Imported<'i, '_> {
         let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
             // A module of several files is none of them: the first only says where it is.
             let one = place.files.len() == 1;
-            if one { Lead::file(self.code.files, own) } else { Lead::File(own) }
+            if one { Lead::file(self.table.files, own) } else { Lead::File(own) }
         });
-        let declared = || place.declared(self.code).map(|node| self.declared(&place, node));
+        let declared = || place.declared(self.table).map(|node| self.declared(&place, node));
         // A namespace can be in many files: only a declaration says which. All of it is in each of
         // them; something in it that none declares is not known.
         let spread = || {
@@ -167,14 +168,14 @@ impl<'i> Imported<'i, '_> {
         let Some((own, _)) = self.packages.find_by_name(site.language, file, &path.text) else {
             return Lead::outside(self.packages, site, &path.text);
         };
-        let file = self.code.files.get_by_path(&own.path);
-        file.map_or(Lead::Unknown, |file| Lead::file(self.code.files, file))
+        let file = self.table.files.get_by_path(&own.path);
+        file.map_or(Lead::Unknown, |file| Lead::file(self.table.files, file))
     }
 
     /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
     /// the module only passes on.
     fn declared(&self, place: &Place, node: u32) -> Lead {
-        let module = self.code.files.nodes[node as usize].kind == Kind::Module;
+        let module = self.table.files.nodes[node as usize].kind == Kind::Module;
         let origins = if module { self.passed(place, &mut Trail::default()) } else { Vec::new() };
         Lead::passes(node.into(), origins)
     }

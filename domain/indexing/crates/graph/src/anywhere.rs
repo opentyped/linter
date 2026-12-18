@@ -15,12 +15,12 @@ use crate::{
     scope::{Lead, Whole},
     scope::{Site, only},
     sight::Sight,
-    source::{Code, Declaration},
+    symbol::{Declaration, Table},
 };
 
 /// Names that are looked up from the inside out.
 pub(crate) struct Anywhere<'i, 'a> {
-    pub(crate) code: &'i Code<'a>,
+    pub(crate) table: &'i Table<'a>,
     pub(crate) packages: &'i Packages<'a>,
     /// What imports of everything are of, by where each is kept.
     pub(crate) sources: &'i Memo<usize, Vec<String>>,
@@ -88,7 +88,7 @@ impl<'i> Anywhere<'i, '_> {
     /// mean either: what is in an enum is of the type, and of others that is not known.
     fn either(&self, site: Site, parts: &[String], found: Whole, used: &mut Vec<usize>) -> Whole {
         let imports = site.language.imports();
-        let nodes = &self.code.files.nodes;
+        let nodes = &self.table.files.nodes;
         let is = |id: &u32| {
             let node = &nodes[*id as usize];
             let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
@@ -105,9 +105,9 @@ impl<'i> Anywhere<'i, '_> {
         let site = Site { role: Role::Type, arity: None, ..site };
         let of = self.lead(site, &parts[..1], used).lead.declaration().map(u32::from);
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
-        match of.map_or(&[][..], |of| self.code.declarations.members.has(of, &parts[1])) {
+        match of.map_or(&[][..], |of| self.table.members.has(of, &parts[1])) {
             [] => Whole::named(parts.to_vec()),
-            members => Whole::found(self.code, members).inside(&parts[2..]),
+            members => Whole::found(self.table, members).inside(&parts[2..]),
         }
     }
 
@@ -120,7 +120,7 @@ impl<'i> Anywhere<'i, '_> {
         let look = |site: Site, path: &Path| {
             self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
         };
-        let ancestry = Ancestry { code: self.code, site, look: &look };
+        let ancestry = Ancestry { table: self.table, site, look: &look };
         ancestry.inherits(of.node.id, name, &mut HashSet::new())
     }
 
@@ -143,7 +143,7 @@ impl<'i> Anywhere<'i, '_> {
         let declared = given.iter().filter_map(|found| found.lead.declaration());
         if let Some(node) = only(declared.map(u32::from)) {
             let one = given.into_iter().find(|found| found.lead.declaration() == Some(node.into()));
-            return one.unwrap_or_else(|| Whole::found(self.code, &[node]));
+            return one.unwrap_or_else(|| Whole::found(self.table, &[node]));
         }
         let ours = |source: &Vec<String>| self.sight(site).has(source);
         let hidden = scope.hides && !sources.iter().all(ours);
@@ -205,7 +205,7 @@ impl<'i> Anywhere<'i, '_> {
         for open in opens {
             let source = self.source_of(site, open);
             // What is imported in a namespace comes before what is around that.
-            inner |= open.within != file && self.code.file(open.within) == site.from.node.file;
+            inner |= open.within != file && self.table.file(open.within) == site.from.node.file;
             given.extend(self.sight(site).right_in(&source, parts));
         }
         let Some((_, near)) = near else {
@@ -229,9 +229,9 @@ impl<'i> Anywhere<'i, '_> {
             around.first().map(|one| one.directory())
         };
         let own = package(&site.from.file().path);
-        let all = self.code.globals.0.iter().filter(|(file, _)| {
+        let all = self.table.imports.shared.iter().filter(|(file, _)| {
             *file != site.from.node.file
-                && package(&self.code.files.all[*file as usize].path) == own
+                && package(&self.table.files.all[*file as usize].path) == own
         });
         all.map(|(_, binding)| *binding).collect()
     }
