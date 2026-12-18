@@ -24,7 +24,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let mut found = Vec::new();
     for directory in &place.instances {
         let exit = project.run(Command::new(PROGRAM, &args, directory))?;
-        if !matches!(exit.status, 0 | FOUND) {
+        if !matches!(exit.status, Some(0 | FOUND)) {
             found.push(exit.failure());
             continue;
         }
