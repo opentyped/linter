@@ -1,7 +1,8 @@
 use std::fmt::{self, Display, Formatter};
 
-use super::Declaration;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
+
+use super::Declaration;
 
 /// Declarations, each in one line; the first of more, where more were found than were asked for.
 #[derive(Debug)]
@@ -32,17 +33,11 @@ impl From<&[store::Declaration]> for Declarations {
     }
 }
 
-impl From<Declaration> for Declarations {
-    fn from(one: Declaration) -> Self {
-        Self { all: vec![one], cut: false }
-    }
-}
-
 impl Serialize for Declarations {
     /// A list, and where there are more, the list with what says so.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let Some(more) = self.more() else { return self.all.serialize(serializer) };
-        let mut cut = serializer.serialize_struct("Places", 2)?;
+        let mut cut = serializer.serialize_struct("Declarations", 2)?;
         cut.serialize_field("places", &self.all)?;
         cut.serialize_field("more", &more)?;
         cut.end()
