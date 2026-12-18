@@ -10,7 +10,7 @@ import { Inside } from "./view/panel/box";
 import { About, Files } from "./view/panel/file";
 import { Header } from "./view/header";
 import { Layers } from "./view/panel/layer";
-import { Legend } from "./view/panel/legend";
+import { Legend } from "./view/map/legend";
 import { Problems } from "./view/panel/problem";
 import { Splits } from "./view/panel/split";
 import { Strays } from "./view/panel/stray";
