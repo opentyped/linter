@@ -5,7 +5,7 @@
 //! layer "page" "ui" { prettier "src" }
 //! ```
 
-use sdk::{Command, Config, Finding, Place, Programs, Repository, Verdict};
+use sdk::{Config, Finding, Place, Programs, Repository, Verdict, programs};
 
 /// What Prettier ends with when all it has to say is which files differ.
 const DIFFER: i32 = 1;
@@ -22,14 +22,14 @@ fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) ->
     let args: Vec<&str> = std::iter::once("--list-different").chain(paths).collect();
     let mut found = Vec::new();
     for directory in &place.instances {
-        let exit = programs.run(Command::new(PROGRAM, &args, directory))?;
-        if !matches!(exit.status, Some(0 | DIFFER)) {
-            found.push(exit.failure());
+        let run = programs.run(programs::Command::new(PROGRAM, &args, directory))?;
+        if !matches!(run.status, Some(0 | DIFFER)) {
+            found.push(run.failure());
         }
-        let files = exit.printed.lines().filter(|line| !line.is_empty());
+        let files = run.printed.lines().filter(|line| !line.is_empty());
         let wrong = |path| {
             let command = format!("{PROGRAM} --write {path}");
-            Finding::unformatted(&exit.locate(path), command)
+            Finding::unformatted(&run.locate(path), command)
         };
         found.extend(files.map(wrong));
     }

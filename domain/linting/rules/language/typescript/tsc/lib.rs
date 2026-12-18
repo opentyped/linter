@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Command, Config, Exit, Finding, Line, Path, Place, Programs, Repository, Verdict};
+use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, programs};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
@@ -16,16 +16,16 @@ fn check(_: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verd
     let mut found = Vec::new();
     for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let exit = programs.run(Command::new(PROGRAM, &args, directory))?;
+        let run = programs.run(programs::Command::new(PROGRAM, &args, directory))?;
         let errors: Vec<Finding> =
-            exit.printed.lines().filter_map(|line| read(line, &exit)).collect();
-        if exit.failed() && errors.is_empty() {
-            found.push(exit.failure());
+            run.printed.lines().filter_map(|line| read(line, &run)).collect();
+        if run.failed() && errors.is_empty() {
+            found.push(run.failure());
         }
-        let seen = exit.printed.lines().map(|line| exit.locate(line));
+        let seen = run.printed.lines().map(|line| run.locate(line));
         let seen: BTreeSet<Path> = seen.collect();
         // Where it did not run at all, that is what is wrong.
-        let ran = !exit.failed() || !errors.is_empty();
+        let ran = !run.failed() || !errors.is_empty();
         let own = place.code.iter().filter(|path| ran && is_own(directory, path));
         found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
@@ -43,16 +43,16 @@ fn is_own(directory: &Path, path: &Path) -> bool {
 
 /// `src/a.ts(3,5): error TS2322: Type …`, or without a place `error TS18003: No inputs …`.
 /// What goes on over more lines is indented: the first says what is wrong.
-fn read(line: &str, exit: &Exit) -> Option<Finding> {
+fn read(line: &str, run: &programs::Run) -> Option<Finding> {
     let (place, error) = line.split_once("error TS").filter(|_| !line.starts_with(' '))?;
     let (code, message) = error.split_once(": ")?;
     let message = format!("{message} (TS{code})");
     let Some((path, at)) = place.strip_suffix("): ").and_then(|place| place.rsplit_once('('))
     else {
-        return Some(Finding::at(&exit.locate("tsconfig.json"), None, message));
+        return Some(Finding::at(&run.locate("tsconfig.json"), None, message));
     };
     let line = at.split(',').next().and_then(|line| line.parse::<u32>().ok());
-    Some(Finding::at(&exit.locate(path), line.map(Line::from), message))
+    Some(Finding::at(&run.locate(path), line.map(Line::from), message))
 }
 
 sdk::rule!(check);

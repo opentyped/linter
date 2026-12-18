@@ -1,8 +1,9 @@
-use crate::{Command, Finding, Path, bindings::opentyped::linter::process::Output, root::Root};
+use super::{Command, root::Root};
+use crate::{Finding, Path, bindings::opentyped::linter::process::Output};
 
-/// How a program that ran ended, and what it printed.
+/// A program that ran: what ran, how it ended, and what it printed.
 #[derive(Clone, Debug)]
-pub struct Exit {
+pub struct Run {
     /// What ran.
     pub command: Command,
     /// What it ended with, 0 being well: none when a signal ended it.
@@ -14,7 +15,7 @@ pub struct Exit {
     root: Root,
 }
 
-impl Exit {
+impl Run {
     /// How `command` ended, as the linter tells it, read against `root`.
     pub(crate) fn new(command: Command, output: Output, root: Root) -> Self {
         let Output { status, stdout: printed, stderr: complained } = output;
@@ -52,14 +53,18 @@ impl Exit {
 
 #[cfg(test)]
 mod tests {
-    use super::Exit;
-    use crate::{Command, Finding, Path, bindings::opentyped::linter::process::Output, root::Root};
+    use super::Run;
+    use crate::{
+        Finding, Path,
+        bindings::opentyped::linter::process::Output,
+        programs::{Command, root::Root},
+    };
 
-    /// How `program` ended in `app`, with `status`, having complained of `complained`.
-    fn ended(status: i32, complained: &str) -> Exit {
+    /// A run of `tool` in `app` that ended with `status`, having complained of `complained`.
+    fn ended(status: i32, complained: &str) -> Run {
         let command = Command::new("tool", &["--check"], &Path::from("app"));
         let output = Output { status, stdout: String::new(), stderr: complained.to_owned() };
-        Exit::new(command, output, Root::from("/repo".to_owned()))
+        Run::new(command, output, Root::from("/repo".to_owned()))
     }
 
     #[test]

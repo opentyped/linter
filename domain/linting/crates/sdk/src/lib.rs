@@ -23,10 +23,8 @@
 #[doc(hidden)]
 pub mod bindings;
 mod code;
-mod command;
 mod declaration;
 mod dependency;
-mod exit;
 mod file;
 pub mod filter;
 mod finding;
@@ -42,11 +40,10 @@ mod offer;
 mod path;
 mod pattern;
 mod place;
-mod programs;
+pub mod programs;
 mod reference;
 mod refusal;
 mod repository;
-mod root;
 mod rule;
 mod span;
 mod symbol;
@@ -56,11 +53,9 @@ pub use bindings::opentyped::linter::code::{Kind, Shape};
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
-pub use command::Command;
 pub use config::{Config, Level, Value};
 pub use declaration::{Declaration, Id, Param, Signature};
 pub use dependency::{Dependency, Need, Source, Version};
-pub use exit::Exit;
 pub use file::{File, Instance, Instances, Package, Unit};
 pub use filter::Filter;
 pub use finding::Finding;
