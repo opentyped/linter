@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{File, Graph};
 use spec::{
-    Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy, layer::Chain,
+    Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec,
+    layer::{Chain, Vacancy},
 };
 
 use crate::{
