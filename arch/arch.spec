@@ -56,7 +56,7 @@ owned
 
 // What reaches out of the program, and the only places that do. Anything new starts without.
 confine "std::process::Command" "std::os::*::process" \
-    hint="a rule asks sdk::Project, and arch.spec says what it may run" {
+    hint="a rule runs a program through sdk::Programs, and arch.spec says which" {
     to "domain/linting"
 }
 confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
