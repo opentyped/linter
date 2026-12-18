@@ -74,7 +74,7 @@ impl Pack for Cargo {
     }
 }
 
-pack::module!(Cargo);
+pack::guest!(Cargo);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
 fn together(workspace: Item) -> Workspace {

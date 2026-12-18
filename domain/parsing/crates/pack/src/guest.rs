@@ -1,4 +1,4 @@
-//! The sandboxed module the linter runs: the only part that knows it is run, and how what it
+//! The guest the linter runs in its sandbox: the only part that knows it is run, and how what it
 //! answers is sent.
 
 #[doc(hidden)]
@@ -30,10 +30,10 @@ impl<T: Pack> Guest for T {
     }
 }
 
-/// Makes a [`Pack`] the module the linter runs.
+/// Makes a [`Pack`] the guest the linter runs.
 #[macro_export]
-macro_rules! module {
+macro_rules! guest {
     ($pack:ident) => {
-        $crate::export!($pack with_types_in $crate::module::bindings);
+        $crate::export!($pack with_types_in $crate::guest::bindings);
     };
 }

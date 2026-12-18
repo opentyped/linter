@@ -120,7 +120,7 @@ impl Pack for Npm {
     }
 }
 
-pack::module!(Npm);
+pack::guest!(Npm);
 
 /// What is taken instead of what is asked for; `$name` is as the package itself needs `name`.
 fn instead(document: Value) -> Vec<Replacement> {

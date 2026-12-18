@@ -81,7 +81,7 @@ impl Pack for Go {
     }
 }
 
-pack::module!(Go);
+pack::guest!(Go);
 
 /// `module [version] => directory` or `=> other version`: which version, and what instead.
 fn replaced(module: &str, rest: &[&str], line: Line) -> Option<Replacement> {

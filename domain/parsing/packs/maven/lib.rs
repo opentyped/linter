@@ -51,7 +51,7 @@ impl Pack for Maven {
     }
 }
 
-pack::module!(Maven);
+pack::guest!(Maven);
 
 /// The one in the directory above when nothing is said, and only if it is the one named.
 fn parent(parent: Node) -> Parent {

@@ -7,5 +7,5 @@ wit_bindgen::generate!({
     path: "../../package.wit",
     world: "pack",
     pub_export_macro: true,
-    default_bindings_module: "pack::module::bindings",
+    default_bindings_module: "pack::guest::bindings",
 });

@@ -60,7 +60,7 @@ impl Pack for Composer {
     }
 }
 
-pack::module!(Composer);
+pack::guest!(Composer);
 
 /// Where else packages are taken from: the line, the kind and the address of each.
 fn repositories(document: Value<'_>) -> Vec<(Line, &str, &str)> {

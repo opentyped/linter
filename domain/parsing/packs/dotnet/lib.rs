@@ -32,7 +32,7 @@ impl Pack for Dotnet {
     }
 }
 
-pack::module!(Dotnet);
+pack::guest!(Dotnet);
 
 fn package(one: Node) -> Option<Dependency> {
     let version = said(one, "VersionOverride").or_else(|| said(one, "Version"));

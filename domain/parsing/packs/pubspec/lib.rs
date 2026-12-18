@@ -55,7 +55,7 @@ impl Pack for Pub {
     }
 }
 
-pack::module!(Pub);
+pack::guest!(Pub);
 
 /// What code calls the package `name`.
 fn called(name: &str) -> String {

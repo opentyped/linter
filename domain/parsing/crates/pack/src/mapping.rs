@@ -3,7 +3,7 @@
 mod coverage;
 
 #[doc(inline)]
-pub use crate::module::bindings::opentyped::packages::mappings::{
+pub use crate::guest::bindings::opentyped::packages::mappings::{
     Alias, Coverage, File, Location, Mapping,
 };
 

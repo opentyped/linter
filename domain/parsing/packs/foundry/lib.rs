@@ -48,7 +48,7 @@ impl Pack for Foundry {
     }
 }
 
-pack::module!(Foundry);
+pack::guest!(Foundry);
 
 #[cfg(test)]
 mod tests {

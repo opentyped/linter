@@ -65,7 +65,7 @@ impl Pack for Pyproject {
     }
 }
 
-pack::module!(Pyproject);
+pack::guest!(Pyproject);
 
 /// All that `document` needs, in whichever table it is said.
 fn needed(document: Item) -> Vec<Dependency> {
