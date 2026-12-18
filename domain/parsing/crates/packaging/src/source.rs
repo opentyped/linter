@@ -50,12 +50,7 @@ fn named(
     let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
-            let links = match membership.links(path) {
-                Linking::WhenFits => Answer::Yes,
-                Linking::Never => Answer::No,
-                Linking::Unknown => Answer::Unknown,
-            };
-            together(it, said, &one.requirement, links, pack)?
+            together(it, said, &one.requirement, membership.links(path), pack)?
         }
         (Source::Linked, [], _) => Source::Registry,
         (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
@@ -66,12 +61,12 @@ fn named(
 }
 
 /// Where the manifest at `found`, which says `said`, is taken from, when `needed` is what will do
-/// and its workspaces `link` what fits.
+/// and its workspaces take a member as `links` says.
 fn together(
     found: &str,
     said: &manifests::Package,
     needed: &Requirement,
-    links: Answer,
+    links: Linking,
     pack: &Pack,
 ) -> Result<Source> {
     let own = match &said.version {
@@ -80,6 +75,11 @@ fn together(
         Version::Unknown => return Ok(Source::Unknown),
     };
     let Requirement::Said(needed) = needed else { return Ok(Source::Unknown) };
+    let links = match links {
+        Linking::WhenFits => Answer::Yes,
+        Linking::Never => Answer::No,
+        Linking::Unknown => Answer::Unknown,
+    };
     Ok(match pack.fits(own, needed)?.and(links) {
         Answer::Yes => Source::Local(parent(found).to_owned()),
         Answer::No => Source::Registry,
