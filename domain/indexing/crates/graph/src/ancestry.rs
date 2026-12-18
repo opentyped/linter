@@ -39,7 +39,7 @@ impl Ancestry<'_, '_> {
         if !seen.insert(of) {
             return None;
         }
-        surest(self.code.symbols.parts(&of).iter().map(|part| self.extended(*part, name, seen)))
+        surest(self.code.parts.of(&of).iter().map(|part| self.extended(*part, name, seen)))
     }
 
     /// The same, of what the part of it at `of` says it extends.
@@ -76,8 +76,9 @@ impl Ancestry<'_, '_> {
                 return None;
             }
             let fits = |own: &u32| self.site.fits(Scope::of(self.code, *own));
-            let parts = self.code.symbols.parts(&above).iter();
-            let own = parts.flat_map(|part| self.code.declarations.has(*part, name)).copied();
+            let parts = self.code.parts.of(&above).iter();
+            let own =
+                parts.flat_map(|part| self.code.declarations.members.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
                 return Some(Scope::found(self.code, &own));

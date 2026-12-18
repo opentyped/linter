@@ -12,15 +12,16 @@ use crate::{
     addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
+    arity::Arity,
     borders::Borders,
     code::Code,
-    declarations::Declarations,
+    declarations::{Declarations, Globals},
     found::Found,
     imported::{Imported, from},
     memo::{Memo, Opened, kept},
     packages::Packages,
+    parts::Parts,
     scope::{Scope, Site, Wanted, only},
-    symbols::Symbols,
 };
 
 /// Everything names are looked up in.
@@ -43,9 +44,18 @@ impl<'a> Index<'a> {
     ) -> Self {
         let (declarations, given) = (Declarations::new(graph, names), HashMap::new());
         let borders = Borders::new(graph, packages);
-        let symbols = Symbols::new(graph, names, &declarations, &borders);
+        let arity = Arity::new(graph, names);
+        let parts = Parts::new(graph, &declarations.wholes, &arity, &borders);
         let mut index = Self {
-            code: Code { graph, names, declarations, given, symbols },
+            code: Code {
+                graph,
+                names,
+                declarations,
+                given,
+                globals: Globals::new(names),
+                parts,
+                arity,
+            },
             addresses: Addresses::new(graph, names, Packages(packages), settings),
             borders,
             opened: Memo::new(graph.files.len()),
@@ -197,7 +207,7 @@ impl<'a> Index<'a> {
         }
         // Which part of one that is in several is meant nobody says.
         let to = to.filter(|_| matches!(target, Target::File(_)));
-        let to = to.filter(|node| !self.code.declarations.overloaded.contains(node));
+        let to = to.filter(|node| !self.code.declarations.overloads.contains(*node));
         let from = &self.code.graph.nodes[named.from as usize];
         let (line, imported) = (named.line, named.space.is_none());
         let hidden = from.test || named.test;

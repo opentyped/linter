@@ -1,0 +1,32 @@
+//! Of how many type parameters a generic declaration is: `Policy` and `Policy<T>` are two.
+
+use std::{collections::HashMap, sync::Arc};
+
+use lang::{Language, Names, Space};
+
+use crate::Graph;
+
+/// Of each generic declaration, how many type parameters it has, where that tells it from another of its name.
+pub(crate) struct Arity(HashMap<u32, usize>);
+
+impl Arity {
+    pub(crate) fn new(graph: &Graph, names: &[Names]) -> Self {
+        let language = |node: u32| -> Option<&Arc<Language>> {
+            let file = graph.nodes[node as usize].file;
+            graph.files[file as usize].language.as_ref()
+        };
+        let mut arity = HashMap::new();
+        for (node, space, _) in names.iter().flat_map(|one| one.locals.keys()) {
+            let counts = || language(*node).is_some_and(|it| it.imports().scope.types.arity);
+            if *space == Space::Type && counts() {
+                *arity.entry(*node).or_default() += 1;
+            }
+        }
+        Self(arity)
+    }
+
+    /// Of how many others the type `node` is.
+    pub(crate) fn of(&self, node: u32) -> usize {
+        self.0.get(&node).copied().unwrap_or_default()
+    }
+}

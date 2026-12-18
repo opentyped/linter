@@ -30,9 +30,7 @@ impl<'i> Imported<'i, '_> {
             let rest = self.code.inside(*file, &place.rest);
             let names: Vec<&str> = rest.iter().map(String::as_str).collect();
             let mut used = (1..=names.len()).rev();
-            used.find_map(|used| {
-                self.code.declarations.by_file.get(&(*file, names[..used].to_vec())).copied()
-            })
+            used.find_map(|used| self.code.declarations.declared.get(*file, &names[..used]))
         })
     }
 
@@ -113,14 +111,13 @@ impl<'i> Imported<'i, '_> {
         let names: Vec<&str> = rest.iter().map(String::as_str).collect();
         let mut root = self.code.graph.files[at as usize].nodes.start;
         for used in 1..=names.len() {
-            let Some(node) = self.code.declarations.by_file.get(&(at, names[..used].to_vec()))
-            else {
+            let Some(node) = self.code.declarations.declared.get(at, &names[..used]) else {
                 return Some((root, &rest[used - 1..]));
             };
-            if self.code.graph.nodes[*node as usize].kind != Kind::Module {
+            if self.code.graph.nodes[node as usize].kind != Kind::Module {
                 return None;
             }
-            root = *node;
+            root = node;
         }
         None
     }
@@ -135,8 +132,9 @@ impl<'i> Imported<'i, '_> {
             scope.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
         for one in around {
             let own = one.around();
-            let names = own.iter().copied().chain(parts.iter().map(String::as_str)).collect();
-            let Some(node) = self.code.declarations.by_file.get(&(file, names)).copied() else {
+            let names: Vec<&str> =
+                own.iter().copied().chain(parts.iter().map(String::as_str)).collect();
+            let Some(node) = self.code.declarations.declared.get(file, &names) else {
                 continue;
             };
             if one.node.kind == Kind::Module || one.node.parent.is_none() {

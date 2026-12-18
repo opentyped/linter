@@ -30,7 +30,7 @@ impl<'i> Sight<'i> {
 
     /// Every node that `name` is the whole name of, and that can be what `site` names.
     fn named(&self, site: Site, name: &[String]) -> Vec<u32> {
-        let mut named = self.declarations().named(site.language, name);
+        let mut named = self.declarations().wholes.named(site.language, name);
         named.retain(|node| {
             let scope = Scope::of(site.scope.code, *node);
             self.sees(scope.node.file) && site.fits(scope)
@@ -40,7 +40,7 @@ impl<'i> Sight<'i> {
 
     /// Whether `name` is a namespace some file is in, or one around that.
     pub(crate) fn is_space(&self, name: &[String]) -> bool {
-        let space = self.declarations().space(self.site.language, name);
+        let space = self.declarations().namespaces.get(self.site.language, name);
         space.is_some_and(|it| it.own.iter().chain(&it.inside).any(|file| self.sees(*file)))
     }
 
@@ -55,7 +55,7 @@ impl<'i> Sight<'i> {
         let visible = |files: &[u32]| -> Vec<u32> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
         };
-        let space = self.declarations().space(self.site.language, name);
+        let space = self.declarations().namespaces.get(self.site.language, name);
         let mut files = space.map_or_else(Vec::new, |Namespace { own, inside }| {
             let own = visible(own);
             if own.is_empty() { visible(inside) } else { own }
@@ -70,7 +70,7 @@ impl<'i> Sight<'i> {
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
     pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Found> {
-        let of = around.code.symbols.parts(&around.node.id);
+        let of = around.code.parts.of(&around.node.id);
         let is = |node: &&u32| {
             let inner = Scope::of(around.code, **node);
             match around.node.parent {
@@ -91,9 +91,9 @@ impl<'i> Sight<'i> {
     /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
     /// certain; and so is it of what is in a namespace that does not declare it.
     pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Found> {
-        let symbols = &self.site.scope.code.symbols;
+        let code = self.site.scope.code;
         self.longest(base, parts, |name, nodes| {
-            let is_one = symbols.found(nodes).to.is_some();
+            let is_one = code.parts.found(code.graph, nodes).to.is_some();
             (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
         })
     }
@@ -132,17 +132,19 @@ impl<'i> Sight<'i> {
             let Some(nodes) = of(&name, &named) else {
                 let found = Found::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
-                let Found { target, .. } = site.scope.code.symbols.found(&named);
+                let Found { target, .. } =
+                    site.scope.code.parts.found(site.scope.code.graph, &named);
                 return Some(if self.is_space(&name) { found } else { Found { target, ..found } });
             };
-            let one = || site.scope.code.symbols.found(&nodes).to;
+            let one = || site.scope.code.parts.found(site.scope.code.graph, &nodes).to;
             if !left && !nodes.is_empty() && one().is_none() {
                 return Some(Found::named(name));
             }
             let node = site.pick(&nodes, left)?;
             let found = Found::named([base, parts].concat());
             let known = !left || site.wanted != Wanted::Name(Space::Type);
-            let Found { target, to, .. } = site.scope.code.symbols.found(&[node]);
+            let Found { target, to, .. } =
+                site.scope.code.parts.found(site.scope.code.graph, &[node]);
             Some(if known { Found { target, to, ..found } } else { found })
         })
     }

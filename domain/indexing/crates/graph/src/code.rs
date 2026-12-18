@@ -4,7 +4,12 @@ use std::collections::HashMap;
 
 use lang::{Binding, Names};
 
-use crate::{Graph, declarations::Declarations, symbols::Symbols};
+use crate::{
+    Graph,
+    arity::Arity,
+    declarations::{Declarations, Globals},
+    parts::Parts,
+};
 
 /// The code, and what its names are given by.
 pub(crate) struct Code<'a> {
@@ -14,7 +19,10 @@ pub(crate) struct Code<'a> {
     pub(crate) declarations: Declarations<'a>,
     /// The imports that give a name at a node.
     pub(crate) given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
-    pub(crate) symbols: Symbols<'a>,
+    /// The imports every file of a package has.
+    pub(crate) globals: Globals<'a>,
+    pub(crate) parts: Parts,
+    pub(crate) arity: Arity,
 }
 
 impl Code<'_> {

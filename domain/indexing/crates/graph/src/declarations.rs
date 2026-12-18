@@ -13,77 +13,34 @@ pub(crate) struct Namespace {
     pub(crate) inside: Vec<u32>,
 }
 
-/// Every declaration, ready to be looked up by its names.
+/// Every declaration, ready to be looked up by its names: a table for each way it is looked for.
 pub(crate) struct Declarations<'a> {
-    /// What each file declares, by its name and the names around it.
-    pub(crate) by_file: HashMap<(u32, Vec<&'a str>), u32>,
-    /// Where no file is a module, by the language's family and all the names of each.
-    pub(crate) whole: HashMap<(&'a str, String), Vec<u32>>,
-    /// What each type has, by its name there.
-    pub(crate) members: HashMap<(u32, &'a str), Vec<u32>>,
-    /// The namespaces there are, whole and up to each part, by family.
-    pub(crate) spaces: HashMap<(&'a str, String), Namespace>,
-    /// The imports every file of a package has, and the file each is in.
-    pub(crate) shared: Vec<(u32, &'a Binding)>,
-    /// The functions that have another of their name beside them: which is called, the types of what is
-    /// passed say.
-    pub(crate) overloaded: HashSet<u32>,
-}
-
-/// The imports every file of a package has, and the file each is in.
-fn given_to_all(said: &[Names]) -> Vec<(u32, &Binding)> {
-    let all = said.iter().enumerate().flat_map(|(at, names)| {
-        let shared = names.bindings.iter().filter(|one| one.shared);
-        shared.map(move |one| (at as u32, one))
-    });
-    all.collect()
+    pub(crate) declared: Declared<'a>,
+    pub(crate) wholes: Wholes<'a>,
+    pub(crate) members: Members<'a>,
+    pub(crate) namespaces: Namespaces<'a>,
+    pub(crate) overloads: Overloads,
 }
 
 impl<'a> Declarations<'a> {
     pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
         Self {
-            by_file: Self::declared(graph),
-            whole: Self::known(graph, said),
-            members: Self::members(graph),
-            spaces: Self::spaces(graph, said),
-            shared: given_to_all(said),
-            overloaded: Self::overloaded(graph),
+            declared: Declared::new(graph),
+            wholes: Wholes::new(graph, said),
+            members: Members::new(graph),
+            namespaces: Namespaces::new(graph, said),
+            overloads: Overloads::new(graph),
         }
     }
+}
 
-    fn overloaded(graph: &Graph) -> HashSet<u32> {
-        let mut by_name: HashMap<(u32, Option<u32>, &str), Vec<u32>> = HashMap::new();
-        let called =
-            graph.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
-        for node in called {
-            by_name.entry((node.file, node.parent, node.name.as_str())).or_default().push(node.id);
-        }
-        by_name.into_values().filter(|all| all.len() > 1).flatten().collect()
-    }
+/// What each file declares, by its name and the names around it.
+pub(crate) struct Declared<'a>(HashMap<(u32, Vec<&'a str>), u32>);
 
-    /// Every node that `name` is the whole name of, where no file is a module.
-    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
-        let name = name.join(&language.imports().separator);
-        self.whole.get(&(language.family(), name)).cloned().unwrap_or_default()
-    }
-
-    /// The files of the namespace `name`, or of one around some.
-    pub(crate) fn space<'s>(
-        &'s self,
-        language: &'s Language,
-        name: &[String],
-    ) -> Option<&'s Namespace> {
-        self.spaces.get(&(language.family(), name.join(&language.imports().separator)))
-    }
-
-    /// What the type `of` has by `name` itself.
-    pub(crate) fn has<'s>(&'s self, of: u32, name: &'s str) -> &'s [u32] {
-        self.members.get(&(of, name)).map_or(&[], Vec::as_slice)
-    }
-
+impl<'a> Declared<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
-    fn declared(graph: &'a Graph) -> HashMap<(u32, Vec<&'a str>), u32> {
+    pub(crate) fn new(graph: &'a Graph) -> Self {
         let mut declared = HashMap::new();
         for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
@@ -93,11 +50,21 @@ impl<'a> Declarations<'a> {
             }
             declared.entry((node.file, names)).or_insert(node.id);
         }
-        declared
+        Self(declared)
     }
 
+    /// What the file `file` declares by `names`, the outermost first.
+    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<u32> {
+        self.0.get(&(file, names.to_vec())).copied()
+    }
+}
+
+/// Where no file is a module, what is declared, by the language's family and all the names of each.
+pub(crate) struct Wholes<'a>(HashMap<(&'a str, String), Vec<u32>>);
+
+impl<'a> Wholes<'a> {
     /// Every node by its whole name, in languages where that says what it is.
-    fn known(graph: &'a Graph, said: &'a [Names]) -> HashMap<(&'a str, String), Vec<u32>> {
+    pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
         let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
         for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
@@ -120,11 +87,27 @@ impl<'a> Declarations<'a> {
             let name = (language.family(), names.join(&language.imports().separator));
             known.entry(name).or_default().push(node.id);
         }
-        known
+        Self(known)
     }
 
+    /// Every node that `name` is the whole name of.
+    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
+        let name = name.join(&language.imports().separator);
+        self.0.get(&(language.family(), name)).cloned().unwrap_or_default()
+    }
+
+    /// The nodes of each whole name.
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Vec<u32>> {
+        self.0.values()
+    }
+}
+
+/// What each type has, by its name there.
+pub(crate) struct Members<'a>(HashMap<(u32, &'a str), Vec<u32>>);
+
+impl<'a> Members<'a> {
     /// What is right inside each type, by its name there.
-    fn members(graph: &'a Graph) -> HashMap<(u32, &'a str), Vec<u32>> {
+    pub(crate) fn new(graph: &'a Graph) -> Self {
         let mut members: HashMap<_, Vec<u32>> = HashMap::new();
         for node in &graph.nodes {
             let parent = node.parent.filter(|parent| graph.nodes[*parent as usize].kind.is_type());
@@ -132,11 +115,21 @@ impl<'a> Declarations<'a> {
                 members.entry((parent, node.name.as_str())).or_default().push(node.id);
             }
         }
-        members
+        Self(members)
     }
 
+    /// What the type `of` has by `name` itself.
+    pub(crate) fn has<'s>(&'s self, of: u32, name: &'s str) -> &'s [u32] {
+        self.0.get(&(of, name)).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The namespaces there are, whole and up to each part, by family.
+pub(crate) struct Namespaces<'a>(HashMap<(&'a str, String), Namespace>);
+
+impl<'a> Namespaces<'a> {
     /// The namespaces files say they are in, and each around one, by family: with the files there.
-    fn spaces(graph: &'a Graph, said: &'a [Names]) -> HashMap<(&'a str, String), Namespace> {
+    pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
         for (at, (file, names)) in graph.files.iter().zip(said).enumerate() {
             let Some(language) = &file.language else { continue };
@@ -157,6 +150,49 @@ impl<'a> Declarations<'a> {
                 spaces.entry(own).or_default().own.push(at as u32);
             }
         }
-        spaces
+        Self(spaces)
+    }
+
+    /// The files of the namespace `name`, or of one around some.
+    pub(crate) fn get<'s>(
+        &'s self,
+        language: &'s Language,
+        name: &[String],
+    ) -> Option<&'s Namespace> {
+        self.0.get(&(language.family(), name.join(&language.imports().separator)))
+    }
+}
+
+/// The functions that have another of their name beside them: which is called, the types of what is passed say.
+pub(crate) struct Overloads(HashSet<u32>);
+
+impl Overloads {
+    /// Of each function, whether another of its name is beside it.
+    pub(crate) fn new(graph: &Graph) -> Self {
+        let mut by_name: HashMap<(u32, Option<u32>, &str), Vec<u32>> = HashMap::new();
+        let called =
+            graph.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
+        for node in called {
+            by_name.entry((node.file, node.parent, node.name.as_str())).or_default().push(node.id);
+        }
+        Self(by_name.into_values().filter(|all| all.len() > 1).flatten().collect())
+    }
+
+    /// Whether `node` is one of them.
+    pub(crate) fn contains(&self, node: u32) -> bool {
+        self.0.contains(&node)
+    }
+}
+
+/// The imports every file of a package has, as C#'s `global using`, and the file each is in.
+pub(crate) struct Globals<'a>(pub(crate) Vec<(u32, &'a Binding)>);
+
+impl<'a> Globals<'a> {
+    pub(crate) fn new(said: &'a [Names]) -> Self {
+        let all = said.iter().enumerate().flat_map(|(at, names)| {
+            let shared = names.bindings.iter().filter(|one| one.shared);
+            shared.map(move |one| (at as u32, one))
+        });
+        Self(all.collect())
     }
 }

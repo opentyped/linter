@@ -22,7 +22,7 @@ impl<'a> Scope<'a> {
     /// Where `nodes` of `code` are, all of one name, and that in full.
     pub(crate) fn found(code: &Code, nodes: &[u32]) -> Found {
         let name = nodes.first().map(|node| Scope::of(code, *node).name()).unwrap_or_default();
-        Found { name, ..code.symbols.found(nodes) }
+        Found { name, ..code.parts.found(code.graph, nodes) }
     }
 
     pub(crate) fn file(self) -> &'a File {
@@ -85,7 +85,7 @@ impl<'a> Scope<'a> {
             let mut names: Vec<&str> =
                 once(name).chain(around.map(|one| one.node.name.as_str())).collect();
             names.reverse();
-            self.code.declarations.by_file.get(&(self.node.file, names)).copied()
+            self.code.declarations.declared.get(self.node.file, &names)
         })
     }
 
@@ -169,7 +169,7 @@ impl<'a> Site<'a> {
         let module = kind == Kind::Module && self.language.lacks("class");
         let counts = self.arity.filter(|_| is_type);
         (self.wanted != Wanted::Name(Space::Type) || is_type || module)
-            && counts.is_none_or(|arity| one.code.symbols.arity(one.node.id) == arity)
+            && counts.is_none_or(|arity| one.code.arity.of(one.node.id) == arity)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one

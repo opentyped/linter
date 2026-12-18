@@ -105,7 +105,7 @@ impl<'i> Anywhere<'i, '_> {
         let site = Site { wanted: Wanted::Name(Space::Type), arity: None, ..site };
         let of = self.lead(site, &parts[..1], used).to;
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
-        match of.map_or(&[][..], |of| self.code.declarations.has(of, &parts[1])) {
+        match of.map_or(&[][..], |of| self.code.declarations.members.has(of, &parts[1])) {
             [] => Found::named(parts.to_vec()),
             members => Scope::found(self.code, members).inside(&parts[2..]),
         }
@@ -223,7 +223,7 @@ impl<'i> Anywhere<'i, '_> {
             around.first().map(|one| one.directory())
         };
         let own = package(&site.scope.file().path);
-        let all = self.code.declarations.shared.iter().filter(|(file, _)| {
+        let all = self.code.globals.0.iter().filter(|(file, _)| {
             *file != site.scope.node.file
                 && package(&self.code.graph.files[*file as usize].path) == own
         });
