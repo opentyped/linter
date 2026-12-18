@@ -14,7 +14,7 @@ use crate::{
 
 /// The files of the definitions a program was built with, as they were then: what each names may
 /// be beside it.
-static BUILT: Dir = include_dir!("$LANGUAGES");
+static DEFINITIONS: Dir = include_dir!("$LANGUAGES");
 
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Default)]
@@ -73,7 +73,7 @@ impl Languages {
             let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
             Ok((Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str()), definition))
         };
-        let mut definitions: Vec<_> = BUILT.files().map(read).collect::<Result<_>>()?;
+        let mut definitions: Vec<_> = DEFINITIONS.files().map(read).collect::<Result<_>>()?;
         let files: Vec<&str> = entries.iter().filter_map(Entry::file).collect();
         definitions.retain(|(_, definition)| files.iter().any(|path| definition.reads(path)));
         Self::load(definitions, root, cache, runtime)
@@ -82,7 +82,7 @@ impl Languages {
     /// What changes whenever a definition a program was built with does.
     #[must_use]
     pub fn fingerprint() -> Sha256 {
-        Sha256::of(&BUILT.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
+        Sha256::of(&DEFINITIONS.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
     }
 
     /// Has the language of `definition` be one of them, loaded in `runtime`, with the bytes of
