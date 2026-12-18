@@ -29,7 +29,6 @@ mod package;
 mod path;
 mod pattern;
 mod range;
-mod refusal;
 mod replacement;
 mod stated;
 mod text;
