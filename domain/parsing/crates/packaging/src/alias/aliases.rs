@@ -1,12 +1,23 @@
-//! Names that are looked through together.
+//! Names for paths, looked through together: `@/*` for `src/*`, `./icons/*` for
+//! `./dist/icons/*.js`.
 
-use crate::mapping::Mapping;
+use word::path::along;
 
-/// Mappings, in the order they are preferred where two fit as well.
+use crate::pattern::Pattern;
+
+/// A name, and the paths from the root it leads to, of which the first that is there counts:
+/// none when it leads nowhere, which is not the same as no name.
+#[derive(Clone, Debug)]
+pub(crate) struct Alias {
+    name: Pattern,
+    paths: Vec<String>,
+}
+
+/// Aliases, in the order they are preferred where two fit as well.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Mappings(Vec<Mapping>);
+pub(crate) struct Aliases(Vec<Alias>);
 
-impl Mappings {
+impl Aliases {
     /// The paths of the one that fixes most of `text`, of two that fix as much the first; none
     /// when none is for it.
     pub(crate) fn paths(&self, text: &str) -> Option<Vec<String>> {
@@ -20,27 +31,38 @@ impl Mappings {
     }
 }
 
-impl FromIterator<Mapping> for Mappings {
-    fn from_iter<I: IntoIterator<Item = Mapping>>(iter: I) -> Self {
+impl Alias {
+    /// `name` for `paths`, where a `*` is what that of the name is.
+    pub(crate) fn new(name: &str, paths: Vec<String>) -> Self {
+        Self { name: Pattern::from(name), paths }
+    }
+
+    /// Its paths, with `capture` for each `*`.
+    fn paths(&self, capture: &str) -> Vec<String> {
+        self.paths.iter().map(|path| along("", &path.replace('*', capture))).collect()
+    }
+}
+
+impl FromIterator<Alias> for Aliases {
+    fn from_iter<I: IntoIterator<Item = Alias>>(iter: I) -> Self {
         Self(iter.into_iter().collect())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Mappings;
-    use crate::mapping::Mapping;
+    use super::{Alias, Aliases};
 
-    fn mappings(all: &[(&str, &[&str])]) -> Mappings {
+    fn aliases(all: &[(&str, &[&str])]) -> Aliases {
         let own = |(name, paths): &(&str, &[&str])| {
-            Mapping::new(name, paths.iter().map(|path| (*path).to_owned()).collect())
+            Alias::new(name, paths.iter().map(|path| (*path).to_owned()).collect())
         };
         all.iter().map(own).collect()
     }
 
     #[test]
     fn the_one_that_fixes_most_is_meant() {
-        let all = mappings(&[
+        let all = aliases(&[
             ("@/*", &["src/*"]),
             ("@/ui/*", &["ui/*", "old/*/*.js"]),
             ("@/*.js", &["no/*"]),

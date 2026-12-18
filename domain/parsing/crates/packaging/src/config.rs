@@ -7,8 +7,11 @@ use word::path::{along, parent, starts};
 
 use crate::pack::mapper::opentyped::packages::mappings::{self as said, File};
 use crate::{
-    Pack, Package, Project, coverage::Coverage, glob::Glob, location::Location, mapping::Mapping,
-    mappings::Mappings,
+    Pack, Package, Project,
+    alias::{Alias, Aliases},
+    coverage::Coverage,
+    glob::Glob,
+    location::Location,
 };
 
 /// What holds for the files below an alias file, with what it extends. Paths are from the root.
@@ -18,7 +21,7 @@ pub(crate) struct Config {
     directory: String,
     /// Where a name is looked for that no alias is for.
     base: Option<String>,
-    names: Mappings,
+    names: Aliases,
     coverage: Coverage,
     /// Those it refers to, each with none of its own: they speak for parts of what is below it.
     references: Vec<Self>,
@@ -81,16 +84,16 @@ impl Config {
         directory: &str,
         base: Option<&str>,
         mut layers: impl Iterator<Item = &'a Layer>,
-    ) -> Mappings {
+    ) -> Aliases {
         let first = layers.find_map(|layer| Some((layer, layer.said.aliases.as_ref()?)));
-        let Some((layer, names)) = first else { return Mappings::default() };
+        let Some((layer, names)) = first else { return Aliases::default() };
         let path = |one: &Location| {
             base.map_or_else(|| one.at(directory), |base| one.from(base, directory))
         };
-        let mapping = |alias: &said::Alias| {
-            Mapping::new(&alias.name, layer.locate(&alias.targets).iter().map(path).collect())
+        let alias = |alias: &said::Alias| {
+            Alias::new(&alias.name, layer.locate(&alias.targets).iter().map(path).collect())
         };
-        names.iter().map(mapping).collect()
+        names.iter().map(alias).collect()
     }
 
     /// Who speaks for the file at `path`. One that none covers may be part of any all the same: what
@@ -180,12 +183,12 @@ fn meant(project: Project, packages: &[Package], path: &str, file: &File) -> Opt
 #[cfg(test)]
 mod tests {
     use super::Config;
-    use crate::{coverage::Coverage, mapping::Mapping};
+    use crate::{alias::Alias, coverage::Coverage};
 
     fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> Config {
         let own = |text: &&str| (*text).to_owned();
         let names =
-            names.iter().map(|(name, paths)| Mapping::new(name, paths.iter().map(own).collect()));
+            names.iter().map(|(name, paths)| Alias::new(name, paths.iter().map(own).collect()));
         Config { base: base.map(str::to_owned), names: names.collect(), ..Config::default() }
     }
 

@@ -1,6 +1,7 @@
 //! What the manifests of a project say together: its packages, which of them are worked on as one,
 //! what one takes from another, and the names there are for its own files.
 
+mod alias;
 mod ancestry;
 mod answer;
 mod config;
@@ -10,8 +11,6 @@ mod exports;
 mod glob;
 mod location;
 mod manifests;
-mod mapping;
-mod mappings;
 mod members;
 mod membership;
 mod name;
