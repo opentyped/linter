@@ -34,11 +34,11 @@ impl Language {
     ) -> Result<Arc<Self>> {
         let dialect = |grammar: &Grammar| {
             let wasm = load(&grammar.module, &grammar.sha256)?;
-            let dialect = Dialect::load(engine, &definition, grammar, &wasm);
-            let dialect =
-                dialect.with_context(|| format!("{}: {}", definition.name, grammar.module))?;
-            dialect.covers(&definition)?;
-            Ok(dialect)
+            let dialect = Dialect::load(engine, &definition, grammar, &wasm).and_then(|dialect| {
+                dialect.covers(&definition)?;
+                Ok(dialect)
+            });
+            dialect.with_context(|| format!("{}: {}", definition.name, grammar.module))
         };
         let dialects = definition.grammars.iter().map(dialect).collect::<Result<_>>()?;
         Ok(Arc::new(Self { definition, dialects }))
