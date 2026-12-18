@@ -3,15 +3,13 @@
 use std::collections::HashMap;
 
 use lang::{Binding, Gives, Here, Inherited, Named, Names, Path, Space, Stand};
-use manifest::{Dependency, Purpose, Source};
-
 use manifest::Settings;
 
 use crate::{
-    File, Name, Package, Reference,
+    Name, Package, Reference,
     ancestry::Ancestry,
     anywhere::Anywhere,
-    imported::{Imported, from},
+    imported::Imported,
     memo::{Memo, Opened, kept},
     module::Modules,
     name::Role,
@@ -24,8 +22,8 @@ use crate::{
 /// Everything names are looked up in.
 pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
-    modules: Modules<'a>,
-    packages: Packages<'a>,
+    pub(crate) modules: Modules<'a>,
+    pub(crate) packages: Packages<'a>,
     aliases: AliasMap<'a>,
     /// What names came to with everything of something.
     opened: Memo<Opened, Option<Lead>>,
@@ -77,7 +75,7 @@ impl<'a> Index<'a> {
     }
 
     /// Where files are modules.
-    const fn imported(&self) -> Imported<'_, 'a> {
+    pub(crate) const fn imported(&self) -> Imported<'_, 'a> {
         Imported {
             code: &self.code,
             modules: &self.modules,
@@ -108,70 +106,6 @@ impl<'a> Index<'a> {
             }
         }
         called
-    }
-
-    /// What the file at `at` names: imports and paths, or a manifest's dependencies.
-    pub(crate) fn references(&self, at: u32) -> Vec<Reference> {
-        let file = &self.code.files.all[at as usize];
-        if let Some(language) = &file.language {
-            let site = Site::new(Declaration::of(&self.code, file.nodes.start), language);
-            let find = |named| self.find(site, named);
-            let names = &self.code.names[at as usize];
-            let files = names
-                .files
-                .iter()
-                .map(|(from, line, path)| self.beside_file(file, *from, *line, path));
-            return names.named.iter().filter_map(find).chain(files).collect();
-        }
-        let package = self.packages.get_by_path(&file.path);
-        package.map_or_else(Vec::new, |package| {
-            let depends = |stated| self.depends(package, file.nodes.start, stated);
-            let used = package.manifest.dependencies.iter();
-            used.filter(|one| {
-                !matches!(one.purpose, Some(Purpose::Development | Purpose::Indirect))
-            })
-            .map(depends)
-            .collect()
-        })
-    }
-
-    /// What is at `path` from the directory of `file`, which names it.
-    fn beside_file(&self, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
-        let at = self.imported().file_at(file, path);
-        // One in no known language has no node.
-        let lead = at.map_or(Lead::Unknown, |at| Lead::file(self.code.files, at));
-        let name = from(&file.path, path);
-        let reference =
-            Reference::new(from_node, line, Name::imported(name), lead, self.code.files);
-        Reference {
-            test: self.code.files.nodes[from_node as usize].test,
-            imported: true,
-            ..reference
-        }
-    }
-
-    fn depends(&self, from: &Package, node: u32, stated: &Dependency) -> Reference {
-        let here = |directory: &String| {
-            let mut all = self.packages.of(&from.language);
-            let package = all.find(|one| one.directory() == directory);
-            package.and_then(|package| self.modules.entry(package))
-        };
-        let lead = match &stated.source {
-            Source::Directory(directory) => {
-                here(directory).map_or(Lead::Unknown, |file| Lead::file(self.code.files, file))
-            }
-            Source::Unknown
-            | Source::Inherited(_)
-            | Source::Project
-            | Source::Together
-            | Source::Registry
-            | Source::Address(_) => Lead::External(stated.package.clone()),
-        };
-        // What code calls it, so that both say the same; a manifest's own name where it cannot be.
-        let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
-        let reference =
-            Reference::new(node, stated.line, Name::imported(text), lead, self.code.files);
-        Reference { imported: true, ..reference }
     }
 
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
