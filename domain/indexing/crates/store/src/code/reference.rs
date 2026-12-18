@@ -19,16 +19,16 @@ pub struct Reference {
 }
 
 impl Reference {
-    /// The one of `row`: the [`Declaration::columns`] of who uses, its line, name, package and library, then
-    /// those of what it is of.
+    /// The one of `row`: the [`Declaration::columns`] of who uses, its line, name, external package and
+    /// library, then those of what it is of.
     pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
         let after = Declaration::WIDTH;
-        let (package, library): (Option<String>, Option<String>) =
+        let (external, library): (Option<String>, Option<String>) =
             (row.get(after + 2)?, row.get(after + 3)?);
         let of = after + 4;
-        let target = match (row.get::<_, Option<declaration::Id>>(of)?, package, library) {
+        let target = match (row.get::<_, Option<declaration::Id>>(of)?, external, library) {
             (Some(_), ..) => Target::Declaration(Declaration::read(row, of)?),
-            (None, Some(package), _) => Target::Package(package),
+            (None, Some(external), _) => Target::External(external),
             (None, None, Some(library)) => Target::Library(library),
             (None, None, None) => Target::Unresolved,
         };
@@ -46,8 +46,8 @@ impl Reference {
 pub enum Target {
     /// Something declared here; a file, where it is named as a whole: `import bank`.
     Declaration(Declaration),
-    /// A package from outside: `requests`.
-    Package(String),
+    /// In a package from outside the project that its manifest names: `requests`.
+    External(String),
     /// The language's own library: `std`.
     Library(String),
     /// One of several, a file but not what in it, or unknown: nobody asks which.
@@ -66,6 +66,7 @@ pub(crate) enum ReferenceColumn {
     Declaration,
     /// The file it is of, when it is of one.
     File,
-    Package,
+    /// The package from outside the project it is in, when it is in one.
+    External,
     Library,
 }

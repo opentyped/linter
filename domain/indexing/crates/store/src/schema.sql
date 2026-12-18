@@ -36,7 +36,7 @@ create table if not exists reference(
     name text not null,
     declaration integer,
     file integer,
-    package text,
+    external text,
     library text
 ) strict;
 

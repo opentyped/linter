@@ -18,7 +18,7 @@ impl Callee {
         let name = reference.name.clone();
         let (at, what) = match &reference.target {
             Target::Declaration(of) => (of.place(), format!("{} {name}", of.kind)),
-            Target::Package(package) => (format!("package {package}"), name),
+            Target::External(package) => (format!("package {package}"), name),
             Target::Library(library) => (format!("the language's own {library}"), name),
             Target::Unresolved => return None,
         };

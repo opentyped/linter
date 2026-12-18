@@ -33,7 +33,7 @@ fn query() -> SelectStatement {
             [
                 ReferenceColumn::Line,
                 ReferenceColumn::Name,
-                ReferenceColumn::Package,
+                ReferenceColumn::External,
                 ReferenceColumn::Library,
             ]
             .map(reference),
@@ -97,7 +97,7 @@ impl References<'_> {
     pub(crate) fn replace(on: &Connection, references: &[graph::Reference]) -> Result<()> {
         clear(on, ReferenceColumn::Table)?;
         let row = |one: &graph::Reference| {
-            let (file, package, library) = match &one.target {
+            let (file, external, library) = match &one.target {
                 graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
                     (Some(*file), None, None)
                 }
@@ -112,7 +112,7 @@ impl References<'_> {
                 name.into(),
                 one.target.declaration().map(u32::from).into(),
                 file.into(),
-                package.into(),
+                external.into(),
                 library.into(),
             ]
         };
@@ -122,7 +122,7 @@ impl References<'_> {
             ReferenceColumn::Name,
             ReferenceColumn::Declaration,
             ReferenceColumn::File,
-            ReferenceColumn::Package,
+            ReferenceColumn::External,
             ReferenceColumn::Library,
         ];
         fill(on, ReferenceColumn::Table, columns, references.iter().map(row))
