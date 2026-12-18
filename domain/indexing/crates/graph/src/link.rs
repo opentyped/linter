@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
 use word::path::{join, within};
 
-use crate::{File, Graph, index::Index, module::module, typed::Typing};
+use crate::{File, Graph, index::Index, module::module, typed};
 
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
@@ -23,8 +23,8 @@ impl From<Code> for Graph {
         }
         test(&mut graph, &names);
         let index = Index::new(&graph, &names, &packages.all, &packages.settings);
-        let typing = Typing { index: &index };
-        let look = |file: u32| (index.references(file), typing.known(file, &types[file as usize]));
+        let look =
+            |file: u32| (index.references(file), typed::known(&index, file, &types[file as usize]));
         let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
