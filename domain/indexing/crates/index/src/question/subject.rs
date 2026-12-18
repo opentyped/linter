@@ -141,7 +141,7 @@ impl<'a> Subject<'a> {
     ///
     /// When the index cannot be read.
     pub(crate) fn impact(&self, depth: u32) -> Result<Impact> {
-        let found = self.index.store.reach().find_dependents(&self.declaration, depth)?;
+        let found = self.index.store.dependents().find_of(&self.declaration, depth)?;
         let dependents = found.iter().map(Dependent::from).collect();
         Ok(Impact { dependents, maybe: self.callers()?.into_maybe() })
     }

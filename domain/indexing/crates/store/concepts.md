@@ -49,7 +49,7 @@ the notes on it, and it answers questions about all three.
 - **`Mention`** — a name written by a declaration, and not known of what. As given back: who writes it (`by`, a
   Declaration) and the Line; as kept, also the Name and whether it is called there. Asked, in the crate:
   `columns` and `read`, as a Reference is.
-- **`reach::Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
+- **`dependents::Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
 - **`Note`** — what an Author wrote on an Anchor: Path, Qualified, Author, text; the order noted is its row's.
   It knows no Id, so it outlives every snapshot.
 - **`Encoder`** — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It makes the vectors
@@ -96,9 +96,9 @@ fails.
 
 ### Following and ranking
 
-- **`Reach`** — what depends on declarations, over all the code: `find_dependents(Declaration, depth)`,
+- **`Dependents`** — what depends on declarations, over all the code: `find_of(Declaration, depth)`,
   `find_tests(Paths)`, `find_tests_mentioning(Paths)` (§4). It is recursive SQL over References, Declarations and
-  Mentions, with Dependents as its pieces (§5.3).
+  Mentions, with each Dependent as its piece (§5.3).
 - **`Fusion`** — rankings made one, with what is found in one file lifting each other. Holds each Declaration with
   its score, and each file's. Asked: `add(Ranking)`, `ranked()` (§5.4); `PLACES`, how many places of each
   ranking are fused (1000).
@@ -108,7 +108,7 @@ fails.
 - **`Store`** — the file `arch.db` (`Store::FILE`, which who keeps it asks for to find it and to leave it out of
   the code). Holds the Database. Asked: `open`, `copy`, `is_of(Fingerprint)`, `keep(Snapshot, Encoder?)`,
   `about(question, Encoder?, max)`, and the collections that are read: `files`, `declarations`, `references`,
-  `mentions`, `reach`, `notes`.
+  `mentions`, `dependents`, `notes`.
 
 ## 2. How the smaller make the larger
 
@@ -122,7 +122,7 @@ Store
 ├── DigestMap ── Digest
 ├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
-├── Reach ── Dependent ── Subtree
+├── Dependents ── Dependent ── Subtree
 ├── Postings ── Terms
 ├── Embeddings ── TextMap ── Digest
 └── Fusion ── Ranking
@@ -136,7 +136,7 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 | 0 `database` | Database, schema, statement | nothing of the store |
 | 1 values | Id, Line, Span, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
 | 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint, Snapshot | 0, 1 |
-| 3 collections of code | Files, Declarations, References, Mentions, Reach | 0, 1, 2 — each its own table, joined with others in its queries |
+| 3 collections of code | Files, Declarations, References, Mentions, Dependents | 0, 1, 2 — each its own table, joined with others in its queries |
 | 4 search | Encoder, Digest, DigestMap, TextMap, Terms, Postings, Embeddings, Fusion | 0, 1, 2 |
 | 5 the root | Note, Notes, Store | 0 to 4 |
 
@@ -144,7 +144,7 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 `schema.sql` is at the root of `src`). Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
 other way round. The root holds Note, Notes and Store; Notes needs `code` for the Directory, and Store needs all.
 Outside the crate a Declaration's Id is `store::declaration::Id`, a use's Target `store::reference::Target`, and a
-step of a reach `store::reach::Dependent`; the rest is at the top, `store::Declaration` and so on.
+step of a reach `store::dependents::Dependent`; the rest is at the top, `store::Declaration` and so on.
 No collection knows the Store or the Snapshot: the Store gives each the Database or a connection, and the parts
 of the Snapshot they keep. None of these comes back to itself.
 
@@ -218,17 +218,17 @@ unused (dir):
     and that no use of anything called the same has a user other than itself,
     and that no mention of its name has a writer other than itself
 
-reach (d, depth):                                          -- Reach.find_dependents, recursive SQL
+reach (d, depth):                                          -- Dependents.find_of, recursive SQL
     reached = d's subtree at 0
             ∪ users of what is reached, at its depth + 1, while that depth < depth
             ∪ holders of what is reached (§5.3), at the same depth
     give each once at its least depth, not in d's subtree, by depth then as declared
 
-tests of (paths):                                          -- Reach.find_tests
+tests of (paths):                                          -- Dependents.find_tests
     reached = all declared in the files at paths ∪ who uses one of those files as a whole (`import bank`)
             ∪ users of what is reached ∪ holders of what is reached
     give the paths of the files of what is reached that is test code or in a file of tests, once each, by path
-tests of (paths), by mentions too:                         -- Reach.find_tests_mentioning
+tests of (paths), by mentions too:                         -- Dependents.find_tests_mentioning
     the same, where also who mentions a function or a method that is reached, calling it by its name alone, is
     reached
 
@@ -275,7 +275,7 @@ else the library. A row of none of these is never read: no question gives it bac
 
 A use of a file and not of what in it is kept with its file, and counts for the tests of that file.
 
-**5.3 Dependents** — who depends on what is reached, as `Reach` follows it. *Users*: who uses what is reached,
+**5.3 Dependents** — who depends on what is reached, as `Dependents` follows it. *Users*: who uses what is reached,
 certainly. *Holders*: the holder of a member that is reached, and the function or method that holds what is
 reached. *Mentioners*: who calls, by its name alone, a function or a method that is reached; only for the tests
 by mentions too.
@@ -326,7 +326,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   where graph says `from`: `from` is a word of SQL, and the tables would have to quote it.
 - Where a type is only a part of another (a declaration's Id and Subtree, a use's Target, a step of a reach), it is
   declared in the file of the other and read through its module: `declaration::Id`, `declaration::Subtree`,
-  `reference::Target`, `reach::Dependent`. The owner is at the top as well (`store::Declaration`), which is where
+  `reference::Target`, `dependents::Dependent`. The owner is at the top as well (`store::Declaration`), which is where
   other crates take it from. The
   tree of arch.spec allows Rust files one directory below `src` at most, so none has a file of its own below its
   owner's; for the same reason `schema.sql` is at the root of `src`, beside the module `database` that reads it.
@@ -337,4 +337,4 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   the index's callees, its one user, dropped it.
 - A row is read by the columns its entity says beside its `read` (`Declaration::columns`, `File::COLUMNS`,
   `Reference::columns`, `Mention::columns`, `Note::COLUMNS`), so a query and a read cannot drift apart. A
-  Dependent's depth is the least of a group, worked out in the query of `Reach`, beside which it is declared.
+  Dependent's depth is the least of a group, worked out in the query of `Dependents`, beside which it is declared.

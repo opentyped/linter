@@ -4,7 +4,9 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{Declaration, Declarations, Files, Fingerprint, Mentions, Reach, References, Snapshot},
+    code::{
+        Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References, Snapshot,
+    },
     database::Database,
     search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };
@@ -122,10 +124,10 @@ impl Store {
         Mentions::from(&self.database)
     }
 
-    /// How far a change goes, in the code as last read.
+    /// What depends on what, in the code as last read.
     #[must_use]
-    pub fn reach(&self) -> Reach<'_> {
-        Reach::from(&self.database)
+    pub fn dependents(&self) -> Dependents<'_> {
+        Dependents::from(&self.database)
     }
 
     /// What was said of the code.

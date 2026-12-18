@@ -1,4 +1,4 @@
-//! How far a change goes, and each declaration it goes to.
+//! What depends on a declaration in the code as last read, and by how many uses.
 
 use anyhow::Result;
 use graph::Kind;
@@ -29,12 +29,12 @@ impl ReachedColumn {
     }
 }
 
-/// How far a change goes in the code as last read: what uses something, what uses that, and so on.
-pub struct Reach<'a> {
+/// What depends on what in the code as last read: what uses something, what uses that, and so on.
+pub struct Dependents<'a> {
     database: &'a Database,
 }
 
-impl<'a> From<&'a Database> for Reach<'a> {
+impl<'a> From<&'a Database> for Dependents<'a> {
     fn from(database: &'a Database) -> Self {
         Self { database }
     }
@@ -141,14 +141,14 @@ fn table(of: SelectStatement, columns: &[ReachedColumn]) -> CommonTableExpressio
     table
 }
 
-impl Reach<'_> {
+impl Dependents<'_> {
     /// What uses `one`, or something in it, by `max` uses or fewer, the nearest first; only where that is
     /// certain.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_dependents(&self, one: &Declaration, max: u32) -> Result<Vec<Dependent>> {
+    pub fn find_of(&self, one: &Declaration, max: u32) -> Result<Vec<Dependent>> {
         let start = declaration::Subtree::ids().expr(Expr::val(0)).take();
         let mut next = users().expr(ReachedColumn::Depth.expr().add(1)).take();
         next.and_where(ReachedColumn::Depth.expr().lt(max));
