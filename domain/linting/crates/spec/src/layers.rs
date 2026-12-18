@@ -10,19 +10,14 @@ use crate::{
 pub struct Layers<'a>(&'a [Layer]);
 
 impl<'a> Layers<'a> {
-    /// The one called `name`.
-    #[must_use]
-    pub fn find(self, name: &Name) -> Option<&'a Layer> {
-        self.0.iter().find(|layer| layer.name() == name)
-    }
-
     /// The one of `chain`, at any depth.
     #[must_use]
     pub fn get(self, chain: &Chain) -> Option<&'a Layer> {
-        let (last, around) = chain.names().split_last()?;
-        let layers =
-            around.iter().try_fold(self, |layers, name| Some(Self(layers.find(name)?.inner())))?;
-        layers.find(last)
+        let walk = |(layers, _): (&'a [Layer], _), name: &Name| {
+            let layer = layers.iter().find(|layer| layer.name() == name)?;
+            Some((layer.inner(), Some(layer)))
+        };
+        chain.names().iter().try_fold((self.0, None), walk)?.1
     }
 
     /// The instances of layers `file` is in, the outermost first. Those beside each other are tried in the order
@@ -101,17 +96,26 @@ impl<'a> Layers<'a> {
     /// All of them for the top, and none for a chain that is not there.
     #[must_use]
     pub fn inside(self, chain: &Chain) -> Vec<Chain> {
-        let found = chain
-            .names()
-            .iter()
-            .try_fold(self, |layers, name| Some(Self(layers.find(name)?.inner())));
-        found.map(|layers| layers.chains(&Chain::default())).unwrap_or_default()
+        let layers = match chain.names() {
+            [] => Some(self),
+            _ => self.get(chain).map(|layer| Self(layer.inner())),
+        };
+        let all = layers.map(Self::all).unwrap_or_default();
+        all.into_iter().map(|(chain, _)| chain).collect()
     }
 
-    fn chains(self, around: &Chain) -> Vec<Chain> {
+    /// Every layer, each with its chain from here and followed by those inside it.
+    #[must_use]
+    pub fn all(self) -> Vec<(Chain, &'a Layer)> {
+        self.all_in(&Chain::default())
+    }
+
+    /// The same, of these layers inside those of `around`.
+    fn all_in(self, around: &Chain) -> Vec<(Chain, &'a Layer)> {
         let each = |layer: &'a Layer| {
             let chain = around.plus(layer.name());
-            once(chain.clone()).chain(Self(layer.inner()).chains(&chain)).collect::<Vec<_>>()
+            let inside = Self(layer.inner()).all_in(&chain);
+            once((chain, layer)).chain(inside).collect::<Vec<_>>()
         };
         self.0.iter().flat_map(each).collect()
     }

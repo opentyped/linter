@@ -15,7 +15,6 @@ use graph::{DeclarationId, File, Graph, Reference, Target};
 use spec::{Chain, Description, Glob, Instance, Layer, Spec};
 
 use self::{extent::Extent, size::Size, top::Top};
-use crate::chains;
 
 /// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
 /// what is in no layer, by where it is at the top; and how much the spec ignores.
@@ -145,7 +144,7 @@ fn parting(from: &[Instance], to: &[Instance]) -> Option<(Chain, Chain)> {
 /// Each layer, those inside it further in; then what is in no layer, and how many files the spec ignores.
 impl Display for Overview {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        for (chain, layer) in chains::of_layers(self.spec.layers()) {
+        for (chain, layer) in self.spec.layers().all() {
             self.line(f, &chain, layer)?;
         }
         if !self.tops.is_empty() {

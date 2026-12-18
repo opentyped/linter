@@ -4,8 +4,6 @@ use arch::locate;
 use graph::Graph;
 use spec::{Chain, Files, Layer, Spec};
 
-use crate::chains;
-
 /// Each layer of `spec` that does not `describe` what it is, or of which neither it nor one around it says how
 /// general it is.
 pub(super) fn undescribed(spec: &Spec) -> Vec<String> {
@@ -35,5 +33,5 @@ fn select(spec: &Spec, holds: impl Fn(&Layer, &Chain) -> bool) -> Vec<String> {
     let line = |(chain, layer): (Chain, &Layer)| {
         holds(layer, &chain).then(|| format!("{chain} ({})", layer.line()))
     };
-    chains::of_layers(spec.layers()).filter_map(line).collect()
+    spec.layers().all().into_iter().filter_map(line).collect()
 }

@@ -73,10 +73,10 @@ impl Sent {
 
 /// The names of `layers` and those inside them, as the spec has them, each with those around it.
 fn names(layers: Layers) -> Vec<String> {
-    let name = |chain: &Chain| {
+    let name = |(chain, _): (Chain, _)| {
         chain.names().iter().map(ToString::to_string).collect::<Vec<_>>().join(" / ")
     };
-    layers.inside(&Chain::default()).iter().map(name).collect()
+    layers.all().into_iter().map(name).collect()
 }
 
 #[cfg(test)]
