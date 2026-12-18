@@ -1,9 +1,13 @@
 //! What `explore` answers, and its parts: the files, the pieces found in them, what is given of their code,
 //! and their references to each other.
 
-use std::fmt::{self, Display, Formatter};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
 use serde::{Serialize, Serializer, ser::SerializeMap as _};
+use store::declaration;
 
 use super::{Declaration, note};
 
@@ -15,6 +19,29 @@ pub struct Exploration {
     /// Which of what is shown uses which: `pay uses save at bank.py:8`.
     #[serde(rename = "links")]
     pub(crate) references: Vec<Reference>,
+}
+
+impl Exploration {
+    /// `pieces`, each of the declaration it is paired with, by file: the files in the order of the first piece of
+    /// each, and each file's pieces as declared; and `references`.
+    pub(crate) fn new(
+        pieces: Vec<(&store::Declaration, Piece)>,
+        references: Vec<Reference>,
+    ) -> Self {
+        let mut files: Vec<(&str, BTreeMap<declaration::Id, Piece>)> = Vec::new();
+        for (one, piece) in pieces {
+            if let Some((_, pieces)) = files.iter_mut().find(|(path, _)| *path == one.path) {
+                pieces.insert(one.id, piece);
+            } else {
+                files.push((&one.path, BTreeMap::from([(one.id, piece)])));
+            }
+        }
+        let file = |(path, pieces): (&str, BTreeMap<_, _>)| File {
+            path: path.to_owned(),
+            pieces: pieces.into_values().collect(),
+        };
+        Self { files: files.into_iter().map(file).collect(), references }
+    }
 }
 
 impl Display for Exploration {
