@@ -1,7 +1,7 @@
 //! One thing a file imports, and what that binds.
 
 use super::Renumber;
-use crate::{DeclarationId, Name, Point};
+use crate::{DeclarationId, Name, text::Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
 use super::Renumber;
-use crate::{Lines, Span};
+use crate::text::{Lines, Span};
 
 /// Something a file declares; the file is one too.
 #[derive(Clone, Debug, Default)]

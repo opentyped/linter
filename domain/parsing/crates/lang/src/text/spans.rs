@@ -1,6 +1,6 @@
 //! Runs of bytes of a file's text, asked which holds what.
 
-use crate::Span;
+use super::Span;
 
 /// Runs of bytes of a file's text, in the order they start.
 #[derive(Clone, Debug, Default)]
@@ -42,7 +42,7 @@ impl FromIterator<Span> for Spans {
 #[cfg(test)]
 mod tests {
     use super::Spans;
-    use crate::Span;
+    use crate::text::Span;
 
     #[test]
     fn an_outer_one_holds_what_an_inner_one_ends_before() {

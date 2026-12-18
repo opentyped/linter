@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
 use super::Renumber;
-use crate::{DeclarationId, Lines};
+use crate::{DeclarationId, text::Lines};
 
 /// One piece of code inside a declaration.
 #[derive(Clone, Debug)]

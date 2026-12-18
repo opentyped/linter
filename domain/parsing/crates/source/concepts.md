@@ -28,7 +28,7 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
   name it as written; there is no `Embedded` (see Decided).
 - **`Excerpt`**: some whole lines of a text, the number of the first and each line. *Asked:* `Display` (each line
   after its number and a tab), `text()` (the lines alone, which the `like` tool searches with). *Departs:* the
-  design's `Line`s. The span asked for is a `lang::Lines`; `first` 0 is 1, past the end gives what there is, and a
+  design's `Line`s. The span asked for is a `lang::text::Lines`; `first` 0 is 1, past the end gives what there is, and a
   last before the first gives none rather than a panic. It is the crate's, not the root's: the root only reads the
   file it is cut from.
 - **`Entry`**: one listed path: `File(path)` or `Repository(path)`, shown as `inner/`. *Asked:* `file()`, the path
@@ -113,7 +113,7 @@ Code.read ← Selection ── Entry;  Languages ── lang::Language, packagin
 Selection.written ← Installation ── Mark;  Languages
 Languages.builtin ── the built-in definitions, each at its Location;  Languages.load
 Languages.load ── Location.beside ── Pin.load ── Root.read | Address.load ── Cache
-Root ── Repository (top);  Excerpt ── lang::Lines
+Root ── Repository (top);  Excerpt ── lang::text::Lines
 Repository ── Entries ── Entry
 PinMap ── Address → Sha256 ── Pin.new
 ```

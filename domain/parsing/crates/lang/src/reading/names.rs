@@ -1,18 +1,25 @@
 //! What a file names.
 
-use super::{Declarations, Matches, Text, imports, references};
-use crate::{Include, definition::Capture, spans::Spans, unit::Names};
+use super::{Declarations, Matches, imports, references};
+use crate::{
+    Definition, Include,
+    definition::Capture,
+    text::{Spans, Text},
+    unit::Names,
+};
 
-/// What `text` names, as `matches` capture it, in `declarations`; `test_code` is what is test code.
+/// What `text` names, as `matches` capture it, in `declarations`, read as `definition` writes
+/// names; `test_code` is what is test code.
 pub(crate) fn names(
+    definition: &Definition,
     text: Text,
     matches: &Matches,
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Names {
     Names {
-        references: references(text, matches, declarations),
-        imports: imports(text, matches, declarations, test_code),
+        references: references(&definition.modules, text, matches, declarations),
+        imports: imports(definition, text, matches, declarations, test_code),
         includes: includes(text, matches, declarations),
     }
 }

@@ -2,8 +2,11 @@
 
 use tree_sitter::Node;
 
-use super::{Matches, Text};
-use crate::{definition::Capture, spans::Spans};
+use super::Matches;
+use crate::{
+    definition::Capture,
+    text::{Spans, Text},
+};
 
 /// What `annotation` is written on, `declares` telling which syntax is a declaration: the
 /// declaration it stands before, other annotations of its kind left out, or is the first part of;

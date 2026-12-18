@@ -2,14 +2,24 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Matches, Text, siblings};
-use crate::{Allow, Lines, Point, Span, definition::Capture, spans::Spans, unit::piece::Shape};
+use super::{Declarations, Matches, siblings};
+use crate::{
+    Allow, Definition,
+    definition::Capture,
+    text::{Lines, Point, Span, Spans, Text},
+    unit::piece::Shape,
+};
 
-/// What the comments of `text` let off, as `matches` capture them, in `declarations`. A comment
-/// beside code is about its line, one on a line of its own about the declaration or statement
-/// after it.
-pub(crate) fn allows(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
-    let closing = text.language.definition.query.closing.as_deref().unwrap_or_default();
+/// What the comments of `text` let off, as `matches` capture them, in `declarations`; `definition`
+/// says how a comment closes. A comment beside code is about its line, one on a line of its own
+/// about the declaration or statement after it.
+pub(crate) fn allows(
+    definition: &Definition,
+    text: Text,
+    matches: &Matches,
+    declarations: &Declarations,
+) -> Vec<Allow> {
+    let closing = definition.query.closing.as_deref().unwrap_or_default();
     let attributes = matches.spans(Capture::Attribute);
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {

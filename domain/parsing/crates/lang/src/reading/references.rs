@@ -4,39 +4,45 @@ use std::collections::HashSet;
 
 use tree_sitter::Node;
 
-use super::{Declarations, Match, Matches, Text};
+use super::{Declarations, Match, Matches};
 use crate::{
-    Name, Reference, Span,
-    definition::Capture,
-    spans::Spans,
+    Name, Reference,
+    definition::{Capture, ModuleSystem},
+    text::{Span, Spans, Text},
     unit::reference::{Role, Start},
 };
 
 /// What the code of `text` that `matches` capture names, imports left out, and the paths in the
-/// tokens of macros, in the order they are written.
+/// tokens of macros, in the order they are written, read as `modules` writes paths.
 pub(crate) fn references(
+    modules: &ModuleSystem,
     text: Text,
     matches: &Matches,
     declarations: &Declarations,
 ) -> Vec<Reference> {
     let mut references: Vec<Reference> = matches
         .captured(Capture::Tokens)
-        .flat_map(|(_, tokens)| paths(text, tokens, declarations))
+        .flat_map(|(_, tokens)| paths(modules, text, tokens, declarations))
         .collect();
-    references.extend(used(text, matches, declarations));
+    references.extend(used(modules, text, matches, declarations));
     references.sort_by_key(|reference| reference.point.byte);
     references
 }
 
 /// What code names, the widest of each syntax: not a name being given, or what is in an import.
-fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Reference> {
+fn used(
+    modules: &ModuleSystem,
+    text: Text,
+    matches: &Matches,
+    declarations: &Declarations,
+) -> Vec<Reference> {
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
     let imports = matches.spans(Capture::Import);
     let (extended, receivers) =
         (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
     let reference = |(role, one, node): (Role, &Match, Node)| {
-        let (name, arity) = written(text, one, node);
+        let (name, arity) = written(modules, text, one, node);
         let start = start(role, one.bytes(node), &extended, &receivers);
         let (declaration, point) = (declarations.around(node), node.into());
         Reference { declaration, point, name, role, start, arity }
@@ -61,8 +67,9 @@ fn start(role: Role, bytes: Span, extended: &Spans, receivers: &Spans) -> Start 
 }
 
 /// The name `one` captures as `node`, in `text`, and how many generic arguments it is written
-/// with: `Wallet.open()` names `Wallet.open`, `Wallet<T>` names `Wallet`.
-fn written(text: Text, one: &Match, node: Node) -> (Name, Option<usize>) {
+/// with, as `modules` writes names: `Wallet.open()` names `Wallet.open`, `Wallet<T>` names
+/// `Wallet`.
+fn written(modules: &ModuleSystem, text: Text, one: &Match, node: Node) -> (Name, Option<usize>) {
     let written = match one.get(Capture::Arguments) {
         None if one.has(Capture::Rest) => {
             let bytes = one.bytes(node);
@@ -70,16 +77,20 @@ fn written(text: Text, one: &Match, node: Node) -> (Name, Option<usize>) {
         }
         arguments => text.called(node, arguments),
     };
-    let modules = &text.language.definition.modules;
     let plain: String = modules.plain(&written).split_whitespace().collect();
     let (plain, rooted) = modules.unrooted(plain.trim_end_matches(modules.member()));
     (Name { text: plain.to_owned(), member: None, rooted }, modules.arity(&written))
 }
 
-/// The paths right in `tokens`: names joined by what joins a name to what is in it, two or more.
-/// Each is of a type.
-fn paths(text: Text, tokens: Node, declarations: &Declarations) -> Vec<Reference> {
-    let joint = text.language.definition.modules.member();
+/// The paths right in `tokens`: names joined by what joins a name to what is in it in `modules`,
+/// two or more. Each is of a type.
+fn paths(
+    modules: &ModuleSystem,
+    text: Text,
+    tokens: Node,
+    declarations: &Declarations,
+) -> Vec<Reference> {
+    let joint = modules.member();
     let reference = |path: Vec<Node>| {
         let text = path.iter().map(|part| text.text(*part)).collect::<Vec<_>>().join(joint);
         Reference {

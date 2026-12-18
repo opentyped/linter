@@ -4,22 +4,16 @@
 
 pub mod definition;
 mod language;
-mod lines;
 mod name;
 mod parser;
-mod point;
 mod reading;
-mod span;
-mod spans;
+pub mod text;
 pub mod unit;
 
 pub use definition::Definition;
 pub use language::Language;
-pub use lines::Lines;
 pub use name::Name;
 pub use parser::Parser;
-pub use point::Point;
-pub use span::Span;
 pub use unit::{
     Allow, Include, Unit,
     declaration::{Declaration, DeclarationId},
