@@ -145,7 +145,7 @@ impl From<Code> for Graph {
             graph.push(file, unit.declarations);
         }
         let modules = Modules::new(&graph.files, &namespaces);
-        modules.tests(&test_modules).into_iter().for_each(|file| graph.test(file));
+        modules.tests(&test_modules).for_each(|file| graph.test(file));
         let units = Units {
             files: &graph.files,
             declarations: &graph.declarations,

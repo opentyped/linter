@@ -51,18 +51,15 @@ impl Modules {
 
     /// The files that are test code: in a module that a file says is a test module below it, of
     /// those each says in `tests`.
-    pub(crate) fn tests(&self, tests: &[Vec<String>]) -> Vec<u32> {
+    pub(crate) fn tests(&self, tests: &[Vec<String>]) -> impl Iterator<Item = u32> + '_ {
         let mut said = Vec::new();
         for (module, tests) in self.names.iter().zip(tests) {
             let below = |name| Some(join(module.as_ref()?, slice::from_ref(name)));
             said.extend(tests.iter().filter_map(below));
         }
-        let is_test = |module: &String| said.iter().any(|test| within(test, module));
+        let is_test = move |module: &String| said.iter().any(|test| within(test, module));
         let modules = (0..).zip(&self.names);
-        modules
-            .filter(|(_, module)| module.as_ref().is_some_and(is_test))
-            .map(|(at, _)| at)
-            .collect()
+        modules.filter(move |(_, module)| module.as_ref().is_some_and(&is_test)).map(|(at, _)| at)
     }
 
     /// The modules of `language`'s family.
