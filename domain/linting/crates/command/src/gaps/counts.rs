@@ -2,6 +2,7 @@ use std::{
     cmp::Reverse,
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
+    vec::IntoIter,
 };
 
 /// How many there are of each of something: the most first, and those as many in their own order.
@@ -13,21 +14,26 @@ impl<K: Ord> CountMap<K> {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
-
-    /// Each, with how many there are of it: the most first, and those as many in their own order.
-    pub(super) fn iter(&self) -> impl Iterator<Item = (&K, usize)> {
-        let mut counts: Vec<(&K, usize)> =
-            self.0.iter().map(|(key, count)| (key, *count)).collect();
-        // As they are in their own order already, those as many stay so.
-        counts.sort_by_key(|(_, count)| Reverse(*count));
-        counts.into_iter()
-    }
 }
 
 impl<K: Ord + Display> CountMap<K> {
     /// Each, with how many there are of it, a line each: `serde (4)`.
     pub(super) fn lines(&self) -> impl Iterator<Item = String> {
-        self.iter().map(|(key, count)| format!("{key} ({count})"))
+        self.into_iter().map(|(key, count)| format!("{key} ({count})"))
+    }
+}
+
+/// Each, with how many there are of it: the most first, and those as many in their own order.
+impl<'a, K: Ord> IntoIterator for &'a CountMap<K> {
+    type Item = (&'a K, usize);
+    type IntoIter = IntoIter<(&'a K, usize)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        let mut counts: Vec<(&K, usize)> =
+            self.0.iter().map(|(key, count)| (key, *count)).collect();
+        // As they are in their own order already, those as many stay so.
+        counts.sort_by_key(|(_, count)| Reverse(*count));
+        counts.into_iter()
     }
 }
 
@@ -45,7 +51,7 @@ impl<K: Ord> FromIterator<K> for CountMap<K> {
 impl<K: Ord + Display> Display for CountMap<K> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         let counts: Vec<String> =
-            self.iter().map(|(key, count)| format!("{count} {key}")).collect();
+            self.into_iter().map(|(key, count)| format!("{count} {key}")).collect();
         f.write_str(&counts.join(", "))
     }
 }

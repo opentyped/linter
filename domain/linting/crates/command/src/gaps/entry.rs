@@ -18,24 +18,25 @@ impl<'a> Entry<'a> {
     /// The entries of `chosen`, files of `all`, by their paths: each directory as large as it can be, not the
     /// root, of which every file in `all` is chosen; and each chosen file in none such.
     pub(super) fn fold(chosen: &[&'a str], all: &[&'a str]) -> Vec<Self> {
-        let (whole, many) = (directories(chosen), directories(all));
-        let stands = |path: &'a str| {
-            let above = above(path).find(|directory| whole.get(directory) == many.get(directory));
-            above.unwrap_or(path)
+        let (of_chosen, of_all) = (directories(chosen), directories(all));
+        // A file is told by the largest directory it is in of which every file is chosen, or else by itself.
+        let told_by = |path: &'a str| {
+            let whole = |directory: &&str| of_chosen.get(directory) == of_all.get(directory);
+            above(path).find(whole).unwrap_or(path)
         };
-        let mut found: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for path in chosen {
-            found.entry(stands(path)).or_default().push(path);
+            groups.entry(told_by(path)).or_default().push(path);
         }
-        found.into_iter().map(|(at, paths)| Self::of(at, &paths)).collect()
+        groups.into_iter().map(|(path, paths)| Self::of(path, &paths)).collect()
     }
 
-    /// What is `at`, a directory when it ends in `/`, of which `paths` are.
-    fn of(at: &'a str, paths: &[&'a str]) -> Self {
-        if at.ends_with('/') {
-            Self::Directory(at, paths.iter().copied().map(Ending::from).collect())
+    /// The entry of `path`, a directory when it ends in `/`, that tells of `paths`.
+    fn of(path: &'a str, paths: &[&'a str]) -> Self {
+        if path.ends_with('/') {
+            Self::Directory(path, paths.iter().copied().map(Ending::from).collect())
         } else {
-            Self::File(at)
+            Self::File(path)
         }
     }
 }
