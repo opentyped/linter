@@ -11,8 +11,8 @@ use spec::{Chain, Check, Instance, Path, Spec};
 pub struct Placement {
     /// Its path from the root.
     path: String,
-    /// The layers it is in, outermost first.
-    layers: Vec<Layer>,
+    /// The layers it is in, outermost first, each as it encloses it.
+    layers: Vec<Enclosure>,
     /// The checks every file is held to, as the spec writes them.
     everywhere: Vec<String>,
     /// What else there is to know of it.
@@ -20,9 +20,9 @@ pub struct Placement {
     note: Option<Note>,
 }
 
-/// A layer a file is in.
+/// A layer as it encloses a file: its name, the instance of it the file is in, and what it holds the file to.
 #[derive(Debug, Serialize)]
-pub(crate) struct Layer {
+pub(crate) struct Enclosure {
     /// Its name, and how general it is when it says so: `low [std]`.
     #[serde(rename = "layer")]
     name: String,
@@ -51,7 +51,7 @@ impl Placement {
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
         let (spec, path) = (arch.text().parse::<Spec>()?, arch.folder.path(path)?);
         let places = spec.layers().place(&Setup::last_locked(arch)?.file(&path)?);
-        let layer = |instance: &Instance| Layer {
+        let enclosure = |instance: &Instance| Enclosure {
             name: instance.level.map_or_else(
                 || instance.layer.to_string(),
                 |level| format!("{} [{level}]", instance.layer),
@@ -59,7 +59,7 @@ impl Placement {
             within: instance.path.to_string(),
             checks: checks(&spec, &instance.chain()),
         };
-        let layers = places.iter().map(layer).collect();
+        let layers = places.iter().map(enclosure).collect();
         let note = Note::of(&spec, &Path::from(&*path));
         Ok(Self { layers, everywhere: checks(&spec, &Chain::default()), note, path })
     }
@@ -79,7 +79,7 @@ impl Display for Placement {
         if self.layers.is_empty() {
             writeln!(f, "no layer has it")?;
         }
-        for Layer { name, within, checks } in &self.layers {
+        for Enclosure { name, within, checks } in &self.layers {
             writeln!(f, "in {name}, as {within}:")?;
             checks.iter().try_for_each(|check| writeln!(f, "  {check}"))?;
         }
