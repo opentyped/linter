@@ -1,33 +1,12 @@
-//! Packages: a name, a directory, and what its manifest says it depends on.
+//! A package of the project: one manifest of one family of languages.
 
-use std::{cmp::Reverse, slice, sync::Arc};
+use std::sync::Arc;
 
 use lang::Language;
-use word::path::{along, join, parent, within};
+use word::path::{join, parent, within};
 
-use crate::alias::{Alias, Aliases};
-use crate::{Dependency, Entry, Manifest, Parent, Place, Source, Version};
-
-/// Makes the directory `one` is taken from, when it is, start at the root: it is said from
-/// `directory`.
-pub(crate) fn rooted(one: &mut Dependency, directory: &str) {
-    if let Source::Directory(path) = &mut one.source {
-        *path = along(directory, path);
-    }
-}
-
-/// What `entries` of the package in `directory` lead to. Of two names that say as much of the start,
-/// the longer is meant: it is first.
-fn offers(directory: &str, entries: &[Entry]) -> Aliases {
-    let mut names: Vec<&str> = entries.iter().map(|one| &*one.name).collect();
-    names.sort_by_key(|name| (Reverse(name.len()), *name));
-    names.dedup();
-    let alias = |name| {
-        let paths = entries.iter().filter(|one| one.name == name && !one.path.is_empty());
-        Alias::new(name, paths.map(|one| along(directory, &one.path)).collect())
-    };
-    names.into_iter().map(alias).collect()
-}
+use crate::Manifest;
+use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -42,62 +21,32 @@ pub struct Package {
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<usize>,
     /// What it has for others, by the names after its own.
-    pub(crate) offers: Aliases,
-    /// The workspaces it is in.
-    pub(crate) workspaces: Vec<usize>,
+    exports: Exports,
+    /// The workspaces it is a member of.
+    workspaces: Vec<usize>,
     /// Whether one of those is taken where it fits, when that is known.
     pub links: Option<bool>,
 }
 
 impl Package {
-    /// The package whose manifest is at `path` and says what is in it.
-    pub(crate) fn new(language: &Arc<Language>, path: &str, mut manifest: Manifest) -> Self {
-        let full = |directory: &String| match directory.as_str() {
-            "" => parent(path).to_owned(),
-            _ => join(parent(path), slice::from_ref(directory)),
-        };
-        manifest.roots = manifest.roots.iter().map(full).collect();
-        manifest.programs = manifest.programs.iter().map(full).collect();
-        let replaced = manifest.instead.iter_mut().map(|one| &mut one.by);
-        for one in manifest.dependencies.iter_mut().chain(replaced) {
-            rooted(one, parent(path));
-        }
+    /// The package whose manifest is at `path` and says `manifest`, of `language`: it inherits
+    /// from what `ancestry` says, and is a member of what `membership` says.
+    pub(crate) fn new(
+        language: &Arc<Language>,
+        path: &str,
+        manifest: Manifest,
+        ancestry: Ancestry,
+        membership: &Membership,
+    ) -> Self {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            offers: offers(parent(path), &manifest.entries),
+            exports: Exports::new(parent(path), &manifest.entries),
             manifest,
-            inherits: Vec::new(),
-            workspaces: Vec::new(),
-            links: None,
+            inherits: ancestry.workspaces(),
+            workspaces: membership.workspaces_of(path).to_vec(),
+            links: membership.links(path).into(),
         }
-    }
-
-    /// Those of `packages` that the one at `at` inherits from by their place, the nearest first.
-    pub(crate) fn above(packages: &[Self], at: usize) -> Vec<usize> {
-        let (mut all, mut next) = (Vec::new(), at);
-        while let Parent::At(place) = &packages[next].manifest.parent {
-            match packages[next].find(packages, place) {
-                Some(above) if above != at && !all.contains(&above) => all.push(above),
-                _ => break,
-            }
-            next = all[all.len() - 1];
-        }
-        all
-    }
-
-    /// Which of `packages` is at `place`, as its manifest says it.
-    pub(crate) fn find(&self, packages: &[Self], place: &Place) -> Option<usize> {
-        let full = along(self.directory(), &place.path);
-        let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
-        let same = |one: &Self| name(&one.path) == name(&self.path);
-        let at = |one: &Self| one.path == full || one.directory() == full && same(one);
-        let called = |one: &Self| place.name.is_none() || one.manifest.name == place.name;
-        let of = |one: &Self| match (&place.version, &one.manifest.version) {
-            (Some(asked), Version::Is(version)) => asked == version,
-            _ => true,
-        };
-        packages.iter().position(|one| at(one) && called(one) && of(one))
     }
 
     /// Where its manifest is.
@@ -109,13 +58,13 @@ impl Package {
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
     pub fn offered(&self, name: &str) -> Vec<String> {
-        self.offers.lead(name).unwrap_or_default()
+        self.exports.lead(name).map(Lead::paths).unwrap_or_default()
     }
 
     /// Whether it has nothing for others but what it says.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        self.manifest.entries.iter().any(|one| one.path.is_empty())
+        self.exports.is_closed()
     }
 
     /// What code of others calls it; nothing when that is not known.

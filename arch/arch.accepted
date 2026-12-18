@@ -9,7 +9,6 @@ problems {
     slim "domain/linting/crates/command/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "domain/linting/crates/spec/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "domain/parsing/crates/lang/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    slim "domain/parsing/crates/manifest/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "domain/parsing/crates/source/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     slim "packages/word/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     whole "domain/indexing/crates/index/src/answer.rs" "an `impl` of `Index` is written apart from it"

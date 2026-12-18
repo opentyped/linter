@@ -3,8 +3,7 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result, anyhow, ensure};
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, Packaging};
-use manifest::Ecosystem;
-use manifest::Packager;
+use manifest::Pack;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
 use crate::{Modules, digest};
@@ -31,7 +30,7 @@ static KNOWN: Dir = include_dir!("$LANGUAGES");
 pub struct Languages {
     /// Each of them.
     pub all: Vec<Arc<Language>>,
-    pub(crate) ecosystems: Vec<Ecosystem>,
+    pub(crate) packs: Vec<Arc<Pack>>,
     pub(crate) engine: Engine,
 }
 
@@ -67,7 +66,7 @@ impl Languages {
     /// When one is there twice, or something of it does not load.
     pub fn load(modules: &Modules, definitions: Vec<(String, Definition)>) -> Result<Self> {
         let engine = engine()?;
-        let (mut all, mut ecosystems) = (Vec::<Arc<Language>>::new(), Vec::new());
+        let (mut all, mut packs) = (Vec::<Arc<Language>>::new(), Vec::new());
         for (path, definition) in definitions {
             let name = &definition.name;
             let twice = all.iter().any(|known| known.name() == name);
@@ -76,12 +75,11 @@ impl Languages {
             let language = Language::new(&engine, definition, grammar)?;
             if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
                 let wasm = modules.beside(&path, module, sha256.as_deref())?;
-                let packager = Packager::load(&engine, &wasm).with_context(|| module.clone())?;
-                let language = Arc::clone(&language);
-                ecosystems.push(Ecosystem { language, packager: Arc::new(packager) });
+                let pack = Pack::load(&engine, &wasm, Arc::clone(&language));
+                packs.push(Arc::new(pack.with_context(|| module.clone())?));
             }
             all.push(language);
         }
-        Ok(Self { all, ecosystems, engine })
+        Ok(Self { all, packs, engine })
     }
 }
