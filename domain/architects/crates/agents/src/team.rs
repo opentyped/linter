@@ -6,7 +6,8 @@ use include_dir::{Dir, include_dir};
 use source::Cache;
 
 use crate::{
-    Architect, Condition, Defect, Definition, Name, Path, Refusal, Status, Subject, Template,
+    Architect, Defect, Name, Path, Refusal, Status, Subject,
+    architect::{Phase, Waits},
     ordered,
     outside::{Repository, Spec},
 };
@@ -29,7 +30,7 @@ fn own(spec: &Spec, path: &Path) -> Result<Architect, Refusal> {
     let skill = |name: &str| spec.read(&skills.join(&format!("{name}.md")));
     let invalid = |defect| Refusal::Invalid(path.clone(), defect);
     let text = spec.read(path).map_err(|error| invalid(Defect::Unreadable(error)))?;
-    Architect::parse(&text, skill).map_err(invalid)
+    Architect::read(&text, skill).map_err(invalid)
 }
 
 impl Team {
@@ -46,15 +47,15 @@ impl Team {
             spec.iter().flat_map(|spec| spec.architects().iter().map(move |path| (spec, path)))
         {
             let one = own(spec, path)?;
-            let name = &one.definition.name;
-            if all.iter().any(|other: &Architect| other.definition.name == *name) {
+            let name = &one.name;
+            if all.iter().any(|other: &Architect| other.name == *name) {
                 return Err(Refusal::Invalid(path.clone(), Defect::Taken(name.clone())).into());
             }
             all.push(one);
         }
         for file in AGENTS.files() {
             let one = Architect::known(file, &SKILLS)?;
-            if !all.iter().any(|own: &Architect| own.definition.name == one.definition.name) {
+            if !all.iter().any(|own: &Architect| own.name == one.name) {
                 all.push(one);
             }
         }
@@ -74,14 +75,13 @@ impl Team {
     ///
     /// When there is none.
     pub(crate) fn find(&self, name: &Name) -> Result<&Architect, Refusal> {
-        let found = self.all.iter().find(|one| one.definition.name == *name);
+        let found = self.all.iter().find(|one| one.name == *name);
         found.ok_or_else(|| Refusal::Nobody(name.clone()))
     }
 
-    /// Whether the work `done` says holds, of `subject`.
-    pub(crate) fn status(&self, done: &[Condition], subject: &Subject) -> Status {
-        let spec = self.spec.as_ref();
-        done.iter().filter_map(|it| it.lack(subject, &self.repository, spec)).collect()
+    /// Whether the work of `one` holds, of `subject`.
+    pub(crate) fn status(&self, one: &Architect, subject: &Subject) -> Status {
+        one.role.status(subject, &self.repository, self.spec.as_ref())
     }
 
     /// The one called `name`, when those it waits for are done.
@@ -91,15 +91,15 @@ impl Team {
     /// When there is none, or another comes first.
     pub(crate) fn ready(&self, name: &Name, subject: &Subject) -> Result<&Architect, Refusal> {
         let one = self.find(name)?;
-        let before: Vec<&Architect> = if one.definition.is_last() {
-            self.all.iter().filter(|other| !other.definition.is_last()).collect()
-        } else {
-            one.definition.after.iter().map(|before| self.find(before)).collect::<Result<_, _>>()?
+        let before: Vec<&Architect> = match &one.waits {
+            Waits::All => self.all.iter().filter(|other| other.waits != Waits::All).collect(),
+            Waits::On(names) => {
+                names.iter().map(|before| self.find(before)).collect::<Result<_, _>>()?
+            }
         };
         for before in before {
-            let Definition { name: before, done, .. } = &before.definition;
-            if let Status::ToDo(lacks) = self.status(done, subject) {
-                return Err(Refusal::NotYet(before.clone(), lacks));
+            if let Status::ToDo(lacks) = self.status(before, subject) {
+                return Err(Refusal::NotYet(before.name.clone(), lacks));
             }
         }
         Ok(one)
@@ -108,46 +108,26 @@ impl Team {
     /// All that `one` is told, of `subject` or of all the code.
     #[must_use]
     pub(crate) fn told(&self, one: &Architect, subject: &Subject) -> String {
-        let Architect { definition: one, knows } = one;
-        let status = self.status(&one.done, subject);
-        let brief = one.brief.render(subject);
-        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, brief.trim())];
-        let root = self.repository.root().display();
-        parts.push(if one.reads.is_empty() {
-            format!(
-                "The repository is at `{root}`: give that as `directory` to each tool. You work with the tools of \
-                 the MCP server `linter`, all of them. Read the code with them, and with nothing else: they know \
-                 what is declared where, what uses what, and what the spec says."
-            )
-        } else {
-            let reads = one.reads.iter().map(|it: &Template| format!("`{}`", it.render(subject)));
-            let reads = reads.collect::<Vec<_>>().join(", ");
-            format!(
-                "You do not look at the code: what you make is to follow from what is asked, and not from what there \
-                 is. Of the repository at `{root}` you read {reads}, and nothing else; you use no tool of the MCP \
-                 server `linter`, and no other way to see the code."
-            )
-        });
+        let status = self.status(one, subject);
+        let task = one.task.render(subject);
+        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.purpose, task.trim())];
+        let sight = one.role.sight();
+        parts.push(sight.describe(subject, self.repository.root()));
         if let Subject::Directory(path) = subject {
-            let around = if one.reads.is_empty() {
-                " Look anywhere else that helps you understand it."
-            } else {
-                ""
-            };
-            parts.push(format!("Your subject is what is in `{path}`: judge that.{around}"));
+            parts.push(sight.subject(path));
         }
-        parts.push(one.ends(subject));
+        parts.push(one.role.ending(&one.name, subject));
         if let Status::ToDo(lacks) = &status {
             let lacks = lacks.iter().map(ToString::to_string).collect::<Vec<_>>();
             parts.push(format!(
                 "The linter says when it is done. Until then:\n\n- {}",
                 lacks.join("\n- ")
             ));
-        } else if !one.writes.is_empty() {
+        } else if one.role.phase() == Phase::Writing {
             let well = "It is done, as far as the linter can tell: look whether it still is right.";
             parts.push(well.to_owned());
         }
-        parts.extend(knows.iter().map(ToString::to_string));
+        parts.extend(one.skills.iter().map(ToString::to_string));
         parts.join("\n\n")
     }
 
@@ -158,17 +138,12 @@ impl Team {
     /// When what is accepted does not read.
     pub(crate) fn says(&self) -> Result<Vec<String>> {
         let mut lines = Vec::new();
-        for Architect { definition: one, .. } in &self.all {
-            let status = self.status(&one.done, &Subject::Whole);
-            let state = match (one.writes.is_empty(), status == Status::Holds) {
-                _ if one.is_last() => "sums up what the others said, last",
-                (true, _) => "says what is wrong",
-                (_, true) => "holds",
-                _ => "to do",
-            };
-            let after = one.after.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+        for one in &self.all {
+            let status = self.status(one, &Subject::Whole);
+            let state = one.role.state(&status);
+            let after = one.waits.to_string();
             let after = if after.is_empty() { after } else { format!(", after {after}") };
-            lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
+            lines.push(format!("{} ({state}{after}): {}", one.name, one.purpose));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         let Some(spec) = &self.spec else { return Ok(lines) };

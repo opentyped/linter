@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 
-use crate::{Architect, Status, Subject, Team};
+use crate::{Subject, Team, architect::Phase};
 
 impl Team {
     /// What an agent does to have them judge the repository: those that change something one after another,
@@ -12,34 +12,27 @@ impl Team {
     ///
     /// When the code or the spec does not read.
     pub(crate) fn plan(&self) -> Result<String> {
-        let all = self.all().iter();
-        let (changes, rest): (Vec<&Architect>, Vec<&Architect>) =
-            all.partition(|one| !one.definition.writes.is_empty());
-        let (sums, says): (Vec<&Architect>, Vec<&Architect>) =
-            rest.into_iter().partition(|one| one.definition.is_last());
+        let in_phase = |phase| self.all().iter().filter(move |one| one.role.phase() == phase);
         let mut steps = Vec::new();
-        for one in changes {
-            let state = if self.status(&one.definition.done, &Subject::Whole) == Status::Holds {
-                "holds"
-            } else {
-                "to do"
-            };
-            let name = &one.definition.name;
+        for one in in_phase(Phase::Writing) {
+            let state = one.role.state(&self.status(one, &Subject::Whole));
+            let name = &one.name;
+            let changes = one.role.changes().iter().map(ToString::to_string).collect::<Vec<_>>();
             steps.push(format!(
                 "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {}.",
-                one.definition.writes.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+                changes.join(", ")
             ));
         }
-        let at_once = says.iter().map(|one| {
-            let name = &one.definition.name;
+        let at_once = in_phase(Phase::Reviewing).map(|one| {
+            let name = &one.name;
             format!("- `{name}`: `architect` name=\"{name}\"")
         });
         let at_once: Vec<String> = at_once.collect();
         if !at_once.is_empty() {
             steps.push(format!("All at once, one agent each:\n{}", at_once.join("\n")));
         }
-        for one in sums {
-            let name = &one.definition.name;
+        for one in in_phase(Phase::Summing) {
+            let name = &one.name;
             steps.push(format!(
                 "When all of those are done: one agent, told by `architect` name=\"{name}\". Its answer is the \
                  report: give it to the person as it is."

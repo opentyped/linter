@@ -1,0 +1,54 @@
+use serde::Deserialize;
+
+use crate::{Condition, Defect, Name, Template};
+
+/// An architect's file, as it is written.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct File {
+    /// What it is called.
+    pub(super) name: Name,
+    /// What it is for, in a few words.
+    pub(super) about: String,
+    /// Those whose work has to hold before it starts; `*` is all the others, and it sums up what they said.
+    #[serde(default)]
+    pub(super) after: Vec<Name>,
+    /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
+    #[serde(default)]
+    pub(super) writes: Vec<Template>,
+    /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
+    /// that is to design from what is asked, and not from what there is, reads only what is asked.
+    #[serde(default)]
+    pub(super) reads: Vec<Template>,
+    /// What it should know, by the names of its skills.
+    #[serde(default)]
+    pub(super) skills: Vec<String>,
+    /// When it is done, for one that changes something.
+    #[serde(default, deserialize_with = "Condition::read")]
+    pub(super) done: Vec<Condition>,
+    /// What it is to do.
+    pub(super) brief: Template,
+}
+
+impl File {
+    /// The one `text` is.
+    ///
+    /// # Errors
+    ///
+    /// When it is no architect's: it does not read, changes files and does not say when it is done, has nothing to
+    /// do, or a glob of it is none.
+    pub(super) fn read(text: &str) -> Result<Self, Defect> {
+        let file: Self =
+            serde_saphyr::from_str(text).map_err(|error| Defect::Unreadable(error.into()))?;
+        if !file.writes.is_empty() && file.done.is_empty() {
+            return Err(Defect::NotDone(file.name));
+        }
+        if file.brief.to_string().trim().is_empty() {
+            return Err(Defect::Idle(file.name));
+        }
+        for pattern in file.writes.iter().chain(&file.reads) {
+            pattern.glob().map_err(Defect::BadGlob)?;
+        }
+        Ok(file)
+    }
+}

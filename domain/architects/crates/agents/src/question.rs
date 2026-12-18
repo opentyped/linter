@@ -52,7 +52,7 @@ impl Question {
                 }
                 let one = team.ready(&Name::from(name.clone()), &subject)?;
                 // Who looks again says it again: what it said before, there, is forgotten.
-                index.forget(&one.definition.name, &subject)?;
+                index.forget(&one.name, &subject)?;
                 Ok(team.told(one, &subject))
             }
         }
@@ -67,5 +67,5 @@ impl Question {
 /// When one does not read.
 pub fn order(directory: &path::Path, cache: &Cache) -> Result<Vec<Name>> {
     let team = Team::of(directory, cache)?;
-    Ok(team.all().iter().map(|one| one.definition.name.clone()).collect())
+    Ok(team.all().iter().map(|one| one.name.clone()).collect())
 }

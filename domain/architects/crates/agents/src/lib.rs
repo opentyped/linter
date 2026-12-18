@@ -20,7 +20,7 @@ mod subject;
 mod team;
 mod template;
 
-pub(crate) use architect::{Architect, Definition};
+pub(crate) use architect::Architect;
 pub(crate) use condition::Condition;
 pub(crate) use defect::Defect;
 pub(crate) use lack::Lack;

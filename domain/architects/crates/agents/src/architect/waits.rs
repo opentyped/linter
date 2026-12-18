@@ -1,0 +1,53 @@
+use std::fmt;
+
+use crate::{Defect, Name};
+
+/// What `after` says of one that comes after all the others.
+const ALL: &str = "*";
+
+/// Whom an architect comes after.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Waits {
+    /// Those it names.
+    On(Vec<Name>),
+    /// All the others, whose work it sums up: `*`.
+    All,
+}
+
+impl Waits {
+    /// What `after` of the architect `name` says: `*` alone is all the others.
+    ///
+    /// # Errors
+    ///
+    /// When `*` is among names.
+    pub(crate) fn read(name: &Name, after: Vec<Name>) -> Result<Self, Defect> {
+        match after.iter().position(|it| it.as_ref() == ALL) {
+            None => Ok(Self::On(after)),
+            Some(_) if after.len() == 1 => Ok(Self::All),
+            Some(_) => Err(Defect::Contradiction(format!(
+                "`{name}` comes after all the others, and after some by name"
+            ))),
+        }
+    }
+
+    /// Those it names: none, for all the others.
+    pub(crate) fn names(&self) -> &[Name] {
+        match self {
+            Self::On(names) => names,
+            Self::All => &[],
+        }
+    }
+}
+
+/// As `after` says it.
+impl fmt::Display for Waits {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::On(names) => {
+                let names: Vec<String> = names.iter().map(ToString::to_string).collect();
+                f.write_str(&names.join(", "))
+            }
+            Self::All => f.write_str(ALL),
+        }
+    }
+}
