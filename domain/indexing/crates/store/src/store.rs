@@ -2,10 +2,11 @@ use std::path::Path;
 
 use anyhow::Result;
 use rusqlite::Connection;
+use sea_query::{Expr, ExprTrait as _, Query};
 
 use crate::{
-    db::Database,
-    models::origin::{self, Origin},
+    db::{Database, rows, run},
+    tables::StampColumn,
 };
 
 /// One, open.
@@ -35,18 +36,26 @@ impl Store {
         self.database.copy(path)
     }
 
-    /// The code it was made from, as `stamp` says it was.
-    pub(crate) fn code(stamp: &str) -> Origin {
-        Origin { name: "code", value: stamp.to_owned() }
-    }
-
     /// Whether it has what was read of the code as `stamp` says it is.
     ///
     /// # Errors
     ///
     /// When it cannot be read.
     pub fn is_of(&self, stamp: &str) -> Result<bool> {
-        self.read(|on| origin::db::holds(on, &Self::code(stamp)))
+        let query = Query::select()
+            .expr(Expr::val(1))
+            .from(StampColumn::Table)
+            .and_where(Expr::col(StampColumn::Text).eq(stamp))
+            .take();
+        self.read(|on| Ok(!rows(on, &query, |_| Ok(()))?.is_empty()))
+    }
+
+    /// Has the code be of `stamp`, and of no other.
+    pub(crate) fn stamp(on: &Connection, stamp: &str) -> Result<()> {
+        run(on, Query::delete().from_table(StampColumn::Table))?;
+        let mut keep = Query::insert();
+        keep.into_table(StampColumn::Table).columns([StampColumn::Text]).values([stamp.into()])?;
+        run(on, &keep)
     }
 
     /// Has `change` made as a whole, or not at all.

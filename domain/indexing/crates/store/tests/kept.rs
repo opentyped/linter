@@ -134,6 +134,7 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
         create table note(id integer primary key, mood text, text text, author text, symbol text, path text);
         create index note_at on note(path);
         insert into note values (7, 'bad', 'slow', 'me', 'save', 'bank.x');
+        create table gone(name text);
         pragma user_version = 1;",
     )?;
     drop(before);
@@ -143,7 +144,12 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     // Who looks again says it again.
     note::db::forget(&store, "me", &["bank.x".to_owned()])?;
     assert_eq!(note::db::every(&store)?, Notes(Vec::new()));
-    // The code is read again.
+    // The code is read again, and a table of the form before is no more.
     assert!(!store.is_of("first")? && symbol::db::one(&store, "save").is_err());
+    let tables = "select count(*) from sqlite_schema where name = 'gone'";
+    assert_eq!(
+        Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,
+        0
+    );
     Ok(())
 }

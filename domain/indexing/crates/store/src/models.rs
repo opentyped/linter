@@ -4,7 +4,6 @@ pub mod file;
 pub(crate) mod meaning;
 pub mod mention;
 pub mod note;
-pub(crate) mod origin;
 pub mod reach;
 pub mod symbol;
 pub mod usage;

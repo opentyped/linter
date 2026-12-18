@@ -54,12 +54,12 @@ create table if not exists mention(
 
 create index if not exists mention_name on mention(name);
 
+-- What the code was read as, as who gave it says.
+create table if not exists stamp(text text not null) strict;
+
 create virtual table if not exists word using fts5(text, content='', tokenize='porter unicode61 tokenchars _');
 
 -- What somebody said, or took time to work out: it stays.
-
--- What the rest is of: the code it was read from, and this file.
-create table if not exists origin(name text primary key, value text not null) strict;
 
 create table if not exists meaning(
     text blob primary key,

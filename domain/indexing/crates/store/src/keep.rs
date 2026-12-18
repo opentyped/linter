@@ -12,7 +12,7 @@ use crate::{
     models::{
         file::{self, File, Files},
         meaning::{self, Meaning},
-        mention, origin, symbol, usage,
+        mention, symbol, usage,
         word::{self, Words},
     },
 };
@@ -42,8 +42,8 @@ fn mark(text: &Document) -> Vec<u8> {
 }
 
 impl Store {
-    /// Keeps `code`, as what `stamp` is of. What was
-    /// read before goes, but for what `encoder` made of a text that is still there.
+    /// Keeps `code`, as what `stamp` is of. What was read before goes, but for what `encoder` made of a text
+    /// that is still there.
     ///
     /// # Errors
     ///
@@ -76,7 +76,7 @@ impl Store {
             if let Some(encoder) = encoder {
                 encode(on, texts, encoder)?;
             }
-            origin::db::keep(on, &Self::code(stamp))
+            Self::stamp(on, stamp)
         })
     }
 }

@@ -13,11 +13,10 @@ pub(crate) enum FileColumn {
 }
 
 #[derive(Clone, Copy, Iden)]
-#[iden = "origin"]
-pub(crate) enum OriginColumn {
+#[iden = "stamp"]
+pub(crate) enum StampColumn {
     Table,
-    Name,
-    Value,
+    Text,
 }
 
 #[derive(Clone, Copy, Iden)]
