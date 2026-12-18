@@ -99,6 +99,17 @@ impl Definition {
         self.after.iter().any(|one| one == ALL)
     }
 
+    /// Where it is in the work: those that change files first, those that note next, those that sum up last.
+    pub(crate) fn phase(&self) -> u8 {
+        if !self.writes.is_empty() {
+            0
+        } else if self.is_last() {
+            2
+        } else {
+            1
+        }
+    }
+
     /// What it does with what it finds, and what its answer is.
     pub(crate) fn ends(&self) -> String {
         let (one, name) = (self, &self.name);

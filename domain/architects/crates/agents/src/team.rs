@@ -57,13 +57,7 @@ impl Team {
                 all.push(one);
             }
         }
-        let mut all = ordered(all)?;
-        // Who changes something first, who says what is wrong next, who sums that up last: each as it waits.
-        all.sort_by_key(|one| match &one.definition {
-            one if !one.writes.is_empty() => 0,
-            one if one.is_last() => 2,
-            _ => 1,
-        });
+        let all = ordered(all)?;
         Ok(Self { root: Files::root(directory)?, arch, all })
     }
 
