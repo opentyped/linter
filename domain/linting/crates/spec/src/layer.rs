@@ -2,16 +2,17 @@
 //! of them.
 
 mod chain;
+mod claim;
 mod description;
 mod level;
 
 pub use chain::Chain;
+pub(crate) use claim::Claim;
 pub use description::Description;
 pub use level::{Level, UnknownLevel};
 
 use crate::{
-    claim::Claim, file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal,
-    word::Word,
+    file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word,
 };
 
 /// A part of the repository, named, and the layers inside it.

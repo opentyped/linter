@@ -1,4 +1,4 @@
-use crate::{claim::Claim, path::Path};
+use crate::{layer::Claim, path::Path};
 
 /// A file to be placed in layers, of one of two kinds.
 #[derive(Clone, Debug)]

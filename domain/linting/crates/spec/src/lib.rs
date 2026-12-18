@@ -3,7 +3,6 @@
 
 mod add;
 mod check;
-mod claim;
 mod document;
 mod draft;
 mod file;
