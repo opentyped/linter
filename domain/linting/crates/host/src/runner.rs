@@ -17,8 +17,8 @@ use crate::{
     finding::Finding,
     located::located,
     permission::Permission,
-    project::Project,
     report::Report,
+    repository::Repository,
     state::State,
 };
 
@@ -95,20 +95,20 @@ impl Runner {
         Ok(())
     }
 
-    /// Runs every check of `project`'s spec.
+    /// Runs every check of `repository`'s spec.
     ///
     /// # Errors
     ///
     /// When a check is configured wrong, its rule is not loaded, or fails.
-    pub fn check(&self, project: &Arc<Project>) -> Result<Report> {
-        let left = project.spec.rules.iter().filter(|rule| self.leaves(rule));
+    pub fn check(&self, repository: &Arc<Repository>) -> Result<Report> {
+        let left = repository.spec.rules.iter().filter(|rule| self.leaves(rule));
         let mut report =
             Report { not_asked: left.map(|rule| rule.name.clone()).collect(), ..Report::default() };
-        let (spec, graph) = (&project.spec, &project.graph);
+        let (spec, graph) = (&repository.spec, &repository.graph);
         let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
         report.to_fix.extend(faults.chain(Fault::unused(spec, graph)).map(Fault::finding));
         let mut ran: HashMap<&str, Vec<Permission>> = HashMap::new();
-        let found = spec.checks.par_iter().map(|check| self.one(project, check));
+        let found = spec.checks.par_iter().map(|check| self.one(repository, check));
         // All of them, and then the first that failed: the same one every time.
         let found: Vec<_> = found.collect();
         for (check, found) in spec.checks.iter().zip(found) {
@@ -145,26 +145,26 @@ impl Runner {
 
     /// What `check` finds, and what it ran; nothing when it is not asked, and when there is nothing for it to look at,
     /// which is said of its layer already. One that is wrong stops no other.
-    fn one(&self, project: &Arc<Project>, check: &Check) -> Result<Option<Result<Ran>>> {
-        let mut rules = project.spec.rules.iter();
+    fn one(&self, repository: &Arc<Repository>, check: &Check) -> Result<Option<Result<Ran>>> {
+        let mut rules = repository.spec.rules.iter();
         if rules.any(|rule| rule.name == check.config.name && self.leaves(rule)) {
             return Ok(None);
         }
-        let request = request(project, check)?;
+        let request = request(repository, check)?;
         if request.files.is_empty() {
             return Ok(None);
         }
-        let found = self.run(project, check, &request);
+        let found = self.run(repository, check, &request);
         Ok(Some(found.with_context(|| format!("arch.spec:{}: {}", check.line, check.config.name))))
     }
 
-    fn run(&self, project: &Arc<Project>, check: &Check, request: &Request) -> Result<Ran> {
+    fn run(&self, repository: &Arc<Repository>, check: &Check, request: &Request) -> Result<Ran> {
         let rule = self.rules.get(&check.config.name).context("not loaded")?;
         let mut wasi = WasiCtxBuilder::new();
         wasi.inherit_stderr();
         let mut call = || -> wasmtime::Result<_> {
-            wasi.preopened_dir(&project.root, "/", FsPerms::ReadOnly)?;
-            let state = State::new(wasi.build(), project, &rule.run);
+            wasi.preopened_dir(&repository.root, "/", FsPerms::ReadOnly)?;
+            let state = State::new(wasi.build(), repository, &rule.run);
             let mut store = Store::new(&self.engine, state);
             let module = rule.module.instantiate(&mut store)?;
             let found = module.call_check(&mut store, request)?;
@@ -175,8 +175,8 @@ impl Runner {
 }
 
 /// What `check` applies to: the files of its layer, or all.
-fn request(project: &Project, check: &Check) -> Result<Request> {
-    let layers = &project.spec.layers;
+fn request(repository: &Repository, check: &Check) -> Result<Request> {
+    let layers = &repository.spec.layers;
     let mut request = Request {
         config: serde_json::to_string(&check.config)?,
         layers: check.layers.clone(),
@@ -187,8 +187,8 @@ fn request(project: &Project, check: &Check) -> Result<Request> {
         sources: Vec::new(),
         untracked: Vec::new(),
     };
-    for file in &project.graph.files {
-        let places = place(&project.spec.layers, located(file));
+    for file in &repository.graph.files {
+        let places = place(&repository.spec.layers, located(file));
         let within = places.iter().map(|place| &place.layer).take(check.layers.len());
         if !within.eq(&check.layers) {
             continue;
@@ -199,7 +199,7 @@ fn request(project: &Project, check: &Check) -> Result<Request> {
             request.instances.push(instance);
         }
         request.files.push(file.path.clone());
-        if project.untracked.binary_search(&file.path).is_ok() {
+        if repository.untracked.binary_search(&file.path).is_ok() {
             request.untracked.push(file.path.clone());
         }
         if file.language.is_some() && !file.test {

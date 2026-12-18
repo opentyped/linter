@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
-use arch::{Arch, Project};
+use arch::{Arch, Repository};
 use graph::{File, Graph, Target};
 use host::located;
 use spec::{Layer, Level, place};
@@ -19,9 +19,9 @@ struct Size {
 }
 
 impl Size {
-    fn add(&mut self, project: &Project, file: &File) {
+    fn add(&mut self, repository: &Repository, file: &File) {
         self.files += 1;
-        let first = project.graph.nodes_of(file).first();
+        let first = repository.graph.nodes_of(file).first();
         self.lines += first.map_or(0, |file| file.span.last as usize);
     }
 
@@ -40,28 +40,28 @@ impl Size {
 
 /// Every layer of `arch`'s spec, those inside it further in, and what is in none.
 pub(crate) fn answer(arch: &Arch) -> Result<String> {
-    let project = arch.project(&arch.kept.locked()?)?;
+    let repository = arch.repository(&arch.kept.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
-        let places = place(&project.spec.layers, located(file));
+        let places = place(&repository.spec.layers, located(file));
         places.into_iter().map(|place| place.layer).collect()
     };
-    for file in &project.graph.files {
-        let places = place(&project.spec.layers, located(file));
+    for file in &repository.graph.files {
+        let places = place(&repository.spec.layers, located(file));
         let mut name = Vec::new();
         for place in &places {
             name.push(place.layer.clone());
             let size: &mut Size = layers.entry(name.clone()).or_default();
             size.instances.insert(place.instance.clone());
-            size.add(&project, file);
+            size.add(&repository, file);
         }
         if places.is_empty() {
             let top = file.path.split_once('/').map_or("", |(top, _)| top).to_owned();
-            rest.entry(top).or_insert_with(Size::default).add(&project, file);
+            rest.entry(top).or_insert_with(Size::default).add(&repository, file);
         }
     }
-    for (from, to) in uses(&project.graph) {
-        let [from, to] = [from, to].map(|at| names(&project.graph.files[at as usize]));
+    for (from, to) in uses(&repository.graph) {
+        let [from, to] = [from, to].map(|at| names(&repository.graph.files[at as usize]));
         // It is for the layers where the two part to say whether that may be.
         let same = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
         if let (Some(_), Some(_)) = (from.get(same), to.get(same)) {
@@ -70,7 +70,7 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
         }
     }
     let mut lines = Vec::new();
-    told(&project.spec.layers, &mut Vec::new(), &layers, &mut lines);
+    told(&repository.spec.layers, &mut Vec::new(), &layers, &mut lines);
     if !rest.is_empty() {
         lines.push("in no layer:".to_owned());
         lines.extend(rest.iter().map(|(top, size)| {
@@ -78,7 +78,7 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
             format!("  {top} ({})", size.says(false))
         }));
     }
-    let ignored = project.graph.ignored.len();
+    let ignored = repository.graph.ignored.len();
     if ignored > 0 {
         lines.push(format!("not looked at, as arch.spec says: {ignored} files"));
     }

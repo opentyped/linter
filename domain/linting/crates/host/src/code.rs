@@ -13,30 +13,30 @@ use crate::{
         Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Shape, Target,
     },
     located::located,
-    project::Project,
+    repository::Repository,
 };
 
-/// The code of a project.
+/// The code of a repository.
 pub(crate) struct Code {
-    project: Arc<Project>,
+    repository: Arc<Repository>,
     /// What was said of things in several files, by the first of them: a file is in one such thing.
     spread: HashMap<u32, Vec<String>>,
 }
 
 impl Code {
-    pub(crate) fn new(project: Arc<Project>) -> Self {
-        Self { project, spread: HashMap::new() }
+    pub(crate) fn new(repository: Arc<Repository>) -> Self {
+        Self { repository, spread: HashMap::new() }
     }
 
     /// One of `files` for each place they are in.
     fn several(&mut self, files: &[u32]) -> Vec<String> {
         let Some(first) = files.first() else { return Vec::new() };
-        let project = Arc::clone(&self.project);
+        let repository = Arc::clone(&self.repository);
         let one_each = || {
             let mut seen = HashSet::new();
-            let files = files.iter().map(|file| &project.graph.files[*file as usize]);
+            let files = files.iter().map(|file| &repository.graph.files[*file as usize]);
             let files = files.filter(|file| {
-                let places = place(&project.spec.layers, located(file));
+                let places = place(&repository.spec.layers, located(file));
                 seen.insert(places.into_iter().last().map(|place| place.instance))
             });
             files.map(|file| file.path.clone()).collect()
@@ -47,21 +47,21 @@ impl Code {
 
 impl Host for Code {
     fn declarations(&mut self, path: String) -> Vec<Declaration> {
-        let graph = &self.project.graph;
+        let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let nodes = graph.nodes_of(file).iter().filter(|node| !node.test);
         nodes.map(|node| describe(graph, node)).collect()
     }
 
     fn members(&mut self, declaration: u32) -> Vec<Declaration> {
-        let graph = &self.project.graph;
+        let graph = &self.repository.graph;
         let Some(node) = graph.nodes.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
         nodes.map(|node| describe(graph, node)).collect()
     }
 
     fn pieces(&mut self, path: String) -> Vec<Piece> {
-        let graph = &self.project.graph;
+        let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
         let test = |syntax: &&graph::Syntax| graph.nodes[syntax.node as usize].test;
@@ -85,8 +85,8 @@ impl Host for Code {
     }
 
     fn references(&mut self, path: String) -> Vec<Reference> {
-        let project = Arc::clone(&self.project);
-        let graph = &project.graph;
+        let repository = Arc::clone(&self.repository);
+        let graph = &repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
         let language = file.language.as_deref();
@@ -116,14 +116,14 @@ impl Host for Code {
     }
 
     fn tells(&mut self, path: String, kind: Kind) -> bool {
-        let file = self.project.graph.file(&path).and_then(|file| file.language.as_ref());
+        let file = self.repository.graph.file(&path).and_then(|file| file.language.as_ref());
         // What has no language has no declarations.
         let kinds = graph::Kind::ALL.iter().filter(|one| Kind::from(**one) == kind);
         file.is_none_or(|language| kinds.copied().all(|kind| language.tells(kind)))
     }
 
     fn is_spoken(&mut self, kind: Kind) -> bool {
-        let mut languages = self.project.graph.languages.iter();
+        let mut languages = self.repository.graph.languages.iter();
         let is = |one: &&graph::Kind| Kind::from(**one) == kind;
         let word = graph::Kind::ALL.iter().find(is).map(|one| one.as_str());
         word.is_some_and(|word| languages.any(|language| !language.lacks(word)))

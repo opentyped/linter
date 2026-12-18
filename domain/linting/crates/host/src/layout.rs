@@ -7,11 +7,11 @@ use spec::{Located, place};
 use crate::{
     bindings::opentyped::linter::files::{self, Host, Level},
     located::located,
-    project::Project,
+    repository::Repository,
 };
 
-/// The files of a project, and the layers they are in.
-pub(crate) struct Layout(pub(crate) Arc<Project>);
+/// The files of a repository, and the layers they are in.
+pub(crate) struct Layout(pub(crate) Arc<Repository>);
 
 impl Host for Layout {
     fn is_known(&mut self, path: String) -> bool {

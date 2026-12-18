@@ -8,11 +8,11 @@ use crate::{
     bindings::opentyped::linter::packages::{
         Dependency, Host, Offer, Package, Purpose, Source, Version,
     },
-    project::Project,
+    repository::Repository,
 };
 
-/// The packages of a project.
-pub(crate) struct Packages(pub(crate) Arc<Project>);
+/// The packages of a repository.
+pub(crate) struct Packages(pub(crate) Arc<Repository>);
 
 /// The same, as a rule is told it: what it may know is for this domain to say.
 impl From<&manifest::Dependency> for Dependency {

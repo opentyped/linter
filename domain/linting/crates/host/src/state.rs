@@ -6,8 +6,8 @@ use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::{
-    bindings::opentyped::linter, code::Code, layout::Layout, packages::Packages, project::Project,
-    shell::Shell,
+    bindings::opentyped::linter, code::Code, layout::Layout, packages::Packages,
+    repository::Repository, shell::Shell,
 };
 
 /// What one run of one rule has.
@@ -21,15 +21,15 @@ pub(crate) struct State {
 }
 
 impl State {
-    /// That of a rule that may run the commands `run` in `project`.
-    pub(crate) fn new(wasi: WasiCtx, project: &Arc<Project>, run: &[String]) -> Self {
+    /// That of a rule that may run the commands `run` in `repository`.
+    pub(crate) fn new(wasi: WasiCtx, repository: &Arc<Repository>, run: &[String]) -> Self {
         Self {
             wasi,
             table: ResourceTable::new(),
-            layout: Layout(Arc::clone(project)),
-            code: Code::new(Arc::clone(project)),
-            packages: Packages(Arc::clone(project)),
-            shell: Shell::new(project.root.clone(), run),
+            layout: Layout(Arc::clone(repository)),
+            code: Code::new(Arc::clone(repository)),
+            packages: Packages(Arc::clone(repository)),
+            shell: Shell::new(repository.root.clone(), run),
         }
     }
 

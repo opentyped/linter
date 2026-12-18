@@ -1,7 +1,7 @@
 use std::{fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Finding, Programs, Project, Report, Runner};
+use host::{Finding, Programs, Report, Repository, Runner};
 use source::{Cache, Files, Folder, Modules, engine};
 use spec::{Lock, Spec};
 
@@ -32,7 +32,7 @@ pub fn settle(directory: &Path) -> Result<bool> {
 /// A repository and what is wrong in it.
 pub struct Checked {
     /// What was checked.
-    pub project: Arc<Project>,
+    pub repository: Arc<Repository>,
     /// What was found.
     pub report: Report,
 }
@@ -126,11 +126,11 @@ impl Arch {
     /// # Errors
     ///
     /// When the spec does not read, or a language is not what is locked.
-    pub fn project(&self, lock: &Lock) -> Result<Project> {
+    pub fn repository(&self, lock: &Lock) -> Result<Repository> {
         let equipment = self.equipment(lock)?;
         let Files { all, untracked } = Files::of(&self.folder.root)?;
         let graph = Arc::new(equipment.read(all)?);
-        Ok(Project { root: self.folder.root.clone(), spec: equipment.spec, graph, untracked })
+        Ok(Repository { root: self.folder.root.clone(), spec: equipment.spec, graph, untracked })
     }
 
     /// Runs every check, with the modules as they are in `lock`; those of rules that run
@@ -140,14 +140,14 @@ impl Arch {
     ///
     /// When the spec does not work, or a module is not what is locked.
     pub fn check(&self, lock: &Lock, programs: Programs) -> Result<Checked> {
-        let project = Arc::new(self.project(lock)?);
+        let repository = Arc::new(self.repository(lock)?);
         let mut runner = Runner::new(engine()?, programs);
         let modules = self.modules(lock);
-        for rule in &project.spec.rules {
+        for rule in &repository.spec.rules {
             runner.load(rule, &modules.module(&rule.module)?)?;
         }
-        let report = runner.check(&project)?;
-        Ok(Checked { project, report })
+        let report = runner.check(&repository)?;
+        Ok(Checked { repository, report })
     }
 
     /// Runs every check as it is locked, and sets aside what was known to be wrong.
