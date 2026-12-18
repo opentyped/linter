@@ -13,9 +13,10 @@ use lang::{Language, Parser};
 use packaging::{Project, Tree};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
+use wasm::runtime::Engine;
 
 pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
-use crate::{Entry, Languages, Root, wasm::runtime::Engine};
+use crate::{Entry, Languages, Root};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.

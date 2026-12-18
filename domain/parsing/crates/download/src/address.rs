@@ -40,11 +40,11 @@ impl Address {
     ///
     /// When it is not kept and does not answer, or answers something else now.
     pub fn load(&self, sha256: Sha256, cache: &Cache) -> Result<Vec<u8>> {
-        let kept = match cache.get(sha256) {
+        let missing = match cache.get(sha256) {
             Ok(bytes) => return Ok(bytes),
-            Err(kept) => kept,
+            Err(missing) => missing,
         };
-        let bytes = self.fetch().with_context(|| format!("it is not kept here: {kept}"))?;
+        let bytes = self.fetch().with_context(|| format!("it is not kept here: {missing}"))?;
         let found = cache.keep(&bytes)?;
         ensure!(found == sha256, "{self} changed: expected sha256 {sha256}, found {found}");
         Ok(bytes)

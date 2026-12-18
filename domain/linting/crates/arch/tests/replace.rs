@@ -8,8 +8,8 @@ use std::{
 
 use anyhow::Result;
 use arch::Arch;
+use download::Cache;
 use git2::Repository;
-use source::Cache;
 
 #[test]
 fn a_module_is_replaced_whatever_its_text() -> Result<()> {

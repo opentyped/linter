@@ -4,7 +4,7 @@ Made from `requirements.md` alone, then brought to the code: this says the code 
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
 library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
 a line of the spec is read through `setting`, as its rules read theirs; a keyword is read from its word by
-`strum`: none of them is written here. A SHA-256 is parsing's `source::Sha256`, which serializes as its hex digits.
+`strum`: none of them is written here. A SHA-256 is `download::Sha256`, which serializes as its hex digits.
 
 ## 1. The concepts
 
@@ -89,7 +89,7 @@ the top.
   `languages()`, `architects()` (each a list of `Address`), `rules()`, `layers()`, `checks()`, `ignores()`, `tests()`,
   `modules()` (the languages', then the rules'), `undeclared()` (the checks whose rule it does not declare),
   `finished()` (itself, refused at the first of those); read from its text (`FromStr`); its file, `arch/arch.spec`.
-- `Lock`: what the spec pins: the spec's `source::Sha256`, and a `DigestMap`. Asked: `new(sha256, digests)`, `spec()`,
+- `Lock`: what the spec pins: the spec's `download::Sha256`, and a `DigestMap`. Asked: `new(sha256, digests)`, `spec()`,
   `digests()`, read from its text (`FromStr`, else ``arch.lock does not read: run `linter lock` ``), its text
   (`Display`).
 - `Glossary`: what the spec's words mean, as points, kept in the package as the head of `glossary.rs`. Asked:
@@ -108,7 +108,7 @@ the top.
   chains of those inside one, named from there).
 - `Rules`: the rules, in the order written, a list that is its rules. Asked: `add(rule)` (refused: the same name
   twice), `get(name)`, `contains(name)`.
-- `DigestMap`: the `source::Sha256` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
+- `DigestMap`: the `download::Sha256` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
   `keep(url, digest)` (unless it has one), `iter()`.
 
 **Interfaces**
@@ -316,7 +316,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 - Rules and architects are one section of the form, as written among themselves.
 - The lines inside a layer keep their order in the form; only the top goes by section.
 - A name is any text, blank too; an address is any text, kept as written: the requirements refuse neither, and the
-  code never did. Which address is a URL to pin is said by who downloads it (`source`, the crate), in one place.
+  code never did. Which address is a URL to pin is said by who downloads it (`download`, the crate), in one place.
 - A glob is refused when `globset` refuses it (a `**` that is not a whole name, an unclosed `[`); `*` never
   crosses `/`.
 - A path is among the paths of a line when a glob matches the path itself; a glob matches none of the paths
@@ -358,7 +358,7 @@ What the design said, and the code does not, and why:
   the spec, and whether every check calls a rule it declares is a question of it (`undeclared()`) and a step who
   needs it takes (`finished()`). A spec is no longer a type apart from an unfinished one: who must refuse asks.
 - **`Url`, and `Source` of two kinds**: one text, an `Address`. Nothing here, and none of the crate's users, asks
-  which kind an address is; `source` decides which are downloaded, by its own test.
+  which kind an address is; `download` decides which are downloaded, by its own test.
 - **`Language`, `Architect`**: each is an `Address`, as is a rule's module: they were the same two fields and the same
   reader. An architect's file is no module, and its address is an `Address` all the same: it is written and read
   as a language's is, and nothing asks it apart. **`Ignore`, `Tests`, `Except`**: each is a `Scope`, with two readers,
@@ -382,7 +382,7 @@ What the design said, and the code does not, and why:
   of a layer where no file is is a thing its users hold, and what a layer may claim of a file is not yet the `Instance`
   it is in. **`Keyword`** was the design's `Word`: the first word of any line, a rule's name too, is a word.
   **`Address`** was its `Source`, which in this crate was read as the spec's own text.
-- **`Digest`**: a SHA-256 is parsing's `source::Sha256`, which arch hands the cache and the pins as it is; two types
+- **`Digest`**: a SHA-256 is `download::Sha256`, which arch hands the cache and the pins as it is; two types
   of one thing were turned into each other through their text. In a lock it is 64 lower-case hex digits, written and
   read so, as before: `Sha256` deserializes only as it serializes, while its `FromStr` reads either case, for a
   language's definition and the cache, which others write.

@@ -1,4 +1,4 @@
-use source::Cache;
+use download::Cache;
 
 use super::Download;
 

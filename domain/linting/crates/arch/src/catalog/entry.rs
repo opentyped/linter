@@ -1,12 +1,12 @@
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::{Error, Result, anyhow, bail};
+use download::Sha256;
 use lang::Definition;
 use serde::{
     Deserialize, Serialize as _,
     de::{IntoDeserializer as _, value},
 };
-use source::Sha256;
 use spec::Module;
 
 use super::{example::Example, record::Record, subject::Subject};

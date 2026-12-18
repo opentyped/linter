@@ -2,7 +2,7 @@
 
 use anyhow::{Context as _, Result, ensure};
 use pack::{
-    Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Reach, Replacement,
+    Dependency, Fit, Layout, Line, Manifest, Members, Pack, Pattern, Purpose, Reach, Replacement,
     Requirement, Source, Text, Version, Visibility, Workspace,
 };
 use relative_path::RelativePath;
@@ -12,7 +12,7 @@ struct Go;
 
 impl Pack for Go {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let (mut name, mut dependencies, mut tools) = (None, Vec::new(), Vec::new());
         let mut instead = Vec::new();
         for Statement { line, words, comment } in statements(text)? {
@@ -52,12 +52,12 @@ impl Pack for Go {
                 one.requirement = requirement;
             }
         }
-        Ok(Package {
+        Ok(Manifest {
             layout: Layout { roots: vec![String::new()], ..Layout::default() },
             dependencies,
             visibility: Visibility::Workspace,
             replacements: instead,
-            ..Package::named(name)
+            ..Manifest::named(name)
         })
     }
 

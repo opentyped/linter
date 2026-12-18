@@ -7,10 +7,10 @@ use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
+use download::Cache;
 use host::Trust;
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
-use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use map::Map;

@@ -4,7 +4,7 @@ mod flaw;
 use std::slice;
 
 use anyhow::Result;
-use source::Cache;
+use download::Cache;
 
 pub(crate) use flaw::Flaw;
 

@@ -2,7 +2,7 @@
 
 use relative_path::RelativePath;
 
-use crate::pack::aliases;
+use crate::pack::contract;
 
 /// A path an alias file writes, as it is written: from the file that writes it, or from the file
 /// that asks, which may be one that extends it.
@@ -14,12 +14,12 @@ pub(crate) enum Path {
 
 impl Path {
     /// What `location` says, written in a file in `directory`.
-    pub(crate) fn new(directory: &str, location: &aliases::Location) -> Self {
+    pub(crate) fn new(directory: &str, location: &contract::aliases::Location) -> Self {
         match location {
-            aliases::Location::Writer(text) => {
+            contract::aliases::Location::Writer(text) => {
                 Self::Writer { directory: directory.into(), text: text.clone() }
             }
-            aliases::Location::Asker(text) => Self::Asker(text.clone()),
+            contract::aliases::Location::Asker(text) => Self::Asker(text.clone()),
         }
     }
 

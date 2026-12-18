@@ -3,14 +3,16 @@
 use std::{slice, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
+use download::{Cache, Sha256};
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
-
-use crate::{
-    Cache, Entry, Root, Sha256,
-    wasm::{Location, Pin, runtime::Engine},
+use wasm::{
+    module::{Location, Pin},
+    runtime::Engine,
 };
+
+use crate::{Entry, Root};
 
 /// The files of the definitions a program was built with, as they were then: what each names may
 /// be beside it.
@@ -47,7 +49,7 @@ impl Languages {
             let module = |module: &str, sha256: Option<&str>| {
                 let pin = Pin::new(location.beside(module), sha256.map(str::parse).transpose()?);
                 pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
-                    .load(root, cache)
+                    .load(&root.directory, cache)
             };
             languages.add(definition, runtime, module)?;
         }

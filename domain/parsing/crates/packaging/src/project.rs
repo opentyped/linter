@@ -7,12 +7,10 @@ use std::{
 
 use anyhow::Result;
 
-use crate::pack::manifests;
+use crate::pack::contract;
 use crate::{
-    Pack, Package, Packages, Tree, Workspace, Workspaces, alias,
-    manifest::{Ancestry, Membership},
-    manifests::ManifestMap,
-    source::resolve,
+    Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
+    manifests::ManifestMap, membership::Membership, source::resolve,
 };
 
 /// A project, as its packs read it: its packages, the workspaces they are in, and the names it has
@@ -70,7 +68,7 @@ fn packages(manifests: &ManifestMap, workspaces: &Workspaces, pack: &Pack) -> Re
     let ancestry = |path: &str| Ancestry::of(path, manifests, workspaces);
     let inherited = manifests.map(|path, manifest| ancestry(path).inherit(manifest, workspaces));
     let membership = Membership::of(&inherited, workspaces);
-    let package = |(path, manifest): (&String, &manifests::Package)| {
+    let package = |(path, manifest): (&String, &contract::manifests::Manifest)| {
         let mut manifest = manifest.clone();
         for one in manifest.stated() {
             resolve(one, path, &inherited, &membership, pack)?;

@@ -8,12 +8,11 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
+use download::{Cache, Sha256};
 use lang::Definition;
-use source::{
-    Cache, Entries, Repository, Root, Sha256,
-    wasm::{Location, PinMap},
-};
+use source::{Entries, Repository, Root};
 use spec::{Added, Address, DigestMap, Lock, Module, Quoted, Spec, Stored};
+use wasm::module::{Location, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -137,7 +136,7 @@ impl Arch {
         let spec = self.text.parse::<Spec>()?.finished()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::address) {
-            let Ok(address) = url.parse::<source::Address>() else { continue };
+            let Ok(address) = url.parse::<download::Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest,
                 None => self.cache.keep(&address.fetch()?)?,
@@ -214,7 +213,7 @@ impl Arch {
     ///
     /// When it is not pinned, cannot be had, or is not what it must be.
     pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-        pins.pin(Location::from(location))?.load(&self.root, &self.cache)
+        pins.pin(Location::from(location))?.load(&self.root.directory, &self.cache)
     }
 }
 

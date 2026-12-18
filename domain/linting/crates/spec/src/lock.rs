@@ -8,8 +8,8 @@ use std::{
 };
 
 use anyhow::{Context as _, Error};
+use download::Sha256;
 use serde::{Deserialize, Serialize};
-use source::Sha256;
 
 use crate::stored::Stored;
 

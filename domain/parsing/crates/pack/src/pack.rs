@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::{Fit, Package, Text, Workspace, alias::Settings};
+use crate::{Fit, Manifest, Text, Workspace, alias::Settings};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.
@@ -11,7 +11,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or the manager has no manifest.
-    fn manifest(_: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(_: &Text, _: &[Text]) -> Result<Manifest> {
         bail!("there is no manifest to read")
     }
 

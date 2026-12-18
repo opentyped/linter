@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Layout, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Dependency, Layout, Line, Manifest, Members, Name, Pack, Pattern, Purpose, Replacement,
     Requirement, Source, Text, Workspace,
     toml::{Item, Root},
 };
@@ -34,7 +34,7 @@ struct Pyproject;
 
 impl Pack for Pyproject {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = Root::read(text)?;
         let document = document.item();
         let workspace = document.at(&["tool", "uv", "workspace"]).map(|workspace| {
@@ -53,14 +53,14 @@ impl Pack for Pyproject {
         let instead = instead.flat_map(listed).map(Replacement::of);
         let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
         let name = text_at(&["project", "name"]).or_else(|| text_at(&["tool", "poetry", "name"]));
-        Ok(Package {
+        Ok(Manifest {
             // `PyYAML` is `yaml` in code, and only an installed one says so.
             called: None,
             layout: Layout { roots: vec![String::new(), "src".to_owned()], ..Layout::default() },
             dependencies: needed(document),
             workspace,
             replacements: instead.collect(),
-            ..Package::named(name.map(normal))
+            ..Manifest::named(name.map(normal))
         })
     }
 }

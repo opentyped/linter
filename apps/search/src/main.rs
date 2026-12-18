@@ -7,8 +7,8 @@ use std::{
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
+use download::Cache;
 use index::{Index, Question, Watcher};
-use source::Cache;
 
 /// Finds its way in a codebase: what is about a question, what uses what, what was noted.
 #[derive(Parser)]

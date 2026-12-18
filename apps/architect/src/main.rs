@@ -9,8 +9,8 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
+use download::Cache;
 use index::Index;
-use source::Cache;
 use store::Note;
 use team::{Question, Team};
 

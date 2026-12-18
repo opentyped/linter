@@ -60,8 +60,8 @@ confine "std::process::Command" "std::os::*::process" \
     hint="a rule runs a program through sdk::Programs, and arch.spec says which" {
     to "domain/linting"
 }
-confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
-confine "ureq" hint="code is fetched in one place" { to "domain/parsing" }
+confine "cacache" hint="what is fetched is pinned" { to "domain/parsing/download" }
+confine "ureq" hint="code is fetched in one place" { to "domain/parsing/download" }
 confine "std::net" "tiny_http" hint="only the page has an address" { to "apps" }
 confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
 confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
@@ -205,6 +205,9 @@ layer "domain" "domain" {
     layer "parsing" "parsing" {
         describe "gets code and manifests, and reads them: the same tree for every language"
         uses
+        layer "download" "crates/download" {
+            describe "fetches a file once, and keeps it by its SHA-256: the one place that asks the network"
+        }
         layer "packs" "packs/*" {
             describe "one directory, one package manager, one WASM module"
             tree {

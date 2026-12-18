@@ -8,8 +8,8 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, NoLock};
+use download::Cache;
 use git2::Repository;
-use source::Cache;
 use spec::DigestMap;
 
 #[test]

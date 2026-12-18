@@ -1,5 +1,5 @@
 use anyhow::{Context as _, Result};
-use source::{Address, Cache};
+use download::{Address, Cache};
 
 /// One of a model's files, to be downloaded: where it is fetched from, and what it must be.
 #[derive(Debug)]

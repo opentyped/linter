@@ -4,9 +4,9 @@ use std::{fs, path::Path};
 
 use anyhow::Result;
 use arch::{Arch, Linter};
+use download::Cache;
 use git2::Repository;
 use host::Trust;
-use source::Cache;
 use spec::DigestMap;
 
 #[test]

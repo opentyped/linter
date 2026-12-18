@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+download.workspace = true
 graph.workspace = true
 host.workspace = true
 kdl.workspace = true
@@ -18,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 source.workspace = true
 spec.workspace = true
+wasm.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

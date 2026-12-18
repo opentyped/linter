@@ -130,6 +130,7 @@ name = "arch"
 version = "0.1.3"
 dependencies = [
  "anyhow",
+ "download",
  "git2",
  "graph",
  "host",
@@ -140,6 +141,7 @@ dependencies = [
  "simple_txtar",
  "source",
  "spec",
+ "wasm",
 ]
 
 [[package]]
@@ -148,10 +150,10 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "clap",
+ "download",
  "git2",
  "index",
  "serde_json",
- "source",
  "store",
  "team",
 ]
@@ -441,12 +443,12 @@ dependencies = [
  "anyhow",
  "arch",
  "clap",
+ "download",
  "graph",
  "host",
  "relative-path",
  "schemars",
  "serde",
- "source",
  "spec",
 ]
 
@@ -846,6 +848,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "download"
+version = "0.1.3"
+dependencies = [
+ "anyhow",
+ "cacache",
+ "serde",
+ "sha2",
+ "ureq",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1215,6 +1228,7 @@ name = "graph"
 version = "0.1.3"
 dependencies = [
  "anyhow",
+ "download",
  "git2",
  "itertools",
  "lang",
@@ -1225,6 +1239,7 @@ dependencies = [
  "relative-path",
  "source",
  "text",
+ "wasm",
 ]
 
 [[package]]
@@ -1467,6 +1482,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "clap",
+ "download",
  "graph",
  "model2vec-rs",
  "notify",
@@ -1474,6 +1490,7 @@ dependencies = [
  "serde",
  "source",
  "store",
+ "wasm",
 ]
 
 [[package]]
@@ -1783,13 +1800,13 @@ dependencies = [
  "arch",
  "clap",
  "command",
+ "download",
  "git2",
  "graph",
  "host",
  "include_dir",
  "serde",
  "serde_json",
- "source",
  "spec",
  "tiny_http",
  "ts-rs",
@@ -1859,12 +1876,12 @@ dependencies = [
  "anyhow",
  "clap",
  "command",
+ "download",
  "git2",
  "index",
  "rmcp",
  "schemars",
  "serde_json",
- "source",
  "team",
  "tokio",
 ]
@@ -3111,10 +3128,10 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "clap",
+ "download",
  "git2",
  "index",
  "serde_json",
- "source",
 ]
 
 [[package]]
@@ -3299,7 +3316,7 @@ name = "source"
 version = "0.1.3"
 dependencies = [
  "anyhow",
- "cacache",
+ "download",
  "git2",
  "globset",
  "include_dir",
@@ -3307,11 +3324,8 @@ dependencies = [
  "packaging",
  "rayon",
  "relative-path",
- "serde",
- "sha2",
  "thread_local",
- "ureq",
- "wasmtime",
+ "wasm",
 ]
 
 [[package]]
@@ -3319,12 +3333,12 @@ name = "spec"
 version = "0.1.3"
 dependencies = [
  "anyhow",
+ "download",
  "globset",
  "kdl",
  "relative-path",
  "serde",
  "setting",
- "source",
  "strum",
  "syn 3.0.10",
  "toml 1.2.3+spec-1.1.0",
@@ -3492,6 +3506,7 @@ dependencies = [
  "anyhow",
  "arch",
  "clap",
+ "download",
  "globset",
  "host",
  "include_dir",
@@ -3997,6 +4012,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
 dependencies = [
  "wit-bindgen 0.57.1",
+]
+
+[[package]]
+name = "wasm"
+version = "0.1.3"
+dependencies = [
+ "anyhow",
+ "download",
+ "relative-path",
+ "wasmtime",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use source::Cache;
+use download::Cache;
 use store::Directory;
 
 use crate::{Refusal, Subject, architect::Name, repository::Path};

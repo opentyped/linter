@@ -12,12 +12,12 @@ doctest = false
 anyhow.workspace = true
 arch.workspace = true
 clap.workspace = true
+download.workspace = true
 graph.workspace = true
 host.workspace = true
 relative-path.workspace = true
 schemars.workspace = true
 serde.workspace = true
-source.workspace = true
 spec.workspace = true
 
 [lints]
