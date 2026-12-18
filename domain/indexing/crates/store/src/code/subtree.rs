@@ -6,38 +6,41 @@ use sea_query::{
 use super::{DeclarationColumn, declaration};
 
 /// A declaration and all it holds, at any depth, as a query has them.
-pub(crate) struct Extent(declaration::Id);
+pub(crate) struct Subtree(declaration::Id);
 
-impl Extent {
+impl Subtree {
     /// The `with` of a query that asks for it: the table of its ids.
     pub(crate) fn with(&self) -> WithClause {
         let parent = Expr::col((DeclarationColumn::Table, DeclarationColumn::Parent));
         let below = Query::select()
             .column((DeclarationColumn::Table, DeclarationColumn::Id))
             .from(DeclarationColumn::Table)
-            .inner_join(ExtentColumn::Table, parent.equals((ExtentColumn::Table, ExtentColumn::Id)))
+            .inner_join(
+                SubtreeColumn::Table,
+                parent.equals((SubtreeColumn::Table, SubtreeColumn::Id)),
+            )
             .take();
         let all = Query::select().expr(Expr::val(self.0)).union(UnionType::Distinct, below).take();
         let table = CommonTableExpression::new()
             .query(all)
-            .column(ExtentColumn::Id)
-            .table_name(ExtentColumn::Table)
+            .column(SubtreeColumn::Id)
+            .table_name(SubtreeColumn::Table)
             .to_owned();
         WithClause::new().recursive(true).cte(table).to_owned()
     }
 
-    /// Its ids, in a query [`Extent::with`] it.
+    /// Its ids, in a query [`Subtree::with`] it.
     pub(crate) fn ids() -> SelectStatement {
-        Query::select().column(ExtentColumn::Id).from(ExtentColumn::Table).take()
+        Query::select().column(SubtreeColumn::Id).from(SubtreeColumn::Table).take()
     }
 
-    /// Whether `column` holds one of its ids, in a query [`Extent::with`] it.
+    /// Whether `column` holds one of its ids, in a query [`Subtree::with`] it.
     pub(crate) fn has(column: impl IntoColumnRef) -> Expr {
         Expr::col(column).in_subquery(Self::ids())
     }
 }
 
-impl From<declaration::Id> for Extent {
+impl From<declaration::Id> for Subtree {
     fn from(id: declaration::Id) -> Self {
         Self(id)
     }
@@ -45,8 +48,8 @@ impl From<declaration::Id> for Extent {
 
 /// The table of the ids, and its column.
 #[derive(Clone, Copy, Iden)]
-#[iden = "extent"]
-enum ExtentColumn {
+#[iden = "subtree"]
+enum SubtreeColumn {
     Table,
     Id,
 }

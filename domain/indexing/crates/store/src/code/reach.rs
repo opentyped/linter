@@ -6,7 +6,7 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, Dependent, Extent, FileColumn, MentionColumn, UsageColumn,
+    Declaration, DeclarationColumn, Dependent, FileColumn, MentionColumn, Subtree, UsageColumn,
     declaration,
 };
 use crate::database::{Database, rows};
@@ -106,7 +106,7 @@ impl Reach<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_dependents(&self, one: &Declaration, depth: u32) -> Result<Vec<Dependent>> {
-        let start = Extent::ids().expr(Expr::val(0)).take();
+        let start = Subtree::ids().expr(Expr::val(0)).take();
         let mut next = users().expr(ReachedColumn::Depth.expr().add(1)).take();
         next.and_where(ReachedColumn::Depth.expr().lt(depth));
         let mut reach = start;
@@ -120,12 +120,12 @@ impl Reach<'_> {
             .from(ReachedColumn::Table)
             .inner_join(DeclarationColumn::Table, is_reached())
             .inner_join(FileColumn::Table, DeclarationColumn::in_file())
-            .and_where(Extent::has((ReachedColumn::Table, ReachedColumn::Id)).not())
+            .and_where(Subtree::has((ReachedColumn::Table, ReachedColumn::Id)).not())
             .group_by_col((DeclarationColumn::Table, DeclarationColumn::Id))
             .order_by_expr(least().into(), Order::Asc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
             .take();
-        let with = Extent::from(one.id)
+        let with = Subtree::from(one.id)
             .with()
             .cte(table(reach, &[ReachedColumn::Id, ReachedColumn::Depth]))
             .to_owned();

@@ -5,7 +5,7 @@ use sea_query::{
     Alias, DynIden, Expr, ExprTrait as _, IntoIden as _, JoinType, Order, Query, SelectStatement,
 };
 
-use super::{Declaration, DeclarationColumn, Extent, FileColumn, Usage, UsageColumn};
+use super::{Declaration, DeclarationColumn, FileColumn, Subtree, Usage, UsageColumn};
 use crate::database::{Database, clear, fill, rows};
 
 /// What uses what in the code, as last read.
@@ -57,9 +57,9 @@ fn query() -> SelectStatement {
 }
 
 impl Usages<'_> {
-    /// Those that `filter` leaves, where the extent is that of `of`.
+    /// Those that `filter` leaves, where the subtree is that of `of`.
     fn find(&self, of: &Declaration, filter: Expr) -> Result<Vec<Usage>> {
-        let query = Extent::from(of.id).with().query(query().and_where(filter).take());
+        let query = Subtree::from(of.id).with().query(query().and_where(filter).take());
         self.database.read(|on| rows(on, &query, Usage::read))
     }
 
@@ -69,8 +69,8 @@ impl Usages<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_of(&self, one: &Declaration) -> Result<Vec<Usage>> {
-        let target = Extent::has((UsageColumn::Table, UsageColumn::Declaration));
-        self.find(one, target.and(Extent::has((UsageColumn::Table, UsageColumn::By)).not()))
+        let target = Subtree::has((UsageColumn::Table, UsageColumn::Declaration));
+        self.find(one, target.and(Subtree::has((UsageColumn::Table, UsageColumn::By)).not()))
     }
 
     /// What `one`, or something in it, uses outside it.
@@ -80,8 +80,8 @@ impl Usages<'_> {
     /// When the store cannot be read.
     pub fn find_by(&self, one: &Declaration) -> Result<Vec<Usage>> {
         let target = || (UsageColumn::Table, UsageColumn::Declaration);
-        let outside = Expr::col(target()).is_null().or(Extent::has(target()).not());
-        self.find(one, Extent::has((UsageColumn::Table, UsageColumn::By)).and(outside))
+        let outside = Expr::col(target()).is_null().or(Subtree::has(target()).not());
+        self.find(one, Subtree::has((UsageColumn::Table, UsageColumn::By)).and(outside))
     }
 
     /// Has `references` be all the uses there are.
