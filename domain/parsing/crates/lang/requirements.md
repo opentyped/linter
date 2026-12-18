@@ -57,11 +57,12 @@ and where it did not parse. It hands on what the definition says to those that f
   a path in parts, its roots first; a path without its root, and whether it had one; which of the types a type
   extends it has names from.
 - Of a file:
-  - its declarations, in the order they start, the file first: kind, name, lines, the one it is in, whether it can
-    be named from outside, whether it is test code and how many of its lines are, its parameters (name or pattern,
-    and type as written), what it returns or a field's type, the type it is a member of, what it is by declaring
-    it (a trait, a class it extends), and its attributes. Of `pub fn save(&self, conn: &Conn, count: u32) -> u32`
-    the parameters are `conn: &Conn` and `count: u32`, and it returns `u32`;
+  - its declarations, in the order they start, the file first: kind, name, lines, the line it starts on with the
+    comments and attributes right above it, the one it is in, whether it can be named from outside, whether it is
+    test code and how many of its lines are, its parameters (name or pattern, and type as written), what it returns
+    or a field's type, the type it is a member of, what it is by declaring it (a trait, a class it extends), and its
+    attributes. Of `pub fn save(&self, conn: &Conn, count: u32) -> u32` the parameters are `conn: &Conn` and
+    `count: u32`, and it returns `u32`;
   - its code, in the order it starts: each piece of a shape, with the piece it is in, the declaration it is in, its
     lines, whether an attribute says it, and its text;
   - what it names, in source order: the declaration it is in, line and first byte, the path and whether it is from
@@ -101,7 +102,9 @@ and where it did not parse. It hands on what the definition says to those that f
 - What is said of a declaration is said once, though several patterns say it, and of the one the query names, else
   of the one around it. An attribute, a derive or a test mark is of the declaration right after it, attributes
   between left out, or of the one it ends; where other syntax follows, of nothing. A member is of the type it is
-  written for (`impl Wallet`), else of the type around it.
+  written for (`impl Wallet`), else of the type around it. The comments right above a declaration are its own: each
+  on lines of its own, the last on the line before it or its attributes, the others each on the line before the
+  next.
 - `a, b int` are two parameters; what a parameter that is a function takes, the function around it does not.
 - A test is known by its mark: `@Test`, `[Theory]`, but not `@Testing` or `[Obsolete]`. What is marked is test code
   with all it holds, and its lines are taken from the size of all around it.
