@@ -4,7 +4,7 @@ use std::iter::{once, successors};
 
 use lang::{Binding, Gives, Kind, Language, Names, Node, Space};
 
-use crate::{File, code::Code, found::Found};
+use crate::{File, code::Code, whole::Whole};
 
 /// A place in the code, with names of its own.
 #[derive(Clone, Copy)]
@@ -20,9 +20,9 @@ impl<'a> Scope<'a> {
     }
 
     /// Where `nodes` of `code` are, all of one name, and that in full.
-    pub(crate) fn found(code: &Code, nodes: &[u32]) -> Found {
+    pub(crate) fn found(code: &Code, nodes: &[u32]) -> Whole {
         let name = nodes.first().map(|node| Scope::of(code, *node).name()).unwrap_or_default();
-        Found { name, ..code.parts.found(code.graph, nodes) }
+        Whole { name, ..code.parts.found(code.graph, nodes) }
     }
 
     pub(crate) fn file(self) -> &'a File {

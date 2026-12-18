@@ -1,27 +1,21 @@
-//! The answer: what a name is.
+//! What a name is where every name is known by the whole of it.
 
-use crate::{Graph, Origin, Target};
+use crate::Target;
 
-/// What looking a name up came to.
+/// A whole name, and where what it names is, when that is known.
 #[derive(Clone)]
-pub(crate) struct Found {
-    /// What it is called in full, in its parts, where every name is known by that.
+pub(crate) struct Whole {
+    /// What it is called in full, in its parts.
     pub(crate) name: Vec<String>,
     pub(crate) target: Target,
     /// The node, when it is known.
     pub(crate) to: Option<u32>,
-    /// What it is outside, when the project only passes it on.
-    pub(crate) origins: Vec<Origin>,
 }
 
-impl Found {
+impl Whole {
+    /// What is at `target`, by no name yet.
     pub(crate) const fn at(target: Target, to: Option<u32>) -> Self {
-        Self { name: Vec::new(), target, to, origins: Vec::new() }
-    }
-
-    /// The declaration `node` of `graph`.
-    pub(crate) fn node(graph: &Graph, node: u32) -> Self {
-        Self::at(Target::File(graph.nodes[node as usize].file), Some(node))
+        Self { name: Vec::new(), target, to }
     }
 
     /// What is called `name`, and nothing else is known of.

@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{Graph, Target, arity::Arity, borders::Borders, declarations::Wholes, found::Found};
+use crate::{Graph, Target, arity::Arity, borders::Borders, declarations::Wholes, whole::Whole};
 
 /// Of each type written in several parts, all of them, by every one.
 pub(crate) struct Parts(HashMap<u32, Arc<[u32]>>);
@@ -41,13 +41,13 @@ impl Parts {
     }
 
     /// Where all of `nodes` of `graph`, of one name, are: with the first, when they are one thing, or in one file.
-    pub(crate) fn found(&self, graph: &Graph, nodes: &[u32]) -> Found {
+    pub(crate) fn found(&self, graph: &Graph, nodes: &[u32]) -> Whole {
         let parts = nodes.iter().flat_map(|node| self.of(node));
         let files: BTreeSet<u32> = parts.map(|node| graph.nodes[*node as usize].file).collect();
         let first = nodes.first().copied();
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.of(first).contains(node))
         });
-        Found::at(Target::of(files.into_iter().collect()), one)
+        Whole::at(Target::of(files.into_iter().collect()), one)
     }
 }

@@ -5,8 +5,8 @@ use lang::{Around, Space};
 use crate::{
     borders::Borders,
     declarations::{Declarations, Namespace},
-    found::Found,
     scope::{Scope, Site, Wanted},
+    whole::Whole,
 };
 
 /// The project from where a name is written.
@@ -69,7 +69,7 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
-    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Found> {
+    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Whole> {
         let of = around.code.parts.of(&around.node.id);
         let is = |node: &&u32| {
             let inner = Scope::of(around.code, **node);
@@ -84,13 +84,13 @@ impl<'i> Sight<'i> {
     }
 
     /// The same as [`Self::one`], or that it is not known.
-    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Found {
-        self.one(base, parts).unwrap_or_else(|| Found::named([base, parts].concat()))
+    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Whole {
+        self.one(base, parts).unwrap_or_else(|| Whole::named([base, parts].concat()))
     }
 
     /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
     /// certain; and so is it of what is in a namespace that does not declare it.
-    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Found> {
+    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Whole> {
         let code = self.site.scope.code;
         self.longest(base, parts, |name, nodes| {
             let is_one = code.parts.found(code.graph, nodes).to.is_some();
@@ -100,7 +100,7 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is in `space`, when that has the first of them: more than one file may, and then
     /// only its name is certain.
-    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Found> {
+    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Whole> {
         let first = [space, &parts[..1]].concat();
         let has = match parts.len() {
             // Only the last of them is what is meant.
@@ -118,7 +118,7 @@ impl<'i> Sight<'i> {
         base: &[String],
         parts: &[String],
         of: impl Fn(&[String], &[u32]) -> Option<Vec<u32>>,
-    ) -> Option<Found> {
+    ) -> Option<Whole> {
         let site = self.site;
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
@@ -130,22 +130,22 @@ impl<'i> Sight<'i> {
             let left = used < parts.len();
             let named = self.named(if left { site.around() } else { site }, &name);
             let Some(nodes) = of(&name, &named) else {
-                let found = Found::named([base, parts].concat());
+                let found = Whole::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
-                let Found { target, .. } =
+                let Whole { target, .. } =
                     site.scope.code.parts.found(site.scope.code.graph, &named);
-                return Some(if self.is_space(&name) { found } else { Found { target, ..found } });
+                return Some(if self.is_space(&name) { found } else { Whole { target, ..found } });
             };
             let one = || site.scope.code.parts.found(site.scope.code.graph, &nodes).to;
             if !left && !nodes.is_empty() && one().is_none() {
-                return Some(Found::named(name));
+                return Some(Whole::named(name));
             }
             let node = site.pick(&nodes, left)?;
-            let found = Found::named([base, parts].concat());
+            let found = Whole::named([base, parts].concat());
             let known = !left || site.wanted != Wanted::Name(Space::Type);
-            let Found { target, to, .. } =
+            let Whole { target, to, .. } =
                 site.scope.code.parts.found(site.scope.code.graph, &[node]);
-            Some(if known { Found { target, to, ..found } } else { found })
+            Some(if known { Whole { target, to, ..found } } else { found })
         })
     }
 }

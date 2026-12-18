@@ -16,8 +16,8 @@ use crate::{
     borders::Borders,
     code::Code,
     declarations::{Declarations, Globals},
-    found::Found,
     imported::{Imported, from},
+    meaning::Meaning,
     memo::{Memo, Opened, kept},
     packages::Packages,
     parts::Parts,
@@ -30,7 +30,7 @@ pub(crate) struct Index<'a> {
     addresses: Addresses<'a>,
     borders: Borders,
     /// What names came to with everything of something.
-    opened: Memo<Opened, Option<Found>>,
+    opened: Memo<Opened, Option<Meaning>>,
     /// What imports of everything are of, by where each is kept.
     sources: Memo<usize, Vec<String>>,
 }
@@ -200,8 +200,8 @@ impl<'a> Index<'a> {
         };
         let (mut name, found) = self.look(site, &named.path)?;
         let found =
-            if named.stand == Stand::Given { Found::at(Target::Unknown, None) } else { found };
-        let Found { target, to, origins, .. } = found;
+            if named.stand == Stand::Given { Meaning::at(Target::Unknown, None) } else { found };
+        let Meaning { target, to, origins } = found;
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
@@ -215,7 +215,7 @@ impl<'a> Index<'a> {
     }
 
     /// What `path` is at `site`, and its name in full.
-    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Found)> {
+    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Meaning)> {
         let imports = &site.language.imports();
         if imports.here == Here::Anywhere {
             return self.anywhere().look(site, path);
@@ -230,7 +230,7 @@ impl<'a> Index<'a> {
         let written = || Spelled::new(&path.text);
         if space == Space::Member {
             let node = site.scope.member(&path.text)?;
-            return Some((written(), Found::node(self.code.graph, node)));
+            return Some((written(), Meaning::node(self.code.graph, node)));
         }
         if path.rooted {
             return Some((written(), self.imported().resolve(site, path, &[])));
@@ -259,7 +259,7 @@ impl<'a> Index<'a> {
         }
         // Declared and imported nowhere: the language has it for everyone.
         if parts.len() == 1 {
-            return Some((written(), Found::at(Target::Unknown, None)));
+            return Some((written(), Meaning::at(Target::Unknown, None)));
         }
         // What starts with no known name is named all the same: where it is, is unknown.
         Some((written(), self.imported().resolve(site, path, &[])))
@@ -267,13 +267,13 @@ impl<'a> Index<'a> {
 
     /// The member of the type around `site` that `path` starts with, when nothing local is.
     /// Where what a type inherits is its own, and is not known, that is unknown.
-    fn near(&self, site: Site, path: &Path) -> Option<Found> {
+    fn near(&self, site: Site, path: &Path) -> Option<Meaning> {
         let names = site.language.imports();
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         if site.scope.is_local(Space::Value, &first, site.at) {
             return None;
         }
-        let at = |node: u32| Found::node(self.code.graph, node);
+        let at = |node: u32| Meaning::node(self.code.graph, node);
         if let Some(own) = site.scope.member(&first) {
             return Some(at(own));
         }
@@ -282,11 +282,11 @@ impl<'a> Index<'a> {
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
         let ancestry = Ancestry { code: &self.code, site, look: &look };
-        ancestry.above(site.scope.node.id, &first)
+        ancestry.above(site.scope.node.id, &first).map(Meaning::from)
     }
 
     /// What `parts` are of what is opened around `site`: used there as if an import had named it.
-    fn opened(&self, site: Site, parts: &[String]) -> Option<Found> {
+    fn opened(&self, site: Site, parts: &[String]) -> Option<Meaning> {
         let opens: Vec<&Binding> = site.scope.opening(&parts[0]).collect();
         if opens.is_empty() {
             return None;
@@ -295,10 +295,11 @@ impl<'a> Index<'a> {
         self.opened.get_or(site.scope.node.file, key, || self.open_in(site, &opens, parts))
     }
 
-    fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Found> {
+    fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Meaning> {
         let opened =
             opens.iter().map(|open| self.imported().resolve(site.import(open), &open.path, parts));
-        let (known, rest): (Vec<Found>, Vec<Found>) = opened.partition(|found| found.to.is_some());
+        let (known, rest): (Vec<Meaning>, Vec<Meaning>) =
+            opened.partition(|found| found.to.is_some());
         if !known.is_empty() {
             only(known.iter().filter_map(|found| found.to))?;
             return known.into_iter().next();

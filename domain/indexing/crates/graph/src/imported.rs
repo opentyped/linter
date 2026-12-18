@@ -10,7 +10,7 @@ use crate::{
     File, Origin, Spelled, Target,
     addresses::Addresses,
     code::Code,
-    found::Found,
+    meaning::Meaning,
     memo::kept,
     module::Place,
     scope::{Scope, Site, Wanted, only},
@@ -125,7 +125,7 @@ impl<'i> Imported<'i, '_> {
     /// What `parts` names around `scope` in its file, or beside it in its module. Of what a function around it
     /// declares by that name, whether it is meant there or something outside, the block it is in and where it
     /// is written say: neither is known.
-    pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<Found> {
+    pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<Meaning> {
         let file = scope.node.file;
         // What is in a type is not called by its name alone.
         let around =
@@ -138,9 +138,9 @@ impl<'i> Imported<'i, '_> {
                 continue;
             };
             if one.node.kind == Kind::Module || one.node.parent.is_none() {
-                return Some(Found::node(self.code.graph, node));
+                return Some(Meaning::node(self.code.graph, node));
             }
-            return Some(Found::at(Target::Unknown, None));
+            return Some(Meaning::at(Target::Unknown, None));
         }
         let language = scope.file().language.as_ref()?;
         let files = self.addresses.modules(language)?.get(self.addresses.home(file));
@@ -148,12 +148,12 @@ impl<'i> Imported<'i, '_> {
             language.imports().here == Here::Namespace && self.addresses.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         let node = if nameless { None } else { self.within(&place) }?;
-        Some(Found::node(self.code.graph, node))
+        Some(Meaning::node(self.code.graph, node))
     }
 
     /// What an import is of when it is of no module: something in the file itself, as in
     /// `use Role::Name`, or a file that is no code, as in `import "./style.css"`.
-    pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Found> {
+    pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Meaning> {
         let imports = &site.language.imports();
         let parts = imports.split(&path.text, &imports.separator);
         if let Some(found) = self.beside(site.scope, &parts) {
@@ -165,7 +165,7 @@ impl<'i> Imported<'i, '_> {
         } else {
             self.addresses.aliased(site, &path.text, |path| self.addresses.path(path))
         }?;
-        Some(Found::at(Target::File(file), None))
+        Some(Meaning::at(Target::File(file), None))
     }
 
     /// The file at `path` from the directory of `file`.
@@ -174,42 +174,42 @@ impl<'i> Imported<'i, '_> {
     }
 
     /// Where `path`, written at `site`, leads; then `more` inside it.
-    pub(crate) fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Found {
+    pub(crate) fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Meaning {
         let imports = &site.language.imports();
         let Some(place) = self.locate(site, path, more) else {
             // Which package of the project it is of is certain, where what it names there is not:
             // what that package offers may be there only once it is built.
             let Some(own) = self.addresses.packages.meant(site, &path.text) else {
-                return Found::at(self.addresses.packages.external(site, path), None);
+                return Meaning::at(self.addresses.packages.external(site, path), None);
             };
             let file = self.addresses.path(&own.0.path);
             let node = file.map(|file| self.code.graph.files[file as usize].nodes.start);
-            return Found::at(file.map_or(Target::Unknown, Target::File), node);
+            return Meaning::at(file.map_or(Target::Unknown, Target::File), node);
         };
         if place.rest.is_empty() && imports.here != Here::Namespace {
             let file = place.file(site.scope.node.file);
             let node = self.code.graph.files[file as usize].nodes.start;
             // A module of several files is none of them: the first only says where it is.
-            return Found::at(Target::File(file), Some(node).filter(|_| place.files.len() == 1));
+            return Meaning::at(Target::File(file), Some(node).filter(|_| place.files.len() == 1));
         }
         if let Some(node) = self.within(&place) {
             // A module in a file is as far as a name leads that the module only passes on.
             let module = self.code.graph.nodes[node as usize].kind == Kind::Module;
             let origins =
                 if module { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-            return Found { origins, ..Found::node(self.code.graph, node) };
+            return Meaning { origins, ..Meaning::node(self.code.graph, node) };
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {
             // All of it is in each of them; something in it that none declares is not known.
             let all = place.rest.is_empty().then(|| Target::Several(place.files.to_vec()));
-            return Found::at(all.unwrap_or(Target::Unknown), None);
+            return Meaning::at(all.unwrap_or(Target::Unknown), None);
         }
         // What its files pass on from others, each looked at once.
         let to = self.follow(&place, &mut Trail::default());
         let origins =
             if to.is_none() { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-        Found { origins, ..Found::at(Target::File(place.file(site.scope.node.file)), to) }
+        Meaning { origins, ..Meaning::at(Target::File(place.file(site.scope.node.file)), to) }
     }
 
     /// The module `path` leads to from `site`, then `more` inside it.
