@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, File, Finding, Line, Need, Path, Pattern, Place, Project, Source, Verdict};
+use sdk::{Config, Finding, Line, Need, Path, Pattern, Place, Project, Source, Verdict};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -22,23 +22,22 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
     for path in &place.files {
-        let file = project.file(path);
-        let carried = carried(project, file).into_iter();
+        let carried = carried(project, path).into_iter();
         let wrong = carried.filter(|(name, _)| allowed.find(name).is_none());
         found.extend(wrong.map(|(name, way)| {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
             let by =
                 if by.is_empty() { String::new() } else { format!(", by {}", by.join(" and ")) };
-            Finding::at(file.path, way.line, format!("carries `{name}`{by}")).hint(&hint)
+            Finding::at(path, way.line, format!("carries `{name}`{by}")).hint(&hint)
         }));
     }
     Ok(found)
 }
 
-/// Each package from outside that the manifest `file` brings, by the first way there is.
-fn carried(project: &Project, file: File) -> Vec<(String, Way)> {
-    let (mut all, mut seen) = (Vec::new(), BTreeSet::from([file.path.text().to_owned()]));
-    let mut next = vec![Way { manifest: file.path.clone(), line: None, through: Vec::new() }];
+/// Each package from outside that the manifest at `path` brings, by the first way there is.
+fn carried(project: &Project, path: &Path) -> Vec<(String, Way)> {
+    let (mut all, mut seen) = (Vec::new(), BTreeSet::from([path.text().to_owned()]));
+    let mut next = vec![Way { manifest: path.clone(), line: None, through: Vec::new() }];
     while let Some(way) = next.pop() {
         let name = way.manifest.name().to_owned();
         let needed = project.manifest(&way.manifest).dependencies().into_iter();

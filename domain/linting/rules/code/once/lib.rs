@@ -12,14 +12,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let length: usize = config.prop("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&Path, Line)>> = BTreeMap::new();
     for path in &place.code {
-        let file = project.file(path);
-        let literals = project.code(file.path).nodes().into_iter().filter(|node| {
+        let literals = project.code(path).nodes().into_iter().filter(|node| {
             // An attribute takes a literal, and no name for one.
             let is = node.shape == Shape::Literal && !node.attribute;
             is && node.text.chars().count() >= length
         });
         for literal in literals {
-            places.entry(literal.text).or_default().insert((file.path, literal.line));
+            places.entry(literal.text).or_default().insert((path, literal.line));
         }
     }
     let mut found = Vec::new();

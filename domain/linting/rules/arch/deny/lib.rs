@@ -16,15 +16,14 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     let mut found = Vec::new();
     for path in &place.files {
-        let file = project.file(path);
         let mut told = BTreeSet::new();
-        for reference in project.code(file.path).references() {
+        for reference in project.code(path).references() {
             let Some(glob) = denied.naming(&reference) else { continue };
             if !told.insert(reference.name.text().to_owned()) {
                 continue;
             }
             let message = format!("names {reference}, denied as `{glob}`");
-            found.push(Finding::at(file.path, reference.line, message).hinted(hint.clone()));
+            found.push(Finding::at(path, reference.line, message).hinted(hint.clone()));
         }
     }
     Ok(found)

@@ -27,15 +27,15 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let depth = place.layer.depth();
     let name = |path: &Path| {
         let file = project.file(path);
-        let place = depth.checked_sub(1).and_then(|at| file.places().into_iter().nth(at));
-        place.filter(|_| instances).map_or_else(|| file.unit(), |place| place.instance)
+        let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
+        let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
+        instance.unwrap_or_else(|| file.unit().to_string())
     };
     let mut uses = Uses::new();
     for path in &place.code {
-        let file = project.file(path);
-        let from = name(file.path);
+        let from = name(path);
         let to = project
-            .code(file.path)
+            .code(path)
             .references()
             .into_iter()
             .filter_map(|named| declares(project, named));

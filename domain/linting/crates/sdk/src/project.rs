@@ -1,40 +1,30 @@
 //! What a rule is asked about.
 
+use std::{cell::RefCell, collections::HashMap};
+
 use config::Config;
 
 use crate::{
-    Code, Command, Declaration, Exit, Languages, Manifest, Path, Place, Refusal, Root, Verdict,
+    Code, Command, Declaration, Exit, File, Languages, Manifest, Path, Place, Refusal, Root,
+    Verdict,
     bindings::{
         self, Request,
         opentyped::linter::{code, process},
     },
-    file::File,
-    known::Known,
 };
 
-/// The repository a rule reads, by path.
+/// The repository a rule reads, by path. What it has told of a file it tells again at no cost.
 #[derive(Debug, Default)]
 pub struct Project {
-    known: Known,
+    files: RefCell<HashMap<Path, File>>,
 }
 
 impl Project {
-    /// The file at `path`, whether the rule is asked about it or not.
+    /// What is at `path`, whether the rule is asked about it or not.
     #[must_use]
-    pub const fn file<'a>(&'a self, path: &'a Path) -> File<'a> {
-        File { path, known: &self.known }
-    }
-
-    /// Whether what the file at `one` declares could be in that at `other`: they are of one package, or both of
-    /// none, and so of the one project there is; and where there are layers, in the same.
-    #[must_use]
-    pub fn joins(&self, one: &Path, other: &Path) -> bool {
-        let home = |path: &Path| {
-            let file = self.file(path);
-            let place = file.places().pop().map(|place| place.instance);
-            (place, file.package().map(|package| package.manifest))
-        };
-        home(one) == home(other)
+    pub fn file(&self, path: &Path) -> File {
+        let mut files = self.files.borrow_mut();
+        files.entry(path.clone()).or_insert_with(|| File::told(path)).clone()
     }
 
     /// What the file at `path` is as code.

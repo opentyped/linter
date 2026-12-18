@@ -21,7 +21,6 @@
 //! `//!`, is what `linter describe` says of it: its name, what it is for, and a block of
 //! `kdl` with how a spec says it.
 
-mod allowed;
 #[doc(hidden)]
 pub mod bindings;
 mod code;
@@ -33,10 +32,8 @@ mod file;
 mod filter;
 mod finding;
 mod glob;
-mod instance;
 mod kind;
 mod kinds;
-mod known;
 mod languages;
 mod layer;
 mod line;
@@ -55,23 +52,18 @@ mod span;
 mod symbol;
 mod verdict;
 
-pub use allowed::Allowed;
-pub use bindings::opentyped::linter::{
-    code::{Kind, Shape},
-    files::{Level, Place as Instance},
-    packages::Package,
-};
+pub use bindings::opentyped::linter::code::{Kind, Shape};
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use command::Command;
-pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
+pub use config::{Config, Level};
 pub use declaration::{Declaration, Id, Param, Signature};
 pub use dependency::{Dependency, Need, Source, Version};
 pub use exit::Exit;
-pub use file::File;
+pub use file::{File, Instance, Instances, Package, Unit};
 pub use filter::{Filter, Selection};
 pub use finding::{Finding, Location};
 pub use glob::Glob;

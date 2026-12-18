@@ -7,7 +7,7 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, File, Filter, Finding, Place, Project, Selection, Shape, Verdict};
+use sdk::{Config, Filter, Finding, Path, Place, Project, Selection, Shape, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let globs = config.words()?;
@@ -18,28 +18,27 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     let Selection { paths, findings: mut found } =
         Filter::from(Some(globs.join("|"))).select(&place.code);
-    let files = paths.iter().map(|path| project.file(path));
-    for file in files {
-        let wrong = match said(project, file) {
+    for path in &paths {
+        let wrong = match said(project, path) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
             _ => continue,
         };
-        found.push(Finding::at(file.path, None, wrong).hinted(hint.clone()));
+        found.push(Finding::at(path, None, wrong).hinted(hint.clone()));
     }
     Ok(found)
 }
 
 /// How many lines of comment `file` starts with: none when there is code before them.
-fn said(project: &Project, file: File) -> u32 {
-    let nodes = project.code(file.path).nodes();
+fn said(project: &Project, path: &Path) -> u32 {
+    let nodes = project.code(path).nodes();
     let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| u32::from(first.line)) else { return 0 };
     // A file is a declaration too, and starts where it starts.
-    let declared = project.code(file.path).declarations().into_iter().skip(1);
+    let declared = project.code(path).declarations().into_iter().skip(1);
     let declared = declared.map(|one| u32::from(one.span.first));
     let named = project
-        .code(file.path)
+        .code(path)
         .references()
         .into_iter()
         .filter(|one| one.imported)

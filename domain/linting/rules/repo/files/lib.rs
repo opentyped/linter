@@ -66,7 +66,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let (mut files, mut found) = (Files::read(config)?, Vec::new());
     for directory in &place.instances {
         // What the layer's path matches may be a file.
-        if project.file(directory).exists() {
+        if project.file(directory).exists {
             if let [first, ..] = files.require.as_slice() {
                 let message = format!("is a file: a directory with `{first}` belongs here");
                 found.push(Finding::at(directory, None, message));

@@ -22,17 +22,16 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    let paths = paths.iter().map(|path| project.file(path));
-    for file in paths {
-        let all = project.code(file.path).declarations();
+    for path in &paths {
+        let all = project.code(path).declarations();
         let declarations =
             all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();
         let declarations: Vec<Declaration> = declarations.collect();
         if declarations.is_empty() {
             continue;
         }
-        project.code(file.path).says_each(Kind::Field)?;
-        let named = if own { project.code(file.path).references() } else { Vec::new() };
+        project.code(path).says_each(Kind::Field)?;
+        let named = if own { project.code(path).references() } else { Vec::new() };
         let borrowed = declarations
             .iter()
             .filter(|_| own)
@@ -42,7 +41,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
                 format!("`{}` has nothing but a reference to `{other}`", declaration.symbol.name);
             let hint =
                 format!("what it does is for `{other}` to do, or give it something of its own");
-            Finding::at(file.path, declaration.span.first, message).hint(hint)
+            Finding::at(path, declaration.span.first, message).hint(hint)
         }));
         // What is written for one in a function is not known of it.
         let functions =
@@ -57,7 +56,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         found.extend(empty.map(|declaration| {
             let message =
                 format!("`{}` holds nothing, and is made for nothing", declaration.symbol.name);
-            Finding::at(file.path, declaration.span.first, message)
+            Finding::at(path, declaration.span.first, message)
                 .hint("make its functions a module's, or remove it")
         }));
     }

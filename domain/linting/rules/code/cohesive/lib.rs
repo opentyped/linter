@@ -22,14 +22,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    let files = paths.iter().map(|path| project.file(path));
-    for file in files {
-        let declarations = project.code(file.path).declarations();
+    for path in &paths {
+        let declarations = project.code(path).declarations();
         for declaration in declarations
             .iter()
             .filter(|declaration| matches!(declaration.symbol.kind, Kind::Struct | Kind::Class))
         {
-            project.code(file.path).says_each(Kind::Field)?;
+            project.code(path).says_each(Kind::Field)?;
             let groups = groups(project, declaration, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
@@ -42,7 +41,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
                 parts.join("; ")
             );
             found.push(
-                Finding::at(file.path, declaration.span.first, message)
+                Finding::at(path, declaration.span.first, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }

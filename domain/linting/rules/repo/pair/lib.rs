@@ -6,7 +6,7 @@
 //!
 //! `*` is one name, or part of one. The other may be a file that is ignored.
 
-use sdk::{Config, File, Finding, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Path, Place, Project, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let (words, hint) = (config.words()?, config.prop::<Option<String>>("hint")?);
@@ -19,20 +19,19 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     if !other.contains('*') {
         return Err(format!("`{other}` has no `*`, and is the same for all").into());
     }
-    let name = |file: File| {
-        let name = file.path.text().strip_prefix(start)?.strip_suffix(end)?;
+    let name = |path: &Path| {
+        let name = path.text().strip_prefix(start)?.strip_suffix(end)?;
         Some(name.to_owned()).filter(|name| !name.is_empty() && !name.contains('/'))
     };
-    let named =
-        place.files.iter().filter_map(|path| Some((project.file(path), name(project.file(path))?)));
-    let named: Vec<(File, String)> = named.collect();
+    let named = place.files.iter().filter_map(|path| Some((path, name(path)?)));
+    let named: Vec<(&Path, String)> = named.collect();
     if named.is_empty() {
         return Ok(vec![Finding::unmatched(one)]);
     }
-    let pairs = named.into_iter().map(|(file, name)| (file, other.replace('*', &name)));
-    let alone = pairs.filter(|(_, other)| !project.file(&Path::from(other.as_str())).exists());
-    let tell = |(file, other): (File, String)| {
-        Finding::at(file.path, None, format!("has no `{other}`")).hinted(hint.clone())
+    let pairs = named.into_iter().map(|(path, name)| (path, other.replace('*', &name)));
+    let alone = pairs.filter(|(_, other)| !project.file(&Path::from(other.as_str())).exists);
+    let tell = |(path, other): (&Path, String)| {
+        Finding::at(path, None, format!("has no `{other}`")).hinted(hint.clone())
     };
     Ok(alone.map(tell).collect())
 }

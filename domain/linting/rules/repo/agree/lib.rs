@@ -31,7 +31,7 @@ fn check(config: &Config, _: &Place, project: &Project) -> Verdict {
         };
         let path = Path::from(path.as_str());
         let file = project.file(&path);
-        let text = if file.exists() { file.text()? } else { None };
+        let text = if file.exists { file.text()? } else { None };
         let Some(text) = text else {
             found.push(Finding::unmatched(path.text()));
             continue;
@@ -40,7 +40,7 @@ fn check(config: &Config, _: &Place, project: &Project) -> Verdict {
             let said = said(&path, &text, pattern)?;
             if said.is_empty() {
                 let message = format!("says nothing as `{}`", pattern.escape_debug());
-                found.push(Finding::at(file.path, None, message).hinted(hint.clone()));
+                found.push(Finding::at(&path, None, message).hinted(hint.clone()));
             }
             all.extend(said);
         }

@@ -11,35 +11,30 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Allowed, Config, File, Finding, Instance, Layer, Line, Pattern, Place, Project, Verdict,
-};
+use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Project, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let globs = Pattern::from(config.words()?);
     let hint: Option<String> = config.prop("hint")?;
     let [to] = config.children() else { return Err(SHAPE.into()) };
-    let layers = Allowed::from(to.words()?);
-    if globs.is_empty() || to.name != "to" || layers.names.is_empty() {
+    let words = to.words()?;
+    let layers: Vec<Layer> = words.iter().map(|word| Layer::from(word.as_str())).collect();
+    if globs.is_empty() || to.name != "to" || layers.is_empty() {
         return Err(SHAPE.into());
     }
-    if let Some(odd) =
-        layers.names.iter().find(|layer| !place.inside.contains(&Layer::from(layer.as_str())))
-    {
+    if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {
         return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();
     for path in &place.files {
-        let file = project.file(path);
-        let uses = uses(project, file, &globs);
-        let places = file.places();
-        let inside = places.get(place.layer.depth()..).unwrap_or_default();
-        if uses.is_empty() || layers.has(|layer| Instance::are_in(inside, layer)) {
+        let uses = uses(project, path, &globs);
+        let inside = project.file(path).instances.layer().below(place.layer.depth());
+        if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }
         found.extend(uses.into_iter().map(|(line, text)| {
-            let message = format!("uses {text}: only {} may", layers.listed());
-            Finding::at(file.path, line, message).hinted(hint.clone())
+            let message = format!("uses {text}: only {} may", words.join(", "));
+            Finding::at(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -47,10 +42,10 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 
-/// What `file` uses that one of `globs` is, each once, where it first does.
-fn uses(project: &Project, file: File, globs: &Pattern) -> Vec<(Line, String)> {
+/// What the file at `path` uses that one of `globs` is, each once, where it first does.
+fn uses(project: &Project, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
     let mut told = BTreeSet::new();
-    let confined = project.code(file.path).references().into_iter().filter(|reference| {
+    let confined = project.code(path).references().into_iter().filter(|reference| {
         globs.naming(reference).is_some() && told.insert(reference.name.text().to_owned())
     });
     confined.map(|reference| (reference.line, reference.to_string())).collect()

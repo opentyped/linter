@@ -9,12 +9,11 @@ use std::collections::BTreeMap;
 
 use sdk::{Config, Finding, Path, Place, Project, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, _: &Project) -> Verdict {
     let max: usize = config.prop("max")?;
     let mut families: BTreeMap<(Path, String), Vec<&str>> = BTreeMap::new();
     for path in &place.code {
-        let file = project.file(path);
-        let (directory, name) = (file.path.parent(), file.path.name());
+        let (directory, name) = (path.parent(), path.name());
         let stem = name.split('.').next().unwrap_or_default();
         if let Some(first) = word::split(stem).into_iter().next() {
             families.entry((directory, first)).or_default().push(name);

@@ -21,12 +21,11 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let each = Each::read(config, place, project)?;
     let Selection { paths, findings: mut found } =
         Filter::from(each.select.path.clone()).select(&place.code);
-    let paths = paths.iter().map(|path| project.file(path));
-    for file in paths {
+    for path in &paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
-            project.code(file.path).says_each(*kind)?;
+            project.code(path).says_each(*kind)?;
         }
-        let declarations = project.code(file.path).declarations();
+        let declarations = project.code(path).declarations();
         for declaration in &declarations {
             each.look(project, (&declarations[0].symbol.name, declaration), &mut found);
         }

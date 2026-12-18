@@ -16,13 +16,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     project.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    let files = paths.iter().map(|path| project.file(path));
-    for file in files {
-        let types = project
-            .code(file.path)
-            .declarations()
-            .into_iter()
-            .filter(|it| kinds.has(it.symbol.kind));
+    for path in &paths {
+        let types =
+            project.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {
             found.extend(away(project, &of).iter().map(|member| apart(&of, member)));
         }
@@ -37,7 +33,7 @@ fn away(project: &Project, of: &Declaration) -> Vec<Declaration> {
     let away: Vec<Declaration> = members
         .filter(|member| {
             member.symbol.path != of.symbol.path
-                && project.joins(&of.symbol.path, &member.symbol.path)
+                && project.file(&of.symbol.path).together(&project.file(&member.symbol.path))
         })
         .collect();
     let told = |member: &Declaration| {

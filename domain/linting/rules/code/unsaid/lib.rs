@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, File, Filter, Finding, Line, Place, Project, Refusal, Selection, Shape, Verdict,
+    Config, Filter, Finding, Line, Path, Place, Project, Refusal, Selection, Shape, Verdict,
 };
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
@@ -21,15 +21,14 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         return Err("`unsaid` takes the words that are not said".into());
     }
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
-    let files = paths.iter().map(|path| project.file(path));
-    for file in files {
+    for path in &paths {
         let mut said = BTreeSet::new();
-        for (line, text) in texts(project, file)? {
+        for (line, text) in texts(project, path)? {
             said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            Finding::at(file.path, line, message).hinted(hint.clone())
+            Finding::at(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -37,12 +36,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// Each text in `file` and its line: what code says and writes beside itself, test
 /// code left out; every line of what is no code.
-fn texts(project: &Project, file: File) -> Result<Vec<(Line, String)>, Refusal> {
-    if !file.is_code() {
+fn texts(project: &Project, path: &Path) -> Result<Vec<(Line, String)>, Refusal> {
+    let file = project.file(path);
+    if !file.code {
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = project.code(file.path).nodes().into_iter();
+    let code = project.code(path).nodes().into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }

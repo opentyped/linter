@@ -18,6 +18,12 @@ impl Layer {
         self.0.len()
     }
 
+    /// The layers inside the one `depth` deep, named from there: `host/wasm` of `runtime/host/wasm`, 1 deep.
+    #[must_use]
+    pub fn below(&self, depth: usize) -> Self {
+        Self(self.0.get(depth..).unwrap_or_default().to_vec())
+    }
+
     /// Its own name, the innermost: none at the top.
     #[must_use]
     pub fn name(&self) -> Option<&str> {

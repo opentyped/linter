@@ -9,19 +9,18 @@
 //!
 //! What is not is a mistake, generated code, or a package nobody declared.
 
-use sdk::{Config, File, Finding, Pattern, Place, Project, Reference, Target, Verdict};
+use sdk::{Config, Finding, Path, Pattern, Place, Project, Reference, Target, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let own = Pattern::from(config.words()?);
     let mut found = Vec::new();
     for path in &place.code {
-        let file = project.file(path);
-        let lost = lost(project, file).filter(|named| !is(&own, named));
+        let lost = lost(project, path).filter(|named| !is(&own, named));
         found.extend(lost.map(|named| {
             let name = named.name.text();
             let message = format!("imports `{name}`, which is neither here nor declared");
             let hint = "declare its package by that name, or fix the path";
-            Finding::at(file.path, named.line, message).hint(hint)
+            Finding::at(path, named.line, message).hint(hint)
         }));
     }
     Ok(found)
@@ -34,9 +33,9 @@ fn is(own: &Pattern, named: &Reference) -> bool {
 }
 
 /// What `file` imports that is of nothing known.
-fn lost(project: &Project, file: File) -> impl Iterator<Item = Reference> {
+fn lost(project: &Project, path: &Path) -> impl Iterator<Item = Reference> {
     let lost = |named: &Reference| named.imported && matches!(named.target, Target::Unknown);
-    project.code(file.path).references().into_iter().filter(lost)
+    project.code(path).references().into_iter().filter(lost)
 }
 
 sdk::rule!(check);

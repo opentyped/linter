@@ -10,12 +10,11 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
     for path in &place.code {
-        let file = project.file(path);
-        let code = project.code(file.path).nodes();
+        let code = project.code(path).nodes();
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|node| nests(node) && depth(&code, node) == max + 1);
         found.extend(deep.map(|node| {
-            let found = Finding::at(file.path, node.line, format!("nests deeper than {max}"));
+            let found = Finding::at(path, node.line, format!("nests deeper than {max}"));
             found.hint("return early, or give the inner part a name")
         }));
     }

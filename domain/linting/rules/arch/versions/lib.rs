@@ -16,21 +16,20 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let mut first: BTreeMap<(&str, String), (String, &Path)> = BTreeMap::new();
     let mut found = Vec::new();
     for path in &place.files {
-        let file = project.file(path);
-        let kind = file.path.name();
+        let kind = path.name();
         for one in project.manifest(path).dependencies() {
             if !one.is_published() {
                 continue;
             }
             let Version::Written(version) = one.version else { continue };
             let key = (kind, one.name.clone());
-            let (other, there) = first.entry(key).or_insert_with(|| (version.clone(), file.path));
+            let (other, there) = first.entry(key).or_insert_with(|| (version.clone(), path));
             if *other == version {
                 continue;
             }
             let message = format!("needs `{}` {version}, and {there} needs {other}", one.name);
             found.push(
-                Finding::at(file.path, one.line, message)
+                Finding::at(path, one.line, message)
                     .hint("ask for one version, in one place if the language has one"),
             );
         }

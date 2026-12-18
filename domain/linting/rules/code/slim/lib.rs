@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, File, Filter, Finding, Kind, Node, Path, Place, Project, Selection, Shape,
+    Config, Declaration, Filter, Finding, Kind, Node, Path, Place, Project, Selection, Shape,
     Verdict,
 };
 
@@ -32,11 +32,10 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    let files = paths.iter().map(|path| project.file(path));
-    let mut packages: BTreeMap<String, Vec<Weight>> = BTreeMap::new();
-    for file in files {
-        let Some(package) = file.package() else { continue };
-        packages.entry(package.manifest).or_default().extend(weights(project, file));
+    let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
+    for path in &paths {
+        let Some(package) = project.file(path).package else { continue };
+        packages.entry(package.manifest).or_default().extend(weights(project, path));
     }
     for (manifest, mut all) in packages {
         let slim = all.iter().filter(|it| it.lines <= lines && it.decisions <= decisions).count();
@@ -54,18 +53,18 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
             all.len(),
             heaviest.collect::<Vec<_>>().join("; ")
         );
-        found.push(Finding::at(&Path::from(manifest), None, message).hint(hint));
+        found.push(Finding::at(&manifest, None, message).hint(hint));
     }
     Ok(found)
 }
 
 /// The functions of `file` that are not tests, each with how heavy it is.
-fn weights(project: &Project, file: File) -> Vec<Weight> {
-    let nodes = project.code(file.path).nodes();
-    let functions = project.code(file.path).declarations().into_iter();
+fn weights(project: &Project, path: &Path) -> Vec<Weight> {
+    let nodes = project.code(path).nodes();
+    let functions = project.code(path).declarations().into_iter();
     let functions = functions
         .filter(|it| matches!(it.symbol.kind, Kind::Function | Kind::Method) && it.span.lines > 0);
-    functions.map(|function| weight(&function, &nodes, file.path)).collect()
+    functions.map(|function| weight(&function, &nodes, path)).collect()
 }
 
 /// How heavy `function` is, of the `nodes` of its file at `path`.

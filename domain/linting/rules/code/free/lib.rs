@@ -39,7 +39,7 @@ fn takers<'a>(
     let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
     functions.filter_map(move |function| {
         let of = taken(&function).filter(|of| kinds.has(of.kind))?.clone();
-        project.joins(path, &of.path).then_some((function, of))
+        project.file(path).together(&project.file(&of.path)).then_some((function, of))
     })
 }
 

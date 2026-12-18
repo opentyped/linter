@@ -36,11 +36,10 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         found.extend(vague(stem).map(|word| tell(&Path::from(path), None, name, &word)));
     }
     for path in &place.code {
-        let file = project.file(path);
-        let declarations = project.code(file.path).declarations().into_iter().filter(is_named);
+        let declarations = project.code(path).declarations().into_iter().filter(is_named);
         found.extend(declarations.filter_map(|declaration| {
             Some(tell(
-                file.path,
+                path,
                 Some(declaration.span.first),
                 &declaration.symbol.name,
                 &vague(&declaration.symbol.name)?,

@@ -16,14 +16,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     let mut found = Vec::new();
     for path in &place.code {
-        let file = project.file(path);
-        let code = project.code(file.path).nodes();
+        let code = project.code(path).nodes();
         for call in code.iter().filter(|node| node.shape == Shape::Call) {
             let Some(glob) = denied.find(&call.text) else {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));
-            found.push(Finding::at(file.path, call.line, message).hinted(hint.clone()));
+            found.push(Finding::at(path, call.line, message).hinted(hint.clone()));
         }
     }
     Ok(found)
