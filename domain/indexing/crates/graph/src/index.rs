@@ -17,7 +17,7 @@ use crate::{
     declarations::Declarations,
     found::Found,
     imported::{Imported, from},
-    memory::{Memory, kept},
+    memo::{Memo, Opened, kept},
     packages::Packages,
     scope::{Scope, Site, only},
     symbols::Symbols,
@@ -28,7 +28,10 @@ pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
     addresses: Addresses<'a>,
     borders: Borders,
-    memory: Memory,
+    /// What names came to with everything of something.
+    opened: Memo<Opened, Option<Found>>,
+    /// What imports of everything are of, by where each is kept.
+    sources: Memo<usize, Vec<String>>,
 }
 
 impl<'a> Index<'a> {
@@ -45,7 +48,8 @@ impl<'a> Index<'a> {
             code: Code { graph, names, declarations, given, symbols },
             addresses: Addresses::new(graph, names, Packages(packages), settings),
             borders,
-            memory: Memory::new(graph.files.len()),
+            opened: Memo::new(graph.files.len()),
+            sources: Memo::new(graph.files.len()),
         };
         let called = index.call();
         for (at, names) in names.iter().enumerate() {
@@ -73,7 +77,7 @@ impl<'a> Index<'a> {
             code: &self.code,
             borders: &self.borders,
             addresses: &self.addresses,
-            memory: &self.memory,
+            sources: &self.sources,
         }
     }
 
@@ -277,7 +281,7 @@ impl<'a> Index<'a> {
             return None;
         }
         let key = (opens.iter().map(|one| kept(one)).collect(), parts.to_vec());
-        self.memory.opened(site.scope.node.file, key, || self.open_in(site, &opens, parts))
+        self.opened.get_or(site.scope.node.file, key, || self.open_in(site, &opens, parts))
     }
 
     fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Found> {

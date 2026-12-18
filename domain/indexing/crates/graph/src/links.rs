@@ -1,6 +1,6 @@
-//! What uses what.
+//! How often files name each other.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, ops::Deref};
 
 use crate::{Graph, Target};
 
@@ -18,28 +18,37 @@ pub struct Link {
     pub sure: bool,
 }
 
-/// What uses what.
-pub struct Uses<'a>(pub &'a Graph);
+/// How often each file names each other one.
+#[derive(Clone, Debug, Default)]
+pub struct Links(pub Vec<Link>);
 
-impl Uses<'_> {
-    /// How many times each file names each other one, tests left out.
+impl Deref for Links {
+    type Target = [Link];
+
+    fn deref(&self) -> &[Link] {
+        &self.0
+    }
+}
+
+impl Links {
+    /// Those of `graph`, tests left out.
     #[must_use]
-    pub fn links(&self) -> Vec<Link> {
+    pub fn of(graph: &Graph) -> Self {
         let mut links = BTreeMap::new();
-        for reference in self.0.references.iter().filter(|reference| !reference.test) {
-            let from = self.0.nodes[reference.from as usize].file;
+        for reference in graph.references.iter().filter(|reference| !reference.test) {
+            let from = graph.nodes[reference.from as usize].file;
             let (to, sure) = match (reference.to, &reference.target) {
                 // Through a re-export, the file that declares it is the one meant.
-                (Some(node), _) => (self.0.nodes[node as usize].file, true),
+                (Some(node), _) => (graph.nodes[node as usize].file, true),
                 (None, Target::File(file)) => (*file, false),
                 _ => continue,
             };
-            let known = |file: u32| self.0.files[file as usize].language.is_some();
+            let known = |file: u32| graph.files[file as usize].language.is_some();
             if to != from && known(from) && known(to) {
                 *links.entry((from, to, sure)).or_default() += 1;
             }
         }
         let link = |((from, to, sure), count)| Link { from, to, count, sure };
-        links.into_iter().map(link).collect()
+        Self(links.into_iter().map(link).collect())
     }
 }

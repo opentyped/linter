@@ -13,7 +13,7 @@ use crate::{
     borders::Borders,
     code::Code,
     found::Found,
-    memory::{Memory, kept},
+    memo::{Memo, kept},
     scope::{Scope, Site, only},
     sight::Sight,
 };
@@ -23,7 +23,8 @@ pub(crate) struct Anywhere<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
     pub(crate) borders: &'i Borders,
     pub(crate) addresses: &'i Addresses<'a>,
-    pub(crate) memory: &'i Memory,
+    /// What imports of everything are of, by where each is kept.
+    pub(crate) sources: &'i Memo<usize, Vec<String>>,
 }
 
 impl<'i> Anywhere<'i, '_> {
@@ -163,15 +164,15 @@ impl<'i> Anywhere<'i, '_> {
     /// What `open`, an import of everything, is of, by its whole name.
     pub(crate) fn source_of(&self, site: Site, open: &Binding) -> Vec<String> {
         let file = site.scope.node.file;
-        if let Some(name) = self.memory.source(file, kept(open)) {
+        if let Some(name) = self.sources.get(file, &kept(open)) {
             return name;
         }
         let path = split(site, &open.path);
         // As written, for one that its own path leads through.
-        self.memory.keep_source(file, kept(open), path.clone());
+        self.sources.keep(file, kept(open), path.clone());
         let at = site.import(open);
         let Found { name, .. } = self.lead(at, &path, &mut vec![kept(open)]);
-        self.memory.keep_source(file, kept(open), name.clone());
+        self.sources.keep(file, kept(open), name.clone());
         name
     }
 

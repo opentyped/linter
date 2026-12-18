@@ -5,18 +5,18 @@ use std::{cmp::Reverse, collections::BTreeMap};
 use anyhow::Result;
 use leiden_rs::{GraphDataBuilder, Leiden, LeidenConfig};
 
-use crate::{Link, Uses};
+use crate::{Graph, Link, Links};
 
-impl<'a> Uses<'a> {
-    /// The files that name each other more than they name others, by their paths: every two or more, the most
-    /// first.
+impl Links {
+    /// The files of `graph` that name each other more than they name others, by their paths: every two or more,
+    /// the most first.
     ///
     /// # Errors
     ///
     /// When the links are too many to weigh.
-    pub fn clusters(&self) -> Result<Vec<Vec<&'a str>>> {
-        let mut ties = GraphDataBuilder::new(self.0.files.len());
-        for Link { from, to, count, .. } in self.links().iter().filter(|link| link.sure) {
+    pub fn clusters<'a>(&self, graph: &'a Graph) -> Result<Vec<Vec<&'a str>>> {
+        let mut ties = GraphDataBuilder::new(graph.files.len());
+        for Link { from, to, count, .. } in self.iter().filter(|link| link.sure) {
             // The tenth mention says less than the first.
             ties.add_edge(*from as usize, *to as usize, f64::from(*count).sqrt())?;
         }
@@ -25,7 +25,7 @@ impl<'a> Uses<'a> {
         let groups = leiden.run(&ties.build()?)?.partition;
         let mut clusters: BTreeMap<usize, Vec<&str>> = BTreeMap::new();
         for (file, group) in groups.iter() {
-            clusters.entry(group).or_default().push(&self.0.files[file].path);
+            clusters.entry(group).or_default().push(&graph.files[file].path);
         }
         let mut clusters: Vec<_> = clusters.into_values().filter(|all| all.len() > 1).collect();
         clusters.sort_by_key(|all| Reverse(all.len()));

@@ -1,5 +1,7 @@
 //! From a path to where it leads, where files are modules.
 
+use std::collections::HashSet;
+
 use lang::{Binding, Here, Kind, Path, Root};
 
 use word::path::{along, join, parent, within};
@@ -9,7 +11,7 @@ use crate::{
     addresses::Addresses,
     code::Code,
     found::Found,
-    memory::Trail,
+    memo::kept,
     module::Place,
     scope::{Scope, Site, only},
 };
@@ -277,4 +279,19 @@ impl<'i> Imported<'i, '_> {
 /// `path` from the directory of `file`.
 pub(crate) fn from(file: &str, path: &str) -> String {
     along(parent(file), path)
+}
+
+/// Where a search through what files pass on was already.
+#[derive(Default)]
+pub(crate) struct Trail {
+    pub(crate) places: HashSet<(u32, Vec<String>)>,
+    opened: HashSet<usize>,
+}
+
+impl Trail {
+    /// Whether `open`, an import of everything, is not being looked through yet. What is in it
+    /// by a longer name is not: it would be asked what its own path is.
+    pub(crate) fn open(&mut self, open: &Binding) -> bool {
+        self.opened.insert(kept(open))
+    }
 }
