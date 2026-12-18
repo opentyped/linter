@@ -5,6 +5,8 @@ use std::{borrow::Cow, collections::HashMap};
 use lang::{Here, Imports};
 use word::path::join;
 
+use crate::source::Code;
+
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
 pub(crate) struct ModuleMap {
@@ -23,6 +25,17 @@ impl Place<'_> {
     /// Its file: `own`, when that is among them.
     pub(crate) fn file(&self, own: u32) -> u32 {
         if self.files.contains(&own) { own } else { self.files[0] }
+    }
+
+    /// The declaration of `code` its files have by the longest start of the names left over,
+    /// what they export by another name undone.
+    pub(crate) fn declared(&self, code: &Code) -> Option<u32> {
+        self.files.iter().find_map(|file| {
+            let rest = code.inside(*file, &self.rest);
+            let names: Vec<&str> = rest.iter().map(String::as_str).collect();
+            let mut used = (1..=names.len()).rev();
+            used.find_map(|used| code.declarations.declared.get(*file, &names[..used]))
+        })
     }
 }
 

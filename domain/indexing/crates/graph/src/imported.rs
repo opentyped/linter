@@ -27,16 +27,6 @@ pub(crate) struct Imported<'i, 'a> {
 }
 
 impl<'i> Imported<'i, '_> {
-    /// The node `place` names in its own files.
-    pub(crate) fn within(&self, place: &Place) -> Option<u32> {
-        place.files.iter().find_map(|file| {
-            let rest = self.code.inside(*file, &place.rest);
-            let names: Vec<&str> = rest.iter().map(String::as_str).collect();
-            let mut used = (1..=names.len()).rev();
-            used.find_map(|used| self.code.declarations.declared.get(*file, &names[..used]))
-        })
-    }
-
     fn follow(&self, place: &Place, trail: &mut Trail) -> Option<u32> {
         for at in place.files.iter() {
             let file = &self.code.files.all[*at as usize];
@@ -50,7 +40,7 @@ impl<'i> Imported<'i, '_> {
                 let place = self.locate(site, &binding.path, rest)?;
                 let whole = || self.code.files.all[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
-                whole.or_else(|| self.within(&place)).or_else(|| self.follow(&place, trail))
+                whole.or_else(|| place.declared(self.code)).or_else(|| self.follow(&place, trail))
             };
             let mut bindings = Declaration::of(self.code, root).bindings(names.first()?);
             bindings.retain(|binding| binding.passed);
@@ -153,7 +143,7 @@ impl<'i> Imported<'i, '_> {
         let nameless =
             language.imports().here == Here::Namespace && self.modules.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
-        let node = if nameless { None } else { self.within(&place) }?;
+        let node = if nameless { None } else { place.declared(self.code) }?;
         Some(Lead::Declaration(node.into()))
     }
 
@@ -199,7 +189,7 @@ impl<'i> Imported<'i, '_> {
             let one = place.files.len() == 1;
             return if one { Lead::file(self.code.files, file) } else { Lead::File(file) };
         }
-        if let Some(node) = self.within(&place) {
+        if let Some(node) = place.declared(self.code) {
             // A module in a file is as far as a name leads that the module only passes on.
             let module = self.code.files.nodes[node as usize].kind == Kind::Module;
             let origins =
