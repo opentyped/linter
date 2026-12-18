@@ -1,23 +1,39 @@
 use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use source::{Cache, Folder, Modules, digest, is_remote};
+use source::{Cache, Files, Folder, Modules, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
     Unlocked,
-    catalog::{Entry, Kind},
+    catalog::{Catalog, Entry, Kind},
     upgrade::OLD_SPEC,
 };
+
+/// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
+const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
+
+/// What a person does next, written below what holds already.
+const NEXT: &str = "\
+// Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
+//
+//     layer \"packages\" \"packages/*\" { uses }
+//     layer \"apps\" \"apps/*\" { uses \"packages\" }
+//
+// `linter catalog` lists what else can be held, and `linter add <name>` takes it in. `linter lock` after a change.
+//
+// What is wrong today need not be mended first: once the layers are there, `linter accept` keeps it as known, and
+// checks tell what is new from then on. That is for a person to decide.
+";
 
 /// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
 pub struct Arch {
     /// Where it is.
     pub folder: Folder,
     /// Its spec's text.
-    pub(crate) text: String,
+    text: String,
     /// What was fetched of what its spec names.
-    pub(crate) cache: Cache,
+    cache: Cache,
 }
 
 impl Arch {
@@ -49,6 +65,26 @@ impl Arch {
         };
         let text = fs::read_to_string(folder.root.join(Spec::FILE)).context(Spec::FILE)?;
         Ok(Some(Self { folder, text, cache: cache.clone() }))
+    }
+
+    /// Writes a spec to begin with in `directory`, in the languages of its files, from `catalog`, and locks it: the
+    /// modules of the release as it was built with them, the others as they answer. Nothing is written when one of
+    /// them does not, not even `arch/`.
+    ///
+    /// # Errors
+    ///
+    /// When there is one, no file is in a language of `catalog`, or what it names cannot be had.
+    pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
+        let directory =
+            directory.canonicalize().with_context(|| directory.display().to_string())?;
+        ensure!(!directory.join(Spec::FILE).exists(), "there is an {} already", Spec::FILE);
+        let Files { all, .. } = Files::of(&directory)?;
+        let text = beginning(&all, catalog)?;
+        let folder = Folder { root: directory.clone(), directory };
+        let arch = Self { folder, text, cache: cache.clone() };
+        arch.lock(&catalog.digests())?;
+        write(&arch.folder.root, Spec::FILE, &arch.text)?;
+        Ok(arch)
     }
 
     /// Its spec's text.
@@ -182,8 +218,25 @@ impl Arch {
 }
 
 /// Writes `text` as the file `name` of the repository at `root`, making the directory it is in first.
-pub(crate) fn write(root: &Path, name: &str, text: &str) -> Result<()> {
+fn write(root: &Path, name: &str, text: &str) -> Result<()> {
     let path = root.join(name);
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
     fs::write(path, text).with_context(|| name.to_owned())
+}
+
+/// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that
+/// hold in any repository with their checks, and what a person does next.
+fn beginning(files: &[String], catalog: &Catalog) -> Result<String> {
+    let spoken = |entry: &&Entry| match &entry.kind {
+        Kind::Language(definition) => files.iter().any(|file| definition.reads(file)),
+        Kind::Rule { .. } => false,
+    };
+    let languages = catalog.entries.iter().filter(spoken);
+    let languages: Vec<String> = languages.map(|entry| entry.module().to_string()).collect();
+    ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
+    let rule = |(name, _): &(&str, &str)| catalog.get(name).map(|entry| entry.module().to_string());
+    let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
+    let checks = RULES.map(|(_, check)| check).join("\n");
+    let (languages, rules) = (languages.join("\n"), rules.join("\n"));
+    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{NEXT}"))
 }

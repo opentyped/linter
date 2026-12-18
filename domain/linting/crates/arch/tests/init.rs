@@ -33,7 +33,7 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
     let cache = Cache::own()?;
     for _ in 0..2 {
-        let refused = arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
+        let refused = Arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
         assert!(refused.is_some_and(|error| error.starts_with("downloading")));
         assert!(!place.join("arch").exists());
     }
@@ -44,7 +44,7 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     let mut entries = entries;
     entries.iter_mut().for_each(built);
     let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
-    assert!(arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));
-    assert!(Arch::open(&place, &cache).is_ok() && arch::init(&place, &catalog, &cache).is_err());
+    assert!(Arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));
+    assert!(Arch::open(&place, &cache).is_ok() && Arch::init(&place, &catalog, &cache).is_err());
     Ok(())
 }

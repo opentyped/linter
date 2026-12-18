@@ -106,7 +106,7 @@ impl Command {
         let open = || Arch::open(directory, cache);
         Ok(match self {
             Self::Init {} => Answer::Message(
-                arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
+                Arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
             ),
             Self::Overview {} => Answer::Overview(Overview::of(&open()?)?),
             Self::Place { path } => Answer::Placement(Placement::of(&open()?, path)?),
