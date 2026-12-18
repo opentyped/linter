@@ -76,7 +76,7 @@ fn spot(path: &str) -> Location {
 fn located(path: &str, then: impl Fn(&str) -> String) -> Location {
     match path.strip_prefix(ASKER) {
         Some(rest) => Location::Asker(then(rest.trim_start_matches('/'))),
-        None => Location::File(then(path)),
+        None => Location::Writer(then(path)),
     }
 }
 
@@ -124,15 +124,15 @@ mod tests {
         assert_eq!(said.extends, [File::Beside(vec!["./base".into(), "./base.json".into()])]);
         assert_eq!(said.references.len(), 1);
         let include = said.coverage.include.unwrap_or_default();
-        assert_eq!(include, [Location::File("src/**/*".into())]);
+        assert_eq!(include, [Location::Writer("src/**/*".into())]);
         let aliases = said.aliases.unwrap_or_default();
-        let targets = [Location::Asker("src/*".into()), Location::File("./old/*".into())];
+        let targets = [Location::Asker("src/*".into()), Location::Writer("./old/*".into())];
         assert_eq!(aliases[0].targets, targets);
         assert_eq!(other("@a/b"), File::Package(vec!["@a/b/tsconfig.json".into()]));
         for (path, all) in
             [("./**", "./**/*"), (".", "./**/*"), ("a/", "a/**/*"), ("a/*.ts", "a/*.ts")]
         {
-            assert_eq!(glob(path), Location::File(all.into()));
+            assert_eq!(glob(path), Location::Writer(all.into()));
         }
         let broken = settings(&Text::from("{ \"a\": ")).err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));

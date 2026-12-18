@@ -16,7 +16,7 @@ impl Location {
     /// What `location` says, written in a file in `directory`.
     pub(crate) fn new(directory: &str, location: &mappings::Location) -> Self {
         match location {
-            mappings::Location::File(text) => {
+            mappings::Location::Writer(text) => {
                 Self::Writer { directory: directory.into(), text: text.clone() }
             }
             mappings::Location::Asker(text) => Self::Asker(text.clone()),

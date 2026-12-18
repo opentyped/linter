@@ -33,14 +33,14 @@ impl Pack for Foundry {
         let aliases = all.into_iter().map(|(name, path)| Alias {
             name: format!("{name}*"),
             targets: if certain(name) {
-                vec![Location::File(format!("{path}*"))]
+                vec![Location::Writer(format!("{path}*"))]
             } else {
                 Vec::new()
             },
         });
         Ok(Mapping {
             // Every other path is from where the project is.
-            base: settings.then(|| Location::File(".".to_owned())),
+            base: settings.then(|| Location::Writer(".".to_owned())),
             // Of two that say as much, the compiler takes the last.
             aliases: Some(aliases.rev().collect()),
             ..Mapping::default()
@@ -62,7 +62,7 @@ mod tests {
     fn mapped(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
         let aliases = Foundry::mapping(name, &Text::from(text))?.aliases.unwrap_or_default();
         let path = |target: &Location| match target {
-            Location::File(path) | Location::Asker(path) => path.clone(),
+            Location::Writer(path) | Location::Asker(path) => path.clone(),
         };
         let paths = |one: &Alias| one.targets.iter().map(path).collect::<String>();
         Ok(aliases.iter().map(|one| format!("{} {}", one.name, paths(one))).collect())

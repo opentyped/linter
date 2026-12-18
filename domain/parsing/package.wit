@@ -251,7 +251,7 @@ interface mappings {
     /// A path a mapping file writes, with the directory it is from.
     variant location {
         /// From the directory of the file that writes it.
-        file(string),
+        writer(string),
         /// From the directory of the file that extends that one, and asks.
         asker(string),
     }
