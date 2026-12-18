@@ -1,15 +1,10 @@
-import { OrthographicView, type OrthographicViewState, type PickingInfo } from "@deck.gl/core";
+import { OrthographicView, type OrthographicViewState } from "@deck.gl/core";
 import DeckGL from "@deck.gl/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Box } from "../../repo/box";
-import type { Cell, Layout } from "../../repo/layout";
-import type { File } from "../../repo/read";
+import type { Layout, Rect } from "../../repo/layout";
 import type { Theme } from "../../repo/theme";
-import { draw } from "./draw";
-
-/** What is looked at: a file, a box, or all. */
-export type Picked = { file: File | null; box: Box | null };
+import { draw, pick, type Picked } from "./draw";
 
 type Props = {
   layout: Layout;
@@ -57,31 +52,22 @@ export function Map({ layout, theme, wrong, picked, onPick }: Props) {
         controller={{ doubleClickZoom: false }}
         layers={layers}
         onHover={(info) => {
-          const now = what(info, layout);
+          const now = pick(info, layout);
           setOver((was) => (was.file === now.file && was.box === now.box ? was : now));
         }}
         onClick={(info) => {
-          const { file, box } = what(info, layout);
+          const { file, box } = pick(info, layout);
           onPick({ file, box: file ? null : box });
         }}
         getCursor={({ isDragging }) => (isDragging ? "grabbing" : over.box ? "pointer" : "grab")}
-        getTooltip={(info) => tip(what(info, layout))}
+        getTooltip={(info) => tip(pick(info, layout))}
       />
     </div>
   );
 }
 
-/** The file under the pointer and the innermost box around it. */
-function what({ layer, object }: PickingInfo, layout: Layout): Picked {
-  if (layer?.id === "cells" && object) {
-    const { file } = object as Cell;
-    return { file, box: layout.boxes.findLast((box) => box.files.includes(file)) ?? null };
-  }
-  return { file: null, box: layer?.id.startsWith("fill") && object ? (object as Box) : null };
-}
-
 /** The view that has all of `root` in it. */
-function whole({ x, y, w, h }: Box, { width, height }: DOMRect): OrthographicViewState {
+function whole({ x, y, w, h }: Rect, { width, height }: DOMRect): OrthographicViewState {
   if (!w || !width) return { target: [0, 0], zoom: 0 };
   const scale = Math.min((width - 40) / w, (height - 40) / h);
   const zoom = Math.min(Math.log2(scale), 1);

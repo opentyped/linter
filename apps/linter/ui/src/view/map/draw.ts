@@ -1,10 +1,11 @@
 // What the GPU draws, back to front: for each depth its arrows, then its boxes over them,
 // then the files, what is looked at, and the names there is room for.
 
+import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
 import type { Box, Flow } from "../../repo/box";
-import { type Cell, type Layout, TITLE } from "../../repo/layout";
+import { type Cell, type Layout, type Rect, TITLE } from "../../repo/layout";
 import type { File, Link } from "../../repo/read";
 import type { Color, Theme } from "../../repo/theme";
 import { curve, type Point } from "./curve";
@@ -28,13 +29,16 @@ export type Scene = {
   scale: number;
 };
 
+/** What is looked at: a file, a box, or all. */
+export type Picked = { file: File | null; box: Box | null };
+
 export function draw(scene: Scene) {
   const { layout, file, box } = scene;
   const near = box && !file ? beside(layout, box) : null;
   const depths = Math.max(0, ...layout.boxes.map((box) => box.depth));
   const back = Array.from({ length: depths }, (_, at) => [
     ...arrows(scene, at + 1),
-    boxes(scene, at + 1, near),
+    ...boxes(scene, at + 1, near),
   ]);
   return [
     ...back.flat(),
@@ -44,13 +48,20 @@ export function draw(scene: Scene) {
   ];
 }
 
+/** The file at the point of `info` and the innermost box around it, or the box there. */
+export function pick({ layer, object }: PickingInfo, layout: Layout): Picked {
+  if (layer?.id === "cells" && object) {
+    const { file } = object as Cell;
+    return { file, box: layout.boxes.findLast((box) => box.files.includes(file)) ?? null };
+  }
+  return { file: null, box: layer?.id.startsWith("fill") && object ? (object as Box) : null };
+}
+
 /** `box`, what is in it and around it, and what it uses or is used by. */
 function beside({ flows, boxes }: Layout, box: Box): ReadonlySet<File> {
   const ends = flows.flatMap(({ from, to }) => (from === box ? [to] : to === box ? [from] : []));
   return new Set([box, ...ends.filter((end) => boxes.includes(end))].flatMap((box) => box.files));
 }
-
-type Rect = { x: number; y: number; w: number; h: number };
 
 const corners = ({ x, y, w, h }: Rect): Point[] => [
   [x, y],
@@ -66,20 +77,27 @@ function boxes(scene: Scene, depth: number, near: ReadonlySet<File> | null) {
   const { layout, theme } = scene;
   const hue = (box: Box) =>
     box.layer === null ? theme.edge : (theme.layers.get(box.layer) ?? theme.edge);
-  const updateTriggers = { getFillColor: [theme, depth], getLineColor: [theme, near, scene.file] };
-  return new PathLayer<Box>({
-    id: `boxes ${depth}`,
-    data: layout.boxes.filter((box) => box.depth === depth),
-    getPath: (box) => [...corners(box), [box.x, box.y]],
-    getColor: (box) => [...hue(box), faint(scene, box.files, near) ? 60 : 255],
-    getWidth: scene.box && !scene.file ? (box: Box) => (box === scene.box ? 3 : 1.3) : 1.3,
-    widthUnits: "pixels",
-    updateTriggers: {
-      ...updateTriggers,
-      getColor: updateTriggers.getLineColor,
-      getWidth: scene.box,
-    },
-  });
+  const data = layout.boxes.filter((box) => box.depth === depth);
+  return [
+    // What is behind is told by this fill, so that the arrows of this depth pass under boxes.
+    new SolidPolygonLayer<Box>({
+      id: `fill ${depth}`,
+      data,
+      getPolygon: corners,
+      getFillColor: theme.surface,
+      pickable: true,
+      updateTriggers: { getFillColor: theme },
+    }),
+    new PathLayer<Box>({
+      id: `boxes ${depth}`,
+      data,
+      getPath: (box) => [...corners(box), [box.x, box.y]],
+      getColor: (box) => [...hue(box), faint(scene, box.files, near) ? 60 : 255],
+      getWidth: scene.box && !scene.file ? (box: Box) => (box === scene.box ? 3 : 1.3) : 1.3,
+      widthUnits: "pixels",
+      updateTriggers: { getColor: [theme, near, scene.file], getWidth: scene.box },
+    }),
+  ];
 }
 
 function arrows(scene: Scene, depth: number) {
@@ -101,7 +119,6 @@ function arrows(scene: Scene, depth: number) {
   };
   const updateTriggers = { getColor: [theme, box, file], getFillColor: [theme, box, file] };
   return [
-    // What is behind is told by this depth's fill, so that arrows pass under boxes.
     new PathLayer<One>({
       id: `arrows ${depth}`,
       data,
@@ -117,14 +134,6 @@ function arrows(scene: Scene, depth: number) {
       getPolygon: (one) => one.head,
       getFillColor: color,
       updateTriggers,
-    }),
-    new SolidPolygonLayer<Box>({
-      id: `fill ${depth}`,
-      data: layout.boxes.filter((box) => box.depth === depth),
-      getPolygon: corners,
-      getFillColor: theme.surface,
-      pickable: true,
-      updateTriggers: { getFillColor: theme },
     }),
   ];
 }

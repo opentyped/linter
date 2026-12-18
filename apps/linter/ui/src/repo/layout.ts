@@ -6,7 +6,10 @@ import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import { type Box, type Flow, type Grouping, plain, type Tree, tree } from "./box";
 import type { File, Repo } from "./read";
 
-export type Cell = { file: File; x: number; y: number; w: number; h: number };
+/** Where something is drawn: its corner nearest the origin, its width and its height. */
+export type Rect = { x: number; y: number; w: number; h: number };
+
+export type Cell = Rect & { file: File };
 
 export type Layout = Tree & {
   cells: Map<File, Cell>;
