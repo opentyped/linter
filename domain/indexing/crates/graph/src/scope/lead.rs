@@ -3,7 +3,8 @@
 use manifest::Source;
 use word::path::starts;
 
-use super::{Origin, Site, Target};
+use super::Site;
+use crate::{Origin, Target};
 use crate::{
     name::Id,
     package::Packages,

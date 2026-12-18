@@ -1,25 +1,23 @@
-//! The types declarations are of: what a function takes and makes, what a method is a member of.
+//! The signatures of a file's declarations, their types looked up: what a function takes and
+//! makes, and the type a member is of.
 
 use std::{collections::HashMap, ops::Range};
 
 use lang::{Kind, Named, Node, Part, Path, Types};
 
 use crate::{
-    Graph, Name, Target, index::Index, name::Role, name::is_letter, scope::Site,
-    source::Declaration,
+    Name, Target, index::Index, name::Role, name::is_letter, scope::Site, source::Declaration,
 };
 
-/// The types of a file's declarations, looked up.
-pub(crate) struct Known {
-    types: Vec<(u32, Part, u32)>,
-    owners: Vec<(u32, u32)>,
-    outside: Vec<(u32, usize)>,
-}
-
-/// What is known of `types`, those of declarations in the file at `at`.
-pub(crate) fn known(index: &Index, at: u32, types: &Types) -> Known {
-    let (owners, outside) = (owners(index, at), outside(index, at, types));
-    Known { types: named(index, types), owners, outside }
+/// The types the signatures of one file's declarations name, looked up: those of parameters and
+/// what is returned, the owner of each member, and the parameters whose type is outside.
+pub(crate) struct Signatures {
+    /// The type of the project each part names: the declaration, the part, the type.
+    pub(crate) types: Vec<(u32, Part, u32)>,
+    /// The type each member is of: the member, then the type.
+    pub(crate) owners: Vec<(u32, u32)>,
+    /// The parameters whose type names nothing of the project: the declaration, which one.
+    pub(crate) outside: Vec<(u32, usize)>,
 }
 
 /// The types of the project among `types`, each with where.
@@ -89,19 +87,10 @@ fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
     Some(node.id).filter(|_| node.kind.is_type() && whole(node))
 }
 
-impl Known {
-    /// Writes what it knows of the types of declarations in one file into `graph`.
-    pub(crate) fn write(self, graph: &mut Graph) {
-        for (node, part, of) in self.types {
-            let signature = &mut graph.nodes[node as usize].signature;
-            match part {
-                Part::Param(param) => signature.params[param].of = Some(of),
-                Part::Returns => signature.makes = Some(of),
-            }
-        }
-        for (node, param) in self.outside {
-            graph.nodes[node as usize].signature.params[param].outside = true;
-        }
-        graph.own(self.owners);
+impl Signatures {
+    /// Those of the file at `at`, whose declarations name `types`, looked up by `index`.
+    pub(crate) fn of(index: &Index, at: u32, types: &Types) -> Self {
+        let (owners, outside) = (owners(index, at), outside(index, at, types));
+        Self { types: named(index, types), owners, outside }
     }
 }

@@ -2,14 +2,11 @@
 
 mod id;
 mod role;
-mod terms;
 
 use lang::{Imports, Language, Path};
 
 pub(crate) use id::Id;
 pub(crate) use role::Role;
-pub use terms::Terms;
-pub(crate) use terms::is_letter;
 
 /// A name in full.
 #[derive(Clone, Debug)]
@@ -68,4 +65,9 @@ impl Name {
         ends.push(text.len());
         ends.into_iter().map(|end| end as u32).collect()
     }
+}
+
+/// Whether `letter` may be in a name.
+pub(crate) fn is_letter(letter: char) -> bool {
+    letter.is_alphanumeric() || letter == '_'
 }

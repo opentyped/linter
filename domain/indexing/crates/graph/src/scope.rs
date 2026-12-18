@@ -2,12 +2,10 @@
 
 mod lead;
 mod site;
-mod target;
 mod whole;
 
 pub(crate) use lead::{Lead, Passed};
 pub(crate) use site::Site;
-pub use target::{Origin, Target};
 pub(crate) use whole::Whole;
 
 /// The node all of `found` are: when they differ, none is certain.
