@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Lock};
+use arch::{Arch, DigestMap};
 use git2::Repository;
 use host::{Finding, Line, Trust};
 use source::Cache;
@@ -1241,7 +1241,8 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
             fs::write(path, text)?;
         }
         let arch = Arch::open(&place, &cache)?;
-        let checked = arch.check(&arch.current(&Lock::default())?, Trust::Programs)?;
+        let checked =
+            arch.check(arch.current(&DigestMap::default())?.digests(), Trust::Programs)?;
         let about = checked.report.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
         if about.clone().map(at).ne(expected.iter().copied()) {

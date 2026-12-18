@@ -27,25 +27,24 @@ use crate::{
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
     let codebase = Codebase::new(Arc::clone(repository));
-    let outcomes = spec.checks.par_iter().map(|check| outcome(check, &codebase, modules, trust));
+    let outcomes = spec.checks().par_iter().map(|check| outcome(check, &codebase, modules, trust));
     let outcomes: Vec<Outcome> = outcomes.collect();
     let mut ran = Vec::new();
-    for (check, outcome) in spec.checks.iter().zip(outcomes) {
+    for (check, outcome) in spec.checks().iter().zip(outcomes) {
         match outcome {
             Outcome::Ran(run) => ran.push((check, run)),
             Outcome::Failed(error) => return Err(error),
             Outcome::NotAsked | Outcome::Empty => {}
         }
     }
-    let unasked = spec.rules.iter().filter(|rule| !trust.lets(rule));
-    Ok(judge(repository, ran, unasked.map(|rule| rule.name.clone()).collect()))
+    let unasked = spec.rules().iter().filter(|rule| !trust.lets(rule));
+    Ok(judge(repository, ran, unasked.map(|rule| rule.name().to_string()).collect()))
 }
 
 /// What `check` comes to. One that fails stops no other.
 fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust) -> Outcome {
     let tried = || -> Result<Outcome> {
-        let rules = &codebase.repository.spec.rules;
-        let rule = rules.iter().find(|rule| rule.name == check.config.name);
+        let rule = codebase.repository.spec.rules().get(check.rule());
         if rule.is_some_and(|rule| !trust.lets(rule)) {
             return Ok(Outcome::NotAsked);
         }
@@ -53,13 +52,13 @@ fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust
         if request.files.is_empty() {
             return Ok(Outcome::Empty);
         }
-        let Some((rule, module)) = rule.zip(modules.get(&check.config.name)) else {
+        let Some((rule, module)) = rule.zip(modules.get(check.rule().as_str())) else {
             bail!("not loaded");
         };
-        Ok(Outcome::Ran(module.check(codebase, &rule.run, &request)?))
+        Ok(Outcome::Ran(module.check(codebase, rule.commands(), &request)?))
     };
     let failed = |error: anyhow::Error| {
-        Outcome::Failed(error.context(format!("arch.spec:{}: {}", check.line, check.config.name)))
+        Outcome::Failed(error.context(format!("{}: {}", check.line(), check.rule())))
     };
     tried().unwrap_or_else(failed)
 }
@@ -80,7 +79,7 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
         excepts::let_stand(check, found, &mut report);
     }
     for file in &graph.files {
-        allows::let_off(file, &spec.rules, &mut report);
+        allows::let_off(file, spec.rules(), &mut report);
     }
     report.findings.extend(excepts::code_files(spec, graph).map(Fault::finding));
     report.findings.sort();

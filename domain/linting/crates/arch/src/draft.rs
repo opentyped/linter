@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::catalog::{Entry, Subject};
 use anyhow::{Result, ensure};
 use source::Modules;
-use spec::Spec;
+use spec::{Added, Quoted};
 
 use crate::kept::Kept;
 
@@ -25,16 +25,20 @@ impl Draft<'_> {
     pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
         let (mut text, mut added) = (self.kept.text.clone(), Vec::new());
         for entry in entries {
-            let more = entry.named().within(&text)?;
-            added.push(more.is_some());
-            text = more.unwrap_or(text);
+            if let Added::Now(more) = spec::add(&text, entry.module())? {
+                text = more;
+                added.push(true);
+            } else {
+                added.push(false);
+            }
         }
-        let spec = Spec::draft(&text)?;
+        let spec: spec::Draft = text.parse()?;
         let languages = entries.iter().filter(|entry| entry.subject == Subject::Language);
         for entry in languages {
-            for other in spec.languages.iter().filter(|other| other.path != entry.url) {
-                let name = self.modules.definition(&other.path)?.name;
-                ensure!(name != entry.name, "arch.spec has `{name}` already: {}", other.path);
+            let others = spec.languages().iter().map(|other| other.location().as_str());
+            for other in others.filter(|other| *other != entry.url) {
+                let name = self.modules.definition(other)?.name;
+                ensure!(name != entry.name, "arch.spec has `{name}` already: {other}");
             }
         }
         self.kept.text = text;
@@ -48,11 +52,11 @@ impl Draft<'_> {
     ///
     /// When it does not read then, or cannot be written.
     pub fn replace(&mut self, pairs: &[(String, String)]) -> Result<()> {
-        let quoted = |path: &str| format!("\"{path}\"");
+        let quoted = |path: &str| Quoted(path).to_string();
         let text = pairs.iter().fold(self.kept.text.clone(), |text, (from, to)| {
             text.replace(&quoted(from), &quoted(to))
         });
-        Spec::draft(&text)?;
+        text.parse::<spec::Draft>()?;
         self.kept.text = text;
         self.kept.keep().map(drop)
     }
@@ -63,8 +67,8 @@ impl Draft<'_> {
     ///
     /// When it does not read.
     pub fn lacking(&self) -> Result<BTreeSet<String>> {
-        let spec = Spec::draft(&self.kept.text)?;
-        Ok(spec.lacking().map(|check| check.config.name.clone()).collect())
+        let draft: spec::Draft = self.kept.text.parse()?;
+        Ok(draft.undeclared().map(|check| check.rule().to_string()).collect())
     }
 
     /// The rules its spec names, and has no line of.
@@ -73,8 +77,9 @@ impl Draft<'_> {
     ///
     /// When it does not read.
     pub fn idle(&self) -> Result<BTreeSet<String>> {
-        let Spec { rules, checks, .. } = Spec::draft(&self.kept.text)?;
-        let idle = |name: &String| !checks.iter().any(|check| check.config.name == *name);
-        Ok(rules.into_iter().map(|rule| rule.name).filter(idle).collect())
+        let draft: spec::Draft = self.kept.text.parse()?;
+        let idle =
+            |rule: &&spec::Rule| !draft.checks().iter().any(|check| check.rule() == rule.name());
+        Ok(draft.rules().iter().filter(idle).map(|rule| rule.name().to_string()).collect())
     }
 }

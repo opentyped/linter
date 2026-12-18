@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use graph::File;
-use spec::{Located, Place, place};
+use spec::{Path, Place};
 
 use crate::{
     bindings::opentyped::linter::files::{self, Host},
@@ -18,8 +18,8 @@ pub(crate) struct Layout {
 impl Layout {
     /// That of `repository`.
     pub(crate) fn new(repository: Arc<Repository>) -> Self {
-        let layers = &repository.spec.layers;
-        let placements = repository.graph.files.iter().map(|file| place(layers, locate(file)));
+        let layers = repository.spec.layers();
+        let placements = repository.graph.files.iter().map(|file| layers.place(&locate(file)));
         Self { placements: placements.collect(), repository }
     }
 
@@ -57,7 +57,7 @@ impl Host for Arc<Layout> {
         // They are sorted by path. A path that is no file is placed as it is written.
         let places = match all.binary_search_by(|file| file.path.as_str().cmp(&path)) {
             Ok(at) => self.placements[at].clone(),
-            Err(_) => place(&self.repository.spec.layers, Located { path: &path, joined: false }),
+            Err(_) => self.repository.spec.layers().place(&spec::File::Plain(Path::from(&*path))),
         };
         places.into_iter().map(files::Place::from).collect()
     }
@@ -65,7 +65,8 @@ impl Host for Arc<Layout> {
 
 /// `file`, as layers see it.
 #[must_use]
-pub fn locate(file: &File) -> Located<'_> {
+pub fn locate(file: &File) -> spec::File {
+    let path = Path::from(&*file.path);
     let joined = file.language.as_ref().is_some_and(|language| language.joins());
-    Located { path: &file.path, joined }
+    if joined { spec::File::Stem(path) } else { spec::File::Plain(path) }
 }

@@ -46,13 +46,13 @@ impl Finding {
     /// What `check` found, as its rule says it: of no path is of the whole repository, and of
     /// arch.spec is at the check's line.
     pub(crate) fn placed(found: bindings::Finding, check: &Check) -> Self {
-        let line = Line::from(check.line);
+        let line = Line::from(check.line());
         let of_spec = found.path == Spec::FILE;
         let path = if found.path.is_empty() { ".".to_owned() } else { found.path };
         Self {
             path,
             line: if of_spec { Some(line) } else { found.line.map(Line::from) },
-            rule: check.config.name.clone(),
+            rule: check.rule().to_string(),
             message: found.message,
             hint: found.hint,
             spec: Some(line),

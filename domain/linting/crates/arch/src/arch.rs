@@ -3,7 +3,7 @@ use std::{fs, path::Path, sync::Arc};
 use anyhow::{Context as _, Result, ensure};
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Files, Folder, Modules, engine};
-use spec::{Lock, Rule, Spec};
+use spec::{DigestMap, Lock, Rule, Spec, Stored};
 
 use crate::{Accepted, Equipment, draft::Draft, kept::Kept};
 
@@ -87,17 +87,18 @@ impl Arch {
         Ok(Some(Self { folder, kept, cache: cache.clone() }))
     }
 
-    /// What its spec names, as it is in `lock`.
+    /// What its spec names, as `digests` pin it.
     ///
     /// # Errors
     ///
     /// When the spec does not read.
-    pub fn equipment(&self, lock: &Lock) -> Result<Equipment> {
-        Ok(Equipment { spec: self.kept.spec()?, modules: self.modules(lock) })
+    pub fn equipment(&self, digests: &DigestMap) -> Result<Equipment> {
+        Ok(Equipment { spec: self.kept.spec()?, modules: self.modules(digests) })
     }
 
-    fn modules(&self, lock: &Lock) -> Modules {
-        let locked = lock.modules.clone();
+    fn modules(&self, digests: &DigestMap) -> Modules {
+        let locked =
+            digests.iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
     }
 
@@ -117,17 +118,17 @@ impl Arch {
     /// # Errors
     ///
     /// When the spec does not read, or a URL does not answer.
-    pub fn current(&self, known: &Lock) -> Result<Lock> {
+    pub fn current(&self, known: &DigestMap) -> Result<Lock> {
         self.kept.current(&self.cache, known)
     }
 
-    /// Its spec and the graph of its code, with the languages as they are in `lock`.
+    /// Its spec and the graph of its code, with the languages as `digests` pin them.
     ///
     /// # Errors
     ///
     /// When the spec does not read, or a language is not what is locked.
-    pub fn repository(&self, lock: &Lock) -> Result<Repository> {
-        let equipment = self.equipment(lock)?;
+    pub fn repository(&self, digests: &DigestMap) -> Result<Repository> {
+        let equipment = self.equipment(digests)?;
         let Files { all, untracked } = Files::of(&self.folder.root)?;
         let graph = Arc::new(equipment.read(all)?);
         let (root, spec, untracked) =
@@ -135,17 +136,17 @@ impl Arch {
         Ok(Repository { root, spec, graph, untracked })
     }
 
-    /// Runs every check, with the modules as they are in `lock`, as far as `trust` lets.
+    /// Runs every check, with the modules as `digests` pin them, as far as `trust` lets.
     /// Nothing is known yet: see [`Self::judge`].
     ///
     /// # Errors
     ///
     /// When the spec does not work, or a module is not what is locked.
-    pub fn check(&self, lock: &Lock, trust: Trust) -> Result<Checked> {
-        let repository = Arc::new(self.repository(lock)?);
-        let (engine, modules) = (engine()?, self.modules(lock));
-        let read = |rule: &Rule| modules.module(&rule.module);
-        let modules = ModuleMap::load(&engine, &repository.spec.rules, read)?;
+    pub fn check(&self, digests: &DigestMap, trust: Trust) -> Result<Checked> {
+        let repository = Arc::new(self.repository(digests)?);
+        let (engine, modules) = (engine()?, self.modules(digests));
+        let read = |rule: &Rule| modules.module(rule.location().as_str());
+        let modules = ModuleMap::load(&engine, repository.spec.rules(), read)?;
         let report = host::lint(&repository, &modules, trust)?;
         Ok(Checked { repository, report })
     }
@@ -156,8 +157,8 @@ impl Arch {
     ///
     /// When it is not locked, or a check or `arch.accepted` does not work.
     pub fn judge(&self, trust: Trust) -> Result<Checked> {
-        let mut checked = self.check(&self.kept.locked()?, trust)?;
-        if let Some(accepted) = self.kept.accepted()? {
+        let mut checked = self.check(self.kept.locked()?.digests(), trust)?;
+        if let Some(accepted) = self.kept.read::<Accepted>()? {
             accepted.know(&mut checked.report);
         }
         if !self.kept.is_formatted()? {

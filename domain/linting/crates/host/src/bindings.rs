@@ -46,7 +46,11 @@ twin!(manifest::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
 impl From<spec::Place> for Place {
     fn from(place: spec::Place) -> Self {
-        Self { layer: place.layer, instance: place.instance, level: place.level.map(Level::from) }
+        Self {
+            layer: place.layer.to_string(),
+            instance: place.instance.into(),
+            level: place.level.map(Level::from),
+        }
     }
 }
 

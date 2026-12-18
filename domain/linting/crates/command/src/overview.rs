@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
 use graph::{File, Graph, Target};
-use spec::{Layer, Level, place};
+use spec::{Chain, Description, Layers, Level, Pattern};
 
 /// What there is of a layer, or of a directory that is in none.
 #[derive(Default)]
@@ -39,19 +39,19 @@ impl Size {
 
 /// Every layer of `arch`'s spec, those inside it further in, and what is in none.
 pub(crate) fn answer(arch: &Arch) -> Result<String> {
-    let repository = arch.repository(&arch.kept.locked()?)?;
+    let repository = arch.repository(arch.kept.locked()?.digests())?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
-        let places = place(&repository.spec.layers, locate(file));
-        places.into_iter().map(|place| place.layer).collect()
+        let places = repository.spec.layers().place(&locate(file));
+        places.into_iter().map(|place| place.layer.to_string()).collect()
     };
     for file in &repository.graph.files {
-        let places = place(&repository.spec.layers, locate(file));
+        let places = repository.spec.layers().place(&locate(file));
         let mut name = Vec::new();
         for place in &places {
-            name.push(place.layer.clone());
+            name.push(place.layer.to_string());
             let size: &mut Size = layers.entry(name.clone()).or_default();
-            size.instances.insert(place.instance.clone());
+            size.instances.insert(place.instance.to_string());
             size.add(&repository, file);
         }
         if places.is_empty() {
@@ -68,8 +68,7 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
             size.uses.insert(to[..=same].join("/"));
         }
     }
-    let mut lines = Vec::new();
-    told(&repository.spec.layers, &mut Vec::new(), &layers, &mut lines);
+    let mut lines = told(repository.spec.layers(), &layers);
     if !rest.is_empty() {
         lines.push("in no layer:".to_owned());
         lines.extend(rest.iter().map(|(top, size)| {
@@ -105,25 +104,22 @@ pub(crate) fn shown(level: Option<Level>) -> String {
     level.map(|level| format!(" [{level}]")).unwrap_or_default()
 }
 
-/// Adds each of `layers`, which are inside the one called `around`.
-fn told(
-    layers: &[Layer],
-    around: &mut Vec<String>,
-    sizes: &BTreeMap<Vec<String>, Size>,
-    lines: &mut Vec<String>,
-) {
-    let indent = "  ".repeat(around.len());
-    for layer in layers {
-        around.push(layer.name.clone());
-        let paths: Vec<&str> = layer.paths.iter().map(|path| path.glob().glob()).collect();
-        let at =
-            if paths == [&layer.name] { String::new() } else { format!(" {}", paths.join(" ")) };
+/// A line for each of `layers` and those inside them, further in, with its size among `sizes`.
+fn told(layers: Layers, sizes: &BTreeMap<Vec<String>, Size>) -> Vec<String> {
+    let mut lines = Vec::new();
+    for chain in layers.inside(&Chain::default()) {
+        let Some(layer) = layers.get(&chain) else { continue };
+        let names: Vec<String> = chain.names().iter().map(ToString::to_string).collect();
+        let indent = "  ".repeat(names.len() - 1);
+        let name = layer.name().as_str();
+        let paths: Vec<&str> = layer.patterns().into_iter().map(Pattern::as_str).collect();
+        let at = if paths == [name] { String::new() } else { format!(" {}", paths.join(" ")) };
         let several = paths.iter().any(|path| path.contains('*'));
-        let size = sizes.get(around).map(|size| format!(" ({})", size.says(several)));
-        let level = shown(layer.level);
-        let about = layer.description.as_ref().map(|said| format!(": {said}")).unwrap_or_default();
-        lines.push(format!("{indent}{}{at}{level}{about}{}", layer.name, size.unwrap_or_default()));
-        told(&layer.layers, around, sizes, lines);
-        around.pop();
+        let size = sizes.get(&names).map(|size| format!(" ({})", size.says(several)));
+        let level = shown(layer.description().and_then(Description::level));
+        let about =
+            layer.description().map(|said| format!(": {}", said.what())).unwrap_or_default();
+        lines.push(format!("{indent}{name}{at}{level}{about}{}", size.unwrap_or_default()));
     }
+    lines
 }

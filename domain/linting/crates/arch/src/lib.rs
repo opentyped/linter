@@ -8,7 +8,6 @@ mod draft;
 mod equipment;
 mod kept;
 mod start;
-mod text;
 
 pub use accepted::{Accepted, Problem};
 pub use arch::{Arch, Checked, settle};
@@ -17,5 +16,5 @@ pub use draft::Draft;
 pub use equipment::Equipment;
 pub use host::{Finding, Line, Report, Repository, Trust, locate};
 pub use kept::Kept;
-pub use spec::Lock;
+pub use spec::{DigestMap, Lock, Stored};
 pub use start::start;

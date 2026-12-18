@@ -1,9 +1,8 @@
+use spec::Command;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
-use crate::{
-    bindings::opentyped::linter, codebase::Codebase, permission::Permission, shell::Shell,
-};
+use crate::{bindings::opentyped::linter, codebase::Codebase, shell::Shell};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. Its codebase and its shell
@@ -17,7 +16,7 @@ pub(crate) struct Guest {
 
 impl Guest {
     /// One in `codebase`, where `permissions` let it run commands.
-    pub(crate) fn new(codebase: Codebase, permissions: &[String]) -> wasmtime::Result<Self> {
+    pub(crate) fn new(codebase: Codebase, permissions: &[Command]) -> wasmtime::Result<Self> {
         let root = codebase.repository.root.clone();
         let mut wasi = WasiCtxBuilder::new();
         wasi.inherit_stderr();
@@ -39,7 +38,7 @@ impl Guest {
     }
 
     /// The permissions that let a command it asked for.
-    pub(crate) fn used(self) -> Vec<Permission> {
+    pub(crate) fn used(self) -> Vec<Command> {
         self.shell.used()
     }
 }

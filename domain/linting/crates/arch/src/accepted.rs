@@ -1,6 +1,16 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    str::FromStr,
+};
 
+use anyhow::{Context as _, Error, bail};
 use host::{Finding, Report};
+use kdl::{KdlDocument, KdlEntry, KdlValue};
+use spec::{Quoted, Stored};
+
+/// What its text starts with.
+const HEAD: &str = "// Problems that were accepted. `linter check` tells what is new since.\n";
 
 /// What is wrong and was accepted: a check tells what is new since.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -35,9 +45,6 @@ impl From<&Finding> for Problem {
 }
 
 impl Accepted {
-    /// The file's name.
-    pub const FILE: &str = "arch/arch.accepted";
-
     /// All that `report` finds wrong, accepted.
     #[must_use]
     pub fn new(report: &Report) -> Self {
@@ -74,6 +81,49 @@ impl Accepted {
     }
 }
 
+impl Stored for Accepted {
+    const FILE: &'static str = "arch/arch.accepted";
+}
+
+/// One is read from the text of an `arch.accepted`.
+impl FromStr for Accepted {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let document = KdlDocument::parse(text).context("arch.accepted does not read")?;
+        let mut accepted = Self::default();
+        for part in document.nodes() {
+            for node in part.iter_children() {
+                let text = node.entries().iter().map(KdlEntry::value);
+                let mut words = text.filter_map(KdlValue::as_string).map(str::to_owned);
+                let first = words.next().context("arch.accepted: a line names nothing")?;
+                match part.name().value() {
+                    "problems" => accepted.problems.push(Problem {
+                        rule: node.name().value().to_owned(),
+                        path: first,
+                        message: words.next().context("arch.accepted: a problem says nothing")?,
+                    }),
+                    // What each layer used, as it was kept up to 0.1.3: that is for the spec to say.
+                    "layers" => {}
+                    other => bail!("arch.accepted has no `{other}`"),
+                }
+            }
+        }
+        Ok(accepted)
+    }
+}
+
+/// Its text: the same for the same accepted.
+impl Display for Accepted {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        writeln!(f, "{HEAD}\nproblems {{")?;
+        for Problem { rule, path, message } in &self.problems {
+            writeln!(f, "    {} {} {}", Quoted(rule), Quoted(path), Quoted(message))?;
+        }
+        writeln!(f, "}}")
+    }
+}
+
 /// Whether what `rule` says can be known, and left for later.
 fn is_kept(rule: &str) -> bool {
     !matches!(rule, "parse" | "spec" | "allow")
@@ -97,7 +147,7 @@ mod tests {
         let mut accepted = Accepted::default();
         let seen = [found("a \"quoted\" one", 1), found("gone", 2), found("twice", 3)];
         accepted.problems = seen.iter().map(Problem::from).collect();
-        let accepted = Accepted::parse(&accepted.text()).map(|again| {
+        let accepted = accepted.to_string().parse::<Accepted>().map(|again| {
             assert_eq!(again, accepted);
             again
         })?;

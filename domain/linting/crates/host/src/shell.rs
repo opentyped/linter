@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
+use spec::Command;
+
 use crate::{
     bindings::opentyped::linter::process::{Host, Output},
-    permission::Permission,
     program::{Program, is_inside},
     refusal::Refusal,
 };
@@ -10,20 +11,19 @@ use crate::{
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
 pub(crate) struct Shell {
     root: PathBuf,
-    permissions: Vec<Permission>,
+    permissions: Vec<Command>,
     /// Those that let a command the rule asked for, run or not.
-    used: Vec<Permission>,
+    used: Vec<Command>,
 }
 
 impl Shell {
     /// That of a rule that `permissions` let run commands in the repository at `root`.
-    pub(crate) fn new(root: PathBuf, permissions: &[String]) -> Self {
-        let permissions = permissions.iter().map(|words| Permission::from(words.as_str()));
-        Self { root, permissions: permissions.collect(), used: Vec::new() }
+    pub(crate) fn new(root: PathBuf, permissions: &[Command]) -> Self {
+        Self { root, permissions: permissions.to_vec(), used: Vec::new() }
     }
 
     /// The permissions that let a command the rule asked for.
-    pub(crate) fn used(self) -> Vec<Permission> {
+    pub(crate) fn used(self) -> Vec<Command> {
         self.used
     }
 

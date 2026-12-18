@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Catalog, Lock, start};
+use arch::{Arch, Catalog, DigestMap, start};
 use git2::Repository;
 use serde_json::{Value, json};
 use source::Cache;
@@ -33,7 +33,7 @@ fn nothing_is_left_of_a_start_that_failed() -> Result<()> {
     let cache = Cache::own()?;
     for _ in 0..2 {
         let arch = start(&place, &catalog, &cache)?;
-        let refused = arch.current(&Lock::default());
+        let refused = arch.current(&DigestMap::default());
         assert!(refused.is_err_and(|error| error.to_string().starts_with("downloading")));
         assert!(!place.join("arch").exists());
     }

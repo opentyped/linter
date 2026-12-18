@@ -3,7 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::{Context as _, Result};
 use lang::Definition;
 use serde::{Deserialize, Serialize};
-use spec::Named;
+use spec::Module;
 
 /// All there is in a release.
 #[derive(Clone, Debug, Deserialize)]
@@ -129,10 +129,10 @@ impl Entry {
 
     /// It as a spec names it.
     #[must_use]
-    pub fn named(&self) -> Named<'_> {
+    pub fn module(&self) -> Module<'_> {
         match self.subject {
-            Subject::Language => Named::Language(&self.url),
-            _ => Named::Rule(&self.name, &self.url),
+            Subject::Language => Module::Language(&self.url),
+            _ => Module::Rule(&self.name, &self.url),
         }
     }
 }
@@ -158,6 +158,6 @@ mod tests {
             sha256,
         };
         assert_eq!(entry.summary(), "the layers this one may depend on");
-        assert_eq!(entry.named().to_string(), "rule \"uses\" \"https://x.y/uses.wasm\"");
+        assert_eq!(entry.module().to_string(), "rule \"uses\" \"https://x.y/uses.wasm\"");
     }
 }

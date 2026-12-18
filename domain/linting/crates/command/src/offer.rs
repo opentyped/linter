@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Lock};
+use arch::{Arch, DigestMap};
 use arch::{Catalog, Entry, Example, Subject};
 use serde::Serialize;
 use source::Cache;
@@ -47,7 +47,8 @@ pub struct Described {
 pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
     let name = name.to_owned();
     if name == "arch.spec" {
-        return Ok(Described { name, about: spec::about(), example: None, note: None });
+        let about = spec::Glossary::default().text().to_owned();
+        return Ok(Described { name, about, example: None, note: None });
     }
     let entry = Catalog::own()?.and_then(|catalog| catalog.find(&name).cloned());
     let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
@@ -67,7 +68,7 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
         return Ok(Described { name, about, example: entry.example, note });
     }
     // Neither a rule nor a language: one of the words a spec is written with, or nothing.
-    let about = own.or_else(|| spec::word(&name)).with_context(|| {
+    let about = own.or_else(|| spec::Glossary::default().about(&name)).with_context(|| {
         format!("no rule or language, and no word of arch.spec, is called `{name}`")
     })?;
     Ok(Described { name, about, example: None, note })
@@ -136,7 +137,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let Catalog { version, entries } = Catalog::released()?;
     let spec = arch.kept.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
-    for url in spec.modules() {
+    for url in spec.modules().map(spec::Module::location) {
         // `<releases>/<version>/<file>`.
         let Some((of, file)) = url.rsplit_once('/') else { continue };
         let Some((releases, other)) = of.rsplit_once('/') else { continue };
@@ -179,13 +180,13 @@ pub(crate) fn format(arch: &mut Arch) -> Result<String> {
 /// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
-    let mut known = if anew { Lock::default() } else { arch.kept.last()? };
+    let mut known = if anew { DigestMap::default() } else { arch.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = Catalog::own()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
         if let Some(sha256) = sha256 {
-            known.modules.entry(url).or_insert(sha256);
+            known.keep(&url, sha256.parse()?);
         }
     }
-    arch.kept.lock(&arch.current(&known)?)
+    arch.kept.save(&arch.current(&known)?)
 }

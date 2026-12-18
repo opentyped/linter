@@ -2,21 +2,22 @@
 
 use anyhow::Result;
 use graph::File;
-use spec::{Check, inside};
+use spec::{Chain, Check, Name};
 
 use crate::{bindings::Request, codebase::Codebase, repository::Repository};
 
 impl Request {
     /// What `check` covers in `codebase`: the files of its layer, or all.
     pub(crate) fn new(check: &Check, codebase: &Codebase) -> Result<Self> {
-        let (repository, depth) = (&codebase.repository, check.layers.len());
-        let layers = &repository.spec.layers;
-        let outer = check.layers.split_last().map_or(&[][..], |(_, outer)| outer);
+        let (repository, chain) = (&codebase.repository, check.chain());
+        let (layers, depth) = (repository.spec.layers(), chain.names().len());
+        let outer: Chain = chain.names().iter().take(depth.saturating_sub(1)).cloned().collect();
+        let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
         let mut request = Self {
-            config: serde_json::to_string(&check.config)?,
-            layers: check.layers.clone(),
-            beside: inside(layers, outer),
-            within: inside(layers, &check.layers),
+            config: serde_json::to_string(check.config())?,
+            layers: chain.names().iter().map(Name::to_string).collect(),
+            beside: named(layers.inside(&outer)),
+            within: named(layers.inside(chain)),
             instances: Vec::new(),
             files: Vec::new(),
             sources: Vec::new(),
@@ -24,10 +25,11 @@ impl Request {
         };
         for (at, file) in (0..).zip(&repository.graph.files) {
             let places = codebase.layout.of(at);
-            if places.iter().map(|place| &place.layer).take(depth).eq(&check.layers) {
+            if places.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
                 // At the top, the instance is the root.
-                let instance =
-                    depth.checked_sub(1).map_or("", |innermost| &places[innermost].instance);
+                let instance = depth
+                    .checked_sub(1)
+                    .map_or("", |innermost| places[innermost].instance.as_str());
                 request.add(file, instance, repository);
             }
         }

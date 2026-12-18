@@ -1,38 +1,143 @@
-use anyhow::{Context as _, Result, bail, ensure};
 use config::Config;
-use kdl::{KdlNode, KdlValue};
-use serde_json::{Map, Value};
+use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
+use serde_json::Map;
 
-/// `node` as a rule gets it, with those nodes inside it that `keep` keeps.
-///
-/// # Errors
-///
-/// When it says something that would be read as nothing.
-pub(crate) fn config(node: &KdlNode, keep: &dyn Fn(&str) -> bool) -> Result<Config> {
-    let (mut args, mut props) = (Vec::new(), Map::new());
-    let called = node.name().value();
-    for entry in node.entries() {
-        let value = value(entry.value()).with_context(|| format!("`{called}`"))?;
-        let Some(name) = entry.name() else {
-            args.push(value);
-            continue;
-        };
-        let twice = props.insert(name.value().to_owned(), value).is_some();
-        ensure!(!twice, "`{called}` says `{}=` twice", name.value());
-    }
-    let inside = node.iter_children().filter(|child| keep(child.name().value()));
-    let inside = inside.map(|child| config(child, &|_| true)).collect::<Result<_>>()?;
-    Ok(Config::new(called, args, props, inside))
+use crate::{line::Line, reason::Reason, refusal::Refusal, value::Value};
+
+/// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Node<'a> {
+    /// It, as the KDL library has it.
+    pub(crate) kdl: &'a KdlNode,
+    /// The whole text it is in.
+    pub(crate) text: &'a str,
 }
 
-fn value(value: &KdlValue) -> Result<Value> {
-    Ok(match value {
-        KdlValue::String(text) => Value::from(text.as_str()),
-        KdlValue::Integer(number) => {
-            Value::from(i64::try_from(*number).with_context(|| format!("{number} is too large"))?)
+impl<'a> Node<'a> {
+    /// The word it starts with.
+    pub(crate) fn word(self) -> &'a str {
+        self.kdl.name().value()
+    }
+
+    /// Its line.
+    pub(crate) fn line(self) -> Line {
+        Line::at(self.text, self.kdl.span().offset())
+    }
+
+    /// It as written, with what is inside it.
+    pub(crate) fn written(self) -> &'a str {
+        let span = self.kdl.span();
+        self.text.get(span.offset()..span.offset() + span.len()).unwrap_or_default().trim()
+    }
+
+    /// Where something can come after it in its text: at the end of its line, when only a comment is left there.
+    pub(crate) fn end(self) -> usize {
+        let span = self.kdl.span();
+        let end = self.text[..span.offset() + span.len()].trim_end().len();
+        let rest = self.text[end..].lines().next().unwrap_or_default();
+        let comment = rest.trim().is_empty() || rest.trim_start().starts_with("//");
+        if comment { end + rest.len() } else { end }
+    }
+
+    /// The lines inside it.
+    pub(crate) fn inside(self) -> Vec<Self> {
+        self.kdl.iter_children().map(|kdl| Self { kdl, text: self.text }).collect()
+    }
+
+    /// That it is wrong so, at its line.
+    pub(crate) fn refuse(self, reason: Reason) -> Refusal {
+        Refusal::new(self.line(), reason)
+    }
+
+    /// Its arguments, all of them texts.
+    ///
+    /// # Errors
+    ///
+    /// When one is not.
+    pub(crate) fn texts(self) -> Result<Vec<&'a str>, Refusal> {
+        let arguments = self.kdl.entries().iter().filter(|entry| entry.name().is_none());
+        let text = |entry: &'a KdlEntry| {
+            let value = entry.value().to_string();
+            entry
+                .value()
+                .as_string()
+                .ok_or_else(|| self.refuse(Reason::NotText(self.word().to_owned(), value)))
+        };
+        arguments.map(text).collect()
+    }
+
+    /// Its arguments, texts, one at least.
+    ///
+    /// # Errors
+    ///
+    /// When one is not a text, or there is none.
+    pub(crate) fn paths(self) -> Result<Vec<&'a str>, Refusal> {
+        let texts = self.texts()?;
+        if texts.is_empty() {
+            return Err(self.refuse(Reason::NoPath(self.word().to_owned())));
         }
-        KdlValue::Float(number) => Value::from(*number),
-        KdlValue::Bool(yes) => Value::from(*yes),
-        KdlValue::Null => bail!("`#null` says nothing: leave it out"),
-    })
+        Ok(texts)
+    }
+
+    /// The text of its property `reason`, which is not blank.
+    ///
+    /// # Errors
+    ///
+    /// When it has none, or one that is no text or blank.
+    pub(crate) fn reason(self) -> Result<String, Refusal> {
+        let reason = self.kdl.get("reason").and_then(KdlValue::as_string);
+        let reason = reason.filter(|reason| !reason.trim().is_empty()).map(str::to_owned);
+        reason.ok_or_else(|| self.refuse(Reason::Unexplained(self.word().to_owned())))
+    }
+
+    /// Nothing, when it has no property but of `keys`.
+    ///
+    /// # Errors
+    ///
+    /// With the first that is not.
+    pub(crate) fn properties_only(self, keys: &[&str]) -> Result<(), Refusal> {
+        let mut named = self.kdl.entries().iter().filter_map(KdlEntry::name);
+        let other = named.find(|key| !keys.contains(&key.value()));
+        let refuse = |key: &KdlIdentifier| {
+            self.refuse(Reason::Property(self.word().to_owned(), key.value().to_owned()))
+        };
+        other.map_or(Ok(()), |key| Err(refuse(key)))
+    }
+
+    /// Nothing, when it has no property but of `keys`, and no line inside.
+    ///
+    /// # Errors
+    ///
+    /// With the first property that is not, or the first line inside.
+    pub(crate) fn only(self, keys: &[&str]) -> Result<(), Refusal> {
+        self.properties_only(keys)?;
+        let inner = self.kdl.iter_children().next().map(|inner| inner.name().value().to_owned());
+        inner
+            .map_or(Ok(()), |inner| Err(self.refuse(Reason::Inside(self.word().to_owned(), inner))))
+    }
+
+    /// It as a rule reads it, with the lines inside it that `keep` keeps, and all inside those.
+    ///
+    /// # Errors
+    ///
+    /// When a value of it, or of a line inside, is none a rule reads, or a property is given twice.
+    pub(crate) fn config(self, keep: &dyn Fn(Self) -> bool) -> Result<Config, Refusal> {
+        let (mut arguments, mut properties) = (Vec::new(), Map::new());
+        for entry in self.kdl.entries() {
+            let value = Value::read(entry).map_err(|reason| self.refuse(reason))?.into();
+            let Some(key) = entry.name() else {
+                arguments.push(value);
+                continue;
+            };
+            if properties.insert(key.value().to_owned(), value).is_some() {
+                return Err(self.refuse(Reason::TwiceProperty(
+                    self.word().to_owned(),
+                    key.value().to_owned(),
+                )));
+            }
+        }
+        let inside = self.inside().into_iter().filter(|inner| keep(*inner));
+        let inside = inside.map(|inner| inner.config(&|_| true)).collect::<Result<_, _>>()?;
+        Ok(Config::new(self.word(), arguments, properties, inside))
+    }
 }

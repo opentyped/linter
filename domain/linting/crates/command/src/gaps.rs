@@ -7,9 +7,9 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock, locate};
+use arch::{Accepted, Arch, Lock, Stored, locate};
 use graph::{Graph, Target};
-use spec::{Layer, Located, Spec, empty, place};
+use spec::{Chain, File, Files, Layers, Spec};
 
 /// A file, and where the spec has no place for it: in the layer of that name, or in none when that
 /// is empty. Nothing when it has one.
@@ -17,13 +17,13 @@ type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
 pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
-    let repository = arch.repository(&arch.kept.locked()?)?;
+    let repository = arch.repository(arch.kept.locked()?.digests())?;
     let (spec, files) = (&repository.spec, &repository.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
     let listed = || files.iter().filter(|file| !own.contains(&&*file.path));
     let placed: Vec<Placed> =
-        listed().map(|file| (file.path.as_str(), lost(&spec.layers, locate(file)))).collect();
+        listed().map(|file| (file.path.as_str(), lost(spec.layers(), &locate(file)))).collect();
     let mut parts = Vec::new();
     for (layer, found) in whole(&placed) {
         let title = if layer.is_empty() {
@@ -33,23 +33,7 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
         };
         parts.push((title, found.iter().map(|(at, files)| counted(at, files)).collect()));
     }
-    let (mut unsaid, mut free) = (Vec::new(), Vec::new());
-    each(&spec.layers, &mut Vec::new(), false, &mut |names, layer, leveled| {
-        let name = format!("{} (arch.spec:{})", names.join("/"), layer.line);
-        if layer.description.is_none() || !leveled {
-            unsaid.push(name.clone());
-        }
-        if !is_held(spec, names) {
-            free.push(name);
-        }
-    });
-    parts.push(("layers that do not `describe` what they are, or how general".to_owned(), unsaid));
-    parts.push(("layers with no rule of their own".to_owned(), free));
-    let all: Vec<Located> = files.iter().map(locate).collect();
-    let idle = empty(&spec.layers, &all).into_iter();
-    let idle =
-        idle.map(|(layer, path)| format!("{} {path} (arch.spec:{})", layer.name, layer.line));
-    parts.push(("layers where no file is".to_owned(), idle.collect()));
+    parts.extend(unsaid(spec, &files.iter().map(locate).collect()));
     let unread: Vec<&str> =
         listed().filter(|file| file.language.is_none()).map(|file| file.path.as_str()).collect();
     if !unread.is_empty() {
@@ -66,14 +50,37 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     Ok(if said.is_empty() { "nothing: arch.spec has a place for all\n".to_owned() } else { said })
 }
 
-/// The layer `file` is in that has others inside, and not one for it; no name when it is in none.
-fn lost(layers: &[Layer], file: Located) -> Option<String> {
-    let (mut inside, mut names) = (layers, Vec::new());
-    for place in place(layers, file) {
-        inside = inside.iter().find(|layer| layer.name == place.layer).map_or(&[], |it| &it.layers);
-        names.push(place.layer);
+/// What `spec` leaves unsaid of its layers: what they are, what they are held to, and where of `files` they are.
+fn unsaid(spec: &Spec, files: &Files) -> [(String, Vec<String>); 3] {
+    let (mut unsaid, mut free) = (Vec::new(), Vec::new());
+    let layers = spec.layers();
+    for chain in layers.inside(&Chain::default()) {
+        let Some(layer) = layers.get(&chain) else { continue };
+        let name = format!("{chain} ({})", layer.line());
+        // A layer is as general as the nearest around it that says so.
+        if layer.description().is_none() || layer.level().is_none() {
+            unsaid.push(name.clone());
+        }
+        if !is_held(spec, &chain) {
+            free.push(name);
+        }
     }
-    (names.is_empty() || !inside.is_empty()).then(|| names.join("/"))
+    let idle = layers.unmatched(files).into_iter().filter_map(|unmatched| {
+        let layer = layers.get(&unmatched.layer)?;
+        Some(format!("{} {} ({})", layer.name(), unmatched.pattern, layer.line()))
+    });
+    [
+        ("layers that do not `describe` what they are, or how general".to_owned(), unsaid),
+        ("layers with no rule of their own".to_owned(), free),
+        ("layers where no file is".to_owned(), idle.collect()),
+    ]
+}
+
+/// The layer `file` is in that has others inside, and not one for it; no name when it is in none.
+fn lost(layers: Layers, file: &File) -> Option<String> {
+    let chain: Chain = layers.place(file).into_iter().map(|place| place.layer).collect();
+    let inside = layers.get(&chain).map(|layer| !layer.inner().is_empty());
+    (chain.names().is_empty() || inside == Some(true)).then(|| chain.to_string())
 }
 
 /// Those of `files` that have no place, by the layer that has none for them: a directory instead
@@ -134,26 +141,9 @@ fn unsure_imports(graph: &Graph) -> Vec<String> {
     most(counts).iter().map(|(name, count)| format!("{name} ({count})")).collect()
 }
 
-/// Tells `each` of every one of `layers` and those inside, with the names down to it, and whether
-/// it or one around it says how general it is.
-fn each<'a>(
-    layers: &'a [Layer],
-    names: &mut Vec<String>,
-    leveled: bool,
-    tell: &mut impl FnMut(&[String], &'a Layer, bool),
-) {
-    for layer in layers {
-        let leveled = leveled || layer.level.is_some();
-        names.push(layer.name.clone());
-        tell(names, layer, leveled);
-        each(&layer.layers, names, leveled, tell);
-        names.pop();
-    }
-}
-
-/// Whether a check is written in the layer called `names`, or in one inside it.
-fn is_held(spec: &Spec, names: &[String]) -> bool {
-    spec.checks.iter().any(|check| check.layers.starts_with(names))
+/// Whether a check is written in the layer of `chain`, or in one inside it.
+fn is_held(spec: &Spec, chain: &Chain) -> bool {
+    spec.checks().iter().any(|check| check.chain().names().starts_with(chain.names()))
 }
 
 /// What is `at` a path: how many files, and of what kind, when it is a directory.

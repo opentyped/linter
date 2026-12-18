@@ -21,11 +21,10 @@ impl From<u32> for Line {
     }
 }
 
-/// A line of arch.spec, as the spec counts it.
-impl From<usize> for Line {
-    fn from(number: usize) -> Self {
-        // A spec is read whole, as text: it has fewer lines than `u32` counts.
-        Self(number as u32)
+/// A line of arch.spec.
+impl From<spec::Line> for Line {
+    fn from(line: spec::Line) -> Self {
+        Self(line.number())
     }
 }
 

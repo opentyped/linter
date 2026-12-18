@@ -1,15 +1,15 @@
 //! What `linter:allow` comments let off.
 
 use graph::{Allow, File};
-use spec::Rule;
+use spec::{Name, Rules};
 
 use crate::{fault::Fault, finding::Finding, report::Report};
 
 /// Lets off in `report` what the comments of `file` cover. One that names no rule, a rule not of
 /// `rules`, or no reason lets nothing off; that, or a rule of it that finds nothing there, is told.
-pub(crate) fn let_off(file: &File, rules: &[Rule], report: &mut Report) {
+pub(crate) fn let_off(file: &File, rules: &Rules, report: &mut Report) {
     for allow in &file.allows {
-        let unknown = allow.rules.iter().find(|name| !rules.iter().any(|rule| rule.name == **name));
+        let unknown = allow.rules.iter().find(|name| !rules.contains(&Name::from(name.as_str())));
         let fault = if allow.rules.is_empty() {
             Some(Fault::CommentWithoutRule(file, allow))
         } else if let Some(rule) = unknown {

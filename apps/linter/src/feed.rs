@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
 use serde::Serialize;
-use spec::{Layer, place};
+use spec::{Chain, Layers};
 use ts_rs::TS;
 
 /// A repository: its files, where they belong and what they use.
@@ -34,7 +34,8 @@ struct Told {
 impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { root, spec, graph, .. } = arch.repository(&arch.kept.locked()?)?;
+        let Repository { root, spec, graph, .. } =
+            arch.repository(arch.kept.locked()?.digests())?;
         let links = Links::of(&graph);
         let clusters = links.clusters(&graph)?;
         let mut cluster_of = HashMap::new();
@@ -48,12 +49,14 @@ impl Sent {
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let file = |file: &usize| {
             let file = &graph.files[*file];
-            let places = place(&spec.layers, locate(file)).into_iter();
+            let places = spec.layers().place(&locate(file)).into_iter();
             Told {
                 path: file.path.clone(),
                 lines: graph.nodes_of(file)[0].span.lines(),
                 test: file.test,
-                places: places.map(|place| (place.layer, place.instance)).collect(),
+                places: places
+                    .map(|place| (place.layer.to_string(), place.instance.into()))
+                    .collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
@@ -64,21 +67,19 @@ impl Sent {
         let name = root.file_name().map(|name| name.to_string_lossy().into_owned());
         Ok(Self {
             name: name.unwrap_or_default(),
-            layers: names(&spec.layers, ""),
+            layers: names(spec.layers()),
             files: shown.iter().map(file).collect(),
             links: links.flatten().collect(),
         })
     }
 }
 
-/// The names of `layers` and those inside them, as the spec has them, under `around`.
-fn names(layers: &[Layer], around: &str) -> Vec<String> {
-    let of = |layer: &Layer| {
-        let name = format!("{around}{}", layer.name);
-        let inside = names(&layer.layers, &format!("{name} / "));
-        std::iter::once(name).chain(inside).collect::<Vec<_>>()
+/// The names of `layers` and those inside them, as the spec has them, each with those around it.
+fn names(layers: Layers) -> Vec<String> {
+    let name = |chain: &Chain| {
+        chain.names().iter().map(ToString::to_string).collect::<Vec<_>>().join(" / ")
     };
-    layers.iter().flat_map(of).collect()
+    layers.inside(&Chain::default()).iter().map(name).collect()
 }
 
 #[cfg(test)]
