@@ -1,7 +1,3 @@
-mod comment;
-pub(crate) mod comments;
-pub(crate) mod excepts;
-pub(crate) mod fault;
 pub(crate) mod finding;
 pub(crate) mod line;
 

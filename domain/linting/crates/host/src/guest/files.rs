@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use spec::Path;
-
 use crate::{
     bindings::opentyped::linter::files::{Host, Place},
     layout::Layout,
@@ -48,12 +46,8 @@ impl Host for Files {
     }
 
     fn places(&mut self, path: String) -> Vec<Place> {
-        let (all, layers) = (&self.repository.graph.files, self.repository.spec.layers());
-        // They are sorted by path. A path that is no file is placed as it is written.
-        let places = match all.binary_search_by(|file| file.path.as_str().cmp(&path)) {
-            Ok(at) => self.layout.of(at as u32).to_vec(),
-            Err(_) => layers.place(&spec::File::Plain(Path::from(&*path))),
-        };
-        places.into_iter().map(Place::from).collect()
+        let Repository { spec, graph, .. } = &*self.repository;
+        let places = self.layout.place(spec, graph, &path).into_iter();
+        places.map(Place::from).collect()
     }
 }

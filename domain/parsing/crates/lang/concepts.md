@@ -23,12 +23,13 @@ source order.
 A name, an extension, a glob, a rule, a module's address and its digest are text: nothing is asked of them here
 but their text.
 
-### Let-offs (module `suppression`, layer 1)
+### `linter:allow` comments (module `allow`, layer 1)
 
-- **`Suppression`** — a comment that lets findings off. Holds the line it is on, its rules, why (the text after `--`,
-  empty where none) and a **`Reach`**: `File` or `Lines(lines)`. `Suppression::read(comment, closing, line, lines)`
-  or none: after its marks the first line starts `linter:allow` (it reaches what `lines` gives, asked only then) or
-  `linter:allow-file` (it reaches `File`), then rules parted by commas or spaces; the closing is no part of it.
+- **`Allow`** — a `linter:allow` comment, which lets findings off. Holds the line it is on, its rules, why (the text
+  after `--`, empty where none) and a **`Reach`**: `File` or `Lines(lines)`. `Allow::read(comment, closing, line,
+  lines)` or none: after its marks the first line starts `linter:allow` (it reaches what `lines` gives, asked only
+  then) or `linter:allow-file` (it reaches `File`), then rules parted by commas or spaces; the closing is no part of
+  it.
   Asked `reaches(line)`: its reach is `File`, or holds the line; what is on no line is the file's.
 
 ### The definition (module `definition`, layer 2)
@@ -104,7 +105,7 @@ knows a language, and the unit and the definition know nothing of each other.
 - **`Names`** — what a file names and the names it gives: its `Reference`s, its `Import`s (as the query captures
   them), its `LocalMap`, its `ExportMap`, its `Include`s, its test modules by name, its namespaces (each whole,
   outermost first). Asked `namespace()`: the innermost.
-- **`Unit`** — what one file says: its `Declaration`s, its `Piece`s, its `Names`, its `Suppression`s, and the first
+- **`Unit`** — what one file says: its `Declaration`s, its `Piece`s, its `Names`, its `Allow`s, and the first
   line that did not parse, or none.
 - **`Numbered`** — what holds numbers of a file's declarations: `after(first)` gives the same, each moved by `first`.
   A `DeclarationId`, each kind that holds one, `Option`s and `Vec`s of them, `LocalMap`, `Names` and the `Unit` are.
@@ -166,7 +167,7 @@ Unit
 │   ├── Import ── Point, Path, Given
 │   ├── LocalMap ── Space, Span;  ExportMap
 │   └── Include ── Point
-└── Suppression ── Reach ── Lines
+└── Allow ── Reach ── Lines
 ```
 
 ## 3. The order
@@ -174,11 +175,11 @@ Unit
 | Layer | Module | Uses |
 |---|---|---|
 | 6 | `parser` | reading, language, unit |
-| 5 | `reading` | language, specifier, definition, unit, suppression, 0 |
+| 5 | `reading` | language, specifier, definition, unit, allow, 0 |
 | 4 | `language` | definition, unit, 0 |
-| 3 | `specifier` · `unit` | definition · suppression, 0 — and not each other |
+| 3 | `specifier` · `unit` | definition · allow, 0 — and not each other |
 | 2 | `definition` | 0 |
-| 1 | `suppression` | 0 |
+| 1 | `allow` | 0 |
 | 0 | the primitives, one file each at the crate's root | nothing (but tree-sitter's node, which `Point` and `Lines` are made from) |
 
 There is no circle. The unit holds no language, so a unit can be made, numbered and asked with no grammar. A
@@ -236,7 +237,7 @@ reading::read:
             says (from the end of @locals.since to the end of @locals.until), else everywhere
         exports, includes, test modules (those that are marked as test code), namespaces (each in the one
             before where Here is Nothing, else only the first)
-    suppressions: each comment that is a let-off; beside code it reaches its line, else from it to the end of
+    allows: each `linter:allow` comment; beside code it reaches its line, else from it to the end of
         the next sibling that is no attribute of the same declaration, else its own line
     broken: the line of the first and innermost node that did not parse; where all did, of the first @broken
         that no @_x knows
@@ -260,7 +261,7 @@ Decided where the requirements leave it: the definition is TOML; an unmarked dec
 `@public` and `@private` the last counts; `@of` names the declaration a match's captures are said of; `@rest`
 carries a declaration's lines to its end; `@type` is a field's type as `@returns` is a function's; `@alias`, `@open`
 and `@but` give an import what its text does not; `@arguments` counts a reference's arity; `@shared` is
-re-exported, `@passed` is package-wide; a whole-file suppression holds for every finding of its rules; every branch
+re-exported, `@passed` is package-wide; a whole-file `linter:allow` holds for every finding of its rules; every branch
 of `#if … #endif` is read because the grammar keeps them all, which is why a grammar update is judged by it; the
 programs are checked by graph's tests, which load their grammars as a user does.
 
