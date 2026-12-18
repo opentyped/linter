@@ -6,6 +6,8 @@ use lang::{
     unit::declaration::{Kind, Param},
 };
 
+use crate::Target;
+
 /// What the types a declaration's signature writes were found to be, among the project's.
 #[derive(Clone, Debug, Default)]
 pub struct Types {
@@ -15,6 +17,10 @@ pub struct Types {
     pub owner: Option<DeclarationId>,
     /// What the type of each of its parameters is.
     pub params: Vec<ParamType>,
+    /// Of an `impl`, where its name leads: to the type it is for.
+    pub named: Option<Target>,
+    /// Of an `impl`, where each name it says it implements leads, in their order.
+    pub implemented: Vec<Target>,
 }
 
 /// What the type a parameter is written with was found to be.

@@ -14,8 +14,8 @@ use crate::{
 };
 
 /// What the checks of `verdicts` found, as `linter:allow` comments and the spec's excepts let
-/// it stand, and what the host finds itself of `repository`, its files placed by `places`;
-/// `unasked` are the rules that were not asked.
+/// what is not firm of it stand, and what the host finds itself of `repository`, its files placed
+/// by `places`; `unasked` are the rules that were not asked.
 pub(crate) fn judge(
     repository: &Repository,
     places: &Places,
@@ -46,9 +46,11 @@ pub(crate) fn judge(
     }
     for (check, verdict) in verdicts {
         let mut excepts = Excepts::new(check);
-        for finding in verdict.found.into_iter().map(|found| Finding::placed(found, check)) {
-            // The comments first: an except that covers only what they let off covers nothing.
-            if allows.let_off(&finding) || excepts.let_stand(&finding) {
+        for found in verdict.found {
+            let (firm, finding) = (found.firm, Finding::placed(found, check));
+            // Nothing lets off what is firm. The comments first: an except that covers only what
+            // they let off covers nothing.
+            if !firm && (allows.let_off(&finding) || excepts.let_stand(&finding)) {
                 report.excepted.push(finding);
             } else {
                 report.findings.push(finding);
@@ -63,4 +65,48 @@ pub(crate) fn judge(
     report.findings.sort();
     report.findings.dedup();
     report
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{collections::BTreeSet, path::PathBuf};
+
+    use graph::{Comment, File, Graph, Lines};
+
+    use super::judge;
+    use crate::{contract, places::Places, repository::Repository, verdict::Verdict};
+
+    #[test]
+    fn nothing_lets_off_what_is_firm() -> anyhow::Result<()> {
+        let spec = "rule \"x\" \"x.wasm\"\nx {\n    except \"src/**\" reason=\"as it was\"\n}\n";
+        let allow = "// linter:allow x -- as it was";
+        let comment = Comment { line: 1, text: allow.to_owned(), about: Lines::one(2) };
+        let mut graph = Graph::default();
+        graph.files.push(File {
+            path: "src/a.rs".to_owned(),
+            comments: vec![comment],
+            ..File::default()
+        });
+        let (root, untracked) = (PathBuf::new(), BTreeSet::new());
+        let repository = Repository { root, spec: spec.parse()?, graph, untracked };
+        let places = Places::new(&repository.spec, &repository.graph);
+        let check = &repository.spec.checks()[0];
+        let judged = |firm| {
+            let message = "is wrong".to_owned();
+            let found = contract::Finding {
+                path: "src/a.rs".to_owned(),
+                line: Some(2),
+                message,
+                hint: None,
+                firm,
+            };
+            let verdict = Verdict { found: vec![found], used: Vec::new() };
+            judge(&repository, &places, vec![(check, verdict)], Vec::new())
+        };
+        let is_it = |finding: &crate::finding::Finding| finding.message == "is wrong";
+        let (firm, loose) = (judged(true), judged(false));
+        assert!(firm.excepted.is_empty() && firm.findings.iter().any(is_it));
+        assert!(loose.excepted.iter().any(is_it) && !loose.findings.iter().any(is_it));
+        Ok(())
+    }
 }

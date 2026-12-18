@@ -30,7 +30,8 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
   first line and how many lines; whether public; its parameters, the receiver aside, each with a name, a type as
   written, the project's declaration that type is (kind, name, file), and whether the type is from outside; what it
   returns, or a field's type, as written; the project's type it returns, alone, optional or with an error; the
-  project's type it is a member of; what it implements or extends, as written; its attributes as written
+  project's type it is a member of; what it implements or extends, as written; of an `impl`, where its name and each
+  it implements lead, as a name written does; its attributes as written
   (`deprecated(since = "1")`); a number for it and for the one around it; and what is directly inside it. The first
   declaration of a file is the file.
 - **A piece of code**: its shape (branch, arm, match, loop, closure, call, return, literal, comment); its text; its
@@ -57,7 +58,8 @@ Nothing else: no clock, no network, nothing written.
 
 - To the linter: what the rule is; and for one line on one area, its findings, or a refusal: a sentence for who
   wrote the spec, which the linter puts after the line's number.
-- A finding: a path from the root, the root being the empty path; a line or none; a message; what to do, or nothing.
+- A finding: a path from the root, the root being the empty path; a line or none; a message; what to do, or nothing;
+  whether it is firm, which nothing lets off.
   One about the spec is of the spec itself, and the linter gives it the line that asked.
 - To a rule: all it is given, above, and what the rules below say.
 

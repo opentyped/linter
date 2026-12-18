@@ -20,7 +20,8 @@ page are made of.
   Every function of this crate that passes a declaration passes a `DeclarationId`; a file is still a bare `u32`,
   its index in the graph's files.
 - `Types`, `ParamType` (`declaration/signature.rs`): what the types a declaration's signature writes were found to
-  be: what it makes, its owner, each parameter's type. Beside them `signature::line`, the whole signature in one
+  be: what it makes, its owner, each parameter's type; of an `impl`, the `Target` its name leads to and that of
+  each it says it implements. Beside them `signature::line`, the whole signature in one
   line: `pub method save(conn: &Conn, count: u32): u32`.
 - `Occurrence` (`resolve/occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of
   the parser, in the order written. The parser's `Kind`, `Span` and `Name` (a path as written) are taken as they
@@ -117,7 +118,7 @@ page are made of.
 - `Reference` (`reference.rs`): a written name: the declaration it is in, line, `Name`, `Target`, test, imported.
 - `linking::link` (`linking.rs`): what each name every file writes is, on every core; `linking::signature::of`
   (`linking/signature.rs`): the `Types` of each declaration of a file, in their order: its owner (from those before
-  it), what it makes, each parameter's type.
+  it), what it makes, each parameter's type, and where an `impl`'s names lead.
 
 **What search and the page are made of**, `mention.rs`, `text.rs` and `tie.rs`:
 

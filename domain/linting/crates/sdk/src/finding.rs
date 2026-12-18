@@ -9,6 +9,7 @@ pub struct Finding {
     location: Location,
     message: String,
     hint: Option<String>,
+    firm: bool,
 }
 
 /// Where a finding is.
@@ -25,13 +26,13 @@ impl Finding {
     #[must_use]
     pub fn at(path: &Path, line: impl Into<Option<Line>>, message: impl Into<String>) -> Self {
         let location = Location::At(path.clone(), line.into());
-        Self { location, message: message.into(), hint: None }
+        Self { location, message: message.into(), hint: None, firm: false }
     }
 
     /// Something wrong with what the spec says.
     #[must_use]
     pub fn of_spec(message: impl Into<String>) -> Self {
-        Self { location: Location::Spec, message: message.into(), hint: None }
+        Self { location: Location::Spec, message: message.into(), hint: None, firm: false }
     }
 
     /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the code is.
@@ -63,15 +64,20 @@ impl Finding {
     pub fn hinted(self, hint: Option<String>) -> Self {
         Self { hint, ..self }
     }
-}
 
-impl From<Finding> for contract::Finding {
-    fn from(finding: Finding) -> Self {
-        let (path, line) = match finding.location {
+    /// The same, and nothing lets it off: neither a `linter:allow` comment nor an `except`.
+    #[must_use]
+    pub fn firm(self) -> Self {
+        Self { firm: true, ..self }
+    }
+
+    /// As it is sent to the linter.
+    pub(crate) fn sent(self) -> contract::Finding {
+        let (path, line) = match self.location {
             Location::Spec => (SPEC.to_owned(), None),
             Location::At(path, line) => (path.text().to_owned(), line.map(u32::from)),
         };
-        Self { path, line, message: finding.message, hint: finding.hint }
+        contract::Finding { path, line, message: self.message, hint: self.hint, firm: self.firm }
     }
 }
 

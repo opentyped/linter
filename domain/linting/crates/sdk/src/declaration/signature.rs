@@ -1,4 +1,4 @@
-use super::{Id, Param, Symbol};
+use super::{Id, Lead, Param, Symbol};
 
 /// What a declaration says beside its name: what it takes and gives, what it is a member of and implements,
 /// and its attributes.
@@ -15,6 +15,10 @@ pub struct Signature {
     pub owner: Option<Id>,
     /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
     pub implements: Vec<String>,
+    /// Of an `impl`, where its name leads: to the type it is for.
+    pub named: Option<Lead>,
+    /// Of an `impl`, where each of `implements` leads, in its order.
+    pub implemented: Vec<Lead>,
     /// Its attributes, as written: `deprecated(since = "1")`.
     pub attributes: Vec<String>,
 }

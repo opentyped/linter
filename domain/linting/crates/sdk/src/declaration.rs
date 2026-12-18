@@ -3,6 +3,7 @@
 mod id;
 mod kind;
 mod kinds;
+mod lead;
 mod param;
 mod signature;
 mod span;
@@ -10,6 +11,7 @@ mod symbol;
 
 pub use id::Id;
 pub use kinds::Kinds;
+pub use lead::Lead;
 pub use param::Param;
 pub use signature::Signature;
 pub use span::Span;
@@ -43,6 +45,8 @@ impl From<code::Declaration> for Declaration {
             makes: told.makes.map(Symbol::from),
             owner: told.owner.map(Id::new),
             implements: told.implements,
+            named: told.named.map(Lead::from),
+            implemented: told.implemented.into_iter().map(Lead::from).collect(),
             attributes: told.attributes,
         };
         Self {

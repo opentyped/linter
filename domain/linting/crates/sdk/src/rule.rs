@@ -4,7 +4,7 @@ use syn::{
     parse::{ParseStream, Parser},
 };
 
-use crate::{Area, Programs, Repository, Verdict, contract};
+use crate::{Area, Finding, Programs, Repository, Verdict, contract};
 
 /// What a rule that checks with `check` answers the linter for one line on one area: what it found, or why
 /// the line cannot be checked. Its own refusal is told as it is; else what the line has that it never read
@@ -24,7 +24,7 @@ pub fn serve(
     if let Some(refusal) = setting.unread() {
         return Err(refusal.to_string());
     }
-    Ok(found.into_iter().map(contract::Finding::from).collect())
+    Ok(found.into_iter().map(Finding::sent).collect())
 }
 
 /// What `source`, a source file, says of itself: its inner doc, as `//!`, `/*! */` or `#![doc = …]` write it,

@@ -4,7 +4,7 @@ use graph::{DeclarationId, Graph, ParamType};
 
 use crate::{
     contract::opentyped::linter::code::{
-        Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Target,
+        Declaration, Declared, Host, Kind, Lead, Name, Origin, Param, Piece, Reference, Target,
     },
     places::Places,
     repository::Repository,
@@ -47,6 +47,51 @@ impl Code {
             declared,
         }
     }
+
+    /// What `node` is, as rules are told.
+    fn declaration(&self, node: &graph::Declaration) -> Declaration {
+        let graph = &self.repository.graph;
+        let around = graph.around(node).filter(|node| node.syntax.kind == graph::Kind::Module);
+        let mut scope: Vec<String> = around.map(|node| node.syntax.name.clone()).collect();
+        scope.reverse();
+        let signature = &node.syntax.signature;
+        let param = |(param, found): (&graph::Param, &ParamType)| Param {
+            name: param.name.clone(),
+            type_: param.written.as_ref().map(|written| written.text.clone()),
+            of: match found {
+                ParamType::Of(at) => Some(declared(graph, *at)),
+                ParamType::Unknown | ParamType::Outside => None,
+            },
+            outside: *found == ParamType::Outside,
+        };
+        Declaration {
+            id: node.id.into(),
+            parent: node.syntax.parent.map(u32::from),
+            kind: node.syntax.kind.into(),
+            name: node.syntax.name.clone(),
+            path: graph.path(node).to_owned(),
+            line: node.syntax.lines.first,
+            lines: node.syntax.size(),
+            public: node.syntax.public,
+            params: signature.params.iter().zip(&node.types.params).map(param).collect(),
+            returns: signature.returns.clone(),
+            makes: node.types.makes.map(|at| declared(graph, at)),
+            of: signature.owner.clone(),
+            owner: node.types.owner.map(u32::from),
+            implements: signature.implements.clone(),
+            named: node.types.named.as_ref().map(|to| self.lead(to)),
+            implemented: node.types.implemented.iter().map(|to| self.lead(to)).collect(),
+            attributes: node.syntax.attributes.clone(),
+            scope,
+        }
+    }
+
+    /// Where a name a declaration says of itself leads, at `to`, as rules are told.
+    fn lead(&self, to: &graph::Target) -> Lead {
+        let graph = &self.repository.graph;
+        let declared = to.declaration().map(|at| declared(graph, at));
+        Lead { target: target(graph, &self.places, to), declared }
+    }
 }
 
 impl Host for Code {
@@ -54,14 +99,14 @@ impl Host for Code {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let nodes = graph.declarations_of(file).iter().filter(|node| !node.test);
-        nodes.map(|node| declaration(graph, node)).collect()
+        nodes.map(|node| self.declaration(node)).collect()
     }
 
     fn members(&mut self, declaration: u32) -> Vec<Declaration> {
         let graph = &self.repository.graph;
         let Some(node) = graph.declarations.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
-        nodes.map(|node| self::declaration(graph, node)).collect()
+        nodes.map(|node| self.declaration(node)).collect()
     }
 
     fn pieces(&mut self, path: String) -> Vec<Piece> {
@@ -96,41 +141,6 @@ impl Host for Code {
     fn is_spoken(&mut self, kind: Kind) -> bool {
         let word = graph::Kind::from(kind).into();
         self.repository.graph.languages.iter().any(|language| !language.definition.lacks(word))
-    }
-}
-
-/// What `node` of `graph` is, as rules are told.
-fn declaration(graph: &Graph, node: &graph::Declaration) -> Declaration {
-    let around = graph.around(node).filter(|node| node.syntax.kind == graph::Kind::Module);
-    let mut scope: Vec<String> = around.map(|node| node.syntax.name.clone()).collect();
-    scope.reverse();
-    let signature = &node.syntax.signature;
-    let param = |(param, found): (&graph::Param, &ParamType)| Param {
-        name: param.name.clone(),
-        type_: param.written.as_ref().map(|written| written.text.clone()),
-        of: match found {
-            ParamType::Of(at) => Some(declared(graph, *at)),
-            ParamType::Unknown | ParamType::Outside => None,
-        },
-        outside: *found == ParamType::Outside,
-    };
-    Declaration {
-        id: node.id.into(),
-        parent: node.syntax.parent.map(u32::from),
-        kind: node.syntax.kind.into(),
-        name: node.syntax.name.clone(),
-        path: graph.path(node).to_owned(),
-        line: node.syntax.lines.first,
-        lines: node.syntax.size(),
-        public: node.syntax.public,
-        params: signature.params.iter().zip(&node.types.params).map(param).collect(),
-        returns: signature.returns.clone(),
-        makes: node.types.makes.map(|at| declared(graph, at)),
-        of: signature.owner.clone(),
-        owner: node.types.owner.map(u32::from),
-        implements: signature.implements.clone(),
-        attributes: node.syntax.attributes.clone(),
-        scope,
     }
 }
 

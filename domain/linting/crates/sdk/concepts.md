@@ -26,11 +26,12 @@ is listed in section 3.
 - **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
   line's number. Made from any text, as the refusals of `setting` are.
-- **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, and a hint or none. *Alone*: the
+- **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, a hint or none, and whether it is firm:
+  what nothing lets off, neither a `linter:allow` comment nor an `except`. *Alone*: the
   wordings every rule shares, as constructors: `unmatched(glob)` ("no code is in", of the spec),
   `stray(path, allowed)` ("does not belong here", hint "what may be here: " and what is allowed), and
   `unformatted(path, command)` ("is not formatted", the command as hint). Any other finding is `at(path, line,
-  message)` or `of_spec(message)`; `hint` and `hinted` add how to fix it.
+  message)` or `of_spec(message)`; `hint` and `hinted` add how to fix it, `firm` that nothing lets it off.
   - **Location** (in `finding.rs`, the crate's own): where a finding is, one of `Spec` (the linter gives it the line
     that asked) or `At(path, line or none)`.
 - **Verdict**: what a rule answers for one line on one area: its Findings, or a Refusal.
@@ -98,7 +99,9 @@ is listed in section 3.
   project's type it is one of or none, and whether its type is from outside.
 - **Signature**: what a declaration says beside its name, as written. *Holds*: its Params, what it returns (or a
   field's type), the Symbol of the project's type it makes, the Id of the type it is a member of, what it implements
-  or extends, and its attributes.
+  or extends, and its attributes; of an `impl`, the Lead of its name and of each it implements.
+- **Lead** (`declaration/lead.rs`): where a name a declaration says of itself leads, as a Reference's does. *Holds*:
+  its Target, and the Symbol it names when the project declares that.
 
 ### `reference`: a name written, and where it leads
 
@@ -188,7 +191,7 @@ rule! ─ about, serve ─ Setting;  Area ─ Layer, Path;  Repository;  Program
 Repository
 ├─ File ─ Path, Instances ─ Instance ─ Layer, Path, Level;  Package ─ Path;  Home ─ Path
 ├─ Code
-│   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id
+│   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id;  Lead ─ Target, Symbol
 │   ├─ Pieces ─ Piece ─ Shape, Id, Line
 │   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path;  each a Bearer
 ├─ Manifest ─ Dependency ─ Purpose, Source, Line;  Offer ─ Path, Dependency
@@ -208,7 +211,7 @@ Name ─ Pattern ─ Bearer;  glob      Path ─ Glob
 | 2 | Refusal, Finding, Location, Verdict | 0, 1 |
 | 3 | Layer, Level's word; Filter; Programs, Command, Run, Root | 0–2 |
 | 4 | Area; Instance, Instances (`file/`) | 0–3 |
-| 4 | Declaration, Id, Kind's words, Kinds, Span, Symbol, Param, Signature | 0–2 |
+| 4 | Declaration, Id, Kind's words, Kinds, Span, Symbol, Param, Signature, Lead | 0–2, Target |
 | 4 | Reference, Target, Origin, Origins | 0, 1 |
 | 4 | Dependency, Purpose, Source, Manifest, Offer | 0, 1 |
 | 5 | File, Home, Package | 0–4 |

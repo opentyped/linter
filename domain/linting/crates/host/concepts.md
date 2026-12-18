@@ -160,7 +160,8 @@ judge(repository, places, verdicts, unasked):
   for each (check, verdict) of verdicts, in spec order:
     excepts = Excepts(check)
     for each found of verdict: finding = Finding.placed(found, check)
-      if allows.let_off(finding) or excepts.let_stand(finding): excepted += finding   -- comments first
+      if not found.firm and (allows.let_off(finding) or excepts.let_stand(finding)):
+        excepted += finding                                           -- comments first
       else findings += finding
     faults += excepts.idle()
   faults += allows.idle(unasked)

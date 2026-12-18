@@ -1,4 +1,4 @@
-package opentyped:linter@0.4.0;
+package opentyped:linter@0.5.0;
 
 /// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
 interface files {
@@ -84,6 +84,10 @@ interface code {
         owner: option<u32>,
         /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
         implements: list<string>,
+        /// Of an `impl`, where its name leads: to the type it is for.
+        named: option<lead>,
+        /// Of an `impl`, where each of `implements` leads, in its order.
+        implemented: list<lead>,
         attributes: list<string>,
         /// The names of the modules around it, outermost first.
         scope: list<string>,
@@ -112,6 +116,13 @@ interface code {
         /// Whether its type is written, and nothing in it is of the project. When it is not, it
         /// may be, or is not known to be.
         outside: bool,
+    }
+
+    /// Where a name a declaration says of itself leads, as a reference's does.
+    record lead {
+        target: target,
+        /// What it names, when the project declares that: past what `target` passes on.
+        declared: option<declared>,
     }
 
     /// Something declared in the project, told from elsewhere.
@@ -321,6 +332,8 @@ world rule {
         message: string,
         /// How to fix it.
         hint: option<string>,
+        /// Whether nothing lets it off: neither a `linter:allow` comment nor an `except`.
+        firm: bool,
     }
 
     /// What it is for and how a spec says it, in Markdown: `` `name`: … ``, then a ```kdl block.

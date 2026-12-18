@@ -36,7 +36,8 @@ pub(crate) fn of(
         let params = params.map(|param| self::param(env, declaration, param, &found)).collect();
         let makes = declaration.syntax.signature.makes.as_ref();
         let makes = makes.and_then(|makes| type_named(env, declaration.id, makes));
-        all.push(Types { makes, owner, params });
+        let (named, implemented) = implementing(env, declaration);
+        all.push(Types { makes, owner, params, named, implemented });
     }
     all
 }
@@ -74,6 +75,32 @@ fn owner(
         }
         _ => syntax.signature.owner.as_ref().and_then(|of| type_named(env, id, of)),
     }
+}
+
+/// Of `declaration`, when it is an `impl`: where its name leads, and each name it says it implements,
+/// in `env`.
+fn implementing(env: &Environment, declaration: &Declaration) -> (Option<Target>, Vec<Target>) {
+    let syntax = &declaration.syntax;
+    if syntax.kind != Kind::Impl {
+        return (None, Vec::new());
+    }
+    let lead = |name: &str| lead(env, declaration.id, name);
+    let implemented = syntax.signature.implements.iter().map(|name| lead(name));
+    (lead(&syntax.name), implemented.map(|lead| lead.unwrap_or(Target::Unknown)).collect())
+}
+
+/// Where the type `written` at `node` leads, as a reference to it does: nothing where it is local,
+/// as a type parameter is.
+fn lead(env: &Environment, node: DeclarationId, written: &str) -> Option<Target> {
+    let units = env.units;
+    let language = units.file(node).language.as_ref()?;
+    let modules = &language.definition.modules;
+    let site = Site::new(units, node, language);
+    let want = Want { role: Role::Type, arity: modules.arity(written) };
+    let (text, rooted) = modules.unrooted(modules.plain(written).trim());
+    let path = lang::unit::Name { text: text.to_owned(), member: None, rooted };
+    let (_, lead) = look(env, site, want, &path)?;
+    Some(lead.told(units, &env.table.overloads).target(units))
 }
 
 /// The type of the project called `name` at `node`.
