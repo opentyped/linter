@@ -33,11 +33,11 @@ impl Ecosystem {
             let says = package.manifest.workspace.clone()?;
             Some(Workspace::new(&self.language, &package.path, says))
         });
-        let mut workspaces: Vec<Workspace> = roots.collect();
+        let mut workspaces: Vec<Workspace> = roots.collect::<Result<_>>()?;
         let files = packaging.workspace.as_deref().map(called).transpose()?;
         for (path, text) in files.into_iter().flatten() {
             let says = self.packager.gather(&text).with_context(|| path.clone())?;
-            workspaces.push(Workspace::new(&self.language, &path, says));
+            workspaces.push(Workspace::new(&self.language, &path, says)?);
         }
         Ok((packages, workspaces))
     }

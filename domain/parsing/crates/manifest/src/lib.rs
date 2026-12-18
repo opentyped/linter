@@ -4,9 +4,11 @@
 mod bindings;
 mod ecosystem;
 mod exports;
+mod glob;
 mod lead;
 mod mapping;
 mod mappings;
+mod members;
 mod package;
 mod packager;
 mod packages;

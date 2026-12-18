@@ -4,11 +4,12 @@
 use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::{Context as _, Result};
-use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use word::path::{above, along, parent, within};
 
 use crate::{Aliasing, Spot};
-use crate::{Ecosystem, Package, lead::Lead, mapping::Mapping, mappings::Mappings, tree::Tree};
+use crate::{
+    Ecosystem, Package, glob::Glob, lead::Lead, mapping::Mapping, mappings::Mappings, tree::Tree,
+};
 
 /// What each directory that has such a file says, by its path: for each kind of them, those that
 /// come first before others.
@@ -25,8 +26,8 @@ struct Setting {
     names: Mappings,
     /// The files it speaks for: all below it, when it does not say.
     files: Option<Vec<String>>,
-    include: Option<GlobSet>,
-    exclude: Option<GlobSet>,
+    include: Option<Vec<Glob>>,
+    exclude: Option<Vec<Glob>>,
     /// Those that speak for parts of what is below it.
     refers: Vec<Self>,
 }
@@ -89,13 +90,9 @@ impl Setting {
             Mapping::new(&one.name, one.paths.iter().map(|spot| full(from, spot)).collect())
         });
         let paths = |all: &Vec<Spot>| all.iter().map(|one| full("", one)).collect::<Vec<_>>();
-        let globs = |all| -> Result<GlobSet> {
-            let mut globs = GlobSetBuilder::new();
-            for glob in paths(all) {
-                let glob = GlobBuilder::new(&glob).literal_separator(true).build();
-                globs.add(glob.with_context(|| path.to_owned())?);
-            }
-            Ok(globs.build()?)
+        let globs = |all| -> Result<Vec<Glob>> {
+            let globs = paths(all).into_iter().map(|glob| glob.parse());
+            globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
         Ok(Self {
             names: names.collect(),
@@ -127,10 +124,11 @@ impl Setting {
             return true;
         }
         let included = match &self.include {
-            Some(include) => include.is_match(path),
+            Some(include) => include.iter().any(|glob| glob.matches(path)),
             None => self.files.is_none() && within(&self.directory, path),
         };
-        included && !self.exclude.as_ref().is_some_and(|exclude| exclude.is_match(path))
+        let excluded = self.exclude.iter().flatten().any(|glob| glob.matches(path));
+        included && !excluded
     }
 
     /// Where `text` may be, the first that is there counts: where the alias that says most of it

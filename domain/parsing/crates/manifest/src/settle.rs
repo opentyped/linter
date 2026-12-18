@@ -43,8 +43,7 @@ fn stated(manifest: &mut Manifest) -> impl Iterator<Item = &mut Dependency> {
 
 /// Says which of `workspaces` each of `packages` is in.
 fn group(packages: &mut [Package], workspaces: &[Workspace]) -> Result<()> {
-    let inside: Vec<Vec<usize>> =
-        workspaces.iter().map(|one| one.packages(packages)).collect::<Result<_>>()?;
+    let inside: Vec<Vec<usize>> = workspaces.iter().map(|one| one.packages(packages)).collect();
     let roots = |package: &Package| {
         let path = package.path.clone();
         (0..workspaces.len()).filter(move |at| workspaces[*at].path == path)
