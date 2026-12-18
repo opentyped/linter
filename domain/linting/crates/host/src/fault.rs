@@ -9,7 +9,7 @@ use std::{
 use graph::{Allow, File, Graph};
 use spec::{Check, Layer, Paths, Rule, Spec, Spoken, empty, overlap};
 
-use crate::{finding::Finding, line::Line, located::located, outcome::Ran, permission::Permission};
+use crate::{finding::Finding, layout::locate, line::Line, outcome::Ran, permission::Permission};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -50,7 +50,7 @@ impl<'a> Fault<'a> {
     pub(crate) fn overlaps(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let mut both: BTreeMap<(usize, usize), Self> = BTreeMap::new();
         for file in &graph.files {
-            let Some((first, later)) = overlap(&spec.layers, located(file)) else { continue };
+            let Some((first, later)) = overlap(&spec.layers, locate(file)) else { continue };
             let fault = || Self::Overlap { first, later, file: &file.path, more: 0 };
             both.entry((later.line, first.line)).and_modify(Self::one_more).or_insert_with(fault);
         }
@@ -64,7 +64,7 @@ impl<'a> Fault<'a> {
         let mut faults: Vec<Self> =
             spec.ignore.iter().flat_map(|paths| Self::unused_globs(paths, ignored)).collect();
         faults.extend(spec.tests.iter().flat_map(|paths| Self::unused_globs(paths, files)));
-        let all: Vec<_> = graph.files.iter().map(located).collect();
+        let all: Vec<_> = graph.files.iter().map(locate).collect();
         let empty = empty(&spec.layers, &all).into_iter();
         faults.extend(empty.map(|(layer, path)| Self::EmptyLayerPath { layer, path }));
         faults.extend(Self::unused_languages(spec, graph));

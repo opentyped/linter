@@ -459,7 +459,6 @@ dependencies = [
  "arch",
  "clap",
  "graph",
- "host",
  "schemars",
  "serde",
  "source",

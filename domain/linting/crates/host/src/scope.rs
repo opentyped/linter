@@ -1,13 +1,15 @@
 //! What one check covers: the request its rule is asked with.
 
 use anyhow::Result;
-use spec::{Check, inside, place};
+use graph::File;
+use spec::{Check, inside};
 
-use crate::{bindings::Request, located::located, repository::Repository};
+use crate::{bindings::Request, codebase::Codebase, repository::Repository};
 
 impl Request {
-    /// What `check` of the spec of `repository` covers: the files of its layer, or all.
-    pub(crate) fn new(check: &Check, repository: &Repository) -> Result<Self> {
+    /// What `check` covers in `codebase`: the files of its layer, or all.
+    pub(crate) fn new(check: &Check, codebase: &Codebase) -> Result<Self> {
+        let (repository, depth) = (&codebase.repository, check.layers.len());
         let layers = &repository.spec.layers;
         let outer = check.layers.split_last().map_or(&[][..], |(_, outer)| outer);
         let mut request = Self {
@@ -20,25 +22,28 @@ impl Request {
             sources: Vec::new(),
             untracked: Vec::new(),
         };
-        for file in &repository.graph.files {
-            let places = place(layers, located(file));
-            let within = places.iter().map(|place| &place.layer).take(check.layers.len());
-            if !within.eq(&check.layers) {
-                continue;
-            }
-            let instance = check.layers.len().checked_sub(1).map(|at| places[at].instance.clone());
-            let instance = instance.unwrap_or_default();
-            if !request.instances.contains(&instance) {
-                request.instances.push(instance);
-            }
-            request.files.push(file.path.clone());
-            if repository.untracked.binary_search(&file.path).is_ok() {
-                request.untracked.push(file.path.clone());
-            }
-            if file.language.is_some() && !file.test {
-                request.sources.push(file.path.clone());
+        for (at, file) in (0..).zip(&repository.graph.files) {
+            let places = codebase.layout.of(at);
+            if places.iter().map(|place| &place.layer).take(depth).eq(&check.layers) {
+                // At the top, the instance is the root.
+                let instance = depth.checked_sub(1).map_or("", |at| &places[at].instance);
+                request.add(file, instance, repository);
             }
         }
         Ok(request)
+    }
+
+    /// Adds `file` of `repository`, in `instance` of the check's layer.
+    fn add(&mut self, file: &File, instance: &str, repository: &Repository) {
+        if !self.instances.iter().any(|one| one == instance) {
+            self.instances.push(instance.to_owned());
+        }
+        self.files.push(file.path.clone());
+        if repository.untracked.binary_search(&file.path).is_ok() {
+            self.untracked.push(file.path.clone());
+        }
+        if file.language.is_some() && !file.test {
+            self.sources.push(file.path.clone());
+        }
     }
 }

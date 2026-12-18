@@ -7,6 +7,7 @@ use spec::Check;
 use crate::{
     allows,
     bindings::Request,
+    codebase::Codebase,
     excepts,
     fault::Fault,
     finding::Finding,
@@ -25,7 +26,8 @@ use crate::{
 /// When a check fails: the first in the spec, every time.
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
-    let outcomes = spec.checks.par_iter().map(|check| outcome(check, repository, modules, trust));
+    let codebase = Codebase::new(Arc::clone(repository));
+    let outcomes = spec.checks.par_iter().map(|check| outcome(check, &codebase, modules, trust));
     let outcomes: Vec<Outcome> = outcomes.collect();
     let mut ran = Vec::new();
     for (check, outcome) in spec.checks.iter().zip(outcomes) {
@@ -40,25 +42,21 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
 }
 
 /// What `check` comes to. One that fails stops no other.
-fn outcome(
-    check: &Check,
-    repository: &Arc<Repository>,
-    modules: &ModuleMap,
-    trust: Trust,
-) -> Outcome {
+fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust) -> Outcome {
     let tried = || -> Result<Outcome> {
-        let rule = repository.spec.rules.iter().find(|rule| rule.name == check.config.name);
+        let rules = &codebase.repository.spec.rules;
+        let rule = rules.iter().find(|rule| rule.name == check.config.name);
         if rule.is_some_and(|rule| !trust.asks(rule)) {
             return Ok(Outcome::NotAsked);
         }
-        let request = Request::new(check, repository)?;
+        let request = Request::new(check, codebase)?;
         if request.files.is_empty() {
             return Ok(Outcome::Empty);
         }
         let Some((rule, module)) = rule.zip(modules.get(&check.config.name)) else {
             bail!("not loaded");
         };
-        Ok(Outcome::Ran(module.check(repository, &rule.run, &request)?))
+        Ok(Outcome::Ran(module.check(codebase, &rule.run, &request)?))
     };
     let failed = |error: anyhow::Error| {
         Outcome::Failed(error.context(format!("arch.spec:{}: {}", check.line, check.config.name)))

@@ -3,9 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
-use arch::{Arch, Repository};
+use arch::{Arch, Repository, locate};
 use graph::{File, Graph, Target};
-use host::located;
 use spec::{Layer, Level, place};
 
 /// What there is of a layer, or of a directory that is in none.
@@ -43,11 +42,11 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
     let repository = arch.repository(&arch.kept.locked()?)?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
-        let places = place(&repository.spec.layers, located(file));
+        let places = place(&repository.spec.layers, locate(file));
         places.into_iter().map(|place| place.layer).collect()
     };
     for file in &repository.graph.files {
-        let places = place(&repository.spec.layers, located(file));
+        let places = place(&repository.spec.layers, locate(file));
         let mut name = Vec::new();
         for place in &places {
             name.push(place.layer.clone());

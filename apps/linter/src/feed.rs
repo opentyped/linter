@@ -4,7 +4,7 @@ use graph::Links;
 use std::collections::HashMap;
 
 use anyhow::Result;
-use arch::{Arch, Repository, located};
+use arch::{Arch, Repository, locate};
 use serde::Serialize;
 use spec::{Layer, place};
 use ts_rs::TS;
@@ -48,7 +48,7 @@ impl Sent {
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let file = |file: &usize| {
             let file = &graph.files[*file];
-            let places = place(&spec.layers, located(file)).into_iter();
+            let places = place(&spec.layers, locate(file)).into_iter();
             Told {
                 path: file.path.clone(),
                 lines: graph.nodes_of(file)[0].span.lines(),

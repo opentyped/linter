@@ -7,9 +7,8 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock};
+use arch::{Accepted, Arch, Lock, locate};
 use graph::{Graph, Target};
-use host::located;
 use spec::{Layer, Located, Spec, empty, place};
 
 /// A file, and where the spec has no place for it: in the layer of that name, or in none when that
@@ -24,7 +23,7 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
     let listed = || files.iter().filter(|file| !own.contains(&&*file.path));
     let placed: Vec<Placed> =
-        listed().map(|file| (file.path.as_str(), lost(&spec.layers, located(file)))).collect();
+        listed().map(|file| (file.path.as_str(), lost(&spec.layers, locate(file)))).collect();
     let mut parts = Vec::new();
     for (layer, found) in whole(&placed) {
         let title = if layer.is_empty() {
@@ -46,7 +45,7 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     });
     parts.push(("layers that do not `describe` what they are, or how general".to_owned(), unsaid));
     parts.push(("layers with no rule of their own".to_owned(), free));
-    let all: Vec<Located> = files.iter().map(located).collect();
+    let all: Vec<Located> = files.iter().map(locate).collect();
     let idle = empty(&spec.layers, &all).into_iter();
     let idle =
         idle.map(|(layer, path)| format!("{} {path} (arch.spec:{})", layer.name, layer.line));

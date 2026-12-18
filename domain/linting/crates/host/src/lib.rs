@@ -4,7 +4,7 @@
 
 mod allows;
 mod bindings;
-mod code;
+mod codebase;
 mod excepts;
 mod fault;
 mod finding;
@@ -12,11 +12,9 @@ mod guest;
 mod layout;
 mod line;
 mod lint;
-mod located;
 mod module;
 mod modules;
 mod outcome;
-mod packages;
 mod permission;
 mod program;
 mod refusal;
@@ -28,9 +26,9 @@ mod shell;
 mod trust;
 
 pub use finding::Finding;
+pub use layout::locate;
 pub use line::Line;
 pub use lint::lint;
-pub use located::located;
 pub use module::describe;
 pub use modules::ModuleMap;
 pub use report::Report;
