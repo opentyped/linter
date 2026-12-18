@@ -11,8 +11,9 @@ use std::{fmt, str::FromStr};
 
 use serde::Deserialize;
 
+pub(crate) use self::grammar::Grammar;
 pub(crate) use self::query::Query;
-pub use self::{grammar::Grammar, modules::ModuleSystem, packaging::Packaging, scope::Scope};
+pub use self::{modules::ModuleSystem, packaging::Packaging, scope::Scope};
 use crate::unit::declaration::Kind;
 
 /// A language's file, as written in `languages/`.
@@ -28,7 +29,7 @@ pub struct Definition {
     /// Languages of one family import each other's files; its own name if not said.
     family: Option<String>,
     /// Its grammars: more than one when some files are written in a dialect.
-    pub grammars: Vec<Grammar>,
+    pub(crate) grammars: Vec<Grammar>,
     /// What marks a directory of code that was installed or built, as the language or its own
     /// tools define it: a directory's name, or after `/` a file they put in it. A language
     /// where nothing does says so: `[]`.
@@ -57,8 +58,7 @@ impl Definition {
     #[must_use]
     pub fn reads(&self, path: &str) -> bool {
         let end = path.rsplit_once('.').map(|(_, end)| end);
-        let known = self.grammars.iter().flat_map(|grammar| &grammar.extensions);
-        end.is_some_and(|end| known.into_iter().any(|known| known == end))
+        end.is_some_and(|end| self.grammars.iter().any(|grammar| grammar.reads(end)))
     }
 
     /// Whether it has no such kind or shape at all, by its word: a rule that asks for one is

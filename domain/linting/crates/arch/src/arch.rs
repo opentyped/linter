@@ -13,7 +13,7 @@ use source::{
     Cache, Entries, Repository, Root, Sha256,
     wasm::{Location, PinMap},
 };
-use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
+use spec::{Added, Digest, DigestMap, Lock, Module, Quoted, Spec, Stored, module::Address};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -134,7 +134,7 @@ impl Arch {
     ///
     /// When the spec does not read, or a URL does not answer.
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
-        let spec: Spec = self.text.parse()?;
+        let spec = self.text.parse::<Spec>()?.finished()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::address) {
             let Ok(address) = url.parse::<source::Address>() else { continue };
@@ -176,7 +176,7 @@ impl Arch {
                 added.push(*entry);
             }
         }
-        let spec: Draft = text.parse()?;
+        let spec: Spec = text.parse()?;
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
             for other in others.map(Address::as_str) {
@@ -203,7 +203,7 @@ impl Arch {
         let text = addresses
             .iter()
             .fold(self.text.clone(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
-        text.parse::<Draft>()?;
+        text.parse::<Spec>()?;
         self.rewrite(text).map(drop)
     }
 
@@ -273,8 +273,8 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
 const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
 
-/// What a person does next, written below what holds already.
-const NEXT: &str = "\
+/// What a person does next, as comments below what holds already.
+const STEPS: &str = "\
 // Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
 //
 //     layer \"packages\" \"packages/*\" { uses }
@@ -301,5 +301,5 @@ fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
     let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = RULES.map(|(_, check)| check).join("\n");
     let (languages, rules) = (languages.join("\n"), rules.join("\n"));
-    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{NEXT}"))
+    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{STEPS}"))
 }

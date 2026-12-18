@@ -21,10 +21,10 @@ use crate::{
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
 
-/// The spec of a repository, read, with the modules it names as a lock pins them: what checking it takes, and
-/// describing and placing a file.
-pub struct Setup<'a> {
-    /// Whose it is.
+/// The linter of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
+/// the repository, says what a rule or language of the spec is, and how its languages see a file.
+pub struct Linter<'a> {
+    /// What is kept of the repository it lints.
     arch: &'a Arch,
     /// Its spec, read strictly.
     spec: Spec,
@@ -34,7 +34,7 @@ pub struct Setup<'a> {
     runtime: Engine,
 }
 
-impl<'a> Setup<'a> {
+impl<'a> Linter<'a> {
     /// That of `arch`, as it is locked.
     ///
     /// # Errors
@@ -42,7 +42,7 @@ impl<'a> Setup<'a> {
     /// When it is not locked to its very text, the lock cannot be read, or the spec does not read.
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()??;
-        let spec = arch.text().parse()?;
+        let spec = arch.text().parse::<Spec>()?.finished()?;
         Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
@@ -53,7 +53,7 @@ impl<'a> Setup<'a> {
     ///
     /// When the spec does not read, or the lock is there and cannot be read.
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
-        let spec = arch.text().parse()?;
+        let spec = arch.text().parse::<Spec>()?.finished()?;
         let last = arch.read::<Lock>()?;
         Ok(Self {
             arch,

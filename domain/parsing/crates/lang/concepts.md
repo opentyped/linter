@@ -14,7 +14,7 @@ source order.
 | Name | What it is | Holds | Asked |
 |---|---|---|---|
 | `Point` | a place in a text | line, byte | made `from` a syntax node: where it starts |
-| `Span` | a run of bytes | start, end | `holds(byte)`, `contains(span)`; `ALL` |
+| `Span` | a run of bytes | start, end | `holds(byte)`; `ALL` |
 | `Spans` | runs of bytes, in the order they start (the crate's own) | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is in it |
 | `Lines` | a run of whole lines | first, last | `one(line)`, `count()`, `holds(line)`; of a node to the end of another: what ends with a line's break ends on that line |
 | `Name` | a name as code writes it, of one part or more (`a::b`) | its text, what an import picks out of where it leads (or none), whether it is from the root | — |
@@ -24,12 +24,13 @@ asked of them here but their text.
 
 ### `linter:allow` comments (module `allow`, layer 1)
 
-- **`Allow`** — a `linter:allow` comment, which lets findings off. Holds the line it is on, its rules, why (the text
-  after `--`, empty where none) and a **`Reach`** (`allow::Reach`): `File` or `Lines(lines)`. `Allow::read(comment,
-  closing, line, lines)` or none: after its marks the first line starts `linter:allow` (it reaches what `lines`
-  gives, asked only then) or `linter:allow-file` (it reaches `File`), then rules parted by commas or spaces; the
-  closing is no part of it. Asked `reaches(line)`: its reach is `File`, or holds the line; what is on no line is the
-  file's.
+- **`Allow`** — a `linter:allow` comment, which lets findings off; the root gives it, and its module is the crate's
+  own. Holds the line it is on, its rules, why (the text after `--`, empty where none) and a **`Reach`**, the crate's
+  own: `File` or `Lines(lines)`. `Allow::read(comment, closing, line, lines)` or none: after its marks the first line
+  starts `linter:allow` (it reaches what `lines` gives, asked only once it is one) or `linter:allow-file` (it reaches
+  `File`), its word ending there (a comma, a space, `--` or nothing follows: `linter:allowed` is none), then rules
+  parted by commas or spaces; the closing is no part of it. Asked `reaches(line)`: its reach is `File`, or holds the
+  line; what is on no line is the file's.
 
 ### The unit (module `unit`, layer 2)
 
@@ -60,7 +61,8 @@ knows a language. The crate's root gives the unit's entities (`Unit`, `Declarati
 - **`Piece`** — one piece of code: `Shape`, the piece around it (by its place among its file's), the declaration it
   is in, `Lines`, whether an attribute holds it, its text (empty but of a call, a literal or a comment).
 - **`Reference`** — a name code uses: its declaration, `Point`, `Name`, **`Role`** (what it stands for where it is
-  written: `Value`, `Type`, `Member`, `MemberOrValue`: a member, else a value), where looking it up **`Start`**s
+  written: `Value`, `Type`, `Member`, `MemberOrValue`: a member, else a value; in that order, where one syntax is
+  captured as two, the first counts), where looking it up **`Start`**s
   (`Inside` the declaration, in the `Receiver` of the code it is in, `Outside` it in what it extends), and its arity
   or none.
 - **`Import`** — one path an import names: its declaration, `Point`, `Name` (with what it picks out), what it
@@ -76,7 +78,8 @@ knows a language. The crate's root gives the unit's entities (`Unit`, `Declarati
 - **`Unit`** — what one file says: its `Declaration`s, its `Piece`s, its `Names`, its `LocalMap`, its `ExportMap`,
   the namespaces it is in (each whole, outermost first), its test modules by name, its `Allow`s, and the first line
   that did not parse, or none.
-- **`Numbered`** — what holds numbers of a file's declarations: `after(first)` gives the same, each moved by `first`.
+- **`Numbered`** — what holds numbers of a file's declarations: `after(first)` gives the same, each moved by `first`,
+  how many declarations come before the file's.
   A `DeclarationId`, each kind that holds one, `Option`s and `Vec`s of them, `Names`, `LocalMap` and the `Unit` are.
   A piece's parent is no declaration, and stays.
 
@@ -86,7 +89,7 @@ The definition's types are the tables of its file, for that file is written by p
 The code takes the file's word where it is a good noun (`query`, `text`, `roots`, `scope`, `types`, `package`).
 Where the file's word is an adverb or a participle, or means another thing in this crate, the code keeps its noun
 and the field reads the file's word (`#[serde(rename)]`): published languages are written in it. The root gives the
-`Definition`; its parts are `definition::{Grammar, ModuleSystem, Packaging, Scope}`, theirs
+`Definition`; its parts are `definition::{ModuleSystem, Packaging, Scope}` and its own `Grammar`, theirs
 `definition::modules::{Anchor, Home, Spelling, Naming}` and `definition::scope::{Inheritance, Nesting, Typing}`.
 
 - **`Definition`** — a language's definition file (TOML), read whole with `parse()` (`FromStr`), with no grammar
@@ -96,6 +99,7 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
   said), `reads(path)` (by its last extension), `lacks(word)`, `tells(kind)`. Shown with `{}` (`Display`): what it
   is for who writes a spec, from its grammars, its `Packaging` and its `Query`.
 - **`Grammar`** — one grammar: its module's address, its digest, the extensions it reads, and query text of its own.
+  Asked `reads(extension)`. The crate's own: who loads a language is given each module's address and digest.
 - **`ModuleSystem`** — how imports become files, and how paths are written: the joint (`separator`), the words a
   path may start with (`roots`) and the **`Anchor`** each is (`Package`, `Home`, `Parent`; the file writes `here`
   for `Home`), the file's **`Home`** (`home`, the file's `here`: `Namespace`, `Module`, `Directory`, or `Nothing`,
@@ -115,7 +119,7 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
 - **`Spelling`** — how an import's text is written: the member joint, keyword, alias words, group marks, the words
   for everything (as an alias, for nothing), the generic opener, the word for the module itself, its **`Naming`**
   (what an import is called where its text says nothing: `Last`, `First`, `Declared`, the file's `inside`), and the
-  name of a file's nameless export.
+  name of a file's nameless export; that name alone is read outside the crate.
 - **`Packaging`** — how a language's packages are written down: manifest, workspace, the lists of files that name
   files of the project, the reader module and its digest, and its `library`. Handed on; shown with `{}`.
 - **`Query`** — the language's query: its `text`, patterns whose captures say what each syntax is, and what is said
@@ -125,13 +129,13 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
 
 ### The language (module `language`, layer 4)
 
-- **`Language`** — a definition with its grammars loaded. Holds the `Definition` and a `Dialect` for each grammar.
-  `Language::new(engine, definition, load)` loads each grammar's module from what `load` gives for its address and
-  digest.
+- **`Language`** — a definition with its grammars loaded. Holds the `Definition` and a `Dialect` for each grammar, in
+  the grammars' order. `Language::new(engine, definition, load)` loads each grammar's module from what `load` gives
+  for its address and digest. Asked `dialect(extension)`: that of the grammar that reads it.
 - **`Dialect`** — one grammar loaded with the language's query and its own after it, so its own patterns come last
-  and count: `.tsx` is a dialect of the language of `.ts`. Holds the extensions it reads, the grammar, the compiled
-  query, and the `Capture` of each capture word. Asked `reads(extension)`, `covers(definition)`: every kind but the
-  file and every shape is captured or lacked, not both, and what is lacked is a kind or shape.
+  and count: `.tsx` is a dialect of the language of `.ts`. Holds the grammar, the compiled query, and the `Capture`
+  of each capture word. Asked `covers(definition)`: every kind but the file and every shape is captured or lacked,
+  not both, and what is lacked is a kind or shape.
 - **`Capture`** — one word of the query's closed vocabulary: `Kind(k)`, `Shape(s)`, `Local(space)`, `Reference(role)`,
   one case for each other word, named for it (`ReturnsOf` for `@returns.of`, `LocalsSince` for `@locals.since`) but
   where the word is no noun (`Receiver` for `@given`) or the unit has the thing's name (`Include` for
@@ -149,10 +153,11 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
   node, or the `@rest` after it that ends last), `bytes(node)`.
 - **`Matches`** — every match of a dialect's query in a tree, in query order, without what an `@not` takes back:
   `Matches::of` drops what a capture claimed of a node (`claims()`) before the last `@not` on it, and the `@not`s.
-  Asked `captured(capture)` (each match's first), `captures()` (every one), `ids(capture)`, `said()` (what is said
-  of declarations in the order written, the parameters of a parameter left out), `references()` (each captured
-  reference, of one syntax the widest), `spans(capture)`.
-- **`Text`** — a file's text in its language: the text of a node or a span, on one line (`flat`), without the marks
+  Asked `captured(capture)` (each match's first), `captures()` (every one), `said()` (what is said of declarations
+  in the order written, the parameters of a parameter left out), `references()` (each match's first of each role,
+  in the order they start: of one syntax that patterns see less and more of the widest, of as wide the first
+  `Role`, and no part of a wider one captured too; decided in one sort), `spans(capture)`.
+- **`Text`** — a file's text in its language: the text of a node, on one line (`flat`), without the marks
   around a name, what a call calls, whether a node starts its line, all its lines. A node's line is its `Point`'s.
 - **`Region`** — a stretch of syntax the query gives one meaning (a kind, or a shape), from the node to what it ends
   with, each under the innermost that holds it, keeping the match that found it: of one node to one end, the last
@@ -163,7 +168,8 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
   `marks::test_modules`, those of the file's modules in files of their own; `marks::siblings(node)`, the named
   siblings after a node but extras, which a mark or a comment stands before.
 - **`Declarations`** — the declarations while they are read, each with the `Span` it is on (a `Declared`, in the
-  same file), and the syntax that declares them. Made by `Declarations::read(text, matches, stem)`, which runs its
+  same file), and the one map from a node to the declaration it declares (`by_node`), renumbered where clauses are
+  joined, so it stays true. Made by `Declarations::read(text, matches, stem)`, which runs its
   steps in their order and says why once; asked `around(node)`: the innermost that holds it, by position;
   `declares(node)`.
 - **`ParamTypes`** — the one type each parameter is of, by its name, and the literals that may be types in words.
@@ -222,6 +228,7 @@ Language::new(engine, definition, load) -> Language | error:
             -- no grammar; the query does not fit it; a capture word that is none
         dialect.covers(definition)
             -- a kind or shape neither captured nor lacked, or both; a lacked word no kind or shape
+        -- either refused by the language's name and the grammar's module
 
 Parser::read(language, name, text) -> Unit | error:
     dialect = language.dialect(extension of name)             -- none: another language
@@ -251,8 +258,8 @@ reading::read:
         comment (trimmed); whether an attribute holds it
     names:
         references: the paths in each @tokens (runs of names the member joint joins, two or more: types), and
-            matches.references() but, in one filter, names being given, parts of a wider one captured, and what
-            is in an import; each starts Outside inside an @implements, else at the Receiver inside an @given
+            matches.references() (the widest of each syntax, no part of a wider one) but names being given and
+            what is in an import; each starts Outside inside an @implements, else at the Receiver inside an @given
             where it is no type, else Inside; its text is the call's or with its @rest, its arity, generic
             arguments and spaces left out, unrooted; sorted by byte
         imports: for each @import, Specifier::read of its text; those aliased with the word for nothing are left
@@ -264,8 +271,8 @@ reading::read:
         says (from the end of @locals.since to the end of @locals.until), else everywhere
     exports; namespaces (each in the one before where Home is Nothing, else only the first; `reading::namespaces`);
         test modules (those test_code holds)
-    allows: each `linter:allow` comment; beside code it reaches its line, else from it to the end of
-        the next sibling that is no attribute of the same declaration, else its own line
+    allows: each `linter:allow` comment; beside code it reaches its line, else from it to the end of the next
+        sibling that is no attribute of the same declaration (`Lines::of`), else its own line
     broken: the line of the first and innermost node that did not parse; where all did, of the first @broken
         that no @_x knows
 
@@ -293,7 +300,8 @@ and `@but` give an import what its text does not; `@arguments` counts a referenc
 (who imports the file has it too), `@shared` is package-wide (every file of the package has it); a whole-file
 `linter:allow` holds for every finding of its rules; every branch of `#if … #endif` is read because the grammar
 keeps them all, which is why a grammar update is judged by it; the programs are checked by graph's tests, which load
-their grammars as a user does.
+their grammars as a user does; one syntax captured as two roles, as wide, is one reference of the first `Role` (a
+value before a type), as the code always answered.
 
 Where the code departs from what was designed first, and why:
 

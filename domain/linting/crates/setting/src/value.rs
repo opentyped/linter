@@ -1,8 +1,9 @@
+mod float;
+
 use std::fmt;
 
+pub use float::Float;
 use serde::{Deserialize, Serialize};
-
-use crate::Float;
 
 /// A value written in the spec, after a line's name or after a key. Its kinds are KDL's, but for `#null`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,8 +44,7 @@ impl fmt::Display for Value {
 
 #[cfg(test)]
 mod tests {
-    use super::Value;
-    use crate::Float;
+    use super::{Float, Value};
 
     #[test]
     fn is_shown_as_the_spec_writes_it() -> Result<(), &'static str> {

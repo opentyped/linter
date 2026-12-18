@@ -4,7 +4,7 @@
 use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Result, anyhow};
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use host::Trust;
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
@@ -35,7 +35,7 @@ pub(crate) fn serve(
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
             "/problems.json" => {
-                Answer::json(open().and_then(|arch| Setup::locked(&arch)?.check(Trust::Programs)))
+                Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Programs)))
             }
             path => Answer::page(path),
         };

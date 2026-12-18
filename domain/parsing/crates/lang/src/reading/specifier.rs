@@ -6,7 +6,9 @@ use crate::definition::ModuleSystem;
 /// one.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Specifier {
+    /// The path, without the joint it starts with where it is rooted.
     pub(crate) path: String,
+    /// The name the text gives it: `d` of `c as d`.
     pub(crate) alias: Option<String>,
     /// Whether it is from the root: `::a`.
     pub(crate) rooted: bool,

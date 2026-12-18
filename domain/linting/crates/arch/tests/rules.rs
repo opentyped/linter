@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use git2::Repository;
 use host::Trust;
 use simple_txtar::{Archive, File};
@@ -23,7 +23,7 @@ fn examples_are_found_wrong() -> Result<()> {
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
         let found =
-            Setup::locked(&arch)?.lint(Trust::Programs).with_context(|| rule.clone())?.findings;
+            Linter::locked(&arch)?.lint(Trust::Programs).with_context(|| rule.clone())?.findings;
         let found = found.iter().map(|one| {
             let line = one.line.map(|line| format!(":{line}")).unwrap_or_default();
             format!("{}{line}: {}\n", one.path, one.message)
@@ -45,7 +45,7 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
-        let found = Setup::locked(&arch)?.lint(Trust::Nothing)?;
+        let found = Linter::locked(&arch)?.lint(Trust::Nothing)?;
         let name = rule.rsplit('/').next().unwrap_or_default();
         assert_eq!(found.unasked, [name]);
         assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");

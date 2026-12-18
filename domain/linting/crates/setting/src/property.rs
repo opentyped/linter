@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Value, tick::Tick};
+use crate::{Value, read::Read};
 
 /// The value written after a key, as in `max=40`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -8,12 +8,12 @@ use crate::{Value, tick::Tick};
 pub(crate) struct Property {
     value: Value,
     #[serde(skip)]
-    read: Tick,
+    read: Read,
 }
 
 impl From<Value> for Property {
     fn from(value: Value) -> Self {
-        Self { value, read: Tick::default() }
+        Self { value, read: Read::default() }
     }
 }
 
