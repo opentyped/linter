@@ -5,7 +5,7 @@ use spec::Path;
 use super::size::Size;
 
 /// How much there is of a layer: how large its files are, and the instances of it they are in.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub(super) struct Extent {
     /// How large its files are, those of the layers inside it too.
     size: Size,

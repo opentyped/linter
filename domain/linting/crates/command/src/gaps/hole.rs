@@ -14,7 +14,7 @@ use super::{fold::Fold, section::Section};
 
 /// Where the spec has no layer for a file: outside all layers, or in a layer that has layers inside it, but in
 /// none of them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) enum Hole {
     /// In no layer at all.
     Outside,

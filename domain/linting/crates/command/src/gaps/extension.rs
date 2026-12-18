@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 /// What a file's name ends in, from its last dot: `.ts`; its whole name when it has none: `Makefile`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Extension<'a>(&'a str);
 
 impl<'a> From<&'a str> for Extension<'a> {

@@ -17,7 +17,7 @@ use crate::{
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
 /// person to decide, as what is wrong may stay or what the spec names may be another, is marked a `decision`: an
 /// agent is neither offered it nor has it done.
-#[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
+#[derive(Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     /// Write an arch.spec to begin with, for the languages that are here, where there is none.

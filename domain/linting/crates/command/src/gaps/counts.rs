@@ -6,7 +6,7 @@ use std::{
 };
 
 /// How many there are of each of something: the most first, and those as many in their own order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(super) struct CountMap<K>(BTreeMap<K, usize>);
 
 impl<K: Ord> CountMap<K> {
