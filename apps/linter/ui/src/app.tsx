@@ -8,7 +8,7 @@ import { hues, theme } from "./model/theme";
 import { splits, strays } from "./model/home";
 import { Inside } from "./view/panel/box";
 import { About, Files } from "./view/panel/file";
-import { Header } from "./view/panel/header";
+import { Header } from "./view/header";
 import { Layers } from "./view/panel/layer";
 import { Legend } from "./view/panel/legend";
 import { Problems } from "./view/panel/problem";
