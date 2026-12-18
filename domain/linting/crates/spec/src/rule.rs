@@ -5,7 +5,7 @@ mod permission;
 pub use permission::Permission;
 
 use crate::{
-    address::Address, keyword::Keyword, line::Line, module::Module, name::Name, node::Node,
+    address::Address, document::Node, keyword::Keyword, line::Line, module::Module, name::Name,
     refusal::Refusal,
 };
 

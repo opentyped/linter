@@ -17,7 +17,6 @@ mod line;
 mod lock;
 mod module;
 mod name;
-mod node;
 mod path;
 mod quoted;
 mod refusal;
