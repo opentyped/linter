@@ -1,6 +1,7 @@
 //! Reading a file into a unit: what its language's query captures in its syntax tree, put in
 //! words that are the same for every language.
 
+mod allows;
 mod broken;
 mod declarations;
 mod declared;
@@ -12,12 +13,12 @@ mod params;
 mod pieces;
 mod references;
 mod source;
-mod suppressions;
 mod tested;
 
 use tree_sitter::Tree;
 
 use self::{
+    allows::allows,
     broken::broken,
     declarations::Declarations,
     declared::Declared,
@@ -29,7 +30,6 @@ use self::{
     pieces::pieces,
     references::references,
     source::{Source, marked, row, siblings},
-    suppressions::suppressions,
     tested::Tested,
 };
 use crate::{
@@ -53,7 +53,7 @@ pub(crate) fn read(
     Unit {
         pieces: pieces(source, &matches, &declarations),
         names: names(source, &matches, &declarations, &tested),
-        suppressions: suppressions(source, &matches, &declarations),
+        allows: allows(source, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }

@@ -1,21 +1,17 @@
-//! The comments of a file that let findings off.
+//! The `linter:allow` comments of a file.
 
 use tree_sitter::Node;
 
 use super::{Declarations, Source, row, siblings};
 use crate::{
-    Lines, Shape, Span, Suppression,
+    Allow, Lines, Shape, Span,
     language::{Capture, Matches},
 };
 
 /// What the comments of `source` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement
 /// after it.
-pub(crate) fn suppressions(
-    source: Source,
-    matches: &Matches,
-    declarations: &Declarations,
-) -> Vec<Suppression> {
+pub(crate) fn allows(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
     let closing = source.language.definition.query.closing.as_deref().unwrap_or_default();
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
@@ -23,7 +19,7 @@ pub(crate) fn suppressions(
             about(source, comment, matches, declarations)
                 .unwrap_or_else(|| Lines::one(row(comment)))
         };
-        Suppression::read(source.text(comment), closing, row(comment), lines)
+        Allow::read(source.text(comment), closing, row(comment), lines)
     };
     comments.filter_map(read).collect()
 }

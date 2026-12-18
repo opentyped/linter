@@ -9,7 +9,7 @@ use crate::{
     bindings::Request,
     layout::Layout,
     module::map::ModuleMap,
-    report::{Report, comments::Comments, excepts::Excepts, fault::Fault, finding::Finding},
+    report::{Report, allows::Allows, excepts::Excepts, fault::Fault, finding::Finding},
     repository::Repository,
     trust::Trust,
 };
@@ -67,12 +67,12 @@ fn judge(
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
     let mut faults = Fault::unused_permissions(spec, &answered);
-    let mut comments = Comments::new(&graph.files, spec.rules());
+    let mut allows = Allows::new(&graph.files, spec.rules());
     for (check, answer) in answered {
         let mut excepts = Excepts::new(check);
         for finding in answer.found.into_iter().map(|found| Finding::placed(found, check)) {
             // Comments first: an except that covers only what they let off covers nothing.
-            if comments.let_off(&finding) || excepts.let_stand(&finding) {
+            if allows.let_off(&finding) || excepts.let_stand(&finding) {
                 report.excepted.push(finding);
             } else {
                 report.findings.push(finding);
@@ -80,7 +80,7 @@ fn judge(
         }
         faults.extend(excepts.faults());
     }
-    faults.extend(comments.faults(&report.unasked));
+    faults.extend(allows.faults(&report.unasked));
     let own = [
         Fault::parse_stops(graph),
         Fault::overlaps(spec, layout),

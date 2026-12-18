@@ -1,5 +1,5 @@
-mod comment;
-pub(crate) mod comments;
+mod allow;
+pub(crate) mod allows;
 pub(crate) mod excepts;
 pub(crate) mod fault;
 pub(crate) mod finding;

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use graph::{File, Graph, Suppression};
+use graph::{File, Graph};
 use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
 
 use super::{finding::Finding, line::Line};
@@ -28,13 +28,13 @@ pub(crate) enum Fault<'a> {
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
     /// A `linter:allow` comment that names no rule.
-    CommentWithoutRule(&'a File, &'a Suppression),
+    AllowWithoutRule(&'a File, &'a graph::Allow),
     /// A `linter:allow` comment that names a rule arch.spec has not.
-    CommentUnknownRule(&'a File, &'a Suppression, &'a str),
+    AllowUnknownRule(&'a File, &'a graph::Allow, &'a str),
     /// A `linter:allow` comment that does not say why.
-    CommentWithoutReason(&'a File, &'a Suppression),
+    AllowWithoutReason(&'a File, &'a graph::Allow),
     /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    CommentLetsOffNothing(&'a File, &'a Suppression, &'a str),
+    AllowLetsOffNothing(&'a File, &'a graph::Allow, &'a str),
 }
 
 impl<'a> Fault<'a> {
@@ -186,21 +186,21 @@ impl<'a> Fault<'a> {
                 Finding::of_spec(except.line(), message)
                     .hint("a comment there: linter:allow <rule> -- <why>")
             }
-            Self::CommentWithoutRule(file, allow) => comment(file, allow, "names no rule"),
-            Self::CommentUnknownRule(file, allow, rule) => {
-                comment(file, allow, format!("names `{rule}`, which is no rule of arch.spec"))
+            Self::AllowWithoutRule(file, comment) => allow(file, comment, "names no rule"),
+            Self::AllowUnknownRule(file, comment, rule) => {
+                allow(file, comment, format!("names `{rule}`, which is no rule of arch.spec"))
             }
-            Self::CommentWithoutReason(file, allow) => comment(file, allow, "does not say why"),
-            Self::CommentLetsOffNothing(file, allow, rule) => {
-                comment(file, allow, format!("lets `{rule}` off, which finds nothing here"))
+            Self::AllowWithoutReason(file, comment) => allow(file, comment, "does not say why"),
+            Self::AllowLetsOffNothing(file, comment, rule) => {
+                allow(file, comment, format!("lets `{rule}` off, which finds nothing here"))
             }
         }
     }
 }
 
-/// That `message` is wrong with `allow`, a comment of `file`.
-fn comment(file: &File, allow: &Suppression, message: impl Into<String>) -> Finding {
-    let line = Some(Line::from(allow.line));
+/// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
+fn allow(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
+    let line = Some(Line::from(comment.line));
     Finding::new("allow", &file.path, line, message.into())
         .hint("linter:allow <rule> -- <why>, or remove it")
 }

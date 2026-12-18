@@ -24,7 +24,7 @@ mod target;
 pub use coupling::{Link, Links};
 pub use file::File;
 pub use graph::Graph;
-pub use lang::{Declaration, DeclarationId, Kind, Lines, Param, Piece, Shape, Suppression};
+pub use lang::{Allow, Declaration, DeclarationId, Kind, Lines, Param, Piece, Shape};
 pub use name::Name;
 pub use node::{Node, ParamType, Types};
 pub use packaging::{Package, Packages, Workspace, Workspaces};

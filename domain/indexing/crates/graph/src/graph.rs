@@ -139,11 +139,10 @@ impl From<Code> for Graph {
         let mut graph = Self { languages, ignored, ..Self::default() };
         let mut names = Vec::with_capacity(files.len());
         for Parsed { path, language, test, unit } in files {
-            let Unit { declarations, pieces, names: written, suppressions, broken } =
+            let Unit { declarations, pieces, names: written, allows, broken } =
                 unit.after(graph.nodes.len() as u32);
             names.push(written);
-            let file =
-                File { path, language, test, broken, pieces, suppressions, ..File::default() };
+            let file = File { path, language, test, broken, pieces, allows, ..File::default() };
             graph.push(file, declarations);
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
