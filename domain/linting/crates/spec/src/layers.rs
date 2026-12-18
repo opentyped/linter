@@ -1,8 +1,8 @@
 use std::{iter::once, slice::Iter};
 
 use crate::{
-    chain::Chain, file::File, files::Files, instance::Instance, layer::Layer, name::Name,
-    overlap::Overlap, path::Path, vacancy::Vacancy,
+    chain::Chain, claim::Claim, file::File, files::Files, instance::Instance, layer::Layer,
+    name::Name, overlap::Overlap, path::Path, vacancy::Vacancy,
 };
 
 /// Layers beside each other, in the order written.
@@ -20,6 +20,11 @@ impl<'a> Layers<'a> {
         chain.names().iter().try_fold((self.0, None), walk)?.1
     }
 
+    /// Those that claim `file`, in the order written, each with its claim.
+    fn claims(self, file: &File) -> impl Iterator<Item = (&'a Layer, Claim)> {
+        self.0.iter().filter_map(|layer| Some((layer, layer.claim(file)?)))
+    }
+
     /// The instances of layers `file` is in, the outermost first. Those beside each other are tried in the order
     /// written, and the first that claims it holds it; those inside it are tried on its path below the instance.
     #[must_use]
@@ -29,11 +34,7 @@ impl<'a> Layers<'a> {
 
     /// The same, of these layers inside those of `around`, whose instance is at `base`.
     fn place_below(self, file: &File, around: &Chain, base: &Path) -> Vec<Instance> {
-        let Some((layer, claim)) =
-            self.0.iter().find_map(|layer| Some((layer, layer.claim(file)?)))
-        else {
-            return Vec::new();
-        };
+        let Some((layer, claim)) = self.claims(file).next() else { return Vec::new() };
         let instance = Instance {
             around: around.clone(),
             layer: layer.name().clone(),
@@ -58,7 +59,7 @@ impl<'a> Layers<'a> {
     }
 
     fn overlap(self, file: &File, around: &Chain) -> Option<(Chain, Chain)> {
-        let mut claims = self.0.iter().filter_map(|layer| Some((layer, layer.claim(file)?)));
+        let mut claims = self.claims(file);
         let (first, claim) = claims.next()?;
         let chain = around.plus(first.name());
         if let Some((second, _)) = claims.next() {
