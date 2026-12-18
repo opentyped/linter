@@ -2,11 +2,8 @@
 
 use tree_sitter::Node;
 
-use super::marked;
-use crate::{
-    Span,
-    language::{Capture, Matches},
-};
+use super::{Matches, marked};
+use crate::{Span, language::Capture};
 
 /// The bytes of what a file marks as test code.
 pub(crate) struct Tested(Vec<Span>);

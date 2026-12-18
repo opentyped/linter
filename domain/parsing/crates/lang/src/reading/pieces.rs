@@ -2,11 +2,8 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Nested, Source};
-use crate::{
-    Lines, Piece, Shape, Span,
-    language::{Capture, Matches},
-};
+use super::{Declarations, Matches, Nested, Source};
+use crate::{Lines, Piece, Shape, Span, language::Capture};
 
 /// The code of `source` that `matches` capture, in the order it starts, in `declarations`.
 pub(crate) fn pieces(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {

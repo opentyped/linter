@@ -4,11 +4,8 @@ use std::collections::HashMap;
 
 use tree_sitter::Node;
 
-use super::Source;
-use crate::{
-    Param, Shape, Span, WrittenType,
-    language::{Capture, Match, Matches},
-};
+use super::{Match, Matches, Source};
+use crate::{Param, Shape, Span, WrittenType, language::Capture};
 
 /// What a file writes of the types of its parameters: the one type each is of, and the literals
 /// that may be types in words.

@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use tree_sitter::{Node, Tree};
 
-use super::row;
-use crate::language::{Capture, Matches};
+use super::{Matches, row};
+use crate::language::Capture;
 
 /// The line of the first part of `tree` that did not parse, the innermost; where all did, of the
 /// first syntax `matches` say the grammar took for what it is not.

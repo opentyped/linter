@@ -4,7 +4,8 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use tree_sitter::Node;
 
-use crate::language::{Capture, Matches};
+use super::Matches;
+use crate::language::Capture;
 
 /// Syntax the query gave a meaning, and what its match captured beside it.
 pub(crate) struct Nested<'t, M> {

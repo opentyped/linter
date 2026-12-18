@@ -4,11 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Nested, ParamTypes, Source, marked, row};
-use crate::{
-    Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test,
-    language::{Capture, Match, Matches},
-};
+use super::{Declared, Match, Matches, Nested, ParamTypes, Source, marked, row};
+use crate::{Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test, language::Capture};
 
 /// The declarations of a file, in the order they start, the file first, while what is said of
 /// each is read.

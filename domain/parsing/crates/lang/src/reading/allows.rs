@@ -2,11 +2,8 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source, row, siblings};
-use crate::{
-    Allow, Lines, Shape, Span,
-    language::{Capture, Matches},
-};
+use super::{Declarations, Matches, Source, row, siblings};
+use crate::{Allow, Lines, Shape, Span, language::Capture};
 
 /// What the comments of `source` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement

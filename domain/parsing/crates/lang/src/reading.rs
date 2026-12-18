@@ -8,6 +8,7 @@ mod declared;
 mod exports;
 mod imports;
 mod locals;
+mod matches;
 mod modules;
 mod names;
 mod nested;
@@ -28,6 +29,7 @@ use self::{
     exports::exports,
     imports::imports,
     locals::locals,
+    matches::{Match, Matches},
     modules::{namespaces, test_modules},
     names::names,
     nested::Nested,
@@ -40,7 +42,7 @@ use self::{
 };
 use crate::{
     Language, Unit,
-    language::{Capture, Dialect, Matches},
+    language::{Capture, Dialect},
 };
 
 /// What `tree`, the syntax of `text`, says, read with `dialect` of `language`; `stem` is the

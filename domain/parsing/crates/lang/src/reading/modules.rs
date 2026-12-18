@@ -1,10 +1,7 @@
 //! The modules a file is in, and those of its own that are test code.
 
-use super::{Source, Tested};
-use crate::{
-    Home,
-    language::{Capture, Matches},
-};
+use super::{Matches, Source, Tested};
+use crate::{Home, language::Capture};
 
 /// The namespaces `source` is in, as `matches` capture them, each whole: where a name is one in
 /// all files, each it says is in the one before; elsewhere the first is the file's.

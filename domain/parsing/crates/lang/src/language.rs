@@ -2,18 +2,13 @@
 
 mod capture;
 mod dialect;
-mod matches;
 
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use tree_sitter::wasmtime::Engine;
 
-pub(crate) use self::{
-    capture::Capture,
-    dialect::Dialect,
-    matches::{Match, Matches},
-};
+pub(crate) use self::{capture::Capture, dialect::Dialect};
 use crate::{Definition, Grammar};
 
 /// A language ready to read files with.

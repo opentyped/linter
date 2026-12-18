@@ -1,10 +1,7 @@
 //! What a file exports by another name.
 
-use super::Source;
-use crate::{
-    ExportMap,
-    language::{Capture, Match, Matches},
-};
+use super::{Match, Matches, Source};
+use crate::{ExportMap, language::Capture};
 
 /// What `source` calls things itself that it exports by another name, or by none, as `matches`
 /// capture them.

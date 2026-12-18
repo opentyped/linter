@@ -4,11 +4,8 @@ use std::collections::HashSet;
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source};
-use crate::{
-    Name, Reference, Role, Span, Start,
-    language::{Capture, Match, Matches},
-};
+use super::{Declarations, Match, Matches, Source};
+use crate::{Name, Reference, Role, Span, Start, language::Capture};
 
 /// What the code of `source` that `matches` capture names, imports left out, and the paths in the
 /// tokens of macros, in the order they are written.

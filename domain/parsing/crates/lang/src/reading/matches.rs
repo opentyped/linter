@@ -4,8 +4,10 @@ use std::{cmp::Reverse, collections::HashSet};
 
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
-use super::{Capture, Dialect};
-use crate::{Role, Span};
+use crate::{
+    Role, Span,
+    language::{Capture, Dialect},
+};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {

@@ -1,10 +1,7 @@
 //! What a file names.
 
-use super::{Declarations, Source, Tested, imports, references};
-use crate::{
-    Include, Names,
-    language::{Capture, Matches},
-};
+use super::{Declarations, Matches, Source, Tested, imports, references};
+use crate::{Include, Names, language::Capture};
 
 /// What `source` names, as `matches` capture it, in `declarations`; `tested` marks test code.
 pub(crate) fn names(
