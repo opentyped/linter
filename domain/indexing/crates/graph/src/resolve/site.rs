@@ -7,12 +7,12 @@ use lang::{
 };
 use word::path::{join, parent};
 
-use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};
+use crate::{Declaration, File, named::Named, symbol::QualifiedMap, unit::Units};
 
-/// Where a name is written among `files`: the declaration, the language and the byte.
+/// Where a name is written among `units`: the declaration, the language and the byte.
 #[derive(Clone, Copy)]
 pub(crate) struct Site<'a> {
-    pub(crate) files: Files<'a>,
+    pub(crate) units: Units<'a>,
     pub(crate) from: DeclarationId,
     pub(crate) language: &'a Language,
     /// Its first byte; 0 is before everything that is known only after something else.
@@ -22,38 +22,38 @@ pub(crate) struct Site<'a> {
 }
 
 impl<'a> Site<'a> {
-    /// The start of the declaration `from` of `files`, in `language`.
-    pub(crate) const fn new(files: Files<'a>, from: DeclarationId, language: &'a Language) -> Self {
-        Self { files, from, language, at: 0, outside: false }
+    /// The start of the declaration `from` of `units`, in `language`.
+    pub(crate) const fn new(units: Units<'a>, from: DeclarationId, language: &'a Language) -> Self {
+        Self { units, from, language, at: 0, outside: false }
     }
 
-    /// Where `named` is written among `files`, in `language`.
-    pub(crate) fn named(files: Files<'a>, language: &'a Language, named: Named) -> Self {
+    /// Where `named` is written among `units`, in `language`.
+    pub(crate) fn named(units: Units<'a>, language: &'a Language, named: Named) -> Self {
         let outside = named.start() == Start::Outside;
         let at = named.point().byte;
-        Self { at, outside, ..Self::new(files, named.declaration(), language) }
+        Self { at, outside, ..Self::new(units, named.declaration(), language) }
     }
 
     /// Where `import` is written, in the same language.
     pub(crate) const fn import(self, import: &Import) -> Self {
-        Self::new(self.files, import.declaration, self.language)
+        Self::new(self.units, import.declaration, self.language)
     }
 
     /// The file it is in.
     pub(crate) fn file(self) -> &'a File {
-        self.files.file(self.from)
+        self.units.file(self.from)
     }
 
     /// What is around the name, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = &'a Declaration> {
-        self.files.upward(self.from).skip(usize::from(self.outside))
+        self.units.upward(self.from).skip(usize::from(self.outside))
     }
 
     /// The qualified name of the module around it.
     pub(crate) fn module(self) -> Vec<String> {
         let module = |one: &&Declaration| matches!(one.syntax.kind, Kind::Module | Kind::Interface);
         let around = self.upward().find(module);
-        around.map(|one| QualifiedMap::name(self.files, one.id)).unwrap_or_default()
+        around.map(|one| QualifiedMap::name(self.units, one.id)).unwrap_or_default()
     }
 
     /// The qualified name of the namespace it is in, in its parts.
@@ -61,7 +61,7 @@ impl<'a> Site<'a> {
         let separator = self.language.definition.modules.separator.as_str();
         let space = self.module().join(separator);
         let said =
-            || self.files.namespace(self.files.file_of(self.from)).unwrap_or_default().to_owned();
+            || self.units.namespace(self.units.file_of(self.from)).unwrap_or_default().to_owned();
         let space = if space.is_empty() { said() } else { space };
         space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }
@@ -70,7 +70,7 @@ impl<'a> Site<'a> {
     pub(crate) fn near(self, path: &Name) -> Option<String> {
         let names = &self.language.definition.modules;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
-        (!self.files.is_local(self.from, Space::Value, &first, self.at)).then_some(first)
+        (!self.units.is_local(self.from, Space::Value, &first, self.at)).then_some(first)
     }
 
     /// Where a path with no root starts from, in the file of the module `module`: the module, with
@@ -80,7 +80,7 @@ impl<'a> Site<'a> {
         Some(match self.language.definition.modules.home {
             Home::Module => {
                 let in_file =
-                    self.files.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
+                    self.units.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.syntax.name.clone()).collect();
                 names.reverse();
                 join(module, &names)

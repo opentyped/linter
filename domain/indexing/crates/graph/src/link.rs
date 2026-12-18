@@ -14,28 +14,29 @@ use word::path::{along, join, parent, within};
 use crate::{
     Name, Outside, Reference,
     border::Borders,
-    file::{File, Files},
+    file::File,
     module::{self, Modules},
     named::Named,
     package::Packages,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
+    unit::Units,
 };
 
-/// Of each of `files`, whose packages are `all` with `aliases` for their paths, what it names
+/// Of each of `units`, whose packages are `all` with `aliases` for their paths, what it names
 /// and what the types the signatures of its declarations write are, on every core.
 pub(crate) fn link(
-    files: Files,
+    units: Units,
     all: &[Package],
     aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
-    let resolver = resolver(files, all, aliases);
+    let resolver = resolver(units, all, aliases);
     let look = |file: u32| {
         let found = found(&resolver, file);
         let types = signatures::of(&resolver, file, &found);
         (references(&resolver, file, found), types)
     };
-    (0..files.all.len() as u32).into_par_iter().map(look).collect()
+    (0..units.files.len() as u32).into_par_iter().map(look).collect()
 }
 
 /// Makes test code of the `files`, in `namespaces`, that are modules others say are, as their
@@ -68,55 +69,55 @@ pub(crate) fn test(
     }
 }
 
-/// What is known of `files`, whose packages are `all`, and which have `aliases` for their paths,
+/// What is known of `units`, whose packages are `all`, and which have `aliases` for their paths,
 /// all of it made before a name is looked up.
 fn resolver<'a>(
-    files: Files<'a>,
+    units: Units<'a>,
     all: &'a [Package],
     aliases: &'a HashMap<String, alias::Files>,
 ) -> Resolver<'a> {
-    let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
+    let paths = units.files.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
     let borders = Borders::new(all, paths);
-    let (packages, modules) = (Packages::new(all, aliases, files.all), Modules::new(files));
-    let nameless = |import| nameless(files, &modules, &packages, import);
-    let imports = ImportMap::new(files, nameless);
-    let prelude = PreludeMap::new(files, |at| packages.of_file(at).map(Package::directory));
-    let table = Table::new(files, imports, prelude, |file| borders.bound(file));
-    Resolver::new(files, table, modules, packages, borders)
+    let (packages, modules) = (Packages::new(all, aliases, units.files), Modules::new(units));
+    let nameless = |import| nameless(units, &modules, &packages, import);
+    let imports = ImportMap::new(units, nameless);
+    let prelude = PreludeMap::new(units, |at| packages.of_file(at).map(Package::directory));
+    let table = Table::new(units, imports, prelude, |file| borders.bound(file));
+    Resolver::new(units, table, modules, packages, borders)
 }
 
-/// The name `import`, of `files`, gives where it gives what the file it imports calls itself: the
+/// The name `import`, of `units`, gives where it gives what the file it imports calls itself: the
 /// namespace of that file, as `modules` and `packages` find it.
 fn nameless<'a>(
-    files: Files<'a>,
+    units: Units<'a>,
     modules: &Modules,
     packages: &Packages,
     import: Import,
 ) -> Option<&'a str> {
-    let language = files.all[import.file as usize].language.as_ref()?;
-    let site = Site::new(files, import.declaration, language);
+    let language = units.files[import.file as usize].language.as_ref()?;
+    let site = Site::new(units, import.declaration, language);
     let place = locate(modules, packages, site, import.bound(), &[])?;
-    files.namespace(place.files[0])
+    units.namespace(place.files[0])
 }
 
 /// What each name the file at `at` writes is, as `resolver` finds it; `None` where there is nothing
 /// to say of it: a local variable.
 fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
-    let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
-    let named = Named::all(&resolver.files.names[at as usize]);
+    let Some(language) = &resolver.units.files[at as usize].language else { return Vec::new() };
+    let named = Named::all(&resolver.units.names[at as usize]);
     named.into_iter().map(|named| find(resolver, language, named)).collect()
 }
 
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
-    let site = Site::named(resolver.files, language, named);
-    let from = resolver.files.declaration(named.declaration());
+    let site = Site::named(resolver.units, language, named);
+    let from = resolver.units.declaration(named.declaration());
     let (mut name, lead) = look(resolver, site, Want::named(named), named.name())?;
     let lead = if named.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
     if named.is_open() {
         name.text = [&name.text, site.language.definition.modules.member(), "*"].concat();
     }
-    let target = lead.told(resolver.files, &resolver.table.overloads).target(resolver.files);
+    let target = lead.told(resolver.units, &resolver.table.overloads).target(resolver.units);
     let (test, imported) = match named {
         Named::Import(import) => (from.test || import.test, true),
         Named::Reference(_) => (from.test, false),
@@ -127,11 +128,11 @@ fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Refere
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
 /// path, or a manifest's dependencies.
 fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Vec<Reference> {
-    let file = &resolver.files.all[at as usize];
+    let file = &resolver.units.files[at as usize];
     if file.language.is_none() {
         return dependencies(resolver, file);
     }
-    let includes = resolver.files.names[at as usize].includes.iter();
+    let includes = resolver.units.names[at as usize].includes.iter();
     let files =
         includes.map(|one| beside_file(resolver, file, one.declaration, one.point.line, &one.path));
     found.into_iter().flatten().chain(files).collect()
@@ -157,13 +158,13 @@ fn beside_file(
     line: u32,
     path: &str,
 ) -> Reference {
-    let files = resolver.files;
-    let at = files.beside(file, path);
+    let units = resolver.units;
+    let at = units.beside(file, path);
     // One in no known language has no node.
-    let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(files, at));
+    let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(units, at));
     let name = along(parent(&file.path), path);
-    let (name, target) = (Name::imported(name), lead.target(files));
-    let test = files.declaration(from_node).test;
+    let (name, target) = (Name::imported(name), lead.target(units));
+    let test = units.declaration(from_node).test;
     Reference { from: from_node, line, name, target, test, imported: true }
 }
 
@@ -173,7 +174,7 @@ fn depends(
     node: DeclarationId,
     stated: &Dependency,
 ) -> Reference {
-    let files = resolver.files;
+    let units = resolver.units;
     let here = |directory: &String| {
         let mut all = resolver.packages.of(&from.language);
         let package = all.find(|one| one.directory() == directory);
@@ -181,7 +182,7 @@ fn depends(
     };
     let lead = match &stated.source {
         Source::Local(directory) => {
-            here(directory).map_or(Resolution::UNKNOWN, |file| Resolution::file(files, file))
+            here(directory).map_or(Resolution::UNKNOWN, |file| Resolution::file(units, file))
         }
         Source::Unknown
         | Source::Inherited(_)
@@ -192,6 +193,6 @@ fn depends(
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.text().unwrap_or(&stated.package).to_owned();
-    let (name, target) = (Name::imported(text), lead.target(files));
+    let (name, target) = (Name::imported(text), lead.target(units));
     Reference { from: node, line: stated.line, name, target, test: false, imported: true }
 }

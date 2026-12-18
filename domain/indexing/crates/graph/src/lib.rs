@@ -18,6 +18,7 @@ mod resolve;
 mod search;
 mod signature;
 mod symbol;
+mod unit;
 
 pub use coupling::{Tie, Ties};
 pub use declaration::{Declaration, ParamType, Types};

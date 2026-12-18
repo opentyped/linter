@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use lang::{DeclarationId, unit::declaration::Kind};
 
-use crate::{Declaration, file::Files};
+use crate::{Declaration, unit::Units};
 
 /// What each file declares, by its name and the names around it.
 pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), DeclarationId>);
@@ -12,14 +12,14 @@ pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), DeclarationId>);
 impl<'a> NestedMap<'a> {
     /// Every declaration by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
-    pub(crate) fn new(files: Files<'a>) -> Self {
+    pub(crate) fn new(units: Units<'a>) -> Self {
         let mut declared = HashMap::new();
-        for node in files
+        for node in units
             .declarations
             .iter()
             .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
-            let mut names = files.names_of(node.id);
+            let mut names = units.names_of(node.id);
             if let (1, Some(of)) = (names.len(), &node.syntax.signature.owner) {
                 names.insert(0, of);
             }
@@ -33,19 +33,19 @@ impl<'a> NestedMap<'a> {
         self.0.get(&(file, names.to_vec())).copied()
     }
 
-    /// The member `name` of the type the declaration `from` of `files` is in, or of one around
+    /// The member `name` of the type the declaration `from` of `units` is in, or of one around
     /// that, in its file.
     pub(crate) fn member(
         &self,
-        files: Files,
+        units: Units,
         from: DeclarationId,
         name: &str,
     ) -> Option<DeclarationId> {
         let types = |one: &&Declaration| one.syntax.kind.is_type() || one.syntax.kind == Kind::Impl;
-        files.upward(from).filter(types).find_map(|of| {
-            let mut names = files.names_of(of.id);
+        units.upward(from).filter(types).find_map(|of| {
+            let mut names = units.names_of(of.id);
             names.push(name);
-            self.get(files.file_of(from), &names)
+            self.get(units.file_of(from), &names)
         })
     }
 }

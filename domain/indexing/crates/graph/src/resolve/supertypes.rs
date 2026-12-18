@@ -57,7 +57,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     /// What `name`, wanted as `want` in `language`, is of them: of the first that has it, or not
     /// known, when one before is not here.
     pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Qualified> {
-        let (files, table) = (self.resolver.files, &self.resolver.table);
+        let (units, table) = (self.resolver.units, &self.resolver.table);
         let mut unknown = false;
         for supertype in self {
             let Supertype::Known(above) = supertype else {
@@ -65,10 +65,10 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 continue;
             };
             let fits =
-                |own: &DeclarationId| want.fits(files.declaration(*own), &table.arity, language);
+                |own: &DeclarationId| want.fits(units.declaration(*own), &table.arity, language);
             let own: Vec<DeclarationId> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
-                return Some(Qualified::found(files, &table.partial, &own));
+                return Some(Qualified::found(units, &table.partial, &own));
             }
         }
         unknown.then(|| Qualified::named(Vec::new()))
@@ -81,9 +81,9 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         part: DeclarationId,
         at: usize,
     ) -> Extended {
-        let files = resolver.files;
-        let node = files.declaration(part);
-        let file = &files.all[node.file as usize];
+        let units = resolver.units;
+        let node = units.declaration(part);
+        let file = &units.files[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
             return Extended::Nothing;
         };
@@ -98,8 +98,8 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (text, rooted) = language.definition.modules.unrooted(above.trim());
         let path = Name { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
-        let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });
-        let kind = |id: DeclarationId| files.declaration(id).syntax.kind;
+        let (site, want) = (Site::new(units, parent, language), Want { role: Role::Type, arity });
+        let kind = |id: DeclarationId| units.declaration(id).syntax.kind;
         let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
             return Extended::Supertype(Supertype::Unknown);
         };

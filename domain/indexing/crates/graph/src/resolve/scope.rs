@@ -9,9 +9,9 @@ use lang::{
 use super::{Binding, Resolver, Site};
 use crate::{
     Declaration,
-    file::Files,
     module::{Modules, Place},
     symbol::ImportMap,
+    unit::Units,
 };
 
 /// A region in which names are bound, where files are modules: each answers only from what it
@@ -61,7 +61,7 @@ impl<'a> Scope<'a> {
     /// has no name.
     fn siblings(site: Site, modules: &'a Modules<'_>, parts: &[String]) -> Option<Self> {
         let language = site.file().language.as_ref()?;
-        let home = modules.name(site.files.file_of(site.from));
+        let home = modules.name(site.units.file_of(site.from));
         let files = modules.of(language)?.get(home);
         let nameless = language.definition.modules.home == Home::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
@@ -70,27 +70,27 @@ impl<'a> Scope<'a> {
 
     /// What `parts`, a name in its parts, is here, as `resolver` knows the project.
     pub(crate) fn bind(&self, resolver: &Resolver<'a>, parts: &[String]) -> Binding<'a> {
-        let (files, table) = (resolver.files, &resolver.table);
+        let (units, table) = (resolver.units, &resolver.table);
         match self {
-            Self::Body(from) => Binding::declared(table.nested.member(files, *from, &parts[0])),
-            Self::Ancestors(from) => Self::inherits(files, *from),
+            Self::Body(from) => Binding::declared(table.nested.member(units, *from, &parts[0])),
+            Self::Ancestors(from) => Self::inherits(units, *from),
             Self::Imports(from) => table
                 .imports
-                .innermost(files, *from, &parts[0])
+                .innermost(units, *from, &parts[0])
                 .first()
                 .map_or(Binding::Unbound, |one| Binding::Imported(*one)),
             Self::Module(from) => Self::enclosing(resolver, *from, parts),
-            Self::Siblings(place) => Binding::declared(place.declared(files, &table.nested)),
+            Self::Siblings(place) => Binding::declared(place.declared(units, &table.nested)),
             Self::Globs(from) => {
-                Binding::globs(ImportMap::opening(files, *from, &parts[0]).collect())
+                Binding::globs(ImportMap::opening(units, *from, &parts[0]).collect())
             }
         }
     }
 
-    /// Whether the types around the declaration `from` of `files` have what they inherit, as its
+    /// Whether the types around the declaration `from` of `units` have what they inherit, as its
     /// language says.
-    fn inherits(files: Files, from: DeclarationId) -> Binding<'a> {
-        let language = files.file(from).language.as_ref();
+    fn inherits(units: Units, from: DeclarationId) -> Binding<'a> {
+        let language = units.file(from).language.as_ref();
         let inherits = language
             .is_some_and(|it| it.definition.modules.scope.inheritance != Inheritance::Nothing);
         if inherits { Binding::Inherited } else { Binding::Unbound }
@@ -100,18 +100,18 @@ impl<'a> Scope<'a> {
     /// function around it declares by that name, whether it is meant there or something outside,
     /// the block it is in and where it is written say: neither is known.
     fn enclosing(resolver: &Resolver, from: DeclarationId, parts: &[String]) -> Binding<'a> {
-        let files = resolver.files;
+        let units = resolver.units;
         // What is in a type is not called by its name alone.
         let kind = |one: &Declaration| one.syntax.kind;
         let around =
-            files.upward(from).filter(|one| !kind(one).is_type() && kind(one) != Kind::Impl);
+            units.upward(from).filter(|one| !kind(one).is_type() && kind(one) != Kind::Impl);
         for one in around {
-            let names: Vec<&str> = files
+            let names: Vec<&str> = units
                 .names_of(one.id)
                 .into_iter()
                 .chain(parts.iter().map(String::as_str))
                 .collect();
-            let Some(node) = resolver.table.nested.get(files.file_of(from), &names) else {
+            let Some(node) = resolver.table.nested.get(units.file_of(from), &names) else {
                 continue;
             };
             let module = kind(one) == Kind::Module || one.syntax.parent.is_none();

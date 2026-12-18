@@ -8,9 +8,9 @@ use word::path::starts;
 use super::Site;
 use crate::{Origin, Outside, Target};
 use crate::{
-    file::Files,
     package::Packages,
     symbol::{Overloads, PartialMap},
+    unit::Units,
 };
 
 /// Where a name leads: each case holds what it is, and no more.
@@ -55,16 +55,16 @@ impl Resolution {
         }
     }
 
-    /// Somewhere in the files of `files` that `nodes` are in, of one name, which of them not said,
+    /// Somewhere in the files of `units` that `nodes` are in, of one name, which of them not said,
     /// with the files of the types in parts `partial` has.
-    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
-        Self::files(partial.spread(files, nodes).0)
+    pub(crate) fn among(units: Units, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
+        Self::files(partial.spread(units, nodes).0)
     }
 
-    /// What `nodes` of `files`, of one name, are: the first, when they are one thing, as
+    /// What `nodes` of `units`, of one name, are: the first, when they are one thing, as
     /// `partial` says, or in one file; else the files they are in.
-    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
-        let (files, one) = partial.spread(files, nodes);
+    pub(crate) fn declared(units: Units, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
+        let (files, one) = partial.spread(units, nodes);
         match (one, files.len()) {
             (None, _) => Self::files(files),
             (Some(one), 1) => Self::Declaration(one),
@@ -72,10 +72,10 @@ impl Resolution {
         }
     }
 
-    /// The file at `file` of `files`, by the declaration that is the file itself where it has one.
-    pub(crate) fn file(files: Files, file: u32) -> Self {
-        let nodes = &files.all[file as usize].declarations;
-        if nodes.is_empty() { Self::File(file) } else { Self::Declaration(files.root(file)) }
+    /// The file at `file` of `units`, by the declaration that is the file itself where it has one.
+    pub(crate) fn file(units: Units, file: u32) -> Self {
+        let nodes = &units.files[file as usize].declarations;
+        if nodes.is_empty() { Self::File(file) } else { Self::Declaration(units.root(file)) }
     }
 
     /// The module `id`, which passes on `origins` from outside: the declaration where it passes on
@@ -120,8 +120,8 @@ impl Resolution {
 
     /// The same, but of a function that has another of its name beside it, as `overloads` says,
     /// only the file: which of them is called, the types of what is passed say.
-    pub(crate) fn told(self, files: Files, overloads: &Overloads) -> Self {
-        let file = |id: DeclarationId| files.file_of(id);
+    pub(crate) fn told(self, units: Units, overloads: &Overloads) -> Self {
+        let file = |id: DeclarationId| units.file_of(id);
         let overload = |id: DeclarationId| overloads.contains(id);
         match self {
             Self::Declaration(id) if overload(id) => Self::File(file(id)),
@@ -133,10 +133,10 @@ impl Resolution {
         }
     }
 
-    /// Where it leads, as the project says it, in `files`: the declaration only where it is one in
+    /// Where it leads, as the project says it, in `units`: the declaration only where it is one in
     /// one file.
-    pub(crate) fn target(self, files: Files) -> Target {
-        let file = |id: DeclarationId| files.file_of(id);
+    pub(crate) fn target(self, units: Units) -> Target {
+        let file = |id: DeclarationId| units.file_of(id);
         let declared = |id, file, origins| Target::Declaration { id, file, origins };
         match self {
             Self::Declaration(id) => declared(id, file(id), Vec::new()),
@@ -155,7 +155,7 @@ impl Resolution {
 /// or nothing known.
 pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Outside {
     let language = site.language;
-    if let Some(one) = packages.dependency(language, site.files.file_of(site.from), text) {
+    if let Some(one) = packages.dependency(language, site.units.file_of(site.from), text) {
         return match one.source {
             Source::Local(_) => Outside::Unknown,
             _ => Outside::External(one.package.clone()),

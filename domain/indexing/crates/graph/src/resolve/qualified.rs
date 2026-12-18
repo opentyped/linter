@@ -4,8 +4,8 @@ use lang::DeclarationId;
 
 use super::Resolution;
 use crate::{
-    file::Files,
     symbol::{PartialMap, QualifiedMap},
+    unit::Units,
 };
 
 /// What a lookup by qualified name finds: the name in full, in its parts, and where it leads.
@@ -17,11 +17,11 @@ pub(crate) struct Qualified {
 }
 
 impl Qualified {
-    /// What `nodes` of `files` are, all of one name, and that in full; types in parts are as
+    /// What `nodes` of `units` are, all of one name, and that in full; types in parts are as
     /// `partial` has them.
-    pub(crate) fn found(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
-        let path = nodes.first().map(|node| QualifiedMap::name(files, *node)).unwrap_or_default();
-        Self { path, resolution: Resolution::declared(files, partial, nodes) }
+    pub(crate) fn found(units: Units, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
+        let path = nodes.first().map(|node| QualifiedMap::name(units, *node)).unwrap_or_default();
+        Self { path, resolution: Resolution::declared(units, partial, nodes) }
     }
 
     /// What is called `path`, and nothing else is known of.

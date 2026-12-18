@@ -10,9 +10,8 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, Package, Packages, Reference, Workspaces,
-    file::{File, Files},
-    link, package, signature,
+    Declaration, Package, Packages, Reference, Workspaces, file::File, link, package, signature,
+    unit::Units,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -138,15 +137,15 @@ impl From<Code> for Graph {
             graph.push(file, unit.declarations);
         }
         link::test(&mut graph.files, &mut graph.declarations, &namespaces, &test_modules);
-        let files = Files {
-            all: &graph.files,
+        let units = Units {
+            files: &graph.files,
             declarations: &graph.declarations,
             names: &names,
             locals: &locals,
             exports: &exports,
             namespaces: &namespaces,
         };
-        let found = link::link(files, &packages, &aliases);
+        let found = link::link(units, &packages, &aliases);
         for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

@@ -8,27 +8,27 @@ use std::collections::{HashMap, HashSet};
 
 use lang::Language;
 
-use crate::{Package, file::Files};
+use crate::{Package, unit::Units};
 
 pub(crate) use map::ModuleMap;
 pub(crate) use place::Place;
 
 /// Every module, by family of languages, and the module each file is.
 pub(crate) struct Modules<'a> {
-    files: Files<'a>,
+    units: Units<'a>,
     by_family: HashMap<&'a str, ModuleMap>,
     /// The module each file is.
     names: Vec<String>,
 }
 
 impl<'a> Modules<'a> {
-    /// Those of `files`, whose names say the namespace each is in.
-    pub(crate) fn new(files: Files<'a>) -> Self {
+    /// Those of `units`, whose names say the namespace each is in.
+    pub(crate) fn new(units: Units<'a>) -> Self {
         let mut by_family: HashMap<&str, ModuleMap> = HashMap::new();
-        let mut names = Vec::with_capacity(files.all.len());
-        for (at, file) in files.all.iter().enumerate() {
+        let mut names = Vec::with_capacity(units.files.len());
+        for (at, file) in units.files.iter().enumerate() {
             let module = file.language.as_ref().map(|language| {
-                let namespace = files.namespace(at as u32);
+                let namespace = units.namespace(at as u32);
                 let module = name::of(language, &file.path, namespace);
                 by_family
                     .entry(language.definition.family())
@@ -39,7 +39,7 @@ impl<'a> Modules<'a> {
             names.push(module.unwrap_or_default());
         }
         // A file that only says what is in another is its module, where that is not there.
-        for (at, file) in files.all.iter().enumerate() {
+        for (at, file) in units.files.iter().enumerate() {
             let Some(language) = &file.language else { continue };
             let Some(module) = name::described(language, &file.path) else { continue };
             let tree = by_family.entry(language.definition.family()).or_default();
@@ -47,7 +47,7 @@ impl<'a> Modules<'a> {
                 tree.insert(module, at as u32);
             }
         }
-        Self { files, by_family, names }
+        Self { units, by_family, names }
     }
 
     /// The modules of `language`'s family.
@@ -69,7 +69,7 @@ impl<'a> Modules<'a> {
             Some(files) => files.first().copied(),
             None => roots().copied(),
         };
-        entry.or_else(|| self.files.get_by_path(&package.path))
+        entry.or_else(|| self.units.get_by_path(&package.path))
     }
 
     /// The files `package` has by `name`, the one that says what is in it first: none when they are
@@ -87,7 +87,7 @@ impl<'a> Modules<'a> {
     /// The files of the module at `path`, from the root: one by its own name, or without its ending.
     pub(crate) fn at(&self, language: &Language, path: &str) -> Option<&[u32]> {
         let modules = self.of(language)?;
-        if let Some(at) = self.files.get_by_path(path) {
+        if let Some(at) = self.units.get_by_path(path) {
             let files = modules.get(self.name(at));
             let at = files.iter().position(|one| *one == at)?;
             return Some(&files[at..=at]);

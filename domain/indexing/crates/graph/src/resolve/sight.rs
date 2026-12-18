@@ -18,17 +18,17 @@ pub(crate) struct Sight<'r, 'a> {
 impl Sight<'_, '_> {
     /// Whether it sees what is in the file `file`.
     fn sees(self, file: u32) -> bool {
-        self.resolver.borders.sees(self.site.files.file_of(self.site.from), file)
+        self.resolver.borders.sees(self.site.units.file_of(self.site.from), file)
     }
 
     /// Every declaration it sees that `name` is the qualified name of, and that can be what is
     /// wanted as `want`.
     fn named(self, want: Want, name: &[String]) -> Vec<DeclarationId> {
-        let (files, table, language) =
-            (self.resolver.files, &self.resolver.table, self.site.language);
+        let (units, table, language) =
+            (self.resolver.units, &self.resolver.table, self.site.language);
         let mut named = table.qualified.named(language, name);
         named.retain(|node| {
-            let node = files.declaration(*node);
+            let node = units.declaration(*node);
             self.sees(node.file) && want.fits(node, &table.arity, language)
         });
         named
@@ -58,7 +58,7 @@ impl Sight<'_, '_> {
             if own.is_empty() { visible(inside) } else { own }
         });
         let named = self.named(want, name);
-        files.extend(named.into_iter().map(|node| self.resolver.files.file_of(node)));
+        files.extend(named.into_iter().map(|node| self.resolver.units.file_of(node)));
         files.sort_unstable();
         files.dedup();
         files
@@ -73,12 +73,12 @@ pub(crate) fn right_inside(
     around: &Declaration,
     parts: &[String],
 ) -> Option<Qualified> {
-    let (files, of) = (sight.resolver.files, sight.resolver.table.partial.of(&around.id));
+    let (units, of) = (sight.resolver.units, sight.resolver.table.partial.of(&around.id));
     let is = |node: &&DeclarationId| match around.syntax.parent {
-        None => files.file_of(**node) == around.file,
-        Some(_) => files.upward(**node).any(|it| of.contains(&it.id)),
+        None => units.file_of(**node) == around.file,
+        Some(_) => units.upward(**node).any(|it| of.contains(&it.id)),
     };
-    longest(sight, want, &QualifiedMap::name(files, around.id), parts, |_, nodes| {
+    longest(sight, want, &QualifiedMap::name(units, around.id), parts, |_, nodes| {
         Some(nodes.iter().filter(is).copied().collect())
     })
 }
@@ -97,9 +97,9 @@ pub(crate) fn one(
     base: &[String],
     parts: &[String],
 ) -> Option<Qualified> {
-    let (files, partial) = (sight.resolver.files, &sight.resolver.table.partial);
+    let (units, partial) = (sight.resolver.units, &sight.resolver.table.partial);
     longest(sight, want, base, parts, |name, nodes| {
-        let is_one = Resolution::declared(files, partial, nodes).declaration().is_some();
+        let is_one = Resolution::declared(units, partial, nodes).declaration().is_some();
         (is_one || nodes.is_empty() && !sight.is_space(name)).then(|| nodes.to_vec())
     })
 }
@@ -132,7 +132,7 @@ fn longest(
     parts: &[String],
     of: impl Fn(&[String], &[DeclarationId]) -> Option<Vec<DeclarationId>>,
 ) -> Option<Qualified> {
-    let (files, partial) = (sight.resolver.files, &sight.resolver.table.partial);
+    let (units, partial) = (sight.resolver.units, &sight.resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
     let flat = sight.site.language.definition.modules.scope.nesting == Nesting::Nothing;
@@ -145,21 +145,21 @@ fn longest(
         let Some(nodes) = of(&name, &named) else {
             let found = Qualified::named([base, parts].concat());
             // One of these it is; but what a namespace does not declare here may be another's.
-            let lead = Resolution::among(files, partial, &named);
+            let lead = Resolution::among(units, partial, &named);
             return Some(if sight.is_space(&name) {
                 found
             } else {
                 Qualified { resolution: lead, ..found }
             });
         };
-        let one = || Resolution::declared(files, partial, &nodes).declaration();
+        let one = || Resolution::declared(units, partial, &nodes).declaration();
         if !left && !nodes.is_empty() && one().is_none() {
             return Some(Qualified::named(name));
         }
-        let node = want.pick(files, &nodes, left)?;
+        let node = want.pick(units, &nodes, left)?;
         let found = Qualified::named([base, parts].concat());
         let known = !left || want.role != Role::Type;
-        let lead = Resolution::declared(files, partial, &[node]);
+        let lead = Resolution::declared(units, partial, &[node]);
         Some(if known { Qualified { resolution: lead, ..found } } else { found })
     })
 }

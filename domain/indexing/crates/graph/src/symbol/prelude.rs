@@ -4,18 +4,18 @@ use std::collections::HashMap;
 
 use super::Import;
 
-use crate::file::Files;
+use crate::unit::Units;
 
 /// Of each package, by its directory, the imports every file of it has, each with the file it is
 /// written in: files in no package are one.
 pub(crate) struct PreludeMap<'a>(HashMap<Option<&'a str>, Vec<Import<'a>>>);
 
 impl<'a> PreludeMap<'a> {
-    /// Those of `files`, each of the package `package` says it is in.
-    pub(crate) fn new(files: Files<'a>, package: impl Fn(u32) -> Option<&'a str>) -> Self {
+    /// Those of `units`, each of the package `package` says it is in.
+    pub(crate) fn new(units: Units<'a>, package: impl Fn(u32) -> Option<&'a str>) -> Self {
         let mut prelude: HashMap<_, Vec<_>> = HashMap::new();
-        for file in 0..files.all.len() as u32 {
-            for import in Import::of(files, file).filter(|one| one.shared) {
+        for file in 0..units.files.len() as u32 {
+            for import in Import::of(units, file).filter(|one| one.shared) {
                 prelude.entry(package(file)).or_default().push(import);
             }
         }

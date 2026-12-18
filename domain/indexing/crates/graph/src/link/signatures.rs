@@ -22,11 +22,11 @@ struct Found<'f, 'a> {
 /// The types of each declaration of the file at `at`, in their order, as `resolver` finds them;
 /// `found` is what each name the file writes is.
 pub(crate) fn of(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Vec<Types> {
-    let files = resolver.files;
-    let (file, named) = (&files.all[at as usize], Named::all(&files.names[at as usize]));
+    let units = resolver.units;
+    let (file, named) = (&units.files[at as usize], Named::all(&units.names[at as usize]));
     let found = Found { named, found };
     let mut all: Vec<Types> = Vec::new();
-    for declaration in files.declarations_of(file) {
+    for declaration in units.declarations_of(file) {
         let owner = owner(resolver, declaration, &all, file.declarations.start);
         let params = declaration.syntax.signature.params.iter();
         let params =
@@ -46,7 +46,7 @@ fn param(
     param: &Param,
     found: &Found,
 ) -> ParamType {
-    let language = resolver.files.file(declaration.id).language.as_deref();
+    let language = resolver.units.file(declaration.id).language.as_deref();
     let span = param.written.as_ref().and_then(|written| written.span);
     if let (Some(language), Some(span)) = (language, span)
         && found.outside(language, span)
@@ -66,7 +66,7 @@ fn owner(
     first: u32,
 ) -> Option<DeclarationId> {
     let (id, syntax) = (declaration.id, &declaration.syntax);
-    let parent = syntax.parent.map(|parent| (parent, resolver.files.declaration(parent)));
+    let parent = syntax.parent.map(|parent| (parent, resolver.units.declaration(parent)));
     match parent {
         _ if syntax.kind == Kind::Impl => kind(resolver, id, &syntax.name),
         Some((parent, of)) if of.syntax.kind.is_type() => Some(parent),
@@ -80,9 +80,9 @@ fn owner(
 
 /// The type of the project called `name` at `node`.
 fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<DeclarationId> {
-    let files = resolver.files;
-    let language = files.file(node).language.as_ref()?;
-    let site = Site::new(files, node, language);
+    let units = resolver.units;
+    let language = units.file(node).language.as_ref()?;
+    let site = Site::new(units, node, language);
     let (name, rooted) = site.language.definition.modules.unrooted(name);
     let path = lang::Name { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;
@@ -92,7 +92,7 @@ fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<Declarat
         rest.is_some_and(|rest| !rest.ends_with(is_letter))
     };
     let id = lead.declaration()?;
-    let node = files.declaration(id);
+    let node = units.declaration(id);
     Some(id).filter(|_| node.syntax.kind.is_type() && qualified(node))
 }
 

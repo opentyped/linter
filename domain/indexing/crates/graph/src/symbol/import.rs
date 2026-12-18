@@ -8,7 +8,7 @@ use std::{
 
 use lang::{DeclarationId, unit::import::Binding};
 
-use crate::file::Files;
+use crate::unit::Units;
 
 /// An import, known by the file it is written in and its place among that file's imports.
 #[derive(Clone, Copy, Debug)]
@@ -22,9 +22,9 @@ pub(crate) struct Import<'a> {
 }
 
 impl<'a> Import<'a> {
-    /// Those written in the file `file` of `files`, in their order.
-    pub(crate) fn of(files: Files<'a>, file: u32) -> impl Iterator<Item = Self> {
-        let all = files.names[file as usize].imports.iter().enumerate();
+    /// Those written in the file `file` of `units`, in their order.
+    pub(crate) fn of(units: Units<'a>, file: u32) -> impl Iterator<Item = Self> {
+        let all = units.names[file as usize].imports.iter().enumerate();
         all.map(move |(at, syntax)| Self { file, at, syntax })
     }
 }
@@ -55,11 +55,11 @@ impl Deref for Import<'_> {
 pub(crate) struct ImportMap<'a>(HashMap<(DeclarationId, &'a str), Vec<Import<'a>>>);
 
 impl<'a> ImportMap<'a> {
-    /// Those of `files`: an import that gives what the file it imports calls itself gives the name
+    /// Those of `units`: an import that gives what the file it imports calls itself gives the name
     /// `nameless` finds for it.
-    pub(crate) fn new(files: Files<'a>, nameless: impl Fn(Import<'a>) -> Option<&'a str>) -> Self {
+    pub(crate) fn new(units: Units<'a>, nameless: impl Fn(Import<'a>) -> Option<&'a str>) -> Self {
         let mut given: HashMap<_, Vec<Import>> = HashMap::new();
-        for import in (0..files.all.len() as u32).flat_map(|file| Import::of(files, file)) {
+        for import in (0..units.files.len() as u32).flat_map(|file| Import::of(units, file)) {
             let name = match &import.binds {
                 Binding::Declared => nameless(import),
                 Binding::Name(_) | Binding::Root(_) | Binding::Everything(_) => {
@@ -77,32 +77,32 @@ impl<'a> ImportMap<'a> {
         self.0.get(&(node, name)).cloned().unwrap_or_default()
     }
 
-    /// The innermost imports around the declaration `from` of `files` that give `name` its
+    /// The innermost imports around the declaration `from` of `units` that give `name` its
     /// meaning. When one place has several, one of them does, by what is there when it runs or is
     /// built.
     pub(crate) fn innermost(
         &self,
-        files: Files,
+        units: Units,
         from: DeclarationId,
         name: &str,
     ) -> Vec<Import<'a>> {
-        let mut given = files.upward(from).map(|one| self.given(one.id, name));
+        let mut given = units.upward(from).map(|one| self.given(one.id, name));
         given.find(|given| !given.is_empty()).unwrap_or_default()
     }
 
-    /// The imports around the declaration `from` of `files` that make everything in a module known
+    /// The imports around the declaration `from` of `units` that make everything in a module known
     /// there, of those that may give `name`: what a file exports without a name is not among all it
     /// has.
     pub(crate) fn opening(
-        files: Files<'a>,
+        units: Units<'a>,
         from: DeclarationId,
         name: &str,
     ) -> impl Iterator<Item = Import<'a>> {
-        let language = files.file(from).language.as_ref();
+        let language = units.file(from).language.as_ref();
         let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_ref());
-        let around: Vec<DeclarationId> = files.upward(from).map(|one| one.id).collect();
+        let around: Vec<DeclarationId> = units.upward(from).map(|one| one.id).collect();
         let name = name.to_owned();
-        Import::of(files, files.file_of(from)).filter(move |one| {
+        Import::of(units, units.file_of(from)).filter(move |one| {
             let opens =
                 matches!(one.binds, Binding::Everything(_)) && around.contains(&one.declaration);
             opens && nameless.is_none_or(|it| *it != name) && !one.binds.but().contains(&name)

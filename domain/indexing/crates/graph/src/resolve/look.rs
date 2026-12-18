@@ -72,7 +72,7 @@ fn named(
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
         parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
-    if site.files.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
+    if site.units.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
         return None;
     }
     let written = || Name::new(&path.text);
@@ -118,7 +118,7 @@ fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<
     let look = |site: Site, want: Want, path: &lang::Name| {
         look(resolver, site, want, path)?.1.declaration()
     };
-    let types = site.files.upward(site.from).filter(|one| one.syntax.kind.is_type());
+    let types = site.units.upward(site.from).filter(|one| one.syntax.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));
     found.find_map(|found| found).map(|found| found.resolution)

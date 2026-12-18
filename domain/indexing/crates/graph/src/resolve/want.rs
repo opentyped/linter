@@ -5,7 +5,7 @@ use lang::{
     unit::{declaration::Kind, locals::Space, reference},
 };
 
-use crate::{Declaration, file::Files, named::Named, symbol::ArityMap};
+use crate::{Declaration, named::Named, symbol::ArityMap, unit::Units};
 
 /// What a name is wanted as where it is written: what a declaration must be to be named there.
 #[derive(Clone, Copy)]
@@ -43,11 +43,11 @@ impl Want {
         self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
 
-    /// Which of `nodes` of `files`, of one name, is meant: a type, or, with more `left` of the
+    /// Which of `nodes` of `units`, of one name, is meant: a type, or, with more `left` of the
     /// name, the one thing that is called so and has members of its own.
     pub(crate) fn pick(
         self,
-        files: Files,
+        units: Units,
         nodes: &[DeclarationId],
         left: bool,
     ) -> Option<DeclarationId> {
@@ -55,11 +55,11 @@ impl Want {
             return nodes.first().copied();
         }
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(files.declaration(**id).syntax.kind));
+        let mut others = nodes.iter().filter(|id| !is_type(units.declaration(**id).syntax.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
         let alone = |id: &&DeclarationId| {
-            let parent = files.declaration(**id).syntax.parent;
-            parent.is_none_or(|parent| !files.declaration(parent).syntax.kind.is_type())
+            let parent = units.declaration(**id).syntax.parent;
+            parent.is_none_or(|parent| !units.declaration(parent).syntax.kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()

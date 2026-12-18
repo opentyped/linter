@@ -6,7 +6,7 @@ use super::{
     ArityMap, ImportMap, MemberMap, NamespaceMap, NestedMap, Overloads, PartialMap, PreludeMap,
     QualifiedMap,
 };
-use crate::file::Files;
+use crate::unit::Units;
 
 /// The symbol table: every declaration and import of the program, indexed each way a name is
 /// looked for.
@@ -23,23 +23,23 @@ pub(crate) struct Table<'a> {
 }
 
 impl<'a> Table<'a> {
-    /// That of `files`, which `imports` and `prelude` give names to, whose types in parts are one
+    /// That of `units`, which `imports` and `prelude` give names to, whose types in parts are one
     /// where `bound` says their files are in one bounded package.
     pub(crate) fn new(
-        files: Files<'a>,
+        units: Units<'a>,
         imports: ImportMap<'a>,
         prelude: PreludeMap<'a>,
         bound: impl Fn(u32) -> Option<usize>,
     ) -> Self {
-        let qualified = QualifiedMap::new(files);
-        let arity = ArityMap::new(files);
+        let qualified = QualifiedMap::new(units);
+        let arity = ArityMap::new(units);
         Self {
-            nested: NestedMap::new(files),
-            partial: PartialMap::new(files, &qualified, &arity, bound),
+            nested: NestedMap::new(units),
+            partial: PartialMap::new(units, &qualified, &arity, bound),
             qualified,
-            members: MemberMap::new(files),
-            namespaces: NamespaceMap::new(files),
-            overloads: Overloads::new(files),
+            members: MemberMap::new(units),
+            namespaces: NamespaceMap::new(units),
+            overloads: Overloads::new(units),
             imports,
             prelude,
             arity,

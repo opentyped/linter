@@ -3,7 +3,7 @@
 use lang::DeclarationId;
 use std::borrow::Cow;
 
-use crate::{file::Files, symbol::NestedMap};
+use crate::{symbol::NestedMap, unit::Units};
 
 /// Where a path leads: the files of one module, and the names left over inside them.
 #[derive(Debug)]
@@ -19,10 +19,10 @@ impl Place<'_> {
     }
 
     /// The declaration its files have by the longest start of the names left over, as `nested`
-    /// has them, what `files` export by another name undone.
-    pub(crate) fn declared(&self, files: Files, nested: &NestedMap) -> Option<DeclarationId> {
+    /// has them, what `units` export by another name undone.
+    pub(crate) fn declared(&self, units: Units, nested: &NestedMap) -> Option<DeclarationId> {
         self.files.iter().find_map(|file| {
-            let rest = files.declared_as(*file, &self.rest);
+            let rest = units.declared_as(*file, &self.rest);
             let names: Vec<&str> = rest.iter().map(String::as_str).collect();
             let mut used = (1..=names.len()).rev();
             used.find_map(|used| nested.get(*file, &names[..used]))

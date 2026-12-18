@@ -4,19 +4,19 @@ use std::collections::HashMap;
 
 use lang::DeclarationId;
 
-use crate::file::Files;
+use crate::unit::Units;
 
 /// What each type has, by its name there.
 pub(crate) struct MemberMap<'a>(HashMap<(DeclarationId, &'a str), Vec<DeclarationId>>);
 
 impl<'a> MemberMap<'a> {
     /// What is right inside each type, by its name there.
-    pub(crate) fn new(files: Files<'a>) -> Self {
+    pub(crate) fn new(units: Units<'a>) -> Self {
         let mut members: HashMap<_, Vec<DeclarationId>> = HashMap::new();
-        for node in files.declarations {
+        for node in units.declarations {
             let lang::Declaration { parent, name, .. } = &node.syntax;
             let parent = parent.map(DeclarationId::from);
-            let parent = parent.filter(|parent| files.declaration(*parent).syntax.kind.is_type());
+            let parent = parent.filter(|parent| units.declaration(*parent).syntax.kind.is_type());
             if let Some(parent) = parent {
                 members.entry((parent, name.as_str())).or_default().push(node.id);
             }
