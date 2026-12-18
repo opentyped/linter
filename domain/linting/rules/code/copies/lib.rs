@@ -78,14 +78,14 @@ fn bodies(repository: &Repository, path: &Path) -> Result<Vec<Body>, Refusal> {
         })
         .flat_map(|it| (u32::from(it.line)..=u32::from(it.last)).map(Line::from))
         .collect();
-    let mut end = 0;
+    let mut end = None;
     let mut bodies = Vec::new();
     for declaration in repository.code(path).declarations() {
         let called = matches!(declaration.symbol.kind, Kind::Function | Kind::Method | Kind::Macro);
-        if !called || u32::from(declaration.span.first) < end {
+        if !called || end.is_some_and(|end| declaration.span.first < end) {
             continue;
         }
-        end = u32::from(declaration.span.first) + declaration.span.lines;
+        end = Some(declaration.span.end());
         let lines = (1..).map(Line::from).zip(text.lines()).skip(declaration.span.first.index());
         let lines = lines.take(declaration.span.lines as usize);
         let lines = lines.map(|(at, line)| (at, line.trim().to_owned()));

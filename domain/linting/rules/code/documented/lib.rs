@@ -33,27 +33,25 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
 fn said(repository: &Repository, path: &Path) -> u32 {
     let nodes = repository.code(path).nodes();
     let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
-    let Some(start) = comments().next().map(|first| u32::from(first.line)) else { return 0 };
+    let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
     let declared = repository.code(path).declarations().into_iter().skip(1);
-    let declared = declared.map(|one| u32::from(one.span.first));
+    let declared = declared.map(|one| one.span.first);
     let named = repository
         .code(path)
         .references()
         .into_iter()
         .filter(|one| one.imported)
-        .map(|one| u32::from(one.line));
+        .map(|one| one.line);
     let code = nodes.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
-    let code = code.map(|it| u32::from(it.line));
+    let code = code.map(|it| it.line);
     if declared.chain(named).chain(code).any(|line| line < start) {
         return 0;
     }
     // Each line of it may be a comment of its own.
-    let end = comments().fold(start, |end, it| {
-        let (line, last) = (u32::from(it.line), u32::from(it.last));
-        if line <= end + 1 { end.max(last) } else { end }
-    });
-    end - start + 1
+    let end = comments()
+        .fold(start, |end, it| if it.line <= end.next() { end.max(it.last) } else { end });
+    u32::from(end) - u32::from(start) + 1
 }
 
 sdk::rule!(check);

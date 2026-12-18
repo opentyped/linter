@@ -5,6 +5,12 @@ use std::fmt;
 pub struct Line(u32);
 
 impl Line {
+    /// The one after it.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0 + 1)
+    }
+
     /// Where it is among the lines of a text, the first being at 0.
     #[must_use]
     pub fn index(self) -> usize {
