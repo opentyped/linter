@@ -1,6 +1,7 @@
 //! What can be asked of an index, and how each is answered.
 
 mod affected;
+mod budget;
 mod explore;
 mod find;
 mod notes;
