@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use super::{Here, Naming, Root, Scope};
+use super::{Anchor, Home, Naming, Scope};
 
 /// How an import becomes a file.
 #[derive(Debug, Deserialize)]
@@ -14,9 +14,9 @@ pub struct ModuleSystem {
     pub separator: String,
     /// What a path may start with, and where that is.
     #[serde(default)]
-    pub roots: HashMap<String, Root>,
-    /// What [`Root::Here`] is.
-    pub here: Here,
+    pub roots: HashMap<String, Anchor>,
+    /// What [`Anchor::Home`] is: where a path with no root starts.
+    pub here: Home,
     /// File names that stand for their directory; `*` is every one.
     #[serde(default)]
     pub index: Vec<String>,
@@ -74,7 +74,7 @@ impl ModuleSystem {
     pub fn split(&self, path: &str, joint: &str) -> Vec<String> {
         let rest = path.trim_start_matches(joint);
         let count = if self.roots.contains_key(joint) { path.len() - rest.len() } else { 0 };
-        let up = self.roots.iter().find(|(_, root)| matches!(root, Root::Parent));
+        let up = self.roots.iter().find(|(_, root)| matches!(root, Anchor::Parent));
         let up = up.map_or(joint, |(up, _)| up.as_str());
         let roots = (0..count / joint.len()).map(|at| if at == 0 { joint } else { up });
         let parts = rest.split(joint).filter(|part| !part.is_empty());
@@ -86,7 +86,7 @@ impl ModuleSystem {
     #[must_use]
     pub fn unrooted<'a>(&self, path: &'a str) -> (&'a str, bool) {
         let rest = path.strip_prefix(self.separator.as_str());
-        let rest = rest.filter(|_| self.here != Here::Directory);
+        let rest = rest.filter(|_| self.here != Home::Directory);
         rest.map_or((path, false), |rest| (rest, true))
     }
 }

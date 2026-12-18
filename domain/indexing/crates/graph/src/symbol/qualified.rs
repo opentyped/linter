@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::Declaration;
-use lang::{DeclarationId, Here, Kind, Language};
+use lang::{DeclarationId, Home, Kind, Language};
 
 use crate::file::Files;
 
@@ -20,7 +20,7 @@ impl<'a> QualifiedMap<'a> {
             .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
             let language = files.all[node.file as usize].language.as_ref();
-            let Some(language) = language.filter(|it| it.definition.imports.here == Here::Nothing)
+            let Some(language) = language.filter(|it| it.definition.imports.here == Home::Nothing)
             else {
                 continue;
             };

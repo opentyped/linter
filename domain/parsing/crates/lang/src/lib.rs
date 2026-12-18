@@ -16,7 +16,7 @@ mod unit;
 
 pub use allow::{Allow, Reach};
 pub use definition::{
-    Bare, Definition, Grammar, Here, Inheritance, ModuleSystem, Naming, Outer, Packaging, Root,
+    Anchor, Bare, Definition, Grammar, Home, Inheritance, ModuleSystem, Naming, Outer, Packaging,
     Scope, Typing,
 };
 pub use language::Language;

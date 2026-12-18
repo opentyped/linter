@@ -5,7 +5,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Given, Inheritance, Kind, Outer, Root};
+use lang::{Anchor, DeclarationId, Given, Inheritance, Kind, Outer};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
@@ -70,8 +70,8 @@ fn lead<'a>(
     let (imports, sight) = (&site.language.definition.imports, Sight { resolver, site });
     let Some(first) = parts.first() else { return Qualified::named(Vec::new()) };
     match imports.roots.get(first) {
-        Some(Root::Here) => return sight::resolution(sight, want, &site.module(), &parts[1..]),
-        Some(Root::Package) => return sight::resolution(sight, want, &[], &parts[1..]),
+        Some(Anchor::Home) => return sight::resolution(sight, want, &site.module(), &parts[1..]),
+        Some(Anchor::Package) => return sight::resolution(sight, want, &[], &parts[1..]),
         _ => {}
     }
     let mut unknown = false;

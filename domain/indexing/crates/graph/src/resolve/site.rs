@@ -1,6 +1,6 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{DeclarationId, Here, Import, Kind, Language, Name, Space, Start};
+use lang::{DeclarationId, Home, Import, Kind, Language, Name, Space, Start};
 use word::path::{join, parent};
 
 use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};
@@ -73,16 +73,16 @@ impl<'a> Site<'a> {
     /// no file is a module.
     pub(crate) fn start(self, module: &str) -> Option<String> {
         Some(match self.language.definition.imports.here {
-            Here::Module => {
+            Home::Module => {
                 let in_file =
                     self.files.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.syntax.name.clone()).collect();
                 names.reverse();
                 join(module, &names)
             }
-            Here::Directory => parent(&self.file().path).to_owned(),
-            Here::Nothing => return None,
-            Here::Namespace => module.to_owned(),
+            Home::Directory => parent(&self.file().path).to_owned(),
+            Home::Nothing => return None,
+            Home::Namespace => module.to_owned(),
         })
     }
 }

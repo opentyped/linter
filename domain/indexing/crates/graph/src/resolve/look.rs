@@ -2,7 +2,7 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here};
+use lang::{DeclarationId, Home};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
 use crate::{Name, symbol::Import};
@@ -15,7 +15,7 @@ pub(crate) fn look(
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.imports;
-    if imports.here == Here::Nothing {
+    if imports.here == Home::Nothing {
         return global::look(resolver, site, want, path);
     }
     let written = || Name::new(&path.text);

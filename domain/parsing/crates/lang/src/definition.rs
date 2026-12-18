@@ -1,16 +1,16 @@
 //! A language's definition: what a file of `languages/` says, read whole and checked, with no
 //! grammar loaded.
 
+mod anchor;
 mod bare;
 mod grammar;
-mod here;
+mod home;
 mod inheritance;
 mod modules;
 mod naming;
 mod outer;
 mod packaging;
 mod query;
-mod root;
 mod scope;
 mod typing;
 
@@ -20,8 +20,9 @@ use serde::Deserialize;
 
 pub(crate) use self::query::Query;
 pub use self::{
-    bare::Bare, grammar::Grammar, here::Here, inheritance::Inheritance, modules::ModuleSystem,
-    naming::Naming, outer::Outer, packaging::Packaging, root::Root, scope::Scope, typing::Typing,
+    anchor::Anchor, bare::Bare, grammar::Grammar, home::Home, inheritance::Inheritance,
+    modules::ModuleSystem, naming::Naming, outer::Outer, packaging::Packaging, scope::Scope,
+    typing::Typing,
 };
 use crate::Kind;
 
@@ -86,7 +87,7 @@ impl Definition {
     /// Whether a file is one with the directory of its name.
     #[must_use]
     pub fn joins(&self) -> bool {
-        self.imports.here == Here::Module
+        self.imports.here == Home::Module
     }
 
     /// Whether all files of a directory are one module.

@@ -2,7 +2,7 @@
 
 use super::{Declarations, Source, Tested, imports, locals, references};
 use crate::{
-    ExportMap, Here, Include, Names,
+    ExportMap, Home, Include, Names,
     language::{Capture, Match, Matches},
 };
 
@@ -29,7 +29,7 @@ pub(crate) fn names(
 /// in the one before; elsewhere the first is the file's.
 fn namespaces(source: Source, matches: &Matches) -> Vec<String> {
     let modules = &source.language.definition.imports;
-    let most = if modules.here == Here::Nothing { usize::MAX } else { 1 };
+    let most = if modules.here == Home::Nothing { usize::MAX } else { 1 };
     let mut namespaces: Vec<String> = Vec::new();
     for (_, node) in matches.captured(Capture::Namespace).take(most) {
         let outer = namespaces.last().map(|outer| format!("{outer}{}", modules.separator));
