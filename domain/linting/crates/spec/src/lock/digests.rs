@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, btree_map::Iter};
 
 use serde::{Deserialize, Serialize};
 
-use crate::digest::Digest;
+use super::digest::Digest;
 
 /// The digest of what each URL answered, by URL, in the order of the URLs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

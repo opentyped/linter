@@ -1,8 +1,11 @@
+mod description;
+
+pub use description::Description;
+
 use config::Level;
 
 use crate::{
-    claim::Claim, description::Description, file::File, globs::Globs, line::Line, name::Name,
-    node::Node, refusal::Refusal,
+    claim::Claim, file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal,
 };
 
 /// A part of the repository, named, and the layers inside it.
