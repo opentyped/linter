@@ -49,9 +49,8 @@ export async function load(): Promise<Repo> {
       usedBy: [],
     };
   });
-  for (let at = 0; at < links.length; at += 4) {
-    const [from, to] = [files[links[at] ?? -1], files[links[at + 1] ?? -1]];
-    const [count, sure] = [links[at + 2] ?? 0, links[at + 3] === 1];
+  for (const [one, other, count, sure] of links) {
+    const [from, to] = [files[one], files[other]];
     if (!from || !to) continue;
     from.uses.push({ file: to, count, sure });
     to.usedBy.push({ file: from, count, sure });

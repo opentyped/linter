@@ -18,8 +18,9 @@ pub(crate) struct Map {
     /// As the spec has them, the most generic first.
     layers: Vec<String>,
     files: Vec<File>,
-    /// From, to, how often, whether it is that very file: flat, for there are many.
-    links: Vec<usize>,
+    /// Which file uses which, by their numbers in `files`; how often; and whether it is that very
+    /// file, and not only something in its package. Without field names, for there are many.
+    links: Vec<(usize, usize, u32, bool)>,
 }
 
 /// A file with code.
@@ -77,14 +78,14 @@ impl Map {
         };
         let links = ties.iter().filter_map(|tie| {
             let (from, to) = (*number.get(&tie.from)?, *number.get(&tie.to)?);
-            Some([from, to, tie.count as usize, usize::from(tie.sure)])
+            Some((from, to, tie.count, tie.sure))
         });
         let name = root.file_name().map(|name| name.to_string_lossy().into_owned());
         Ok(Self {
             name: name.unwrap_or_default(),
             layers: names(spec.layers()),
             files: shown.iter().map(file).collect(),
-            links: links.flatten().collect(),
+            links: links.collect(),
         })
     }
 }
