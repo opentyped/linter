@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use anyhow::Result;
 use store::Declaration;
 
-use super::budget::Budget;
 use crate::{
     Index,
     answer::{
@@ -16,10 +15,13 @@ use crate::{
 /// Under how many lines something that holds others found is given whole.
 const LINES: u32 = 60;
 
+/// How many characters of code an exploration gives at most: more at once is not read.
+const ROOM: usize = 24_000;
+
 /// `found`, with its code as far as there is room for it, by file, the files by the first found in each and
 /// each file in its order; and how it hangs together.
 pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration> {
-    let mut budget = Budget::EXPLORE;
+    let mut budget = Budget { left: ROOM };
     let sized: Vec<(&Declaration, bool)> =
         found.iter().map(|one| (one, is_whole(one, found))).collect();
     // What is in something given whole is given with it.
@@ -83,4 +85,23 @@ fn tell(found: &[Declaration], to: &Declaration, usage: &store::Usage) -> Option
         used: to.name.clone(),
         at: format!("{}:{line}", by.path),
     })
+}
+
+/// The room left for code in an exploration.
+struct Budget {
+    /// How many characters.
+    left: usize,
+}
+
+impl Budget {
+    /// `text`, where there is room left for it, which it then takes; else that there is none.
+    fn take(&mut self, text: String) -> Code {
+        match self.left.checked_sub(text.chars().count()) {
+            Some(left) => {
+                self.left = left;
+                Code::Whole(text)
+            }
+            None => Code::NoRoom,
+        }
+    }
 }
