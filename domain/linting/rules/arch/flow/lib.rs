@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Instance, Line, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Instance, Place, Project, Verdict};
 
 fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
@@ -31,22 +31,18 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
         };
         // A file is told once of each layer it should not use.
         let mut told = BTreeSet::new();
-        for reference in file.references() {
+        for reference in project.code(file.path).references() {
             // Of all that it may be, the most general.
-            let all = reference
-                .target
-                .files()
-                .iter()
-                .map(|to| project.file(&Path::from(to.as_str())).places());
+            let all = reference.target.files().iter().map(|to| project.file(to).places());
             let all = all.map(|there| Some((there.last()?.level?, there)));
             let Some(all) = all.collect::<Option<Vec<_>>>() else { continue };
             let least = all.into_iter().min_by_key(|(level, _)| *level);
             let Some((level, there)) = least else { continue };
             if level > own && told.insert(names(&there)) {
-                let (name, there) = (&reference.name.text, names(&there));
+                let (name, there) = (reference.name.text(), names(&there));
                 let message = format!("is {own}, and uses `{name}` of `{there}`, which is {level}");
                 let hint = format!("move what both need to where {own} may use it, or pass it in");
-                found.push(Finding::at(file.path, Line::from(reference.line), message).hint(hint));
+                found.push(Finding::at(file.path, reference.line, message).hint(hint));
             }
         }
     }

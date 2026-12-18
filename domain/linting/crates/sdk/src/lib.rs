@@ -43,6 +43,7 @@ mod node;
 mod nodes;
 mod package;
 mod path;
+mod pattern;
 mod place;
 mod project;
 mod reference;
@@ -54,7 +55,7 @@ mod verdict;
 
 pub use allowed::Allowed;
 pub use bindings::opentyped::linter::{
-    code::{Kind, Name, Origin, Reference, Shape, Target},
+    code::{Kind, Shape},
     files::{Level, Place as Instance},
     packages::{Dependency, Offer, Package, Purpose, Source, Version},
 };
@@ -79,10 +80,12 @@ pub use node::Node;
 pub use nodes::Nodes;
 pub use package::Manifest;
 pub use path::Path;
+pub use pattern::Pattern;
 pub use place::Place;
 pub use project::Project;
 #[doc(hidden)]
 pub use project::run;
+pub use reference::{Name, Origin, Origins, Reference, Target};
 pub use refusal::Refusal;
 pub use root::Root;
 pub use span::Span;

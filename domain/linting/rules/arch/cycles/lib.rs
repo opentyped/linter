@@ -34,8 +34,12 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     for path in &place.code {
         let file = project.file(path);
         let from = name(file.path);
-        let to = file.references().into_iter().filter_map(|named| declares(project, named));
-        let to = to.map(|to| name(&Path::from(to))).filter(|to| *to != from);
+        let to = project
+            .code(file.path)
+            .references()
+            .into_iter()
+            .filter_map(|named| declares(project, named));
+        let to = to.map(|to| name(&to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
     // Only what is checked here: the rest is another check's.
@@ -53,9 +57,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
 /// what others do, it is not known which.
-fn declares(project: &Project, reference: Reference) -> Option<String> {
+fn declares(project: &Project, reference: Reference) -> Option<Path> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &String| project.code(&Path::from(path.as_str())).declarations().len() > 1;
+    let says = |path: &Path| project.code(path).declarations().len() > 1;
     reference.declared.or_else(|| Some(target).filter(says))
 }
 

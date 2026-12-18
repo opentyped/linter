@@ -14,14 +14,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Line, Path, Place, Project, Reference, Shape, Target, Verdict};
+use sdk::{Config, Finding, Place, Project, Reference, Shape, Verdict};
 
 fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for path in &place.code {
         let file = project.file(path);
         let Some(package) = file.package() else { continue };
-        let names = file.references().into_iter();
+        let names = project.code(file.path).references().into_iter();
         let names = names.flat_map(|named| what(project, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
@@ -34,7 +34,8 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
         }
         let none = BTreeSet::new();
         let used = used.get(file.path.text()).unwrap_or(&none);
-        let unused = file
+        let unused = project
+            .code(file.path)
             .references()
             .into_iter()
             .filter(|stated| what(project, stated).iter().any(|what| !used.contains(what)));
@@ -44,11 +45,11 @@ fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
         }
         let texts = written(place, project, file.path.text());
         let left =
-            unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, &one.name.text)));
+            unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, one.name.text())));
         found.extend(left.map(|stated| {
             let message =
-                format!("needs `{}`, which no code here names, tests aside", stated.name.text);
-            Finding::at(file.path, Line::from(stated.line), message)
+                format!("needs `{}`, which no code here names, tests aside", stated.name.text());
+            Finding::at(file.path, stated.line, message)
                 .hint("remove it, need it for tests alone, or by the name code uses")
         }));
     }
@@ -73,13 +74,11 @@ fn is_of(text: &str, package: &str) -> bool {
 /// The package that is named: one from outside by its name, one of the project by its manifest. Of
 /// what is in several, each may be meant.
 fn what(project: &Project, reference: &Reference) -> Vec<String> {
-    if let Target::External(name) = &reference.target {
-        return vec![name.clone()];
+    if let Some(name) = reference.target.package() {
+        return vec![name.to_owned()];
     }
     let files = reference.target.files().iter();
-    files
-        .filter_map(|path| Some(project.file(&Path::from(path.as_str())).package()?.manifest))
-        .collect()
+    files.filter_map(|path| Some(project.file(path).package()?.manifest)).collect()
 }
 
 sdk::rule!(check);

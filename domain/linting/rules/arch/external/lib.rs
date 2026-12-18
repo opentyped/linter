@@ -8,34 +8,33 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Allowed, Config, File, Finding, Line, Place, Project, Verdict};
+use sdk::{Config, File, Finding, Line, Pattern, Place, Project, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
-    let allowed = Allowed::from(config.words()?);
+    let allowed = Pattern::from(config.words()?);
     let lost = place.code.iter().find(|path| project.file(path).package().is_none());
     if let Some(lost) = lost {
         return Err(format!("no manifest says what `{lost}` has from outside").into());
     }
-    let hint = format!("allowed here: {}", allowed.listed());
+    let hint = format!("allowed here: {allowed}");
     let mut found = Vec::new();
     for path in &place.files {
         let file = project.file(path);
-        let outside = outside(file).into_iter();
-        let wrong = outside.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
+        let outside = outside(project, file).into_iter();
+        let wrong = outside.filter(|(name, _)| allowed.find(name).is_none());
         found.extend(wrong.map(|(name, line)| {
-            Finding::at(file.path, Line::from(line), format!("uses the package `{name}`"))
-                .hint(&hint)
+            Finding::at(file.path, line, format!("uses the package `{name}`")).hint(&hint)
         }));
     }
     Ok(found)
 }
 
 /// The packages from outside that `file` names, each where it first does.
-fn outside(file: File) -> BTreeMap<String, u32> {
+fn outside(project: &Project, file: File) -> BTreeMap<String, Line> {
     let mut names = BTreeMap::new();
-    for reference in file.references() {
+    for reference in project.code(file.path).references() {
         for name in reference.packages() {
-            names.entry(name.clone()).or_insert(reference.line);
+            names.entry(name.to_owned()).or_insert(reference.line);
         }
     }
     names

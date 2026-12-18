@@ -12,8 +12,8 @@
 //! of the project is functions about that one, and they are its.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Line, Place, Project, Reference,
-    Selection, Verdict,
+    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Project, Reference, Selection,
+    Verdict,
 };
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
@@ -32,7 +32,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
             continue;
         }
         project.code(file.path).says_each(Kind::Field)?;
-        let named = if own { file.references() } else { Vec::new() };
+        let named = if own { project.code(file.path).references() } else { Vec::new() };
         let borrowed = declarations
             .iter()
             .filter(|_| own)
@@ -74,8 +74,8 @@ fn only(project: &Project, declaration: &Declaration, named: &[Reference]) -> Op
     let plain = kind.split('<').next().unwrap_or_default().trim();
     let name = plain.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next()?;
     let is = |one: &&Reference| {
-        let parts = one.name.text.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next();
-        Line::from(one.line) == field.span.first && one.declared.is_some() && parts == Some(name)
+        let parts = one.name.text().rsplit(|it: char| !it.is_alphanumeric() && it != '_').next();
+        one.line == field.span.first && one.declared.is_some() && parts == Some(name)
     };
     named.iter().any(|one| is(&one)).then(|| name.to_owned())
 }

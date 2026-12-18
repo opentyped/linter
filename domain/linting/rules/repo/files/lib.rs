@@ -12,11 +12,11 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, Finding, Path, Place, Project, Refusal, Verdict};
+use sdk::{Config, Finding, Path, Pattern, Place, Project, Refusal, Verdict};
 
 struct Files {
     require: Vec<String>,
-    only: Option<Allowed>,
+    only: Option<Pattern>,
 }
 
 impl Files {
@@ -35,7 +35,7 @@ impl Files {
         if files.require.is_empty() && only.is_none() {
             return Err("`files` takes `require`, `only` or both".into());
         }
-        files.only = only.map(Allowed::from);
+        files.only = only.map(Pattern::from);
         Ok(files)
     }
 
@@ -54,9 +54,9 @@ impl Files {
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
         let names: BTreeSet<String> = inside.iter().map(|path| top(path)).collect();
         for name in &names {
-            let allowed = only.has(|glob| word::matches(glob, name));
+            let allowed = only.find(name).is_some();
             if !allowed && !self.require.iter().any(|path| top(path) == *name) {
-                found.push(Finding::stray(&directory.join(name), only.listed()));
+                found.push(Finding::stray(&directory.join(name), &only));
             }
         }
     }

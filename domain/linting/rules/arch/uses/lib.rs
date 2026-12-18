@@ -14,8 +14,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Allowed, Config, File, Finding, Instance, Line, Path, Place, Project, Reference, Refusal,
-    Verdict,
+    Allowed, Config, File, Finding, Instance, Path, Place, Project, Reference, Refusal, Verdict,
 };
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
@@ -39,8 +38,8 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
             }
             let any: BTreeSet<String> = all.iter().map(|to| format!("`{}`", names(to))).collect();
             let any = any.into_iter().collect::<Vec<_>>().join(" or ");
-            let message = format!("`{layer}` uses {any}: `{}`", reference.name.text);
-            found.push(Finding::at(file.path, Line::from(reference.line), message).hint(&hint));
+            let message = format!("`{layer}` uses {any}: `{}`", reference.name.text());
+            found.push(Finding::at(file.path, reference.line, message).hint(&hint));
         }
     }
     Ok(found)
@@ -77,8 +76,8 @@ fn names(places: &[Instance]) -> String {
 /// in from there on, of each file it may be in. Where one of those is no other, it may be that.
 fn used(place: &Place, project: &Project, file: File) -> Vec<(Vec<Vec<Instance>>, Reference)> {
     let (here, depth) = (file.places(), place.layer.depth() - 1);
-    let other = |to: &String| {
-        let there = project.file(&Path::from(to.as_str())).places();
+    let other = |to: &Path| {
+        let there = project.file(to).places();
         let same = |at: usize| there.get(at).map(|it| &it.instance) == Some(&here[at].instance);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
         Some(there[depth..].to_vec())
@@ -87,7 +86,7 @@ fn used(place: &Place, project: &Project, file: File) -> Vec<(Vec<Vec<Instance>>
         let all: Option<Vec<Vec<Instance>>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
-    file.references().into_iter().filter_map(all).collect()
+    project.code(file.path).references().into_iter().filter_map(all).collect()
 }
 
 sdk::rule!(check);

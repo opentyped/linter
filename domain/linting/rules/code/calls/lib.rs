@@ -6,10 +6,10 @@
 //!
 //! Where a language has macros, a call inside a macro's arguments is not seen.
 
-use sdk::{Config, Finding, Place, Project, Shape, Verdict};
+use sdk::{Config, Finding, Pattern, Place, Project, Shape, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
-    let denied = config.words()?;
+    let denied = Pattern::from(config.words()?);
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
         return Err("`calls` denies nothing".into());
@@ -19,7 +19,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         let file = project.file(path);
         let code = project.code(file.path).nodes();
         for call in code.iter().filter(|node| node.shape == Shape::Call) {
-            let Some(glob) = denied.iter().find(|glob| word::matches(glob, &call.text)) else {
+            let Some(glob) = denied.find(&call.text) else {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));

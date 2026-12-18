@@ -1,5 +1,5 @@
 use crate::{
-    Declaration, Node, Nodes, Path, Refusal,
+    Declaration, Node, Nodes, Path, Reference, Refusal,
     bindings::opentyped::linter::code::{self, Kind},
 };
 
@@ -25,6 +25,12 @@ impl Code {
     #[must_use]
     pub fn nodes(&self) -> Nodes {
         code::pieces(self.path.text()).into_iter().map(Node::from).collect()
+    }
+
+    /// The names written in it.
+    #[must_use]
+    pub fn references(&self) -> Vec<Reference> {
+        code::references(self.path.text()).into_iter().map(Reference::from).collect()
     }
 
     /// Nothing, when its language says each declaration of `kind` there is by its syntax alone. Where it does

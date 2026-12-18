@@ -5,7 +5,6 @@ use std::{fs, io::ErrorKind, path::Path};
 use crate::{
     Path as RepositoryPath, Refusal,
     bindings::opentyped::linter::{
-        code::{self, Reference},
         files::{self, Place as Instance},
         packages::Package,
     },
@@ -59,15 +58,6 @@ impl File<'_> {
     #[must_use]
     pub fn places(self) -> Vec<Instance> {
         self.known.places(self.path.text())
-    }
-}
-
-/// What it says, when it is code. Test code is left out.
-impl File<'_> {
-    /// What it names.
-    #[must_use]
-    pub fn references(self) -> Vec<Reference> {
-        code::references(self.path.text())
     }
 }
 

@@ -38,7 +38,12 @@ fn said(project: &Project, file: File) -> u32 {
     // A file is a declaration too, and starts where it starts.
     let declared = project.code(file.path).declarations().into_iter().skip(1);
     let declared = declared.map(|one| u32::from(one.span.first));
-    let named = file.references().into_iter().filter(|one| one.imported).map(|one| one.line);
+    let named = project
+        .code(file.path)
+        .references()
+        .into_iter()
+        .filter(|one| one.imported)
+        .map(|one| u32::from(one.line));
     let code = nodes.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
     let code = code.map(|it| u32::from(it.line));
     if declared.chain(named).chain(code).any(|line| line < start) {
