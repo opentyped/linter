@@ -83,8 +83,8 @@ impl<'a> Scope<'a> {
                 continue;
             };
             found.extend(entry.misnamed(name).map(|wrong| Finding::at(&at(name), None, wrong)));
-            if let Some(inside) = directories.get(name).filter(|_| *is_directory) {
-                let inner = Scope { contents: &entry.contents, outer: Some(scope) };
+            if let (Some(inside), Some(contents)) = (directories.get(name), &entry.contents) {
+                let inner = Scope { contents, outer: Some(scope) };
                 inner.check(&at(name), inside, found);
             }
         }
