@@ -1,6 +1,6 @@
 name: duplicates
 about: Finds what is written twice, and says where it belongs once.
-skills: [duplicates]
+skills: [review/duplicates]
 brief: |
   Find what the code you judge does that is done elsewhere too, or twice within it.
 

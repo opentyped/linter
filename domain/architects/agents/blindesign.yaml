@@ -5,7 +5,7 @@ reads: ["{subject}/requirements.md"]
 writes: ["{subject}/concepts.md"]
 done:
   files: ["{subject}/concepts.md"]
-skills: [blindesign, concepts, naming]
+skills: [method/blindesign, design/concepts, design/naming]
 brief: |
   Design the package `{subject}/requirements.md` describes, as if nothing of it were written yet. The goal is a
   strong object-oriented design that is clear to understand: concepts that are sound and almost real-world, things

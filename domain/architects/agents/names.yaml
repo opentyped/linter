@@ -1,6 +1,6 @@
 name: names
 about: Finds names that say something else than what they stand for, or nothing.
-skills: [entities, naming]
+skills: [design/entities, design/naming]
 brief: |
   Read the names of the code you judge without the code: files, types, functions, as `outline` has them.
 

@@ -1,6 +1,6 @@
 name: slop
 about: Finds where a solution was picked badly, as code that runs and is not simple, and says what it should have been.
-skills: [slop, concepts]
+skills: [review/slop, design/concepts]
 brief: |
   Read the code you judge as who has to keep it for ten years. Find where the solution was picked badly, and what it should
   have been.

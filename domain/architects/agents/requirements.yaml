@@ -4,7 +4,7 @@ after: [scope]
 writes: ["{subject}/requirements.md"]
 done:
   files: ["{subject}/requirements.md"]
-skills: [requirements]
+skills: [method/requirements]
 brief: |
   Write what the code you judge must do, so that someone who never sees it could design it anew.
 

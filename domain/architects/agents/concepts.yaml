@@ -1,6 +1,6 @@
 name: concepts
 about: Holds every concept to being simple. There may be many of them, and much code; each has to be simple.
-skills: [concepts]
+skills: [design/concepts]
 brief: |
   Every type, trait and module of the code you judge is a concept: something a reader has to hold in mind. Find those that are
   not simple, and say which simpler ones would take their place. More concepts is no fault; a braided one is.

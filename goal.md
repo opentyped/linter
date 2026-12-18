@@ -39,7 +39,7 @@ name: layout
 about: Decides which folders there are, what is in each and what it may use.
 after: [scope]                  # whose work has to hold before this one starts; "*" is all the others
 writes: [arch/arch.spec, goal.md]   # what it may change; one that changes nothing says what is wrong
-skills: [layers, rust, typescript]
+skills: [structure/layers, languages/rust, languages/typescript]
 done:                           # held by the linter, not by what the agent says of itself
   files: [goal.md]
   rules: [owned, uses, tree]
@@ -49,7 +49,9 @@ brief: |
   things depend. Write the strictest rules that hold today.
 ```
 
-`skills` are in `domain/architects/skills/<name>.md`: generic ones, and those of one language. Each has every tool of `mcp`, and
+`skills` are in `domain/architects/skills/<kind>/<name>.md`, named by both: `languages` (one each),
+`objectives` (an API, a UI, storage), `design` (concepts, entities, names, patterns), `structure` (layers, domains,
+services), `review` (what is wrong) and `method` (how to design and change). Each has every tool of `mcp`, and
 may look anywhere; it may be given a subject, a directory to judge.
 
 Some change the spec. They work in an order, each on what the one before made certain:

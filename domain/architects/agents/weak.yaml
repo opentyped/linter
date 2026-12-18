@@ -1,6 +1,6 @@
 name: weak
 about: Finds where this breaks first, and what that takes with it.
-skills: [weak, errors]
+skills: [review/weak, design/errors]
 brief: |
   Find the places of the code you judge where a mistake is easy, goes unseen, or takes much with it.
 

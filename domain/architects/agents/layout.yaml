@@ -2,7 +2,7 @@ name: layout
 about: Decides which folders there are, what is in each, and what may use what.
 after: [scope]
 writes: [arch/arch.spec, goal.md]
-skills: [layers, levels, naming, ui, documentation, rust, typescript, python]
+skills: [structure/layers, structure/levels, design/naming, objectives/ui, structure/documentation, languages/rust, languages/typescript, languages/python]
 done:
   files: [goal.md]
   rules: [owned, flow, uses, tree]

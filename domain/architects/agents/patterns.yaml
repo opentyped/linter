@@ -1,6 +1,6 @@
 name: patterns
 about: Finds code that has the problem a known pattern is for, and says how it would look with it.
-skills: [patterns, concepts]
+skills: [design/patterns, design/concepts]
 brief: |
   Find in the code you judge where the code has the problem a pattern is for, and say what it would be with the pattern.
   Only the problem counts: a pattern where it is not is one more thing to understand.

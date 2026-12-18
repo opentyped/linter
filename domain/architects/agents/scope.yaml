@@ -1,7 +1,7 @@
 name: scope
 about: Only what this project wrote is read, and nothing that was installed, built or generated.
 writes: [.gitignore, arch/arch.spec]
-skills: [scope]
+skills: [structure/scope]
 done:
   files: [arch/arch.spec, arch/arch.lock]
   rules: [untracked]
