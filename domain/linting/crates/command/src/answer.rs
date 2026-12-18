@@ -3,7 +3,10 @@ use std::fmt::{self, Display, Formatter};
 use arch::Report;
 use serde::{Serialize, Serializer};
 
-use crate::{add::Addition, catalog, check, describe::Description, gaps::Gaps, place::Placement};
+use crate::{
+    add::Addition, catalog, check, describe::Description, gaps::Gaps, overview::Overview,
+    place::Placement,
+};
 
 /// What came of it.
 #[derive(Debug)]
@@ -12,6 +15,8 @@ pub enum Answer {
     Message(String),
     /// What a check found.
     Report(Report),
+    /// The whole project at once.
+    Overview(Overview),
     /// What is left to describe.
     Gaps(Gaps),
     /// Where a file is, or would be.
@@ -37,6 +42,7 @@ impl Display for Answer {
         match self {
             Self::Message(text) => f.write_str(text),
             Self::Report(report) => check::write(f, report),
+            Self::Overview(overview) => overview.fmt(f),
             Self::Gaps(gaps) => gaps.fmt(f),
             Self::Placement(placement) => placement.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
@@ -55,7 +61,7 @@ impl Serialize for Answer {
             Self::Catalog(lines) => lines.serialize(serializer),
             Self::Descriptions(all) => all.serialize(serializer),
             Self::Addition(addition) => addition.serialize(serializer),
-            Self::Message(_) | Self::Gaps(_) => serializer.collect_str(self),
+            Self::Message(_) | Self::Overview(_) | Self::Gaps(_) => serializer.collect_str(self),
         }
     }
 }

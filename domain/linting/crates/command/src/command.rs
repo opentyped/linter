@@ -10,7 +10,7 @@ use source::Cache;
 
 use crate::{
     Answer, Decision, Max, accept, add::Addition, catalog, check, describe::Description, fmt,
-    forget, gaps::Gaps, lock, overview, place::Placement, upgrade,
+    forget, gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done.
@@ -108,7 +108,7 @@ impl Command {
             Self::Init {} => Answer::Message(
                 arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
             ),
-            Self::Overview {} => Answer::Message(overview::answer(&open()?)?),
+            Self::Overview {} => Answer::Overview(Overview::of(&open()?)?),
             Self::Place { path } => Answer::Placement(Placement::of(&open()?, path)?),
             Self::Check { paths, no_run } => {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };

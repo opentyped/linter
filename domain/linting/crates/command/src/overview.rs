@@ -1,90 +1,121 @@
 //! The whole project at once: its layers, what each is for, how large it is and what it uses.
 
-use std::collections::{BTreeMap, BTreeSet};
+mod size;
+mod top;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::{self, Display, Formatter},
+};
 
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
-use graph::{File, Graph, Target};
-use spec::{Chain, Description, Layers, Level, Pattern};
+use graph::{Graph, Target};
+use spec::{Chain, Description, Layer, Path, Pattern, Place, Spec};
 
-/// What there is of a layer, or of a directory that is in none.
-#[derive(Default)]
-struct Size {
-    instances: BTreeSet<String>,
-    files: usize,
-    /// Of code: what no language reads has none that are known.
-    lines: usize,
-    uses: BTreeSet<String>,
+use self::{size::Size, top::Top};
+
+/// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
+/// what is in no layer, by where it is at the top; and how much the spec ignores.
+#[derive(Debug)]
+pub struct Overview {
+    /// The spec, whose layers are told as it nests them.
+    spec: Spec,
+    /// How large each layer is that a file is in, its inner layers' files too, by its chain.
+    sizes: BTreeMap<Chain, Size>,
+    /// The instances of each layer that a file is in, by its chain.
+    instances: BTreeMap<Chain, BTreeSet<Path>>,
+    /// The layers each uses, by its chain: where the layers of a file of it and of one it uses part.
+    uses: BTreeMap<Chain, BTreeSet<Chain>>,
+    /// How large what is in no layer is, by where it is at the top.
+    tops: BTreeMap<Top, Size>,
+    /// How many files the spec ignores.
+    ignored: usize,
 }
 
-impl Size {
-    fn add(&mut self, repository: &Repository, file: &File) {
-        self.files += 1;
-        let first = repository.graph.nodes_of(file).first();
-        self.lines += first.map_or(0, |file| file.span.last as usize);
-    }
-
-    /// It in words; how many there are of it, when there can be `several`.
-    fn says(&self, several: bool) -> String {
-        let many = self.instances.len();
-        let mut says = vec![format!("{} files", self.files)];
-        says.extend((self.lines > 0).then(|| format!("{} lines", self.lines)));
-        let says = says.join(", ");
-        let uses: Vec<&str> = self.uses.iter().map(String::as_str).collect();
-        let uses =
-            if uses.is_empty() { String::new() } else { format!("; uses {}", uses.join(", ")) };
-        if several { format!("{many} of them, {says}{uses}") } else { format!("{says}{uses}") }
-    }
-}
-
-/// Every layer of `arch`'s spec, those inside it further in, and what is in none.
-pub(crate) fn answer(arch: &Arch) -> Result<String> {
-    let repository = arch.project()?;
-    let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
-    let names = |file: &File| -> Vec<String> {
-        let places = repository.spec.layers().place(&locate(file));
-        places.into_iter().map(|place| place.layer.to_string()).collect()
-    };
-    for file in &repository.graph.files {
-        let places = repository.spec.layers().place(&locate(file));
-        let mut name = Vec::new();
-        for place in &places {
-            name.push(place.layer.to_string());
-            let size: &mut Size = layers.entry(name.clone()).or_default();
-            size.instances.insert(place.instance.to_string());
-            size.add(&repository, file);
+impl Overview {
+    /// That of `arch`. Each file is placed once.
+    ///
+    /// # Errors
+    ///
+    /// When it is not locked, or cannot be read.
+    pub(crate) fn of(arch: &Arch) -> Result<Self> {
+        let Repository { spec, graph, .. } = arch.project()?;
+        let places: Vec<Vec<Place>> =
+            graph.files.iter().map(|file| spec.layers().place(&locate(file))).collect();
+        let mut overview = Self {
+            spec,
+            sizes: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            uses: BTreeMap::new(),
+            tops: BTreeMap::new(),
+            ignored: graph.ignored.len(),
+        };
+        for (file, places) in graph.files.iter().zip(&places) {
+            let lines = graph.nodes_of(file).first().map_or(0, |node| node.span.last as usize);
+            overview.add(&file.path, places, lines);
         }
+        for (from, to) in uses(&graph) {
+            if let Some((from, to)) = parting(&places[from as usize], &places[to as usize]) {
+                overview.uses.entry(from).or_default().insert(to);
+            }
+        }
+        Ok(overview)
+    }
+
+    /// Counts the file at `path`, of `lines`, in each layer of `places`, or at its top when it is in none.
+    fn add(&mut self, path: &str, places: &[Place], lines: usize) {
         if places.is_empty() {
-            let top = file.path.split_once('/').map_or("", |(top, _)| top).to_owned();
-            rest.entry(top).or_insert_with(Size::default).add(&repository, file);
+            self.tops.entry(Top::from(path)).or_default().add(lines);
+        }
+        let mut chain = Chain::default();
+        for place in places {
+            chain = chain.plus(&place.layer);
+            self.sizes.entry(chain.clone()).or_default().add(lines);
+            self.instances.entry(chain.clone()).or_default().insert(place.instance.clone());
         }
     }
-    for (from, to) in uses(&repository.graph) {
-        let [from, to] = [from, to].map(|at| names(&repository.graph.files[at as usize]));
-        // It is for the layers where the two part to say whether that may be.
-        let same = from.iter().zip(&to).take_while(|(from, to)| from == to).count();
-        if let (Some(_), Some(_)) = (from.get(same), to.get(same)) {
-            let size = layers.entry(from[..=same].to_vec()).or_default();
-            size.uses.insert(to[..=same].join("/"));
+
+    /// The line of `layer`, of `chain`: its name, its paths when they are not just its name, how general it says it
+    /// is, what it is for, and how large it is and what it uses, when a file is in it.
+    fn line(&self, f: &mut Formatter, chain: &Chain, layer: &Layer) -> fmt::Result {
+        let indent = "  ".repeat(chain.names().len() - 1);
+        let name = layer.name().as_str();
+        let paths: Vec<&str> = layer.patterns().into_iter().map(Pattern::as_str).collect();
+        write!(f, "{indent}{name}")?;
+        if paths != [name] {
+            write!(f, " {}", paths.join(" "))?;
         }
+        if let Some(level) = layer.description().and_then(Description::level) {
+            write!(f, " [{level}]")?;
+        }
+        if let Some(description) = layer.description() {
+            write!(f, ": {}", description.what())?;
+        }
+        let several = paths.iter().any(|path| path.contains('*'));
+        self.size(f, chain, several)?;
+        writeln!(f)
     }
-    let mut lines = told(repository.spec.layers(), &layers);
-    if !rest.is_empty() {
-        lines.push("in no layer:".to_owned());
-        lines.extend(rest.iter().map(|(top, size)| {
-            let top = if top.is_empty() { "the root itself" } else { top };
-            format!("  {top} ({})", size.says(false))
-        }));
+
+    /// How large the layer of `chain` is, and what it uses, when a file is in it: how many instances of it there
+    /// are too, when there can be `several`.
+    fn size(&self, f: &mut Formatter, chain: &Chain, several: bool) -> fmt::Result {
+        let Some(size) = self.sizes.get(chain) else { return Ok(()) };
+        f.write_str(" (")?;
+        if several {
+            write!(f, "{} of them, ", self.instances.get(chain).map_or(0, BTreeSet::len))?;
+        }
+        write!(f, "{size}")?;
+        if let Some(uses) = self.uses.get(chain) {
+            let uses: Vec<String> = uses.iter().map(ToString::to_string).collect();
+            write!(f, "; uses {}", uses.join(", "))?;
+        }
+        f.write_str(")")
     }
-    let ignored = repository.graph.ignored.len();
-    if ignored > 0 {
-        lines.push(format!("not looked at, as arch.spec says: {ignored} files"));
-    }
-    Ok(lines.join("\n") + "\n")
 }
 
-/// Which file names which other, each once: as the rule `uses` sees it, also where only the package that is
-/// named is known. Of what is in several files, any may be meant.
+/// Which file names which other, each once, test code left out: as the rule `uses` sees it, also where only the
+/// package that is named is known. Of what is in several files, any may be meant.
 fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
     let mut uses = BTreeSet::new();
     for reference in graph.references.iter().filter(|reference| !reference.test) {
@@ -99,27 +130,33 @@ fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
     uses
 }
 
-/// How general something is, after its name.
-pub(crate) fn shown(level: Option<Level>) -> String {
-    level.map(|level| format!(" [{level}]")).unwrap_or_default()
+/// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
+/// when either is in no layer there, as within one layer, or in none.
+fn parting(from: &[Place], to: &[Place]) -> Option<(Chain, Chain)> {
+    let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
+    let chain = |places: &[Place]| -> Option<Chain> {
+        Some(places.get(..=same)?.iter().map(|place| place.layer.clone()).collect())
+    };
+    Some((chain(from)?, chain(to)?))
 }
 
-/// A line for each of `layers` and those inside them, further in, with its size among `sizes`.
-fn told(layers: Layers, sizes: &BTreeMap<Vec<String>, Size>) -> Vec<String> {
-    let mut lines = Vec::new();
-    for chain in layers.inside(&Chain::default()) {
-        let Some(layer) = layers.get(&chain) else { continue };
-        let names: Vec<String> = chain.names().iter().map(ToString::to_string).collect();
-        let indent = "  ".repeat(names.len() - 1);
-        let name = layer.name().as_str();
-        let paths: Vec<&str> = layer.patterns().into_iter().map(Pattern::as_str).collect();
-        let at = if paths == [name] { String::new() } else { format!(" {}", paths.join(" ")) };
-        let several = paths.iter().any(|path| path.contains('*'));
-        let size = sizes.get(&names).map(|size| format!(" ({})", size.says(several)));
-        let level = shown(layer.description().and_then(Description::level));
-        let about =
-            layer.description().map(|said| format!(": {}", said.what())).unwrap_or_default();
-        lines.push(format!("{indent}{name}{at}{level}{about}{}", size.unwrap_or_default()));
+/// Each layer, those inside it further in; then what is in no layer, and how many files the spec ignores.
+impl Display for Overview {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        let layers = self.spec.layers();
+        for chain in layers.inside(&Chain::default()) {
+            let Some(layer) = layers.get(&chain) else { continue };
+            self.line(f, &chain, layer)?;
+        }
+        if !self.tops.is_empty() {
+            writeln!(f, "in no layer:")?;
+        }
+        for (top, size) in &self.tops {
+            writeln!(f, "  {top} ({size})")?;
+        }
+        if self.ignored > 0 {
+            writeln!(f, "not looked at, as arch.spec says: {} files", self.ignored)?;
+        }
+        Ok(())
     }
-    lines
 }
