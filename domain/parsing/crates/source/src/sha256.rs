@@ -50,9 +50,16 @@ impl Serialize for Sha256 {
     }
 }
 
-/// From its hex digits.
+/// From its hex digits as it writes them, in lower case. What a person writes, or another tool gives, is read in
+/// either case, by `FromStr`; what was serialized is read back only as it was written.
 impl<'de> Deserialize<'de> for Sha256 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
+        let text = String::deserialize(deserializer)?;
+        if text.bytes().any(|digit| digit.is_ascii_uppercase()) {
+            return Err(de::Error::custom(format!(
+                "`{text}` is no SHA-256 as it is written: in lower case"
+            )));
+        }
+        text.parse().map_err(de::Error::custom)
     }
 }

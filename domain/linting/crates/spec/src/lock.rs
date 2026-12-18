@@ -80,4 +80,22 @@ mod tests {
         assert_eq!(refused.as_deref(), Some("arch.lock does not read: run `linter lock`"));
         Ok(())
     }
+
+    #[test]
+    fn a_digest_in_capitals_does_not_read() -> anyhow::Result<()> {
+        let (upper, lower) = ("A".repeat(64), "a".repeat(64));
+        let module = |digest: &str| {
+            format!("spec = \"{lower}\"\n[modules]\n\"https://a.b/c.wasm\" = \"{digest}\"\n")
+        };
+        for text in [format!("spec = \"{upper}\"\n"), module(&upper)] {
+            let refused = text.parse::<Lock>().err().map(|error| error.to_string());
+            assert_eq!(
+                refused.as_deref(),
+                Some("arch.lock does not read: run `linter lock`"),
+                "{text}"
+            );
+        }
+        module(&lower).parse::<Lock>()?;
+        Ok(())
+    }
 }
