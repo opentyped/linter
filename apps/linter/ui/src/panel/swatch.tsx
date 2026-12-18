@@ -1,4 +1,4 @@
-import { paint } from "../repo/theme";
+import { paint } from "../theme";
 
 /** The color of a line or a layer, beside its name. */
 export function Swatch({ hue }: { hue: string }) {

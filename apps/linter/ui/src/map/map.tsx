@@ -3,7 +3,7 @@ import DeckGL from "@deck.gl/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Layout, Rect } from "../repo/layout";
-import type { Theme } from "../repo/theme";
+import type { Theme } from "../theme";
 import { draw, pick, type Picked } from "./draw";
 
 type Props = {

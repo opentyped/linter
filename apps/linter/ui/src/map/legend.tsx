@@ -1,4 +1,4 @@
-import { paint } from "../repo/theme";
+import { paint } from "../theme";
 
 type Props = {
   /** The name of each layer's color. */

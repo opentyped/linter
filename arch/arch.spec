@@ -286,14 +286,18 @@ layer "apps" "apps/*" {
             describe "what is shown, and asking the server for it"
             uses
         }
+        layer "theme" "src/style.css" "src/theme.ts" {
+            describe "how the page looks: its style sheet, and the colors the map draws with"
+            uses "model"
+        }
         // One part of what is seen: none knows another.
         layer "view" "src/header.tsx" "src/map" "src/panel" {
             describe "shows something of it"
-            uses "model"
+            uses "model" "theme"
         }
         layer "root" "src/app.tsx" "src/main.tsx" "*.ts" "*.js" {
             describe "puts the page together"
-            uses "root" "model" "view"
+            uses "root" "model" "theme" "view"
         }
     }
     // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way

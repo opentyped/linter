@@ -15,7 +15,7 @@ import type { Grouping, Tie } from "./repo/box";
 import * as home from "./repo/home";
 import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
-import { hues, theme } from "./repo/theme";
+import { hues, theme } from "./theme";
 
 export function App() {
   const [repo, setRepo] = useState<Repo | null>(null);
