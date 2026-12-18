@@ -47,6 +47,8 @@ mod verdict;
 pub use code::Code;
 pub use declaration::Declaration;
 pub use dependency::Dependency;
+#[doc(hidden)]
+pub use doc::about;
 pub use file::File;
 pub use filter::Filter;
 pub use finding::Finding;
@@ -64,7 +66,5 @@ pub use refusal::Refusal;
 pub use repository::Repository;
 #[doc(hidden)]
 pub use rule::serve;
-#[doc(hidden)]
-pub use setting::about;
 pub use setting::{Setting, Value};
 pub use verdict::Verdict;

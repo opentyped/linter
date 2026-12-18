@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
-use source::{Files, Folder};
+use source::{Repository, Root};
 use spec::{Lock, Spec, Stored as _};
 
 use crate::Accepted;
@@ -21,15 +21,15 @@ const MOVES: [(&str, &str); 3] =
 /// When a file cannot be moved.
 pub fn upgrade(directory: &Path) -> Result<bool> {
     // Below the top of a repository, a directory called `arch` is where a spec is kept since 0.1.4, and no root.
-    let top = Files::root(directory).ok();
+    let top = Repository::open(directory).ok().map(|repository| repository.top().to_owned());
     let is_arch = |above: &Path| above.ends_with("arch") && top.as_deref() != Some(above);
     let is_old = |above: &Path| {
         above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !is_arch(above)
     };
-    let Some(Folder { root, .. }) = Folder::find(directory, is_old)? else { return Ok(false) };
-    fs::create_dir_all(root.join("arch"))?;
-    for (from, to) in MOVES.iter().filter(|(from, _)| root.join(from).is_file()) {
-        fs::rename(root.join(from), root.join(to)).with_context(|| (*from).to_owned())?;
+    let Some(Root { directory, .. }) = Root::find(directory, is_old)? else { return Ok(false) };
+    fs::create_dir_all(directory.join("arch"))?;
+    for (from, to) in MOVES.iter().filter(|(from, _)| directory.join(from).is_file()) {
+        fs::rename(directory.join(from), directory.join(to)).with_context(|| (*from).to_owned())?;
     }
     Ok(true)
 }

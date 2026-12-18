@@ -1,7 +1,7 @@
 //! The code in what a file declares.
 
 use super::{Declarations, Matches, Region, Text};
-use crate::{Lines, Piece, Shape, language::Capture};
+use crate::{Lines, Piece, language::Capture, unit::piece::Shape};
 
 /// The code of `text` that `matches` capture, in the order it starts, in `declarations`.
 pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {
@@ -38,7 +38,7 @@ fn said(text: Text, one: &Region<Shape>) -> String {
                 Some(name) => text.called(name, None),
                 None => text.called(one.node, one.found.get(Capture::Arguments)),
             };
-            text.language.definition.imports.unrooted(&called).0.to_owned()
+            text.language.definition.modules.unrooted(&called).0.to_owned()
         }
         // Text between tags has what indents it around it.
         Shape::Literal | Shape::Comment => text.text(one.node).trim().to_owned(),

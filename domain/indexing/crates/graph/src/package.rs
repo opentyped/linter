@@ -72,7 +72,7 @@ impl<'a> Packages<'a> {
         file: u32,
         text: &str,
     ) -> Option<&'a Dependency> {
-        let separator = &language.definition.imports.separator;
+        let separator = &language.definition.modules.separator;
         let around = self.around(language, &self.files[file as usize].path);
         let far = self.of_file(file)?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
@@ -92,7 +92,7 @@ impl<'a> Packages<'a> {
         file: u32,
         text: &str,
     ) -> Option<(&'a Package, usize)> {
-        let separator = &language.definition.imports.separator;
+        let separator = &language.definition.modules.separator;
         if let Some(one) = self.dependency(language, file, text) {
             let Source::Local(directory) = &one.source else { return None };
             let called = one.called.text().map_or(0, str::len);

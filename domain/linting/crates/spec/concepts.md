@@ -200,7 +200,7 @@ Node.read(reader), Node.read_own(reader):
     read = reader(setting)                      -- asks setting: argument(), texts(), property(key); refuses with
                                                 -- node.refuse
     setting.unread() ? refuse(it, as setting says it) : read
-Address.read(node):     read: setting.argument()                        -- `language` takes one name, …
+Address.read(node):     read: setting.argument()                        -- `language` takes one argument, …
 Rule.read(node):        read_own: texts, exactly two (else usage); the first no keyword (else a rule named by a
                         word); then each line inside, at its own line (read_run): word `run` (else refuse), read:
                         texts, one or more, none blank (else no command), each a Permission
@@ -342,7 +342,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 - `add` reads only KDL, like `format`. A module is named already by a top line of its keyword with exactly its texts as
   arguments. Where more follows the anchor on its line (`rule "a" "a.wasm"; a`), the new line goes right after the
   anchor, and what followed stays after it on the new line. Where the new text has no such line at that place, it is
-  refused, at the line it was written on: `arch.spec:3: no place for …: write it where modules are named`.
+  refused, at the line it was written on: `` arch.spec:3: no place for `…`: write it where modules are named ``.
 - In the form, a comment inside a line, between its values, is not kept: the values are written as written, one
   space apart. A `/-` line is a comment above the line after it; the ` \` already written are not kept but laid out
   again; columns are counted in bytes, and a value wider than 120 alone stays on its line.
@@ -372,8 +372,6 @@ What the design said, and the code does not, and why:
 - **`Node.read(keep, reader)`**: two readers, `read` (all inside) and `read_own` (its own line alone), as a
   function that keeps all or none at every place but one was a mode; a check, which keeps all but its excepts, asks
   `setting(keep)`. **`File.claims()`** is the file's own; who asks gives `claim` what a path must match.
-- **The one form within 120 columns**: a line inside kept on one line is let be 121 columns wide, as the code
-  counts " { " and " }" as four; it did so before, and what the form writes stays the same this round.
 - **`Lock.of`**: `Lock::new`. **`Glossary` is the head of `glossary.rs`**, as `about.rs` was; a point is its text.
 - **`add` between two line breaks where more follows the anchor on its line**: the code puts the line after the
   anchor, before what followed, which reads the same; it did so before.

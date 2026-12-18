@@ -144,7 +144,7 @@ impl Question {
     pub fn answer(&self, index: &Index) -> Result<Answer> {
         let named = |name: &str| Subject::named(index, name);
         let list = |found: &[Declaration]| Answer::Declarations(found.into());
-        let directory = |path: &str| index.folder.existing(path).map(Directory::from);
+        let directory = |path: &str| index.root.existing(path).map(Directory::from);
         let declarations = index.store.declarations();
         Ok(match self {
             Self::Explore { question, max } => {
@@ -155,7 +155,7 @@ impl Question {
             Self::Like { name, max } => list(&named(name)?.like(*max as usize)?),
             Self::Show { name } => Answer::Detail(Box::new(named(name)?.detail()?)),
             Self::Outline { file } => {
-                let found = declarations.find_outline(&index.folder.existing(file)?)?;
+                let found = declarations.find_outline(&index.root.existing(file)?)?;
                 ensure!(!found.is_empty(), "nothing is declared in {file}");
                 list(&found)
             }

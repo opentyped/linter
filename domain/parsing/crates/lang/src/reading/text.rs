@@ -23,13 +23,13 @@ impl<'a> Text<'a> {
     }
 
     /// The text of `node` on one line.
-    pub(crate) fn line(self, node: Node) -> String {
+    pub(crate) fn flat(self, node: Node) -> String {
         self.text(node).split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
     /// `name` without what it is written between.
     pub(crate) fn unmarked(self, name: &str) -> &str {
-        let marks = &self.language.definition.syntax.marks;
+        let marks = &self.language.definition.query.marks;
         name.trim_matches(|it: char| it.is_whitespace() || marks.contains(it))
     }
 

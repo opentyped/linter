@@ -224,7 +224,7 @@ lines nest only finitely deep.
 rule!(check) → the contract's two exports:
 
 about: doc(the source of lib.rs): the lines it begins with that start with `//!`, each without it and one space,
-  joined by new lines; nothing when there are none            -- setting::about
+  joined by new lines; nothing when there are none            -- doc::about  
 
 check(request): serve(check, request)                         -- one call, one request
   setting ← the line, read from JSON

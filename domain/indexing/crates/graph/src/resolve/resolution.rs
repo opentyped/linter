@@ -161,7 +161,7 @@ pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Outside {
             _ => Outside::External(one.package.clone()),
         };
     }
-    let separator = &language.definition.imports.separator;
+    let separator = &language.definition.modules.separator;
     let library = language.definition.package.iter().flat_map(|package| &package.library);
     let mut library = library.filter(|root| starts(text, root, separator));
     library.next().map_or(Outside::Unknown, |root| Outside::Library(root.clone()))

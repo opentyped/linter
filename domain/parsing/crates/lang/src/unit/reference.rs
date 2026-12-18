@@ -1,7 +1,7 @@
-//! A name a file uses.
+//! A name a file uses, and how it is looked up.
 
-use super::{DeclarationId, Numbered, Role, Start};
-use crate::{Name, Point};
+use super::Numbered;
+use crate::{DeclarationId, Name, Point};
 
 /// One place where a name is used.
 #[derive(Clone, Debug)]
@@ -24,4 +24,31 @@ impl Numbered for Reference {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }
+}
+
+/// What a name stands for where it is written, and so what it is looked for as. A parameter
+/// `wallet` hides no type `wallet`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Role {
+    /// A value: a function, a variable, a constant.
+    Value,
+    /// A type, or what a path starts with.
+    Type,
+    /// A member of the type around it: `self.save`, or just `save`.
+    Member,
+    /// That, or a value when the type has no such member.
+    MemberOrValue,
+}
+
+/// Where looking a name up starts, from the declaration it is in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Start {
+    /// In it.
+    #[default]
+    Inside,
+    /// In the receiver of the code it is in, whose members come first: only a type says which those
+    /// are.
+    Receiver,
+    /// Around it: in what it extends, it is meant as outside of it.
+    Outside,
 }

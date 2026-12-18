@@ -37,7 +37,7 @@ enum Command {
 
 fn main() -> Result<()> {
     let Arguments { directory, json, query } = Arguments::parse();
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     match query {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;

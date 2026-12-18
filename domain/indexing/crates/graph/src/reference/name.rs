@@ -1,7 +1,7 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
 use itertools::Itertools as _;
-use lang::{Language, ModuleSystem};
+use lang::{Language, definition::ModuleSystem};
 
 /// A name in full.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,7 +44,7 @@ impl Name {
     pub fn cuts(&self, language: Option<&Language>) -> Vec<u32> {
         let Self { text, module_end } = self;
         let Some(language) = language else { return vec![text.len() as u32] };
-        let (imports, (before, after)) = (&language.definition.imports, text.split_at(*module_end));
+        let (imports, (before, after)) = (&language.definition.modules, text.split_at(*module_end));
         let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
             text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
         };

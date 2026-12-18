@@ -77,7 +77,7 @@ fn an_agent_is_told_its_subject() -> Result<()> {
 #[test]
 fn who_looks_again_says_it_again() -> Result<()> {
     let place = made("again")?;
-    let index = Index::open(&place, &Cache::own()?)?;
+    let index = Index::open(&place, &Cache::locate()?)?;
     for (author, path) in [("slop", "bank/a.py"), ("slop", "shop/b.py"), ("weak", "bank/a.py")] {
         let note = Note {
             path: path.to_owned(),

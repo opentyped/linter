@@ -8,7 +8,8 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use source::{Cache, Files, Folder, Modules, digest, is_remote};
+use lang::Definition;
+use source::{Cache, Files, Location, PinMap, Repository, Root, Sha256};
 use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
@@ -20,11 +21,11 @@ use crate::{
 /// and what was accepted; with where the repository is.
 pub struct Arch {
     /// Where it is.
-    pub folder: Folder,
+    pub root: Root,
     /// Its spec's text.
     text: String,
     /// What was fetched of what its spec names.
-    cache: Cache,
+    pub(crate) cache: Cache,
 }
 
 impl Arch {
@@ -48,14 +49,13 @@ impl Arch {
     ///
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let Some(folder) = Folder::find(directory, |above| above.join(Spec::FILE).is_file())?
-        else {
-            let old = Folder::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+        let Some(root) = Root::find(directory, |above| above.join(Spec::FILE).is_file())? else {
+            let old = Root::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
             ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
             return Ok(None);
         };
-        let text = fs::read_to_string(folder.root.join(Spec::FILE)).context(Spec::FILE)?;
-        Ok(Some(Self { folder, text, cache: cache.clone() }))
+        let text = root.text(Spec::FILE)?;
+        Ok(Some(Self { root, text, cache: cache.clone() }))
     }
 
     /// Writes a spec to begin with in `directory`, in the languages of its files, from `catalog`, and locks it: the
@@ -69,17 +69,17 @@ impl Arch {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let has_spec = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Folder { root, .. }) = Folder::find(&directory, has_spec)? {
+        if let Some(Root { directory: root, .. }) = Root::find(&directory, has_spec)? {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }
-        let Files { all, .. } = Files::of(&directory)?;
+        let Files { all, .. } = Repository::open(&directory)?.files(&directory)?;
         let text = beginning(&all, catalog)?;
-        let folder = Folder { root: directory.clone(), directory };
-        let arch = Self { folder, text, cache: cache.clone() };
+        let root = Root { directory: directory.clone(), here: directory };
+        let arch = Self { root, text, cache: cache.clone() };
         // What it names is had before anything is written, and its lock kept after it: no lock is of no spec.
         let lock = arch.pin(&catalog.digests())?;
-        write(&arch.folder.root, Spec::FILE, &arch.text)?;
+        write(&arch.root.directory, Spec::FILE, &arch.text)?;
         arch.save(&lock)?;
         Ok(arch)
     }
@@ -96,7 +96,7 @@ impl Arch {
     ///
     /// When it is there, but cannot be read, or does not read as a `T`.
     pub fn read<T: Stored>(&self) -> Result<Option<T>> {
-        let text = match fs::read_to_string(self.folder.root.join(T::FILE)) {
+        let text = match fs::read_to_string(self.root.directory.join(T::FILE)) {
             Ok(text) => text,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error).context(T::FILE),
@@ -110,7 +110,7 @@ impl Arch {
     ///
     /// When it cannot be written.
     pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
-        write(&self.folder.root, T::FILE, &file.to_string())
+        write(&self.root.directory, T::FILE, &file.to_string())
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
@@ -120,7 +120,7 @@ impl Arch {
     /// When `arch.lock` is there, and cannot be read.
     pub fn locked(&self) -> Result<Result<Lock, NoLock>> {
         let Some(lock) = self.read::<Lock>()? else { return Ok(Err(NoLock::Missing)) };
-        let same = lock.spec().to_string() == digest(self.text.as_bytes());
+        let same = lock.spec().to_string() == Sha256::of(self.text.as_bytes()).to_string();
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
@@ -133,14 +133,15 @@ impl Arch {
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
-        for url in spec.modules().map(Module::address).filter(|module| is_remote(module)) {
+        for url in spec.modules().map(Module::address) {
+            let Ok(address) = url.parse::<source::Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest.clone(),
-                None => self.cache.download(url)?.parse()?,
+                None => self.cache.keep(&address.fetch()?)?.to_string().parse()?,
             };
             digests.keep(url, digest);
         }
-        Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
+        Ok(Lock::new(Sha256::of(self.text.as_bytes()).to_string().parse()?, digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.
@@ -152,7 +153,7 @@ impl Arch {
         if text == self.text {
             return Ok(false);
         }
-        write(&self.folder.root, Spec::FILE, &text)?;
+        write(&self.root.directory, Spec::FILE, &text)?;
         self.text = text;
         Ok(true)
     }
@@ -164,7 +165,7 @@ impl Arch {
     ///
     /// When the spec does not read with them, names another language of one's name, or cannot be written.
     pub fn add<'e>(&mut self, entries: &[&'e Entry]) -> Result<Vec<&'e Entry>> {
-        let modules = self.modules(self.read::<Lock>()?.iter().flat_map(Lock::digests));
+        let pins = pins(self.read::<Lock>()?.iter().flat_map(Lock::digests))?;
         let (mut text, mut added) = (self.text.clone(), Vec::new());
         for entry in entries {
             if let Added::Now(more) = spec::add(&text, entry.module())? {
@@ -176,7 +177,7 @@ impl Arch {
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
             for other in others.map(Address::as_str) {
-                let language = modules.definition(other)?;
+                let language = definition(self.module(&pins, other)?, other)?;
                 ensure!(
                     language.name != entry.name,
                     "arch.spec has `{}` already: {other}",
@@ -203,15 +204,36 @@ impl Arch {
         self.rewrite(text).map(drop)
     }
 
-    /// Where the modules its spec names are had from, as `digests` pins them: those at a URL only when it does.
-    pub(crate) fn modules<'a>(
-        &self,
-        digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
-    ) -> Modules {
-        let locked =
-            digests.into_iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
-        Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
+    /// The bytes of the module its spec names at `location`, which `pins` pins where it is at an
+    /// address.
+    ///
+    /// # Errors
+    ///
+    /// When it is not pinned, cannot be had, or is not what it must be.
+    pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
+        pins.pin(Location::from(location))?.load(&self.root, &self.cache)
     }
+}
+
+/// What the modules a spec names at an address must be, as `digests` of its lock say.
+///
+/// # Errors
+///
+/// When one of them is no address, or no SHA-256.
+pub(crate) fn pins<'a>(
+    digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
+) -> Result<PinMap> {
+    let pin = |(url, digest): (&String, &Digest)| Ok((url.parse()?, digest.to_string().parse()?));
+    digests.into_iter().map(pin).collect()
+}
+
+/// The language whose definition is `bytes`, which a spec names at `location`.
+///
+/// # Errors
+///
+/// When they are no definition.
+pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
+    String::from_utf8(bytes)?.parse().with_context(|| location.to_owned())
 }
 
 /// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
@@ -263,7 +285,8 @@ const NEXT: &str = "\
 
 /// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that
 /// hold in any repository with their checks, and what a person does next.
-fn beginning(files: &[String], catalog: &Catalog) -> Result<String> {
+fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
+    let files: Vec<&str> = files.iter().filter_map(source::Entry::file).collect();
     let spoken = |entry: &&Entry| match &entry.kind {
         Kind::Language(definition) => files.iter().any(|file| definition.reads(file)),
         Kind::Rule { .. } => false,

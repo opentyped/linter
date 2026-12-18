@@ -40,7 +40,7 @@ enum Command {
 fn main() -> Result<ExitCode> {
     let Arguments { directory, command } = Arguments::parse();
     let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     match command {
         Command::Question(question) => {
             line(&question.answer(&directory, &cache)?);

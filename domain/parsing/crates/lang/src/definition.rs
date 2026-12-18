@@ -1,30 +1,19 @@
 //! A language's definition: what a file of `languages/` says, read whole and checked, with no
 //! grammar loaded.
 
-mod anchor;
 mod grammar;
-mod home;
-mod inheritance;
-mod modules;
-mod naming;
-mod nesting;
+pub mod modules;
 mod packaging;
-mod scope;
-mod spelling;
-mod syntax;
-mod typing;
+mod query;
+pub mod scope;
 
 use std::{fmt, str::FromStr};
 
 use serde::Deserialize;
 
-pub(crate) use self::syntax::Syntax;
-pub use self::{
-    anchor::Anchor, grammar::Grammar, home::Home, inheritance::Inheritance, modules::ModuleSystem,
-    naming::Naming, nesting::Nesting, packaging::Packaging, scope::Scope, spelling::Spelling,
-    typing::Typing,
-};
-use crate::Kind;
+pub(crate) use self::query::Query;
+pub use self::{grammar::Grammar, modules::ModuleSystem, packaging::Packaging, scope::Scope};
+use crate::unit::declaration::Kind;
 
 /// A language's file, as written in `languages/`.
 #[derive(Debug, Deserialize)]
@@ -48,13 +37,13 @@ pub struct Definition {
     /// them takes when nobody tells it which. A language whose code says it, or where nothing does, has none.
     #[serde(default)]
     pub tests: Vec<String>,
-    /// How its imports become files.
-    pub imports: ModuleSystem,
+    /// How its imports become files. The file's word is `imports`.
+    #[serde(rename = "imports")]
+    pub modules: ModuleSystem,
     /// Its packages, when it has any that say so.
     pub package: Option<Packaging>,
-    /// Its syntax. The file's word is `query`.
-    #[serde(rename = "query")]
-    pub(crate) syntax: Syntax,
+    /// Its query, and what is said beside it.
+    pub(crate) query: Query,
 }
 
 impl Definition {
@@ -76,13 +65,13 @@ impl Definition {
     /// refused.
     #[must_use]
     pub fn lacks(&self, word: &str) -> bool {
-        self.syntax.without.iter().any(|without| without == word)
+        self.query.without.iter().any(|without| without == word)
     }
 
     /// Whether its syntax says each `kind` there is.
     #[must_use]
     pub fn tells(&self, kind: Kind) -> bool {
-        !self.syntax.partial.contains(&kind)
+        !self.query.partial.contains(&kind)
     }
 }
 
@@ -105,6 +94,6 @@ impl fmt::Display for Definition {
             Some(package) => write!(f, "{package}")?,
             None => f.write_str(Packaging::UNKNOWN)?,
         }
-        write!(f, "{}", self.syntax)
+        write!(f, "{}", self.query)
     }
 }

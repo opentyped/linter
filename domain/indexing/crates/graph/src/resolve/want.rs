@@ -1,6 +1,9 @@
 //! What a name is wanted as where it is written.
 
-use lang::{DeclarationId, Kind, Language, Space};
+use lang::{
+    DeclarationId, Language,
+    unit::{declaration::Kind, locals::Space, reference},
+};
 
 use crate::{Declaration, file::Files, named::Named, symbol::ArityMap};
 
@@ -80,13 +83,13 @@ pub(crate) enum Role {
 
 impl Role {
     /// As what a name stands for where it is written: where it says nothing, as a path.
-    pub(crate) const fn of(role: Option<lang::Role>) -> Self {
+    pub(crate) const fn of(role: Option<reference::Role>) -> Self {
         match role {
             None => Self::Path,
-            Some(lang::Role::Value) => Self::Value,
-            Some(lang::Role::Type) => Self::Type,
-            Some(lang::Role::Member) => Self::Member,
-            Some(lang::Role::Near) => Self::Near,
+            Some(reference::Role::Value) => Self::Value,
+            Some(reference::Role::Type) => Self::Type,
+            Some(reference::Role::Member) => Self::Member,
+            Some(reference::Role::MemberOrValue) => Self::Near,
         }
     }
 

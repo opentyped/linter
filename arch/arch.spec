@@ -43,7 +43,8 @@ rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 rule "whole" "target/wasm32-wasip2/release/whole.wasm"
 rule "slim" "target/wasm32-wasip2/release/slim.wasm"
 
-ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
+ignore "domain/indexing/crates/graph/tests/programs/*/**" \
+    reason="repositories of their own: what languages are tested on"
 
 rustfmt
 clippy

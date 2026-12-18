@@ -2,7 +2,7 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Home};
+use lang::{DeclarationId, definition::modules::Home};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
 use crate::{Name, symbol::Import};
@@ -14,8 +14,8 @@ pub(crate) fn look(
     want: Want,
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
-    let imports = &site.language.definition.imports;
-    if imports.here == Home::Nothing {
+    let imports = &site.language.definition.modules;
+    if imports.home == Home::Nothing {
         return global::look(resolver, site, want, path);
     }
     let written = || Name::new(&path.text);
@@ -39,7 +39,7 @@ fn import(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
     if !found.is_unknown() {
         return found;
     }
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let parts = imports.split(&path.text, &imports.separator);
     let beside = Scope::beside(site, &resolver.modules, &parts);
     let bound =
@@ -68,7 +68,7 @@ fn named(
     want: Want,
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
         parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();

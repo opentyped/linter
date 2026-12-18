@@ -1,6 +1,6 @@
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde::Deserialize;
-use source::Cache;
+use source::{Address, Cache};
 
 /// One of a model's files, to be downloaded: where it is fetched from, and what it must be.
 #[derive(Debug, Deserialize)]
@@ -15,7 +15,7 @@ pub(crate) struct Download {
 impl Download {
     /// Whether it is in `cache`: then nothing is fetched to read it.
     pub(crate) fn is_kept(&self, cache: &Cache) -> bool {
-        cache.has(&self.sha256)
+        self.sha256.parse().is_ok_and(|sha256| cache.has(sha256))
     }
 
     /// Its bytes, from `cache`, fetched where it is not there yet.
@@ -24,6 +24,7 @@ impl Download {
     ///
     /// When it cannot be fetched, or is another.
     pub(crate) fn fetch(&self, cache: &Cache) -> Result<Vec<u8>> {
-        cache.get(&self.url, &self.sha256)
+        let sha256 = self.sha256.parse().with_context(|| format!("of {}", self.url))?;
+        self.url.parse::<Address>()?.load(sha256, cache)
     }
 }

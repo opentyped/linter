@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::Result;
-use lang::{DeclarationId, Shape};
+use lang::{DeclarationId, unit::piece::Shape};
 
 use super::read::read;
 use crate::{File, Graph, reference::is_letter};

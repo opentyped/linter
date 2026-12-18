@@ -30,7 +30,7 @@ impl<'a> Watcher<'a> {
     pub fn new(index: &'a Index) -> Result<Self> {
         let (tell, changes) = channel();
         let mut system = recommended_watcher(tell)?;
-        system.watch(&index.folder.root, RecursiveMode::Recursive)?;
+        system.watch(&index.root.directory, RecursiveMode::Recursive)?;
         Ok(Self { index, changes, _system: system })
     }
 
@@ -59,7 +59,7 @@ impl<'a> Watcher<'a> {
     /// Whether `event` may be of the code: not when it is of Git's own, or of the index.
     fn is_code(&self, event: &Event) -> bool {
         let is = |path: &PathBuf| {
-            let inside = path.strip_prefix(&self.index.folder.root).unwrap_or(path);
+            let inside = path.strip_prefix(&self.index.root.directory).unwrap_or(path);
             !inside.starts_with(".git") && !self.index.storage.holds(&inside.to_string_lossy())
         };
         event.paths.iter().any(is)

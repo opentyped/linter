@@ -49,7 +49,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<ExitCode> {
     let Arguments { directory, json, task } = Arguments::parse();
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     let command = match task {
         Task::Command(command) => command,
         Task::Ui { port } => {

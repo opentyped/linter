@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use source::{Cache, digest};
+use source::{Cache, Sha256};
 use store::Store;
 
 /// The directory of a repository that keeps what it is held to, and its index beside that.
@@ -33,7 +33,8 @@ impl Storage {
 
     /// The one in `cache` for the repository at `root`, by its path.
     pub(crate) fn cache(root: &Path, cache: &Cache) -> Self {
-        Self::Cache(cache.0.join("indexes").join(digest(root.as_os_str().as_encoded_bytes())))
+        let name = Sha256::of(root.as_os_str().as_encoded_bytes()).to_string();
+        Self::Cache(cache.directory().join("indexes").join(name))
     }
 
     /// Whether `directory` has an `arch/` of its own, and with it a place for an index: one that holds what the

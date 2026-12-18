@@ -44,7 +44,7 @@ fn imports(graph: &Graph) -> impl Iterator<Item = (&File, &Reference)> {
 /// `crate::x`: then by all of it.
 fn head<'a>(name: &'a str, file: &File) -> &'a str {
     let Some(language) = &file.language else { return name };
-    let imports = &language.definition.imports;
+    let imports = &language.definition.modules;
     let end = name.find(&imports.separator).filter(|end| *end > 0);
     let end = end.filter(|end| !imports.roots.contains_key(&name[..*end]));
     end.map_or(name, |end| &name[..end])

@@ -6,7 +6,7 @@ mod signatures;
 use std::{collections::HashMap, slice};
 
 use crate::{Declaration, Types};
-use lang::{DeclarationId, Language, Start};
+use lang::{DeclarationId, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
@@ -114,7 +114,7 @@ fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Refere
     let (mut name, lead) = look(resolver, site, Want::named(named), named.name())?;
     let lead = if named.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
     if named.is_open() {
-        name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
+        name.text = [&name.text, site.language.definition.modules.member(), "*"].concat();
     }
     let target = lead.told(resolver.files, &resolver.table.overloads).target(resolver.files);
     let (test, imported) = match named {

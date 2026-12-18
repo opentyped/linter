@@ -12,7 +12,7 @@ use spec::DigestMap;
 #[test]
 fn installed_code_is_refused() -> Result<()> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("installed");
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }

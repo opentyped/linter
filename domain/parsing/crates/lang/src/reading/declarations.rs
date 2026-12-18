@@ -4,8 +4,15 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Match, Matches, ParamTypes, Region, Text, marked, row};
-use crate::{Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test, language::Capture};
+use super::{Match, Matches, ParamTypes, Region, Text, marked};
+use crate::{
+    Declaration, DeclarationId, Lines, Point, Span,
+    language::Capture,
+    unit::{
+        declaration::{Kind, Param, Test},
+        piece::Shape,
+    },
+};
 
 /// The declarations of a file, in the order they start, the file first, while what is said of
 /// each is read.
@@ -29,7 +36,7 @@ impl Declarations {
         });
         let (mut declarations, map) = Self::declare(text, stem, &regions);
         declarations.describe(text, matches, &map);
-        if text.language.definition.syntax.clauses {
+        if text.language.definition.query.clauses {
             declarations.join_clauses();
         }
         declarations.lead_with_comments(text, matches);
@@ -55,7 +62,7 @@ impl Declarations {
             let parent = Some(one.parent.map_or(DeclarationId::FILE, |parent| (parent + 1).into()));
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns =
-                one.found.get(Capture::Type).map(|kind| text.line(kind));
+                one.found.get(Capture::Type).map(|kind| text.flat(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
             map.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
@@ -98,9 +105,9 @@ impl Declarations {
             };
             let declaration = &mut self.all[at.index()].declaration;
             if capture.marks() {
-                declaration.lead = declaration.lead.min(row(node));
+                declaration.lead = declaration.lead.min(Point::from(node).line);
             }
-            say(declaration, capture, text.line(node), || types.param(text, one, node));
+            say(declaration, capture, text.flat(node), || types.param(text, one, node));
         }
     }
 
@@ -186,7 +193,7 @@ impl Declarations {
     fn read_makes(&mut self, text: Text, matches: &Matches) {
         for (_, name) in matches.captured(Capture::ReturnsOf) {
             let id = self.around(name);
-            self.all[id.index()].declaration.signature.makes = Some(text.line(name));
+            self.all[id.index()].declaration.signature.makes = Some(text.flat(name));
         }
     }
 
@@ -207,12 +214,18 @@ impl Declarations {
         let mut outer = Some(id);
         while let Some(id) = outer {
             let declaration = &mut self.all[id.index()].declaration;
-            if let Test::Lines(test) = &mut declaration.test {
+            if let Test::Part(test) = &mut declaration.test {
                 *test += lines;
             }
             outer = declaration.parent;
         }
     }
+}
+
+/// A declaration being read, and the bytes it is on: what it holds is in them.
+struct Declared {
+    declaration: Declaration,
+    span: Span,
 }
 
 impl From<Declarations> for Vec<Declaration> {
@@ -233,7 +246,7 @@ fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
         None if one.meaning == Kind::Field => place(),
         None => String::new(),
     };
-    text.language.definition.imports.plain(text.unmarked(&name)).to_owned()
+    text.language.definition.modules.plain(text.unmarked(&name)).to_owned()
 }
 
 /// Says of `declaration` what `capture` says: `text`, or the parameter `param` gives.

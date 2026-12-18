@@ -1,137 +1,93 @@
-use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
+//! The code of a repository, read: what each file says by itself, and what its manifests say
+//! together.
 
-use anyhow::{Context as _, Error, Result};
-use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
-use packaging::{Package, Project, Tree};
-use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
+mod file;
+mod installation;
+mod mark;
+mod selection;
+mod suite;
+
+use std::{cell::RefCell, sync::Arc};
+
+use anyhow::Result;
+use lang::{Language, Parser};
+use packaging::{Project, Tree};
+use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
-use word::path::within;
 
-use crate::{Cache, Installed, Languages, Modules, tests::Tests};
+pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
+use crate::{Builtins, Cache, Entry, Languages, Root, runtime::Engine};
 
-/// Which files there are, and which are special.
-pub struct Paths<'a> {
-    /// Every one, from the root, sorted.
-    pub all: Vec<String>,
-    /// Not looked at, beside what Git ignores.
-    pub ignore: &'a (dyn Fn(&str) -> bool + Sync),
-    /// Test code as a whole, beside what the languages know as that.
-    pub tests: &'a (dyn Fn(&str) -> bool + Sync),
-}
-
-/// A codebase, read: what each file says by itself, and what the manifests say together.
+/// The code of a repository, read: what each file says by itself, and what the manifests say
+/// together.
 #[derive(Default)]
 pub struct Code {
-    /// Sorted by path.
-    pub files: Vec<Parsed>,
+    /// Each file read, in the order given.
+    pub files: Vec<File>,
     /// What its manifests, workspace files and alias files say.
     pub project: Project,
     /// What it was read in.
     pub languages: Vec<Arc<Language>>,
-    /// The paths that were not looked at, but for what Git ignores.
-    pub ignored: Vec<String>,
-}
-
-/// A file, read.
-#[derive(Default)]
-pub struct Parsed {
-    /// Its path from the root, with `/`.
-    pub path: String,
-    /// Its language; none when no language knows it.
-    pub language: Option<Arc<Language>>,
-    /// Whether all of it is test code.
-    pub test: bool,
-    /// What it says.
-    pub unit: Unit,
+    /// What was left out of it.
+    pub left_out: Vec<Entry>,
 }
 
 impl Code {
-    /// All of `files` under `root` that was written there, in the languages a program knows by itself: what
-    /// those are read with is had from `cache`.
+    /// What of `entries` under `root` was written there, read in the languages a program was built
+    /// with, loaded in `runtime`: what those are read with is had from `cache`. Installed code is
+    /// left out, and a repository inside is no part of it.
     ///
     /// # Errors
     ///
     /// When a file cannot be read, or a manifest is none.
-    pub fn of(root: &Path, mut files: Vec<String>, cache: &Cache) -> Result<Self> {
-        // A repository in this one is another.
-        files.retain(|path| !path.ends_with('/'));
-        let (root_path, locked) = (root.to_owned(), BTreeMap::new());
-        let modules = Modules { root: root_path, cache: cache.clone(), locked };
-        let languages = Languages::known(&modules, &files)?;
-        let installed = Installed::among(root, &files, &languages.all);
-        let ignore = |path: &str| installed.iter().any(|one| within(&one.directory, path));
-        Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &|_| false })
+    pub fn builtin(
+        root: &Root,
+        mut entries: Vec<Entry>,
+        cache: &Cache,
+        runtime: &Engine,
+    ) -> Result<Self> {
+        entries.retain(|entry| entry.file().is_some());
+        let files: Vec<String> = entries.iter().map(ToString::to_string).collect();
+        let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
+        let installed = Installation::find(root, &files, &languages);
+        let leaves = |entry: &Entry| {
+            entry.file().is_some_and(|path| installed.iter().any(|one| one.holds(path)))
+        };
+        let selection = Selection::split(entries, leaves);
+        Self::read(root, &languages, selection, &|_| false)
     }
 
-    /// All of `paths` under `root`, read in `languages` on every core.
+    /// What `selection` reads of the files under `root`, in `languages`, on every core: those
+    /// `tests` holds are test code, beside what the languages know as that.
     ///
     /// # Errors
     ///
     /// When a file cannot be read, or a manifest is none.
-    pub fn read(root: &Path, languages: &Languages, paths: Paths) -> Result<Self> {
-        let Paths { all, ignore, tests } = paths;
-        let (paths, ignored): (Vec<String>, _) = all.into_iter().partition(|path| !ignore(path));
-        let project = Project::read(Tree { root, paths: &paths }, &languages.packs)?;
-        let known = Tests::of(&languages.all, &paths)?;
-        let tests = |path: &str| tests(path) || known.has(path);
+    pub fn read(
+        root: &Root,
+        languages: &Languages,
+        selection: Selection,
+        tests: &(dyn Fn(&str) -> bool + Sync),
+    ) -> Result<Self> {
+        let Selection { read, left_out } = selection;
+        let project =
+            Project::read(Tree { root: &root.directory, paths: &read }, &languages.packs)?;
+        let suite = Suite::find(tests, languages, &read)?;
         // A grammar takes longer to load than most files to read: each thread loads it once.
-        let scanners = ThreadLocal::new();
-        let scanner = || {
-            let parser = Parser::new(&languages.engine)?;
-            let scanner = Scanner::new(parser, root, &languages.all, &project.packages, &tests);
-            Ok::<_, Error>(RefCell::new(scanner))
+        let parsers = ThreadLocal::new();
+        let file = |path: String| {
+            let parser =
+                parsers.get_or_try(|| Parser::new(&languages.runtime).map(RefCell::new))?;
+            let test = suite.contains(&path);
+            match languages.reading(&path) {
+                Some(language) => File::read(path, test, language, root, &mut parser.borrow_mut()),
+                None => Ok(File::unread(path, test, &project.packages)),
+            }
         };
-        let read = |path: &String| scanners.get_or_try(scanner)?.borrow_mut().read(path);
-        let read: Vec<_> = paths.par_iter().map(read).collect();
-        drop(scanners);
+        let files: Vec<Result<File>> = read.into_par_iter().map(file).collect();
         // The first that fails is told of, and not whichever was read first.
-        let files = read.into_iter().collect::<Result<_>>()?;
-        let languages = languages.all.clone();
-        Ok(Self { files, project, languages, ignored })
-    }
-}
-
-/// Reads files, one at a time.
-struct Scanner<'a> {
-    root: &'a Path,
-    languages: &'a [Arc<Language>],
-    packages: &'a [Package],
-    tests: &'a (dyn Fn(&str) -> bool + Sync),
-    parser: Parser,
-}
-
-impl<'a> Scanner<'a> {
-    const fn new(
-        parser: Parser,
-        root: &'a Path,
-        languages: &'a [Arc<Language>],
-        packages: &'a [Package],
-        tests: &'a (dyn Fn(&str) -> bool + Sync),
-    ) -> Self {
-        Self { root, languages, packages, tests, parser }
-    }
-
-    fn read(&mut self, path: &String) -> Result<Parsed> {
-        let name = path.rsplit('/').next().unwrap_or_default();
-        let language = self.languages.iter().find(|language| language.definition.reads(name));
-        let is_test = (self.tests)(path);
-        let file = Parsed { path: path.clone(), test: is_test, ..Parsed::default() };
-        let Some(language) = language else {
-            // A manifest is a node too: its dependencies are named from it.
-            let package = self.packages.iter().find(|package| package.path == *path);
-            let name = package.map(|package| package.manifest.name.as_deref().unwrap_or_default());
-            let node = name.map(|name| Declaration::bare(Kind::File, name, Lines::default()));
-            let unit = Unit { declarations: node.into_iter().collect(), ..Unit::default() };
-            return Ok(Parsed { unit, ..file });
-        };
-        if self.root.join(path).is_symlink() {
-            // What it leads to is read where it is, or is not the repository's.
-            let unit = Unit { broken: Some(0), ..Unit::default() };
-            return Ok(Parsed { unit, ..file });
-        }
-        let bytes = fs::read(self.root.join(path)).with_context(|| path.clone())?;
-        let text = String::from_utf8_lossy(&bytes);
-        let unit = self.parser.read(language, name, &text).with_context(|| path.clone())?;
-        Ok(Parsed { language: Some(Arc::clone(language)), unit, ..file })
+        let files = files.into_iter().collect::<Result<_>>()?;
+        let languages = languages.into_iter().cloned().collect();
+        Ok(Self { files, project, languages, left_out })
     }
 }

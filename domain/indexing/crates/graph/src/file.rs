@@ -3,7 +3,10 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Declaration;
-use lang::{Allow, DeclarationId, ExportMap, Language, LocalMap, Names, Piece, Space};
+use lang::{
+    Allow, DeclarationId, Language, Piece,
+    unit::{ExportMap, LocalMap, Names, locals::Space},
+};
 use word::path::{along, parent};
 
 /// A file of the project.

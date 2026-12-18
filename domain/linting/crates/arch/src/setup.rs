@@ -4,10 +4,16 @@ use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
-use source::{Code, Files, Installed, Languages, Modules, Paths, engine};
+use source::{
+    Code, Entry, Files, Installation, Languages, Location, PinMap, Selection,
+    runtime::{self, Engine},
+};
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 
-use crate::{Accepted, Arch};
+use crate::{
+    Accepted, Arch,
+    arch::{definition, pins},
+};
 
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
@@ -19,8 +25,10 @@ pub struct Setup<'a> {
     arch: &'a Arch,
     /// Its spec, read strictly.
     spec: Spec,
-    /// Where what the spec names is had from.
-    modules: Modules,
+    /// What the modules the spec names at an address must be.
+    pins: PinMap,
+    /// What every module runs in.
+    runtime: Engine,
 }
 
 impl<'a> Setup<'a> {
@@ -32,7 +40,7 @@ impl<'a> Setup<'a> {
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()??;
         let spec = arch.text().parse()?;
-        Ok(Self { arch, spec, modules: arch.modules(lock.digests()) })
+        Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
     /// That of `arch`, with what it names as it was last locked, or as nothing is: describing and placing a file
@@ -44,7 +52,12 @@ impl<'a> Setup<'a> {
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
         let spec = arch.text().parse()?;
         let last = arch.read::<Lock>()?;
-        Ok(Self { arch, spec, modules: arch.modules(last.iter().flat_map(Lock::digests)) })
+        Ok(Self {
+            arch,
+            spec,
+            pins: pins(last.iter().flat_map(Lock::digests))?,
+            runtime: runtime::start()?,
+        })
     }
 
     /// What is read for a check: the repository's root, its spec, the graph of its code in the languages the spec
@@ -54,9 +67,11 @@ impl<'a> Setup<'a> {
     ///
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
-        let Files { all, untracked } = Files::of(&self.modules.root)?;
+        let root = &self.arch.root.directory;
+        let Files { all, untracked } = source::Repository::open(root)?.files(root)?;
         let graph = self.graph(all)?;
-        let (root, untracked) = (self.modules.root.clone(), untracked.into_iter().collect());
+        let untracked = untracked.iter().map(ToString::to_string).collect();
+        let root = root.clone();
         Ok(Repository { root, spec: self.spec.clone(), graph, untracked })
     }
 
@@ -67,8 +82,8 @@ impl<'a> Setup<'a> {
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
-        let module = |rule: &Rule| self.modules.module(rule.address().as_str());
-        let rules = ModuleMap::load(&engine()?, repository.spec.rules(), module)?;
+        let module = |rule: &Rule| self.arch.module(&self.pins, rule.address().as_str());
+        let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), module)?;
         host::lint(&repository, &rules, trust)
     }
 
@@ -99,8 +114,8 @@ impl<'a> Setup<'a> {
     /// When what it names cannot be had, or does not read.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
-            let wasm = self.modules.module(rule.address().as_str())?;
-            return host::describe(&engine()?, &wasm).map(Some);
+            let wasm = self.arch.module(&self.pins, rule.address().as_str())?;
+            return host::describe(&self.runtime, &wasm).map(Some);
         }
         for found in self.definitions() {
             let (_, language) = found?;
@@ -122,7 +137,7 @@ impl<'a> Setup<'a> {
             let (_, language) = found?;
             if language.reads(path) {
                 let path = Path::from(path);
-                return Ok(if language.imports.has_file_modules() {
+                return Ok(if language.modules.has_file_modules() {
                     File::Stem(path)
                 } else {
                     File::Plain(path)
@@ -137,42 +152,43 @@ impl<'a> Setup<'a> {
     fn definitions(&self) -> impl Iterator<Item = Result<(&str, Definition)>> {
         self.spec.languages().iter().map(|language| {
             let location = language.as_str();
-            Ok((location, self.modules.definition(location)?))
+            Ok((location, definition(self.arch.module(&self.pins, location)?, location)?))
         })
     }
 
     /// The graph of `all` the files of the repository, in the languages its spec names.
-    fn graph(&self, all: Vec<String>) -> Result<Graph> {
+    fn graph(&self, all: Vec<Entry>) -> Result<Graph> {
         let holds = |scopes: &[Scope], path: &str| {
             scopes.iter().any(|scope| scope.globs().holds(&Path::from(path)))
         };
-        let ignore = |path: &str| holds(self.spec.ignores(), path);
+        let ignore = |entry: &Entry| holds(self.spec.ignores(), &entry.to_string());
         let tests = |path: &str| holds(self.spec.tests(), path);
         // A repository inside stops it before the languages are read: none of its files would be.
-        if let Some(inner) = all.iter().find(|path| path.ends_with('/') && !ignore(path)) {
+        let inner = |entry: &&Entry| matches!(entry, Entry::Repository(_)) && !ignore(entry);
+        if let Some(inner) = all.iter().find(inner) {
             bail!(
                 "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
                  leave it out, make it a submodule, or ignore it in arch.spec with a reason"
             );
         }
-        let owned =
-            |found: Result<(&str, _)>| found.map(|(location, one)| (location.to_owned(), one));
-        let definitions = self.definitions().map(owned);
-        let languages = Languages::load(&self.modules, definitions.collect::<Result<_>>()?)
-            .context("arch.spec")?;
+        let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
+        let definitions = self.definitions().map(located).collect::<Result<_>>()?;
+        let (root, cache) = (&self.arch.root, &self.arch.cache);
+        let languages =
+            Languages::load(definitions, root, cache, &self.runtime).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
-        let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
-        refuse(&Installed::among(&self.modules.root, &seen, &languages.all))?;
-        let paths = Paths { all, ignore: &ignore, tests: &tests };
-        Ok(Code::read(&self.modules.root, &languages, paths)?.into())
+        let seen: Vec<String> =
+            all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
+        refuse(&Installation::find(root, &seen, &languages))?;
+        Ok(Code::read(root, &languages, Selection::split(all, ignore), &tests)?.into())
     }
 }
 
 /// Refuses a repository that has `found` among its files: reading it would take the time of all of it.
-fn refuse(found: &[Installed]) -> Result<()> {
+fn refuse(found: &[Installation]) -> Result<()> {
     let more = found.len().saturating_sub(LISTED);
     let more = if more > 0 { format!("\n  and {more} more") } else { String::new() };
-    let tell = |one: &Installed| {
+    let tell = |one: &Installation| {
         let files = if one.count == 1 { "file" } else { "files" };
         format!("  {}: {} {files}", one.directory, one.count)
     };

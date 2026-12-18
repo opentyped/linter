@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use super::{DeclarationId, Numbered, Space};
-use crate::Span;
+use super::Numbered;
+use crate::{DeclarationId, Span};
 
 /// The names each declaration gives of its own, and the bytes where each holds: there it hides
 /// what is declared outside.
@@ -46,4 +46,13 @@ impl Numbered for LocalMap {
                 .collect(),
         )
     }
+}
+
+/// What a name a declaration gives of its own is the name of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Space {
+    /// A value: a parameter, a variable.
+    Value,
+    /// A type: a type parameter.
+    Type,
 }

@@ -3,7 +3,10 @@
 use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches, Specifier, Text};
-use crate::{Binding, Import, Name, Naming, language::Capture, spans::Spans};
+use crate::{
+    Import, Name, definition::modules::Naming, language::Capture, spans::Spans,
+    unit::import::Binding,
+};
 
 /// What `text` imports, in the order `matches` capture it, in `declarations`; `test_code` is
 /// what is test code.
@@ -26,8 +29,8 @@ fn import(
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
-    let modules = &text.language.definition.imports;
-    let written = text.unmarked(&text.line(node)).to_owned();
+    let modules = &text.language.definition.modules;
+    let written = text.unmarked(&text.flat(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
         Specifier::read(&written, modules).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
@@ -64,13 +67,13 @@ struct Selection {
 impl Selection {
     /// What `one` says, in `text`; `out` are what its text leaves out.
     fn of(text: Text, one: &Match, out: &[Specifier]) -> Self {
-        let modules = &text.language.definition.imports;
+        let modules = &text.language.definition.modules;
         let said = |capture| one.get(capture).map(|name| text.text(name).to_owned());
         let nameless = one.get(Capture::Nameless).and_then(|_| modules.spelling.nameless.clone());
         let last = |path: &str| path.rsplit(modules.separator.as_str()).next().map(str::to_owned);
         let but = out.iter().filter_map(|one| last(&one.path));
         let left = one.captures.iter().filter(|(capture, _)| *capture == Capture::But);
-        let but = but.chain(left.map(|(_, name)| text.line(*name))).collect();
+        let but = but.chain(left.map(|(_, name)| text.flat(*name))).collect();
         Self {
             member: said(Capture::Name).or(nameless),
             alias: said(Capture::Alias),
@@ -81,7 +84,7 @@ impl Selection {
 
     /// What `specifier`, of an import that selects this, makes known, and by which name.
     fn binds(&self, text: Text, specifier: &Specifier) -> Binding {
-        let modules = &text.language.definition.imports;
+        let modules = &text.language.definition.modules;
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);
         let name =
             self.alias.clone().or_else(|| specifier.alias.clone()).or_else(|| self.member.clone());

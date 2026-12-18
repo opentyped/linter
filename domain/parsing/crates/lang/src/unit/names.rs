@@ -1,6 +1,7 @@
 //! What a file names.
 
-use super::{Import, Include, Numbered, Reference};
+use super::{Include, Numbered};
+use crate::{Import, Reference};
 
 /// What a file names, not looked up yet.
 #[derive(Clone, Debug, Default)]

@@ -31,7 +31,7 @@ struct Arguments {
 async fn main() -> Result<()> {
     let Arguments { directory, anywhere } = Arguments::parse();
     let directory = if anywhere { None } else { Some(directory.canonicalize()?) };
-    let server = Server::new(Toolbox::new(directory, Cache::own()?));
+    let server = Server::new(Toolbox::new(directory, Cache::locate()?));
     server.serve(stdio()).await?.waiting().await?;
     Ok(())
 }

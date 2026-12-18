@@ -1,7 +1,7 @@
 //! What a file names.
 
 use super::{Declarations, Matches, Text, imports, references};
-use crate::{Include, Names, language::Capture, spans::Spans};
+use crate::{Include, language::Capture, spans::Spans, unit::Names};
 
 /// What `text` names, as `matches` capture it, in `declarations`; `test_code` is what is test code.
 pub(crate) fn names(
@@ -22,7 +22,7 @@ fn includes(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<I
     let include = |(_, path)| Include {
         declaration: declarations.around(path),
         point: path.into(),
-        path: text.line(path),
+        path: text.flat(path),
     };
     matches.captured(Capture::Include).map(include).collect()
 }
