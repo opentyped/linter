@@ -17,6 +17,8 @@ export type File = Omit<map.File, "places"> & {
   places: [Place, ...Place[]];
   /** The innermost layer, with those around it. */
   layer: string;
+  /** The package it is in. */
+  home: string;
   uses: Link[];
   usedBy: Link[];
 };
@@ -46,7 +48,14 @@ export async function load(): Promise<Repo> {
     });
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
     const layer = around || NONE;
-    return { ...file, layer, places: [first, ...inner], uses: [], usedBy: [] };
+    return {
+      ...file,
+      layer,
+      home: first.instance,
+      places: [first, ...inner],
+      uses: [],
+      usedBy: [],
+    };
   });
   for (let at = 0; at < links.length; at += 4) {
     const [from, to] = [files[links[at] ?? -1], files[links[at + 1] ?? -1]];
@@ -61,11 +70,11 @@ export async function load(): Promise<Repo> {
 
 function centers(files: File[]): string[] {
   const named: Map<string, number>[] = [];
-  for (const { cluster, places, usedBy } of files) {
+  for (const { cluster, home, usedBy } of files) {
     if (cluster === null) continue;
     const packages = (named[cluster] ??= new Map<string, number>());
     const count = usedBy.reduce((sum, link) => sum + link.count, 0);
-    packages.set(places[0].instance, (packages.get(places[0].instance) ?? 0) + count);
+    packages.set(home, (packages.get(home) ?? 0) + count);
   }
   const most = (packages: Map<string, number>) => [...packages].sort(([, a], [, b]) => b - a)[0];
   return named.map((packages) => most(packages)?.[0] ?? "");

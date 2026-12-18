@@ -18,7 +18,7 @@ const GROUPINGS: [Grouping, string][] = [
 
 export function Header({ repo, problems, by, onBy, query, onQuery, onReload }: Props) {
   const fresh = problems?.filter((problem) => problem.new).length ?? 0;
-  const packages = new Set(repo.files.map((file) => file.places[0].instance));
+  const packages = new Set(repo.files.map((file) => file.home));
   return (
     <header>
       <h1>{repo.name}</h1>

@@ -5,7 +5,7 @@ import type { Grouping } from "./model/box";
 import { arrange, type Layout } from "./model/layout";
 import { check, type File, load, type Problem, type Repo } from "./model/repo";
 import { hues, theme } from "./model/theme";
-import { splits, strays } from "./model/tie";
+import { splits, strays } from "./model/home";
 import { Inside } from "./view/panel/box";
 import { About, Files } from "./view/panel/file";
 import { Header } from "./view/panel/header";

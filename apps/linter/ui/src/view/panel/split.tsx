@@ -1,5 +1,5 @@
 import type { File } from "../../model/repo";
-import type { Split } from "../../model/tie";
+import type { Split } from "../../model/home";
 import { List } from "./list";
 
 type Props = { parts: number; splits: Split[]; onSelect: (file: File) => void };
