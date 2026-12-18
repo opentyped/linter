@@ -16,8 +16,7 @@ mod spec;
 mod subject;
 mod team;
 
-pub use architect::Architect;
-pub use architect::Name;
+pub use architect::{Architect, Name};
 pub(crate) use brief::Brief;
 pub(crate) use plan::Plan;
 pub use question::Question;

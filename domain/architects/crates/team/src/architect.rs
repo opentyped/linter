@@ -60,11 +60,8 @@ impl Architect {
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
         let File { name, about, after, writes, reads, skills, done, task } = text.parse()?;
         let (writes, reads) = (Globs::try_from(writes)?, Globs::try_from(reads)?);
-        let read = |named: &String| match skill(named) {
-            Ok(text) => Ok(Skill::from(text.as_str())),
-            Err(error) => Err(Defect::NoSkill(named.clone(), error)),
-        };
-        let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
+        let skills =
+            skills.iter().map(|name| Skill::read(name, &skill)).collect::<Result<_, _>>()?;
         let after = After::read(&name, after)?;
         let role = Role::read(&name, &after, writes, reads, done)?;
         Ok(Self { name, about, after, role, task, skills })
