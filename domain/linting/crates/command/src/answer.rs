@@ -1,14 +1,9 @@
 use std::fmt::{self, Display, Formatter};
 
-use arch::Example;
 use arch::{Finding, Line, Report};
 use serde::Serialize;
 
-use crate::{
-    catalog,
-    offer::{Described, Taken},
-    place::Placed,
-};
+use crate::{catalog, describe::Description, offer::Taken, place::Placed};
 
 /// What came of it.
 #[derive(Debug, Serialize)]
@@ -22,8 +17,8 @@ pub enum Answer {
     Placed(Placed),
     /// The rules and languages of the release.
     Catalog(Vec<catalog::Line>),
-    /// What something says of itself.
-    Described(Vec<Described>),
+    /// What each name asked says of itself.
+    Descriptions(Vec<Description>),
     /// What became of the spec.
     Taken(Taken),
 }
@@ -43,7 +38,7 @@ impl Display for Answer {
             Self::Checked(found) => checked(f, found),
             Self::Placed(placed) => placed.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
-            Self::Described(all) => all.iter().try_for_each(|one| described(f, one)),
+            Self::Descriptions(all) => all.iter().try_for_each(|one| write!(f, "{one}")),
             Self::Taken(taken) => f.write_str(&taken.says()),
         }
     }
@@ -63,13 +58,4 @@ fn checked(f: &mut Formatter, found: &Report) -> fmt::Result {
         writeln!(f, "not asked, as they run programs: {}", found.unasked.join(", "))?;
     }
     Ok(())
-}
-
-fn described(f: &mut Formatter, one: &Described) -> fmt::Result {
-    writeln!(f, "{}", one.about)?;
-    if let Some(Example { spec, findings }) = &one.example {
-        let findings = findings.trim();
-        writeln!(f, "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}")?;
-    }
-    one.note.as_ref().map_or(Ok(()), |note| writeln!(f, "\n{note}"))
 }

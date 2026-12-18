@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, Max, catalog, gaps, lock, offer, overview, place};
+use crate::{Answer, Max, catalog, describe::Description, gaps, lock, offer, overview, place};
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
 /// the code is another.
@@ -113,8 +113,8 @@ impl Command {
             Self::Describe { names } => {
                 // One of a release can be asked of where there is no spec yet.
                 let arch = Arch::find(directory, cache)?;
-                let one = |name: &String| offer::describe(arch.as_ref(), name);
-                Answer::Described(names.iter().map(one).collect::<Result<_>>()?)
+                let one = |name: &String| Description::of(arch.as_ref(), name);
+                Answer::Descriptions(names.iter().map(one).collect::<Result<_>>()?)
             }
             Self::Add { names } => Answer::Taken(offer::add(&mut open()?, names)?),
             Self::Lock { update } => {

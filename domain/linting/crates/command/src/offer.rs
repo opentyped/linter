@@ -4,58 +4,12 @@ use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use arch::Arch;
-use arch::{Catalog, Example};
+use arch::Catalog;
 use serde::Serialize;
 use source::Cache;
 use spec::Name;
 
 use crate::lock;
-
-/// What a rule or language says of itself, or `arch.spec` of how it is written.
-#[derive(Debug, Serialize)]
-pub struct Described {
-    /// What it is called.
-    pub name: String,
-    /// What it says, in Markdown.
-    pub about: String,
-    /// What it finds in a small repository.
-    pub example: Option<Example>,
-    /// What else there is to know.
-    pub note: Option<String>,
-}
-
-/// All that what is called `name` says of itself: as the spec of `arch` has it, or the release.
-/// A spec that does not read yet is when this is asked most: then it is the release's, and why.
-pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
-    let name = name.to_owned();
-    if name == "arch.spec" {
-        let about = spec::Glossary::default().text().to_owned();
-        return Ok(Described { name, about, example: None, note: None });
-    }
-    let catalog = Catalog::own()?;
-    let entry = catalog.as_ref().and_then(|catalog| catalog.get(&name));
-    let own = arch.map(|arch| arch::describe(arch, &name)).transpose();
-    let (own, note) = match (own.map(Option::flatten), &entry) {
-        (Ok(None), Some(entry)) => (None, Some(format!("to have it: linter add {}", entry.name))),
-        (Ok(own), _) => (own, None),
-        (Err(error), Some(_)) => (
-            None,
-            Some(format!(
-                "this is the release's: what the spec names could not be read: {error:#}"
-            )),
-        ),
-        (Err(error), None) => return Err(error),
-    };
-    if let Some(entry) = entry {
-        let about = own.unwrap_or_else(|| entry.about());
-        return Ok(Described { name, about, example: entry.example().cloned(), note });
-    }
-    // Neither a rule nor a language: one of the words a spec is written with, or nothing.
-    let about = own.or_else(|| spec::Glossary::default().about(&name)).with_context(|| {
-        format!("no rule or language, and no word of arch.spec, is called `{name}`")
-    })?;
-    Ok(Described { name, about, example: None, note })
-}
 
 /// What became of a spec.
 #[derive(Debug, Serialize)]

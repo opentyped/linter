@@ -3,6 +3,7 @@
 mod answer;
 mod catalog;
 mod command;
+mod describe;
 mod gaps;
 mod lock;
 mod offer;
