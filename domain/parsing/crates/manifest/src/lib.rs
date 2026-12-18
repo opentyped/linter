@@ -2,10 +2,13 @@
 //! what one takes from another, and the names there are for its own files.
 
 mod answer;
+mod config;
+mod coverage;
 mod ecosystem;
 mod exports;
 mod glob;
 mod lead;
+mod location;
 mod mapping;
 mod mappings;
 mod members;
