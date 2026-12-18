@@ -87,8 +87,8 @@ impl Entry {
         let whole = self.contents.is_none() && self.names.iter().any(|one| one.ends_with('*'));
         let end = star.rsplit_once('.').filter(|(stem, _)| whole && !stem.is_empty());
         let star = end.map_or(star, |(stem, _)| stem);
-        if let Some(case) = self.case.filter(|case| !case.is(star)) {
-            return Some(format!("`{star}` is not called `{}`", case.of(star)));
+        if let Some(case) = self.case.filter(|case| !case.holds(star)) {
+            return Some(format!("`{star}` is not called `{}`", case.write(star)));
         }
         let count = text::words(star).len();
         let most = self.words.filter(|most| count > *most)?;

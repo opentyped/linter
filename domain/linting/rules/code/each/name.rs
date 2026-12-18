@@ -36,8 +36,8 @@ impl Name {
         if let Some(not) = self.not.as_ref().filter(|not| like(not)) {
             return Some(format!("{what} named `{}`", not.text()));
         }
-        if let Some(case) = self.case.filter(|case| !case.is(name)) {
-            return Some(format!("{what} not named `{}`", case.of(name)));
+        if let Some(case) = self.case.filter(|case| !case.holds(name)) {
+            return Some(format!("{what} not named `{}`", case.write(name)));
         }
         let count = text::words(name).len();
         let words = self.words.filter(|words| count > *words)?;

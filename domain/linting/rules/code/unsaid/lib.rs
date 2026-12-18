@@ -15,21 +15,21 @@ use sdk::{
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = setting.texts()?;
+    let terms = setting.texts()?;
     let path: Option<String> = setting.property("path")?;
     let hint: Option<String> = setting.property("hint")?;
-    if words.is_empty() {
+    if terms.is_empty() {
         return Err("`unsaid` takes the words that are not said".into());
     }
     let filter = Filter::from(path);
     let mut found = filter.faults(&place.files);
     for path in filter.select(&place.files) {
         let mut said = BTreeSet::new();
-        for (line, text) in texts(repository, path)? {
-            said.extend(words.iter().filter(|it| text::says(&text, it)).map(|it| (line, it)));
+        for (line, written) in texts(repository, path)? {
+            said.extend(terms.iter().filter(|it| text::says(&written, it)).map(|it| (line, it)));
         }
-        found.extend(said.into_iter().map(|(line, word)| {
-            let message = format!("speaks of `{word}`");
+        found.extend(said.into_iter().map(|(line, term)| {
+            let message = format!("speaks of `{term}`");
             Finding::at(path, line, message).hinted(hint.clone())
         }));
     }

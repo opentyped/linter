@@ -9,7 +9,7 @@ mod says;
 mod starts;
 mod words;
 
-pub use case::Case;
+pub use case::{Case, UnknownCase};
 pub use names::{is_letter, names};
 pub use parts::parts;
 pub use says::says;

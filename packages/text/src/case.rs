@@ -1,11 +1,13 @@
+use std::fmt;
+
 use serde::{Deserialize, Deserializer, de};
-use strum::EnumString;
+use strum::{EnumString, VariantNames};
 
 use crate::words;
 
 /// How the words of a name are joined.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumString)]
-#[strum(serialize_all = "lowercase", parse_err_ty = String, parse_err_fn = unknown)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumString, VariantNames)]
+#[strum(serialize_all = "lowercase", parse_err_ty = UnknownCase, parse_err_fn = UnknownCase::new)]
 pub enum Case {
     /// `two_words`
     Snake,
@@ -19,10 +21,6 @@ pub enum Case {
     Upper,
 }
 
-fn unknown(text: &str) -> String {
-    format!("unknown case `{text}`: snake, kebab, camel, pascal or upper")
-}
-
 /// It as its name is written: `"snake"`.
 impl<'de> Deserialize<'de> for Case {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -31,9 +29,9 @@ impl<'de> Deserialize<'de> for Case {
 }
 
 impl Case {
-    /// `name` written in this case.
+    /// `name` written in this case: `wallet_index` written Pascal is `WalletIndex`.
     #[must_use]
-    pub fn of(self, name: &str) -> String {
+    pub fn write(self, name: &str) -> String {
         let words = words(name);
         match self {
             Self::Snake => words.join("_"),
@@ -49,7 +47,7 @@ impl Case {
 
     /// Whether `name` is in this case. One word in capitals (`HTTP`, `T`) is Pascal.
     #[must_use]
-    pub fn is(self, name: &str) -> bool {
+    pub fn holds(self, name: &str) -> bool {
         // Only `mark` beside letters and digits, and no letter `wrong`.
         let only = |mark: char, wrong: fn(char) -> bool| {
             name.chars().all(|c| c == mark || (c.is_alphanumeric() && !wrong(c)))
@@ -66,6 +64,26 @@ impl Case {
     }
 }
 
+/// A name a spec gives a case, and none is called so.
+#[derive(Debug, PartialEq, Eq)]
+pub struct UnknownCase {
+    given: String,
+}
+
+impl UnknownCase {
+    fn new(given: &str) -> Self {
+        Self { given: given.to_owned() }
+    }
+}
+
+/// It, and the five there are: ``unknown case `title`: snake, kebab, camel, pascal or upper``.
+impl fmt::Display for UnknownCase {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let (last, first) = Case::VARIANTS.split_last().ok_or(fmt::Error)?;
+        write!(f, "unknown case `{}`: {} or {last}", self.given, first.join(", "))
+    }
+}
+
 /// `word` with its first letter a capital: `1h` stays `1h`.
 fn capital(word: &str) -> String {
     let mut letters = word.chars();
@@ -78,10 +96,12 @@ mod tests {
 
     #[test]
     fn writes_and_holds_names() {
-        assert_eq!(Case::Pascal.of("wallet_index"), "WalletIndex");
-        assert_eq!(Case::Camel.of("wallet-index"), "walletIndex");
-        assert!(Case::Snake.is("wallet_index") && !Case::Snake.is("walletIndex"));
-        assert!(Case::Pascal.is("Wallet") && !Case::Pascal.is("wallet"));
+        assert_eq!(Case::Pascal.write("wallet_index"), "WalletIndex");
+        assert_eq!(Case::Camel.write("wallet-index"), "walletIndex");
+        assert_eq!(Case::Upper.write("HTTPServer"), "HTTP_SERVER");
+        assert!(Case::Snake.holds("wallet_index") && !Case::Snake.holds("walletIndex"));
+        assert!(Case::Pascal.holds("Wallet") && !Case::Pascal.holds("wallet"));
+        assert!(Case::Pascal.holds("HTTP") && Case::Upper.holds("HTTP2"));
     }
 
     #[test]
@@ -92,6 +112,7 @@ mod tests {
             |text: &str| Case::deserialize(IntoDeserializer::<Error>::into_deserializer(text));
         assert_eq!(read("kebab"), Ok(Case::Kebab));
         let told = read("title").map_err(|error| error.to_string());
-        assert_eq!(told, Err(unknown("title")));
+        let five = "unknown case `title`: snake, kebab, camel, pascal or upper";
+        assert_eq!(told, Err(five.to_owned()));
     }
 }

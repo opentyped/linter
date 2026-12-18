@@ -28,7 +28,9 @@ impl FromStr for Pattern {
             let (inside, after) =
                 after.split_once('}').ok_or_else(|| format!("`{text}`: `{{` is not closed"))?;
             let (what, case) = match inside.split_once('.') {
-                Some((what, case)) => (what, Some(case.parse()?)),
+                Some((what, case)) => {
+                    (what, Some(case.parse::<Case>().map_err(|it| it.to_string())?))
+                }
                 None => (inside, None),
             };
             parts.push(Part::Text(before.to_owned()));
@@ -60,7 +62,7 @@ impl Pattern {
     /// Itself, for the file called `file` and the declaration called `name` in it.
     pub(crate) fn fill(&self, file: &str, name: &str) -> String {
         let written = |text: &str, case: &Option<Case>| match case {
-            Some(case) => case.of(text),
+            Some(case) => case.write(text),
             None => text.to_owned(),
         };
         let part = |part: &Part| match part {
