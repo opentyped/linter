@@ -38,14 +38,14 @@ impl Architect {
     ///
     /// When it is refused.
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
-        let File { name, about, after, writes, reads, skills, done, brief } = text.parse()?;
+        let File { name, purpose, after, changes, reads, skills, done, task } = text.parse()?;
         let read = |named: &String| match skill(named) {
             Ok(text) => Ok(Skill::from(text.as_str())),
             Err(error) => Err(Defect::NoSkill(named.clone(), error)),
         };
         let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
         let waits = Waits::read(&name, after)?;
-        let role = Role::read(&name, &waits, writes, reads, done)?;
-        Ok(Self { name, purpose: about, waits, role, task: brief, skills })
+        let role = Role::read(&name, &waits, changes, reads, done)?;
+        Ok(Self { name, purpose, waits, role, task, skills })
     }
 }

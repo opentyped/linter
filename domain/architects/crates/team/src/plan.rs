@@ -60,12 +60,10 @@ impl fmt::Display for Step<'_> {
         match self {
             Self::Alone(one, status) => {
                 let (name, state) = (&one.name, one.role.state(status));
-                let changes: Vec<String> =
-                    one.role.changes().iter().map(ToString::to_string).collect();
                 write!(
                     f,
                     "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {}.",
-                    changes.join(", ")
+                    one.role.changes()
                 )
             }
             Self::Together(all) => {

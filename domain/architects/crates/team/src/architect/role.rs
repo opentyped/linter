@@ -1,8 +1,11 @@
 use crate::{
-    Condition, Defect, Name, Status, Subject, Template,
+    Clash, Condition, Defect, Name, Status, Subject, Templates,
     architect::{Phase, Sight, Waits},
     outside::{Repository, Spec},
 };
+
+/// What one that changes nothing may change.
+static NONE: Templates = Templates::NONE;
 
 /// The kind of work an architect does: where architects differ.
 #[derive(Debug)]
@@ -10,16 +13,16 @@ pub(crate) enum Role {
     /// Changes files, seeing all of the code.
     Author {
         /// The files it may change, as globs.
-        changes: Vec<Template>,
+        changes: Templates,
         /// What it says of being done.
         done: Vec<Condition>,
     },
     /// Changes files, reading only some and no code, so that what it makes follows from what is asked.
     BlindAuthor {
         /// The files it may change, as globs.
-        changes: Vec<Template>,
+        changes: Templates,
         /// The files it reads, as globs.
-        reads: Vec<Template>,
+        reads: Templates,
         /// What it says of being done.
         done: Vec<Condition>,
     },
@@ -38,22 +41,18 @@ impl Role {
     pub(crate) fn read(
         name: &Name,
         waits: &Waits,
-        changes: Vec<Template>,
-        reads: Vec<Template>,
+        changes: Templates,
+        reads: Templates,
         done: Vec<Condition>,
     ) -> Result<Self, Defect> {
         // One that says nothing of files changed, files read or being done notes, or sums up.
         let says_nothing = changes.is_empty() && reads.is_empty() && done.is_empty();
-        let contradiction = |why: &str| Err(Defect::Contradiction(format!("`{name}` {why}")));
+        let contradiction = |clash| Err(Defect::Contradiction(name.clone(), clash));
         match waits {
             Waits::All if says_nothing => Ok(Self::Summarizer),
-            Waits::All => contradiction(
-                "sums up what the others said, and changes, reads or says when it is done",
-            ),
+            Waits::All => contradiction(Clash::Summarizer),
             Waits::On(_) if says_nothing => Ok(Self::Reviewer),
-            Waits::On(_) if changes.is_empty() => {
-                contradiction("changes nothing, and reads only some files or says when it is done")
-            }
+            Waits::On(_) if changes.is_empty() => contradiction(Clash::Reviewer),
             Waits::On(_) if reads.is_empty() => Ok(Self::Author { changes, done }),
             Waits::On(_) => Ok(Self::BlindAuthor { changes, reads, done }),
         }
@@ -77,10 +76,10 @@ impl Role {
     }
 
     /// The files it may change, as globs: none, for one that changes nothing.
-    pub(crate) fn changes(&self) -> &[Template] {
+    pub(crate) fn changes(&self) -> &Templates {
         match self {
             Self::Author { changes, .. } | Self::BlindAuthor { changes, .. } => changes,
-            Self::Reviewer | Self::Summarizer => &[],
+            Self::Reviewer | Self::Summarizer => &NONE,
         }
     }
 
@@ -110,10 +109,7 @@ impl Role {
 
     /// What the architect `name` does with what it finds of `subject`, and what its answer is.
     pub(crate) fn ending(&self, name: &Name, subject: &Subject) -> String {
-        let changes = || {
-            let changes = self.changes().iter().map(|it| format!("`{}`", it.render(subject)));
-            changes.collect::<Vec<_>>().join(", ")
-        };
+        let changes = || self.changes().render(subject);
         match self {
             Self::Summarizer => "You change nothing, and note nothing. Your answer is the report: for whoever has not \
                                  seen this code, short, and what you say is in the notes."

@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, slice};
 
 use globset::Glob;
 use serde::Deserialize;
@@ -26,5 +26,39 @@ impl Template {
 impl fmt::Display for Template {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+/// Several, as a file lists them.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct Templates(Vec<Template>);
+
+impl Templates {
+    /// None.
+    pub(crate) const NONE: Self = Self(Vec::new());
+
+    /// Whether there are none.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Each, as listed.
+    pub(crate) fn iter(&self) -> slice::Iter<'_, Template> {
+        self.0.iter()
+    }
+
+    /// Each for `subject`, in backticks, one after another.
+    pub(crate) fn render(&self, subject: &Subject) -> String {
+        let all: Vec<String> = self.iter().map(|it| format!("`{}`", it.render(subject))).collect();
+        all.join(", ")
+    }
+}
+
+/// As they are written, one after another.
+impl fmt::Display for Templates {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let all: Vec<String> = self.iter().map(ToString::to_string).collect();
+        f.write_str(&all.join(", "))
     }
 }

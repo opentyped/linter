@@ -32,13 +32,15 @@ impl fmt::Display for Refusal {
                 write!(f, "`{who}` comes after `{after}`, and no architect is called so")
             }
             Self::Circle(edges) => {
-                let edges: Vec<String> =
-                    edges.iter().map(|(a, b)| format!("`{a}` after `{b}`")).collect();
-                match edges.split_last() {
-                    Some((last, [])) => f.write_str(last),
-                    Some((last, rest)) => write!(f, "{}, and {last}", rest.join(", ")),
-                    None => Ok(()),
+                for (at, (who, after)) in edges.iter().enumerate() {
+                    let before = match at {
+                        0 => "",
+                        _ if at + 1 == edges.len() => ", and ",
+                        _ => ", ",
+                    };
+                    write!(f, "{before}`{who}` after `{after}`")?;
                 }
+                Ok(())
             }
             Self::NoCode(path) => write!(f, "there is no code in `{path}`"),
             Self::Nobody(name) => write!(f, "no architect is called `{name}`"),

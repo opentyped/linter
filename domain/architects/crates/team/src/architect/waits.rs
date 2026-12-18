@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{Defect, Name};
+use crate::{Clash, Defect, Name};
 
 /// What `after` says of one that comes after all the others.
 const ALL: &str = "*";
@@ -24,10 +24,13 @@ impl Waits {
         match after.iter().position(|it| it.as_ref() == ALL) {
             None => Ok(Self::On(after)),
             Some(_) if after.len() == 1 => Ok(Self::All),
-            Some(_) => Err(Defect::Contradiction(format!(
-                "`{name}` comes after all the others, and after some by name"
-            ))),
+            Some(_) => Err(Defect::Contradiction(name.clone(), Clash::Star)),
         }
+    }
+
+    /// What the list of the team says of whom it comes after: nothing for none.
+    pub(crate) fn after(&self) -> Option<String> {
+        (*self != Self::On(Vec::new())).then(|| format!("after {self}"))
     }
 
     /// Those it names: none, for all the others.

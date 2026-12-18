@@ -20,11 +20,10 @@ impl Team {
     pub(crate) fn assemble(own: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
         let mut given = Self(own);
         let builtin: Vec<Architect> =
-            builtin.into_iter().filter(|one| given.get(&one.name).is_err()).collect();
+            builtin.into_iter().filter(|one| !given.has(&one.name)).collect();
         given.0.extend(builtin);
-        let unknown = |one: &Architect| {
-            one.waits.names().iter().find(|name| given.get(name).is_err()).cloned()
-        };
+        let unknown =
+            |one: &Architect| one.waits.names().iter().find(|name| !given.has(name)).cloned();
         if let Some((who, after)) =
             given.iter().find_map(|one| Some((one.name.clone(), unknown(one)?)))
         {
@@ -78,6 +77,11 @@ impl Team {
         Self(ordered)
     }
 
+    /// Whether one is called `name`.
+    fn has(&self, name: &Name) -> bool {
+        self.iter().any(|one| one.name == *name)
+    }
+
     /// The one called `name`.
     ///
     /// # Errors
@@ -92,7 +96,9 @@ impl Team {
     pub(crate) fn awaited(&self, one: &Architect) -> Vec<&Architect> {
         match &one.waits {
             Waits::All => self.iter().filter(|other| other.waits != Waits::All).collect(),
-            Waits::On(names) => names.iter().filter_map(|name| self.get(name).ok()).collect(),
+            Waits::On(names) => {
+                names.iter().filter_map(|name| self.iter().find(|one| one.name == *name)).collect()
+            }
         }
     }
 
