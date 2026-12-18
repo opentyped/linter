@@ -2,9 +2,9 @@
 
 Made from `requirements.md` alone, then brought to the code: this says the code as it is. Where the code departs
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
-library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
-a line of the spec is read through `setting`, as its rules read theirs; a keyword is read from its word by
-`strum`: none of them is written here.
+library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, a SHA-256 in it as its
+text by `serde_with`, globs by `globset`, and a line of the spec is read through `setting`, as its rules read theirs;
+a keyword is read from its word by `strum`: none of them is written here. A SHA-256 is `source::Sha256`, parsing's.
 
 ## 1. The concepts
 
@@ -12,8 +12,8 @@ Each is a type of its own, in a file of its own named for it: `Line` in `line.rs
 and `lib.rs`, which only says what is in it. Three concepts are namespaces too, for what is of them: `layer::` (in
 `layer/`: `Level` and `UnknownLevel`, `Chain`, `Description`, `Claim`, `File`, `Files`, `Instance`, `Overlap`,
 `Vacancy`), `rule::` (`rule/permission.rs`, `rule/check.rs`) and, inside the crate, `document` (`document/node.rs`);
-`Layer` and `Rule` are named at the top of the crate as well. The lock's `Digest` and `DigestMap` are in `lock/`,
-and named at the top.
+`Layer` and `Rule` are named at the top of the crate as well. The lock's `DigestMap` is in `lock/`, and named at
+the top.
 
 **Primitive values**
 
@@ -29,7 +29,6 @@ and named at the top.
 - `Section`: a kind of line at the top, in the order of the form: languages, rules, scopes, checks, layers.
 - `rule::Permission`: what a rule may run: a program and the words its arguments start with, as one text. Asked:
   `read(text)` (none when blank), `lets(program, arguments)`. The host runs a rule's commands by it.
-- `Digest`: a SHA-256, written as 64 lowercase hex digits. Asked: read from its text, shown as it.
 - `Quoted`: a text as KDL writes it, between quotes, with `"`, `\`, control characters, line breaks and what turns
   the direction of text escaped. Every place that writes a KDL string writes it so: a module's line, `arch.accepted`,
   and arch's `readdress`.
@@ -90,7 +89,7 @@ and named at the top.
   `languages()`, `architects()` (each a list of `Address`), `rules()`, `layers()`, `checks()`, `ignores()`, `tests()`,
   `modules()` (the languages', then the rules'), `undeclared()` (the checks whose rule it does not declare),
   `finished()` (itself, refused at the first of those); read from its text (`FromStr`); its file, `arch/arch.spec`.
-- `Lock`: what the spec pins: the spec's `Digest`, and a `DigestMap`. Asked: `new(digest, digests)`, `spec()`,
+- `Lock`: what the spec pins: the spec's `source::Sha256`, and a `DigestMap`. Asked: `new(sha256, digests)`, `spec()`,
   `digests()`, read from its text (`FromStr`, else ``arch.lock does not read: run `linter lock` ``), its text
   (`Display`).
 - `Glossary`: what the spec's words mean, as points, kept in the package as the head of `glossary.rs`. Asked:
@@ -109,7 +108,7 @@ and named at the top.
   chains of those inside one, named from there).
 - `Rules`: the rules, in the order written, a list that is its rules. Asked: `add(rule)` (refused: the same name
   twice), `get(name)`, `contains(name)`.
-- `DigestMap`: the `Digest` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
+- `DigestMap`: the `source::Sha256` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
   `keep(url, digest)` (unless it has one), `iter()`.
 
 **Interfaces**
@@ -135,7 +134,7 @@ Spec
 ├─ Layers ─ Layer ─ Name, Description ─ Level; Level, Globs, Layer*
 └─ modules() ─ Module* ─ Keyword
 Layers.place(File ─ Path, Claim*) ─ Instance*     Layers.overlaps(Files) ─ Overlap*     Layers.vacancies(Files) ─ Vacancy*
-Document ─ Node ─ Line, Setting        Mistake ─ Line        Lock ─ Digest, DigestMap        Glossary
+Document ─ Node ─ Line, Setting        Mistake ─ Line        Lock ─ Sha256, DigestMap        Glossary
 ```
 
 ## 3. The order
@@ -144,9 +143,9 @@ Each layer uses only those below it; within a layer, none uses another. What eac
 
 | | concept (needs) |
 |-|-|
-| 0 | Line, Name, Path, Level, Section, Permission, Digest, Quoted, Stored: none |
-| 1 | Mistake (Line); Keyword (Section); Chain (Name); Glob (Path); Claim (Path); DigestMap (Digest); Glossary |
-| 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Digest, DigestMap, Stored) |
+| 0 | Line, Name, Path, Level, Section, Permission, Quoted, Stored: none |
+| 1 | Mistake (Line); Keyword (Section); Chain (Name); Glob (Path); Claim (Path); DigestMap (Sha256); Glossary |
+| 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Sha256, DigestMap, Stored) |
 | 3 | Document (Node, Line, Mistake, Keyword); Address (Node, Line, Mistake); Description (Level, Node, Mistake); Files (File, Glob, Path); Scope (Globs, Node, Line, Mistake) |
 | 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
 | 5 | Rules (Rule, Name, Mistake); Layers (Layer, Claim, File, Files, Path, Chain, Instance, Overlap, Vacancy) |
@@ -278,7 +277,7 @@ Form.node(node, above, depth):
 Form.start(line):  a blank line first when one is owed, but at the start of all or right after "{"; then nothing is
 
 Lock.text():  "# Written by `linter lock`." and its TOML: spec = digest; [modules] url = digest, by url sorted
-Lock.read(text):  TOML of exactly `spec`, a Digest, and an optional [modules] of URL = Digest; else unreadable
+Lock.read(text):  TOML of exactly `spec`, a Sha256, and an optional [modules] of URL = Sha256; else unreadable
 Glossary.about(word):  points = those that have `word` in backticks, alone or as it starts one; none -> nothing
                        else "`word` is a word of arch.spec itself; …" , a blank line, and the points, as written
 ```
@@ -383,3 +382,6 @@ What the design said, and the code does not, and why:
   of a layer where no file is is a thing its users hold, and what a layer may claim of a file is not yet the `Instance`
   it is in. **`Keyword`** was the design's `Word`: the first word of any line, a rule's name too, is a word.
   **`Address`** was its `Source`, which in this crate was read as the spec's own text.
+- **`Digest`**: a SHA-256 is parsing's `source::Sha256`, which arch hands the cache and the pins as it is; two types
+  of one thing were turned into each other through their text. It is written as 64 lowercase hex digits, as before,
+  and read in either case: a lock no tool writes, with capitals, now reads.
