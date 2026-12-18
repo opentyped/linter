@@ -52,7 +52,7 @@ and where it did not parse. It hands on what the definition says to those that f
   or that nothing says, its library, and what it has no syntax for or cannot count, so a rule asking that is
   refused; whether it reads a path, by its last extension; whether it lacks a kind or shape; whether a module has
   what is in the directory of its name (`models.rs`, `models/`); whether every file stands for its directory. Of a
-  loaded language, the same, whether it reads an extension, and whether it tells every one of a kind.
+  loaded language, the same, and whether it tells every one of a kind.
 - From how imports are read: what joins a name to a member; `Wallet<T>` without its arguments, and how many it has;
   a path in parts, its roots first; a path without its root, and whether it had one; which of the types a type
   extends it has names from.

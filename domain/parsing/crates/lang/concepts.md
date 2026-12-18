@@ -115,7 +115,7 @@ knows a language, and the unit and the definition know nothing of each other.
 
 - **`Language`** — a definition with its grammars loaded. Holds the `Definition` and a `Dialect` for each grammar.
   `Language::new(engine, definition, load)` loads each grammar's module from what `load` gives for its address and
-  digest; asked `speaks(extension)`.
+  digest.
 - **`Dialect`** — one grammar loaded with the language's query and its own after it, so its own patterns come last
   and count: `.tsx` is a dialect of the language of `.ts`. Holds the extensions it reads, the grammar, the compiled
   query, and the `Capture` of each capture word. Asked `reads(extension)`, `covers(definition)`: every kind but the
