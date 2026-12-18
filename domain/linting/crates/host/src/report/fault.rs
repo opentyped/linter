@@ -143,17 +143,13 @@ impl<'a> Fault<'a> {
                 Finding::new("allow", &file.path, Some(Line::from(allow.line)), message)
             }
             Self::Overlap { later: layer, .. } | Self::EmptyLayerPath { layer, .. } => {
-                Finding::of_spec(Line::from(layer.line()), message)
+                Finding::of_spec(layer.line(), message)
             }
-            Self::UnusedGlob { line, .. } => Finding::of_spec(Line::from(line), message),
-            Self::ExceptNamesCodeFile { except, .. } => {
-                Finding::of_spec(Line::from(except.line()), message)
-            }
-            Self::UnusedLanguage { language, .. } => {
-                Finding::of_spec(Line::from(language.line()), message)
-            }
+            Self::UnusedGlob { line, .. } => Finding::of_spec(line, message),
+            Self::ExceptNamesCodeFile { except, .. } => Finding::of_spec(except.line(), message),
+            Self::UnusedLanguage { language, .. } => Finding::of_spec(language.line(), message),
             Self::UnusedRule(rule) | Self::UnusedPermission { rule, .. } => {
-                Finding::of_spec(Line::from(rule.line()), message)
+                Finding::of_spec(rule.line(), message)
             }
         };
         finding.hint(hint)

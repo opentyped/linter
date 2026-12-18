@@ -40,7 +40,8 @@ impl Finding {
     }
 
     /// That `message` is wrong in arch.spec, at `line`, which asks for it.
-    pub(crate) fn of_spec(line: Line, message: String) -> Self {
+    pub(crate) fn of_spec(line: spec::Line, message: String) -> Self {
+        let line = Line::from(line);
         Self { spec: Some(line), ..Self::new("spec", Spec::FILE, Some(line), message) }
     }
 
@@ -61,7 +62,8 @@ impl Finding {
     }
 }
 
-/// As it is sent: the line of arch.spec is 0 where none asks for it.
+/// As it is sent: the line of arch.spec is 0 where none asks for it. Written out, as a derive would need a
+/// function of `&Option<Line>`, which the lints refuse.
 impl Serialize for Finding {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sent = serializer.serialize_struct("Finding", 6)?;
