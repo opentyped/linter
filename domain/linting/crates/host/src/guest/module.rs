@@ -13,8 +13,9 @@ use super::{
     bindings::{Request, Rule, RulePre},
     layout::Layout,
     rejection::Rejection,
+    run::Run,
 };
-use crate::{outcome::Run, repository::Repository};
+use crate::repository::Repository;
 
 /// A rule's module, as the lock has it, made ready to run.
 pub(crate) struct Module(RulePre<Guest>);

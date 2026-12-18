@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::Check;
 
 use crate::{
-    guest::{bindings::Request, layout::Layout, modules::ModuleMap},
-    outcome::{Outcome, Run},
+    guest::{bindings::Request, layout::Layout, modules::ModuleMap, run::Run},
     report::{Report, allows, excepts, fault::Fault, finding::Finding},
     repository::Repository,
     trust::Trust,
@@ -21,46 +20,38 @@ use crate::{
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
     let layout = Arc::new(Layout::new(spec, &repository.graph));
-    let outcome = |check| outcome(check, (repository, &layout), modules, trust);
-    let outcomes = spec.checks().par_iter().map(outcome);
-    let outcomes: Vec<Outcome> = outcomes.collect();
-    let mut ran = Vec::new();
-    for (check, outcome) in spec.checks().iter().zip(outcomes) {
-        match outcome {
-            Outcome::Ran(run) => ran.push((check, run)),
-            Outcome::Failed(error) => return Err(error),
-            Outcome::NotAsked | Outcome::Empty => {}
-        }
-    }
+    let run = |check| run(check, repository, &layout, modules, trust);
+    let runs: Vec<Result<Option<Run>>> = spec.checks().par_iter().map(run).collect();
+    // Each is awaited, so that the failure told is the first in the spec's order.
+    let runs: Vec<Option<Run>> = runs.into_iter().collect::<Result<_>>()?;
+    let ran = spec.checks().iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
     let unasked = spec.rules().iter().filter(|rule| !trust.lets(rule));
-    Ok(judge(repository, ran, unasked.map(|rule| rule.name().to_string()).collect()))
+    Ok(judge(repository, ran.collect(), unasked.map(|rule| rule.name().to_string()).collect()))
 }
 
-/// What `check` comes to. One that fails stops no other.
-fn outcome(
+/// What the rule of `check` found and used, run as a guest in `repository`, laid out in
+/// `layout`; nothing when `trust` does not let it be asked, or its layer has no file. One that
+/// fails stops no other.
+fn run(
     check: &Check,
-    (repository, layout): (&Arc<Repository>, &Arc<Layout>),
+    repository: &Arc<Repository>,
+    layout: &Arc<Layout>,
     modules: &ModuleMap,
     trust: Trust,
-) -> Outcome {
-    let tried = || -> Result<Outcome> {
-        let rule = repository.spec.rules().get(check.rule());
-        if rule.is_some_and(|rule| !trust.lets(rule)) {
-            return Ok(Outcome::NotAsked);
+) -> Result<Option<Run>> {
+    let ran = || -> Result<Option<Run>> {
+        let (rule, module) = (repository.spec.rules().get(check.rule()), modules.get(check.rule()));
+        let (rule, module) = rule.zip(module).context("its module is not loaded")?;
+        if !trust.lets(rule) {
+            return Ok(None);
         }
         let request = Request::new(check, repository, layout)?;
         if request.files.is_empty() {
-            return Ok(Outcome::Empty);
+            return Ok(None);
         }
-        let Some((rule, module)) = rule.zip(modules.get(check.rule().as_str())) else {
-            bail!("not loaded");
-        };
-        Ok(Outcome::Ran(module.check(repository, layout, rule.commands(), &request)?))
+        module.check(repository, layout, rule.commands(), &request).map(Some)
     };
-    let failed = |error: anyhow::Error| {
-        Outcome::Failed(error.context(format!("{}: {}", check.line(), check.rule())))
-    };
-    tried().unwrap_or_else(failed)
+    ran().with_context(|| format!("{}: {}", check.line(), check.rule()))
 }
 
 /// What the checks that `ran` found, as the spec and comments of `repository` let it stand, and

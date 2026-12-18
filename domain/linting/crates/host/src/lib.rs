@@ -5,7 +5,6 @@
 
 mod guest;
 mod lint;
-mod outcome;
 mod report;
 mod repository;
 mod shell;

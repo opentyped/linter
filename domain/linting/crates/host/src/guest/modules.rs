@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use spec::Rule;
+use spec::{Name, Rule};
 use wasmtime::Engine;
 
 use super::module::Module;
@@ -28,7 +28,7 @@ impl ModuleMap {
     }
 
     /// The module of the rule called `rule`.
-    pub(crate) fn get(&self, rule: &str) -> Option<&Module> {
-        self.0.get(rule)
+    pub(crate) fn get(&self, rule: &Name) -> Option<&Module> {
+        self.0.get(rule.as_str())
     }
 }
