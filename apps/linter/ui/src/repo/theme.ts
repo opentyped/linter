@@ -36,12 +36,13 @@ export function hues(repo: Repo): Map<string, string> {
   );
 }
 
-export function theme(layers: Map<string, string>): Theme {
+/** The page's colors, and those of `hues`, the name of each layer's color. */
+export function theme(hues: Map<string, string>): Theme {
   const pen = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  if (!pen) throw new Error("this browser draws on no canvas");
   const probe = document.body.appendChild(document.createElement("i"));
   const color = (name: string): Color => {
     probe.style.color = paint(name);
-    if (!pen) return [128, 128, 128];
     pen.fillStyle = getComputedStyle(probe).color;
     pen.fillRect(0, 0, 1, 1);
     const [r = 0, g = 0, b = 0] = pen.getImageData(0, 0, 1, 1).data;
@@ -56,7 +57,7 @@ export function theme(layers: Map<string, string>): Theme {
     soft: color("--soft"),
     focus: color("--focus"),
     critical: color("--critical"),
-    layers: new Map([...layers].map(([layer, name]) => [layer, color(name)])),
+    layers: new Map([...hues].map(([layer, name]) => [layer, color(name)])),
   };
   probe.remove();
   return theme;

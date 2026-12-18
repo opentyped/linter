@@ -52,7 +52,7 @@ function Look({ repo, problems, onReload }: LookProps) {
 
   const colors = useMemo(() => hues(repo), [repo]);
   // The colors are the page's, which change with `dark`.
-  const paint = useMemo(() => ({ dark, ...theme(colors) }), [colors, dark]);
+  const palette = useMemo(() => ({ dark, ...theme(colors) }), [colors, dark]);
   const layout = useMemo(() => arrange(repo, by, hidden), [repo, by, hidden]);
   const wrong = useMemo(() => new Set(problems?.map((problem) => problem.path)), [problems]);
 
@@ -73,7 +73,7 @@ function Look({ repo, problems, onReload }: LookProps) {
       <Header {...{ repo, problems, by, query, onReload }} onBy={setBy} onQuery={setQuery} />
       <main>
         <div className="stage">
-          <Map {...{ layout, wrong }} theme={paint} picked={{ file, box }} onPick={pick} />
+          <Map {...{ layout, wrong }} theme={palette} picked={{ file, box }} onPick={pick} />
           <Legend hues={colors} hidden={hidden} onHidden={setHidden} />
         </div>
         <aside>
