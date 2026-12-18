@@ -1,8 +1,11 @@
 //! The code of a repository, read as its spec says; and nothing, when what was not written here is among it.
 
+use std::sync::Arc;
+
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
-use source::{Code, Installed, Languages, Modules, Paths};
+use host::Repository;
+use source::{Code, Files, Installed, Languages, Modules, Paths};
 use spec::{Path, Spec};
 
 use crate::definitions::definitions;
@@ -10,8 +13,17 @@ use crate::definitions::definitions;
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
 
+/// What is read of the repository `modules` are had in for a check: its `spec`, and the graph of its code in the
+/// languages that names, as `modules` has them.
+pub(crate) fn read(spec: Spec, modules: &Modules) -> Result<Repository> {
+    let Files { all, untracked } = Files::of(&modules.root)?;
+    let graph = Arc::new(graph(&spec, modules, all)?);
+    let (root, untracked) = (modules.root.clone(), untracked.into_iter().collect());
+    Ok(Repository { root, spec, graph, untracked })
+}
+
 /// The graph of `all` the files of a repository, in the languages `spec` names, as `modules` has them.
-pub(crate) fn read(spec: &Spec, modules: &Modules, all: Vec<String>) -> Result<Graph> {
+fn graph(spec: &Spec, modules: &Modules, all: Vec<String>) -> Result<Graph> {
     let ignore =
         |path: &str| spec.ignores().iter().any(|one| one.patterns().holds(&Path::from(path)));
     let tests = |path: &str| spec.tests().iter().any(|one| one.patterns().holds(&Path::from(path)));

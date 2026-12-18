@@ -1,5 +1,5 @@
 use anyhow::Result;
-use spec::{File, Path};
+use spec::{File, Lock, Path};
 
 use crate::{Arch, definitions::definitions};
 
@@ -10,8 +10,8 @@ use crate::{Arch, definitions::definitions};
 ///
 /// When the spec, the lock or a language does not read.
 pub fn place(arch: &Arch, path: &str) -> Result<File> {
-    let spec = arch.kept.spec()?;
-    let modules = arch.modules(&arch.kept.last()?);
+    let spec = arch.spec()?;
+    let modules = arch.modules(arch.read::<Lock>()?.as_ref());
     for found in definitions(spec.languages(), &modules) {
         let (_, language) = found?;
         if language.reads(path) {

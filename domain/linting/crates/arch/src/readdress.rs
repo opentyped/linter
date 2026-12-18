@@ -11,9 +11,9 @@ use crate::Arch;
 /// When it does not read then, or cannot be written.
 pub fn readdress(arch: &mut Arch, pairs: &[(String, String)]) -> Result<()> {
     let quoted = |text: &str| Quoted(text).to_string();
-    let text = pairs.iter().fold(arch.kept.text().to_owned(), |text, (from, to)| {
-        text.replace(&quoted(from), &quoted(to))
-    });
+    let text = pairs
+        .iter()
+        .fold(arch.text().to_owned(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
     text.parse::<Draft>()?;
-    arch.kept.rewrite(text).map(drop)
+    arch.rewrite(text).map(drop)
 }

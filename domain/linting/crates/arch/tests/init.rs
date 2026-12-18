@@ -1,4 +1,4 @@
-//! There is a spec once all it names is there, and not before: who was stopped begins again.
+//! There is a spec once all it names is had, and not before: who was stopped begins again.
 
 use std::{
     fs::{create_dir_all, read_to_string, remove_dir_all, write},
@@ -6,13 +6,13 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Catalog, DigestMap, start};
+use arch::{Arch, Catalog};
 use git2::Repository;
 use serde_json::json;
 use source::Cache;
 
 #[test]
-fn nothing_is_left_of_a_start_that_failed() -> Result<()> {
+fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("started");
     if place.exists() {
         remove_dir_all(&place)?;
@@ -33,15 +33,18 @@ fn nothing_is_left_of_a_start_that_failed() -> Result<()> {
     let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
     let cache = Cache::own()?;
     for _ in 0..2 {
-        let arch = start(&place, &catalog, &cache)?;
-        let refused = arch.current(&DigestMap::default());
-        assert!(refused.is_err_and(|error| error.to_string().starts_with("downloading")));
+        let refused = arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
+        assert!(refused.is_some_and(|error| error.starts_with("downloading")));
         assert!(!place.join("arch").exists());
     }
     let none = Arch::open(&place, &cache).err().map(|error| error.to_string()).unwrap_or_default();
     assert!(none.ends_with("`linter init` writes one"), "{none}");
-    // Who begins is told what to do with what is wrong already.
-    assert!(start(&place, &catalog, &cache)?.kept.keep()?.contains("`linter accept`"));
-    assert!(Arch::open(&place, &cache).is_ok() && start(&place, &catalog, &cache).is_err());
+    // Who begins is told what to do with what is wrong already. What the release was built with is not fetched.
+    let built = |entry: &mut serde_json::Value| entry["sha256"] = json!("0".repeat(64));
+    let mut entries = entries;
+    entries.iter_mut().for_each(built);
+    let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
+    assert!(arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));
+    assert!(Arch::open(&place, &cache).is_ok() && arch::init(&place, &catalog, &cache).is_err());
     Ok(())
 }

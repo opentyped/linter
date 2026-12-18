@@ -2,7 +2,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use arch::Catalog;
-use arch::{Arch, Trust};
+use arch::{Accepted, Arch, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -106,7 +106,7 @@ impl Command {
                 let arch = open()?;
                 let within = paths.iter().map(|path| arch.folder.existing(path));
                 let within = within.collect::<Result<Vec<_>>>()?;
-                let mut report = arch.judge(trust)?.report;
+                let mut report = arch.check(trust)?;
                 report.narrow(&within);
                 Answer::Checked(report)
             }
@@ -125,17 +125,14 @@ impl Command {
             }
             Self::Accept {} => {
                 let arch = open()?;
-                let accepted =
-                    arch.check(arch.kept.locked()?.digests(), Trust::Programs)?.accepted();
-                arch.kept.save(&accepted)?;
+                let accepted: Accepted = arch.lint(Trust::Programs)?.all().collect();
+                arch.save(&accepted)?;
                 Answer::Text(format!("{} problems are accepted", accepted.len()))
             }
             Self::Forget {} => {
                 let arch = open()?;
-                let mut checked = arch.judge(Trust::Programs)?;
-                checked.report.findings.clear();
-                let left = checked.accepted();
-                arch.kept.save(&left)?;
+                let left: Accepted = arch.check(Trust::Programs)?.accepted.iter().collect();
+                arch.save(&left)?;
                 Answer::Text(format!("{} problems are still accepted", left.len()))
             }
             Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),

@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use spec::{Added, Draft};
+use spec::{Added, Draft, Lock};
 
 use crate::{
     Arch,
@@ -14,8 +14,8 @@ use crate::{
 ///
 /// When the spec does not read with them, names another language of one's name, or cannot be written.
 pub fn add(arch: &mut Arch, entries: &[&Entry]) -> Result<Vec<bool>> {
-    let modules = arch.modules(&arch.kept.last()?);
-    let (mut text, mut added) = (arch.kept.text().to_owned(), Vec::new());
+    let modules = arch.modules(arch.read::<Lock>()?.as_ref());
+    let (mut text, mut added) = (arch.text().to_owned(), Vec::new());
     for entry in entries {
         let now = spec::add(&text, entry.module())?;
         added.push(matches!(now, Added::Now(_)));
@@ -31,6 +31,6 @@ pub fn add(arch: &mut Arch, entries: &[&Entry]) -> Result<Vec<bool>> {
             ensure!(language.name != entry.name, "arch.spec has `{}` already: {other}", entry.name);
         }
     }
-    arch.kept.rewrite(text)?;
+    arch.rewrite(text)?;
     Ok(added)
 }

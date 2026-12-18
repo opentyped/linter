@@ -39,7 +39,7 @@ impl Size {
 
 /// Every layer of `arch`'s spec, those inside it further in, and what is in none.
 pub(crate) fn answer(arch: &Arch) -> Result<String> {
-    let repository = arch.repository(arch.kept.locked()?.digests())?;
+    let repository = arch.project()?;
     let (mut layers, mut rest) = (BTreeMap::new(), BTreeMap::new());
     let names = |file: &File| -> Vec<String> {
         let places = repository.spec.layers().place(&locate(file));

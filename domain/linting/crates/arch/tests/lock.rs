@@ -21,7 +21,7 @@ fn an_unreadable_lock_is_named() -> Result<()> {
     Repository::init(&place)?;
     write(place.join("arch/arch.spec"), "")?;
     let arch = Arch::open(&place, &Cache::own()?)?;
-    let said = arch.kept.locked().err().map(|error| format!("{error:#}")).unwrap_or_default();
+    let said = arch.locked().err().map(|error| format!("{error:#}")).unwrap_or_default();
     assert!(said.starts_with("arch/arch.lock: "), "{said}");
     Ok(())
 }

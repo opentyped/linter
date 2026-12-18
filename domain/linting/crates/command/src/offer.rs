@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, DigestMap};
+use arch::{Arch, Lock};
 use arch::{Catalog, Entry, Example};
 use serde::Serialize;
 use source::Cache;
@@ -118,14 +118,14 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
         catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let locked = arch.kept.locked().is_ok();
+    let locked = arch.locked().is_ok();
     let new = arch::add(arch, &entries)?;
     if locked {
         relock(arch, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
-    let spec: spec::Draft = arch.kept.text().parse()?;
+    let spec: spec::Draft = arch.text().parse()?;
     let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
     // A rule no line uses looks at nothing yet.
     let idle = |name: &&String| {
@@ -140,11 +140,11 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
 /// Has the spec of `arch` name what it has of another release as it is in this one, and locks it.
 /// Says what it did.
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
-    let moved = arch::settle(directory)?;
+    let moved = arch::upgrade(directory)?;
     let mut arch = Arch::open(directory, cache)?;
-    arch.kept.locked()?;
+    arch.locked()?;
     let Catalog { version, entries } = Catalog::released()?;
-    let spec = arch.kept.spec()?;
+    let spec = arch.spec()?;
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
     for url in spec.modules().map(spec::Module::location) {
         // `<releases>/<version>/<file>`.
@@ -171,15 +171,13 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 
 /// Writes a spec to begin with in `directory`, and locks it; its text.
 pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
-    let arch = arch::start(directory, &Catalog::released()?, cache)?;
-    // What cannot be had stops it before there is a spec that names it.
-    relock(&arch, false)?;
-    arch.kept.keep().map(str::to_owned)
+    let arch = arch::init(directory, &Catalog::released()?, cache)?;
+    Ok(arch.text().to_owned())
 }
 
 /// Writes the spec of `arch` in the one form it has, and locks it again: what it says is as it was.
 pub(crate) fn format(arch: &mut Arch) -> Result<String> {
-    if !arch.kept.rewrite(spec::format(arch.kept.text())?)? {
+    if !arch.rewrite(spec::format(arch.text())?)? {
         return Ok("it is written so already".to_owned());
     }
     relock(arch, false)?;
@@ -189,11 +187,12 @@ pub(crate) fn format(arch: &mut Arch) -> Result<String> {
 /// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
-    let mut known = if anew { DigestMap::default() } else { arch.kept.last()? };
+    let last = if anew { None } else { arch.read::<Lock>()? };
+    let mut known = last.map(|lock| lock.digests().clone()).unwrap_or_default();
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = Catalog::own()?.filter(|_| !anew);
     for (url, sha256) in &offered.map(|catalog| catalog.digests()).unwrap_or_default() {
         known.keep(url, sha256.clone());
     }
-    arch.kept.save(&arch.current(&known)?)
+    arch::lock(arch, &known)
 }

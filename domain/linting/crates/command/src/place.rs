@@ -36,7 +36,7 @@ pub struct Held {
 
 /// The layers of what is at `path`, or would be, and the checks of each.
 pub(crate) fn answer(arch: &Arch, path: &str) -> Result<Placed> {
-    let (spec, path) = (arch.kept.spec()?, arch.folder.path(path)?);
+    let (spec, path) = (arch.spec()?, arch.folder.path(path)?);
     let places = spec.layers().place(&arch::place(arch, &path)?);
     let names: Vec<&str> = places.iter().map(|place| place.layer.as_str()).collect();
     let checks = |depth: usize| -> Vec<String> {

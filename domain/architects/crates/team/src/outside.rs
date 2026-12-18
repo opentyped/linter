@@ -57,7 +57,7 @@ impl Spec {
     /// When it does not read.
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
-        let spec = arch.kept.spec()?;
+        let spec = arch.spec()?;
         let architects = spec.architects().iter().map(|it| Path::from(it.location().as_str()));
         let architects = architects.collect();
         let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
@@ -93,8 +93,8 @@ impl Spec {
     /// How many problems `check` finds without the rules that run programs, those accepted not counted, and one
     /// more when the spec is not written as `linter fmt` writes it; or why it cannot tell. It is asked once.
     pub(crate) fn problems(&self) -> Result<usize, String> {
-        let found = || match self.arch.judge(Trust::Nothing) {
-            Ok(checked) => Ok(checked.report.findings.len()),
+        let found = || match self.arch.check(Trust::Nothing) {
+            Ok(report) => Ok(report.findings.len()),
             Err(error) => Err(format!("{error:#}")),
         };
         self.problems.get_or_init(found).clone()
@@ -106,7 +106,7 @@ impl Spec {
     ///
     /// When what is accepted does not read.
     pub(crate) fn accepted(&self) -> Result<usize> {
-        Ok(self.arch.kept.read::<Accepted>()?.map_or(0, |accepted| accepted.len()))
+        Ok(self.arch.read::<Accepted>()?.map_or(0, |accepted| accepted.len()))
     }
 }
 
