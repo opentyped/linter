@@ -29,7 +29,7 @@ pub struct Package {
     /// The workspaces it is a member of.
     workspaces: Vec<WorkspaceId>,
     /// When those take one of their members for what it needs.
-    pub links: Linking,
+    pub linking: Linking,
 }
 
 impl Package {
@@ -49,7 +49,7 @@ impl Package {
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
-            links: membership.links(path),
+            linking: membership.linking(path),
         }
     }
 

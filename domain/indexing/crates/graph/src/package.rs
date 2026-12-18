@@ -103,7 +103,7 @@ impl<'a> Packages<'a> {
             near.is_none_or(|near| match near.manifest.visibility {
                 Visibility::Declared | Visibility::Transitive => near.path == one.path,
                 Visibility::Workspace | Visibility::Installed => {
-                    let linked = near.links == Linking::WhenFits && near.is_beside(one);
+                    let linked = near.linking == Linking::WhenFits && near.is_beside(one);
                     linked || near.path == one.path
                 }
             })

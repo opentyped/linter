@@ -51,10 +51,10 @@ impl<'a> Membership<'a> {
 
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
-    pub(crate) fn links(&self, path: &str) -> Linking {
-        let mut links = self.workspaces(path).map(|one| one.linking);
-        match links.next() {
-            Some(first) if links.all(|one| one == first) => first,
+    pub(crate) fn linking(&self, path: &str) -> Linking {
+        let mut said = self.workspaces(path).map(|one| one.linking);
+        match said.next() {
+            Some(first) if said.all(|one| one == first) => first,
             _ => Linking::Unknown,
         }
     }
