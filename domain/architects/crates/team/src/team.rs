@@ -5,6 +5,7 @@ use std::slice;
 
 use anyhow::Result;
 use download::Cache;
+use strum::IntoEnumIterator as _;
 
 pub(crate) use flaw::Flaw;
 
@@ -118,7 +119,7 @@ impl Team {
         let is_ready = |one: &Architect, left: &[Architect]| {
             !one.after.names().iter().any(|name| left.iter().any(|it| it.name == *name))
         };
-        for phase in Phase::ORDER {
+        for phase in Phase::iter() {
             let mut left: Vec<Architect>;
             (left, all) = all.into_iter().partition(|one| one.role.phase() == phase);
             while let Some(next) = left.iter().position(|one| is_ready(one, &left)) {
@@ -198,6 +199,16 @@ mod tests {
             wrong(vec![one("a", "lost")?])
                 .is_some_and(|it| it.contains("no architect is called so"))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn each_phase_keeps_its_architects() -> anyhow::Result<()> {
+        let said = |text: &str| Architect::read(text, |name| Ok(name.to_owned()));
+        let sums = said("name: s\nabout: x\nafter: [\"*\"]\nbrief: x\n")?;
+        let notes = said("name: r\nabout: x\nafter: [a]\nbrief: x\n")?;
+        let all = Team::assemble(vec![sums, notes, one("a", "")?], Vec::new())?;
+        assert_eq!(all.names().map(ToString::to_string).collect::<Vec<_>>(), ["a", "r", "s"]);
         Ok(())
     }
 }

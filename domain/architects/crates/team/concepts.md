@@ -80,7 +80,8 @@ holds: the module `work`, which knows no architect.
 
 ### The architect
 
-- **`Phase`**: the part of the team's work an architect takes, in this order: `Writing`, `Reviewing`, `Summing`.
+- **`Phase`**: the part of the team's work an architect takes, in the order they are declared, as strum's `EnumIter`
+  gives them: `Writing`, `Reviewing`, `Summing`.
 - **`After`**: whom an architect comes after: `Named([Name])` or `All` (`*`). `After::read(Name, [Name])`.
   Asked `names()`, and `phrase()`: "after a, b", or nothing for `Named([])`.
 - **`Sight`**: how an architect sees the code: `Tools` (every tool of the MCP server, the root as their
