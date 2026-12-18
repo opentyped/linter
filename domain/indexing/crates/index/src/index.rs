@@ -89,7 +89,7 @@ impl Index {
         let root = &self.folder.root;
         let mut files = Files::of(root)?.all;
         files.retain(|path| !self.location.holds(path));
-        let fingerprint = Fingerprint::of(root, &files, self.has_meaning())?;
+        let fingerprint = Fingerprint::of(root, &files, self.has_model())?;
         if self.store.is_of(fingerprint.as_ref())? {
             return Ok(false);
         }
@@ -134,14 +134,14 @@ impl Index {
         self.store.about(question, self.model()?, max)
     }
 
-    /// Whether it is searched by what a question means, beside its words.
-    pub(crate) fn has_meaning(&self) -> bool {
+    /// Whether the model is in the cache: then it is searched by what a question means, beside its words.
+    pub(crate) fn has_model(&self) -> bool {
         self.definition.is_kept(&self.cache)
     }
 
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
-        if self.model.get().is_none() && self.has_meaning() {
+        if self.model.get().is_none() && self.has_model() {
             let model = Model::fetch(&self.definition, &self.cache)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }
@@ -161,7 +161,7 @@ impl Index {
             files: files.len(),
             tests: files.iter().filter(|file| file.test).count(),
             declared: self.store.declarations().count()?,
-            meaning: self.has_meaning(),
+            model: self.has_model(),
         })
     }
 }

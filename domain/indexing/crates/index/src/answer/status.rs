@@ -18,16 +18,17 @@ pub struct Status {
     pub(crate) languages: BTreeMap<String, usize>,
     /// How much is declared in them.
     pub(crate) declared: u32,
-    /// Whether it is searched by what a question means, beside its words.
-    pub(crate) meaning: bool,
+    /// Whether it has the model: then it is searched by what a question means, beside its words.
+    #[serde(rename = "meaning")]
+    pub(crate) model: bool,
 }
 
 impl Display for Status {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let Self { root, files, tests, languages, declared, meaning } = self;
+        let Self { root, files, tests, languages, declared, model } = self;
         writeln!(f, "{root}: {files} files, {tests} of them tests, {declared} things declared")?;
         languages.iter().try_for_each(|(language, count)| writeln!(f, "  {count} {language}"))?;
-        let how = if *meaning { "words and meaning" } else { "words alone: `init` gets the model" };
+        let how = if *model { "words and meaning" } else { "words alone: `init` gets the model" };
         writeln!(f, "searched by {how}")
     }
 }

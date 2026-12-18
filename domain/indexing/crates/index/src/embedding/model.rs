@@ -8,8 +8,8 @@ use store::Encoder;
 
 use super::Definition;
 
-/// How many texts are read together.
-const TOGETHER: usize = 64;
+/// How many texts are encoded in one call: a batch.
+const BATCH: usize = 64;
 
 /// A model, read.
 pub(crate) struct Model {
@@ -39,6 +39,6 @@ impl Encoder for Model {
     }
 
     fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        self.model.encode_with_args(texts, None, TOGETHER, None)
+        self.model.encode_with_args(texts, None, BATCH, None)
     }
 }
