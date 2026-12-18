@@ -26,7 +26,7 @@ The architecture below is not designed here. This crate asks it for these:
   `Catalog::own` is none in a program built by hand, `Catalog::released` fails there.
 - `host`: `Report`, what a check found: new findings, known ones, excepted ones, and the rules not asked;
   `narrow(paths)` keeps what is about the paths asked, and always what is about `arch/arch.spec`. `Trust` says
-  whether rules that run programs are asked. `Layout`: the layers each file of the graph is in, in the graph's
+  whether rules that run programs are asked. `Places`: the layers each file of the graph is in, in the graph's
   order (`of(file)`, and iterated), with the files as layers see them (`files`).
 - `spec`: `Spec` (its layers, checks, ignores, tests, modules; `finished()` where each check must name a rule it
   declares), `Layers` with `place(file)` (the `layer::Instance`s of a file, outermost first: layer, path, level, and its
@@ -154,7 +154,7 @@ beside `Command`, for the command line and for the agent alike.
 ```
 Extension ─→ CountMap ─→ Fold ─→ Hole ─→ Section
              CountMap ─→ unread, imports;  Layers* ─→ layers ─→ Section* ─→ Gaps ────┐
-Size ─→ Extent;  Size, Directory ─→ Overview ←─ Layout*, Spec*, Graph*               │
+Size ─→ Extent;  Size, Directory ─→ Overview ←─ Places*, Spec*, Graph*               │
 Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                      ├─→ Answer
 Entry* ─→ catalog::Line ─→ catalog::Lines;  Example*, Origin ─→ Description ─→ Descriptions
 Spec* ─→ Addition;   Report* ─→ check::text;  Message                                ┘
@@ -194,9 +194,9 @@ parts of those two answers: one directory under `src`, as the spec allows. `lib.
 
 Two things are as they are because they are below this crate, which does not change them:
 
-- The overview reads each file with its layers by going through the graph's files and the `Layout` side by side:
-  `Layout` keeps them in the graph's order, and gives them by a file's number. A `Layout` that gave each file with
-  its layers would end that.
+- The overview and the gaps read each file with its layers by going through the graph's files and the `Places` side
+  by side: `Places` keeps them in the graph's order, and gives them by a file's number. A `Places` that gave each
+  file with its layers would end that.
 - The overview reads the two files of a use (the file of what is named, or the file named where only that is
   known) as `graph::Links` does. `Links` cannot be asked in its place: it leaves out what is named of a file no
   language reads, which a manifest is, and a use of a package here counts as one of its manifest's layer. A
@@ -225,7 +225,7 @@ check(paths, trust):
 
 Overview.of(arch):
   repository ← Linter.locked(arch).repository()           -- not locked
-  layout ← Layout(spec, graph)                           -- each file placed once
+  places ← Places(spec, graph)                           -- each file placed once
   for each file f with its places, of lines(f):
     no places → unlayered[Directory(f)].add(lines)
     each place p: extents[p.chain].add(p.path, lines)
@@ -234,10 +234,10 @@ Overview.of(arch):
   ignored ← how many files the spec ignores
 
 Gaps.of(arch, max):
-  repository ← Linter.locked(arch).repository(); layout ← Layout(spec, graph)
-  placed ← each file with its places, but the spec's three
+  repository ← Linter.locked(arch).repository(); places ← Places(spec, graph)
+  described ← each file with its places, but the spec's three
   all ← the path of every file, the spec's three too
-  sections ← Hole.sections(layers, placed, all)          -- by hole, outside first; Fold.all(chosen, all)
+  sections ← Hole.sections(layers, described, all)       -- by hole, outside first; Fold.all(chosen, all)
            + [undescribed, unchecked, vacancies, unread.extensions, unresolved imports, unlocated imports]
   Gaps(sections not empty, each cut(max))
 
