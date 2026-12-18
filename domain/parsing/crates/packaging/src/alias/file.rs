@@ -7,7 +7,7 @@ use relative_path::RelativePath;
 use text::starts;
 
 use super::{Coverage, Path};
-use crate::pack::aliases;
+use crate::pack::contract;
 use crate::{
     Pack, Packages, Tree,
     aliases::{Alias, Aliases},
@@ -31,7 +31,7 @@ pub(crate) struct File {
 /// One of the files an alias file is made of, itself the first: where it is, and what it says.
 struct Part {
     path: String,
-    settings: aliases::Settings,
+    settings: contract::aliases::Settings,
 }
 
 impl File {
@@ -55,7 +55,7 @@ impl File {
     fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
         let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
         let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
-        let at = |(part, all): (&Part, &Vec<aliases::Location>)| -> Vec<String> {
+        let at = |(part, all): (&Part, &Vec<contract::aliases::Location>)| -> Vec<String> {
             part.locate(all).iter().map(|one| one.at(directory)).collect()
         };
         let globs = |found| {
@@ -78,14 +78,14 @@ impl File {
     /// The aliases `part` writes, asked from `directory`: what they lead to is from `base`, when
     /// there is one.
     fn aliases(
-        (part, written): (&Part, &Vec<aliases::Alias>),
+        (part, written): (&Part, &Vec<contract::aliases::Alias>),
         directory: &str,
         base: Option<&str>,
     ) -> Aliases {
         let path = |one: &Path| {
             base.map_or_else(|| one.at(directory), |base| one.rebased(base, directory))
         };
-        let alias = |one: &aliases::Alias| {
+        let alias = |one: &contract::aliases::Alias| {
             Alias::new(&one.name, part.locate(&one.targets).iter().map(path).collect())
         };
         written.iter().map(alias).collect()
@@ -158,7 +158,7 @@ impl Part {
     }
 
     /// Where `locations`, written in this file, are.
-    fn locate(&self, locations: &[aliases::Location]) -> Vec<Path> {
+    fn locate(&self, locations: &[contract::aliases::Location]) -> Vec<Path> {
         locations.iter().map(|one| Path::new(self.directory(), one)).collect()
     }
 }
@@ -166,23 +166,28 @@ impl Part {
 /// The first of `parts` whose settings say what `find` looks for, with that.
 fn first<'a, T>(
     parts: &[&'a Part],
-    find: impl Fn(&'a aliases::Settings) -> Option<&'a T>,
+    find: impl Fn(&'a contract::aliases::Settings) -> Option<&'a T>,
 ) -> Option<(&'a Part, &'a T)> {
     parts.iter().find_map(|part| Some((*part, find(&part.settings)?)))
 }
 
 /// The file of `tree` that the alias file at `path` means by `file`. One of a package from
 /// outside is not there.
-fn meant(tree: Tree, packages: &Packages, path: &str, file: &aliases::File) -> Option<String> {
+fn meant(
+    tree: Tree,
+    packages: &Packages,
+    path: &str,
+    file: &contract::aliases::File,
+) -> Option<String> {
     let here = |path: &String| tree.has(path);
     match file {
-        aliases::File::Beside(paths) => {
+        contract::aliases::File::Beside(paths) => {
             let directory = RelativePath::new(
                 RelativePath::new(path).parent().map_or("", RelativePath::as_str),
             );
             paths.iter().map(|one| directory.join_normalized(one).into_string()).find(here)
         }
-        aliases::File::Package(names) => names.iter().find_map(|name| {
+        contract::aliases::File::Package(names) => names.iter().find_map(|name| {
             let of = packages.iter().filter(|one| starts(name, one.called(), "/"));
             let of = of.max_by_key(|one| one.called().len())?;
             let rest = &name[of.called().len()..];

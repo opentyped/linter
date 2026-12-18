@@ -7,9 +7,9 @@ mod name;
 use relative_path::RelativePath;
 
 use crate::Dependency;
-use crate::pack::manifests;
+use crate::pack::contract;
 
-impl manifests::Package {
+impl contract::manifests::Package {
     /// Makes every path it writes, in `directory`, from the root, but those of its entries and its
     /// parent, which are followed where they are asked, and those of the workspace it is, which is
     /// a Workspace of its own.

@@ -3,7 +3,7 @@
 use anyhow::Result;
 use relative_path::RelativePath;
 
-use crate::pack::manifests::{self, Fit};
+use crate::pack::contract::{self, manifests::Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
     manifests::ManifestMap, membership::Membership,
@@ -64,7 +64,7 @@ fn named(
 /// do and its workspaces take a member as `linking` says.
 fn together(
     found: &str,
-    said: &manifests::Package,
+    said: &contract::manifests::Package,
     requirement: &Requirement,
     linking: Linking,
     pack: &Pack,

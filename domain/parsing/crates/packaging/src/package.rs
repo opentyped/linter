@@ -9,7 +9,7 @@ use relative_path::RelativePath;
 
 use crate::inheritance::Ancestry;
 use crate::membership::Membership;
-use crate::pack::manifests;
+use crate::pack::contract;
 use crate::{Linking, Name, WorkspaceId};
 use exports::Exports;
 
@@ -22,7 +22,7 @@ pub struct Package {
     pub path: String,
     /// What that says, with what it has from other manifests filled in. Directories are from the
     /// root, but in what it says as a workspace: its Workspace has those.
-    pub manifest: manifests::Package,
+    pub manifest: contract::manifests::Package,
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<WorkspaceId>,
     /// What it has for others, by the names after its own.
@@ -39,7 +39,7 @@ impl Package {
     pub(crate) fn new(
         language: &Arc<Language>,
         path: &str,
-        manifest: manifests::Package,
+        manifest: contract::manifests::Package,
         ancestry: Ancestry,
         membership: &Membership,
     ) -> Self {

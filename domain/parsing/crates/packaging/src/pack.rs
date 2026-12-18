@@ -1,6 +1,6 @@
 //! The module that knows one package manager's files.
 
-mod contract;
+pub(crate) mod contract;
 
 use std::sync::Arc;
 
@@ -14,15 +14,12 @@ use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_l
 
 use crate::wildcard::Wildcard;
 use contract::{
-    PACKAGER, Packager, PackagerPre,
-    aliaser::{
-        Aliaser, AliaserPre,
-        opentyped::packages::aliases::{Coverage, Settings},
-    },
-    opentyped::packages::manifests::{Fit, Package, Workspace},
+    PACKAGER,
+    aliaser::{Aliaser, AliaserPre},
+    aliases::{Coverage, Settings},
+    manifests::Fit,
+    packager::{Packager, PackagerPre},
 };
-
-pub(crate) use contract::{aliaser::opentyped::packages::aliases, opentyped::packages::manifests};
 
 /// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
 /// else.
@@ -88,13 +85,17 @@ impl Pack {
 
     /// What the manifest that is `text` says, with the texts of those it inherits from `above`,
     /// the nearest first.
-    pub(crate) fn manifest(&self, text: &str, above: &[String]) -> Result<Package> {
+    pub(crate) fn manifest(
+        &self,
+        text: &str,
+        above: &[String],
+    ) -> Result<contract::manifests::Package> {
         let said = self.call(|module, store| module.call_manifest(store, text, above))?;
         said.map_err(|error| anyhow!(error))
     }
 
     /// What the workspace file that is `text` says.
-    pub(crate) fn workspace(&self, text: &str) -> Result<Workspace> {
+    pub(crate) fn workspace(&self, text: &str) -> Result<contract::manifests::Workspace> {
         let said = self.call(|module, store| module.call_workspace(store, text))?;
         said.map_err(|error| anyhow!(error))
     }

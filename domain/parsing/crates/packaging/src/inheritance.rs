@@ -5,7 +5,7 @@ use std::iter;
 use relative_path::RelativePath;
 
 use crate::manifests::ManifestMap;
-use crate::pack::manifests;
+use crate::pack::contract;
 use crate::{
     Dependency, Name, Offer, Parent, Purpose, Requirement, Source, WorkspaceId, Workspaces,
 };
@@ -47,9 +47,9 @@ impl Ancestry {
     /// The same, filled in with what `manifest` does not say itself of what it takes.
     pub(crate) fn inherit(
         &self,
-        mut manifest: manifests::Package,
+        mut manifest: contract::manifests::Package,
         workspaces: &Workspaces,
-    ) -> manifests::Package {
+    ) -> contract::manifests::Package {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
         manifest.stated().for_each(|one| self.fill(one, &offers));

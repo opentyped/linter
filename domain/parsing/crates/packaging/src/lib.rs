@@ -21,7 +21,7 @@ mod workspaces;
 
 pub use pack::{
     Pack,
-    manifests::{
+    contract::manifests::{
         Dependency, Entry, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
         Replacement, Requirement, Source, Version, Visibility,
     },
