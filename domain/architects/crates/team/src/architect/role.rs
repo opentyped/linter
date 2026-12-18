@@ -5,23 +5,20 @@ use crate::{
     spec::Spec,
 };
 
-/// What one that changes nothing may change.
-static NONE: Globs = Globs::NONE;
-
 /// The kind of work an architect does: where architects differ.
 #[derive(Debug)]
 pub(crate) enum Role {
     /// Changes files, seeing all of the code.
     Author {
         /// The files it may change, as globs.
-        changes: Globs,
+        writes: Globs,
         /// What it says of being done.
         done: Conditions,
     },
     /// Changes files, reading only some and no code, so that what it makes follows from what is asked.
     BlindAuthor {
         /// The files it may change, as globs.
-        changes: Globs,
+        writes: Globs,
         /// The files it reads, as globs.
         reads: Globs,
         /// What it says of being done.
@@ -34,7 +31,8 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// The one of the architect `name`, who comes `after` others, changes and reads what it says, and says so of being done.
+    /// The one of the architect `name`, who comes `after` others, writes and reads what it says, and says so of being
+    /// done.
     ///
     /// # Errors
     ///
@@ -42,20 +40,20 @@ impl Role {
     pub(crate) fn read(
         name: &Name,
         after: &After,
-        changes: Globs,
+        writes: Globs,
         reads: Globs,
         done: Conditions,
     ) -> Result<Self, Defect> {
-        // One that says nothing of files changed, files read or being done notes, or sums up.
-        let says_nothing = changes.is_empty() && reads.is_empty() && done.is_empty();
+        // One that says nothing of files written, files read or being done notes, or sums up.
+        let says_nothing = writes.is_empty() && reads.is_empty() && done.is_empty();
         let contradiction = |clash| Err(Defect::Contradiction(name.clone(), clash));
         match after {
             After::All if says_nothing => Ok(Self::Summarizer),
             After::All => contradiction(Clash::AllAndAuthor),
             After::Named(_) if says_nothing => Ok(Self::Reviewer),
-            After::Named(_) if changes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
-            After::Named(_) if reads.is_empty() => Ok(Self::Author { changes, done }),
-            After::Named(_) => Ok(Self::BlindAuthor { changes, reads, done }),
+            After::Named(_) if writes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
+            After::Named(_) if reads.is_empty() => Ok(Self::Author { writes, done }),
+            After::Named(_) => Ok(Self::BlindAuthor { writes, reads, done }),
         }
     }
 
@@ -77,10 +75,10 @@ impl Role {
     }
 
     /// The files it may change, as globs: none, for one that changes nothing.
-    pub(crate) fn changes(&self) -> &Globs {
+    pub(crate) const fn writes(&self) -> Option<&Globs> {
         match self {
-            Self::Author { changes, .. } | Self::BlindAuthor { changes, .. } => changes,
-            Self::Reviewer | Self::Summarizer => &NONE,
+            Self::Author { writes, .. } | Self::BlindAuthor { writes, .. } => Some(writes),
+            Self::Reviewer | Self::Summarizer => None,
         }
     }
 
@@ -111,7 +109,6 @@ impl Role {
 
     /// What the architect `name` does with what it finds of `subject`, and what its answer is.
     pub(crate) fn ending(&self, name: &Name, subject: &Subject) -> String {
-        let changes = || self.changes().render(subject);
         match self {
             Self::Summarizer => "You change nothing, and note nothing. Your answer is the report: for whoever has not \
                                  seen this code, short, and what you say is in the notes."
@@ -123,17 +120,17 @@ impl Role {
                  here before is forgotten, as you look again.\n\nYour answer, when you are done: how many notes you \
                  left, and the sentences your work ends with."
             ),
-            Self::BlindAuthor { .. } => format!(
+            Self::BlindAuthor { writes, .. } => format!(
                 "You write {}, and nothing else. Nobody answers questions while you work: where you would have \
                  to ask, decide.\n\nYour answer, when you are done: what you wrote, in a few sentences.",
-                changes()
+                writes.render(subject)
             ),
-            Self::Author { .. } => format!(
+            Self::Author { writes, .. } => format!(
                 "You may change {}, and nothing else. What else should change is a proposal, for the person. \
                  Nobody answers questions while you work: where you would have to ask, take what is easiest to undo, \
                  and say so.\n\nYour answer, when you are done: what you changed, line by line, what you would have \
                  asked, and whether `check` is clean.",
-                changes()
+                writes.render(subject)
             ),
         }
     }

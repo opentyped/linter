@@ -11,14 +11,13 @@ pub(super) struct File {
     /// What it is called.
     pub(super) name: Name,
     /// What it is for, in a few words.
-    #[serde(rename = "about")]
-    pub(super) purpose: String,
+    pub(super) about: String,
     /// Those whose work has to hold before it starts; `*` is all the others, and it sums up what they said.
     #[serde(default)]
     pub(super) after: Vec<Name>,
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
-    #[serde(default, rename = "writes")]
-    pub(super) changes: Vec<Template>,
+    #[serde(default)]
+    pub(super) writes: Vec<Template>,
     /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
     /// that is to design from what is asked, and not from what there is, reads only what is asked.
     #[serde(default)]
@@ -42,7 +41,7 @@ impl FromStr for File {
     fn from_str(text: &str) -> Result<Self, Defect> {
         let file: Self =
             serde_saphyr::from_str(text).map_err(|error| Defect::Unreadable(error.into()))?;
-        if !file.changes.is_empty() && file.done.is_empty() {
+        if !file.writes.is_empty() && file.done.is_empty() {
             return Err(Defect::NotDone(file.name));
         }
         if file.task.is_blank() {

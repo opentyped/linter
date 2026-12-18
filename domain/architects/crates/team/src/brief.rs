@@ -23,7 +23,7 @@ impl fmt::Display for Brief<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self { architect: one, subject, status, root } = self;
         let task = one.task.render(subject);
-        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.purpose, task.trim())];
+        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, task.trim())];
         let sight = one.role.sight();
         parts.push(sight.describe(subject, root));
         if let Subject::Directory(path) = subject {

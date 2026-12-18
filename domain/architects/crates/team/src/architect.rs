@@ -40,7 +40,7 @@ pub(crate) struct Architect {
     /// What it is called.
     pub(crate) name: Name,
     /// What it is for, in a few words.
-    pub(crate) purpose: String,
+    pub(crate) about: String,
     /// Whom it comes after.
     pub(crate) after: After,
     /// The work it does.
@@ -58,15 +58,15 @@ impl Architect {
     ///
     /// When it is refused.
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
-        let File { name, purpose, after, changes, reads, skills, done, task } = text.parse()?;
-        let (changes, reads) = (Globs::try_from(changes)?, Globs::try_from(reads)?);
+        let File { name, about, after, writes, reads, skills, done, task } = text.parse()?;
+        let (writes, reads) = (Globs::try_from(writes)?, Globs::try_from(reads)?);
         let read = |named: &String| match skill(named) {
             Ok(text) => Ok(Skill::from(text.as_str())),
             Err(error) => Err(Defect::NoSkill(named.clone(), error)),
         };
         let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
         let after = After::read(&name, after)?;
-        let role = Role::read(&name, &after, changes, reads, done)?;
-        Ok(Self { name, purpose, after, role, task, skills })
+        let role = Role::read(&name, &after, writes, reads, done)?;
+        Ok(Self { name, about, after, role, task, skills })
     }
 }

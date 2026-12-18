@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::{
     Architect, Subject, Team,
-    architect::{Phase, Status},
+    architect::{Globs, Phase, Status},
     repository::Repository,
     spec::Spec,
 };
@@ -14,8 +14,8 @@ pub(crate) struct Plan<'a>(Vec<Step<'a>>);
 
 /// One step of a plan.
 pub(crate) enum Step<'a> {
-    /// One that changes files, alone, and whether its work holds.
-    Alone(&'a Architect, Status),
+    /// One that changes files, alone, whether its work holds, and the files it may change.
+    Alone(&'a Architect, Status, &'a Globs),
     /// Those that note what is wrong, all at once.
     Together(Vec<&'a Architect>),
     /// One that sums up, when all before are done.
@@ -27,9 +27,10 @@ impl<'a> Plan<'a> {
     /// all at once, and each that sums up last. A step with nobody in it is left out.
     pub(crate) fn of(team: &'a Team, repository: &Repository, spec: Option<&Spec>) -> Self {
         let alone = |one: &'a Architect| {
-            Step::Alone(one, one.role.status(&Subject::Whole, repository, spec))
+            let writes = one.role.writes()?;
+            Some(Step::Alone(one, one.role.status(&Subject::Whole, repository, spec), writes))
         };
-        let mut steps: Vec<Step<'a>> = team.find_by_phase(Phase::Writing).map(alone).collect();
+        let mut steps: Vec<Step<'a>> = team.iter().filter_map(alone).collect();
         let together: Vec<&Architect> = team.find_by_phase(Phase::Reviewing).collect();
         if !together.is_empty() {
             steps.push(Step::Together(together));
@@ -59,12 +60,11 @@ impl fmt::Display for Plan<'_> {
 impl fmt::Display for Step<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Alone(one, status) => {
+            Self::Alone(one, status, writes) => {
                 let (name, state) = (&one.name, one.role.state(status));
                 write!(
                     f,
-                    "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {}.",
-                    one.role.changes()
+                    "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {writes}."
                 )
             }
             Self::Together(all) => {

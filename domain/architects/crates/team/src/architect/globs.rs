@@ -10,9 +10,6 @@ use crate::{
 pub(crate) struct Globs(Vec<Glob>);
 
 impl Globs {
-    /// None.
-    pub(crate) const NONE: Self = Self(Vec::new());
-
     /// Whether there are none.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()

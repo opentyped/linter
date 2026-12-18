@@ -49,7 +49,7 @@ impl fmt::Display for Roster<'_> {
         for (one, status) in &self.rows {
             let after = one.after.phrase().map(|after| format!(", {after}")).unwrap_or_default();
             let state = one.role.state(status);
-            lines.push(format!("{} ({state}{after}): {}", one.name, one.purpose));
+            lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         if !self.running.is_empty() {
