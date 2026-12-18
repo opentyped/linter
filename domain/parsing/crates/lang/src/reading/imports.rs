@@ -2,44 +2,47 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Match, Matches, Specifier, Text};
+use super::{Declarations, Match, Matches, Specifier};
 use crate::{
-    Import, Name, definition::modules::Naming, language::Capture, spans::Spans,
+    Definition, Import, Name,
+    definition::{Capture, ModuleSystem, modules::Naming},
+    text::{Spans, Text},
     unit::import::Binding,
 };
 
-/// What `text` imports, in the order `matches` capture it, in `declarations`; `test_code` is
-/// what is test code.
+/// What `text` imports, in the order `matches` capture it, in `declarations`, read as
+/// `definition` writes imports; `test_code` is what is test code.
 pub(crate) fn imports(
+    definition: &Definition,
     text: Text,
     matches: &Matches,
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
     let all = matches.captured(Capture::Import);
-    all.flat_map(|(one, node)| import(text, one, node, declarations, test_code)).collect()
+    all.flat_map(|found| import(definition, text, found, declarations, test_code)).collect()
 }
 
 /// What the import `one` captures as `node` names, groups spread: `a.{b => _, _}` is all of `a`
 /// but `b`.
 fn import(
+    definition: &Definition,
     text: Text,
-    one: &Match,
-    node: Node,
+    (one, node): (&Match, Node),
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
-    let modules = &text.language.definition.modules;
-    let written = text.unmarked(&text.flat(node)).to_owned();
+    let modules = &definition.modules;
+    let written = definition.query.unmarked(&text.flat(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
         Specifier::read(&written, modules).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
         });
-    let selection = Selection::of(text, one, &out);
+    let selection = Selection::of(modules, text, one, &out);
     let import = |specifier: Specifier| Import {
         declaration: declarations.around(node),
         point: node.into(),
-        binds: selection.binds(text, &specifier),
+        binds: selection.binds(modules, &specifier),
         name: Name {
             text: specifier.path,
             member: selection.member.clone(),
@@ -65,9 +68,8 @@ struct Selection {
 }
 
 impl Selection {
-    /// What `one` says, in `text`; `out` are what its text leaves out.
-    fn of(text: Text, one: &Match, out: &[Specifier]) -> Self {
-        let modules = &text.language.definition.modules;
+    /// What `one` says, in `text`, as `modules` writes it; `out` are what its text leaves out.
+    fn of(modules: &ModuleSystem, text: Text, one: &Match, out: &[Specifier]) -> Self {
         let said = |capture| one.get(capture).map(|name| text.text(name).to_owned());
         let nameless = one.get(Capture::Nameless).and_then(|_| modules.spelling.nameless.clone());
         let last = |path: &str| path.rsplit(modules.separator.as_str()).next().map(str::to_owned);
@@ -82,9 +84,9 @@ impl Selection {
         }
     }
 
-    /// What `specifier`, of an import that selects this, makes known, and by which name.
-    fn binds(&self, text: Text, specifier: &Specifier) -> Binding {
-        let modules = &text.language.definition.modules;
+    /// What `specifier`, of an import that selects this, makes known, and by which name, as
+    /// `modules` names an import.
+    fn binds(&self, modules: &ModuleSystem, specifier: &Specifier) -> Binding {
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);
         let name =
             self.alias.clone().or_else(|| specifier.alias.clone()).or_else(|| self.member.clone());

@@ -1,7 +1,7 @@
 //! A file another names by its path.
 
-use super::Numbered;
-use crate::{DeclarationId, Point};
+use super::Renumber;
+use crate::{DeclarationId, text::Point};
 
 /// A file named by its path from the directory of the one that names it.
 #[derive(Clone, Debug)]
@@ -14,7 +14,7 @@ pub struct Include {
     pub path: String,
 }
 
-impl Numbered for Include {
+impl Renumber for Include {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }

@@ -1,19 +1,21 @@
 //! What one file says, in words that are the same for every language: a compiler's unit.
 
+mod allow;
 pub mod declaration;
 mod exports;
 pub mod import;
 mod include;
 pub mod locals;
 mod names;
-mod numbered;
 pub mod piece;
 pub mod reference;
+mod renumber;
 
 pub use self::{
-    exports::ExportMap, include::Include, locals::LocalMap, names::Names, numbered::Numbered,
+    allow::Allow, exports::ExportMap, include::Include, locals::LocalMap, names::Names,
+    renumber::Renumber,
 };
-use crate::{Allow, Declaration, Piece};
+use crate::{Declaration, Piece};
 
 /// What one file says. A declaration, a piece of code and what is named are known by their
 /// place in its lists: the file is its first declaration, 0.
@@ -39,7 +41,7 @@ pub struct Unit {
     pub broken: Option<u32>,
 }
 
-impl Numbered for Unit {
+impl Renumber for Unit {
     fn after(self, first: u32) -> Self {
         Self {
             declarations: self.declarations.after(first),

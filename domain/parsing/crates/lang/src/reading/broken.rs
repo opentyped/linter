@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use tree_sitter::{Node, Tree};
 
 use super::Matches;
-use crate::{Point, language::Capture};
+use crate::{definition::Capture, text::Point};
 
 /// The line of the first part of `tree` that did not parse, the innermost; where all did, of the
 /// first syntax `matches` say the grammar took for what it is not.

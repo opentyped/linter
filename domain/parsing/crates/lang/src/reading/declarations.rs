@@ -4,10 +4,11 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Match, Matches, ParamTypes, Region, Text, marked};
+use super::{Match, Matches, ParamTypes, Region, written_on};
 use crate::{
-    Declaration, DeclarationId, Lines, Point, Span,
-    language::Capture,
+    Declaration, DeclarationId, Definition,
+    definition::Capture,
+    text::{Lines, Point, Span, Text},
     unit::{
         declaration::{Kind, Param, Test},
         piece::Shape,
@@ -19,25 +20,26 @@ use crate::{
 pub(crate) struct Declarations {
     /// Each, in the order they start, the file first.
     all: Vec<Declared>,
-    /// The declaration each node declares, by the node's id: what a mark is written on may be one.
+    /// The declaration each node declares, by the node's id: what an annotation is written on may be one.
     by_node: HashMap<usize, DeclarationId>,
 }
 
 impl Declarations {
-    /// The declarations `matches` capture in `text`, called `stem`, with all that is said of each.
+    /// The declarations `matches` capture in `text`, called `stem`, with all that is said of each,
+    /// as `definition` says they are written.
     /// Each step needs what those before it did: what the query says of a declaration is found
     /// by the node that declares it, so it is said before clauses are joined and the numbers
-    /// change; a mark moves a declaration's lead up before the comments above that are added;
-    /// what is test code is known from the marks, and the lines of each from the joined clauses;
+    /// change; an annotation moves a declaration's lead up before the comments above that are added;
+    /// what is test code is known from the test annotations, and the lines of each from the joined clauses;
     /// what a declaration makes is found by where it ends, once that is final.
-    pub(crate) fn read(text: Text, matches: &Matches, stem: &str) -> Self {
+    pub(crate) fn read(definition: &Definition, text: Text, matches: &Matches, stem: &str) -> Self {
         let regions = Region::all(matches, |capture| match capture {
             Capture::Kind(kind) => Some(kind),
             _ => None,
         });
-        let mut declarations = Self::declare(text, stem, &regions);
+        let mut declarations = Self::declare(definition, text, stem, &regions);
         declarations.describe(text, matches);
-        if text.language.definition.query.clauses {
+        if definition.query.clauses {
             declarations.join_clauses();
         }
         declarations.lead_with_comments(text, matches);
@@ -48,8 +50,8 @@ impl Declarations {
     }
 
     /// The file `text`, called `stem`, and each declaration of `regions`, with its name, its lines
-    /// and its type.
-    fn declare(text: Text, stem: &str, regions: &[Region<Kind>]) -> Self {
+    /// and its type, as `definition` writes them.
+    fn declare(definition: &Definition, text: Text, stem: &str, regions: &[Region<Kind>]) -> Self {
         let file = Declaration::bare(Kind::File, stem, text.lines());
         let mut all = vec![Declared { declaration: file, span: Span::ALL }];
         let mut by_node = HashMap::new();
@@ -57,7 +59,7 @@ impl Declarations {
         let id = |at: u32| DeclarationId::from(at + 1);
         for (at, one) in regions.iter().enumerate() {
             let lines = Lines::of(one.node, one.last);
-            let bare = Declaration::bare(one.meaning, &name(text, regions, at), lines);
+            let bare = Declaration::bare(one.meaning, &name(definition, text, regions, at), lines);
             let parent = Some(one.parent.map_or(DeclarationId::FILE, id));
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns =
@@ -101,7 +103,7 @@ impl Declarations {
                 continue;
             };
             let declaration = &mut self.all[at.index()].declaration;
-            if capture.marks() {
+            if capture.annotates() {
                 declaration.lead = declaration.lead.min(Point::from(node).line);
             }
             say(declaration, capture, text.flat(node), || types.param(text, one, node));
@@ -109,12 +111,14 @@ impl Declarations {
     }
 
     /// The declaration `node`, captured as `capture` by `one`, says something of: the one the
-    /// match says it is `@of`, the one a mark stands before, or the one it is in.
+    /// match says it is `@of`, the one an annotation stands before, or the one it is in.
     fn said_of(&self, one: &Match, capture: Capture, node: Node) -> Option<DeclarationId> {
         let declared = |node: Node| self.by_node.get(&node.id()).copied();
         match one.get(Capture::Of) {
             Some(of) => declared(of),
-            None if capture.marks() => marked(node, |node| self.declares(node)).and_then(declared),
+            None if capture.annotates() => {
+                written_on(node, |node| self.declares(node)).and_then(declared)
+            }
             None => Some(self.around(node)),
         }
     }
@@ -228,10 +232,10 @@ impl From<Declarations> for Vec<Declaration> {
     }
 }
 
-/// The name of the declaration at `at` of `regions`, as `text` writes it: without what it is
-/// written between, and without generic arguments. A field without a name is called by its place:
-/// `.0`.
-fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
+/// The name of the declaration at `at` of `regions`, as `text` writes it in the language
+/// `definition` defines: without what it is written between, and without generic arguments. A
+/// field without a name is called by its place: `.0`.
+fn name(definition: &Definition, text: Text, regions: &[Region<Kind>], at: usize) -> String {
     let one = &regions[at];
     let place =
         || regions[..at].iter().filter(|other| other.parent == one.parent).count().to_string();
@@ -240,7 +244,7 @@ fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
         None if one.meaning == Kind::Field => place(),
         None => String::new(),
     };
-    text.language.definition.modules.plain(text.unmarked(&name)).to_owned()
+    definition.modules.plain(definition.query.unmarked(&name)).to_owned()
 }
 
 /// Says of `declaration` what `capture` says: `text`, or the parameter `param` gives.

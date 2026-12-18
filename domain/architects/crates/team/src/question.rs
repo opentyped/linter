@@ -7,7 +7,8 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Brief, Plan, Roster, Team, architect::Name, code::Code, repository::Repository, spec::Spec,
+    Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, repository::Repository,
+    spec::Spec,
 };
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.
@@ -38,7 +39,7 @@ impl Question {
     ///
     /// # Errors
     ///
-    /// When it is refused, or the code or the spec does not read.
+    /// When it is refused, the team cannot be formed, or the code or the spec does not read.
     pub fn answer(&self, directory: &path::Path, cache: &Cache) -> Result<String> {
         let spec = Spec::find(directory, cache)?;
         let spec = spec.as_ref();
@@ -47,12 +48,12 @@ impl Question {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),
             Self::Architect { name, subject } => {
-                let code = Code::open(directory, cache)?;
-                let subject = code.subject(subject.as_deref())?;
+                let codebase = Codebase::open(directory, cache)?;
+                let subject = codebase.subject(subject.as_deref())?;
                 let name = Name::from(name.clone());
                 let brief = Brief::of(&team, &name, &subject, &repository, spec)?.to_string();
                 // Who looks again says it again: what it noted before, there, is forgotten.
-                code.forget(&name, &subject)?;
+                codebase.forget(&name, &subject)?;
                 Ok(brief)
             }
         }

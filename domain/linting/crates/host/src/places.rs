@@ -7,33 +7,33 @@ use spec::{
 };
 
 /// Where each of the repository's files is in the spec's layers.
-pub struct Layout {
+pub struct Places {
     /// Each file as layers see it, in the order of the graph.
     files: Files,
     /// The layers each is in, outermost first, by its number in the graph.
-    places: Vec<Vec<Instance>>,
+    instances: Vec<Vec<Instance>>,
 }
 
-impl Layout {
-    /// That of the files of `graph` in the layers of `spec`.
+impl Places {
+    /// Those of the files of `graph` in the layers of `spec`.
     #[must_use]
     pub fn new(spec: &Spec, graph: &Graph) -> Self {
         let (files, layers): (Files, _) = (graph.files.iter().map(locate).collect(), spec.layers());
-        let places = files.iter().map(|file| layers.place(file)).collect();
-        Self { files, places }
+        let instances = files.iter().map(|file| layers.place(file)).collect();
+        Self { files, instances }
     }
 
     /// The layers the file at `at` among the graph's files is in, outermost first.
     #[must_use]
     pub fn of(&self, at: u32) -> &[Instance] {
-        &self.places[at as usize]
+        &self.instances[at as usize]
     }
 
-    /// Where `path` is in the layers of `spec`: as a file of `graph`, it is laid out; a path
+    /// Where `path` is in the layers of `spec`: as a file of `graph`, its place here; a path
     /// that is no file of it is placed as written.
     pub(crate) fn place(&self, spec: &Spec, graph: &Graph, path: &str) -> Vec<Instance> {
         match at(graph, path) {
-            Some(at) => self.places[at].clone(),
+            Some(at) => self.instances[at].clone(),
             None => spec.layers().place(&layer::File::Plain(Path::from(path))),
         }
     }
@@ -45,7 +45,7 @@ impl Layout {
 
     /// The layers of each of the graph's files, in its order.
     pub fn iter(&self) -> Iter<'_, Vec<Instance>> {
-        self.places.iter()
+        self.instances.iter()
     }
 
     /// The graph's files, as layers see them.
@@ -55,7 +55,7 @@ impl Layout {
     }
 }
 
-impl<'a> IntoIterator for &'a Layout {
+impl<'a> IntoIterator for &'a Places {
     type Item = &'a Vec<Instance>;
     type IntoIter = Iter<'a, Vec<Instance>>;
 

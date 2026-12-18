@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::bindings::opentyped::linter::packages::{Dependency, Host, Offer, Package};
+use crate::contract::opentyped::linter::packages::{Dependency, Host, Offer, Package};
 use crate::repository::Repository;
 
 /// What a rule may ask of the repository's packages and their manifests, with the needs that

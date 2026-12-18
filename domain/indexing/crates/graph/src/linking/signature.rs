@@ -2,7 +2,8 @@
 //! member is of.
 
 use lang::{
-    DeclarationId, Language, Span,
+    DeclarationId, Language,
+    text::Span,
     unit::declaration::{Kind, Param},
 };
 

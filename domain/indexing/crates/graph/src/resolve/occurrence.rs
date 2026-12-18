@@ -1,7 +1,8 @@
 //! A name a file writes, of those that are looked up.
 
 use lang::{
-    DeclarationId, Import, Name, Point, Reference,
+    DeclarationId, Import, Name, Reference,
+    text::Point,
     unit::{
         Names,
         import::Binding,

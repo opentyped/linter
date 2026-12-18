@@ -5,7 +5,7 @@ use std::{cmp::Reverse, collections::HashMap};
 use tree_sitter::Node;
 
 use super::{Match, Matches};
-use crate::language::Capture;
+use crate::definition::Capture;
 
 /// A stretch of syntax the query says is something, a declaration or a piece of code, from the
 /// node captured so to what it ends with.
