@@ -183,7 +183,8 @@ impl<'a> Setup<'a> {
         let seen: Vec<String> =
             all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
         refuse(&Installation::find(root, &seen, &languages))?;
-        Ok(Code::read(root, &languages, Selection::split(all, ignore), &tests)?.into())
+        let selection = Selection::split(all, ignore);
+        Ok(Code::read(root, &languages, selection, &tests, &self.runtime)?.into())
     }
 }
 

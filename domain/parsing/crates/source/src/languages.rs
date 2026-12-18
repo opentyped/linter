@@ -15,14 +15,12 @@ use crate::{
 };
 
 /// The languages code is read in, in their order, and what reads their packages.
-#[derive(Clone)]
+#[derive(Default)]
 pub struct Languages {
     /// Each of them.
     all: Vec<Arc<Language>>,
     /// What reads the manifests of those that have packages.
     pub(crate) packs: Vec<Arc<Pack>>,
-    /// The runtime they were loaded in, which reads with them.
-    pub(crate) runtime: Engine,
 }
 
 impl Languages {
@@ -38,37 +36,35 @@ impl Languages {
         cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
-        let mut languages = Self { all: Vec::new(), packs: Vec::new(), runtime: runtime.clone() };
+        let mut languages = Self::default();
         for (location, definition) in definitions {
             let name = &definition.name;
             let twice = languages.all.iter().any(|known| known.definition.name == *name);
             ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
-            languages.add(definition, &location, root, cache)?;
+            // What it names is beside its file.
+            let module = |module: &str, sha256: Option<&str>| {
+                let pin = Pin::new(location.beside(module), sha256.map(str::parse).transpose()?);
+                pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
+                    .load(root, cache)
+            };
+            languages.add(definition, runtime, module)?;
         }
         Ok(languages)
     }
 
-    /// Has the language of `definition`, whose file is at `location`, be one of them: the modules
-    /// it names beside it are had from under `root`, or from `cache`.
+    /// Has the language of `definition` be one of them, loaded in `runtime`, with the bytes of
+    /// each module it names, as `module` has them by their SHA-256.
     fn add(
         &mut self,
         definition: Definition,
-        location: &Location,
-        root: &Root,
-        cache: &Cache,
+        runtime: &Engine,
+        module: impl Fn(&str, Option<&str>) -> Result<Vec<u8>>,
     ) -> Result<()> {
-        let load = |module: &str, sha256: Option<&str>| {
-            let sha256 = sha256.map(str::parse).transpose()?;
-            let pin = Pin::new(location.beside(module), sha256);
-            pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
-                .load(root, cache)
-        };
-        let language =
-            Language::new(&self.runtime, definition, |module, sha| load(module, Some(sha)))?;
-        if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
+        let language = Language::new(runtime, definition, |name, sha| module(name, Some(sha)))?;
+        if let Some(Packaging { module: name, sha256, .. }) = language.definition.package.as_ref() {
             let pack =
-                Pack::load(&self.runtime, &load(module, sha256.as_deref())?, Arc::clone(&language));
-            self.packs.push(Arc::new(pack.with_context(|| module.clone())?));
+                Pack::load(runtime, &module(name, sha256.as_deref())?, Arc::clone(&language));
+            self.packs.push(Arc::new(pack.with_context(|| name.clone())?));
         }
         self.all.push(language);
         Ok(())

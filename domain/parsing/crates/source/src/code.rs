@@ -53,11 +53,12 @@ impl Code {
             entry.file().is_some_and(|path| installed.iter().any(|one| one.holds(path)))
         };
         let selection = Selection::split(entries, left_out);
-        Self::read(root, &languages, selection, &|_| false)
+        Self::read(root, &languages, selection, &|_| false, runtime)
     }
 
-    /// What `selection` reads of the files under `root`, in `languages`, on every core: those
-    /// `tests` holds are test code, beside what the languages know as that.
+    /// What `selection` reads of the files under `root`, in `languages` as they were loaded in
+    /// `runtime`, on every core: those `tests` holds are test code, beside what the languages know
+    /// as that.
     ///
     /// # Errors
     ///
@@ -67,6 +68,7 @@ impl Code {
         languages: &Languages,
         selection: Selection,
         tests: &(dyn Fn(&str) -> bool + Sync),
+        runtime: &Engine,
     ) -> Result<Self> {
         let Selection { read, left_out } = selection;
         let project =
@@ -75,8 +77,7 @@ impl Code {
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let parsers = ThreadLocal::new();
         let file = |path: String| {
-            let parser =
-                parsers.get_or_try(|| Parser::new(&languages.runtime).map(RefCell::new))?;
+            let parser = parsers.get_or_try(|| Parser::new(runtime).map(RefCell::new))?;
             let test = suite.contains(&path);
             match languages.reading(&path) {
                 Some(language) => File::read(path, test, language, root, &mut parser.borrow_mut()),
