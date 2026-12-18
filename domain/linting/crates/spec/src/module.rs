@@ -8,7 +8,12 @@ pub enum Module<'a> {
     /// A language files are read in: where its file is.
     Language(&'a str),
     /// A rule: the name checks call it by, and where its module is.
-    Rule(&'a str, &'a str),
+    Rule {
+        /// The name checks call it by.
+        name: &'a str,
+        /// Where its module is.
+        address: &'a str,
+    },
 }
 
 impl<'a> Module<'a> {
@@ -16,7 +21,7 @@ impl<'a> Module<'a> {
     pub(crate) fn keyword(self) -> Keyword {
         match self {
             Self::Language(_) => Keyword::Language,
-            Self::Rule(..) => Keyword::Rule,
+            Self::Rule { .. } => Keyword::Rule,
         }
     }
 
@@ -24,7 +29,7 @@ impl<'a> Module<'a> {
     pub(crate) fn texts(self) -> Vec<&'a str> {
         match self {
             Self::Language(address) => vec![address],
-            Self::Rule(name, address) => vec![name, address],
+            Self::Rule { name, address } => vec![name, address],
         }
     }
 
@@ -32,7 +37,7 @@ impl<'a> Module<'a> {
     #[must_use]
     pub fn address(self) -> &'a str {
         match self {
-            Self::Language(address) | Self::Rule(_, address) => address,
+            Self::Language(address) | Self::Rule { address, .. } => address,
         }
     }
 
@@ -40,7 +45,7 @@ impl<'a> Module<'a> {
     pub(crate) fn anchors(self) -> &'static [Keyword] {
         match self {
             Self::Language(_) => &[Keyword::Language],
-            Self::Rule(..) => &[Keyword::Rule, Keyword::Language],
+            Self::Rule { .. } => &[Keyword::Rule, Keyword::Language],
         }
     }
 }

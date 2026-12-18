@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn is_named_wherever_there_is_place() -> anyhow::Result<()> {
-        let uses = Module::Rule("uses", "https://x.y/uses.wasm");
+        let uses = Module::Rule { name: "uses", address: "https://x.y/uses.wasm" };
         for text in SPECS {
             let more = added(text, uses)?;
             let (before, after) = (text.parse::<Spec>()?, more.parse::<Spec>()?);
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
-        let more = added("", Module::Rule("a\0b", "\"x\".wasm"))?;
+        let more = added("", Module::Rule { name: "a\0b", address: "\"x\".wasm" })?;
         let draft = more.parse::<Draft>()?;
         let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.address().as_str()));
         assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");

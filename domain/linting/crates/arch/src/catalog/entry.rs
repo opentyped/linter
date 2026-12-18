@@ -79,7 +79,7 @@ impl Entry {
     pub fn module(&self) -> Module<'_> {
         match self.kind {
             Kind::Language(_) => Module::Language(&self.url),
-            Kind::Rule { .. } => Module::Rule(&self.name, &self.url),
+            Kind::Rule { .. } => Module::Rule { name: &self.name, address: &self.url },
         }
     }
 }

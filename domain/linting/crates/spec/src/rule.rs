@@ -77,7 +77,7 @@ impl Rule {
     /// It as a module the spec names.
     #[must_use]
     pub fn module(&self) -> Module<'_> {
-        Module::Rule(self.name.as_str(), self.address.as_str())
+        Module::Rule { name: self.name.as_str(), address: self.address.as_str() }
     }
 
     /// Its line in the spec, where its address is written.
