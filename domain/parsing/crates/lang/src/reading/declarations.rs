@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Match, Matches, ParamTypes, Region, Text, marked};
+use super::{Match, Matches, ParamTypes, Region, Text, written_on};
 use crate::{
     Declaration, DeclarationId, Lines, Point, Span,
     definition::Capture,
@@ -19,7 +19,7 @@ use crate::{
 pub(crate) struct Declarations {
     /// Each, in the order they start, the file first.
     all: Vec<Declared>,
-    /// The declaration each node declares, by the node's id: what a mark is written on may be one.
+    /// The declaration each node declares, by the node's id: what an annotation is written on may be one.
     by_node: HashMap<usize, DeclarationId>,
 }
 
@@ -27,8 +27,8 @@ impl Declarations {
     /// The declarations `matches` capture in `text`, called `stem`, with all that is said of each.
     /// Each step needs what those before it did: what the query says of a declaration is found
     /// by the node that declares it, so it is said before clauses are joined and the numbers
-    /// change; a mark moves a declaration's lead up before the comments above that are added;
-    /// what is test code is known from the marks, and the lines of each from the joined clauses;
+    /// change; an annotation moves a declaration's lead up before the comments above that are added;
+    /// what is test code is known from the test annotations, and the lines of each from the joined clauses;
     /// what a declaration makes is found by where it ends, once that is final.
     pub(crate) fn read(text: Text, matches: &Matches, stem: &str) -> Self {
         let regions = Region::all(matches, |capture| match capture {
@@ -101,7 +101,7 @@ impl Declarations {
                 continue;
             };
             let declaration = &mut self.all[at.index()].declaration;
-            if capture.marks() {
+            if capture.annotates() {
                 declaration.lead = declaration.lead.min(Point::from(node).line);
             }
             say(declaration, capture, text.flat(node), || types.param(text, one, node));
@@ -109,12 +109,14 @@ impl Declarations {
     }
 
     /// The declaration `node`, captured as `capture` by `one`, says something of: the one the
-    /// match says it is `@of`, the one a mark stands before, or the one it is in.
+    /// match says it is `@of`, the one an annotation stands before, or the one it is in.
     fn said_of(&self, one: &Match, capture: Capture, node: Node) -> Option<DeclarationId> {
         let declared = |node: Node| self.by_node.get(&node.id()).copied();
         match one.get(Capture::Of) {
             Some(of) => declared(of),
-            None if capture.marks() => marked(node, |node| self.declares(node)).and_then(declared),
+            None if capture.annotates() => {
+                written_on(node, |node| self.declares(node)).and_then(declared)
+            }
             None => Some(self.around(node)),
         }
     }

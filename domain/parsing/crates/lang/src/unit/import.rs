@@ -14,7 +14,7 @@ pub struct Import {
     pub name: Name,
     /// What that makes known, and by which name.
     pub binds: Binding,
-    /// Whether it is test code: in what a test mark is written on.
+    /// Whether it is test code: in what a test annotation is written on.
     pub test: bool,
     /// Whether who imports the file has it too.
     pub passed: bool,

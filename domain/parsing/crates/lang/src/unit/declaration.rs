@@ -161,9 +161,9 @@ impl Kind {
 /// How much of a declaration is test code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Test {
-    /// All of it: it is marked as test code, or is in what is.
+    /// All of it: it is annotated as test code, or is in what is.
     All,
-    /// Part of it: this many of its lines, those of what is marked as test code in it.
+    /// Part of it: this many of its lines, those of what is annotated as test code in it.
     Part(u32),
 }
 

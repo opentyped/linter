@@ -1,16 +1,19 @@
-//! What a mark is written on, an attribute, a derive or a test mark, and the test code it marks.
+//! A file's test code, known by its test annotations, and what an annotation is written on.
 
 use tree_sitter::Node;
 
 use super::{Matches, Text};
 use crate::{definition::Capture, spans::Spans};
 
-/// What the mark at `mark` is written on, `declares` telling which syntax is a declaration: the
-/// declaration it stands before, other marks of its kind left out, or is the first part of; else
-/// the other syntax it stands before. Where nothing follows it in what holds it, what that is
+/// What `annotation` is written on, `declares` telling which syntax is a declaration: the
+/// declaration it stands before, other annotations of its kind left out, or is the first part of;
+/// else the other syntax it stands before. Where nothing follows it in what holds it, what that is
 /// written on.
-pub(crate) fn marked(mark: Node<'_>, declares: impl Fn(Node) -> bool) -> Option<Node<'_>> {
-    let mut node = mark;
+pub(crate) fn written_on(
+    annotation: Node<'_>,
+    declares: impl Fn(Node) -> bool,
+) -> Option<Node<'_>> {
+    let mut node = annotation;
     loop {
         let next = siblings(node).find(|next| next.kind() != node.kind());
         let parent = node.parent()?;
@@ -23,13 +26,14 @@ pub(crate) fn marked(mark: Node<'_>, declares: impl Fn(Node) -> bool) -> Option<
     }
 }
 
-/// The test code of a file, as `matches` mark it, `declares` telling which syntax is a
-/// declaration: what a test mark is said `@of`, else what it is written on.
+/// The test code of a file, as `matches` annotate it, `declares` telling which syntax is a
+/// declaration: what a test annotation is said `@of`, else what it is written on.
 pub(crate) fn test_code(matches: &Matches, declares: impl Fn(Node) -> bool + Copy) -> Spans {
-    let marks = matches.said().filter(|(_, capture, _)| *capture == Capture::Test);
-    let marked =
-        marks.filter_map(|(one, _, mark)| one.get(Capture::Of).or_else(|| marked(mark, declares)));
-    marked.map(|node| node.byte_range().into()).collect()
+    let annotations = matches.said().filter(|(_, capture, _)| *capture == Capture::Test);
+    let tested = annotations.filter_map(|(one, _, annotation)| {
+        one.get(Capture::Of).or_else(|| written_on(annotation, declares))
+    });
+    tested.map(|node| node.byte_range().into()).collect()
 }
 
 /// The modules right below `text` in files of their own that are test code, by their names, as
@@ -41,7 +45,8 @@ pub(crate) fn test_modules(text: Text, matches: &Matches, test_code: &Spans) -> 
     modules.map(|(_, name)| text.flat(name)).collect()
 }
 
-/// The named siblings after `node`, but extras: what the grammar puts anywhere, as comments.
+/// The named siblings after `node`, but extras: what the grammar puts anywhere, as comments. An
+/// annotation or a comment stands before them.
 pub(crate) fn siblings(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     let all = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
     all.filter(|next| !next.is_extra())

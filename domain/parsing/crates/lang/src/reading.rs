@@ -7,7 +7,6 @@ mod declarations;
 mod exports;
 mod imports;
 mod locals;
-mod marks;
 mod matches;
 mod names;
 mod namespaces;
@@ -16,6 +15,7 @@ mod pieces;
 mod references;
 mod region;
 mod specifier;
+mod test;
 mod text;
 
 use tree_sitter::Tree;
@@ -27,7 +27,6 @@ use self::{
     exports::exports,
     imports::imports,
     locals::locals,
-    marks::{marked, siblings, test_code, test_modules},
     matches::{Match, Matches},
     names::names,
     namespaces::namespaces,
@@ -36,6 +35,7 @@ use self::{
     references::references,
     region::Region,
     specifier::Specifier,
+    test::{siblings, test_code, test_modules, written_on},
     text::Text,
 };
 use crate::{Language, Unit, language::Dialect};

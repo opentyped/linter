@@ -31,9 +31,9 @@ pub struct Definition {
     family: Option<String>,
     /// Its grammars: more than one when some files are written in a dialect.
     pub(crate) grammars: Vec<Grammar>,
-    /// What marks a directory of code that was installed or built, as the language or its own
-    /// tools define it: a directory's name, or after `/` a file they put in it. A language
-    /// where nothing does says so: `[]`.
+    /// What a directory of code that was installed or built is known by, as the language or its
+    /// own tools define it: a directory's name, or after `/` a file they put in it. A language
+    /// where nothing tells one says so: `[]`.
     pub installed: Vec<String>,
     /// The files that are tests, as globs from the directory of their package: those that what runs
     /// them takes when nobody tells it which. A language whose code says it, or where nothing does, has none.
