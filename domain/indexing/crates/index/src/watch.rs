@@ -8,7 +8,6 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use notify::{Event, RecursiveMode, Watcher as _, recommended_watcher};
-use store::Store;
 
 use crate::Index;
 
@@ -53,11 +52,9 @@ impl Index {
 
     /// Whether `event` may be of the code: not when it is of Git's own, or of what is written here.
     fn is_code(&self, event: &Event) -> bool {
-        let own = self.home.join(Store::FILE);
-        let own = own.to_string_lossy().into_owned();
         let is = |path: &PathBuf| {
             let inside = path.strip_prefix(&self.folder.root).unwrap_or(path);
-            !inside.starts_with(".git") && !path.to_string_lossy().starts_with(&own)
+            !inside.starts_with(".git") && !self.location.holds(&inside.to_string_lossy())
         };
         event.paths.iter().any(is)
     }

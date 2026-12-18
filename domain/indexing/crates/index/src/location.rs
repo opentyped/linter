@@ -1,0 +1,79 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context as _, Result};
+use source::{Cache, digest};
+use store::Store;
+
+/// The directory of a repository that keeps what it is held to, and its index beside that.
+const ARCH: &str = "arch";
+
+/// Where the index of a repository is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Location {
+    /// In the repository's `arch/`, beside what else is kept of it.
+    Arch(PathBuf),
+    /// In the cache, where the repository has no place for it: nothing is written where nobody asked for it.
+    Cache(PathBuf),
+}
+
+impl Location {
+    /// Where the index of the repository at `root` is kept: in its `arch/` where that is a place for it, and else
+    /// in `cache`.
+    pub(crate) fn of(root: &Path, cache: &Cache) -> Self {
+        if Self::is_claimed(root) { Self::arch(root) } else { Self::cache(root, cache) }
+    }
+
+    /// The one in the `arch/` of the repository at `root`.
+    pub(crate) fn arch(root: &Path) -> Self {
+        Self::Arch(root.join(ARCH))
+    }
+
+    /// The one in `cache` for the repository at `root`, by its path.
+    pub(crate) fn cache(root: &Path, cache: &Cache) -> Self {
+        Self::Cache(cache.0.join("indexes").join(digest(root.as_os_str().as_encoded_bytes())))
+    }
+
+    /// Whether `directory` has a place for an index: its `arch/` holds what it is held to, or an index. A directory
+    /// `arch/` of other things is no such place.
+    pub(crate) fn is_claimed(directory: &Path) -> bool {
+        ["arch.spec", Store::FILE].iter().any(|file| directory.join(ARCH).join(file).is_file())
+    }
+
+    /// The directory it is in.
+    pub(crate) fn directory(&self) -> &Path {
+        let (Self::Arch(directory) | Self::Cache(directory)) = self;
+        directory
+    }
+
+    /// The index file.
+    pub(crate) fn file(&self) -> PathBuf {
+        self.directory().join(Store::FILE)
+    }
+
+    /// Whether the file at `path`, from the root of the repository, is the index or one kept beside it: it is no
+    /// file of the code, also where Git was not told so. None is, of one kept in the cache.
+    pub(crate) fn holds(&self, path: &str) -> bool {
+        match self {
+            Self::Arch(_) => path.starts_with(&format!("{ARCH}/{}", Store::FILE)),
+            Self::Cache(_) => false,
+        }
+    }
+
+    /// Makes the directory, where it is not there, with a `.gitignore` that hides the index from Git, unless there
+    /// is one: it is made of what is there, and made again.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub(crate) fn prepare(&self) -> Result<()> {
+        fs::create_dir_all(self.directory())?;
+        let unseen = self.directory().join(".gitignore");
+        if !unseen.exists() {
+            fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
+        }
+        Ok(())
+    }
+}

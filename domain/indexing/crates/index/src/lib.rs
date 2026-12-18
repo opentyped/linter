@@ -4,8 +4,11 @@
 mod answer;
 mod embedding;
 mod explore;
+mod fingerprint;
 mod found;
 mod index;
+mod location;
+mod lock;
 mod query;
 mod reader;
 mod says;

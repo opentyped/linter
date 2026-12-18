@@ -104,7 +104,7 @@ impl Toolbox {
     /// The index of the repository `directory` is in, as its code is now.
     fn index(&self, directory: &Path) -> Result<Arc<Index>> {
         let mut indexes = self.indexes.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(index) = indexes.get(directory).filter(|index| index.is_at_home()) {
+        if let Some(index) = indexes.get(directory).filter(|index| !index.has_moved()) {
             index.sync()?;
             return Ok(Arc::clone(index));
         }

@@ -1,20 +1,16 @@
-use std::{
-    fmt::Write as _,
-    fs::{self, File},
-    path::{Path, PathBuf},
-    sync::OnceLock,
-    time::UNIX_EPOCH,
-};
+use std::{path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Files, Folder, Languages, digest};
+use source::{Cache, Code, Files, Folder};
 use store::{Declaration, Reading, Store};
 
-use crate::embedding::{Definition, Model};
-
-/// Where a repository keeps it, beside what else is kept of one.
-const HOME: &str = "arch";
+use crate::{
+    embedding::{Definition, Model},
+    fingerprint::Fingerprint,
+    location::Location,
+    lock::Lock,
+};
 
 /// The index of a repository.
 pub struct Index {
@@ -22,8 +18,8 @@ pub struct Index {
     pub folder: Folder,
     /// What is known of it.
     pub store: Store,
-    /// The directory it is kept in.
-    pub(crate) home: PathBuf,
+    /// Where it is kept.
+    pub(crate) location: Location,
     cache: Cache,
     /// What it is searched with beside words, once that was asked for.
     model: OnceLock<Model>,
@@ -37,10 +33,10 @@ impl Index {
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let folder = folder(directory)?;
+        let folder = repository(directory)?;
         Model::fetch(&Definition::own()?, cache)?;
-        let home = folder.root.join(HOME);
-        Self::of(folder, home, cache)
+        let location = Location::arch(&folder.root);
+        Self::of(folder, location, cache)
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -51,28 +47,23 @@ impl Index {
     ///
     /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let folder = folder(directory)?;
-        let home = home(&folder.root, cache);
-        Self::of(folder, home, cache)
+        let folder = repository(directory)?;
+        let location = Location::of(&folder.root, cache);
+        Self::of(folder, location, cache)
     }
 
-    fn of(folder: Folder, home: PathBuf, cache: &Cache) -> Result<Self> {
-        fs::create_dir_all(&home)?;
-        // Git is not to see it: it is made of what is there, and made again.
-        let unseen = home.join(".gitignore");
-        if !unseen.exists() {
-            fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
-        }
+    fn of(folder: Folder, location: Location, cache: &Cache) -> Result<Self> {
+        location.prepare()?;
         // Who makes one makes it alone.
-        let alone = alone(&home)?;
-        let (own, before) = (home.join(Store::FILE), apart(&folder.root, cache).join(Store::FILE));
+        let lock = Lock::take(&location)?;
+        let (own, before) = (location.file(), Location::cache(&folder.root, cache).file());
         // What was noted while it was elsewhere comes with it.
         if !own.exists() && before.exists() {
             Store::open(&before)?.copy(&own)?;
         }
         let store = Store::open(&own)?;
-        drop(alone);
-        let index = Self { folder, store, home, cache: cache.clone(), model: OnceLock::new() };
+        drop(lock);
+        let index = Self { folder, store, location, cache: cache.clone(), model: OnceLock::new() };
         index.sync()?;
         Ok(index)
     }
@@ -85,31 +76,29 @@ impl Index {
     pub fn sync(&self) -> Result<bool> {
         let root = &self.folder.root;
         let mut files = Files::of(root)?.all;
-        // It is no part of what it is of, also where Git was not told so.
-        let own = format!("{HOME}/{}", Store::FILE);
-        files.retain(|path| !path.starts_with(&own));
-        let stamp = stamp(root, &files, self.has_meaning()?)?;
-        if self.store.is_of(&stamp)? {
+        files.retain(|path| !self.location.holds(path));
+        let fingerprint = Fingerprint::of(root, &files, self.has_meaning()?)?;
+        if self.store.is_of(fingerprint.as_ref())? {
             return Ok(false);
         }
         // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
-        let _alone = alone(&self.home)?;
-        if self.store.is_of(&stamp)? {
+        let _lock = Lock::take(&self.location)?;
+        if self.store.is_of(fingerprint.as_ref())? {
             return Ok(false);
         }
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
-        let reading =
-            Reading { stamp: &stamp, graph: &graph, documents: &texts, mentions: &mentions };
+        let stamp = fingerprint.as_ref();
+        let reading = Reading { stamp, graph: &graph, documents: &texts, mentions: &mentions };
         self.store.keep(&reading, self.model()?)?;
         Ok(true)
     }
 
-    /// Whether it is where it is kept now: that is another place as soon as the repository has one for it.
+    /// Whether it would be opened elsewhere now: in `arch/`, as soon as the repository has a place for it there.
     #[must_use]
-    pub fn is_at_home(&self) -> bool {
-        self.home == home(&self.folder.root, &self.cache)
+    pub fn has_moved(&self) -> bool {
+        self.location != Location::of(&self.folder.root, &self.cache)
     }
 
     /// What is about `question`, the most first.
@@ -140,45 +129,9 @@ impl Index {
     }
 }
 
-/// Whether `root` keeps what it is held to, or an index: others may call a directory so too.
-fn is_place(root: &Path) -> bool {
-    ["arch.spec", Store::FILE].iter().any(|file| root.join(HOME).join(file).is_file())
-}
-
 /// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
-fn folder(directory: &Path) -> Result<Folder> {
+fn repository(directory: &Path) -> Result<Folder> {
     let top = Files::root(directory)?;
-    let has_place = |above: &Path| is_place(above) || above == top;
+    let has_place = |above: &Path| Location::is_claimed(above) || above == top;
     Folder::find(directory, has_place)?.context("it is in no directory")
-}
-
-/// Where the index of the repository at `root` is kept.
-fn home(root: &Path, cache: &Cache) -> PathBuf {
-    if is_place(root) { root.join(HOME) } else { apart(root, cache) }
-}
-
-/// Where the index of the repository at `root` is kept, when that has no place for it.
-fn apart(root: &Path, cache: &Cache) -> PathBuf {
-    cache.0.join("indexes").join(digest(root.as_os_str().as_encoded_bytes()))
-}
-
-/// Waits until no other program changes the index in `home`: until what is given is dropped, none does. The
-/// directory itself is locked, as `SQLite` has locks of its own on the file.
-fn alone(home: &Path) -> Result<File> {
-    let home = File::open(home)?;
-    home.lock()?;
-    Ok(home)
-}
-
-/// What says that the store is what there is now: which files there are, how large each is and when it was
-/// written, what it is searched with, and this program with the languages it knows.
-fn stamp(root: &Path, files: &[String], meaning: bool) -> Result<String> {
-    // linter:allow once -- what builds this has it from there
-    let mut all = format!("{}\0{}\0{meaning}", env!("CARGO_PKG_VERSION"), Languages::mark());
-    for path in files {
-        let file = root.join(path).symlink_metadata().with_context(|| path.clone())?;
-        let written = file.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default();
-        write!(all, "\0{path}\0{}\0{}", file.len(), written.as_nanos())?;
-    }
-    Ok(digest(all.as_bytes()))
 }
