@@ -155,7 +155,7 @@ impl Resolution {
 /// or nothing known.
 pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Outside {
     let language = site.language;
-    if let Some(one) = packages.dependency(language, &site.file().path, text) {
+    if let Some(one) = packages.dependency(language, site.files.file_of(site.from), text) {
         return match one.source {
             Source::Local(_) => Outside::Unknown,
             _ => Outside::External(one.package.clone()),

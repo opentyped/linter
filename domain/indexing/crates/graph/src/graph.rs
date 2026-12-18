@@ -9,7 +9,7 @@ use source::{Code, Parsed};
 use crate::{
     Declaration, Package, Packages, Reference, Workspaces,
     file::{File, Files},
-    link, signature,
+    link, package, signature,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -73,14 +73,10 @@ impl Graph {
         }
     }
 
-    /// The package `file` is in: the nearest manifest of its language above it.
+    /// The package `file` is in: of its manifest, else the nearest of its language above it.
     #[must_use]
     pub fn package(&self, file: &File) -> Option<&Package> {
-        let holds = |one: &&Package| {
-            let speaks = file.language.as_ref().is_some_and(|language| one.speaks(language));
-            one.path == file.path || speaks && one.holds(&file.path)
-        };
-        self.packages.iter().filter(holds).max_by_key(|one| one.directory().len())
+        package::Packages::holding(&self.packages, file)
     }
 
     /// The path of the file `node` is in.

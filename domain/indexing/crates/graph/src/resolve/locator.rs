@@ -57,7 +57,7 @@ pub(crate) fn lead(
 /// it is of is certain, where what it names there is not, for what that package offers may be
 /// there only once it is built; else what is outside.
 fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
-    let (packages, file) = (&resolver.packages, &site.file().path);
+    let (packages, file) = (&resolver.packages, site.files.file_of(site.from));
     let Some((own, _)) = packages.longest(site.language, file, &path.text) else {
         return Resolution::Outside(outside(packages, site, &path.text));
     };
@@ -350,10 +350,9 @@ fn packaged<'a>(
     let map = modules.of(site.language)?;
     if imports.here == Here::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);
-        let own = packages.around(site.language, &site.file().path);
-        let near = own
-            .first()
-            .and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
+        let own = packages.of_file(site.files.file_of(site.from));
+        let near =
+            own.and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
         return near.or_else(|| {
             let sources = packages.of(site.language);
             let sources =
@@ -364,7 +363,7 @@ fn packaged<'a>(
         });
     }
     let text = parts.join(&imports.separator);
-    let (package, name) = packages.longest(site.language, &site.file().path, &text)?;
+    let (package, name) = packages.longest(site.language, site.files.file_of(site.from), &text)?;
     let after = imports.split(&text[name..], &imports.separator);
     if let Some(files) = modules.offered(package, &after.join(&imports.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
@@ -383,8 +382,7 @@ fn packaged<'a>(
 /// Where the modules of the package of `packages` that `site` is in start, when it is one of them.
 fn source(packages: &Packages, site: Site) -> Option<String> {
     let path = &site.file().path;
-    let around = packages.around(site.language, path);
-    let package = around.first()?;
+    let package = packages.of_file(site.files.file_of(site.from))?;
     let inside = |source: &&String| within(source, path);
     package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
 }

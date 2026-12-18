@@ -10,7 +10,7 @@ use lang::{DeclarationId, Given, Inheritance, Kind, Outer, Path, Root};
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
 use crate::{
-    Declaration, Name,
+    Declaration, Name, Package,
     symbol::{Import, ImportMap},
 };
 
@@ -276,10 +276,9 @@ fn nested<'a>(
 
 /// The imports that every file of the package `site` is in has, but its own.
 fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = Import<'a>> {
-    let path = &site.file().path;
-    let around = resolver.packages.around(site.language, path);
-    let own = around.first().map(|one| one.directory());
-    resolver.table.prelude.of(own, site.files.file_of(site.from))
+    let file = site.files.file_of(site.from);
+    let own = resolver.packages.of_file(file).map(Package::directory);
+    resolver.table.prelude.of(own, file)
 }
 
 /// What `name` stands for in every file of the package `site` is in, in its parts.

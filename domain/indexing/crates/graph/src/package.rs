@@ -9,19 +9,41 @@ use word::path::starts;
 
 use crate::File;
 
-/// The packages of the project, and the names it has for paths of its own.
+/// The packages of the project, the one each of its files is in, and the names it has for paths
+/// of its own.
 pub(crate) struct Packages<'a> {
     all: &'a [Package],
     /// By family of languages.
     aliases: &'a HashMap<String, alias::Files>,
+    /// The files of the project.
+    files: &'a [File],
+    /// The package each file is in.
+    holders: Vec<Option<&'a Package>>,
 }
 
 impl<'a> Packages<'a> {
-    pub(crate) const fn new(
+    /// `all` of the project of `files`, with its `aliases`.
+    pub(crate) fn new(
         all: &'a [Package],
         aliases: &'a HashMap<String, alias::Files>,
+        files: &'a [File],
     ) -> Self {
-        Self { all, aliases }
+        let holders = files.iter().map(|file| Self::holding(all, file)).collect();
+        Self { all, aliases, files, holders }
+    }
+
+    /// The one of `all` that `file` is in: the package of its manifest, else the nearest of its
+    /// language whose directory holds it.
+    pub(crate) fn holding(all: &'a [Package], file: &File) -> Option<&'a Package> {
+        let own = all.iter().find(|one| one.path == file.path);
+        let speaks = |one: &&Package| file.language.as_ref().is_some_and(|it| one.speaks(it));
+        let around = all.iter().filter(speaks).filter(|one| one.holds(&file.path));
+        own.or_else(|| around.min_by_key(|one| Reverse(one.directory().len())))
+    }
+
+    /// The one the file `file` is in.
+    pub(crate) fn of_file(&self, file: u32) -> Option<&'a Package> {
+        self.holders[file as usize]
     }
 
     /// The one whose manifest is at `path`.
@@ -35,29 +57,23 @@ impl<'a> Packages<'a> {
     }
 
     /// Those whose directory the file at `path` is in, the nearest first.
-    pub(crate) fn around(&self, language: &Language, path: &str) -> Vec<&'a Package> {
+    fn around(&self, language: &Language, path: &str) -> Vec<&'a Package> {
         let mut around: Vec<_> = self.of(language).filter(|one| one.holds(path)).collect();
         around.sort_by_key(|package| Reverse(package.directory().len()));
         around
     }
 
-    /// The directory of the nearest of those whose directory `file` is in.
-    pub(crate) fn directory_of(&self, file: &File) -> Option<&'a str> {
-        let around = self.around(file.language.as_ref()?, &file.path);
-        around.first().map(|one| one.directory())
-    }
-
-    /// What a manifest around the file at `file` needs and `text`, named there, starts with: of
-    /// the nearest, or of all around where they reach that far.
+    /// What a manifest around the file `file`, in `language`, needs and `text`, named there,
+    /// starts with: of the nearest, or of all around where they reach that far.
     pub(crate) fn dependency(
         &self,
         language: &Language,
-        file: &str,
+        file: u32,
         text: &str,
     ) -> Option<&'a Dependency> {
         let separator = &language.definition.imports.separator;
-        let around = self.around(language, file);
-        let far = around.first()?.manifest.visibility == Visibility::Installed;
+        let around = self.around(language, &self.files[file as usize].path);
+        let far = self.of_file(file)?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
             let needs =
@@ -66,12 +82,13 @@ impl<'a> Packages<'a> {
         })
     }
 
-    /// The package of the project `text`, named in the file at `file`, starts with, and how long
-    /// its name is. What a manifest around the file needs comes first: it says which one it means.
+    /// The package of the project `text`, named in the file `file`, in `language`, starts with, and
+    /// how long its name is. What a manifest around the file needs comes first: it says which one
+    /// it means.
     pub(crate) fn longest(
         &self,
         language: &Language,
-        file: &str,
+        file: u32,
         text: &str,
     ) -> Option<(&'a Package, usize)> {
         let separator = &language.definition.imports.separator;
@@ -80,7 +97,7 @@ impl<'a> Packages<'a> {
             let called = one.called.text().map_or(0, str::len);
             return Some((self.of(language).find(|one| one.directory() == directory)?, called));
         }
-        let near = self.around(language, file).into_iter().next();
+        let near = self.of_file(file);
         let reached = |one: &&Package| {
             near.is_none_or(|near| match near.manifest.visibility {
                 Visibility::Declared | Visibility::Transitive => near.path == one.path,

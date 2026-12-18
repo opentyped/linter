@@ -72,10 +72,10 @@ fn resolver<'a>(
 ) -> Resolver<'a> {
     let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
     let borders = Borders::new(all, paths);
-    let (packages, modules) = (Packages::new(all, aliases), Modules::new(files));
+    let (packages, modules) = (Packages::new(all, aliases, files.all), Modules::new(files));
     let nameless = |import| nameless(files, &modules, &packages, import);
     let imports = ImportMap::new(files, nameless);
-    let prelude = PreludeMap::new(files, |at| packages.directory_of(&files.all[at as usize]));
+    let prelude = PreludeMap::new(files, |at| packages.of_file(at).map(Package::directory));
     let table = Table::new(files, imports, prelude, |file| borders.bound(file));
     Resolver::new(files, table, modules, packages, borders)
 }
