@@ -1,6 +1,6 @@
 use anyhow::{Result, bail, ensure};
 
-use crate::Architect;
+use crate::{Architect, architect::ALL};
 
 /// `all` in the order they work: each after those it waits for, and else as they are given.
 ///
@@ -9,7 +9,7 @@ use crate::Architect;
 /// When one waits for another that is not there, or for itself.
 pub fn ordered(mut all: Vec<Architect>) -> Result<Vec<Architect>> {
     for one in all.iter().map(|one| &one.definition) {
-        for before in &one.after {
+        for before in one.after.iter().filter(|before| *before != ALL) {
             let known = all.iter().any(|other| other.definition.name == *before);
             ensure!(known, "`{}` comes after `{before}`, and no architect is called so", one.name);
         }
@@ -17,8 +17,17 @@ pub fn ordered(mut all: Vec<Architect>) -> Result<Vec<Architect>> {
     let mut ordered: Vec<Architect> = Vec::new();
     while !all.is_empty() {
         let is_before = |name: &String| ordered.iter().any(|one| one.definition.name == *name);
-        let Some(next) = all.iter().position(|one| one.definition.after.iter().all(is_before))
-        else {
+        // Who comes after all the others waits for each of those.
+        let others = |one: &Architect| {
+            all.iter().all(|other| {
+                other.definition.is_last() || other.definition.name == one.definition.name
+            })
+        };
+        let waits = |one: &Architect| {
+            let named = one.definition.after.iter().filter(|before| *before != ALL);
+            named.into_iter().all(is_before) && (!one.definition.is_last() || others(one))
+        };
+        let Some(next) = all.iter().position(waits) else {
             let names: Vec<&str> = all.iter().map(|one| one.definition.name.as_str()).collect();
             bail!("each of these waits for another of them: {}", names.join(", "));
         };
@@ -34,7 +43,7 @@ mod tests {
 
     fn one(name: &str, after: &str) -> anyhow::Result<Architect> {
         let text = format!(
-            "name: {name}\nabout: x\nafter: [{after}]\nwrites: [arch.spec]\ntools: []\nskills: [a]\ndone: {{ clean: true }}\nbrief: x\n"
+            "name: {name}\nabout: x\nafter: [{after}]\nwrites: [arch.spec]\nskills: [a]\ndone: {{ clean: true }}\nbrief: x\n"
         );
         Architect::parse(&text, |name| Ok(format!("all of {name}")))
     }

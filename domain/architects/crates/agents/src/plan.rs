@@ -1,27 +1,22 @@
 //! How to have the architects judge a repository: which agents to start, in which order, and with what.
 
-use anyhow::{Context as _, Result};
-use index::Index;
+use anyhow::Result;
 
-use crate::{
-    Architect, Looks, Team,
-    parts::{Part, parts},
-};
+use crate::{Architect, Team};
 
 impl Team {
     /// What an agent does to have them judge the repository: those that change something one after another,
-    /// those that say what is wrong all at once, part by part, and who sums that up last.
+    /// those that say what is wrong all at once, and who sums that up last.
     ///
     /// # Errors
     ///
     /// When the code or the spec does not read.
-    pub fn plan(&self, index: &Index) -> Result<String> {
+    pub fn plan(&self) -> Result<String> {
         let all = self.all().iter();
         let (changes, rest): (Vec<&Architect>, Vec<&Architect>) =
             all.partition(|one| !one.definition.writes.is_empty());
         let (sums, says): (Vec<&Architect>, Vec<&Architect>) =
-            rest.into_iter().partition(|one| one.definition.looks == Looks::Notes);
-        let parts = parts(self.arch(), index)?;
+            rest.into_iter().partition(|one| one.definition.is_last());
         let mut steps = Vec::new();
         for one in changes {
             let state =
@@ -32,17 +27,11 @@ impl Team {
                 one.definition.writes.join(", ")
             ));
         }
-        let mut at_once = Vec::new();
-        for one in says {
+        let at_once = says.iter().map(|one| {
             let name = &one.definition.name;
-            let told = |part: &str| format!("`architect` name=\"{name}\" part=\"{part}\"");
-            if one.definition.looks == Looks::Whole {
-                at_once.push(format!("- `{name}`: `architect` name=\"{name}\""));
-            } else {
-                let each = parts.iter().map(|part| (&part.name, told(&part.name)));
-                at_once.extend(each.map(|(part, told)| format!("- `{name}` of `{part}`: {told}")));
-            }
-        }
+            format!("- `{name}`: `architect` name=\"{name}\"")
+        });
+        let at_once: Vec<String> = at_once.collect();
         if !at_once.is_empty() {
             steps.push(format!("All at once, one agent each:\n{}", at_once.join("\n")));
         }
@@ -57,33 +46,9 @@ impl Team {
         Ok(format!(
             "Have the architects judge this repository with agents of your own, in these steps: each that is \
              started in one is done before the next step begins. Give each agent what `architect` says, as it \
-             is: it names the tools of this server that agent works with, and what it may change. What they \
-             find they note here, by their names.\n\n{}",
+             is: it says what that agent may change. Each has all the tools of this server. To have one judge \
+             only a directory, give it as `subject`. What they find they note here, by their names.\n\n{}",
             steps.collect::<Vec<_>>().join("\n")
         ))
     }
-
-    /// The part of the code called `name`, in words.
-    ///
-    /// # Errors
-    ///
-    /// When there is none.
-    pub(crate) fn part(&self, index: &Index, name: &str) -> Result<Part> {
-        let parts = parts(self.arch(), index)?;
-        let found = parts.into_iter().find(|part: &Part| part.name == name);
-        let found = found.map_or_else(|| Part::directory(index, name), |part| Ok(Some(part)))?;
-        let none = || {
-            format!(
-                "there is no part `{name}`, nor code in a directory so called: {}",
-                parts_named(self, index)
-            )
-        };
-        found.with_context(none)
-    }
-}
-
-/// The names of all parts, for who asked for another.
-fn parts_named(team: &Team, index: &Index) -> String {
-    let parts = parts(team.arch(), index).unwrap_or_default();
-    parts.iter().map(|part| format!("`{}`", part.name)).collect::<Vec<_>>().join(", ")
 }

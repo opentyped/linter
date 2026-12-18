@@ -33,9 +33,9 @@ enum Command {
     /// Say all that one of them is told: to give to an agent of your own.
     Told {
         name: String,
-        /// The part of the code it is to look at, as the plan names it.
+        /// The directory it is to judge; all of the code without one.
         #[arg(long)]
-        part: Option<String>,
+        subject: Option<String>,
     },
     /// Show what they found, by where it is.
     Notes {
@@ -53,7 +53,7 @@ fn main() -> Result<ExitCode> {
     let asked = match command {
         Command::List => Judge::Architects {},
         Command::Plan => Judge::Plan {},
-        Command::Told { name, part } => Judge::Architect { name, part },
+        Command::Told { name, subject } => Judge::Architect { name, subject },
         Command::Notes { names } => {
             let (team, index) = (Team::of(&directory, &cache)?, Index::open(&directory, &cache)?);
             let all = team.all().iter().map(|one| &one.definition.name);

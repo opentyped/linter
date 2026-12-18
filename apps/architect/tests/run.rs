@@ -48,31 +48,32 @@ fn says_who_works_when() -> Result<()> {
     assert_eq!(code, Some(0), "{plan}");
     let at = |text: &str| plan.find(text).with_context(|| format!("no `{text}` in\n{plan}"));
     assert!(at("1. `scope` (to do)")? < at("`layout`")?);
-    assert!(at("`entities`")? < at(r#"`architect` name="slop" part="bank""#)?);
-    assert!(at(r#"name="weak" part="shop""#)? < at(r#"`architect` name="report""#)?);
+    assert!(at("`entities`")? < at(r#"`architect` name="slop""#)?);
+    assert!(at(r#"`architect` name="weak""#)? < at(r#"`architect` name="report""#)?);
+    assert!(!plan.contains("part="), "{plan}");
     Ok(())
 }
 
-/// An agent is told its part, and what it is to do with what it finds; one that comes too early is refused.
+/// An agent is told its subject, free to look anywhere, and what it is to do with what it finds; one that comes
+/// too early is refused.
 #[test]
-fn an_agent_is_told_its_part() -> Result<()> {
-    let place = made("part")?;
-    let (_, told) = run(&place, &["told", "slop", "--part", "bank"])?;
-    assert!(told.contains("Your part is what is in `bank`.") && told.contains("`note`"), "{told}");
-    let (code, wrong) = run(&place, &["told", "slop", "--part", "nowhere"])?;
-    let none = "there is no part `nowhere`, nor code in a directory so called: `bank`, `shop`";
-    assert!(code == Some(1) && wrong.contains(none), "{wrong}");
-    // Any directory with code is one too.
-    let (_, told) = run(&place, &["told", "slop", "--part", "bank/"])?;
-    assert!(told.contains("Your part is what is in `bank`."), "{told}");
-    let (_, report) = run(&place, &["told", "report"])?;
-    assert!(report.contains("Your answer is the report"), "{report}");
+fn an_agent_is_told_its_subject() -> Result<()> {
+    let place = made("subject")?;
+    let (_, told) = run(&place, &["told", "slop", "--subject", "bank/"])?;
+    let subject = "Your subject is what is in `bank`: judge that. Look anywhere else";
+    assert!(told.contains(subject) && told.contains("`note`"), "{told}");
+    assert!(told.contains("the tools of the MCP server `linter`, all of them"), "{told}");
+    let (code, wrong) = run(&place, &["told", "slop", "--subject", "nowhere"])?;
+    assert!(code == Some(1) && wrong.contains("there is no code in `nowhere`"), "{wrong}");
+    // Who sums up comes after all the others.
+    let (code, report) = run(&place, &["told", "report"])?;
+    assert!(code == Some(1) && report.contains("`scope` comes first"), "{report}");
     let (code, early) = run(&place, &["told", "layout"])?;
     assert!(code == Some(1) && early.contains("`scope` comes first"), "{early}");
     Ok(())
 }
 
-/// Who looks again says it again: what it noted before in its part is forgotten, and nothing else.
+/// Who looks again says it again: what it noted before of its subject is forgotten, and nothing else.
 #[test]
 fn who_looks_again_says_it_again() -> Result<()> {
     let place = made("again")?;
@@ -86,7 +87,7 @@ fn who_looks_again_says_it_again() -> Result<()> {
         };
         note::db::add(&index.store, &note)?;
     }
-    let (code, told) = run(&place, &["told", "slop", "--part", "bank"])?;
+    let (code, told) = run(&place, &["told", "slop", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     let left = |author: &str| -> Result<Vec<String>> {
         Ok(note::db::by(&index.store, author)?.iter().map(|note| note.path.clone()).collect())

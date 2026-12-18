@@ -3,6 +3,9 @@ use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use include_dir::{Dir, File};
 use serde::Deserialize;
 
+/// What `after` says of one that comes after all the others.
+pub(crate) const ALL: &str = "*";
+
 /// One, as written in its file.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,17 +14,12 @@ pub struct Definition {
     pub name: String,
     /// What it is for, in a few words.
     pub about: String,
-    /// Those whose work has to hold before it starts.
+    /// Those whose work has to hold before it starts; `*` is all the others, and it sums up what they said.
     #[serde(default)]
     pub after: Vec<String>,
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default)]
     pub writes: Vec<String>,
-    /// What it looks at.
-    #[serde(default)]
-    pub looks: Looks,
-    /// The tools it has, by name.
-    pub tools: Vec<String>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     skills: Vec<String>,
@@ -30,19 +28,6 @@ pub struct Definition {
     pub done: Done,
     /// What it is to do.
     pub brief: String,
-}
-
-/// What one looks at.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Looks {
-    /// All of the code.
-    #[default]
-    Whole,
-    /// A part of the code, while others look at the rest.
-    Parts,
-    /// What the others noted: it comes after all of them, and sums that up.
-    Notes,
 }
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who
@@ -86,12 +71,18 @@ pub struct Skill {
 }
 
 impl Definition {
+    /// Whether it comes after all the others, and sums up what they said.
+    #[must_use]
+    pub fn is_last(&self) -> bool {
+        self.after.iter().any(|one| one == ALL)
+    }
+
     /// What it does with what it finds, and what its answer is.
     pub(crate) fn ends(&self) -> String {
         let (one, name) = (self, &self.name);
         let list =
             |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
-        if one.looks == Looks::Notes {
+        if one.is_last() {
             "You change nothing, and note nothing. Your answer is the report: for whoever has not seen this code, \
              short, and what you say is in the notes."
                 .to_owned()

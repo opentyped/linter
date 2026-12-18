@@ -1,7 +1,6 @@
 name: report
 about: Sums up what the others found, in a report anyone can read.
-looks: notes
-tools: [notes, overview, show, status]
+after: ["*"]
 brief: |
   Write what is wrong with this repository, for someone who has not seen its code, from what the architects
   noted.

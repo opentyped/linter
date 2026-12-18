@@ -7,7 +7,7 @@ use serde::Deserialize;
 use source::Cache;
 use store::note;
 
-use crate::Team;
+use crate::{Team, subject::Subject};
 
 /// What can be asked of architects.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -24,14 +24,14 @@ pub enum Judge {
     /// by `architect`, and who writes the report. Ask this first.
     Plan {},
     /// Say all that one of them is told: what to do, with what, and when it is done. Give it to an agent of
-    /// its own. Refused while one before it is not done. A new look begins: what it noted before, in its part,
+    /// its own. Refused while one before it is not done. A new look begins: what it noted before, of its subject,
     /// is forgotten.
     Architect {
         /// What it is called.
         name: String,
-        /// The part of the code it is to look at: as the plan names it, or a directory; all of it without one.
+        /// The directory it is to judge; all of the code without one. It may look anywhere to understand it.
         #[serde(default)]
-        part: Option<String>,
+        subject: Option<String>,
     },
 }
 
@@ -45,20 +45,20 @@ impl Judge {
         let team = Team::of(directory, cache)?;
         match self {
             Self::Architects {} => Ok(team.says()?.join("\n")),
-            Self::Plan {} => team.plan(&Index::open(directory, cache)?),
-            Self::Architect { name, part } => {
+            Self::Plan {} => team.plan(),
+            Self::Architect { name, subject } => {
                 let (one, index) = (team.ready(name)?, Index::open(directory, cache)?);
-                let part = part.as_ref().map(|part| team.part(&index, part)).transpose()?;
+                let subject = subject.as_ref().map(|it| Subject::of(&index, it)).transpose()?;
                 // Who looks again says it again: what it said before, there, is forgotten.
-                let files = match &part {
-                    Some(part) => part.files.clone(),
+                let files = match &subject {
+                    Some(subject) => subject.files.clone(),
                     None => note::db::by(&index.store, &one.definition.name)?
                         .iter()
                         .map(|it| it.path.clone())
                         .collect(),
                 };
                 note::db::forget(&index.store, &one.definition.name, &files)?;
-                Ok(team.told(one, part.as_ref().map(|part| part.says.as_str())))
+                Ok(team.told(one, subject.as_ref()))
             }
         }
     }

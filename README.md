@@ -71,7 +71,7 @@ search affected src/wallet.ts                 # the files with tests that may br
 
 ```sh
 architect plan                                # which agents to start, in which order, and who writes the report
-architect told slop --part src                # all one of them is told, for a part of the code
+architect told slop --subject src             # all one of them is told, to judge one directory
 architect notes                               # what they found, where it is: `search show` tells it too
 ```
 

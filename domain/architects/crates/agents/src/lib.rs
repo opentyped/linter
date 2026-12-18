@@ -5,11 +5,11 @@
 mod architect;
 mod judge;
 mod order;
-mod parts;
 mod plan;
+mod subject;
 mod team;
 
-pub use architect::{Architect, Definition, Done, Looks, Skill};
+pub use architect::{Architect, Definition, Done, Skill};
 pub use judge::Judge;
 pub use order::ordered;
 pub use team::Team;

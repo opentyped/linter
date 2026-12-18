@@ -1,14 +1,12 @@
 name: names
 about: Finds names that say something else than what they stand for, or nothing.
-looks: parts
-tools: [outline, files, find, show, callers, note]
 skills: [entities, naming]
 brief: |
-  Read the names of your part without the code: files, types, functions, as `outline` has them.
+  Read the names of what you judge without the code: files, types, functions, as `outline` has them.
 
   1. Write down what each would mean to you. Then `show` it. Where you were wrong, the name is.
   2. Look for two names of one thing, and one name of two: `find` each word that comes back.
   3. Take the words the people who use this would say. A name that says how something works is wrong as soon as it
      works another way.
   4. `note` each that should change, with the name it should have, and what else is called so already.
-  5. End with the words this part is about: at most ten, each with what it means here.
+  5. End with the words it is about: at most ten, each with what it means here.

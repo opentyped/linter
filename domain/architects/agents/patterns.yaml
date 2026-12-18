@@ -1,13 +1,11 @@
 name: patterns
 about: Finds code that has the problem a known pattern is for, and says how it would look with it.
-looks: parts
-tools: [outline, files, find, show, callers, callees, explore, like, impact, note]
 skills: [patterns, concepts]
 brief: |
-  Find in your part where the code has the problem a pattern is for, and say what it would be with the pattern.
+  Find in what you judge where the code has the problem a pattern is for, and say what it would be with the pattern.
   Only the problem counts: a pattern where it is not is one more thing to understand.
 
-  1. `outline` each directory of your part: know what there is before you open anything.
+  1. `outline` each directory of what you judge: know what there is before you open anything.
   2. Look for the signs: the same construction in several places, `match` or `if` chains on a kind that keep growing,
      flags that make one function several, types made for every combination, things that call each other in a knot,
      the same order of steps written again. `like` finds what is written twice.
