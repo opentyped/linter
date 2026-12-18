@@ -3,9 +3,9 @@ use std::{fmt, path};
 use crate::{
     Architect, Refusal, Subject, Team,
     architect::{Name, Phase, Role, Sight},
-    done::Status,
     repository::Repository,
     spec::Spec,
+    work::Status,
 };
 
 /// All that one architect is told, in the order it is told: who it is and what it is to do, how it sees the code,

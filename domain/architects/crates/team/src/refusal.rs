@@ -2,8 +2,8 @@ use std::{error::Error, fmt};
 
 use crate::{
     architect::{Defect, Name},
-    done::Lack,
     repository::Path,
+    work::Lack,
 };
 
 /// Why a question has no answer.
