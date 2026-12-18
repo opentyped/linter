@@ -17,7 +17,8 @@ fn check(config: &Config, project: &Project) -> Result {
     let mut found = Vec::new();
     for file in project.files() {
         let mut told = BTreeSet::new();
-        for reference in file.references() {
+        // What the project declares itself is not what is denied by its name.
+        for reference in file.references().into_iter().filter(|reference| !reference.is_own()) {
             let Some(glob) = denied.iter().find(|glob| reference.names(glob)) else { continue };
             if !told.insert(reference.name.text.clone()) {
                 continue;

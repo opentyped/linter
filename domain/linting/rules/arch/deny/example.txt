@@ -9,6 +9,8 @@ deny "std::io::std*" "std::env*"
 deny "std::fs"
 deny "lodash"
 deny "Symfony\\Component\\Process"
+// What the project declares itself is not what a spec denies by the same name.
+deny "exec"
 -- Cargo.toml --
 [package]
 name = "app"
@@ -52,6 +54,12 @@ fn temp() {
 fn read() {
     std::fs::read("a");
     std::fsync();
+}
+
+fn exec() {}
+
+fn run() {
+    exec();
 }
 -- findings --
 Cargo.toml:5: names `diesel`, denied as `diesel`
