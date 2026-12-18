@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 
 import { Header } from "./header";
 import { type Grouping, home } from "./map/box";
+import { Canvas } from "./map/canvas";
 import type { Picked } from "./map/draw";
 import { arrange, type Layout } from "./map/layout";
 import { Legend } from "./map/legend";
-import { Map } from "./map/map";
 import { Inside } from "./panel/box";
 import { Clusters } from "./panel/cluster";
 import { About } from "./panel/file";
@@ -74,7 +74,7 @@ function Look({ repo, problems, onReload }: LookProps) {
       <Header {...{ repo, problems, by, query, onReload }} onBy={setBy} onQuery={setQuery} />
       <main>
         <div className="stage">
-          <Map {...{ layout, wrong }} theme={palette} picked={{ file, box }} onPick={pick} />
+          <Canvas {...{ layout, wrong }} theme={palette} picked={{ file, box }} onPick={pick} />
           <Legend hues={colors} hidden={hidden} onHidden={setHidden} />
         </div>
         <aside>

@@ -17,7 +17,8 @@ type Props = {
 const VIEW = new OrthographicView({ flipY: true });
 const NOTHING: Picked = { file: null, box: null };
 
-export function Map({ layout, theme, wrong, picked, onPick }: Props) {
+/** What the map is drawn on: it is panned and zoomed, and tells what is under the pointer. */
+export function Canvas({ layout, theme, wrong, picked, onPick }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<OrthographicViewState>({ target: [0, 0], zoom: 0 });
   const [over, setOver] = useState<Picked>(NOTHING);
