@@ -9,3 +9,4 @@ mod place;
 
 pub use answer::Answer;
 pub use command::{Command, FOR_PEOPLE};
+pub use gaps::Max;

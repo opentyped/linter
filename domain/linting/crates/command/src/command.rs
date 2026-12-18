@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, gaps, offer, overview, place};
+use crate::{Answer, Max, gaps, offer, overview, place};
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
 /// the code is another.
@@ -44,9 +44,9 @@ pub enum Command {
     /// and what it says of nothing. What Git ignores is left out.
     Gaps {
         /// The most of each kind.
-        #[arg(long, default_value_t = 100)]
-        #[serde(default = "many")]
-        max: usize,
+        #[arg(long, default_value_t)]
+        #[serde(default)]
+        max: Max,
     },
     /// List the rules and languages there are, each on one line.
     Catalog {},
@@ -83,10 +83,6 @@ pub enum Command {
 
 const fn yes() -> bool {
     true
-}
-
-const fn many() -> usize {
-    100
 }
 
 impl Command {

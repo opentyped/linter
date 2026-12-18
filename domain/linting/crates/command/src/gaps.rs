@@ -1,6 +1,10 @@
 //! What differs between the files there are and what arch.spec says of them: what is left to
 //! describe. What Git or the spec ignores is no part of it.
 
+mod max;
+
+pub use max::Max;
+
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
@@ -16,7 +20,7 @@ use spec::{Chain, File, Files, Layers, Spec};
 type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
-pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
+pub(crate) fn answer(arch: &Arch, max: Max) -> Result<String> {
     let repository = arch.project()?;
     let (spec, files) = (&repository.spec, &repository.graph.files);
     // What the spec itself is kept in is nothing to describe.
@@ -172,7 +176,7 @@ fn most<T: Ord>(counts: BTreeMap<T, usize>) -> Vec<(T, usize)> {
 }
 
 /// At most `max` of `lines` below `title`, and how many more there are.
-fn section(title: &str, lines: &[String], max: usize) -> String {
+fn section(title: &str, lines: &[String], Max(max): Max) -> String {
     let mut said = vec![format!("{title}:")];
     said.extend(lines.iter().take(max).map(|line| format!("  {line}")));
     let more = lines.len().saturating_sub(max);
