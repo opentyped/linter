@@ -11,7 +11,7 @@ impl Globs {
     ///
     /// # Errors
     ///
-    /// That the first that is no glob is none.
+    /// When one is no glob: the first of them.
     pub(crate) fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
         let read = |text| Glob::read(text).ok_or_else(|| format!("`{text}` is not a path pattern"));
         texts.into_iter().map(read).collect::<Result<_, _>>().map(Self)

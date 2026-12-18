@@ -8,7 +8,7 @@ pub struct Check {
     rule: Name,
     setting: Setting,
     chain: Chain,
-    written: String,
+    text: String,
     excepts: Vec<Scope>,
     line: Line,
 }
@@ -25,8 +25,8 @@ impl Check {
         let setting = node.setting(&|inner| !is_except(inner))?;
         let excepts = node.inside().into_iter().filter(|inner| is_except(*inner));
         let excepts = excepts.map(Scope::justified).collect::<Result<_, _>>()?;
-        let (rule, written) = (Name::from(node.word()), node.written().to_owned());
-        Ok(Self { rule, setting, chain: chain.clone(), written, excepts, line: node.line() })
+        let (rule, text) = (Name::from(node.word()), node.written().to_owned());
+        Ok(Self { rule, setting, chain: chain.clone(), text, excepts, line: node.line() })
     }
 
     /// The name of the rule that judges it.
@@ -50,7 +50,7 @@ impl Check {
     /// It as written.
     #[must_use]
     pub fn text(&self) -> &str {
-        &self.written
+        &self.text
     }
 
     /// Where it does not hold.
