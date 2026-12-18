@@ -1,6 +1,6 @@
 use std::path;
 
-use crate::{Subject, architect::Globs, repository::Path};
+use crate::{Subject, architect::Globs};
 
 /// How an architect sees the code.
 #[derive(Clone, Copy, Debug)]
@@ -30,14 +30,5 @@ impl Sight<'_> {
                 )
             }
         }
-    }
-
-    /// What it is told of its subject, the directory at `path`: one that sees the code may look around it.
-    pub(crate) fn subject(self, path: &Path) -> String {
-        let around = match self {
-            Self::Tools => " Look anywhere else that helps you understand it.",
-            Self::Files(_) => "",
-        };
-        format!("Your subject is what is in `{path}`: judge that.{around}")
     }
 }
