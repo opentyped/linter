@@ -2,7 +2,7 @@
 //! What Git or the spec ignores is no part of it.
 
 mod counts;
-mod ending;
+mod extension;
 mod fold;
 mod hole;
 mod imports;

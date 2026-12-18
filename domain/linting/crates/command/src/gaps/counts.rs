@@ -63,12 +63,12 @@ impl<K: Ord + Display> Display for CountMap<K> {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::ending::Ending, CountMap};
+    use super::{super::extension::Extension, CountMap};
 
     #[test]
     fn says_the_most_first() {
-        let endings: CountMap<Ending> =
-            ["a/b.ts", "c.sql", "d.ts", "Makefile"].map(Ending::from).into_iter().collect();
-        assert_eq!(endings.to_string(), "2 .ts, 1 .sql, 1 Makefile");
+        let extensions: CountMap<Extension> =
+            ["a/b.ts", "c.sql", "d.ts", "Makefile"].map(Extension::from).into_iter().collect();
+        assert_eq!(extensions.to_string(), "2 .ts, 1 .sql, 1 Makefile");
     }
 }
