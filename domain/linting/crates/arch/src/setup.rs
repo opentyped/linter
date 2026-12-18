@@ -54,7 +54,8 @@ impl<'a> Setup<'a> {
     ///
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
-        let Files { all, untracked } = Files::of(&self.modules.root)?;
+        let root = &self.modules.root;
+        let Files { all, untracked } = source::Repository::open(root)?.files(root)?;
         let graph = self.graph(all)?;
         let (root, untracked) = (self.modules.root.clone(), untracked.into_iter().collect());
         Ok(Repository { root, spec: self.spec.clone(), graph, untracked })

@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use source::{Cache, Files, Folder, Modules, digest, is_remote};
+use source::{Cache, Files, Folder, Modules, Repository, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
@@ -73,7 +73,7 @@ impl Arch {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }
-        let Files { all, .. } = Files::of(&directory)?;
+        let Files { all, .. } = Repository::open(&directory)?.files(&directory)?;
         let text = beginning(&all, catalog)?;
         let folder = Folder { root: directory.clone(), directory };
         let arch = Self { folder, text, cache: cache.clone() };

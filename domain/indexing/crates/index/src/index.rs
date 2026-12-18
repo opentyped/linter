@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Files, Folder};
+use source::{Cache, Code, Folder, Repository};
 use store::{Declaration, Directory, Reading, Stamp, Store};
 
 use crate::{
@@ -89,7 +89,7 @@ impl Index {
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.folder.root;
-        let mut files = Files::of(root)?.all;
+        let mut files = Repository::open(root)?.files(root)?.all;
         files.retain(|path| !self.location.holds(path));
         let fingerprint = Fingerprint::of(root, &files, self.has_model())?;
         let stamp = Stamp::from(fingerprint.as_ref());
@@ -170,7 +170,7 @@ impl Index {
 
 /// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
 fn repository(directory: &Path) -> Result<Folder> {
-    let top = Files::root(directory)?;
-    let has_place = |above: &Path| Location::has_arch(above) || above == top;
+    let repository = Repository::open(directory)?;
+    let has_place = |above: &Path| Location::has_arch(above) || above == repository.top();
     Folder::find(directory, has_place)?.context("it is in no directory")
 }

@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context as _, Result, ensure};
 
-use crate::Files;
+use crate::Repository;
 
 /// The directory of a repository, and the one in it paths are from.
 #[derive(Clone, Debug)]
@@ -29,10 +29,10 @@ impl Folder {
         let full = directory.canonicalize();
         let directory = full.with_context(|| directory.display().to_string())?;
         // What is in no repository has no edge.
-        let top = Files::root(&directory).ok();
+        let top = Repository::open(&directory).ok();
         let mut inside = directory
             .ancestors()
-            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top)));
+            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top.top())));
         let root = inside.find(|above| is(above)).map(Path::to_owned);
         Ok(root.map(|root| Self { root, directory }))
     }
