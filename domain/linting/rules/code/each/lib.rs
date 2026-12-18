@@ -10,6 +10,8 @@
 //! ```
 
 mod expect;
+mod name;
+mod param;
 mod pattern;
 mod requirement;
 mod select;
