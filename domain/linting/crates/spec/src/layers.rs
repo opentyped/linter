@@ -1,8 +1,8 @@
 use std::{iter::once, slice::Iter};
 
 use crate::{
-    chain::Chain, file::File, files::Files, layer::Layer, name::Name, overlap::Overlap, path::Path,
-    place::Place, unmatched::Unmatched,
+    chain::Chain, file::File, files::Files, instance::Instance, layer::Layer, name::Name,
+    overlap::Overlap, path::Path, unmatched::Unmatched,
 };
 
 /// Layers beside each other, in the order written.
@@ -25,28 +25,30 @@ impl<'a> Layers<'a> {
         layers.find(last)
     }
 
-    /// The layers `file` is in, the outermost first. Those beside each other are tried in the order written, and
-    /// the first that claims it holds it; those inside it are tried on its path below the instance.
+    /// The instances of layers `file` is in, the outermost first. Those beside each other are tried in the order
+    /// written, and the first that claims it holds it; those inside it are tried on its path below the instance.
     #[must_use]
-    pub fn place(self, file: &File) -> Vec<Place> {
-        self.place_below(file, &Path::default())
+    pub fn place(self, file: &File) -> Vec<Instance> {
+        self.place_below(file, &Chain::default(), &Path::default())
     }
 
-    fn place_below(self, file: &File, base: &Path) -> Vec<Place> {
+    /// The same, of these layers inside those of `around`, whose instance is at `base`.
+    fn place_below(self, file: &File, around: &Chain, base: &Path) -> Vec<Instance> {
         let Some((layer, claim)) =
             self.0.iter().find_map(|layer| Some((layer, layer.claim(file)?)))
         else {
             return Vec::new();
         };
-        let place = Place {
+        let instance = Instance {
+            around: around.clone(),
             layer: layer.name().clone(),
-            instance: base.join(&claim.path),
+            path: base.join(&claim.path),
             level: layer.level(),
         };
-        let inner = file
-            .within(&claim)
-            .map(|below| Self(layer.inner()).place_below(&below, &place.instance));
-        once(place).chain(inner.into_iter().flatten()).collect()
+        let inner = file.within(&claim).map(|below| {
+            Self(layer.inner()).place_below(&below, &instance.chain(), &instance.path)
+        });
+        once(instance).chain(inner.into_iter().flatten()).collect()
     }
 
     /// For each of `files`, the first two layers beside each other that both claim it, going down the layers that

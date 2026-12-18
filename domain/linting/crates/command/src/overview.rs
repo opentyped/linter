@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Repository, locate};
 use graph::{DeclarationId, File, Graph, Reference, Target};
-use spec::{Chain, Description, Glob, Layer, Place, Spec};
+use spec::{Chain, Description, Glob, Instance, Layer, Spec};
 
 use self::{extent::Extent, size::Size, top::Top};
 use crate::chains;
@@ -41,7 +41,7 @@ impl Overview {
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Repository { spec, graph, .. } = arch.project()?;
-        let places: Vec<Vec<Place>> =
+        let places: Vec<Vec<Instance>> =
             graph.files.iter().map(|file| spec.layers().place(&locate(file))).collect();
         let mut overview = Self {
             spec,
@@ -62,12 +62,12 @@ impl Overview {
     }
 
     /// Counts the file at `path`, of `lines`, in each layer of `places`, or at its top when it is in none.
-    fn add(&mut self, path: &str, places: &[Place], lines: usize) {
+    fn add(&mut self, path: &str, places: &[Instance], lines: usize) {
         if places.is_empty() {
             self.tops.entry(Top::from(path)).or_default().add(lines);
         }
-        for (place, chain) in places.iter().zip(chains::of_places(places)) {
-            self.extents.entry(chain).or_default().add(&place.instance, lines);
+        for instance in places {
+            self.extents.entry(instance.chain()).or_default().add(&instance.path, lines);
         }
     }
 
@@ -121,8 +121,8 @@ fn lines(graph: &Graph, file: &File) -> usize {
 /// meant.
 fn uses<'a>(
     graph: &'a Graph,
-    places: &'a [Vec<Place>],
-) -> impl Iterator<Item = (&'a [Place], &'a [Place])> {
+    places: &'a [Vec<Instance>],
+) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
     let file = |node: DeclarationId| graph.nodes[node.index()].file;
     let named = move |reference: &Reference| {
         let to = match (reference.to, &reference.target) {
@@ -137,9 +137,9 @@ fn uses<'a>(
 
 /// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
 /// when either is in no layer there, as within one layer, or in none.
-fn parting(from: &[Place], to: &[Place]) -> Option<(Chain, Chain)> {
+fn parting(from: &[Instance], to: &[Instance]) -> Option<(Chain, Chain)> {
     let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
-    Some((chains::of_places(from).nth(same)?, chains::of_places(to).nth(same)?))
+    Some((from.get(same)?.chain(), to.get(same)?.chain()))
 }
 
 /// Each layer, those inside it further in; then what is in no layer, and how many files the spec ignores.

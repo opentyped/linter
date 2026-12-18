@@ -6,10 +6,9 @@ use std::{
 
 use arch::locate;
 use graph::File;
-use spec::{Chain, Layers};
+use spec::{Chain, Instance, Layers};
 
 use super::{entry::Entry, section::Section};
-use crate::chains;
 
 /// Where the spec has no layer for a file: at the top, or in a layer that has layers inside it, but in none of
 /// them.
@@ -25,7 +24,7 @@ impl Hole {
     /// Where `layers` have no place for `file`; nothing when they have one.
     fn of(layers: Layers, file: &File) -> Option<Self> {
         let places = layers.place(&locate(file));
-        let Some(chain) = chains::of_places(&places).last() else { return Some(Self::Top) };
+        let Some(chain) = places.last().map(Instance::chain) else { return Some(Self::Top) };
         let layer = layers.get(&chain)?;
         (!layer.inner().is_empty()).then_some(Self::Inside(chain))
     }

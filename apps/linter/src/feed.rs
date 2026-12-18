@@ -53,9 +53,7 @@ impl Sent {
                 path: file.path.clone(),
                 lines: graph.nodes_of(file)[0].declaration.size(),
                 test: file.test,
-                places: places
-                    .map(|place| (place.layer.to_string(), place.instance.into()))
-                    .collect(),
+                places: places.map(|place| (place.layer.to_string(), place.path.into())).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };

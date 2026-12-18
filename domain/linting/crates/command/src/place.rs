@@ -3,9 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::Arch;
 use serde::{Serialize, Serializer};
-use spec::{Chain, Check, Path, Place, Spec};
-
-use crate::chains;
+use spec::{Chain, Check, Instance, Path, Spec};
 
 /// Where a file is, or would be: the layers it is in, and what it is held to there. It is asked before the file is
 /// written, and need not be there.
@@ -53,15 +51,15 @@ impl Placement {
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
         let (spec, path) = (arch.spec()?, arch.folder.path(path)?);
         let places = spec.layers().place(&arch::place(arch, &path)?);
-        let layer = |(place, chain): (&Place, Chain)| Layer {
-            name: place.level.map_or_else(
-                || place.layer.to_string(),
-                |level| format!("{} [{level}]", place.layer),
+        let layer = |instance: &Instance| Layer {
+            name: instance.level.map_or_else(
+                || instance.layer.to_string(),
+                |level| format!("{} [{level}]", instance.layer),
             ),
-            within: place.instance.to_string(),
-            checks: checks(&spec, &chain),
+            within: instance.path.to_string(),
+            checks: checks(&spec, &instance.chain()),
         };
-        let layers = places.iter().zip(chains::of_places(&places)).map(layer).collect();
+        let layers = places.iter().map(layer).collect();
         let note = Note::of(&spec, &Path::from(&*path));
         Ok(Self { layers, everywhere: checks(&spec, &Chain::default()), note, path })
     }

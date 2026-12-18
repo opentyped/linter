@@ -49,12 +49,12 @@ twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Li
 twin!(spec::Level => Level: Std, External, Domain, Entrypoint);
 twin!(manifest::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
-impl From<spec::Place> for Place {
-    fn from(place: spec::Place) -> Self {
+impl From<spec::Instance> for Place {
+    fn from(instance: spec::Instance) -> Self {
         Self {
-            layer: place.layer.to_string(),
-            instance: place.instance.into(),
-            level: place.level.map(Level::from),
+            layer: instance.layer.to_string(),
+            instance: instance.path.into(),
+            level: instance.level.map(Level::from),
         }
     }
 }
@@ -122,9 +122,8 @@ impl Request {
             let places = layout.of(at);
             if places.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
                 // At the top, the instance is the root.
-                let instance = depth
-                    .checked_sub(1)
-                    .map_or("", |innermost| places[innermost].instance.as_str());
+                let instance =
+                    depth.checked_sub(1).map_or("", |innermost| places[innermost].path.as_str());
                 request.add(file, instance, repository);
             }
         }
