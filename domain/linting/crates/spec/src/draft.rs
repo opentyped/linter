@@ -116,13 +116,8 @@ impl Draft {
             }
             Some(Keyword::Layer) => {
                 let layer = Layer::read(node, level)?;
-                // The layer has read its `describe`.
-                let inner: Vec<Node> = node
-                    .inside()
-                    .into_iter()
-                    .filter(|inner| inner.keyword() != Some(Keyword::Describe))
-                    .collect();
-                let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
+                let inner =
+                    self.read_nodes(&node.inside(), &around.plus(layer.name()), layer.level())?;
                 if layers.iter().any(|known| known.name() == layer.name()) {
                     return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
                 }
@@ -133,6 +128,8 @@ impl Draft {
             Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
             Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
             Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
+            // In a layer, `describe` is what the layer says of itself, and the layer has read it.
+            Some(Keyword::Describe) if !around.is_top() => {}
             // At the top, `describe` is a check, of a rule nobody declares.
             Some(Keyword::Describe) | None => self.checks.push(Check::read(node, around)?),
         }
