@@ -1,8 +1,7 @@
 use std::{error::Error, fmt};
 
 use crate::{
-    Defect,
-    architect::{Lack, Name},
+    architect::{Defect, Lack, Name},
     repository::Path,
 };
 

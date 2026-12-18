@@ -1,5 +1,7 @@
+mod clash;
 mod condition;
 mod conditions;
+mod defect;
 mod file;
 mod glob;
 mod globs;
@@ -16,8 +18,10 @@ mod waits;
 use anyhow::Result;
 use file::File;
 
+pub(crate) use clash::Clash;
 pub(crate) use condition::Condition;
 pub(crate) use conditions::Conditions;
+pub(crate) use defect::Defect;
 pub(crate) use glob::Glob;
 pub(crate) use globs::Globs;
 pub(crate) use lack::Lack;
@@ -29,8 +33,6 @@ pub(crate) use skill::Skill;
 pub(crate) use status::Status;
 pub(crate) use template::Template;
 pub(crate) use waits::Waits;
-
-use crate::Defect;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]

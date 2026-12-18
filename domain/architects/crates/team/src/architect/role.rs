@@ -1,6 +1,6 @@
 use crate::{
-    Clash, Defect, Subject,
-    architect::{Conditions, Globs, Name, Phase, Sight, Status, Waits},
+    Subject,
+    architect::{Clash, Conditions, Defect, Globs, Name, Phase, Sight, Status, Waits},
     repository::Repository,
     spec::Spec,
 };
@@ -51,9 +51,9 @@ impl Role {
         let contradiction = |clash| Err(Defect::Contradiction(name.clone(), clash));
         match waits {
             Waits::All if says_nothing => Ok(Self::Summarizer),
-            Waits::All => contradiction(Clash::Summarizer),
+            Waits::All => contradiction(Clash::AllAndAuthor),
             Waits::On(_) if says_nothing => Ok(Self::Reviewer),
-            Waits::On(_) if changes.is_empty() => contradiction(Clash::Reviewer),
+            Waits::On(_) if changes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
             Waits::On(_) if reads.is_empty() => Ok(Self::Author { changes, done }),
             Waits::On(_) => Ok(Self::BlindAuthor { changes, reads, done }),
         }

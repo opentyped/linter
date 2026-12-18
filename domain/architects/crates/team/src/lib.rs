@@ -6,7 +6,6 @@
 mod architect;
 mod brief;
 mod builtin;
-mod defect;
 mod index;
 mod plan;
 mod question;
@@ -20,7 +19,6 @@ mod team;
 pub(crate) use architect::Architect;
 pub use architect::Name;
 pub(crate) use brief::Brief;
-pub(crate) use defect::{Clash, Defect};
 pub(crate) use plan::Plan;
 pub use question::{Question, order};
 pub(crate) use refusal::Refusal;

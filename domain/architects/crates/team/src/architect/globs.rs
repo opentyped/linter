@@ -1,8 +1,8 @@
 use std::fmt;
 
 use crate::{
-    Defect, Subject,
-    architect::{Glob, Template},
+    Subject,
+    architect::{Defect, Glob, Template},
 };
 
 /// Several patterns of paths, as an architect's file lists them.
