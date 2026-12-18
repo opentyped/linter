@@ -26,11 +26,6 @@ impl Span {
     pub const fn contains(self, other: Self) -> bool {
         self.start <= other.start && other.end <= self.end
     }
-
-    /// The same, as the standard library has it.
-    pub(crate) const fn range(self) -> Range<usize> {
-        self.start..self.end
-    }
 }
 
 impl From<Range<usize>> for Span {

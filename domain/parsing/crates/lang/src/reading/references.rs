@@ -79,7 +79,10 @@ fn reference(
     declarations: &Declarations,
 ) -> Reference {
     let written = match one.get(Capture::Arguments) {
-        None if one.has(Capture::Rest) => text.span(one.bytes(node)).to_owned(),
+        None if one.has(Capture::Rest) => {
+            let bytes = one.bytes(node);
+            text.text[bytes.start..bytes.end].to_owned()
+        }
         arguments => text.called(node, arguments),
     };
     let modules = &text.language.definition.modules;

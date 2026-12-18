@@ -2,7 +2,7 @@
 
 use tree_sitter::Node;
 
-use crate::{Language, Lines, Span};
+use crate::{Language, Lines};
 
 /// The text of a file, and the language it is written in.
 #[derive(Clone, Copy)]
@@ -12,11 +12,6 @@ pub(crate) struct Text<'a> {
 }
 
 impl<'a> Text<'a> {
-    /// The text of `span`.
-    pub(crate) fn span(self, span: Span) -> &'a str {
-        &self.text[span.range()]
-    }
-
     /// The text of `node`.
     pub(crate) fn text(self, node: Node) -> &'a str {
         &self.text[node.byte_range()]
