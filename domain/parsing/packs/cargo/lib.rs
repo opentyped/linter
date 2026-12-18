@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Called, Dependency, Entry, Fit, Key, Layout, Members, Offer, Offers, Pack, Package, Parent,
-    Path, Pattern, Purpose, Range, Replacement, Source, Stated, Text, Version, Workspace,
+    Dependency, Entry, Fit, Key, Layout, Members, Name, Offer, Offers, Pack, Package, Parent,
+    Pattern, Place, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
     toml::{Item, Root},
 };
 use semver::{Version as Exact, VersionReq};
@@ -34,7 +34,7 @@ impl Pack for Cargo {
             let targets = document.at(&["target"]).into_iter().flat_map(Item::entries);
             // Which it is of two that differ is for who builds it.
             let some = targets.flat_map(|(_, target)| listed(target, table));
-            let some = some.map(|one| Dependency { requirement: Stated::Unknown, ..one });
+            let some = some.map(|one| Dependency { requirement: Requirement::Unknown, ..one });
             let all = listed(document, table).chain(some);
             all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
         });
@@ -42,15 +42,15 @@ impl Pack for Cargo {
         let library = text_at(&["lib", "name"]).map(str::to_owned);
         let workspace = document.at(&["workspace"]);
         let inherits = match text_at(&["package", "workspace"]) {
-            Some(path) => Some(Parent::At { path: path.into(), name: None, version: None }),
+            Some(path) => Some(Parent::At(Place { path: path.into(), name: None, version: None })),
             None if workspace.is_none() => Some(Parent::Nearest),
             None => None,
         };
         let version = match document.at(&["package", "version"]) {
-            Some(version) => {
-                version.text().map_or(Stated::Unknown, |it| Version::written(Some(it)).into())
-            }
-            None => Version::written(Some("0.0.0")).into(),
+            Some(version) => version
+                .text()
+                .map_or(Version::Unknown, |it| Version::written(Some(it)).unwrap_or_default()),
+            None => Version::Said("0.0.0".to_owned()),
         };
         Ok(Package {
             // Code calls a package as its library, which is called as the package if not said.
@@ -60,21 +60,21 @@ impl Pack for Cargo {
             workspace: workspace.map(together),
             layout: layout(document),
             dependencies: dependencies.collect(),
+            replacements: patched(document).collect(),
             ..Package::named(name)
-        }
-        .replacing(patched(document)))
+        })
     }
 
     /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
-    fn fits(version: Option<&Version>, range: &Range) -> Fit {
-        match (VersionReq::parse(range.as_ref()), version.map(|it| Exact::parse(it.as_ref()))) {
+    fn fits(version: Option<&str>, range: &str) -> Fit {
+        match (VersionReq::parse(range), version.map(Exact::parse)) {
             (Ok(range), Some(Ok(version))) => range.matches(&version).into(),
             _ => Fit::Unknown,
         }
     }
 }
 
-pack::module!(Cargo);
+pack::guest!(Cargo);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
 fn together(workspace: Item) -> Workspace {
@@ -96,7 +96,7 @@ fn patched(document: Item) -> impl Iterator<Item = Replacement> {
         let published = registry.name == "crates-io";
         packages.entries().map(move |(key, how)| Replacement {
             // One of another place is not told from the rest by its name.
-            version: if published { Stated::Unsaid } else { Stated::Unknown },
+            version: if published { Version::Unsaid } else { Version::Unknown },
             when_fits: true,
             by: dependency(key, how),
         })
@@ -120,11 +120,7 @@ fn layout(document: Item) -> Layout {
     }
     let library = document.at(&["lib", "path"]).and_then(Item::text).into_iter();
     let entry = |path: &str| Entry { name: String::new(), path: path.into() };
-    Layout {
-        roots: roots.into_iter().map(Path::from).collect(),
-        programs: vec!["src/bin".into()],
-        entries: library.map(entry).collect(),
-    }
+    Layout { roots, programs: vec!["src/bin".into()], entries: library.map(entry).collect() }
 }
 
 /// What the table called `table` in `value` says is needed.
@@ -146,15 +142,15 @@ fn dependency(key: Key, how: Item) -> Dependency {
     let other = said("package");
     Dependency {
         called: match other {
-            Some(_) => Called::Renamed(written(key.name)),
-            None => Called::Package(written(key.name)),
+            Some(_) => Name::Given(written(key.name)),
+            None => Name::Own(written(key.name)),
         },
-        requirement: match Range::written(how.text().or_else(|| said("version"))) {
+        requirement: match Requirement::written(how.text().or_else(|| said("version"))) {
             // Any: only what is inherited has it from above.
-            None if !inherits => Stated::Unknown,
+            None if !inherits => Requirement::Unknown,
             // One of another registry is another package.
-            _ if said("registry").is_some() => Stated::Unknown,
-            range => range.into(),
+            _ if said("registry").is_some() => Requirement::Unknown,
+            requirement => requirement.unwrap_or_default(),
         },
         source,
         optional: how.at(&["optional"]).and_then(Item::boolean) == Some(true),
@@ -166,7 +162,7 @@ fn dependency(key: Key, how: Item) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result};
-    use pack::{Called, Line, Offers, Parent, Purpose, Source, Stated, Text};
+    use pack::{Name, Offers, Parent, Purpose, Requirement, Source, Text};
 
     use pack::Pack as _;
 
@@ -193,13 +189,13 @@ mod tests {
         let said = Cargo::manifest(&Text::from(TEXT), &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
         assert_eq!(said.layout.roots.len(), 2);
-        assert_eq!(said.layout.entries[0].path, "lib/lib.rs".into());
+        assert_eq!(said.layout.entries[0].path, "lib/lib.rs");
         assert_eq!(said.inherits, Some(Parent::Nearest));
         let all = said.dependencies.iter().chain(said.replacements.iter().map(|one| &one.by));
         let find = |name: &str| {
             let called = |one: &&pack::Dependency| match &one.called {
-                Called::Package(it) | Called::Renamed(it) => it == name,
-                Called::Unnamed => false,
+                Name::Own(it) | Name::Given(it) => it == name,
+                Name::Namespaced => false,
             };
             all.clone().find(called)
         };
@@ -207,11 +203,14 @@ mod tests {
             find("serde").is_some_and(|one| one.source == Source::Inherited("serde".to_owned()))
         );
         assert!(find("web").is_some_and(|one| one.package == "ureq"
-            && one.called == Called::Renamed("web".to_owned())
-            && one.line == Line::from(9)));
-        assert!(find("near").is_some_and(|one| one.source == Source::Local("../near".into())));
+            && one.called == Name::Given("web".to_owned())
+            && one.line == 9));
+        assert!(find("near").is_some_and(|one| one.source == Source::Local("../near".to_owned())));
         let far = find("far").context("no `far`")?;
-        assert_eq!((&far.requirement, far.purpose), (&Stated::Unknown, Some(Purpose::Development)));
+        assert_eq!(
+            (&far.requirement, far.purpose),
+            (&Requirement::Unknown, Some(Purpose::Development))
+        );
         assert!(find("log").is_some());
         Ok(())
     }
@@ -221,7 +220,7 @@ mod tests {
         let said = Cargo::manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
         let shared = said.workspace.context("is no workspace")?;
         let Offers::Known(offers) = shared.offers else { anyhow::bail!("offers more") };
-        assert_eq!(offers[0].dependency.requirement, pack::Range::written(Some("1")).into());
+        assert_eq!(offers[0].dependency.requirement, Requirement::Said("1".to_owned()));
         assert_eq!(said.inherits, None);
         Ok(())
     }

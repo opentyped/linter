@@ -34,12 +34,12 @@ impl<'a> Document<'a> {
         Self::read(text, &STRICT)
     }
 
-    /// `text`, read as settings are written: with comments, and commas after the last.
+    /// `text`, read as JSON with comments: comments, and commas after the last, are allowed.
     ///
     /// # Errors
     ///
     /// When it is not that either, or empty.
-    pub fn settings(text: &'a Text) -> Result<Self> {
+    pub fn jsonc(text: &'a Text) -> Result<Self> {
         let options = ParseOptions { allow_comments: true, allow_trailing_commas: true, ..STRICT };
         Self::read(text, &options)
     }
@@ -79,7 +79,7 @@ mod tests {
         for wrong in ["", "{ \"a\": 1, }", "{ a: 1 }", "{} // no"] {
             assert!(Document::strict(&Text::from(wrong)).is_err(), "{wrong}");
         }
-        Document::settings(&Text::from("{ \"a\": 1, } // yes"))?;
+        Document::jsonc(&Text::from("{ \"a\": 1, } // yes"))?;
         Ok(())
     }
 }

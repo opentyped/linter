@@ -169,17 +169,17 @@ fn depends(resolver: &Resolver, from: &Package, node: u32, stated: &Dependency) 
         package.and_then(|package| resolver.modules.entry(package))
     };
     let lead = match &stated.source {
-        Source::Directory(directory) => here(directory)
+        Source::Local(directory) => here(directory)
             .map_or(Resolution::Target(Target::Unknown), |file| Resolution::file(files, file)),
         Source::Unknown
         | Source::Inherited(_)
-        | Source::Project
-        | Source::Together
+        | Source::Member
+        | Source::Linked
         | Source::Registry
         | Source::Address(_) => Resolution::Target(Target::External(stated.package.clone())),
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
-    let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
+    let text = stated.called.text().unwrap_or(&stated.package).to_owned();
     let reference = Reference::new(node, stated.line, Name::imported(text), lead, files);
     Reference { imported: true, ..reference }
 }

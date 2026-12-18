@@ -1,6 +1,6 @@
-use anyhow::Result;
+use anyhow::{Result, bail};
 
-use crate::{Fit, Mapping, Package, Range, Text, Version, Workspace, refusal::Refusal};
+use crate::{Fit, Package, Text, Workspace, mapping::Mapping};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.
@@ -12,7 +12,7 @@ pub trait Pack {
     ///
     /// When it cannot be read, or the manager has no manifest.
     fn manifest(_: &Text, _: &[Text]) -> Result<Package> {
-        Err(Refusal::Manifest.into())
+        bail!("there is no manifest to read")
     }
 
     /// What the file that is `text`, and only says what a workspace is, says.
@@ -21,21 +21,22 @@ pub trait Pack {
     ///
     /// When it cannot be read, or the manager has no such file.
     fn workspace(_: &Text) -> Result<Workspace> {
-        Err(Refusal::Workspace.into())
+        bail!("this manager has no such file")
     }
 
-    /// The names the file called `name`, that is `text`, gives to paths.
+    /// What the file called `name`, that is `text`, says of names it gives to paths.
     ///
     /// # Errors
     ///
     /// When it cannot be read, or nothing of the manager gives such names.
-    fn names(_: &str, _: &Text) -> Result<Mapping> {
-        Err(Refusal::Names.into())
+    fn mapping(_: &str, _: &Text) -> Result<Mapping> {
+        bail!("nothing here has such names")
     }
 
-    /// Whether a package of `version`, if it says one, is what `range` asks for.
+    /// Whether a package of `version`, if it says one, is one that `range` takes: both as
+    /// written, without the blanks around them.
     #[must_use]
-    fn fits(_: Option<&Version>, _: &Range) -> Fit {
+    fn fits(_: Option<&str>, _: &str) -> Fit {
         Fit::Unknown
     }
 }

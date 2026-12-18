@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::Language;
-use manifest::{Dependency, Package, Reach, Settings, Source};
+use manifest::{Dependency, Package, Settings, Source, Visibility};
 use word::path::starts;
 
 use crate::File;
@@ -54,12 +54,12 @@ impl<'a> Packages<'a> {
     ) -> Option<&'a Dependency> {
         let separator = &language.imports().separator;
         let around = self.around(language, file);
-        let far = around.first()?.manifest.reach == Reach::Around;
+        let far = around.first()?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
-            let needs = needs
-                .filter(|one| one.called.as_ref().is_some_and(|it| starts(text, it, separator)));
-            needs.max_by_key(|one| one.called.as_ref().map_or(0, String::len))
+            let needs =
+                needs.filter(|one| one.called.text().is_some_and(|it| starts(text, it, separator)));
+            needs.max_by_key(|one| one.called.text().map_or(0, str::len))
         })
     }
 
@@ -73,15 +73,15 @@ impl<'a> Packages<'a> {
     ) -> Option<(&'a Package, usize)> {
         let separator = &language.imports().separator;
         if let Some(one) = self.dependency(language, file, text) {
-            let Source::Directory(directory) = &one.source else { return None };
-            let called = one.called.as_ref().map_or(0, String::len);
+            let Source::Local(directory) = &one.source else { return None };
+            let called = one.called.text().map_or(0, str::len);
             return Some((self.of(language).find(|one| one.directory() == directory)?, called));
         }
         let near = self.around(language, file).into_iter().next();
         let reached = |one: &&Package| {
-            near.is_none_or(|near| match near.manifest.reach {
-                Reach::Needed | Reach::Through => near.path == one.path,
-                Reach::Together | Reach::Around => {
+            near.is_none_or(|near| match near.manifest.visibility {
+                Visibility::Declared | Visibility::Transitive => near.path == one.path,
+                Visibility::Workspace | Visibility::Installed => {
                     let linked = near.links == Some(true) && near.is_beside(one);
                     linked || near.path == one.path
                 }

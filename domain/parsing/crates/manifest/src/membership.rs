@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pathfinding::prelude::dfs_reach;
 
-use crate::{Replacement, Workspace, answer::Answer, manifests::ManifestMap};
+use crate::{Reach, Replacement, Workspace, answer::Answer, manifests::ManifestMap};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
 /// and those of a member that is a workspace itself, however deep.
@@ -53,9 +53,9 @@ impl<'a> Membership<'a> {
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
     pub(crate) fn links(&self, path: &str) -> Answer {
-        let mut links = self.workspaces_of(path).iter().map(|at| self.workspaces[*at].says.links);
+        let mut links = self.workspaces_of(path).iter().map(|at| self.workspaces[*at].says.linking);
         match links.next() {
-            Some(Some(first)) if links.all(|one| one == Some(first)) => Answer::from(Some(first)),
+            Some(first) if links.all(|one| one == first) => Answer::from(first),
             _ => Answer::Unknown,
         }
     }
@@ -69,15 +69,20 @@ impl<'a> Membership<'a> {
             self.workspaces_of(path).iter().map(|at| &self.workspaces[*at]).collect();
         let Some(nearest) = around.iter().map(|one| one.directory()).max_by_key(|it| it.len())
         else {
-            return self.manifests.get(path).into_iter().flat_map(|one| &one.instead).collect();
+            return self
+                .manifests
+                .get(path)
+                .into_iter()
+                .flat_map(|one| &one.replacements)
+                .collect();
         };
         let there: Vec<&Workspace> =
             around.into_iter().filter(|one| one.directory() == nearest).collect();
-        let said = there.iter().flat_map(|one| &one.says.instead);
-        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.instead);
-        let joint = there.iter().any(|one| one.says.joint);
+        let said = there.iter().flat_map(|one| &one.says.replacements);
+        let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
+        let joint = there.iter().any(|one| one.says.reach == Reach::Workspace);
         let beside = self.manifests.into_iter().filter(|(one, _)| joint && self.beside(one, path));
-        said.chain(roots).chain(beside.flat_map(|(_, one)| &one.instead)).collect()
+        said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
     }
 
     /// The manifests of the family.

@@ -2,8 +2,8 @@
 
 use anyhow::{Context as _, Result, ensure};
 use pack::{
-    Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Range, Reach,
-    Replacement, Source, Stated, Text, Version, Visibility, Workspace,
+    Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Reach, Replacement,
+    Requirement, Source, Text, Version, Visibility, Workspace,
 };
 
 /// Go's modules, as `go.mod` and `go.work` say.
@@ -23,7 +23,7 @@ impl Pack for Go {
                     let purpose =
                         if is_indirect(&comment) { Purpose::Indirect } else { Purpose::Use };
                     dependencies.push(Dependency {
-                        requirement: Range::written(Some(version)).into(),
+                        requirement: Requirement::written(Some(version)).unwrap_or_default(),
                         purpose: Some(purpose),
                         ..Dependency::on(module, line)
                     });
@@ -51,7 +51,7 @@ impl Pack for Go {
             }
         }
         Ok(Package {
-            layout: Layout { roots: vec!["".into()], ..Layout::default() },
+            layout: Layout { roots: vec![String::new()], ..Layout::default() },
             dependencies,
             visibility: Visibility::Workspace,
             replacements: instead,
@@ -72,21 +72,21 @@ impl Pack for Go {
         }
         // Its own directory is one of them only when it says so.
         let members = Members::of(members).without_root();
-        Ok(Workspace { replacements: instead, reach: Reach::Shared, ..Workspace::of(members) })
+        Ok(Workspace { replacements: instead, reach: Reach::Workspace, ..Workspace::of(members) })
     }
 
     /// A module of the workspace is taken whatever version is asked for.
-    fn fits(_: Option<&Version>, _: &Range) -> Fit {
+    fn fits(_: Option<&str>, _: &str) -> Fit {
         Fit::Yes
     }
 }
 
-pack::module!(Go);
+pack::guest!(Go);
 
 /// `module [version] => directory` or `=> other version`: which version, and what instead.
 fn replaced(module: &str, rest: &[&str], line: Line) -> Option<Replacement> {
     let at = rest.iter().position(|word| *word == "=>")?;
-    let version = Version::written(rest[..at].first().copied()).into();
+    let version = Version::written(rest[..at].first().copied()).unwrap_or_default();
     let source = match rest[at + 1..] {
         [directory] => Source::Local((*directory).into()),
         // Another version of itself.
@@ -94,7 +94,7 @@ fn replaced(module: &str, rest: &[&str], line: Line) -> Option<Replacement> {
         [other, _] => Source::Address(other.to_owned()),
         _ => return None,
     };
-    let requirement = Range::written(rest[at + 1..].get(1).copied()).into();
+    let requirement = Requirement::written(rest[at + 1..].get(1).copied()).unwrap_or_default();
     Some(Replacement {
         version,
         when_fits: false,
@@ -104,12 +104,12 @@ fn replaced(module: &str, rest: &[&str], line: Line) -> Option<Replacement> {
 
 /// The version `one` takes instead of the one it needs, when another version of itself replaces
 /// it.
-fn pinned(one: &Dependency, instead: &[Replacement]) -> Option<Stated<Range>> {
+fn pinned(one: &Dependency, instead: &[Replacement]) -> Option<Requirement> {
     let own = instead.iter().filter(|it| matches!(it.by.source, Source::Registry));
     let mut own = own.filter(|it| it.by.package == one.package);
     let of = |it: &&Replacement| match (&it.version, &one.requirement) {
-        (Stated::Unsaid, _) => true,
-        (Stated::Said(of), Stated::Said(needed)) => of.as_ref() == needed.as_ref(),
+        (Version::Unsaid, _) => true,
+        (Version::Said(of), Requirement::Said(needed)) => of == needed,
         _ => false,
     };
     own.find(of).map(|it| it.by.requirement.clone())

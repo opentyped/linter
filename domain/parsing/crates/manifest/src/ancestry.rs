@@ -4,8 +4,9 @@ use std::iter;
 
 use word::path::{parent, within};
 
+use crate::pack::opentyped::packages::manifests;
 use crate::{
-    Dependency, Manifest, Offer, Parent, Purpose, Source, Version, Workspace, contract,
+    Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
     manifests::ManifestMap,
 };
 
@@ -30,21 +31,25 @@ impl Ancestry {
             found.extend((0..workspaces.len()).filter(|at| workspaces[*at].path == manifest));
         }
         // A parent that is not followed is not known: outside the project, or come round again.
-        let mut whole = match manifests.get(last).map(|one| &one.parent) {
+        let mut whole = match manifests.get(last).and_then(|one| one.inherits.as_ref()) {
             Some(Parent::Nearest) => {
                 let nearest = nearest(manifests, workspaces, last);
                 found.extend(&nearest);
                 !nearest.is_empty()
             }
             Some(Parent::At(_) | Parent::Elsewhere) => false,
-            Some(Parent::None) | None => true,
+            None => true,
         };
-        whole &= found.iter().all(|at| workspaces[*at].says.whole);
+        whole &= found.iter().all(|at| workspaces[*at].says.offers.is_whole());
         Self { workspaces: found, whole }
     }
 
     /// The same, filled in with what `manifest` does not say itself of what it takes.
-    pub(crate) fn inherit(&self, mut manifest: Manifest, workspaces: &[Workspace]) -> Manifest {
+    pub(crate) fn inherit(
+        &self,
+        mut manifest: manifests::Package,
+        workspaces: &[Workspace],
+    ) -> manifests::Package {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].says.offers).collect();
         contract::stated(&mut manifest).for_each(|one| self.fill(one, &offers));
@@ -56,23 +61,27 @@ impl Ancestry {
         let inherited = matches!(one.source, Source::Inherited(_));
         let name = if let Source::Inherited(name) = &one.source { name } else { &one.package };
         let name = name.clone();
-        if let Some(Offer { what, .. }) = offers.iter().find(|offer| offer.name == name) {
+        if let Some(Offer { dependency: what, .. }) = offers.iter().find(|offer| offer.name == name)
+        {
             if inherited {
                 one.source = what.source.clone();
                 one.package.clone_from(&what.package);
-                one.renamed |= what.renamed;
+                // What the workspace gives another name is renamed where it is inherited too.
+                if let (Name::Own(called), Name::Given(_)) = (&one.called, &what.called) {
+                    one.called = Name::Given(called.clone());
+                }
                 one.inherited = Some(name);
             }
-            if one.version == Version::Unsaid {
-                one.version.clone_from(&what.version);
+            if one.requirement == Requirement::Unsaid {
+                one.requirement.clone_from(&what.requirement);
             }
             one.purpose = one.purpose.or(what.purpose);
         } else if !self.whole {
             if inherited {
                 one.source = Source::Unknown;
             }
-            if one.version == Version::Unsaid {
-                one.version = Version::Unknown;
+            if one.requirement == Requirement::Unsaid {
+                one.requirement = Requirement::Unknown;
             }
         }
         one.purpose = one.purpose.or(Some(Purpose::Use));

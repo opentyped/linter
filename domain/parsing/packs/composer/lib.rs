@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Called, Dependency, Fit, Key, Line, Members, Pack, Package, Pattern, Purpose, Range,
-    Replacement, Source, Text, Version, Workspace,
+    Dependency, Fit, Key, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Requirement, Source, Text, Version, Workspace,
     json::{Document, Value},
 };
 
@@ -24,8 +24,8 @@ impl Pack for Composer {
             let packages = packages.filter(|(key, _)| key.name.contains('/'));
             let one = |(key, how): (Key, Value)| Dependency {
                 // Code names namespaces, whatever their package is called.
-                called: Called::Unnamed,
-                requirement: Range::written(how.text()).into(),
+                called: Name::Namespaced,
+                requirement: Requirement::written(how.text()).unwrap_or_default(),
                 purpose: Some(*purpose),
                 source: Source::Linked,
                 ..Dependency::on(key.name, key.line)
@@ -37,14 +37,15 @@ impl Pack for Composer {
         // One of another registry is as published as any.
         let far = repositories.iter().filter(|(_, kind, _)| !matches!(*kind, "path" | "composer"));
         let far = far.map(|(line, _, url)| Dependency {
-            called: Called::Unnamed,
+            called: Name::Namespaced,
             source: Source::Address((*url).to_owned()),
             ..Dependency::on(url, *line)
         });
         let members = Members::of(local.map(|(.., url)| Pattern::written(url)));
         Ok(Package {
             called: None,
-            version: Version::written(document.at("version").and_then(Value::text)).into(),
+            version: Version::written(document.at("version").and_then(Value::text))
+                .unwrap_or_default(),
             workspace: Some(Workspace::of(members)),
             dependencies: TABLES.iter().flat_map(listed).collect(),
             replacements: far.map(Replacement::of).collect(),
@@ -54,12 +55,12 @@ impl Pack for Composer {
 
     /// A package that is in a directory of `repositories` is taken from there, or not at all:
     /// <https://getcomposer.org/doc/articles/repository-priorities.md>.
-    fn fits(_: Option<&Version>, _: &Range) -> Fit {
+    fn fits(_: Option<&str>, _: &str) -> Fit {
         Fit::Yes
     }
 }
 
-pack::module!(Composer);
+pack::guest!(Composer);
 
 /// Where else packages are taken from: the line, the kind and the address of each.
 fn repositories(document: Value<'_>) -> Vec<(Line, &str, &str)> {

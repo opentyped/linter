@@ -81,7 +81,7 @@ impl Resolution {
         let language = site.language;
         if let Some(one) = packages.dependency(language, &site.from.file().path, text) {
             return match one.source {
-                Source::Directory(_) => Self::Target(Target::Unknown),
+                Source::Local(_) => Self::Target(Target::Unknown),
                 _ => Self::Target(Target::External(one.package.clone())),
             };
         }

@@ -10,47 +10,33 @@
 //!     }
 //! }
 //!
-//! pack::module!(Shelf);
+//! pack::guest!(Shelf);
 //! ```
 //!
-//! What it does not answer is answered for it: `workspace`, `names` and `fits` as much as
+//! What it does not answer is answered for it: `workspace`, `mapping` and `fits` as much as
 //! `manifest`.
 
 mod dependency;
-mod fit;
+#[doc(hidden)]
+pub mod guest;
 pub mod json;
 mod key;
-mod line;
-mod mapping;
-#[doc(hidden)]
-pub mod module;
+pub mod mapping;
 mod pack;
 mod package;
-mod path;
-mod pattern;
-mod range;
-mod refusal;
 mod replacement;
-mod stated;
 mod text;
 pub mod toml;
 mod version;
 mod workspace;
 
-pub use dependency::{Called, Dependency, Purpose, Source};
-pub use fit::Fit;
-pub use key::Key;
-pub use line::Line;
-pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
-pub use module::bindings::export;
+pub use guest::bindings::export;
+pub use guest::bindings::opentyped::packages::manifests::{
+    Dependency, Entry, Fit, Layout, Linking, Members, Name, Offer, Offers, Package, Parent,
+    Pattern, Place, Purpose, Reach, Replacement, Requirement, Source, Version, Visibility,
+    Workspace,
+};
+pub use key::Key;
 pub use pack::Pack;
-pub use package::{Entry, Layout, Package, Parent, Visibility};
-pub use path::Path;
-pub use pattern::Pattern;
-pub use range::Range;
-pub use replacement::Replacement;
-pub use stated::Stated;
-pub use text::Text;
-pub use version::Version;
-pub use workspace::{Linking, Members, Offer, Offers, Reach, Workspace};
+pub use text::{Line, Text};

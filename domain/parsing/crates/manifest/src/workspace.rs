@@ -36,8 +36,7 @@ impl Workspace {
         path: &str,
         says: manifests::Workspace,
     ) -> Result<Self> {
-        let members =
-            Members::new(parent(path), &says.packages).with_context(|| path.to_owned())?;
+        let members = Members::new(parent(path), &says.members).with_context(|| path.to_owned())?;
         Ok(Self { language: Arc::clone(language), path: path.to_owned(), says, members })
     }
 

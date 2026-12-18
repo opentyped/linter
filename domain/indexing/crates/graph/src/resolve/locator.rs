@@ -262,11 +262,13 @@ fn packaged<'a>(
     if imports.here == Here::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);
         let own = packages.around(site.language, &site.from.file().path);
-        let near =
-            own.first().and_then(|own| own.manifest.roots.iter().find_map(|source| under(source)));
+        let near = own
+            .first()
+            .and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
         return near.or_else(|| {
             let sources = packages.of(site.language);
-            let sources = sources.flat_map(|one| one.manifest.roots.iter().map(String::as_str));
+            let sources =
+                sources.flat_map(|one| one.manifest.layout.roots.iter().map(String::as_str));
             let found = sources.chain([""]).filter_map(under);
             // When several have it, which is meant is for who runs it to know.
             found.dedup_by(|a, b| a.files == b.files).exactly_one().ok()
@@ -279,11 +281,11 @@ fn packaged<'a>(
         let files = Some(files).filter(|files| !files.is_empty())?;
         return Some(Place { files: files.into(), rest: rest.to_vec() });
     }
-    let mut sources = package.manifest.roots.iter();
+    let mut sources = package.manifest.layout.roots.iter();
     let place = sources.find_map(|source| map.under(imports, source, &after, rest));
     // The package is certain even when what is named in it is not.
     place.or_else(|| {
-        let entry = package.manifest.roots.iter().map(|source| map.get(source));
+        let entry = package.manifest.layout.roots.iter().map(|source| map.get(source));
         let files = entry.into_iter().find(|files| !files.is_empty())?;
         Some(Place { files: files.into(), rest: Vec::new() })
     })
@@ -295,5 +297,5 @@ fn source(packages: &Packages, site: Site) -> Option<String> {
     let around = packages.around(site.language, path);
     let package = around.first()?;
     let inside = |source: &&String| within(source, path);
-    package.program(path).or_else(|| package.manifest.roots.iter().find(inside).cloned())
+    package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
 }

@@ -4,12 +4,13 @@ use anyhow::Result;
 use word::path::along;
 
 use crate::glob::Glob;
+use crate::pack::opentyped::packages::manifests::{self, Pattern};
 
 /// The globs a workspace takes its packages by, in order: the last that matches one decides.
 #[derive(Clone, Debug)]
 pub(crate) struct Members(Vec<Clause>);
 
-/// One of them, which takes in what it matches, or after `!` leaves it out.
+/// One of them, which takes in what it matches, or leaves it out.
 #[derive(Clone, Debug)]
 enum Clause {
     Include(Glob),
@@ -17,15 +18,17 @@ enum Clause {
 }
 
 impl Members {
-    /// What `texts`, written in `directory`, say.
-    pub(crate) fn new(directory: &str, texts: &[String]) -> Result<Self> {
-        let clause = |text: &String| {
-            Ok(match text.strip_prefix('!') {
-                Some(text) => Clause::Exclude(along(directory, text).parse()?),
-                None => Clause::Include(along(directory, text).parse()?),
+    /// What `members`, said in `directory`, are: its own directory first, when it is one.
+    pub(crate) fn new(directory: &str, members: &manifests::Members) -> Result<Self> {
+        let root = members.root.then(|| Pattern::Include(".".to_owned()));
+        let clause = |pattern: &Pattern| {
+            Ok(match pattern {
+                Pattern::Include(glob) => Clause::Include(along(directory, glob).parse()?),
+                Pattern::Exclude(glob) => Clause::Exclude(along(directory, glob).parse()?),
             })
         };
-        texts.iter().map(clause).collect::<Result<_>>().map(Self)
+        let all = root.iter().chain(&members.patterns);
+        all.map(clause).collect::<Result<_>>().map(Self)
     }
 
     /// Whether the package whose manifest is at `path`, in `directory`, is one. A manifest is

@@ -4,11 +4,11 @@ The manifest crate reads the files that package managers read. It says what pack
 worked on together, where each thing a package needs comes from, and what names the project's settings give
 its own files. Only a `Pack` knows a format. Everything else here is about packages in general.
 
-What a pack answers is the contract of `package.wit`: its records (`Manifest`, `Dependency`, `Source`,
-`Version`, `Replacement`, `Workspace`, `Aliasing`, `Spot`, …) are the crate's public values, because the graph and
-the host read them as they are. The concepts below are built around them. Where the design wanted values of its
-own in their place (a `Range` apart from a `Version`, an `Origin` apart from a `Source`, a `Declaration` apart from
-a `Dependency`, a reason in every Unknown), the code keeps the contract's, and says so under Decided.
+What a pack answers is the contract of `package.wit`: its records (`Package`, `Dependency`, `Source`,
+`Requirement`, `Replacement`, `Workspace`, `Mapping`, `Location`, …) are the crate's public values, because the
+graph and the host read them as they are. The concepts below are built around them. Where the design wanted values
+of its own in their place (an `Origin` apart from a `Source`, a `Declaration` apart from a `Dependency`, a reason
+in every Unknown), the code keeps the contract's, and says so under Decided.
 
 ## 1. The concepts
 
@@ -29,7 +29,8 @@ a `Dependency`, a reason in every Unknown), the code keeps the contract's, and s
 - **Lead** (`lead.rs`): where a name leads, `To(paths, never none) | Nowhere`. **Mapping** (`mapping.rs`): a
   Pattern and its Lead. **Mappings** (`mappings.rs`): a list of them. Asked: `lead(text)`, the Lead of the one
   that fixes most of the text with the capture put for `*`, the first on a tie, or none.
-- **Name**, **Import**, **Version**, **Purpose**, **Reach**, **Line**: the contract's texts and enums, passed on.
+- **Name**, **Import**, **Version**, **Requirement**, **Purpose**, **Visibility**, **Reach**, **Line**: the
+  contract's texts and enums, passed on.
   **Family**: `lang::Language::family()`.
 
 ### From outside
@@ -47,7 +48,10 @@ a `Dependency`, a reason in every Unknown), the code keeps the contract's, and s
   and takes instead, and those of its workspace. Its entries and its parent stay as written: they are followed
   where they are asked (Exports, ManifestMap). `root_workspace` does the same for a workspace; `stated` gives
   every Dependency a manifest states, what it needs and the `by` of what it takes instead.
-- **Members** (`members.rs`): a workspace's globs in order, each including or, after `!`, excluding. Asked:
+  Of the contract's values, a dependency's **Name** (`name.rs`) gives its `text` where code calls it by one, and
+  a workspace's **Offers** (`offers.rs`) are iterated, known or partial, and say whether they are whole.
+- **Members** (`members.rs`): a workspace's globs in order, each including or excluding, its own directory first
+  when it is one. Asked:
   `takes(manifest path, directory)`: the last glob that is the path written as it is, or matches the
   directory, decides; with none, no.
 - **Workspace** (`workspace.rs`, public): packages worked on together, as one file declares them: a manifest
@@ -65,7 +69,7 @@ a `Dependency`, a reason in every Unknown), the code keeps the contract's, and s
   `covers(directory, path)`.
 - **Config** (`config.rs`): what holds for the files below one alias file, after what it extends, every path
   from the root: its directory, `base`, `names` (Mappings), its Coverage, and the Configs it refers to, each
-  with none of its own. A **Layer** is one file of those it takes from: its path and the `Aliasing` the pack
+  with none of its own. A **Layer** is one file of those it takes from: its path and the `Mapping` the pack
   read. Made by `read(pack, project, packages, path)`. Asked: `speakers(file)`, `paths(text)`.
 
 ### Packs
@@ -73,7 +77,7 @@ a `Dependency`, a reason in every Unknown), the code keeps the contract's, and s
 - **Pack** (`pack.rs`, public): one package manager's module, loaded for a language (`load(engine, wasm,
   language)`, which refuses what is no pack), the only thing that knows its format. It is given texts, and
   the caller names the file a failure is of. Asked: `manifest(text, texts above)`,
-  `workspace(text)`, `fits(version, needed)` → Answer, `names(file name, text)` → Aliasing, the empty one where
+  `workspace(text)`, `fits(version, needed)` → Answer, `mapping(file name, text)` → Mapping, the empty one where
   it reads no alias files. Also what its language calls its files: `manifests()`, `workspaces()` (Patterns,
   when it has them) and `kinds()`, the kinds of alias files in order, each a list of names where one stands for
   the next. Its store runs with a **Wasi** that reaches nothing.
@@ -110,13 +114,13 @@ a `Dependency`, a reason in every Unknown), the code keeps the contract's, and s
 ## 2. How the smaller make the larger
 
 ```
-Packages::read ─┬─ Package ─┬─ Manifest (contract) ── Dependency, Replacement, Workspace, Entry
+Packages::read ─┬─ Package ─┬─ Package (contract) ── Dependency, Replacement, Workspace, Layout
                 │           ├─ Exports ── Mappings ── Mapping ── Pattern, Lead
                 │           ├─ Ancestry, Membership ── Answer
                 │           └─ Language
                 ├─ Workspace ── Members ── Glob
                 └─ Settings ── Config ─┬─ Mappings, Coverage ── Glob
-                                       └─ Layer ── Aliasing, Location
+                                       └─ Layer ── Mapping, Location
 built from: Project, Pack
 through:    ManifestMap, Ancestry, Membership, resolve, contract
 ```
@@ -171,7 +175,7 @@ Ancestry::of(path):
   workspaces = the one each of chain is, in chain order
   the last's parent: Nearest → the workspaces of the family in the deepest directory above it, but its own;
                      whole only when there are some
-                     At (not here, or come round again), Elsewhere → not whole;  None → whole
+                     At (not here, or come round again), Elsewhere → not whole;  none → whole
   not whole either when a workspace taken does not offer everything
 
 Ancestry::inherit(d), for each stated d, offers of its workspaces in order:
@@ -188,21 +192,22 @@ Membership::of(manifests, workspaces):
 Membership::replacements(m):
   none of its workspaces → its own
   D = the deepest directory of its workspaces
-  → those of its workspaces in D, then those of the manifests in D, then, where one of those workspaces is
-    joint, those of every manifest beside m
+  → those of its workspaces in D, then those of the manifests in D, then, where one of those workspaces'
+    reach is the workspace, those of every manifest beside m
 
 resolve(d, m):
-  Project or Together → named(d)
+  Member or Linked → named(d)
   Registry or Unknown → the first replacement in force for d's package that holds decides:
-     its source (by name: named), only a Directory or an Address counts
+     its source (by name: named), only a Local or an Address counts
      holds = (any version, or the one d needs written the same, or Unknown when not known)
-             and, when fitting, the pack's fit of the version of the package in its directory
+             and, when it is taken only where it fits, the pack's fit of the version of the package in its
+             directory
      Yes → that source;  Unknown → Unknown;  No → the next
-  Directory(x), not renamed and called something → called what the first package in x calls itself
+  Local(x), called by its package's own name → called what the first package in x calls itself
 
 named(d, m):  near = the manifests of d's package name beside m, far = the others
-  Together: one near → together;  none near → Registry;  else Unknown
-  Project:  one near, or none near and one far → its directory;  else Unknown
+  Linked: one near → together;  none near → Registry;  else Unknown
+  Member: one near, or none near and one far → its directory;  else Unknown
 together(q): q's version Unknown or d's not stated → Unknown;
              pack.fits(q's version, d's).and(m's links): Yes → q's directory, No → Registry, else Unknown
 
@@ -225,7 +230,7 @@ Settings::find(file, text, find):
   one is a language file and a pack; nothing here changes.
 - **Source** has seven kinds, the contract's. Each is one arm of `resolve` and `named`; `Inherited` is turned
   into another by inheriting, or stays where no workspace offers it and all is known.
-- **Parent** has four kinds, each one arm of `above` or of Ancestry's end.
+- **Parent** has three kinds, and a manifest may have none: each one arm of `above` or of Ancestry's end.
 - **Workspace** comes from two kinds of file, which differ only in where they are read.
 - **Alias kinds** are data: a list of names in the language file. Settings ask them in order.
 - **Location**, **Lead**, **Answer** and Members' include or exclude are closed choices.
@@ -256,8 +261,8 @@ Settings::find(file, text, find):
   version needed is not known (the design made that Unknown). A fitting replacement's version is that of the
   package in its directory as written; by name, it is not known.
 - A replacement by name, and every name, is found from the manifest being resolved, not from the file that
-  wrote the replacement. Replacements of a joint workspace are those of every manifest beside the one
-  resolved.
+  wrote the replacement. Replacements of a workspace whose reach is the workspace are those of every manifest
+  beside the one resolved.
 - A path leads to a package when it is that package's directory: the first manifest of the family there.
 - Offered names: the one that fixes most text before its `*` wins, then the longer name. Alias names: the one
   that fixes most wins, then the first written, as the compilers that read them do; `Mappings` rank both alike,
@@ -267,7 +272,7 @@ Settings::find(file, text, find):
   extension and a directory's alias file; the pack gives those candidates). A relative text is asked like any
   other (the design refused it).
 - No reasons are kept for what is not known, and no kinds of failure: the contract's `Source::Unknown` and
-  `links: Option<bool>` have none, and nobody reads one. When the public values become the design's, they may
+  `Linking::Unknown` have none, and nobody reads one. When the public values become the design's, they may
   come with a reader.
 - The public names stay this round: `Packages` is a bag of the packages, the workspaces and a map of Settings;
   `Settings` is a map of Configs; `Workspace::says`, `Package::calls_so`, `Package::inherits` as places in the
