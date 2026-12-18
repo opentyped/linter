@@ -47,13 +47,11 @@ mod tests {
     use crate::Float;
 
     #[test]
-    fn is_shown_as_the_spec_writes_it() {
-        let shown = [Value::Integer(3), Value::Text("forty".into()), Value::Flag(true)];
-        assert_eq!(shown.map(|value| value.to_string()), ["3", "\"forty\"", "#true"]);
-        let floats = [0.5, 2.0].map(|number| Float::new(number).map(Value::Float));
-        assert_eq!(
-            floats.map(|value| value.map(|value| value.to_string())),
-            [Some("0.5".into()), Some("2.0".into())]
-        );
+    fn is_shown_as_the_spec_writes_it() -> Result<(), &'static str> {
+        let float = |number| Float::new(number).map(Value::Float).ok_or("finite");
+        let text = Value::Text("forty".into());
+        let shown = [Value::Integer(3), float(0.5)?, float(2.0)?, text, Value::Flag(true)];
+        assert_eq!(shown.map(|value| value.to_string()), ["3", "0.5", "2.0", "\"forty\"", "#true"]);
+        Ok(())
     }
 }

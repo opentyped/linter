@@ -61,7 +61,9 @@ impl Form {
         self.start(&wrapped(&head, &indent));
         if let Some(children) = node.children() {
             let line = head.join(" ");
-            match inline(children).filter(|it| indent.len() + line.len() + it.len() + 4 <= WIDE) {
+            let width =
+                |inner: &str| indent.len() + line.len() + " { ".len() + inner.len() + " }".len();
+            match inline(children).filter(|inner| width(inner) <= WIDE) {
                 Some(inner) => self.text.extend([" { ", &inner, " }"]),
                 None if children.nodes().is_empty() => self.text.push_str(" {}"),
                 None => self.block(children, depth),

@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 globset.workspace = true
+doc.workspace = true
 serde_json.workspace = true
 setting.workspace = true
 wit-bindgen.workspace = true
