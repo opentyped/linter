@@ -68,8 +68,8 @@ impl Arch {
     pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
-        let kept = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Folder { root, .. }) = Folder::find(&directory, kept)? {
+        let has_spec = |above: &Path| above.join(Spec::FILE).exists();
+        if let Some(Folder { root, .. }) = Folder::find(&directory, has_spec)? {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }

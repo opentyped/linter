@@ -20,11 +20,11 @@ const MOVES: [(&str, &str); 3] =
 ///
 /// When a file cannot be moved.
 pub fn upgrade(directory: &Path) -> Result<bool> {
-    // Below the top of a repository, a directory called `arch` is where a spec is kept since 0.1.4, and is no root.
+    // Below the top of a repository, a directory called `arch` is where a spec is kept since 0.1.4, and no root.
     let top = Files::root(directory).ok();
-    let kept = |above: &Path| above.ends_with("arch") && top.as_deref() != Some(above);
+    let is_arch = |above: &Path| above.ends_with("arch") && top.as_deref() != Some(above);
     let is_old = |above: &Path| {
-        above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !kept(above)
+        above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !is_arch(above)
     };
     let Some(Folder { root, .. }) = Folder::find(directory, is_old)? else { return Ok(false) };
     fs::create_dir_all(root.join("arch"))?;
