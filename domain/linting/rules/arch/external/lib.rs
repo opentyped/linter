@@ -8,32 +8,32 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Allowed, Config, File, Project, Result};
+use sdk::{Config, Finding, Line, Path, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let allowed = Allowed::from(config.words()?);
-    let lost = project.code().find(|file| file.package().is_none());
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let allowed = Pattern::from(config.words()?);
+    let lost = place.code.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {
-        return Err(format!("no manifest says what `{}` has from outside", lost.path));
+        return Err(format!("no manifest says what `{lost}` has from outside").into());
     }
-    let hint = format!("allowed here: {}", allowed.listed());
+    let hint = format!("allowed here: {allowed}");
     let mut found = Vec::new();
-    for file in project.files() {
-        let outside = outside(file).into_iter();
-        let wrong = outside.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
+    for path in &place.files {
+        let outside = outside(repository, path).into_iter();
+        let wrong = outside.filter(|(name, _)| allowed.find(name).is_none());
         found.extend(wrong.map(|(name, line)| {
-            file.finding(line, format!("uses the package `{name}`")).hint(&hint)
+            Finding::at(path, line, format!("uses the package `{name}`")).hint(&hint)
         }));
     }
     Ok(found)
 }
 
-/// The packages from outside that `file` names, each where it first does.
-fn outside(file: File) -> BTreeMap<String, u32> {
+/// The packages from outside that the file at `path` names, each where it first does.
+fn outside(repository: &Repository, path: &Path) -> BTreeMap<String, Line> {
     let mut names = BTreeMap::new();
-    for reference in file.references() {
+    for reference in repository.code(path).references() {
         for name in reference.packages() {
-            names.entry(name.clone()).or_insert(reference.line);
+            names.entry(name.to_owned()).or_insert(reference.line);
         }
     }
     names

@@ -19,13 +19,10 @@
 
 mod entry;
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use entry::{Contents, Entry};
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -34,28 +31,27 @@ struct Scope<'a> {
     outer: Option<&'a Self>,
 }
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
     let words = config.words()?;
     let contents = Contents::read(config)?;
     if contents.again {
-        return Err("there is nothing around a `tree` for it to be again".to_owned());
+        return Err("there is nothing around a `tree` for it to be again".into());
     }
     let below = match words.as_slice() {
         [] => "",
         [path] => path.as_str(),
-        _ => return Err("`tree` takes one path".to_owned()),
+        _ => return Err("`tree` takes one path".into()),
     };
     let mut found = Vec::new();
-    for instance in &project.layer.instances {
-        let parts = [instance.as_str(), below].into_iter().filter(|part| !part.is_empty());
-        let root = parts.collect::<Vec<_>>().join("/");
-        let files = project.files().filter_map(|file| inside(file.path, &root));
+    for instance in &place.instances {
+        let root = instance.join(below);
+        let files = place.files.iter().filter_map(|path| path.inside(&root));
         let files: Vec<&str> = files.collect();
         if files.is_empty() {
             // A layer may have files of its own, beside its directories.
-            let is_file = below.is_empty() && project.files().any(|file| is_file(file.path, &root));
+            let is_file = below.is_empty() && place.files.iter().any(|path| is_file(path, &root));
             if !is_file {
-                found.push(Finding::nowhere(&root));
+                found.push(Finding::unmatched(root.text()));
             }
             continue;
         }
@@ -65,18 +61,14 @@ fn check(config: &Config, project: &Project) -> Result {
 }
 
 /// Whether the file at `path` is what is called `instance`, with or without what it ends in.
-fn is_file(path: &str, instance: &str) -> bool {
-    path.strip_prefix(instance).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-}
-
-/// `path` from `directory`, when it is in there.
-fn inside<'a>(path: &'a str, directory: &str) -> Option<&'a str> {
-    if directory.is_empty() { Some(path) } else { path.strip_prefix(directory)?.strip_prefix('/') }
+fn is_file(path: &Path, instance: &Path) -> bool {
+    let rest = path.text().strip_prefix(instance.text());
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 impl<'a> Scope<'a> {
     /// Adds what is wrong in `directory`, which has `files`, by their paths from it.
-    fn check(&'a self, directory: &str, files: &[&str], found: &mut Vec<Finding>) {
+    fn check(&'a self, directory: &Path, files: &[&str], found: &mut Vec<Finding>) {
         let mut directories: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         let mut names: BTreeSet<(&str, bool)> = BTreeSet::new();
         for file in files {
@@ -86,15 +78,15 @@ impl<'a> Scope<'a> {
             let name = file.split('/').next().unwrap_or_default();
             names.insert((name, file.contains('/')));
         }
-        let at = |name: &str| Path::new(directory).join(name).display().to_string();
+        let at = |name: &str| directory.join(name);
         for (name, is_directory) in &names {
             let Some((entry, scope)) = self.find(name, *is_directory) else {
                 if !self.any() {
-                    found.push(Finding::stray(&at(name), &self.all()));
+                    found.push(Finding::stray(&at(name), self.all().join(", ")));
                 }
                 continue;
             };
-            found.extend(entry.misnamed(name).map(|wrong| Finding::new(&at(name), None, wrong)));
+            found.extend(entry.misnamed(name).map(|wrong| Finding::at(&at(name), None, wrong)));
             if let Some(inside) = directories.get(name).filter(|_| *is_directory) {
                 let inner = Scope { contents: &entry.contents, outer: Some(scope) };
                 inner.check(&at(name), inside, found);
@@ -107,7 +99,7 @@ impl<'a> Scope<'a> {
             };
             if !names.iter().any(is) {
                 let message = format!("has no {}", entry.said());
-                found.push(Finding::new(directory, None, message));
+                found.push(Finding::at(directory, None, message));
             }
         }
     }

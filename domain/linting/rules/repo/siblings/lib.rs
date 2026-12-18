@@ -7,22 +7,22 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
     let max: usize = config.prop("max")?;
-    let mut families: BTreeMap<(&str, String), Vec<&str>> = BTreeMap::new();
-    for file in project.code() {
-        let (directory, name) = file.path.rsplit_once('/').unwrap_or(("", file.path));
+    let mut families: BTreeMap<(Path, String), Vec<&str>> = BTreeMap::new();
+    for path in &place.code {
+        let (directory, name) = (path.parent(), path.name());
         let stem = name.split('.').next().unwrap_or_default();
         if let Some(first) = word::split(stem).into_iter().next() {
             families.entry((directory, first)).or_default().push(name);
         }
     }
     let many = families.into_iter().filter(|(_, files)| files.len() > max);
-    let tell = |((directory, word), files): ((&str, String), Vec<&str>)| {
+    let tell = |((directory, word), files): ((Path, String), Vec<&str>)| {
         let message = format!("has {} files of `{word}`: {}", files.len(), files.join(", "));
-        Finding::new(directory, None, message).hint(format!("make `{word}` a directory"))
+        Finding::at(&directory, None, message).hint(format!("make `{word}` a directory"))
     };
     Ok(many.map(tell).collect())
 }

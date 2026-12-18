@@ -1,48 +1,40 @@
-//! Where in the layers something is, and what the spec allows there.
+use crate::{Layer, Path, bindings::Request};
 
-use std::fmt;
-
-use crate::bindings::opentyped::linter::files::{Level, Place};
-
-impl Place {
-    /// Whether what is at `places` is in `layer`: `runtime`, or `runtime/host` inside it.
-    #[must_use]
-    pub fn are_in(places: &[Self], layer: &str) -> bool {
-        let mut places = places.iter();
-        layer.split('/').all(|name| places.next().is_some_and(|place| place.layer == name))
-    }
+/// The part of the spec where a line is, and the files there.
+#[derive(Clone, Debug, Default)]
+pub struct Place {
+    /// The layer it is in: none at the top of the spec.
+    pub layer: Layer,
+    /// The layers beside it, itself among them, each followed by those inside it, in the order the spec writes
+    /// them: `runtime`, `runtime/host`.
+    pub beside: Vec<Layer>,
+    /// The layers inside it in the same way, or all of them at the top.
+    pub inside: Vec<Layer>,
+    /// Each directory or file that is an instance of the layer: the root at the top.
+    pub instances: Vec<Path>,
+    /// Every file in them, Git ignoring none.
+    pub files: Vec<Path>,
+    /// Those of them in a language the linter reads, tests aside.
+    pub code: Vec<Path>,
+    /// Those of them Git does not track yet.
+    pub untracked: Vec<Path>,
 }
 
-impl fmt::Display for Level {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        // The same words, in the same order.
-        f.write_str(config::Level::ALL[*self as usize].word())
-    }
-}
-
-/// What the spec allows: what may be, and not what is there today.
-#[derive(Debug)]
-pub struct Allowed {
-    /// What it is, as written.
-    pub names: Vec<String>,
-}
-
-impl From<Vec<String>> for Allowed {
-    fn from(names: Vec<String>) -> Self {
-        Self { names }
-    }
-}
-
-impl Allowed {
-    /// Whether one of it `is` what is there.
-    #[must_use]
-    pub fn has(&self, is: impl Fn(&str) -> bool) -> bool {
-        self.names.iter().any(|name| is(name))
-    }
-
-    /// All of it, to be read.
-    #[must_use]
-    pub fn listed(&self) -> String {
-        self.names.join(", ")
+impl From<Request> for Place {
+    fn from(request: Request) -> Self {
+        let Request { layers: names, beside, within, instances, files, sources, untracked, .. } =
+            request;
+        let paths = |texts: Vec<String>| texts.into_iter().map(Path::from).collect();
+        let layers =
+            |texts: Vec<String>| texts.iter().map(|text| Layer::from(text.as_str())).collect();
+        Self {
+            layer: names.into_iter().collect(),
+            beside: layers(beside),
+            inside: layers(within),
+            instances: paths(instances),
+            files: paths(files),
+            code: paths(sources),
+            untracked: paths(untracked),
+        }
     }
 }

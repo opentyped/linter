@@ -1,11 +1,11 @@
-use sdk::{Config, Declaration, Project, Result};
+use sdk::{Config, Declaration, Kinds, Place, Refusal, Repository};
 
 use crate::pattern::Pattern;
 
 /// Which declarations are meant: `"function" name="get_*" public=#true`.
 pub(crate) struct Select {
-    /// The kind's word, as written; `*` is any.
-    pub(crate) kind: String,
+    /// The kinds it is of; `*` is any.
+    pub(crate) kinds: Kinds,
     name: Option<Pattern>,
     not: Option<Pattern>,
     attribute: Option<String>,
@@ -23,16 +23,26 @@ pub(crate) struct Asked {
 
 impl Select {
     /// Reads the argument and the properties of `config`.
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<(Self, Asked)> {
-        // `*` is any.
-        let kind = config.word()?;
-        let kind = if kind == "*" { kind } else { project.kinds(kind)? };
+    pub(crate) fn read(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<(Self, Asked), Refusal> {
+        let word = config.word()?;
+        // `*` is any, and so of whatever language.
+        let kinds = if word == "*" {
+            Kinds::any()
+        } else {
+            let kinds = word.parse()?;
+            repository.languages().admit(&kinds, place)?;
+            kinds
+        };
         let pattern = |key| {
             let text: Option<String> = config.prop(key)?;
             text.as_deref().map(Pattern::read).transpose()
         };
         let select = Self {
-            kind,
+            kinds,
             name: pattern("name")?,
             not: pattern("not")?,
             attribute: config.prop("attribute")?,
@@ -44,23 +54,35 @@ impl Select {
     }
 
     /// The same, of what is inside something, and so in the file of that.
-    pub(crate) fn inner(config: &Config, project: &Project) -> Result<(Self, Asked)> {
-        let (select, asked) = Self::read(config, project)?;
+    pub(crate) fn inner(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<(Self, Asked), Refusal> {
+        let (select, asked) = Self::read(config, place, repository)?;
         if select.path.is_some() {
-            return Err("`path=` is for the outermost `each`".to_owned());
+            return Err("`path=` is for the outermost `each`".into());
         }
         Ok((select, asked))
     }
 
-    /// Whether `node` is meant, in the file called `file`, inside `within`.
-    pub(crate) fn is(&self, node: &Declaration, file: &str, within: Option<&Declaration>) -> bool {
-        let within = within.map_or(node.name.as_str(), |node| &node.name);
-        let like = |pattern: &Pattern| word::matches(&pattern.fill(file, within), &node.name);
-        word::matches(&self.kind, node.kind.word())
+    /// Whether `declaration` is meant, in the file called `file`, inside `within`.
+    pub(crate) fn is(
+        &self,
+        declaration: &Declaration,
+        file: &str,
+        within: Option<&Declaration>,
+    ) -> bool {
+        let within =
+            within.map_or(declaration.symbol.name.as_str(), |declaration| &declaration.symbol.name);
+        let like = |pattern: &Pattern| {
+            word::matches(&pattern.fill(file, within), &declaration.symbol.name)
+        };
+        self.kinds.has(declaration.symbol.kind)
             && self.name.as_ref().is_none_or(like)
             && !self.not.as_ref().is_some_and(like)
-            && self.public.is_none_or(|public| public == node.public)
-            && self.attribute.as_ref().is_none_or(|glob| has_attribute(node, glob))
+            && self.public.is_none_or(|public| public == declaration.public)
+            && self.attribute.as_ref().is_none_or(|glob| has_attribute(declaration, glob))
     }
 
     /// What is meant, for a message about `file` and `within`.
@@ -70,16 +92,17 @@ impl Select {
             Some(false) => "private ",
             None => "",
         };
-        let written = |pattern: &Pattern| pattern.fill(file, &within.name);
+        let written = |pattern: &Pattern| pattern.fill(file, &within.symbol.name);
         let name = self.name.as_ref().map(|name| format!(" named `{}`", written(name)));
         let attribute = self.attribute.as_ref().map(|glob| format!(" with `{glob}`"));
-        [access, &self.kind, &name.unwrap_or_default(), &attribute.unwrap_or_default()].concat()
+        [access, &self.kinds.to_string(), &name.unwrap_or_default(), &attribute.unwrap_or_default()]
+            .concat()
     }
 }
 
-/// Whether one of `node`'s attributes is `glob`, its arguments left out or not.
-pub(crate) fn has_attribute(node: &Declaration, glob: &str) -> bool {
-    node.attributes.iter().any(|attribute| {
+/// Whether one of `declaration`'s attributes is `glob`, its arguments left out or not.
+pub(crate) fn has_attribute(declaration: &Declaration, glob: &str) -> bool {
+    declaration.signature.attributes.iter().any(|attribute| {
         let name = attribute.split(['(', '=', ' ']).next().unwrap_or_default();
         word::matches(glob, name) || word::matches(glob, attribute)
     })

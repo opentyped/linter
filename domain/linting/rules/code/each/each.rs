@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Place, Refusal, Repository};
 
 use crate::{
     expect::Expect,
@@ -15,27 +15,40 @@ pub(crate) struct Each {
 }
 
 impl Each {
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self> {
-        Self::of(config, project, Select::read(config, project)?)
+    pub(crate) fn read(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<Self, Refusal> {
+        Self::of(config, place, repository, Select::read(config, place, repository)?)
     }
 
     /// The same, inside another.
-    pub(crate) fn inner(config: &Config, project: &Project) -> Result<Self> {
-        Self::of(config, project, Select::inner(config, project)?)
+    pub(crate) fn inner(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<Self, Refusal> {
+        Self::of(config, place, repository, Select::inner(config, place, repository)?)
     }
 
-    fn of(config: &Config, project: &Project, (select, asked): (Select, Asked)) -> Result<Self> {
+    fn of(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+        (select, asked): (Select, Asked),
+    ) -> Result<Self, Refusal> {
         let Asked { min, max, hint } = asked;
         if min.or(max).is_some() {
-            return Err("`each` looks at every one; `has` counts them".to_owned());
+            return Err("`each` looks at every one; `has` counts them".into());
         }
         let expects = config
             .children()
             .iter()
-            .map(|one| Expect::read(one, project))
-            .collect::<Result<Vec<_>>>()?;
+            .map(|one| Expect::read(one, place, repository))
+            .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
-            return Err(format!("`{}` expects nothing of what it finds", config.name));
+            return Err(format!("`{}` expects nothing of what it finds", config.name).into());
         }
         Ok(Self { select, expects, hint })
     }
@@ -43,27 +56,32 @@ impl Each {
     /// Whether it counts, or asks for, something of `kind`.
     pub(crate) fn counts(&self, kind: Kind) -> bool {
         self.expects.iter().any(|expect| match expect {
-            Expect::Has { select, .. } => word::matches(&select.kind, kind.word()),
+            Expect::Has { select, .. } => select.kinds.has(kind),
             Expect::Each(each) => each.counts(kind),
             _ => false,
         })
     }
 
-    /// Checks `node`, when it is one of these, in the file called `file`.
-    pub(crate) fn look(&self, file: &str, node: &Declaration, found: &mut Vec<Finding>) {
-        if !self.select.is(node, file, None) {
+    /// Checks `declaration`, when it is one of these, in the file called `file` of `repository`.
+    pub(crate) fn look(
+        &self,
+        repository: &Repository,
+        (file, declaration): (&str, &Declaration),
+        found: &mut Vec<Finding>,
+    ) {
+        if !self.select.is(declaration, file, None) {
             return;
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in node.members() {
-                    each.look(file, &inner, found);
+                for inner in repository.members(declaration) {
+                    each.look(repository, (file, &inner), found);
                 }
                 continue;
             }
-            found.extend(expect.fails(file, node).map(|message| {
+            found.extend(expect.fails(repository, file, declaration).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                Finding::new(&node.path, node.line, message).hinted(hint)
+                Finding::at(&declaration.symbol.path, declaration.span.first, message).hinted(hint)
             }));
         }
     }

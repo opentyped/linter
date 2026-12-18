@@ -15,18 +15,19 @@ mod pattern;
 mod select;
 
 use each::Each;
-use sdk::{Config, Kind, Project, Result};
+use sdk::{Config, Filter, Kind, Place, Programs, Repository, Selection, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let each = Each::read(config, project)?;
-    let (paths, mut found) = project.matching(project.code(), each.select.path.as_deref());
-    for file in paths {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let each = Each::read(config, place, repository)?;
+    let Selection { paths, findings: mut found } =
+        Filter::from(each.select.path.clone()).select(&place.code);
+    for path in &paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
-            file.tells(*kind)?;
+            repository.code(path).says_each(*kind)?;
         }
-        let nodes = file.declarations();
-        for node in &nodes {
-            each.look(&nodes[0].name, node, &mut found);
+        let declarations = repository.code(path).declarations();
+        for declaration in &declarations {
+            each.look(repository, (&declarations[0].symbol.name, declaration), &mut found);
         }
     }
     Ok(found)

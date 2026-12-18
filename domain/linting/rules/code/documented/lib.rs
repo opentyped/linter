@@ -7,44 +7,51 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, File, Project, Result, Shape};
+use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Selection, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = config.words()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
     if globs.is_empty() {
-        return Err("`documented` takes the files that say what something is".to_owned());
+        return Err("`documented` takes the files that say what something is".into());
     }
-    let (files, mut found) = project.matching(project.code(), Some(&globs.join("|")));
-    for file in files {
-        let wrong = match said(file) {
+    let Selection { paths, findings: mut found } =
+        Filter::from(Some(globs.join("|"))).select(&place.code);
+    for path in &paths {
+        let wrong = match said(repository, path) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
             _ => continue,
         };
-        found.push(file.finding(None, wrong).hinted(hint.clone()));
+        found.push(Finding::at(path, None, wrong).hinted(hint.clone()));
     }
     Ok(found)
 }
 
 /// How many lines of comment `file` starts with: none when there is code before them.
-fn said(file: File) -> u32 {
-    let pieces = file.pieces();
-    let comments = || pieces.iter().filter(|piece| piece.shape == Shape::Comment);
+fn said(repository: &Repository, path: &Path) -> u32 {
+    let nodes = repository.code(path).nodes();
+    let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
-    let declared = file.declarations().into_iter().skip(1).map(|one| one.line);
-    let named = file.references().into_iter().filter(|one| one.imported).map(|one| one.line);
-    let code = pieces.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
+    let declared = repository.code(path).declarations().into_iter().skip(1);
+    let declared = declared.map(|one| one.span.first);
+    let named = repository
+        .code(path)
+        .references()
+        .into_iter()
+        .filter(|one| one.imported)
+        .map(|one| one.line);
+    let code = nodes.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
     let code = code.map(|it| it.line);
     if declared.chain(named).chain(code).any(|line| line < start) {
         return 0;
     }
     // Each line of it may be a comment of its own.
-    let end =
-        comments().fold(start, |end, it| if it.line <= end + 1 { end.max(it.last) } else { end });
-    end - start + 1
+    let end = comments()
+        .fold(start, |end, it| if it.line <= end.next() { end.max(it.last) } else { end });
+    u32::from(end) - u32::from(start) + 1
 }
 
 sdk::rule!(check);

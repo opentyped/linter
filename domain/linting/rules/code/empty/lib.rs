@@ -11,64 +11,81 @@
 //! `own=#true` asks for something of its own: one that has nothing but a reference to another type
 //! of the project is functions about that one, and they are its.
 
-use sdk::{Config, Declaration, Kind, Project, Reference, Result};
+use sdk::{
+    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Programs, Reference, Repository,
+    Selection, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = config.word()?.parse()?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
-    let (paths, mut found) = project.matching(project.code(), path.as_deref());
-    for file in paths {
-        let all = file.declarations();
-        let nodes = all.iter().filter(|node| word::matches(&kinds, node.kind.word())).cloned();
-        let nodes: Vec<Declaration> = nodes.collect();
-        if nodes.is_empty() {
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    for path in &paths {
+        let all = repository.code(path).declarations();
+        let declarations =
+            all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();
+        let declarations: Vec<Declaration> = declarations.collect();
+        if declarations.is_empty() {
             continue;
         }
-        file.tells(Kind::Field)?;
-        let named = if own { file.references() } else { Vec::new() };
-        let borrowed =
-            nodes.iter().filter(|_| own).filter_map(|node| Some((node, only(node, &named)?)));
-        found.extend(borrowed.map(|(node, other)| {
-            let message = format!("`{}` has nothing but a reference to `{other}`", node.name);
+        repository.code(path).says_each(Kind::Field)?;
+        let named = if own { repository.code(path).references() } else { Vec::new() };
+        let borrowed = declarations
+            .iter()
+            .filter(|_| own)
+            .filter_map(|declaration| Some((declaration, only(repository, declaration, &named)?)));
+        found.extend(borrowed.map(|(declaration, other)| {
+            let message =
+                format!("`{}` has nothing but a reference to `{other}`", declaration.symbol.name);
             let hint =
                 format!("what it does is for `{other}` to do, or give it something of its own");
-            file.finding(node.line, message).hint(hint)
+            Finding::at(path, declaration.span.first, message).hint(hint)
         }));
         // What is written for one in a function is not known of it.
-        let functions = all.iter().filter(|one| matches!(one.kind, Kind::Function | Kind::Method));
-        let functions: Vec<u32> = functions.map(|one| one.id).collect();
-        let in_function =
-            |node: &&Declaration| node.parent.is_some_and(|id| functions.contains(&id));
-        let empty = nodes.iter().filter(|node| !in_function(node) && is_empty(node));
-        found.extend(empty.map(|node| {
-            let message = format!("`{}` holds nothing, and is made for nothing", node.name);
-            file.finding(node.line, message).hint("make its functions a module's, or remove it")
+        let functions =
+            all.iter().filter(|one| matches!(one.symbol.kind, Kind::Function | Kind::Method));
+        let functions: Vec<Id> = functions.map(|one| one.id).collect();
+        let in_function = |declaration: &&Declaration| {
+            declaration.parent.is_some_and(|id| functions.contains(&id))
+        };
+        let empty = declarations
+            .iter()
+            .filter(|declaration| !in_function(declaration) && is_empty(repository, declaration));
+        found.extend(empty.map(|declaration| {
+            let message =
+                format!("`{}` holds nothing, and is made for nothing", declaration.symbol.name);
+            Finding::at(path, declaration.span.first, message)
+                .hint("make its functions a module's, or remove it")
         }));
     }
     Ok(found)
 }
 
-/// The type of the project that all `node` has is a reference to: one of those `named` in its file.
-fn only(node: &Declaration, named: &[Reference]) -> Option<String> {
-    let inside = node.members();
-    let mut fields = inside.iter().filter(|inner| inner.kind == Kind::Field);
+/// The type of the project that all `declaration` has is a reference to: one of those `named` in its file.
+fn only(repository: &Repository, declaration: &Declaration, named: &[Reference]) -> Option<String> {
+    let inside = repository.members(declaration);
+    let mut fields = inside.iter().filter(|inner| inner.symbol.kind == Kind::Field);
     let field = fields.next().filter(|_| fields.next().is_none())?;
-    let kind = field.returns.as_deref()?.strip_prefix('&')?;
+    let kind = field.signature.returns.as_deref()?.strip_prefix('&')?;
     // `&'a mut Wallet<'a>` is a reference to a `Wallet`.
     let plain = kind.split('<').next().unwrap_or_default().trim();
     let name = plain.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next()?;
     let is = |one: &&Reference| {
-        let parts = one.name.text.rsplit(|it: char| !it.is_alphanumeric() && it != '_').next();
-        one.line == field.line && one.declared.is_some() && parts == Some(name)
+        let parts = one.name.text().rsplit(|it: char| !it.is_alphanumeric() && it != '_').next();
+        one.line == field.span.first && one.declared.is_some() && parts == Some(name)
     };
     named.iter().any(|one| is(&one)).then(|| name.to_owned())
 }
 
-fn is_empty(node: &Declaration) -> bool {
-    let holds = |inner: &Declaration| matches!(inner.kind, Kind::Field | Kind::EnumMember);
-    node.implements.is_empty()
-        && node.members().iter().all(|inner| !holds(inner) && inner.implements.is_empty())
+fn is_empty(repository: &Repository, declaration: &Declaration) -> bool {
+    let holds = |inner: &Declaration| matches!(inner.symbol.kind, Kind::Field | Kind::EnumMember);
+    declaration.signature.implements.is_empty()
+        && repository
+            .members(declaration)
+            .iter()
+            .all(|inner| !holds(inner) && inner.signature.implements.is_empty())
 }
 
 sdk::rule!(check);

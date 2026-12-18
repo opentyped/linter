@@ -11,7 +11,10 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Declaration, File, Finding, Kind, Piece, Project, Result, Shape};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Node, Path, Place, Programs, Repository, Selection,
+    Shape, Verdict,
+};
 
 /// How many of the heaviest are named.
 const NAMED: usize = 5;
@@ -24,15 +27,15 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
-    let mut packages: BTreeMap<String, Vec<Weight>> = BTreeMap::new();
-    for file in files {
-        let Some(package) = file.package() else { continue };
-        packages.entry(package.manifest).or_default().extend(weights(file));
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
+    for path in &paths {
+        let Some(package) = repository.file(path).package else { continue };
+        packages.entry(package.manifest).or_default().extend(weights(repository, path));
     }
     for (manifest, mut all) in packages {
         let slim = all.iter().filter(|it| it.lines <= lines && it.decisions <= decisions).count();
@@ -50,31 +53,31 @@ fn check(config: &Config, project: &Project) -> Result {
             all.len(),
             heaviest.collect::<Vec<_>>().join("; ")
         );
-        found.push(Finding::new(&manifest, None, message).hint(hint));
+        found.push(Finding::at(&manifest, None, message).hint(hint));
     }
     Ok(found)
 }
 
 /// The functions of `file` that are not tests, each with how heavy it is.
-fn weights(file: File) -> Vec<Weight> {
-    let pieces = file.pieces();
-    let functions = file.declarations().into_iter();
-    let functions =
-        functions.filter(|it| matches!(it.kind, Kind::Function | Kind::Method) && it.lines > 0);
-    functions.map(|function| weight(&function, &pieces, file.path)).collect()
+fn weights(repository: &Repository, path: &Path) -> Vec<Weight> {
+    let nodes = repository.code(path).nodes();
+    let functions = repository.code(path).declarations().into_iter();
+    let functions = functions
+        .filter(|it| matches!(it.symbol.kind, Kind::Function | Kind::Method) && it.span.lines > 0);
+    functions.map(|function| weight(&function, &nodes, path)).collect()
 }
 
-/// How heavy `function` is, of the `pieces` of its file at `path`.
-fn weight(function: &Declaration, pieces: &[Piece], path: &str) -> Weight {
-    let decides = |piece: &&Piece| {
-        piece.node == function.id
-            && matches!(piece.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
+/// How heavy `function` is, of the `nodes` of its file at `path`.
+fn weight(function: &Declaration, nodes: &[Node], path: &Path) -> Weight {
+    let decides = |node: &&Node| {
+        node.declaration == function.id
+            && matches!(node.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
     };
     Weight {
-        name: function.name.clone(),
-        at: format!("{path}:{}", function.line),
-        lines: function.lines,
-        decisions: pieces.iter().filter(decides).count(),
+        name: function.symbol.name.clone(),
+        at: format!("{path}:{}", function.span.first),
+        lines: function.span.lines,
+        decisions: nodes.iter().filter(decides).count(),
     }
 }
 

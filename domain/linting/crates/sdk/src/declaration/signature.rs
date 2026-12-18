@@ -1,0 +1,19 @@
+use crate::{Id, Param, Symbol};
+
+/// What a declaration says beside its name, as written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signature {
+    /// What it takes.
+    pub params: Vec<Param>,
+    /// What it returns, or the type of a field.
+    pub returns: Option<String>,
+    /// The type of the project it returns one of, or one or nothing, or one or an error.
+    pub makes: Option<Symbol>,
+    /// The type of the project it is a member of, wherever it is written: the one around it, the one its `impl`
+    /// is for, its receiver's.
+    pub owner: Option<Id>,
+    /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
+    pub implements: Vec<String>,
+    /// Its attributes, as written: `deprecated(since = "1")`.
+    pub attributes: Vec<String>,
+}

@@ -5,17 +5,18 @@
 //! opens "react"
 //! ```
 
-use sdk::{Allowed, Config, Project, Result};
+use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let allowed = Allowed::from(config.words()?);
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let allowed = Pattern::from(config.words()?);
     let mut found = Vec::new();
-    for file in project.code() {
-        let all = file.references().into_iter().filter(|one| one.imported);
-        let of = all.filter_map(|one| Some((one.line, of(&one.name.text)?)));
-        let wrong = of.filter(|(_, of)| !allowed.has(|glob| word::matches(glob, of)));
+    for path in &place.code {
+        let all = repository.code(path).references().into_iter().filter(|one| one.imported);
+        let of = all.filter_map(|one| Some((one.line, of(one.name.text())?)));
+        let wrong = of.filter(|(_, of)| allowed.find(of).is_none());
         found.extend(wrong.map(|(line, of)| {
-            file.finding(line, format!("imports everything of `{of}`")).hint("name what it uses")
+            Finding::at(path, line, format!("imports everything of `{of}`"))
+                .hint("name what it uses")
         }));
     }
     Ok(found)

@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Project, Result};
+use sdk::{Config, Declaration, Place, Refusal, Repository};
 use word::Case;
 
 use crate::{
@@ -33,25 +33,15 @@ pub(crate) enum Expect {
 }
 
 impl Expect {
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self> {
+    pub(crate) fn read(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<Self, Refusal> {
         Ok(match config.name.as_str() {
-            "each" => Self::Each(Each::inner(config, project)?),
-            "has" => Self::has(config, project)?,
-            "name" => {
-                let (not, case): (Option<String>, Option<String>) =
-                    (config.prop("not")?, config.prop("case")?);
-                let globs = config.words()?;
-                let words: Option<usize> = config.prop("words")?;
-                if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
-                    return Err("`name` says nothing of what a name is to be".to_owned());
-                }
-                Self::Name {
-                    globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_>>()?,
-                    not: not.as_deref().map(Pattern::read).transpose()?,
-                    case: case.map(|case| case.parse()).transpose()?,
-                    words,
-                }
-            }
+            "each" => Self::Each(Each::inner(config, place, repository)?),
+            "has" => Self::has(config, place, repository)?,
+            "name" => Self::name(config)?,
             "param" => {
                 let at = match config.args() {
                     [at] => {
@@ -69,16 +59,34 @@ impl Expect {
             "attribute" => Self::Attribute(config.word()?),
             "public" => match config.args() {
                 [public] => Self::Public(public.as_bool().ok_or("`public` takes #true or #false")?),
-                _ => return Err("`public` takes #true or #false".to_owned()),
+                _ => return Err("`public` takes #true or #false".into()),
             },
             other => {
-                return Err(format!("`{other}` is nothing a declaration can be expected to be"));
+                return Err(
+                    format!("`{other}` is nothing a declaration can be expected to be").into()
+                );
             }
         })
     }
 
-    fn has(config: &Config, project: &Project) -> Result<Self> {
-        let (select, Asked { min, max, hint }) = Select::inner(config, project)?;
+    fn name(config: &Config) -> Result<Self, Refusal> {
+        let (not, case): (Option<String>, Option<String>) =
+            (config.prop("not")?, config.prop("case")?);
+        let globs = config.words()?;
+        let words: Option<usize> = config.prop("words")?;
+        if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
+            return Err("`name` says nothing of what a name is to be".into());
+        }
+        Ok(Self::Name {
+            globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_, _>>()?,
+            not: not.as_deref().map(Pattern::read).transpose()?,
+            case: case.map(|case| case.parse()).transpose()?,
+            words,
+        })
+    }
+
+    fn has(config: &Config, place: &Place, repository: &Repository) -> Result<Self, Refusal> {
+        let (select, Asked { min, max, hint }) = Select::inner(config, place, repository)?;
 
         Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })
     }
@@ -88,41 +96,48 @@ impl Expect {
         if let Self::Has { hint, .. } = self { hint.as_ref() } else { None }
     }
 
-    /// What is wrong with `node`, in the file called `file`.
-    pub(crate) fn fails(&self, file: &str, node: &Declaration) -> Option<String> {
-        let what = format!("`{}`", node.name);
+    /// What is wrong with `declaration`, in the file called `file`.
+    pub(crate) fn fails(
+        &self,
+        repository: &Repository,
+        file: &str,
+        declaration: &Declaration,
+    ) -> Option<String> {
+        let what = format!("`{}`", declaration.symbol.name);
         match self {
-            Self::Name { .. } => self.misnamed(node, file),
-            Self::Param { .. } => self.wrong(node),
+            Self::Name { .. } => self.misnamed(declaration, file),
+            Self::Param { .. } => self.wrong(declaration),
             Self::Params { max } => {
-                let count = node.params.len();
+                let count = declaration.signature.params.len();
                 (count > *max).then(|| format!("{what} takes {count} parameters, more than {max}"))
             }
             Self::Lines { max } => {
-                let lines = node.lines;
+                let lines = declaration.span.lines;
                 (lines > *max).then(|| format!("{what} is {lines} lines, more than {max}"))
             }
             Self::Returns(glob) => {
-                let returns = node.returns.as_deref().unwrap_or_default();
+                let returns = declaration.signature.returns.as_deref().unwrap_or_default();
                 (!word::matches(glob, returns)).then(|| format!("{what} does not return `{glob}`"))
             }
             Self::Avoids(globs) => {
-                let taken = node.params.iter().filter_map(|param| param.type_.as_deref());
-                let mut all = taken.chain(node.returns.as_deref());
+                let taken =
+                    declaration.signature.params.iter().filter_map(|param| param.type_.as_deref());
+                let mut all = taken.chain(declaration.signature.returns.as_deref());
                 let is = |kind: &&str| globs.iter().any(|glob| word::matches(glob, kind));
                 all.find(is)
                     .map(|kind| format!("{what} says `{kind}`, which says nothing of what it is"))
             }
             Self::Attribute(glob) => {
-                (!has_attribute(node, glob)).then(|| format!("{what} has no `{glob}`"))
+                (!has_attribute(declaration, glob)).then(|| format!("{what} has no `{glob}`"))
             }
-            Self::Public(public) => (*public != node.public)
-                .then(|| format!("{what} is {}public", if node.public { "" } else { "not " })),
+            Self::Public(public) => (*public != declaration.public).then(|| {
+                format!("{what} is {}public", if declaration.public { "" } else { "not " })
+            }),
             Self::Has { select, min, max, .. } => {
-                let inside = node.members();
-                let meant = |inner: &&Declaration| select.is(inner, file, Some(node));
+                let inside = repository.members(declaration);
+                let meant = |inner: &&Declaration| select.is(inner, file, Some(declaration));
                 let count = inside.iter().filter(meant).count();
-                let wanted = select.describe(file, node);
+                let wanted = select.describe(file, declaration);
                 if count < *min {
                     return Some(format!("{what} has {count} {wanted}, fewer than {min}"));
                 }
@@ -133,24 +148,26 @@ impl Expect {
         }
     }
 
-    fn wrong(&self, node: &Declaration) -> Option<String> {
+    fn wrong(&self, declaration: &Declaration) -> Option<String> {
         let Self::Param { at, name, kind } = self else { return None };
         let mut wanted: Vec<String> = name.iter().map(|name| format!("`{name}`")).collect();
         wanted.extend(kind.iter().map(|kind| format!("a `{kind}`")));
         let like = |glob: &Option<String>, text: &str| {
             glob.as_ref().is_none_or(|glob| word::matches(glob, text))
         };
-        let param = node.params.get(at - 1);
+        let param = declaration.signature.params.get(at - 1);
         let is = param.is_some_and(|param| {
             like(name, &param.name) && like(kind, param.type_.as_deref().unwrap_or_default())
         });
-        (!is).then(|| format!("parameter {at} of `{}` is not {}", node.name, wanted.join(", ")))
+        (!is).then(|| {
+            format!("parameter {at} of `{}` is not {}", declaration.symbol.name, wanted.join(", "))
+        })
     }
 
-    fn misnamed(&self, node: &Declaration, file: &str) -> Option<String> {
+    fn misnamed(&self, declaration: &Declaration, file: &str) -> Option<String> {
         let Self::Name { globs, not, case, words } = self else { return None };
-        let name = &node.name;
-        let what = format!("`{name}` is {}", one(node));
+        let name = &declaration.symbol.name;
+        let what = format!("`{name}` is {}", one(declaration));
         let like = |glob: &Pattern| word::matches(&glob.fill(file, name), name);
         if !globs.is_empty() && !globs.iter().any(like) {
             let globs: Vec<&str> = globs.iter().map(Pattern::text).collect();
@@ -169,8 +186,8 @@ impl Expect {
 }
 
 /// `a function`, `an enum`.
-fn one(node: &Declaration) -> String {
-    let word = node.kind.word();
+fn one(declaration: &Declaration) -> String {
+    let word = declaration.symbol.kind.to_string();
     let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
     format!("{article} {word}")
 }

@@ -11,30 +11,30 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, File, Place, Project, Result};
+use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let globs = config.words()?;
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let globs = Pattern::from(config.words()?);
     let hint: Option<String> = config.prop("hint")?;
-    let [to] = config.children() else { return Err(SHAPE.to_owned()) };
-    let layers = Allowed::from(to.words()?);
-    if globs.is_empty() || to.name != "to" || layers.names.is_empty() {
-        return Err(SHAPE.to_owned());
+    let [to] = config.children() else { return Err(SHAPE.into()) };
+    let words = to.words()?;
+    let layers: Vec<Layer> = words.iter().map(|word| Layer::from(word.as_str())).collect();
+    if globs.is_empty() || to.name != "to" || layers.is_empty() {
+        return Err(SHAPE.into());
     }
-    if let Some(odd) = layers.names.iter().find(|layer| !project.layer.within.contains(layer)) {
-        return Err(format!("there is no layer `{odd}` here"));
+    if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {
+        return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();
-    for file in project.files() {
-        let uses = uses(file, &globs);
-        let places = file.places();
-        let inside = places.get(project.layer.names.len()..).unwrap_or_default();
-        if uses.is_empty() || layers.has(|layer| Place::are_in(inside, layer)) {
+    for path in &place.files {
+        let uses = uses(repository, path, &globs);
+        let inside = repository.file(path).instances.layer().below(place.layer.depth());
+        if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }
         found.extend(uses.into_iter().map(|(line, text)| {
-            let message = format!("uses {text}: only {} may", layers.listed());
-            file.finding(line, message).hinted(hint.clone())
+            let message = format!("uses {text}: only {} may", words.join(", "));
+            Finding::at(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -42,15 +42,13 @@ fn check(config: &Config, project: &Project) -> Result {
 
 const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 
-/// What `file` uses that one of `globs` is, each once, where it first does.
-fn uses(file: File, globs: &[String]) -> Vec<(u32, String)> {
+/// What the file at `path` uses that one of `globs` is, each once, where it first does.
+fn uses(repository: &Repository, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
     let mut told = BTreeSet::new();
-    let confined = file.references().into_iter().filter(|reference| {
-        // `exec` may be the project's own.
-        let is = !reference.is_own() && globs.iter().any(|glob| reference.names(glob));
-        is && told.insert(reference.name.text.clone())
+    let confined = repository.code(path).references().into_iter().filter(|reference| {
+        globs.naming(reference).is_some() && told.insert(reference.name.text().to_owned())
     });
-    confined.map(|reference| (reference.line, reference.said())).collect()
+    confined.map(|reference| (reference.line, reference.to_string())).collect()
 }
 
 sdk::rule!(check);

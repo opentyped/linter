@@ -6,25 +6,28 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Finding, Kinds, Line, Path, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let kinds = project.kinds(config.word()?)?;
-    let mut first: BTreeMap<(String, String), (&str, u32)> = BTreeMap::new();
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = config.word()?.parse()?;
+    repository.languages().admit(&kinds, place)?;
+    let mut first: BTreeMap<(Path, String), (&Path, Line)> = BTreeMap::new();
     let mut found = Vec::new();
-    for file in project.code() {
+    for path in &place.code {
         // What no manifest has is together in what is checked.
-        let package = file.package().map(|package| package.manifest).unwrap_or_default();
-        let nodes = file.declarations().into_iter();
-        for node in nodes.filter(|node| word::matches(&kinds, node.kind.word())) {
-            let key = (package.clone(), node.name.clone());
-            let (there, line) = *first.entry(key).or_insert((file.path, node.line));
-            if (there, line) == (file.path, node.line) {
+        let package =
+            repository.file(path).package.map(|package| package.manifest).unwrap_or_default();
+        let declarations = repository.code(path).declarations().into_iter();
+        for declaration in declarations.filter(|declaration| kinds.has(declaration.symbol.kind)) {
+            let key = (package.clone(), declaration.symbol.name.clone());
+            let (there, line) = *first.entry(key).or_insert((path, declaration.span.first));
+            if (there, line) == (path, declaration.span.first) {
                 continue;
             }
-            let message = format!("`{}` is in {there} too", node.name);
+            let message = format!("`{}` is in {there} too", declaration.symbol.name);
             found.push(
-                file.finding(node.line, message).hint("name each for what it is, or make them one"),
+                Finding::at(path, declaration.span.first, message)
+                    .hint("name each for what it is, or make them one"),
             );
         }
     }

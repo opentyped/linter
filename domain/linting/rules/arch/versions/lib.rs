@@ -9,27 +9,27 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Project, Result, Version};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict, Version};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     // A name is of one registry: manifests called the same share theirs.
-    let mut first: BTreeMap<(&str, String), (String, &str)> = BTreeMap::new();
+    let mut first: BTreeMap<(&str, String), (String, &Path)> = BTreeMap::new();
     let mut found = Vec::new();
-    for file in project.files() {
-        let kind = file.path.rsplit('/').next().unwrap_or_default();
-        for one in file.manifest().dependencies() {
+    for path in &place.files {
+        let kind = path.name();
+        for one in repository.manifest(path).dependencies() {
             if !one.is_published() {
                 continue;
             }
-            let Version::Is(version) = one.version else { continue };
-            let key = (kind, one.package.clone());
-            let (other, there) = first.entry(key).or_insert_with(|| (version.clone(), file.path));
+            let Version::Written(version) = one.version else { continue };
+            let key = (kind, one.name.clone());
+            let (other, there) = first.entry(key).or_insert_with(|| (version.clone(), path));
             if *other == version {
                 continue;
             }
-            let message = format!("needs `{}` {version}, and {there} needs {other}", one.package);
+            let message = format!("needs `{}` {version}, and {there} needs {other}", one.name);
             found.push(
-                file.finding(one.line, message)
+                Finding::at(path, one.line, message)
                     .hint("ask for one version, in one place if the language has one"),
             );
         }

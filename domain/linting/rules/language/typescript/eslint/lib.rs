@@ -5,7 +5,7 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Command, Config, Finding, Line, Path, Place, Programs, Repository, Verdict};
 use serde_json::Value;
 
 /// What it ends with when all it has to say is what it found.
@@ -14,25 +14,25 @@ const FOUND: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/eslint";
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
     let paths = config.words()?;
     if paths.is_empty() {
-        return Err("`eslint` takes what it is to look at".to_owned());
+        return Err("`eslint` takes what it is to look at".into());
     }
     let paths = paths.iter().map(String::as_str);
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
     let mut found = Vec::new();
-    for directory in &project.layer.instances {
-        let output = project.run(PROGRAM, &args, directory)?;
-        if !matches!(output.status, 0 | FOUND) {
-            found.push(output.failed("eslint"));
+    for directory in &place.instances {
+        let exit = programs.run(Command::new(PROGRAM, &args, directory))?;
+        if !matches!(exit.status, Some(0 | FOUND)) {
+            found.push(exit.failure());
             continue;
         }
-        let files: Vec<Value> = serde_json::from_str(&output.stdout)
+        let files: Vec<Value> = serde_json::from_str(&exit.printed)
             .map_err(|error| format!("eslint printed something else: {error}"))?;
         found.extend(files.iter().flat_map(|file| {
             let path = file["filePath"].as_str().unwrap_or_default();
-            let path = output.path(path);
+            let path = exit.locate(path);
             let messages = file["messages"].as_array().into_iter().flatten();
             messages.filter_map(|message| read(&path, message)).collect::<Vec<_>>()
         }));
@@ -40,10 +40,10 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-fn read(path: &str, message: &Value) -> Option<Finding> {
+fn read(path: &Path, message: &Value) -> Option<Finding> {
     let rule = message["ruleId"].as_str().map(|rule| format!(" ({rule})")).unwrap_or_default();
     let line = message["line"].as_u64().and_then(|line| u32::try_from(line).ok());
-    Some(Finding::new(path, line, format!("{}{rule}", message["message"].as_str()?)))
+    Some(Finding::at(path, line.map(Line::from), format!("{}{rule}", message["message"].as_str()?)))
 }
 
 sdk::rule!(check);

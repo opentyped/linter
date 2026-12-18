@@ -1,4 +1,4 @@
-use sdk::Result;
+use sdk::Refusal;
 use word::Case;
 
 /// A glob over names that may speak of the file or the declaration around it:
@@ -17,7 +17,7 @@ enum Part {
 }
 
 impl Pattern {
-    pub(crate) fn read(text: &str) -> Result<Self> {
+    pub(crate) fn read(text: &str) -> Result<Self, Refusal> {
         let (mut parts, mut rest) = (Vec::new(), text);
         while let Some((before, after)) = rest.split_once('{') {
             let (inside, after) =
@@ -33,7 +33,8 @@ impl Pattern {
                 _ => {
                     return Err(format!(
                         "`{text}`: `{{{what}}}` is neither `{{file}}` nor `{{name}}`"
-                    ));
+                    )
+                    .into());
                 }
             });
             rest = after;

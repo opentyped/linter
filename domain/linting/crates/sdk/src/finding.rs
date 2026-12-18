@@ -1,44 +1,50 @@
-//! What is wrong, and how to fix it.
+mod location;
 
-use crate::bindings::Finding;
+use std::fmt;
 
-/// What a rule found, or what is wrong with how the spec has it.
-pub type Result<T = Vec<Finding>> = std::result::Result<T, String>;
+use location::Location;
 
-/// Where the spec is, as a finding in it says.
-const SPEC: &str = "arch/arch.spec";
+use crate::{Line, Path, bindings};
+
+/// One thing a rule found wrong, and how to fix it when that is known. The wordings every rule shares are its
+/// constructors, so that no rule spells them itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    location: Location,
+    message: String,
+    hint: Option<String>,
+}
 
 impl Finding {
-    /// Something wrong at `path`: a file, or a directory.
+    /// Something wrong at `path`, a file or a directory, on `line` when it is about one.
     #[must_use]
-    pub fn new(path: &str, line: impl Into<Option<u32>>, message: impl Into<String>) -> Self {
-        Self { path: path.to_owned(), line: line.into(), message: message.into(), hint: None }
+    pub fn at(path: &Path, line: impl Into<Option<Line>>, message: impl Into<String>) -> Self {
+        let location = Location::At(path.clone(), line.into());
+        Self { location, message: message.into(), hint: None }
     }
 
     /// Something wrong with what the spec says.
     #[must_use]
     pub fn of_spec(message: impl Into<String>) -> Self {
-        Self::new(SPEC, None, message)
+        Self { location: Location::Spec, message: message.into(), hint: None }
     }
 
-    /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the
-    /// code is.
+    /// That the spec looks at the paths `glob`, and nothing is there: it would pass whatever the code is.
     #[must_use]
-    pub fn nowhere(glob: &str) -> Self {
+    pub fn unmatched(glob: &str) -> Self {
         Self::of_spec(format!("no code is in `{glob}`")).hint("fix the path, or remove it")
     }
 
     /// That what is at `path` is where only what is `allowed` may be.
     #[must_use]
-    pub fn stray(path: &str, allowed: &[String]) -> Self {
-        let hint = format!("what may be here: {}", allowed.join(", "));
-        Self::new(path, None, "does not belong here").hint(hint)
+    pub fn stray(path: &Path, allowed: impl fmt::Display) -> Self {
+        Self::at(path, None, "does not belong here").hint(format!("what may be here: {allowed}"))
     }
 
     /// That a formatter would write the file at `path` otherwise; `command` has it do so.
     #[must_use]
-    pub fn unformatted(path: &str, command: impl Into<String>) -> Self {
-        Self::new(path, None, "is not formatted").hint(command)
+    pub fn unformatted(path: &Path, command: impl Into<String>) -> Self {
+        Self::at(path, None, "is not formatted").hint(command)
     }
 
     /// The same, and how to fix it.
@@ -53,3 +59,16 @@ impl Finding {
         Self { hint, ..self }
     }
 }
+
+impl From<Finding> for bindings::Finding {
+    fn from(finding: Finding) -> Self {
+        let (path, line) = match finding.location {
+            Location::Spec => (SPEC.to_owned(), None),
+            Location::At(path, line) => (path.text().to_owned(), line.map(u32::from)),
+        };
+        Self { path, line, message: finding.message, hint: finding.hint }
+    }
+}
+
+/// Where the linter has the spec.
+const SPEC: &str = "arch/arch.spec";

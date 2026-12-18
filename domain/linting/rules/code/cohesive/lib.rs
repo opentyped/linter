@@ -13,24 +13,35 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, Kind, Project, Result};
+use sdk::{
+    Config, Declaration, Filter, Finding, Id, Kind, Path, Place, Programs, Refusal, Repository,
+    Selection, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
-    for file in files {
-        let nodes = file.declarations();
-        for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {
-            file.tells(Kind::Field)?;
-            let groups = groups(project, node, but.as_deref())?;
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    for path in &paths {
+        let declarations = repository.code(path).declarations();
+        for declaration in declarations
+            .iter()
+            .filter(|declaration| matches!(declaration.symbol.kind, Kind::Struct | Kind::Class))
+        {
+            repository.code(path).says_each(Kind::Field)?;
+            let groups = groups(repository, declaration, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
             }
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
-            let message = format!("`{}` is {} types: {}", node.name, parts.len(), parts.join("; "));
+            let message = format!(
+                "`{}` is {} types: {}",
+                declaration.symbol.name,
+                parts.len(),
+                parts.join("; ")
+            );
             found.push(
-                file.finding(node.line, message)
+                Finding::at(path, declaration.span.first, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -52,6 +63,20 @@ impl Group {
         functions > 2 && fields > 0 || functions > 1 && fields > 1
     }
 
+    /// `groups` and it, one with those it shares a function or a field with.
+    fn joined(mut self, groups: Vec<Self>) -> Vec<Self> {
+        let touches = |other: &Self| {
+            !other.functions.is_disjoint(&self.functions) || !other.fields.is_disjoint(&self.fields)
+        };
+        let (near, mut far): (Vec<Self>, Vec<Self>) = groups.into_iter().partition(touches);
+        for other in near {
+            self.functions.extend(other.functions);
+            self.fields.extend(other.fields);
+        }
+        far.push(self);
+        far
+    }
+
     fn says(&self) -> String {
         let list = |names: &BTreeSet<String>| {
             names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")
@@ -60,49 +85,45 @@ impl Group {
     }
 }
 
-/// The groups the functions of `node` are in, of those that make one.
-fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>> {
-    let inside = node.members();
-    let names = |kind: Kind| inside.iter().filter(move |one| one.kind == kind);
-    let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.name.as_str()).collect();
-    let makes = |one: &Declaration| one.makes.as_ref().is_some_and(|it| it.name == node.name);
-    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.name));
+/// The groups the functions of `declaration` are in, of those that make one.
+fn groups(
+    repository: &Repository,
+    declaration: &Declaration,
+    but: Option<&str>,
+) -> Result<Vec<Group>, Refusal> {
+    let inside = repository.members(declaration);
+    let names = |kind: Kind| inside.iter().filter(move |one| one.symbol.kind == kind);
+    let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.symbol.name.as_str()).collect();
+    let makes = |one: &Declaration| {
+        one.signature.makes.as_ref().is_some_and(|it| it.name == declaration.symbol.name)
+    };
+    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.symbol.name));
     // What is written for a trait is in an `impl` of it.
-    let given: BTreeSet<u32> = inside
+    let given: BTreeSet<Id> = inside
         .iter()
-        .filter(|one| one.kind == Kind::Impl && !one.implements.is_empty())
+        .filter(|one| one.symbol.kind == Kind::Impl && !one.signature.implements.is_empty())
         .map(|one| one.id)
         .collect();
     let is_given = |one: &Declaration| one.parent.is_some_and(|parent| given.contains(&parent));
     let own = names(Kind::Method).filter(|one| !makes(one) && !left(one) && !is_given(one));
     let own: Vec<&Declaration> = own.collect();
-    let called: BTreeSet<&str> = own.iter().map(|one| one.name.as_str()).collect();
-    let mut texts: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    let called: BTreeSet<&str> = own.iter().map(|one| one.symbol.name.as_str()).collect();
+    let mut texts: BTreeMap<&Path, Option<String>> = BTreeMap::new();
     let mut groups: Vec<Group> = Vec::new();
     for one in &own {
-        if !texts.contains_key(one.path.as_str()) {
-            texts.insert(&one.path, project.file(&one.path).text()?);
+        if !texts.contains_key(&one.symbol.path) {
+            texts.insert(&one.symbol.path, repository.file(&one.symbol.path).text()?);
         }
-        let Some(Some(text)) = texts.get(one.path.as_str()) else { continue };
-        let lines = text.lines().skip(one.line as usize - 1).take(one.lines as usize);
+        let Some(Some(text)) = texts.get(&one.symbol.path) else { continue };
+        let lines = text.lines().skip(one.span.first.index()).take(one.span.lines as usize);
         let words =
             lines.flat_map(|line| line.split(|it: char| !it.is_alphanumeric() && it != '_'));
         let words: BTreeSet<&str> = words.collect();
         let mut group = Group::default();
         group.functions.extend(words.intersection(&called).map(|name| (*name).to_owned()));
-        group.functions.insert(one.name.clone());
+        group.functions.insert(one.symbol.name.clone());
         group.fields.extend(words.intersection(&fields).map(|name| (*name).to_owned()));
-        let touches = |other: &Group| {
-            !other.functions.is_disjoint(&group.functions)
-                || !other.fields.is_disjoint(&group.fields)
-        };
-        let (near, far): (Vec<Group>, Vec<Group>) = groups.into_iter().partition(touches);
-        for other in near {
-            group.functions.extend(other.functions);
-            group.fields.extend(other.fields);
-        }
-        groups = far;
-        groups.push(group);
+        groups = group.joined(groups);
     }
     groups.retain(Group::is_one);
     Ok(groups)

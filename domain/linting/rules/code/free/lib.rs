@@ -8,27 +8,44 @@
 //! Its argument is the kinds of types that can have methods. One that takes several things, a
 //! list of them, or a type from elsewhere, belongs to none of them.
 
-use sdk::{Config, Declaration, Declared, Kind, Project, Result};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Programs, Repository,
+    Selection, Symbol, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = config.word()?.parse()?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
-    for file in files {
-        for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
-            let of = taken(function).filter(|of| word::matches(&kinds, of.kind.word()));
-            let Some(of) = of.filter(|of| project.joins(file.path, &of.path)) else { continue };
-            let message = format!("`{}` takes a `{}` and nothing else", function.name, of.name);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    for path in &paths {
+        found.extend(takers(repository, path, &kinds).map(|(function, of)| {
+            let message =
+                format!("`{}` takes a `{}` and nothing else", function.symbol.name, of.name);
             let hint = format!("make it a method of `{}`, in {}", of.name, of.path);
-            found.push(file.finding(function.line, message).hint(hint));
-        }
+            Finding::at(path, function.span.first, message).hint(hint)
+        }));
     }
     Ok(found)
 }
 
+/// The functions of the file at `path` that take one thing of its package of `kinds`, each with that.
+fn takers<'a>(
+    repository: &'a Repository,
+    path: &'a Path,
+    kinds: &'a Kinds,
+) -> impl Iterator<Item = (Declaration, Symbol)> + 'a {
+    let functions = repository.code(path).declarations().into_iter();
+    let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
+    functions.filter_map(move |function| {
+        let of = taken(&function).filter(|of| kinds.has(of.kind))?.clone();
+        repository.file(path).together(&repository.file(&of.path)).then_some((function, of))
+    })
+}
+
 /// What `function` takes, when that is all.
-fn taken(function: &Declaration) -> Option<&Declared> {
-    let [param] = function.params.as_slice() else { return None };
+fn taken(function: &Declaration) -> Option<&Symbol> {
+    let [param] = function.signature.params.as_slice() else { return None };
     param.of.as_ref()
 }
 

@@ -7,54 +7,52 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Command, Config, Exit, Finding, Line, Path, Place, Programs, Repository, Verdict};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
     let mut found = Vec::new();
-    for directory in &project.layer.instances {
+    for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let output = project.run(PROGRAM, &args, directory)?;
-        let errors: Vec<Finding> = output.stdout.lines().filter_map(read).collect();
-        if output.status != 0 && errors.is_empty() {
-            found.push(output.failed("tsc"));
+        let exit = programs.run(Command::new(PROGRAM, &args, directory))?;
+        let errors: Vec<Finding> =
+            exit.printed.lines().filter_map(|line| read(line, &exit)).collect();
+        if exit.failed() && errors.is_empty() {
+            found.push(exit.failure());
         }
-        let seen = output.stdout.lines().map(|line| output.path(line));
-        let seen: BTreeSet<String> = seen.collect();
+        let seen = exit.printed.lines().map(|line| exit.locate(line));
+        let seen: BTreeSet<Path> = seen.collect();
         // Where it did not run at all, that is what is wrong.
-        let ran = output.status == 0 || !errors.is_empty();
-        let own = project.code().filter(|file| ran && is_own(directory, file.path));
-        found.extend(own.filter(|file| !seen.contains(file.path)).map(|file| {
+        let ran = !exit.failed() || !errors.is_empty();
+        let own = place.code.iter().filter(|path| ran && is_own(directory, path));
+        found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
-            file.finding(None, message).hint("have the `include` of tsconfig.json have it")
+            Finding::at(path, None, message).hint("have the `include` of tsconfig.json have it")
         }));
-        found.extend(
-            errors.into_iter().map(|error| Finding { path: output.path(&error.path), ..error }),
-        );
+        found.extend(errors);
     }
     Ok(found)
 }
 
 /// Whether the file at `path` is in `directory`, and TypeScript.
-fn is_own(directory: &str, path: &str) -> bool {
-    let inside = path.strip_prefix(directory).is_some_and(|rest| rest.starts_with('/'));
-    (inside || directory.is_empty()) && word::matches("*.ts|*.tsx|*.mts|*.cts", path)
+fn is_own(directory: &Path, path: &Path) -> bool {
+    path.inside(directory).is_some() && word::matches("*.ts|*.tsx|*.mts|*.cts", path.text())
 }
 
 /// `src/a.ts(3,5): error TS2322: Type …`, or without a place `error TS18003: No inputs …`.
 /// What goes on over more lines is indented: the first says what is wrong.
-fn read(line: &str) -> Option<Finding> {
+fn read(line: &str, exit: &Exit) -> Option<Finding> {
     let (place, error) = line.split_once("error TS").filter(|_| !line.starts_with(' '))?;
     let (code, message) = error.split_once(": ")?;
     let message = format!("{message} (TS{code})");
     let Some((path, at)) = place.strip_suffix("): ").and_then(|place| place.rsplit_once('('))
     else {
-        return Some(Finding::new("tsconfig.json", None, message));
+        return Some(Finding::at(&exit.locate("tsconfig.json"), None, message));
     };
     let line = at.split(',').next().and_then(|line| line.parse::<u32>().ok());
-    Some(Finding::new(path, line, message))
+    Some(Finding::at(&exit.locate(path), line.map(Line::from), message))
 }
 
 sdk::rule!(check);

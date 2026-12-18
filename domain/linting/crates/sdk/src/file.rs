@@ -1,48 +1,63 @@
-//! A file of the project.
+mod instance;
+mod instances;
+mod package;
+mod unit;
 
-use std::{fs, io::ErrorKind, path::Path};
+use std::{fs, io::ErrorKind};
+
+pub use instance::Instance;
+pub use instances::Instances;
+pub use package::Package;
+pub use unit::Unit;
 
 use crate::{
-    bindings::{
-        Finding,
-        opentyped::linter::{
-            code::{self, Declaration, Kind, Piece, Reference},
-            files::{self, Place},
-            packages::Package,
-        },
-    },
-    finding::Result,
-    known::Known,
-    package::Manifest,
+    Path, Refusal,
+    bindings::opentyped::linter::{files, packages},
 };
 
-/// One, whatever is in it.
-#[derive(Clone, Copy, Debug)]
-pub struct File<'a> {
-    /// From the root.
-    pub path: &'a str,
-    pub(crate) known: &'a Known,
+/// What is at one path of the repository, a directory being a file as Unix has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct File {
+    /// Where it is.
+    pub path: Path,
+    /// Whether the repository has it: one that Git ignores too.
+    pub exists: bool,
+    /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
+    pub code: bool,
+    /// The instances of the layers it is in, the outermost first.
+    pub instances: Instances,
+    /// The package it is in, when a manifest above it says.
+    pub package: Option<Package>,
 }
 
-/// What it is.
-impl File<'_> {
-    /// Whether the repository has it: one that the spec ignores too.
-    #[must_use]
-    pub fn exists(self) -> bool {
-        files::exists(self.path)
-    }
-
-    /// Whether a language of the spec has it: of another there is nothing to ask but its text.
-    #[must_use]
-    pub fn is_code(self) -> bool {
-        files::is_known(self.path)
+impl File {
+    /// The one at `path`, as the linter tells it.
+    pub(crate) fn told(path: &Path) -> Self {
+        let text = path.text();
+        Self {
+            path: path.clone(),
+            exists: files::exists(text),
+            code: files::is_known(text),
+            instances: files::places(text).into_iter().map(Instance::from).collect(),
+            package: packages::packaged(text).map(Package::from),
+        }
     }
 
     /// What it is one module with: its directory, where its language has all files of one be that; itself
     /// otherwise.
     #[must_use]
-    pub fn unit(self) -> String {
-        files::unit(self.path)
+    pub fn unit(&self) -> Unit {
+        Unit::from(files::unit(self.path.text()))
+    }
+
+    /// Whether what it declares could be in `other`: they are in the same innermost instance and of the same
+    /// package, or in none and of none.
+    #[must_use]
+    pub fn together(&self, other: &Self) -> bool {
+        let instance =
+            |file: &Self| file.instances.innermost().map(|instance| instance.path.clone());
+        let manifest = |file: &Self| file.package.as_ref().map(|package| package.manifest.clone());
+        instance(self) == instance(other) && manifest(self) == manifest(other)
     }
 
     /// What is in it, when it is text.
@@ -50,73 +65,11 @@ impl File<'_> {
     /// # Errors
     ///
     /// When it cannot be read.
-    pub fn text(self) -> Result<Option<String>> {
-        match fs::read_to_string(Path::new("/").join(self.path)) {
+    pub fn text(&self) -> Result<Option<String>, Refusal> {
+        match fs::read_to_string(std::path::Path::new("/").join(self.path.text())) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == ErrorKind::InvalidData => Ok(None),
-            Err(error) => Err(format!("{}: {error}", self.path)),
+            Err(error) => Err(format!("{}: {error}", self.path).into()),
         }
-    }
-
-    /// The layers it is in, outermost first.
-    #[must_use]
-    pub fn places(self) -> Vec<Place> {
-        self.known.places(self.path)
-    }
-
-    /// Something wrong in it.
-    #[must_use]
-    pub fn finding(self, line: impl Into<Option<u32>>, message: impl Into<String>) -> Finding {
-        Finding::new(self.path, line, message)
-    }
-}
-
-/// What it says, when it is code. Test code is left out.
-impl File<'_> {
-    /// What it declares, itself first, in its order.
-    #[must_use]
-    pub fn declarations(self) -> Vec<Declaration> {
-        code::declarations(self.path)
-    }
-
-    /// Its code, in its order: the same tree in every language.
-    #[must_use]
-    pub fn pieces(self) -> Vec<Piece> {
-        code::pieces(self.path)
-    }
-
-    /// What it names.
-    #[must_use]
-    pub fn references(self) -> Vec<Reference> {
-        code::references(self.path)
-    }
-
-    /// Whether its language says each `kind` there is by its syntax alone. Where it does not, none found is
-    /// not none there.
-    ///
-    /// # Errors
-    ///
-    /// With what to tell who asked for a count of them.
-    pub fn tells(self, kind: Kind) -> Result<()> {
-        let word = kind.word();
-        code::tells(self.path, kind).then_some(()).ok_or_else(|| {
-            let path = self.path;
-            format!("the language of {path} does not say each {word} there is: give a `path`")
-        })
-    }
-}
-
-/// What it has to do with packages.
-impl<'a> File<'a> {
-    /// The package it is in, when a manifest above it says.
-    #[must_use]
-    pub fn package(self) -> Option<Package> {
-        self.known.package(self.path)
-    }
-
-    /// What it says as a manifest: nothing, when it is none.
-    #[must_use]
-    pub const fn manifest(self) -> Manifest<'a> {
-        Manifest { path: self.path }
     }
 }

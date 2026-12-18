@@ -9,24 +9,27 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, File, Project, Result, Shape};
+use sdk::{
+    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Selection, Shape,
+    Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let words = config.words()?;
     let path: Option<String> = config.prop("path")?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
-        return Err("`unsaid` takes the words that are not said".to_owned());
+        return Err("`unsaid` takes the words that are not said".into());
     }
-    let (files, mut found) = project.matching(project.files(), path.as_deref());
-    for file in files {
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
+    for path in &paths {
         let mut said = BTreeSet::new();
-        for (line, text) in texts(file)? {
+        for (line, text) in texts(repository, path)? {
             said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            file.finding(line, message).hinted(hint.clone())
+            Finding::at(path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -34,12 +37,13 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// Each text in `file` and its line: what code says and writes beside itself, test
 /// code left out; every line of what is no code.
-fn texts(file: File) -> Result<Vec<(u32, String)>> {
-    if !file.is_code() {
+fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Refusal> {
+    let file = repository.file(path);
+    if !file.code {
         let text = file.text()?.unwrap_or_default();
-        return Ok((1..).zip(text.lines().map(str::to_owned)).collect());
+        return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = file.pieces().into_iter();
+    let code = repository.code(path).nodes().into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }

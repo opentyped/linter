@@ -11,29 +11,34 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{Config, Finding, Project, Reference, Result, Target};
+use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Target, Verdict};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let instances = match config.word()?.as_str() {
         "files" => false,
-        "instances" if project.layer.names.is_empty() => {
-            return Err("only a layer has instances".to_owned());
+        "instances" if (place.layer.depth() == 0) => {
+            return Err("only a layer has instances".into());
         }
         "instances" => true,
-        _ => return Err("`cycles` is of \"files\" or of \"instances\"".to_owned()),
+        _ => return Err("`cycles` is of \"files\" or of \"instances\"".into()),
     };
-    let depth = project.layer.names.len();
-    let name = |path: &str| {
-        let file = project.file(path);
-        let place = depth.checked_sub(1).and_then(|at| file.places().into_iter().nth(at));
-        place.filter(|_| instances).map_or_else(|| file.unit(), |place| place.instance)
+    let depth = place.layer.depth();
+    let name = |path: &Path| {
+        let file = repository.file(path);
+        let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
+        let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
+        instance.unwrap_or_else(|| file.unit().to_string())
     };
     let mut uses = Uses::new();
-    for file in project.code() {
-        let from = name(file.path);
-        let to = file.references().into_iter().filter_map(|named| declares(project, named));
+    for path in &place.code {
+        let from = name(path);
+        let to = repository
+            .code(path)
+            .references()
+            .into_iter()
+            .filter_map(|named| declares(repository, named));
         let to = to.map(|to| name(&to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -44,16 +49,17 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let tell = |circle: Vec<String>| {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
-        Finding::new(&circle[0], None, message).hint("move what both need to a place below them")
+        Finding::at(&Path::from(circle[0].as_str()), None, message)
+            .hint("move what both need to a place below them")
     };
     Ok(circles(&uses).into_iter().map(tell).collect())
 }
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
 /// what others do, it is not known which.
-fn declares(project: &Project, reference: Reference) -> Option<String> {
+fn declares(repository: &Repository, reference: Reference) -> Option<Path> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &String| project.file(path).declarations().len() > 1;
+    let says = |path: &Path| repository.code(path).declarations().len() > 1;
     reference.declared.or_else(|| Some(target).filter(says))
 }
 

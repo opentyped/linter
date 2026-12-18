@@ -9,17 +9,21 @@
 //! several, each in a file of its own. What another package writes for it, as its own trait, cannot be moved, and is
 //! left.
 
-use sdk::{Config, Declaration, Finding, Kind, Project, Result};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Kinds, Place, Programs, Repository, Selection,
+    Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = config.word()?.parse()?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
-    for file in files {
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    for path in &paths {
         let types =
-            file.declarations().into_iter().filter(|it| word::matches(&kinds, it.kind.word()));
+            repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {
-            found.extend(away(project, &of).iter().map(|member| apart(&of, member)));
+            found.extend(away(repository, &of).iter().map(|member| apart(&of, member)));
         }
     }
     Ok(found)
@@ -27,10 +31,13 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// What is written for `of` in another file of its package; of an `impl` there, the `impl` alone, and not each of
 /// its methods again.
-fn away(project: &Project, of: &Declaration) -> Vec<Declaration> {
-    let members = of.members().into_iter();
+fn away(repository: &Repository, of: &Declaration) -> Vec<Declaration> {
+    let members = repository.members(of).into_iter();
     let away: Vec<Declaration> = members
-        .filter(|member| member.path != of.path && project.joins(&of.path, &member.path))
+        .filter(|member| {
+            member.symbol.path != of.symbol.path
+                && repository.file(&of.symbol.path).together(&repository.file(&member.symbol.path))
+        })
         .collect();
     let told = |member: &Declaration| {
         member.parent.is_none_or(|parent| !away.iter().any(|it| it.id == parent))
@@ -40,14 +47,14 @@ fn away(project: &Project, of: &Declaration) -> Vec<Declaration> {
 
 /// That `member` is written apart from `of`.
 fn apart(of: &Declaration, member: &Declaration) -> Finding {
-    let what = if member.kind == Kind::Impl {
+    let what = if member.symbol.kind == Kind::Impl {
         "an `impl`".to_owned()
     } else {
-        format!("`{}`", member.name)
+        format!("`{}`", member.symbol.name)
     };
-    let message = format!("{what} of `{}` is written apart from it", of.name);
-    Finding::new(&member.path, member.line, message)
-        .hint(format!("write it in {}, beside `{}`", of.path, of.name))
+    let message = format!("{what} of `{}` is written apart from it", of.symbol.name);
+    Finding::at(&member.symbol.path, member.span.first, message)
+        .hint(format!("write it in {}, beside `{}`", of.symbol.path, of.symbol.name))
 }
 
 sdk::rule!(check);

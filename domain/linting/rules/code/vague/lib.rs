@@ -10,54 +10,58 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Declaration, Finding, Kind, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let words = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
-        return Err("`vague` takes the words that say nothing".to_owned());
+        return Err("`vague` takes the words that say nothing".into());
     }
     if let Some(odd) = words.iter().find(|word| word::split(word) != [word.as_str()]) {
-        return Err(format!("`{odd}` is not one word in lower case"));
+        return Err(format!("`{odd}` is not one word in lower case").into());
     }
     let vague = |name: &str| word::split(name).into_iter().find(|word| words.contains(word));
-    let tell = |path: &str, line: Option<u32>, name: &str, word: &str| {
+    let tell = |path: &Path, line: Option<Line>, name: &str, word: &str| {
         let message = format!("`{name}` is called `{word}`, which says nothing of it");
-        Finding::new(path, line, message).hinted(hint.clone())
+        Finding::at(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
-    for path in project.files().flat_map(|file| parts(project, file.path)).collect::<BTreeSet<_>>()
-    {
+    let paths = place.files.iter().flat_map(|path| parts(place, path.text()));
+    for path in paths.collect::<BTreeSet<_>>() {
         let name = path.rsplit('/').next().unwrap_or_default();
         // What a file ends in says its format.
-        let stem = name.rsplit_once('.').filter(|_| project.files().any(|it| it.path == path));
+        let stem = name.rsplit_once('.').filter(|_| place.files.iter().any(|it| it.text() == path));
         let stem = stem.map_or(name, |(stem, _)| stem);
-        found.extend(vague(stem).map(|word| tell(path, None, name, &word)));
+        found.extend(vague(stem).map(|word| tell(&Path::from(path), None, name, &word)));
     }
-    for file in project.code() {
-        let nodes = file.declarations().into_iter().filter(is_named);
-        found.extend(nodes.filter_map(|node| {
-            Some(tell(file.path, Some(node.line), &node.name, &vague(&node.name)?))
+    for path in &place.code {
+        let declarations = repository.code(path).declarations().into_iter().filter(is_named);
+        found.extend(declarations.filter_map(|declaration| {
+            Some(tell(
+                path,
+                Some(declaration.span.first),
+                &declaration.symbol.name,
+                &vague(&declaration.symbol.name)?,
+            ))
         }));
     }
     Ok(found)
 }
 
 /// `path` and every directory it is in that is of the layer: what is above is not called here.
-fn parts<'a>(project: &'a Project, path: &'a str) -> impl Iterator<Item = &'a str> {
-    let instances =
-        || project.layer.instances.iter().filter(|instance| path.starts_with(*instance));
-    let start = instances().map(String::len).max().unwrap_or_default();
+fn parts<'a>(place: &'a Place, path: &'a str) -> impl Iterator<Item = &'a str> {
+    let instances = || place.instances.iter().filter(|instance| path.starts_with(instance.text()));
+    let start = instances().map(|instance| instance.text().len()).max().unwrap_or_default();
     let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
 }
 
-/// Whether `node` is called what its author chose, and others call it. A file is told by its
+/// Whether `declaration` is called what its author chose, and others call it. A file is told by its
 /// path, an `impl` is called as its type.
-fn is_named(node: &Declaration) -> bool {
+fn is_named(declaration: &Declaration) -> bool {
     !matches!(
-        node.kind,
+        declaration.symbol.kind,
         Kind::File | Kind::Impl | Kind::Field | Kind::EnumMember | Kind::Constant | Kind::Variable
     )
 }

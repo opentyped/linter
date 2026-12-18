@@ -1,0 +1,343 @@
+# Concepts: what a rule stands on
+
+A rule is a program that runs once for one spec line on one place. It reads the line, asks about the repository,
+may run programs, and answers with findings or with a refusal. This SDK is everything the rule sees: it offers no
+clock, no network, and no way to write. The linter is at the other end of the contract in `rule.wit`: the rule is a
+WASM component that the linter calls, and that calls the linter back. Each concept below has one meaning everywhere
+it appears, and is one type in one file of `src/`; `lib.rs` names them all, as `sdk::Path`, `sdk::Reference`.
+
+## 1. The concepts
+
+Format: **Name**: what it is, in one sentence. *Alone*: what it alone answers for. *Holds* … *Asked* … Every "needs"
+is listed in section 3.
+
+### Where things are
+
+- **Path**: where something is in the repository, written from the root, the root being the empty path. *Alone*:
+  how paths are spelled. *Holds*: its text. *Asked*: `text`, `name`, `parent`, `join` (an empty part adds nothing),
+  `inside(directory)` (where it is from there, when it is inside it).
+- **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
+- **Span**: the lines a declaration is on. *Holds*: its first Line and how many lines it has, test code inside it
+  aside, as the linter counts them. *Asked*: `end`, the line after it as counted.
+- **Glob** (the crate's own): one path pattern, in which `*` never crosses `/` and `**` does. *Asked*: read from
+  text, or why it is no path; `matches(path)`; `anywhere()`, the same with `**/` in front when it has no `/`.
+- **Root** (the crate's own): where the repository is, as the programs that run in it see it. *Asked*:
+  `locate(printed, directory)`.
+
+### What a rule says back
+
+- **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
+  line's number. Made from any text, as the errors of `config` are.
+- **Location** (the crate's own): where a finding is, one of `Spec` (the linter gives it the line that asked) or
+  `At(path, line or none)`.
+- **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, and a hint or none. *Alone*: the
+  wordings every rule shares, as constructors: `unmatched(glob)` ("no code is in", of the spec),
+  `stray(path, allowed)` ("does not belong here", hint "what may be here: " and what is allowed), and
+  `unformatted(path, command)` ("is not formatted", the command as hint). Any other finding is `at(path, line,
+  message)` or `of_spec(message)`; `hint` and `hinted` add how to fix it.
+- **Verdict**: what a rule answers for one line on one place: its Findings, or a Refusal.
+
+### What the rule is run for
+
+- **Config** (the `config` crate's): one line of the spec, its name, arguments, properties and the lines inside,
+  and which of them were read. It is the same type for who reads the spec and for the rule.
+- **Layer**: a layer named as a path of names, the outermost first, the top being empty. *Alone*: "in a layer".
+  *Asked*: `contains(other)` (`other`'s names begin with this one's), `depth`, `name` (its own), `below(depth)`
+  (the names from that depth on); read from `runtime/host`, and written so.
+- **Level** (the `config` crate's): how general an instance is: `std < external < domain < entrypoint`.
+- **Kind** (the contract's): a declaration kind: file, module, class, struct, union, interface, trait, impl, enum,
+  enum-member, type-alias, function, method, field, constant, variable, macro. *Asked*: `ALL`; written and read as a
+  spec writes it, a word that is no kind refused with all of them.
+- **Kinds**: kinds joined by `|`, as written. *Asked*: read from text, refusing the first word that is no kind;
+  `any()`, which `*` means; `has(kind)`; written as they were.
+- **Filter**: path globs joined by `|`, each trimmed, or none. *Alone*: the path-filter wording. *Asked*:
+  `select(paths) → Selection`.
+- **Selection**: what a filter took. *Holds*: the Paths it took, in their order, and the Findings its globs earned.
+- **Place**: the part of the spec where the line is. *Holds*: its `layer`; `beside`, the layers beside it, itself
+  among them, each followed by those inside it, in spec order; `inside`, the layers inside it the same way (all at
+  the top); its `instances`; and the Paths of its `files` (Git ignoring none), `code` (in a language the linter
+  reads, tests aside) and `untracked`.
+
+### A program run
+
+- **Command**: a program to run, its arguments and the directory (a Path). Written as a shell has it.
+- **Exit**: how a run ended. *Holds*: the Command, the status (none when a signal ended it), what was printed, what
+  was complained of, and the Root. *Asked*: `failed` (any status but 0, or none), `locate(printed) → Path`,
+  `failure() → Finding`.
+
+### What a file in a language declares
+
+- **Languages**: the project's languages, as the kinds they have. *Asked*: `admit(kinds, place)`.
+- **Symbol**: a declaration of the project as something names it. *Holds*: its Kind, name and file's Path.
+- **Id**: which declaration of the project one is; the linter numbers them all, across files.
+- **Param**: one parameter, the receiver never one. *Holds*: its name, its type as written, the Symbol of the
+  project's type it is one of or none, and whether its type is from outside.
+- **Signature**: what a declaration says beside its name, as written. *Holds*: its Params, what it returns (or a
+  field's type), the Symbol of the project's type it makes, the Id of the type it is a member of, what it implements
+  or extends, and its attributes.
+- **Declaration**: one thing a file declares, the file itself first. *Holds*: its Id, the Id of the one around it,
+  its Symbol, its Span, whether public, and its Signature.
+- **Shape** (the contract's): what a piece of code is: branch, arm, match, loop, closure, call, return, literal,
+  comment.
+- **Node**: a piece of code inside a declaration. *Holds*: its Shape, its text (of a call, a literal or a comment;
+  empty for the rest), the Id of its declaration, its first and last Line, whether an attribute says it, and where
+  the node around it is among its file's.
+- **Nodes**: one file's nodes, in order. *Asked*: what a list is, and `around(node)`.
+- **Name**: a name as written, in its parts. *Asked*: `text`, `prefixes` (`std`, `std::process`, then the whole);
+  the crate alone asks `is(glob)` (a prefix is it) and `opens(glob)` (it is `x*`, and the glob names some of `x`).
+- **Target**: where a name leads, one of `File(path)`, `Namespace(paths)` (one file in each innermost instance),
+  `Package(name)` (from outside), `Library` (the language's own), or `Unknown`. *Asked*: `files` (the one or the
+  several; none for the other three), `package`.
+- **Origin**: what a name stands for. *Holds*: its Name and its Target (`child_process.exec`, which leads to the
+  package `child_process`).
+- **Origins**: what one name stands for, one of these. *Asked*: `packages`; written as each name joined by "or".
+- **Reference**: a name written. *Holds*: its Line, Name, Origins, Target, the Path of the file that declares what
+  it means or none, and whether an import says it. *Alone*: being the project's own, and how it is said: its
+  Display. *Asked*: `packages` (those of its origins, then its own).
+- **Pattern**: name globs as a spec writes them, each matched as words are, `|` and `*` inside one. *Alone*:
+  whether a glob names a name or a reference. *Asked*: `find(name)`, `naming(reference)` (none for the project's
+  own), `is_empty`; written as its globs joined by ", ".
+- **Code**: one file as the linter reads its language, test code left out. *Holds*: its Path. *Alone*: "every one
+  there is". *Asked*: `declarations`, `nodes`, `references`, `says_each(kind) → Refusal or none`.
+
+### What a package depends on
+
+- **Version**: what a dependency asks for, one of `Unsaid`, `Unknown`, or `Written(text)` (`^1.2`).
+- **Need**: why a dependency is needed, one of `Unsaid`, `Use`, `Build`, `Peer`, `Development`, or `Through` (it has
+  it only through others).
+- **Source**: where a dependency comes from, one of `Registry`, `Project`, `Workspace`, `Directory(path)`,
+  `Address(text)`, `Inherited(name)`, or `Unknown`.
+- **Dependency**: one package a manifest depends on. *Holds*: the package's name, Version, Need, whether optional,
+  Source, the name it inherits or none, and Line. *Asked*: `is_published` (from the registry and no peer).
+- **Offer**: a dependency a workspace around a manifest offers to inherit. *Holds*: the workspace's Path, the name
+  it gives it, and the Dependency.
+- **Manifest**: a file that says what a package depends on. *Holds*: its Path. *Asked*: `dependencies` (its own,
+  none through others), `replacements` (what it, or a workspace written in it, puts in place of others), `offers`.
+
+### What any path is
+
+- **Instance**: an instance of a layer that a path is in. *Holds*: the layer's own name, the instance's Path, and
+  its Level or none.
+- **Instances**: a path's instances, the outermost first. *Asked*: what a list is, `layer` (all their names, a
+  Layer), `innermost`.
+- **Package**: the package a path is in. *Holds*: the Path of the manifest that holds it, and whether that manifest
+  says, of every dependency, the name code uses for it.
+- **Unit**: what a language compiles as one, a file, or a directory where its files are one namespace; written `.`
+  at the root.
+- **File**: what is at one path, a directory being a file as Unix has it. *Holds*: its Path, whether it is there (an
+  ignored path is), whether it is code, its Instances, and its Package or none. *Alone*: together. *Asked*: `unit`,
+  `together(other)`, `text → text, none for what is not text, or Refusal`.
+
+### What the rule reaches
+
+- **Repository**: the repository as the rule reads it, by path, for the whole run. *Alone*: a File is told once,
+  and asked again it costs nothing. *Asked*: `file(path)`, `code(path)`, `manifest(path)`, `members(declaration)`,
+  `languages`.
+- **Programs**: the programs the spec lets the rule run, run by the linter. *Holds*: the Root. *Asked*:
+  `run(command) → Exit | Refusal`.
+
+### One rule program
+
+- **Rule**: a program that checks one line of the spec on one place. *Holds*: its source and its Check,
+  `check(config, place, repository, programs) → Verdict`. *Asked*: `describe`, `serve(request)`. `sdk::rule!`
+  makes a check the rule of its module.
+
+## 2. How the smaller make the larger
+
+```
+Rule ─ Check ─ Config;  Place ─ Layer, Path;  Repository;  Programs ─ Root;  Verdict
+Repository
+├─ File ─ Path, Instances ─ Instance ─ Path, Level;  Package ─ Path;  Unit
+├─ Code
+│   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id
+│   ├─ Nodes ─ Node ─ Shape, Id, Line
+│   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path
+├─ Manifest ─ Dependency ─ Version, Need, Source, Line;  Offer ─ Path, Dependency
+└─ Languages ─ Kind
+Programs ─ Exit ─ Command ─ Path;  Root
+Verdict ─ Finding ─ Location ─ Path, Line;  Refusal
+Filter ─ Glob, Selection ─ Path, Finding        Kinds ─ Kind        Pattern ─ Reference
+```
+
+## 3. The order
+
+| Layer | Concepts | Uses |
+|---|---|---|
+| 0 | the contract's bindings (`bindings.rs`, made from `rule.wit`): Kind, Shape, and what the linter sends | — |
+| 1 | Path, Line, Span, Glob, Root | 0 |
+| 2 | Refusal, Finding, Location, Verdict | 0, 1 |
+| 3 | Layer, Kind's words, Kinds, Filter, Selection, Place; Command, Exit | 0–2 |
+| 4 | Languages, Symbol, Id, Param, Signature, Declaration, Node, Nodes, Name, Target, Origin, Origins, Reference, Pattern, Code | 0–3 |
+| 4 | Version, Need, Source, Dependency, Offer, Manifest | 0–2 |
+| 5 | Instance, Instances, Package, Unit, File | 0–3 |
+| 6 | Repository, Programs | 0–5 |
+| 7 | Rule | all |
+
+Each concept uses only the layers below it, and neither of the two at layer 4 uses the other. Every concept the
+linter sends is made from its record of the contract in its own file. The files inside a concept's directory
+(`declaration/`, `reference/`, `dependency/`, `file/`, `filter/`, `finding/`) are its parts, and none of them uses
+the concept they are part of. A concept the contract declares, Kind, is named by the crate from the bindings, not
+through `lib.rs`, so that what `lib.rs` names leads nowhere back.
+
+Where a circle would have come in, and how each is avoided:
+- A Pattern names a Reference, so the search by pattern belongs to Pattern: `pattern.naming(reference)`.
+- An Exit turns printed text into a Path. Root does that, below it, so Exit does not need Programs.
+- A File is kept by the Repository, which is above it: File is a value the Repository makes and keeps, and knows
+  nothing of it.
+
+No flow is a fixpoint. The only recursion is `Config::spent`, which walks the lines inside a line; it ends because
+lines nest only finitely deep.
+
+## 4. Main flows
+
+```
+rule!(check) → Rule::new(the source of lib.rs, check), and the contract's two exports:
+
+rule.describe: the lines the source begins with that start with `//!`, each without it and one space, joined by
+  new lines; nothing when there are none                     -- config::about
+
+rule.serve(request):                                         -- one call, one request
+  config ← the line, read from JSON
+  verdict ← check(config, Place(request), Repository(), Programs(the root the linter tells))
+  if verdict is a Refusal          → it, as it is
+  else if config.spent() is r      → r                       -- `cycles` has no property `max`
+  else                             → the Findings, each told the linter as a path and a line
+
+config.spent():                                              -- the first unread part, in this order
+  arguments not read     → "`<name>` takes no argument: <the first>"
+  a property not read    → "`<name>` has no property `<key>`"
+  lines inside not read  → "`<name>` has nothing inside it, not `<the first>`"
+  else each line inside, spent
+
+kinds ← text.parse::<Kinds>():
+  for word in text split by "|": if no Kind is written so → Refusal("`<word>` is no kind: <every Kind, ', '>")
+
+languages.admit(kinds, place):
+  if place.code is empty → none
+  the first of kinds no language has → Refusal("no language here has a `<kind>`")
+
+code.says_each(kind):
+  if the linter says the file's language says each <kind>, or the file is in no language → none
+  else Refusal("the language of <path> does not say each <kind> there is: give a `path`")
+
+filter.select(paths):
+  no filter → all of paths, no findings
+  for text in the filter split by "|", trimmed:
+    no path, why       → finding of the spec "`<text>` is no path: <why>"
+    takes none of them → Finding.unmatched(text), with the hint "`**/<text>` is in every directory" where that,
+                         with no `/` in text, would take some
+    else               → it takes
+  the paths any glob takes, in their order; the findings
+
+file.together(other): the paths of their innermost instances are the same, and the manifests of their packages,
+  "none" being the same as "none"
+
+reference.is_own:  its target is a File and its name has one part
+reference said:    "`<name>`", then ", which is " and its origins' "`<name>`" joined by " or ", when it has some
+
+pattern.naming(reference):                                   -- the first glob, or none
+  if reference.is_own → none
+  a glob names it when, of the reference, or of one of its origins taken as from outside:
+    a prefix of its name is the glob, or
+    the target is a package the glob is, or
+    it is outside the project and its name is `x*` with the glob naming some of `x`
+
+dependency.is_published: its source is the registry and its need is no peer
+
+file.text: the file as text; none when it is not text; Refusal("<path>: <why>") when it cannot be read, a path
+  that is not there among them
+
+root.locate(printed, directory):
+  relative, and directory is not the root  → "<directory>/<printed>"
+  starting with the root and a "/"         → printed without them
+  else                                     → as printed
+
+programs.run(command):
+  the linter runs it, or tells why it did not  → Refusal(why)
+  Exit(command, status, printed, complained, root)           -- a status of -1 is a signal's: none
+
+exit.failure():
+  told   ← the first 20 lines of what it complained of, or of what it printed when that is nothing
+  ended  ← "ended with status <n>" or "was ended by a signal"
+  Finding.at(command's directory, none, "`<command>` <ended>:\n<told>")
+```
+
+Three rules, to show each step asks the thing that knows:
+
+```
+count declarations (each):
+  kinds ← "*" is Kinds::any(), or else config.word().parse() and repository.languages().admit(kinds, place)
+  selection ← Filter::from(config.prop("path")).select(place.code);  findings add selection.findings
+  for path in selection.paths: code.says_each(each kind that is counted)?; for d in code.declarations(): …
+
+uses (asks outside its place):
+  allowed ← the Layers the line names
+  for path in place.files, for ref in repository.code(path).references(), for to in ref.target.files():
+    there ← repository.file(to).instances
+    if it is in another instance beside the file's own, and no allowed layer contains there.layer().below(depth)
+      → findings add Finding.at(path, ref.line, "…`<ref.name>`")
+
+rustfmt:
+  for directory in place.instances:
+    exit ← programs.run(Command::new("cargo", the check's arguments, directory))?
+    changed ← each line it printed that is not empty
+    if exit.failed() and changed is empty → findings add exit.failure()
+    for line in changed → findings add Finding.unformatted(exit.locate(line), "cargo fmt --all")
+```
+
+## 5. Where cases differ
+
+- **Rules.** Every rule has a source that begins with its comment, and a check of one signature. `serve` belongs to
+  Rule, the same for all of them. A rule differs only in the body of its check. To add one, write a new program:
+  nothing else changes.
+- **Languages** are the linter's: it says which kinds the project's languages have, which kinds a file's language
+  says each of, and what a unit is. A new language changes the linter, and the SDK stays the same.
+- **Closed choices**: where a name leads (Target), where a dependency comes from (Source), its Version and Need,
+  where a finding is (Location), and what a rule answers (Verdict). Each case holds only what it needs. What all
+  cases are asked is answered by the choice itself. Adding a case touches only that choice, and its conversion from
+  the contract.
+- **Shared wordings** are constructors of Finding in one place. A rule never spells them itself. A new shared
+  wording is one more constructor.
+- **Kinds** and **Shapes** are each a closed table, the contract's. A new kind is one more row there, and one more
+  word in `kind.rs`.
+
+## Decided
+
+- A spec line is a **Config**, as the `config` crate has it for both ends; **Line** means a line number.
+- "What a written name means" is the file that declares it: the linter tells no more, and no rule asks more.
+  "What it stands for" is an **Origin**, "where it leads" a **Target**.
+- The linter is reached through the contract `rule.wit`, a component the linter calls: no JSON lines on standard
+  input and output, and so no Linter, Request or Question of the SDK's own. A run is one call, `about` or `check`.
+- The linter answers every question. The two answers that are the rule's to pass on are a text that cannot be read
+  and a run that did not happen (the linter's why).
+- How general an instance is, is the spec's own **Level**, the `config` crate's, converted from the contract by
+  name.
+- **Kind** and **Shape** are the contract's enums: a copy of the SDK's would be the same seventeen kinds and nine
+  shapes as the parsing crate's, twice. Their words are written in `kind.rs`, one arm each.
+- A **Declaration** holds its **Symbol**, the kind, name and file other code names it by. Its **Signature** is one
+  record, not a choice by kind: the linter gives the same fields of every kind, and which kinds have a type is the
+  language's to say. The form of what a function makes (alone, optional, with an error) is not told, and no rule
+  asks it.
+- Ids number declarations across the project, as the linter does; what is directly in a declaration, and of a type
+  what is written for it in other files, is asked of the Repository: `members`.
+- A **Span** counts lines with test code aside, as the linter does; a **Node** is on its first and last Line. A
+  node's text is one field, empty but for calls, literals and comments: a choice of shapes would be the parsing
+  crate's shapes again.
+- The place's files are three lists of Paths. A glob that takes no file is "no code is in" whichever list it
+  filtered, as requirements.md says it; what a list is called is not needed.
+- A file's text is text, none for what is not, or a refusal naming its path; a path that is not there, or a
+  directory, cannot be read.
+- What is left unread is refused by `config`, naming the first unread part; its wordings are config's.
+- Kinds refuse the first word that is no kind, before any is admitted; `admit` refuses the first kind, in written
+  order, no language has; `says_each` the first kind the rule counts that the file's language does not say each of.
+- Name patterns are not split on `|` by the SDK: each glob a spec writes is matched whole, `|` inside it too. An
+  Origin is matched by the prefixes of its name, as a reference is, and by its package.
+- A source that does not begin with `//!` describes nothing.
+- A failed run's finding is its first line, `` `<command>` ended with status <n>: `` or `` `<command>` was ended by a
+  signal: ``, then the 20 lines on lines of their own; the command is the one that ran.
+- What a package has only through others is a Need of its own, `Through`: the linter leaves it out of a manifest's
+  dependencies, and may still tell it of a replacement or an offer.
+- Left out, because no rule asks for them: the modules around a declaration, a member's type as text, the path a
+  name is written in, the name of what a name means, the name code uses for a dependency or whether it is renamed,
+  and which library a name leads into. Left to the linter: sorting findings and telling each once, exceptions, line
+  numbers, which programs a rule may run and in which directories, and telling of an allowed program never run.

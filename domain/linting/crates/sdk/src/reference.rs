@@ -1,69 +1,68 @@
-//! One place that names something.
+mod name;
+mod origin;
+mod origins;
+mod target;
 
-use crate::bindings::opentyped::linter::code::{Name, Reference, Target};
+use std::fmt;
+
+pub use name::Name;
+pub use origin::Origin;
+pub use origins::Origins;
+pub use target::Target;
+
+use crate::{Line, Path, bindings::opentyped::linter::code};
+
+/// A name written in a file, that means something declared elsewhere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reference {
+    /// The line it is on.
+    pub line: Line,
+    /// What is named: an alias is replaced by what it is an alias of.
+    pub name: Name,
+    /// What it stands for outside the project, where a file of it only passes that on.
+    pub origins: Origins,
+    /// Where it leads.
+    pub target: Target,
+    /// The file that declares what it means, when that is known: past what `target` passes on.
+    pub declared: Option<Path>,
+    /// Whether an import says it, and not the code after it.
+    pub imported: bool,
+}
 
 impl Reference {
-    /// Whether it names what `glob` is, or something in it: `std::fs` is named by
-    /// `std::fs::read`, and `node:child_process` by what is imported from it. An import of
-    /// everything in a place outside, `use std::io::*`, names all there is: what is used of it
-    /// afterwards does not say where it is from.
-    /// What the project only passes on is what it is outside.
+    /// Whether it is of something the project declares, by its name alone: an `exec` declared here is not
+    /// the `exec` a spec denies.
     #[must_use]
-    pub fn names(&self, glob: &str) -> bool {
-        let outside = !matches!(self.target, Target::File(_) | Target::Several(_));
-        self.name.is(glob, outside)
-            || self.target.is_package(glob)
-            || self.origins.iter().any(|one| one.name.is(glob, true) || one.target.is_package(glob))
+    pub(crate) fn is_own(&self) -> bool {
+        matches!(self.target, Target::File(_)) && self.name.prefixes().count() == 1
     }
 
-    /// The packages from outside it is of: its own, or what the project passes on.
-    pub fn packages(&self) -> impl Iterator<Item = &String> {
-        let targets = self.origins.iter().map(|origin| &origin.target).chain([&self.target]);
-        targets.filter_map(
-            |target| if let Target::External(name) = target { Some(name) } else { None },
-        )
-    }
-
-    /// What it names, for a message: with what that is, when the project only passes it on.
-    #[must_use]
-    pub fn said(&self) -> String {
-        let name = format!("`{}`", self.name.text);
-        let origins: Vec<String> =
-            self.origins.iter().map(|origin| format!("`{}`", origin.name.text)).collect();
-        if origins.is_empty() { name } else { format!("{name}, which is {}", origins.join(" or ")) }
-    }
-
-    /// Whether it is of something the project declares, by its name alone.
-    #[must_use]
-    pub fn is_own(&self) -> bool {
-        matches!(self.target, Target::File(_)) && self.name.parts.len() == 1
+    /// The packages from outside it is of: those of what it stands for, then its own.
+    pub fn packages(&self) -> impl Iterator<Item = &str> {
+        self.origins.packages().chain(self.target.package())
     }
 }
 
-impl Target {
-    /// The paths of the files of the project it may be in: one, or of all of something each, where only what
-    /// holds for every one is certain.
-    #[must_use]
-    pub fn files(&self) -> &[String] {
-        match self {
-            Self::File(file) => std::slice::from_ref(file),
-            Self::Several(files) => files,
-            Self::External(_) | Self::Library(_) | Self::Unknown => &[],
+/// What it names, for a message: with what that is, when the project only passes it on.
+impl fmt::Display for Reference {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "`{}`", self.name)?;
+        if !self.origins.is_empty() {
+            write!(f, ", which is {}", self.origins)?;
         }
-    }
-
-    fn is_package(&self, glob: &str) -> bool {
-        matches!(self, Self::External(name) if word::matches(glob, name))
+        Ok(())
     }
 }
 
-impl Name {
-    /// Whether it is what `glob` is, or in that; `outside` the project, whether everything it
-    /// stands for could be.
-    fn is(&self, glob: &str, outside: bool) -> bool {
-        let all = self.text.strip_suffix('*').filter(|_| outside);
-        let mut around = self.parts.iter().map(|end| &self.text[..*end as usize]);
-        all.is_some_and(|start| word::reaches(glob, start))
-            || around.any(|outer| word::matches(glob, outer))
+impl From<code::Reference> for Reference {
+    fn from(told: code::Reference) -> Self {
+        Self {
+            line: Line::from(told.line),
+            name: told.name.into(),
+            origins: told.origins.into_iter().map(Origin::from).collect(),
+            target: told.target.into(),
+            declared: told.declared.map(Path::from),
+            imported: told.imported,
+        }
     }
 }

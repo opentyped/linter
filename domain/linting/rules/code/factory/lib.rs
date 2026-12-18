@@ -9,28 +9,47 @@
 //! an error are all one `T`. What takes something of the project turns one thing into another, and
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
-use sdk::{Config, Declaration, Declared, Kind, Project, Result};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Programs, Repository,
+    Selection, Symbol, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = config.word()?.parse()?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
-    for file in files {
-        for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
-            let of = made(function).filter(|of| word::matches(&kinds, of.kind.word()));
-            let Some(of) = of.filter(|of| project.joins(file.path, &of.path)) else { continue };
-            let message =
-                format!("`{}` makes a `{}` out of nothing else here", function.name, of.name);
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    for path in &paths {
+        found.extend(makers(repository, path, &kinds).map(|(function, of)| {
+            let message = format!(
+                "`{}` makes a `{}` out of nothing else here",
+                function.symbol.name, of.name
+            );
             let hint = format!("make it a constructor of `{}`, in {}", of.name, of.path);
-            found.push(file.finding(function.line, message).hint(hint));
-        }
+            Finding::at(path, function.span.first, message).hint(hint)
+        }));
     }
     Ok(found)
 }
 
+/// The functions of the file at `path` that make one thing of its package of `kinds`, each with that.
+fn makers<'a>(
+    repository: &'a Repository,
+    path: &'a Path,
+    kinds: &'a Kinds,
+) -> impl Iterator<Item = (Declaration, Symbol)> + 'a {
+    let functions = repository.code(path).declarations().into_iter();
+    let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
+    functions.filter_map(move |function| {
+        let of = made(&function).filter(|of| kinds.has(of.kind))?.clone();
+        repository.file(path).together(&repository.file(&of.path)).then_some((function, of))
+    })
+}
+
 /// What `function` makes, when it is known to take nothing of the project.
-fn made(function: &Declaration) -> Option<&Declared> {
-    function.makes.as_ref().filter(|_| function.params.iter().all(|param| param.outside))
+fn made(function: &Declaration) -> Option<&Symbol> {
+    let outside = function.signature.params.iter().all(|param| param.outside);
+    function.signature.makes.as_ref().filter(|_| outside)
 }
 
 sdk::rule!(check);
