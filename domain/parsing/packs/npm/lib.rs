@@ -1,12 +1,11 @@
 //! What a `package.json` says: <https://docs.npmjs.com/cli/configuring-npm/package-json>, and
 //! what pnpm and Yarn add to how a dependency is written.
 
-mod aliases;
-mod offered;
+mod subpaths;
+mod tsconfig;
 
 use anyhow::Result;
 use nodejs_semver as semver;
-use offered::entries;
 use pack::{
     Dependency, Fit, Key, Layout, Line, Linking, Members, Name, Offer, Offers, Pack, Package,
     Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
@@ -51,7 +50,7 @@ impl Pack for Npm {
         Ok(Package {
             layout: Layout {
                 roots: vec![String::new()],
-                entries: entries(document),
+                entries: subpaths::entries(document),
                 ..Layout::default()
             },
             dependencies: TABLES.iter().flat_map(needs).collect(),
@@ -116,7 +115,7 @@ impl Pack for Npm {
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
     fn alias_file(name: &str, text: &Text) -> Result<Settings> {
-        if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
+        if name == "package.json" { subpaths::imports(text) } else { tsconfig::settings(text) }
     }
 }
 

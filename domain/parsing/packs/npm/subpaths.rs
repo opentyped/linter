@@ -1,6 +1,13 @@
-//! What a package has for others: <https://nodejs.org/api/packages.html#package-entry-points>.
+//! A package's subpaths: those it exports to others, and those it imports for itself.
+//! <https://nodejs.org/api/packages.html#package-entry-points>,
+//! <https://nodejs.org/api/packages.html#subpath-imports>.
 
-use pack::{Entry, json::Value};
+use anyhow::Result;
+use pack::{
+    Entry, Key, Text,
+    alias::{Alias, Location, Settings},
+    json::{Document, Value},
+};
 
 /// `exports`, or else what `types` and `main` say. Where there are `exports`, nothing else of the
 /// package is to be had.
@@ -33,14 +40,46 @@ pub(crate) fn entries(document: Value) -> Vec<Entry> {
     entries
 }
 
+/// `imports`: names only the package itself has.
+pub(crate) fn imports(text: &Text) -> Result<Settings> {
+    let document = Document::strict(text)?;
+    let aliases = document.root().at("imports").map(|all| {
+        let rows = all.entries().map(|(key, value)| {
+            let mut paths = Vec::new();
+            leaves(value, &mut |path| paths.push(path.to_owned()));
+            // Any other is of another package.
+            let paths = paths.into_iter().filter(|path| path.starts_with("./"));
+            Alias { name: key.name.to_owned(), targets: paths.map(Location::Writer).collect() }
+        });
+        rows.collect()
+    });
+    Ok(Settings { aliases, ..Settings::default() })
+}
+
 /// Gives `take` every text in `value`: under conditions, one name has several files. What says the
 /// types of what is there comes first, as `tsc` has it.
-pub(crate) fn leaves(value: Value, take: &mut impl FnMut(&str)) {
+fn leaves(value: Value, take: &mut impl FnMut(&str)) {
     if let Some(text) = value.text() {
         take(text);
     }
-    let is_types = |(key, _): &(pack::Key, Value)| key.name.starts_with("types");
+    let is_types = |(key, _): &(Key, Value)| key.name.starts_with("types");
     let (types, rest): (Vec<_>, Vec<_>) = value.entries().partition(is_types);
     types.into_iter().chain(rest).for_each(|(_, one)| leaves(one, take));
     value.items().for_each(|one| leaves(one, take));
+}
+
+#[cfg(test)]
+mod tests {
+    use pack::Text;
+
+    use super::imports;
+
+    #[test]
+    fn reads_what_only_the_package_names() -> anyhow::Result<()> {
+        let text = r##"{ "imports": { "#db/*": "./src/db/*.js", "#far": { "node": "far" } } }"##;
+        let aliases = imports(&Text::from(text))?.aliases.unwrap_or_default();
+        let count = aliases.iter().map(|one| (&*one.name, one.targets.len()));
+        assert_eq!(count.collect::<Vec<_>>(), [("#db/*", 1), ("#far", 0)]);
+        Ok(())
+    }
 }

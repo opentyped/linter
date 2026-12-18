@@ -1,6 +1,5 @@
-//! What a `tsconfig.json` or `jsconfig.json` calls files of the project, and a `package.json`
-//! those of its own package: <https://www.typescriptlang.org/tsconfig/#paths>,
-//! <https://nodejs.org/api/packages.html#subpath-imports>.
+//! What a `tsconfig.json` or `jsconfig.json` calls files of the project:
+//! <https://www.typescriptlang.org/tsconfig/#paths>.
 
 use anyhow::Result;
 use pack::{
@@ -9,26 +8,8 @@ use pack::{
     json::{Document, Value},
 };
 
-use crate::offered::leaves;
-
 /// What stands for the directory of the file that takes another.
 const ASKER: &str = "${configDir}";
-
-/// `imports`: names only the package itself has.
-pub(crate) fn imports(text: &Text) -> Result<Settings> {
-    let document = Document::strict(text)?;
-    let aliases = document.root().at("imports").map(|all| {
-        let rows = all.entries().map(|(key, value)| {
-            let mut paths = Vec::new();
-            leaves(value, &mut |path| paths.push(path.to_owned()));
-            // Any other is of another package.
-            let paths = paths.iter().filter(|path| path.starts_with("./"));
-            Alias { name: key.name.to_owned(), targets: paths.map(|path| spot(path)).collect() }
-        });
-        rows.collect()
-    });
-    Ok(Settings { aliases, ..Settings::default() })
-}
 
 /// `paths`, and what else says which files they are for.
 pub(crate) fn settings(text: &Text) -> Result<Settings> {
@@ -112,7 +93,7 @@ mod tests {
         alias::{File, Location},
     };
 
-    use super::{glob, imports, other, settings};
+    use super::{glob, other, settings};
 
     #[test]
     fn reads_what_tsc_does() -> anyhow::Result<()> {
@@ -136,15 +117,6 @@ mod tests {
         }
         let broken = settings(&Text::from("{ \"a\": ")).err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));
-        Ok(())
-    }
-
-    #[test]
-    fn reads_what_only_the_package_names() -> anyhow::Result<()> {
-        let text = r##"{ "imports": { "#db/*": "./src/db/*.js", "#far": { "node": "far" } } }"##;
-        let aliases = imports(&Text::from(text))?.aliases.unwrap_or_default();
-        let count = aliases.iter().map(|one| (&*one.name, one.targets.len()));
-        assert_eq!(count.collect::<Vec<_>>(), [("#db/*", 1), ("#far", 0)]);
         Ok(())
     }
 }
