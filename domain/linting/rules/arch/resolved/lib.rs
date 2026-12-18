@@ -14,7 +14,7 @@ use sdk::{
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let own = Pattern::from(config.words()?);
+    let own = Pattern::from(config.texts()?);
     let mut found = Vec::new();
     for path in &place.code {
         let lost = lost(repository, path).filter(|named| !is(&own, named));

@@ -16,7 +16,7 @@ use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Target,
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let instances = match config.word()?.as_str() {
+    let instances = match config.text()?.as_str() {
         "files" => false,
         "instances" if (place.layer.depth() == 0) => {
             return Err("only a layer has instances".into());

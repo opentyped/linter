@@ -32,7 +32,7 @@ struct Scope<'a> {
 }
 
 fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
-    let words = config.words()?;
+    let words = config.texts()?;
     let contents = Contents::read(config)?;
     if contents.again {
         return Err("there is nothing around a `tree` for it to be again".into());

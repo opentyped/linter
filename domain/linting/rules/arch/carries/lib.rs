@@ -20,7 +20,7 @@ struct Way {
 }
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.words()?);
+    let allowed = Pattern::from(config.texts()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
     for path in &place.files {

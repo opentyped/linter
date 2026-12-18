@@ -50,7 +50,6 @@ impl Rule {
             &Programs::told(),
         )?;
         // What the rule did not read, it does not know: a setting is never ignored in silence.
-        config.spent()?;
-        Ok(found)
+        config.unread().map_or(Ok(found), |refusal| Err(refusal.into()))
     }
 }

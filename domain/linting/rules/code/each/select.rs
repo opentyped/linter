@@ -28,7 +28,7 @@ impl Select {
         place: &Place,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let word = config.word()?;
+        let word = config.text()?;
         // `*` is any, and so of whatever language.
         let kinds = if word == "*" {
             Kinds::any()

@@ -14,7 +14,7 @@ const DIFFER: i32 = 1;
 const PROGRAM: &str = "node_modules/.bin/prettier";
 
 fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
-    let paths = config.words()?;
+    let paths = config.texts()?;
     if paths.is_empty() {
         return Err("`prettier` takes what it is to look at".into());
     }

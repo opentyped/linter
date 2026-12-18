@@ -38,12 +38,12 @@ impl Expect {
         place: &Place,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Ok(match config.name.as_str() {
+        Ok(match config.name() {
             "each" => Self::Each(Each::inner(config, place, repository)?),
             "has" => Self::has(config, place, repository)?,
             "name" => Self::name(config)?,
             "param" => {
-                let at = match config.args() {
+                let at = match config.values() {
                     [Value::Whole(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
                     _ => None,
                 };
@@ -52,10 +52,10 @@ impl Expect {
             }
             "params" => Self::Params { max: config.prop("max")? },
             "lines" => Self::Lines { max: config.prop("max")? },
-            "returns" => Self::Returns(config.word()?),
-            "avoids" => Self::Avoids(config.words()?),
-            "attribute" => Self::Attribute(config.word()?),
-            "public" => match config.args() {
+            "returns" => Self::Returns(config.text()?),
+            "avoids" => Self::Avoids(config.texts()?),
+            "attribute" => Self::Attribute(config.text()?),
+            "public" => match config.values() {
                 [Value::Flag(public)] => Self::Public(*public),
                 _ => return Err("`public` takes #true or #false".into()),
             },
@@ -70,7 +70,7 @@ impl Expect {
     fn name(config: &Config) -> Result<Self, Refusal> {
         let (not, case): (Option<String>, Option<String>) =
             (config.prop("not")?, config.prop("case")?);
-        let globs = config.words()?;
+        let globs = config.texts()?;
         let words: Option<usize> = config.prop("words")?;
         if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
             return Err("`name` says nothing of what a name is to be".into());

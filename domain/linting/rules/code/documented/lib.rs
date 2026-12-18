@@ -10,7 +10,7 @@
 use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Selection, Shape, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = config.words()?;
+    let globs = config.texts()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
     if globs.is_empty() {

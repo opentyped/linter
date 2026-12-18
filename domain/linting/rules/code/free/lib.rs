@@ -14,7 +14,7 @@ use sdk::{
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);

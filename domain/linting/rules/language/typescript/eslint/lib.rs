@@ -15,7 +15,7 @@ const FOUND: i32 = 1;
 const PROGRAM: &str = "node_modules/.bin/eslint";
 
 fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
-    let paths = config.words()?;
+    let paths = config.texts()?;
     if paths.is_empty() {
         return Err("`eslint` takes what it is to look at".into());
     }

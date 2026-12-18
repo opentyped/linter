@@ -23,10 +23,10 @@ impl Files {
     fn read(config: &Config) -> Result<Self, Refusal> {
         let mut files = Self { require: Vec::new(), only: None };
         let mut only: Option<Vec<String>> = None;
-        for child in config.children() {
-            match child.name.as_str() {
-                "require" => files.require.extend(child.words()?),
-                "only" => only.get_or_insert_default().extend(child.words()?),
+        for inner in config.inside() {
+            match inner.name() {
+                "require" => files.require.extend(inner.texts()?),
+                "only" => only.get_or_insert_default().extend(inner.texts()?),
                 other => {
                     return Err(format!("`files` takes `require` and `only`, not `{other}`").into());
                 }
