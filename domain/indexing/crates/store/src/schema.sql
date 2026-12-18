@@ -56,8 +56,8 @@ create table if not exists mention(
 
 create index if not exists mention_name on mention(name);
 
--- What the code was read as, as who gave it says.
-create table if not exists stamp(text text not null) strict;
+-- Which state of the code was read, as who read it tells it.
+create table if not exists fingerprint(text text not null) strict;
 
 -- The words of each declaration, as often as each counts.
 create virtual table if not exists posting using fts5(words, content='', tokenize='porter unicode61 tokenchars _');

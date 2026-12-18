@@ -8,7 +8,7 @@ use std::{
 use anyhow::Result;
 use graph::{DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
 use rusqlite::Connection;
-use store::{Declaration, Directory, Encoder, Note, Reading, Stamp, Store};
+use store::{Declaration, Directory, Encoder, Fingerprint, Note, Reading, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -63,9 +63,18 @@ fn code() -> (Graph, Vec<Document>) {
     (graph, texts)
 }
 
-/// What was read as `stamp`, of which nothing is mentioned.
-fn reading<'a>(stamp: &'a str, graph: &'a Graph, documents: &'a [Document]) -> Reading<'a> {
-    Reading { stamp: Stamp::from(stamp), graph, documents, mentions: &[] }
+/// The fingerprint `text` tells.
+fn fingerprint(text: &str) -> Fingerprint {
+    Fingerprint::from(text.to_owned())
+}
+
+/// What was read as `fingerprint`, of which nothing is mentioned.
+fn reading<'a>(
+    fingerprint: &'a Fingerprint,
+    graph: &'a Graph,
+    documents: &'a [Document],
+) -> Reading<'a> {
+    Reading { fingerprint, graph, documents, mentions: &[] }
 }
 
 fn store(name: &str) -> Result<(PathBuf, Store)> {
@@ -82,9 +91,9 @@ fn store(name: &str) -> Result<(PathBuf, Store)> {
 fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
-    assert!(!store.is_of(Stamp::from("first"))?);
-    store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
-    assert!(store.is_of(Stamp::from("first"))? && !store.is_of(Stamp::from("second"))?);
+    assert!(!store.is_of(&fingerprint("first"))?);
+    store.keep(&reading(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
+    assert!(store.is_of(&fingerprint("first"))? && !store.is_of(&fingerprint("second"))?);
     let save = store.declarations().get_named("save")?;
     assert_eq!((save.path.as_str(), save.span.into()), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
@@ -114,7 +123,7 @@ fn code_is_found_again() -> Result<()> {
         text: "slow".into(),
     };
     store.notes().add(&says)?;
-    store.keep(&reading("second", &Graph::default(), &[]), Some(&Letters))?;
+    store.keep(&reading(&fingerprint("second"), &Graph::default(), &[]), Some(&Letters))?;
     assert!(
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&Letters), 9)?.is_empty()
@@ -132,7 +141,7 @@ fn code_is_found_again() -> Result<()> {
 fn what_was_said_outlives_the_tables() -> Result<()> {
     let (place, store) = store("outlived")?;
     let (graph, texts) = code();
-    store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
+    store.keep(&reading(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
     drop(store);
     let path = place.join("a.db");
     let before = Connection::open(&path)?;
@@ -155,7 +164,9 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     store.notes().forget("me", &["bank.x".to_owned()])?;
     assert!(store.notes().find_under(&Directory::default())?.is_empty());
     // The code is read again, and a table of the form before is no more.
-    assert!(!store.is_of(Stamp::from("first"))? && store.declarations().get_named("save").is_err());
+    assert!(
+        !store.is_of(&fingerprint("first"))? && store.declarations().get_named("save").is_err()
+    );
     let tables = "select count(*) from sqlite_schema where name = 'gone'";
     assert_eq!(
         Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,
@@ -173,7 +184,7 @@ fn what_is_asked_is_answered() -> Result<()> {
     graph.files[0].test = true;
     let mentions = [Mention { from: 1.into(), line: 2, name: "pay".to_owned(), called: true }];
     let reading = Reading {
-        stamp: Stamp::from("first"),
+        fingerprint: &fingerprint("first"),
         graph: &graph,
         documents: &texts,
         mentions: &mentions,

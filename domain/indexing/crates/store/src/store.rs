@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{Declaration, Declarations, Files, Mentions, Reach, Reading, References, Stamp},
+    code::{Declaration, Declarations, Files, Fingerprint, Mentions, Reach, Reading, References},
     database::Database,
     search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };
@@ -36,13 +36,13 @@ impl Store {
         self.database.copy(path)
     }
 
-    /// Whether it has what was read of the code as `stamp` says it is.
+    /// Whether it has what was read of the code as `fingerprint` says it is.
     ///
     /// # Errors
     ///
     /// When it cannot be read.
-    pub fn is_of(&self, stamp: Stamp) -> Result<bool> {
-        self.database.read(|on| stamp.is_kept(on))
+    pub fn is_of(&self, fingerprint: &Fingerprint) -> Result<bool> {
+        self.database.read(|on| fingerprint.is_kept(on))
     }
 
     /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
@@ -52,7 +52,7 @@ impl Store {
     ///
     /// When it cannot be written.
     pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
-        let Reading { stamp, graph, documents, mentions } = *reading;
+        let Reading { fingerprint, graph, documents, mentions } = *reading;
         let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
@@ -65,7 +65,7 @@ impl Store {
             if let Some(encoder) = encoder {
                 Embeddings::update(on, encoder, &TextMap::from(documents))?;
             }
-            stamp.keep(on)
+            fingerprint.keep(on)
         })
     }
 
