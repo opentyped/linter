@@ -1,9 +1,6 @@
 //! What a dialect's query found in a tree.
 
-use std::{
-    cmp::Reverse,
-    collections::{HashMap, HashSet},
-};
+use std::{cmp::Reverse, collections::HashMap};
 
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
@@ -98,12 +95,6 @@ impl<'t> Matches<'t> {
     pub(crate) fn captures(&self) -> impl Iterator<Item = (&Match<'t>, Capture, Node<'t>)> {
         let all = self.0.iter().flat_map(|one| one.captures.iter().map(move |pair| (one, pair)));
         all.map(|(one, &(capture, node))| (one, capture, node))
-    }
-
-    /// The nodes captured as `capture` by any match, by their ids.
-    pub(crate) fn ids(&self, capture: Capture) -> HashSet<usize> {
-        let all = self.captures().filter(|(_, one, _)| *one == capture);
-        all.map(|(.., node)| node.id()).collect()
     }
 
     /// What is said of declarations, in the order it is written, each with its match: what a
