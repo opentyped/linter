@@ -77,7 +77,7 @@ impl Draft {
 
     /// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
     /// `level`; gives the layers among them.
-    fn read_lines(
+    fn read_nodes(
         &mut self,
         nodes: &[Node],
         around: &Chain,
@@ -85,24 +85,20 @@ impl Draft {
     ) -> Result<Vec<Layer>, Refusal> {
         let mut layers: Vec<Layer> = Vec::new();
         for node in nodes {
-            let Some(layer) = self.read_line(*node, around, level)? else { continue };
-            if layers.iter().any(|known| known.name() == layer.name()) {
-                return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
-            }
-            layers.push(layer);
+            self.read_node(*node, around, level, &mut layers)?;
         }
         Ok(layers)
     }
 
-    /// Reads `node`, inside the layers of `around`; gives it, with all it holds, when it is a layer.
-    fn read_line(
+    /// Reads `node`, inside the layers of `around`, as `read_nodes` does; a layer goes to `layers`, those beside it.
+    fn read_node(
         &mut self,
         node: Node,
         around: &Chain,
         level: Option<Level>,
-    ) -> Result<Option<Layer>, Refusal> {
-        let word = Word::of(node.word());
-        match word {
+        layers: &mut Vec<Layer>,
+    ) -> Result<(), Refusal> {
+        match Word::of(node.word()) {
             Some(Word::Model) => {
                 return Err(node.refuse(
                     "`model` is not said here since 0.1.4, as `search` has its own: remove it",
@@ -116,8 +112,11 @@ impl Draft {
                 // The layer has read its `describe`.
                 let inner: Vec<Node> =
                     node.inside().into_iter().filter(|inner| inner.word() != "describe").collect();
-                let inner = self.read_lines(&inner, &around.plus(layer.name()), layer.level())?;
-                return Ok(Some(layer.holding(inner)));
+                let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
+                if layers.iter().any(|known| known.name() == layer.name()) {
+                    return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
+                }
+                layers.push(layer.holding(inner));
             }
             Some(Word::Language) => add_source(&mut self.languages, node)?,
             Some(Word::Architect) => add_source(&mut self.architects, node)?,
@@ -127,7 +126,7 @@ impl Draft {
             // At the top, `describe` is a check, of a rule nobody declares.
             Some(Word::Describe) | None => self.checks.push(Check::read(node, around)?),
         }
-        Ok(None)
+        Ok(())
     }
 }
 
@@ -148,7 +147,7 @@ impl FromStr for Draft {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let document = Document::read(text)?;
         let mut draft = Self::default();
-        draft.layers = draft.read_lines(&document.nodes(), &Chain::default(), None)?;
+        draft.layers = draft.read_nodes(&document.nodes(), &Chain::default(), None)?;
         Ok(draft)
     }
 }
