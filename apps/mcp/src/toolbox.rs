@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use command::{Command, FOR_PEOPLE};
+use command::Command;
 use index::{Index, Query};
 use serde_json::{Map, Value, json};
 use source::Cache;
@@ -55,8 +55,9 @@ impl Toolbox {
     /// Every tool.
     #[must_use]
     pub(crate) fn tools(&self) -> Vec<Tool> {
-        let mut all = [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Question>()].concat();
-        all.retain(|tool| !FOR_PEOPLE.contains(&tool.name.as_str()));
+        let commands = Tool::of::<Command>().into_iter().filter_map(|tool| tool.offered(decides));
+        let mut all: Vec<Tool> =
+            Tool::of::<Query>().into_iter().chain(commands).chain(Tool::of::<Question>()).collect();
         if self.directory.is_none() {
             all = all.into_iter().map(|tool| tool.with(DIRECTORY, WHERE)).collect();
         }
@@ -73,7 +74,6 @@ impl Toolbox {
     }
 
     fn answer(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
-        ensure!(!FOR_PEOPLE.contains(&name), "`{name}` is for the person to decide: ask them");
         let said = arguments.remove(DIRECTORY);
         let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);
         // As each of them is read: what it is by its name, and in that what it takes.
@@ -81,8 +81,9 @@ impl Toolbox {
         if has(&Tool::of::<Command>()) {
             // What is for the person is refused whatever repository it is asked of.
             let command: Command = serde_json::from_value(call)?;
-            let anew = matches!(command, Command::Lock { update: true });
-            ensure!(!anew, "`lock --update` is for the person to decide: ask them");
+            if let Some(decision) = command.decision() {
+                bail!("`{decision}` is for the person to decide: ask them");
+            }
             return Ok(command.run(&self.place(said.as_ref())?, &self.cache)?.to_string());
         }
         let directory = self.place(said.as_ref())?;
@@ -119,4 +120,10 @@ impl Toolbox {
         ensure!(said.is_absolute(), "`{}` is not an absolute path", said.display());
         Ok(said)
     }
+}
+
+/// Whether `call`, a command with its arguments as an agent writes it, is for the person to decide.
+fn decides(call: Value) -> bool {
+    let command = serde_json::from_value::<Command>(call);
+    command.ok().and_then(|command| command.decision()).is_some()
 }

@@ -9,13 +9,9 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, accept, add::Addition, catalog, check, describe::Description, fmt, forget, gaps,
-    lock, overview, place::Placement, upgrade,
+    Answer, Decision, Max, accept, add::Addition, catalog, check, describe::Description, fmt,
+    forget, gaps, lock, overview, place::Placement, upgrade,
 };
-
-/// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
-/// the code is another.
-pub const FOR_PEOPLE: [&str; 3] = ["accept", "forget", "upgrade"];
 
 /// What can be done.
 #[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
@@ -89,6 +85,18 @@ const fn yes() -> bool {
 }
 
 impl Command {
+    /// What of it is for the person to decide; nothing when all of it is for an agent too.
+    #[must_use]
+    pub const fn decision(&self) -> Option<Decision> {
+        match self {
+            Self::Accept {} => Some(Decision::Accept),
+            Self::Forget {} => Some(Decision::Forget),
+            Self::Upgrade {} => Some(Decision::Upgrade),
+            Self::Lock { update: true } => Some(Decision::Update),
+            _ => None,
+        }
+    }
+
     /// Does it in the repository `directory` is in. Downloads are kept in `cache`.
     ///
     /// # Errors

@@ -6,6 +6,7 @@ mod answer;
 mod catalog;
 mod check;
 mod command;
+mod decision;
 mod describe;
 mod fmt;
 mod forget;
@@ -16,5 +17,6 @@ mod place;
 mod upgrade;
 
 pub use answer::Answer;
-pub use command::{Command, FOR_PEOPLE};
+pub use command::Command;
+pub use decision::Decision;
 pub use gaps::Max;
