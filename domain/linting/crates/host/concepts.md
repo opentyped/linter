@@ -5,104 +5,87 @@ the guests found into one report.
 
 ## 1. The concepts
 
-**From outside**, used as given and never changed: `Repository` (its root; its files, each with its language, whether
-it is a test, its parse stop, and whether arch.spec ignores it or Git tracks it; the code of each file, with which
-declarations are tests; packages, manifests and workspaces; the `Allow` comments), `Spec` (`Layer`, `Rule`, `Check`,
-languages, `ignore` and `tests` globs, each with its line), `Language` (which names its `Unit` and the kinds it tells
-whole), `Path` (relative to the root, `.` the root), `Glob`, `Level`, `Target` (where a name leads) and `Trust`, which
-says whether programs may run.
+**From outside**, used as given and never changed: the `Graph` (its files sorted by path, each with its language,
+whether it is a test, its parse stop and its `linter:allow` comments, as `Allow`; the declarations, syntax and names
+of the code, each declaration saying whether it is a test; packages, manifests and workspaces; the files arch.spec
+ignores; its languages, those of the spec in the spec's order), the `Spec` (`Layer`s, asked through `Layers`:
+`place`, `overlaps`, `unmatched`, `inside`; `Rule`, with the `Command`s it may run; `Check`, with its `Chain` of
+layer names, config and `Except`s; languages; `ignore` and `tests` globs; each with its line), `Path`, `Patterns`,
+`Place` and `Target` (where a name leads). The host's own, made by who calls it: `Repository` (its root, spec, graph,
+and the files Git does not track yet) and `Trust` (`Programs` or `Nothing`), which `lets(rule)` be asked when
+programs may run or the rule runs none.
 
 ### Values
 
-- **Line**: a line of a file, counted from 1. *Answers for* the absence of a line: it is `none`, never 0. It is
-  shown as 0 only where a finding is printed, and `none` comes before line 1.
-- **Words**: a command as its words, program first. *Asked*: `starts_with(words)`.
-- **Location**: where a path is, for layers. It holds the path and its language's `Unit` (`File` for a path in no
-  language or no file, so that such a path is placed as written). *Asked*: `layer_path()` (`wallet.rs` gives
-  `wallet` when the file is one with its directory), `module()` (the directory, `.` at the root, when the directory is
-  the module; otherwise the path itself), `one_with_directory()`.
-- **Paths**: the paths a narrowing asks for. *Asked*: `keeps(path)`: the path is one of them, is inside one or holds
-  one; every path when none is asked or `.` is among them.
-- **Finding**: one thing wrong, at a place. It holds a path, a line, the rule, what is wrong, how to fix it and the
-  spec line. *Answers for* its own order: by path, then line, then the rest, so that two equal findings are one.
-  *Asked*: `placed(check)` (no path becomes `.`; on arch.spec, its line becomes the check's; the spec line is the
-  check's), `of_spec()`.
-- **Permission**: one `run "…"` a rule has in arch.spec. It holds its words. *Asked*: `lets(words)`: the words start
-  with its own.
-- **Program**: what a command runs, found from the directory it runs in.
-- **Exit**: how a command ended. It holds the status (-1 when a signal ended it), the output and the errors, as text
-  in which bytes that are no text are replaced.
-- **Refusal**: why a command is not run.
-- **Rejection**: why a module is not run.
+- **Line** (`report/line.rs`): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
+  which comes before line 1. It is shown as 0 only where a finding is printed or sent (`Line::number`).
+- **Finding** (`report/finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it
+  and the line of arch.spec that asked. *Answers for* its own order: by path, then line, then the rest, so that two
+  equal findings are one. Made by `new(rule, path, line, message).hint(h)`, `of_spec(line, message)` (rule `spec`,
+  path arch.spec, at that line) and `placed(found, check)`: what a guest sent, with no path made `.`, one of
+  arch.spec put at the check's line, and the check's line as its spec line.
+- **Request** (made in `bindings.rs`, a record of `rule.wit`): what one check covers, given to its rule before it asks
+  anything: the check's config as JSON; the names of its layer and those around it, outermost first (none at the top);
+  the layers beside it and inside each, and the layers inside it, at any depth, as paths (all of them at the top, for
+  both); the instances of its layer that hold a file (`""`, the root, at the top); its files; of those, the code, in a
+  language and not tests; and those Git does not track.
+- **Run** (`guest/run.rs`): what a check's rule gave back when it ran: what it found, as the rule says it, and the
+  permissions that let a command it asked for.
+- **Program** (`shell/program.rs`): what a command runs, found from the directory it runs in.
+- **Refusal** (`shell/refusal.rs`): why a command is not run, said to the rule.
+- **Rejection** (`guest/rejection.rs`): why a module is not run.
+- **Fault** (`report/fault.rs`): something wrong that the host tells itself. *Asked*: `finding()`, the one place where
+  each kind says what is wrong, where, and how to fix it.
 
 ### Entities and lists
 
-- **Instance**: one directory or file that a layer path matched. Its identity is the layer with the path it matched;
-  the top instance, of no layer, is `""`, the root. It holds its level and the files it has.
-- **Placement**: the instances that have a path, outermost first, each with its level. *Asked*: `innermost()`.
-- **Overlap**: two layers beside each other that both match files. It holds the first layer, the later one and the
-  files the first has that the later matches too, in path order.
-- **Layout**: the spec's layers laid over the repository's files that are not ignored. It holds the tree of
-  instances, the `Overlap`s and the layer paths that matched no file. *Asked*: `place(path) -> Placement`,
-  `instances(layer)`, `files(layer)`, `overlaps()`, `empty_paths()`.
-- **Scope**: what one check covers. *Answers for* what a rule is given before it asks: the names of the check's layer
-  and of those around it, the layers beside it and inside each as paths, the layers inside it, the instances that
-  hold a file, the files, the code files among them and the untracked ones among those. *Asked*: `is_empty()`.
-- **Code**: one file's code as rules see it, the test code taken out. It holds the declarations, syntax pieces and
-  names left, numbered again, every reference mapped to the new numbers (`none` where it was to test code), and each
-  `Several` target reduced. A test file, a file in no language and a path that is no file have an empty `Code`.
-- **CodeMap**: the `Code` of every file, by path.
-- **Codebase**: the repository as rules may see it. It holds the `Repository`, the spec's languages, the `Layout` and
-  the `CodeMap`. *Answers for* what is hidden from rules: test code, needs that are only indirect, and `Several`
-  beyond one file per innermost instance. *Asked*: every question of a path, of code, of languages and of packages
-  that the requirements list (section 4). What is absent has an empty answer, never an error.
-- **Permissions**: the permissions of one rule. *Asked*: `letting(words)`: every one that lets the words.
-- **Shell**: where one check's commands run. It holds the root, the rule's `Permissions` and those it has used.
-  *Answers for* running only what the spec lets, only inside the repository. *Asked*: `run(directory, words)`,
-  `used()`.
-- **Module**: a rule as the lock has it, built apart. It holds the bytes and the interface version they were built
-  for. *Asked*: `rejection()`, `describe() -> Description`.
-- **Guest**: a module running in its sandbox for one check. It reads the repository's files, its error stream reaches
-  the person, and it can reach nothing else. Its questions are answered by the `Scope`, the `Codebase` and the
-  `Shell`. *Asked*: `check() -> Outcome`.
-- **Outcome**: what one check came to.
-- **Allows**: the `linter:allow` comments of the files not ignored. It holds, for each comment and rule it names,
-  whether a finding of that rule fell in its reach. *Asked*: `let_off(finding) -> Allow?`, `faults(spec, not_asked)`.
-- **Excepts**: one check's `except` globs. It holds which of them let a finding stand. *Asked*:
-  `let_stand(finding) -> Glob?`, `faults(repository, ran)`.
-- **Suppression**: a finding that is let stand, with what let it: `Comment(allow)` or `Except(glob)`.
-- **Fault**: something in the spec or the repository that the host itself tells. *Asked*: `finding()`.
-- **Findings**: the findings to fix, kept in their one order and without equal entries. *Asked*: `add(finding)`,
-  `retain(paths)`.
-- **Report**: everything one run says. It holds the `Findings` to fix, the `Suppression`s, the rules not asked, and
-  the accepted findings, left empty. *Asked*: `narrow(paths)`.
+- **Layout** (`layout.rs`): where each of the graph's files is in the spec's layers: its `Place`s, outermost first,
+  by the file's number in the graph. *Asked*: `of(file)`. A file is placed as `locate(file)` gives it: one with the
+  directory of its stem when its language `joins` them (`wallet.rs` is `wallet`), else itself.
+- **Files**, **Code**, **Packages** (`guest/`): what a rule may ask, each answering the interface of `rule.wit` it is
+  named for, over the repository; Files and Code over its layout too. Test code is left out of what Code tells, and
+  needs that are only indirect out of what Packages tells. What is absent has an empty answer, never an error.
+- **Shell** (`shell.rs`): where one check's commands run. It holds the root, the rule's permissions and those it has
+  used. *Answers for* running only what the spec lets, only inside the repository. *Asked*: `run` (the `process`
+  interface of `rule.wit`), `used()`.
+- **Module** (`guest/module.rs`): a rule's module, as the lock has it, linked and ready, with what the rule's line of
+  arch.spec lets it run. *Asked*: `check(repository, layout, request) -> Run`.
+- **ModuleMap** (`guest/modules.rs`): the module of each rule, by the rule's name; loaded by who calls the host.
+- **Guest** (`guest.rs`): a module running for one check, in its sandbox. It reads the repository's files, its error
+  stream reaches the person, and it reaches nothing else. Its questions are answered by its Files, Code, Packages and
+  Shell.
+- **Comment** (`report/comment.rs`): a `linter:allow` comment that may let findings off, with the rules it names that
+  have let one off. *Asked*: `let_off(finding)`, `idle(unasked) -> Fault?`.
+- **Comments** (`report/comments.rs`): the comments of the graph's files: those wrong in their form, as their faults,
+  and the others, as Comments. *Asked*: `let_off(finding)`, by the first that does; `faults(unasked)`.
+- **Excepts** (`report/excepts.rs`): one check's `except` globs, with the paths of the findings they let stand.
+  *Asked*: `let_stand(finding)`, `faults()`.
+- **Report** (`report.rs`): everything one run says: the findings to fix; the accepted ones, left empty for who keeps
+  them (sent as `known`); those let stand by a comment or an except (`excepted`); the rules not asked. *Asked*:
+  `narrow(paths)`, `all()`.
 
 ### Processes
 
-- `lint(spec, repository, modules, trust) -> Report | Failure`
-- `describe(module) -> Description | Rejection`
-- `locate(path, repository) -> Location`
+- `lint(repository, modules, trust) -> Report | error`
+- `describe(engine, wasm) -> String | error`: what a module says of itself.
+- `locate(file) -> spec::File`
 
 ## 2. How the smaller make the larger
 
 ```
-Report
-├── Findings ── Finding ── Line, Path
-├── Suppression ── Finding, Allow | Glob
-├── Fault ── Finding, Overlap, Permission
-├── Allows ── Allow (outside), Finding
-├── Excepts ── Glob (outside), Finding
-└── Outcome  (one per check, from a Guest) ── Finding, Permission
-    Guest
-    ├── Module ── Rejection
-    ├── Scope ── Layout ── Instance, Overlap, Placement ── Instance
-    │                  └── Location ── Path, Unit
-    ├── Codebase ── CodeMap ── Code ── Target
-    │           └── Layout, Location, Repository
-    └── Shell ── Permissions ── Permission ── Words
-             ├── Program
-             ├── Exit
-             └── Refusal
+Report ── Finding ── Line
+lint
+├── Comments ── Comment ── Fault, Finding
+├── Excepts ── Fault, Finding
+├── Fault ── Finding, Line, Run
+└── Run  (one per check that ran, from its Module)
+    ModuleMap ── Module ── Guest, Rejection, Run
+                           Guest
+                           ├── Files ──── Layout
+                           ├── Code ───── Layout
+                           ├── Packages
+                           └── Shell ── Program, Refusal
+    Request ── Layout ── locate
 ```
 
 ## 3. The order
@@ -111,223 +94,192 @@ Each concept needs only those of a lower layer.
 
 | Layer | Concepts | Needs | Module |
 |---|---|---|---|
-| 0 | Repository, Spec, Language, Unit, Path, Glob, Level, Target, Trust | nothing here | given |
-| 1 | Line, Words, Paths, Program, Exit, Refusal, Rejection, Location, Instance | the outside | `finding`, `shell`, `layout`, `guest` |
-| 2 | Finding, Permission, Placement, Overlap, Module | Line; Words; Instance; Rejection | `finding`, `shell`, `layout`, `guest` |
-| 3 | Findings, Suppression, Permissions, Layout | Finding; Permission; Location, Instance, Placement, Overlap | `finding`, `shell`, `layout` |
-| 4 | Scope, Code, Shell, Outcome | Layout; Layout; Permissions, Program, Exit, Refusal; Finding, Permission | `layout`, `code`, `shell`, `guest` |
-| 5 | CodeMap | Code | `code` |
-| 6 | Codebase | CodeMap, Layout, Location | `code` |
-| 7 | Guest, `describe` | Module, Scope, Codebase, Shell, Outcome | `guest` |
-| 8 | Allows, Excepts, Fault | Finding; Finding; Finding, Overlap, Permission | `report` |
-| 9 | Report, `lint` | Findings, Suppression, Fault, Allows, Excepts, Guest | `report` |
+| 0 | Repository, Trust, and what is given | nothing here | `repository`, `trust` |
+| 1 | Layout, Line, Program, Refusal, Rejection | the outside | `layout`, `report`, `shell`, `guest` |
+| 2 | Request, Finding, Shell, Files, Code, Packages, Run | Layout; Line; Program, Refusal; Layout; Layout; —; — | `bindings`, `report`, `shell`, `guest` |
+| 3 | Guest, Fault, Report | Files, Code, Packages, Shell; Finding, Line, Run; Finding | `guest`, `report` |
+| 4 | Module, Comment, Excepts | Guest, Rejection, Run; Fault, Finding; Fault, Finding | `guest`, `report` |
+| 5 | ModuleMap, `describe`, Comments | Module; Rejection; Comment | `guest`, `report` |
+| 6 | `lint` | ModuleMap, Request, Layout, Comments, Excepts, Fault, Report | `lint` |
 
-`locate` is of `layout`, and asks only `Location`.
+`locate` is of `layout`, and asks only the file's language.
 
-The modules need each other one way only: `finding`, `shell` and `layout` need only the outside; `code` needs
-`layout`; `guest` needs `finding`, `layout`, `code` and `shell`; `report` needs all of them. There is no circle
-between modules, and none between concepts, since every need points to a lower layer.
+The modules need each other one way only: `layout` needs only the outside; `bindings` needs `layout` and
+`repository`; `shell` needs `bindings`; `guest` needs `bindings`, `layout`, `repository` and `shell`; `report` needs
+`bindings` (a finding as a rule sends it), `layout` (`locate`) and `guest` (`Run`); `lint` needs all of them. There is
+no circle between modules, and none between concepts, since every need points to a lower layer.
 
 Four places looked as if they might need each other:
 
-- Layout and Finding: an overlap is told as a finding, but `Layout` only knows `Overlap`s. A `Fault`, in `report`,
-  turns each into a finding.
-- Code and Layout: `Code` reduces `Several` by asking `Layout.place(file).innermost()`. `Layout` asks nothing of code.
-- Module and Guest: a guest is made of a module; the module knows nothing of guests.
-- Guest and Shell: the guest calls the shell, and the shell returns `Exit` or `Refusal` and never calls back. The
-  permissions a check used travel out in its `Outcome`, so no state is shared between checks.
+- Guest and Shell: the shell answers the `process` interface of `rule.wit`, so it needs the bindings. They lie below
+  both, in `bindings.rs`; the guest holds the shell, and the shell knows no guest.
+- Layout and Fault: overlaps and empty layer paths are faults, but the layout only places files. A `Fault` asks the
+  spec's `Layers` of the located files itself.
+- Code and Layout: `Code` reduces `Several` by asking `layout.of(file)` for the innermost place. The layout asks
+  nothing of code.
+- Module and Guest: a module is linked to the guest's interfaces and runs one; the guest knows nothing of modules. The
+  permissions a check used travel out in its `Run`, so no state is shared between checks.
 
 ## 4. The main flows
 
 ```
-lint(spec, repository, modules, trust):
-  layout   = Layout.lay_out(spec, repository)
-  codebase = Codebase(repository, spec.languages, layout, CodeMap(repository, layout))
-  outcomes = for each check in spec.checks, at once, kept in spec order:
-      rule = spec.rule(check.rule)
-      if not trust.lets_programs() and rule.permissions not empty: NotAsked(rule)
-      else:
-        scope = Scope(check, layout, repository)
-        if scope.is_empty(): Empty
-        else if rejection = modules[rule].rejection(): Failed(check, rejection.cause)
-        else Guest(modules[rule], check, scope, codebase,
-                   Shell(repository.root, Permissions(rule.permissions))).check()
-  if failed = the first Failed in spec order: stop with Failure("arch.spec:{check.line}: {rule}: {cause}")
-  allows = Allows(repository.allow_comments of files not ignored)
-  to_fix = Findings(); let_stand = []
-  for each Ran(check, findings, used) in spec order:
-    excepts[check] = Excepts(check)
-    for each finding in findings:
-      finding = finding.placed(check)
-      if allow = allows.let_off(finding):            let_stand += Suppression(finding, Comment(allow))
-      else if glob = excepts[check].let_stand(finding): let_stand += Suppression(finding, Except(glob))
-      else to_fix.add(finding)
-  not_asked = the rules of NotAsked outcomes, once each, in spec order
-  for each fault in faults(spec, repository, layout, outcomes, allows, excepts, not_asked):
-    to_fix.add(fault.finding())                      -- the host's own findings are never let off
-  Report(to_fix, let_stand, not_asked, accepted = [])
+lint(repository, modules, trust):
+  layout = Layout(spec, graph)
+  asked, unasked = spec.rules parted by trust.lets(rule)
+  checks = spec.checks whose rule is asked
+  runs = for each of checks, at once: run(check)
+  if one failed: the first in spec order, "arch.spec:{line}: {rule}: {cause}"   -- all are collected first
+  judge(repository, the (check, run) of those that ran, the names of unasked)
 
-faults(spec, repository, layout, outcomes, allows, excepts, not_asked):
-  ParseStop(file, stop)        for each file not ignored whose repository.parse_stop(file) is given
-  Overlap(overlap)             for each in layout.overlaps()
-  EmptyLayerPath(layer, path)  for each in layout.empty_paths()
-  UnusedGlob(glob)             for each ignore or tests glob of spec matching none of repository.files
-  UnusedLanguage(language)     for each of spec.languages with no file and no manifest in repository
-  UnusedRule(rule)             for each of spec.rules that no check of spec names
-  UnusedPermission(rule, p)    for each rule with a Ran outcome, each p of rule.permissions in the used of none of them
-  excepts[check].faults(repository, ran)    for each check, ran = whether its outcome is Ran
-  allows.faults(spec, not_asked)
+run(check):
+  module = modules[check.rule]                                 else fail: "its module is not loaded"
+  request = Request(check, repository, layout)
+  if request.files is empty: none
+  module.check(repository, layout, request)                    -- a Guest in a Store, asked `check`
 
-Layout.lay_out(spec, repository):
-  top = Instance("", level domain, files = repository.files not ignored)
-  for each file of top: each instance of place(file) has the file
-  overlaps: for each file, at each depth of place(file), each later layer beside the one that has it whose path
-            matches the file too: Overlap(first, later) += file           -- one Overlap a pair
-  empty_paths: each (layer, path) whose path, under each instance of the layer around it, matches none of that
-               instance's files                                           -- counted before the first layer takes them
+judge(repository, ran, unasked):
+  faults = Fault.unused_permissions(spec, ran)
+  comments = Comments(graph.files, spec.rules)
+  for each (check, run) of ran, in spec order:
+    excepts = Excepts(check)
+    for each found of run: finding = Finding.placed(found, check)
+      if comments.let_off(finding) or excepts.let_stand(finding): excepted += finding   -- comments first
+      else findings += finding
+    faults += excepts.faults()
+  faults += comments.faults(unasked)
+  faults += parse_stops, overlaps, empty_layer_paths, unused_globs, unused_languages, unused_rules,
+            excepted_code_files                                -- of the spec and the graph alone
+  findings += each fault.finding()                             -- last, so none is let off
+  sort findings; equal ones are one
 
-Layout.place(path):            -- ends: the layer tree is finite and each step goes one deeper
-  location = locate(path, repository); within = top; placement = []
-  loop:
-    instance = among the layers inside within's layer, in spec order, the first one with a path that, under
-               within's path, matches location.layer_path() or a directory above it; the instance is what it matched
-    if none: return placement
-    instance.level = its layer's level, else within's level
-    placement += instance; within = instance
+Request(check, repository, layout):
+  chain = check.chain; depth = its length (0 at the top); outer = chain without its last
+  layers = chain's names; beside = spec.layers.inside(outer); within = spec.layers.inside(chain)
+  for each file of graph, by its number:
+    places = layout.of(file)
+    if the first `depth` places are of the chain's layers:
+      instance = places[depth - 1].instance, "" at the top: once in instances
+      files += file; untracked += file when Git does not track it; sources += file when in a language and no test
 
-locate(path, repository):
-  Location(path, repository.language(path).unit() when path is a file in a language, else File)
+Layout(spec, graph): for each file, spec.layers.place(locate(file))
+locate(file): Stem(path) when file's language joins a file with the directory of its stem, else Plain(path)
 
-Scope(check, layout, repository):  -- layer = check.layer, none at the top
-  around    = names of layer's outer layers and its own, outermost first        (none at the top)
-  beside    = the layers beside layer, itself among them, and those inside each at any depth, as paths
-              relative to the layer around them                                 (none at the top)
-  inside    = the layers inside layer at any depth, as paths relative to it     (all at the top)
-  instances = layout.instances(layer) that have a file                          ("" at the top)
-  files     = layout.files(layer)
-  code      = files in a language and not tests, by repository
-  untracked = code that Git does not track, by repository
-  is_empty() = files is empty
+Files, asked by a rule:
+  is_known(p) = p is a file in a language;           exists(p) = p is a file, or one arch.spec ignores
+  unit(p) = p's directory ("." at the root) when p's language makes all files of a directory one module, else p
+  places(p) = layout.of(p) for a file; else spec.layers.place(Plain(p))   -- placed as written
 
-Code(file, repository, layout):
-  if not a file, or repository.is_test(file), or in no language: empty
-  keep the declarations repository does not call tests, and the pieces and names outside them
-  number declarations and pieces again in order; map every reference to the new number, none where it was removed
-  each name whose target is Several(files): Several(reduce(files)), the declaration it reaches kept only if kept
-  reduce(files) = for each instance that is layout.place(f).innermost() of some f, the first such f in path order,
-                  then the first f in path order whose placement is empty
+Code, asked by a rule:
+  declarations(file), members(declaration): the declarations that are no test, with the graph's numbers
+  pieces(file): the syntax that is in no test declaration, numbered again, parents mapped to the new numbers
+  references(file): the names that are in no test code; each Several(files) target keeps the first file of
+                    each innermost instance a file of it is in, and the first file that is in none
+  tells(file, kind) = file in no language, or its language tells every `kind`
+  is_spoken(kind)  = some language of the graph has `kind`
 
-Codebase, asked by a rule:
-  of a path:  in_language(p) = repository.language(p) given;  exists(p) = repository has the file (ignored too)
-              module(p) = locate(p).module();                  layers(p) = layout.place(p)
-  of code:    declarations(file), members(declaration), pieces(file), names(file) = code_map[file]
-              tells_all(file, kind) = file in no language, or repository.language(file).tells_all(kind)
-              has_kind(kind) = any of the spec's languages has kind
-  of packages: package(file), needs(manifest), instead(manifest or workspace), inherited(manifest)
-              = repository's answers, needs that are only indirect left out
-  to run:     shell.run(directory, words)
+Packages, asked by a rule:
+  packaged(file)          = its package's manifest, and whether its dependencies say the names code calls them by
+  dependencies(manifest)  = its needs, but those only indirect
+  replacements(path)      = what the package or workspace with that manifest takes instead
+  offered(manifest)       = what the workspaces it inherits from offer, by workspace
 
-Guest.check():
-  the module's check, given check.settings and the scope; its questions go to scope, codebase and shell
-  -> Ran(check, findings, shell.used()) | Failed(check, cause)
+Shell.run(program, args, directory):
+  permission = the first of the rule's that lets program and args            else Refused(NotLet)
+  used += permission                                    -- a permission is used once asked, run or not
+  dir = root/directory, when directory goes down only ("" is the root)       else Refused(Outside(directory))
+  when program has a "/": it goes down only                                  else Refused(Outside(program))
+  Program.find(program, dir, root)                                            else Refused(NotFound)
+  run it with args in dir: status (-1 when a signal ended it), output and errors as text, bytes that are no text
+  replaced                                                                    else Refused(NotStarted)
 
-describe(module):
-  if rejection = module.rejection(): rejection
-  else module.describe()          -- in a sandbox with no repository, reaching nothing
+Module.load(engine, rule, wasm):
+  a component of wasm                                   else fail: "loading rule `{rule}`: {cause}"
+  linked to WASI and the guest's interfaces             else fail: Rejection OtherVersion
+  with rule's commands as its permissions
 
-Shell.run(directory, words):
-  dir = root when directory is "" or "."; else directory, when it stays inside the root   else Refused(Outside)
-  lets = permissions.letting(words)
-  if lets empty: Refused(NotLet)
-  used += lets                                   -- a permission is used once asked, run or not
-  program = Program.find(words.first, dir)       else Refused(NotFound)
-  Exit(program.run(words.rest, dir))
+describe(engine, wasm):
+  instantiate wasm with every import a trap, and ask `about`   else fail: "is not a rule: {cause}"
 
-Allows.let_off(finding):
-  every (comment, rule) with rule = finding.rule whose reach holds the finding is marked as reached
-  -> the first such comment, in its file's line order, or none     -- a finding is let off once
-  reach: in the comment's file, on its lines; with -file, every finding on the file, those with no line too
+Comments(files, rules):
+  each comment of each file, in order:
+    naming no rule: CommentWithoutRule; else naming one rules has not: CommentUnknownRule (the first);
+    else saying no why: CommentWithoutReason; else a Comment
+Comment.let_off(finding):
+  when finding is in its file, on its lines (with -file, every line and none), of a rule it names: that rule is
+  marked as reached, and the finding is let off
+Comment.idle(unasked): the first rule it names that it never reached and that is not unasked: CommentLetsOffNothing
 
-Allows.faults(spec, not_asked):
-  each comment naming no rule: CommentWithoutRule
-  each rule named that spec has not: CommentUnknownRule
-  each comment saying no why: CommentWithoutReason
-  each (comment, rule) of a rule spec has, not in not_asked, never reached: CommentLetsOffNothing
-
-Excepts.let_stand(finding):
-  the first glob that matches finding.path or a directory holding it, marked as used; or none
-
-Excepts.faults(repository, ran):
-  each glob never used, when ran: ExceptCoversNothing
-  each glob that is a path, without a wildcard, of a file in a language: ExceptNamesCodeFile
+Excepts.let_stand(finding): when a glob of the check's excepts matches finding.path: covered += path
+Excepts.faults(): each glob matching none of covered: UnusedGlob, at its except's line
 
 Report.narrow(paths):
-  to_fix.retain(paths); let_stand keeps its suppressions whose finding is kept
-  a finding is kept when finding.of_spec() or paths.keeps(finding.path)
+  no paths: all stay; else, with "." read as the root, in findings, accepted and excepted a finding stays when
+  it is of arch.spec, or its path is inside one asked, or holds one
 ```
 
 ## 5. Where the cases differ
 
-- **Target**: `File`, `Package(name)`, `Std(root)`, `Unknown` or `Several(files)`. What every kind shares is that a
-  name leads to it. `Several` alone is reduced, and it stays `Several` however many files are left. A new kind is one
-  more case, given to rules as it is.
-- **Outcome** of a check: `Ran(check, findings, used)`, `NotAsked(rule)`, `Empty` or `Failed(check, cause)`. Each kind
-  holds what it alone needs.
-- **Program**: `Repository(path)`, when the first word has a `/`: looked for on disk in the directory, then each one
+- **Target**: `File`, `Several(files)`, `External(name)`, `Library(name)` or `Unknown`. `Several` alone is reduced,
+  and it stays `Several` however many files are left. A new kind is one more case, given to rules as it is.
+- **A check**: it ran, giving a `Run`; it did not run, as its layer has no file (`None`); or it failed. A check of a
+  rule not asked is not run at all.
+- **Program**: `Repository(name, file)`, when the name has a `/`: looked for on disk in the directory, then each one
   above it to the root (`node_modules/.bin/eslint` asked in `web/app` is `web/node_modules/.bin/eslint`).
   `System(name)`, when it has none: what the system runs by that name.
-- **Unit**, a language's say on files and modules: `File`, `Directory` (Go: the directory is the module) or
-  `FileAndDirectory` (Rust: `wallet.rs` is one with `wallet/`). `layer_path()`, `module()` and `one_with_directory()`
-  follow from it.
-- **Refusal**, answered to the guest, which decides what to do: `Outside` ("`{directory}` is outside the
-  repository"), `NotLet` ("the spec does not let this rule run `{words}`"), `NotFound` ("`{program}` is not found").
-- **Rejection**, which stops the module: `OtherVersion` ("built for another version of the linter: `linter upgrade`
-  takes this one's, and a rule of one's own is built again") and `NotARule` ("is not a rule").
-- **Suppression**: `Comment(allow)` or `Except(glob)`.
-- **Fault**, the host's own findings: each kind is a question asked of its owner, turned into a finding with rule
-  `linter`, never let off. On arch.spec its spec line is its line; elsewhere it is `none`.
+- **Refusal**, answered to the guest, which decides what to do: `NotLet` ("the spec does not let this rule run
+  `{words}`"), `Outside` ("`{path}` is not in the repository"), `NotFound` ("there is no `{program}` in or above the
+  directory") and `NotStarted` ("running `{program}`: {error}"), when the shell let it and it did not start.
+- **Rejection**: `NotAComponent` ("loading rule `{rule}`", before what the runtime said), `OtherVersion` ("rule
+  `{rule}` was built for another version of the linter: `linter upgrade` takes this one's, and one of your own has to
+  be built again") and `NotARule` ("is not a rule"), the one `describe` gives.
+- **Fault**, the host's own findings: each kind is made by its owner, and turned into a finding in one match, never
+  let off. On arch.spec its rule is `spec` and its spec line its line; in a file its spec line is none.
 
-  | Kind | Owner | Path | Line | What is wrong | How to fix |
+  | Kind | Owner | Rule, path | Line | What is wrong | How to fix |
   |---|---|---|---|---|---|
-  | ParseStop | Repository | the file | the stop; `none` when none of it parses | does not parse from here: that part is not checked | make it parse |
-  | Overlap | Layout | arch.spec | the later layer's | `{first}` and `{later}` both have `{file}` and `{n}` more (without "and … more" when none) | let only one of them match these files |
-  | EmptyLayerPath | Layout | arch.spec | the layer's | nothing is at `{path}` of `{layer}` | correct or remove the path |
-  | UnusedGlob | Spec, Repository | arch.spec | the glob's | `{glob}` matches no file | correct or remove the glob |
-  | UnusedLanguage | Spec, Repository | arch.spec | the language's | no file or manifest is in `{language}` | remove the language |
-  | UnusedRule | Spec | arch.spec | the rule's | no check uses `{rule}` | add a check or remove the rule |
-  | UnusedPermission | Outcomes | arch.spec | the rule's | lets `{rule}` run `{words}`, which it does not | remove the permission |
-  | ExceptCoversNothing | Excepts | arch.spec | the check's | `{glob}` covers nothing | remove the except |
-  | ExceptNamesCodeFile | Excepts | arch.spec | the check's | `{glob}` names a code file, which can say so itself | use a `linter:allow` comment in it |
-  | CommentWithoutRule | Allows | the file | the comment's | names no rule | name the rules it lets off |
-  | CommentUnknownRule | Allows | the file | the comment's | names `{rule}`, which arch.spec has not | name a rule of arch.spec |
-  | CommentWithoutReason | Allows | the file | the comment's | does not say why | say why |
-  | CommentLetsOffNothing | Allows | the file | the comment's | lets `{rule}` off, which finds nothing here | remove it |
+  | ParseStop | Graph | `parse`, the file | the stop; none when none of it parses | does not parse from here: that part is not checked | fix it, or `ignore` it in arch.spec |
+  | Overlap | the spec's layers | `spec` | the later layer's | `` `{first}` and `{later}` both have {file} `` and ` and {n} more` when there are | give each layer paths of its own |
+  | EmptyLayerPath | the spec's layers | `spec` | the layer's | nothing of `{layer}` is at `{path}` | fix its path, or remove it |
+  | UnusedGlob | the spec and graph; Excepts | `spec` | the glob's line | `{glob}` covers nothing | remove it |
+  | UnusedLanguage | the spec and graph | `spec` | the language's | no file is in `{name}` | remove it: it can come back with one |
+  | UnusedRule | the spec | `spec` | the rule's | nothing is checked with `{rule}` | use it, or remove it |
+  | UnusedPermission | the runs | `spec` | the rule's | lets `{rule}` run `{command}`, which it does not | remove it |
+  | ExceptNamesCodeFile | the spec and graph | `spec` | the except's | excepts {file}, which can say so itself | a comment there: linter:allow <rule> -- <why> |
+  | CommentWithoutRule | Comments | `allow`, the file | the comment's | names no rule | linter:allow <rule> -- <why>, or remove it |
+  | CommentUnknownRule | Comments | `allow`, the file | the comment's | names `{rule}`, which is no rule of arch.spec | the same |
+  | CommentWithoutReason | Comments | `allow`, the file | the comment's | does not say why | the same |
+  | CommentLetsOffNothing | Comment | `allow`, the file | the comment's | lets `{rule}` off, which finds nothing here | the same |
 
-  One more fault is one more kind with its own owner, and the others do not change.
+  An `ignore` glob covers nothing when it matches no file arch.spec ignores, a `tests` glob when it matches no file
+  read, and an except's when it matches no finding its check let stand. One more fault is one more kind with its owner
+  and its arm in `finding`, and the others do not change.
 
 ## Decided
 
-- Permissions are judged per rule, over all its checks that ran, and the finding goes on the rule's line. Every
-  permission that lets a command counts as used.
+- Permissions are judged per rule, over all its checks that ran, and the finding goes on the rule's line. Of the
+  permissions that let a command, the first is the one used.
 - Comments let findings off before excepts. An except that covers only findings a comment already lets off covers
   nothing, and is told.
-- A comment lets a rule off where it finds nothing when no finding of that rule falls in its reach, whichever comment
-  let it off. Only rules that were not asked are spared this.
+- A comment lets a rule off where it finds nothing when it let no finding of that rule off itself: a finding an
+  earlier comment let off does not count for a later one. Only rules that were not asked are spared this.
 - An except that covers nothing is told only of a check that ran; one that names a code file is told of every check.
   A code file is a file in a language, tests among them, since any such file can carry a comment.
-- Checks may run at once. The checks after the earliest known failure may be abandoned. The checks before it are
-  always awaited, so that the first failure in spec order is the one told. A rejected module fails its check.
-- `describe` rejects a module built for another version, as `lint` does.
-- Declarations are numbered again too, just as pieces are. A name that reaches a test declaration keeps its file and
-  reaches no declaration. Test code in a source file is what lies in a declaration the repository calls a test.
+- The rules not asked are every rule of the spec that runs programs, when programs may not run, whether a check uses
+  it or not.
+- Checks run at once, and all of them are awaited; the first failure in spec order is the one told. A rejected module
+  fails before any check runs, when the modules are loaded.
+- `describe` asks a module only what it says of itself; it does not reject one built for another version, as loading
+  it for a check does.
+- Declarations keep the graph's numbers; pieces are numbered again. Test code in a source file is what lies in a
+  declaration the graph calls a test; a name outside it that reaches a test declaration still names it.
 - `Several` reduced to one file stays `Several`: it still says that several files write it together.
 - A need that is only indirect is left out of a manifest's needs.
-- Ignored files are out of the layout, the scopes, the parse faults and the comments judged; an ignored file still
-  counts as there, and is placed as written. A layer path is told empty when it matches no file that is not ignored.
-- A layer's inner paths are matched relative to each instance of the outer layer. An instance's level is its
-  layer's, else that of the instance around it; the top's is domain.
-- The layers inside a check's layer are given at any depth; the layers beside it, at the top, are none.
-- "Any language here" is any language arch.spec names.
+- Ignored files are out of the layout, the requests, the parse faults and the comments judged; an ignored file still
+  exists, and is placed as written.
+- At the top, the layers beside and the layers inside are both every layer of the spec, at any depth.
+- "Any language here" is any language of the graph, which has the spec's.
 - A program is looked for on disk, not among the files as read: a program is often a file the reading leaves out.
-- Every rule of the spec has its module, as given; an absent one is not a case.
-- Paths arrive relative to the root. The root itself is `.`, and `""` too where a directory is asked.
+- Every rule of the spec has its module, as the caller loads them from the spec; a check whose rule has none fails.
+- The host's own findings are of the rules `parse`, `allow` and `spec`, which arch.accepted names too.
+- Paths arrive relative to the root. The root is `.` where a finding or a narrowing names it, and `""` where a
+  directory is asked; `.` as a directory goes nowhere down, and is refused.
