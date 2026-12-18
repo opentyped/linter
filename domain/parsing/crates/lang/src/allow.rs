@@ -44,10 +44,11 @@ impl Allow {
         let text = text.lines().next()?;
         let text = text.strip_suffix(closing).unwrap_or(text).strip_prefix(ALLOW)?;
         let (rules, why) = text.split_once(WHY).unwrap_or((text, ""));
-        let (rules, reach) = match rules.strip_prefix(FILE) {
-            Some(rules) => (rules, Reach::File),
-            None => (rules, Reach::Lines(lines())),
-        };
+        let file = rules.strip_prefix(FILE);
+        // Its word ends where its rules start: `linter:allowed` is none.
+        let rules = Some(file.unwrap_or(rules));
+        let rules = rules.filter(|rules| rules.is_empty() || rules.starts_with([',', ' ']))?;
+        let reach = if file.is_some() { Reach::File } else { Reach::Lines(lines()) };
         let rules = rules.split([',', ' ']).filter(|rule| !rule.is_empty()).map(str::to_owned);
         Some(Self { line, rules: rules.collect(), why: why.trim().to_owned(), reach })
     }
@@ -59,5 +60,20 @@ impl Allow {
             Reach::File => true,
             Reach::Lines(lines) => line.is_some_and(|line| lines.holds(line)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Allow, Reach};
+    use crate::Lines;
+
+    #[test]
+    fn its_word_ends_where_its_rules_start() {
+        let read = |comment| Allow::read(comment, "", 1, || Lines::one(1));
+        let allow = read("// linter:allow-file nesting, slim -- why").map(|allow| allow.reach);
+        assert_eq!(allow, Some(Reach::File));
+        assert!(read("// linter:allowed nesting").is_none());
+        assert!(read("// linter:allow-filed nesting").is_none());
     }
 }
