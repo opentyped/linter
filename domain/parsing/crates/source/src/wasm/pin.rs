@@ -61,20 +61,18 @@ impl Pin {
 pub struct PinMap(BTreeMap<Address, Sha256>);
 
 impl PinMap {
-    /// The module at `location`: one at an address as it is locked.
+    /// The module at `location`: one at an address as it is locked, a file as it is.
     ///
     /// # Errors
     ///
     /// When it is at an address that is not locked.
     pub fn pin(&self, location: Location) -> Result<Pin> {
-        Ok(match location {
-            Location::File(path) => Pin::File { path, sha256: None },
-            Location::Address(address) => {
-                let sha256 = self.0.get(&address);
-                let sha256 = *sha256.with_context(|| format!("{address} is not locked"))?;
-                Pin::Address { address, sha256 }
-            }
-        })
+        let sha256 = match &location {
+            Location::File(_) => None,
+            Location::Address(address) => self.0.get(address).copied(),
+        };
+        let told = location.to_string();
+        Pin::new(location, sha256).with_context(|| format!("{told} is not locked"))
     }
 }
 
