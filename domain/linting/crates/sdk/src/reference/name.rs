@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{contract::opentyped::linter::code, pattern::Named};
+use crate::{contract::opentyped::linter::code, pattern::Subject};
 
 /// A name as it is written, in its parts: `std::process::Command` is `std`, then `std::process`, then all of
 /// it, however the language joins them.
@@ -32,7 +32,7 @@ impl Name {
 }
 
 /// A glob names it, or something it is in: `std::process` names `std::process::Command`.
-impl Named for Name {
+impl Subject for Name {
     fn is_named(&self, glob: &str) -> bool {
         self.prefixes().any(|prefix| prefix.is_named(glob))
     }
