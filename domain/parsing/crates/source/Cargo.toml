@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 cacache.workspace = true
+download.workspace = true
 git2.workspace = true
 globset.workspace = true
 include_dir.workspace = true
@@ -18,8 +19,6 @@ lang.workspace = true
 packaging.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
-serde.workspace = true
-sha2.workspace = true
 thread_local.workspace = true
 ureq.workspace = true
 wasmtime.workspace = true

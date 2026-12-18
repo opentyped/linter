@@ -31,8 +31,8 @@ and every program ask it.
    paths, which it reads in the languages it was built with.
 4. **Installed directories**: each with how many of the paths are in it.
 5. **Modules**: a module's bytes, from a path or an address; a definition read from one; the languages loaded from
-   definitions; the SHA-256 an address has now; whether content of a SHA-256 is kept; the SHA-256 of any bytes, in
-   hex; one mark that changes whenever a built-in definition does; one runtime for every module.
+   definitions; the SHA-256 an address has now; whether content of a SHA-256 is kept; one mark
+   that changes whenever a built-in definition does; one runtime for every module.
 6. **A place to keep**: the directory where what is fetched is kept, which others may keep in too.
 
 ## The rules it keeps
@@ -86,8 +86,7 @@ too. A file that does not parse as a definition is refused, naming it.
 module of a spec at an address must be locked: one that is not is refused. A file that has a SHA-256 given must have
 it: `go.wasm is not <given>, but <found>`; one with none given is taken. An address with no SHA-256 given is refused.
 
-**Fetching.** A SHA-256 is 64 hex digits, or refused. What is kept under it is given without the network. What is
-not kept, or is kept damaged, is fetched again; if it is no longer what was locked, it is refused: `<address>
+**Fetching.** What is kept under a SHA-256 is given without the network. What is not kept, or is kept damaged, is fetched again; if it is no longer what was locked, it is refused: `<address>
 changed: expected sha256 <a>, found <b>`. A fetch takes a minute at most, and 64 MiB at most. What is fetched is
 kept by what it is, so the same content is kept once. A malformed SHA-256 is not kept.
 

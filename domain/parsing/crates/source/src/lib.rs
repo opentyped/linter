@@ -8,7 +8,6 @@ mod excerpt;
 mod languages;
 mod repository;
 mod root;
-mod sha256;
 pub mod wasm;
 
 pub use address::Address;
@@ -18,4 +17,3 @@ pub use excerpt::Excerpt;
 pub use languages::Languages;
 pub use repository::{Entries, Entry, Repository};
 pub use root::Root;
-pub use sha256::Sha256;

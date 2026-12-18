@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+download.workspace = true
 graph.workspace = true
 host.workspace = true
 kdl.workspace = true

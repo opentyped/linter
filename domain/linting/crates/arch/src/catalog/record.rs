@@ -1,7 +1,7 @@
 //! An entry of the catalog as a release writes it, before it is read: in JSON.
 
+use download::Sha256;
 use serde::Deserialize;
-use source::Sha256;
 
 use super::example::Example;
 

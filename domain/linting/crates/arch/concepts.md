@@ -15,15 +15,15 @@ that is not kept: this package never opens the network itself; and the packages 
   an error at its line), its `format`, `add` of a line, `Quoted` text; `DigestMap`, `Name`, `Path`,
   `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file
   kept in `arch/` that reads from its text and writes as it.
-- `lang`: a language's `Definition`. `source`: `Sha256`, what bytes are, which a lock and a catalog hold as it is;
-  `PinMap`, what a lock pins, whose `Pin` loads the bytes of a location; `Languages`, `Code`, `Selection`,
+- `lang`: a language's `Definition`. `download`: `Sha256`, what bytes are, which a lock and a catalog hold as
+  it is. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a location; `Languages`, `Code`, `Selection`,
   `Installation`, and the one `runtime`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`,
   `ModuleMap` (the rules loaded), `lint`, which runs them, and `describe`, what a rule's module says of itself.
   `graph`.
 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
-The design's values `Digest` (a `source::Sha256`), `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are
+The design's values `Digest` (a `download::Sha256`), `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are
 those of the packages below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`,
 `Module::address`): a location; one that parses as a `source::Address` is a URL, and only it is locked.
 

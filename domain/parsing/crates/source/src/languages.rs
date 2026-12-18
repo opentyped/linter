@@ -3,12 +3,13 @@
 use std::{slice, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
+use download::Sha256;
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
 
 use crate::{
-    Cache, Entry, Root, Sha256,
+    Cache, Entry, Root,
     wasm::{Location, Pin, runtime::Engine},
 };
 

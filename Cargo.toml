@@ -15,6 +15,7 @@ command = { path = "domain/linting/crates/command" }
 text = { path = "packages/text" }
 packaging = { path = "domain/parsing/crates/packaging" }
 source = { path = "domain/parsing/crates/source" }
+download = { path = "domain/parsing/crates/download" }
 graph = { path = "domain/indexing/crates/graph" }
 host = { path = "domain/linting/crates/host" }
 sdk = { path = "domain/linting/crates/sdk" }
