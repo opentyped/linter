@@ -20,8 +20,7 @@ the notes on it, and it answers questions about all three.
 | `Signature` | the one line that says a declaration | text | — |
 | `Place` | where a declaration begins: `bank.py:12` | Path, Line | its text |
 | `Stamp` | the reader's word for which state of the code it read | text | equality |
-| `Epoch` | one keeping of code, unique among all keepings: 128 random bits | bits | equality |
-| `Id` | what a declaration is known by until the code is read again | Epoch, ordinal | `is_of(Epoch)`; ordinals are the order *as declared* |
+| `Id` | what a declaration is known by until the code is read again | ordinal | ordinals are the order *as declared* |
 | `Extent` | a declaration and all it holds | its Id, the last Id it holds | `has(Id)` |
 | `Pattern` | a name asked for in **called so** | text, whether it has `*` | `fits(Name)` |
 | `Selector` | a name asked for in **the one** | text | `readings()` (§5.5) |
@@ -58,8 +57,8 @@ the notes on it, and it answers questions about all three.
 
 - **`Reading`** — the code as read, given whole. It alone answers whether what was read is well-formed. Holds the
   Stamp, the Files, and in order as declared: declarations (holder by position), their Words and Texts, uses and
-  mentions (who by position). Asked: `problems()`; `declarations(Epoch)`, `uses(Epoch)`, `mentions(Epoch)`, which
-  give the entities with Ids of that Epoch; `words(i)`; `digests()`; `texts(Digests)`.
+  mentions (who by position). Asked: `problems()`; `declarations()`, `uses()`, `mentions()`, which give the
+  entities with their Ids; `words(i)`; `digests()`; `texts(Digests)`.
 
 ### Collections and indexes
 
@@ -98,9 +97,9 @@ code is asked `replace(t, rows)`: what it held goes, the rows come.
 
 ### The whole
 
-- **`Code`** — the last reading as kept, over one view of the Database: Stamp (none before the first), Epoch, Files,
+- **`Code`** — the last reading as kept, over one view of the Database: Stamp (none before the first), Files,
   Declarations, Uses, Mentions, Texts, Postings, Meanings. It alone answers the questions about code, and alone
-  replaces it. Asked: the questions of §4, `missing(Model, Digests)`, `replace(reading, Epoch, fresh?)`.
+  replaces it. Asked: the questions of §4, `missing(Model, Digests)`, `replace(reading, fresh?)`.
 - **`Store`** — the file `arch.db` (`Store::NAME`, which who keeps it asks for to find it and to leave it out of the
   code). Holds the Database. Asked: `open`, `code()`, `notes()`, `keep`, `note`, `forget`, `copy(to)`, `close`.
 
@@ -110,9 +109,9 @@ code is asked `replace(t, rows)`: what it held goes, the rows come.
 Store
 ├── Database ── Form, Snapshot, Transaction
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
-└── Code ── Stamp, Epoch
+└── Code ── Stamp
     ├── Files ── File ── Path, Language
-    ├── Declarations ── Declaration ── Id (Epoch), Kind, Name, Qualified, Signature, Span, Extent
+    ├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span, Extent
     ├── Uses ── Use ── Id, Line, Target
     ├── Mentions ── Mention ── Id, Line, Name
     ├── Texts ── Id → Digest
@@ -139,10 +138,10 @@ given: Reading (Files, declarations, Words, Texts, uses, mentions), Embedder, Qu
 Every need, by concept: Database → Form, Snapshot, Transaction. Values → values below them in the table. File →
 Path, Language. Declaration → Id, Path, Kind, Name, Qualified, Signature, Span, Extent. Target → Id, Extent. Use →
 Id, Line, Name, Target. Mention → Id, Line, Name. Text → Digest. Meaning → Model, Digest, Vector. Note → Anchor,
-Author. Embedder → Model, Vector. Reading → Stamp, Epoch, File, Declaration, Use, Mention, Text, Words. Each
+Author. Embedder → Model, Vector. Reading → Stamp, File, Declaration, Use, Mention, Text, Words. Each
 collection → the view, its entity and its values. Dependents → Declarations, Uses, Mentions. Reach → Declarations,
 Dependents. Fusion → Ranking, Id, Path. Code → its collections, Reach, Dependents, Fusion, Reading, the view. Store
-→ Database, Form, Code, Notes, Reading, Embedder, Epoch. None of these comes back to itself.
+→ Database, Form, Code, Notes, Reading, Embedder. None of these comes back to itself.
 
 Where two seemed to need each other, a value stands between them, and only the higher one knows it:
 
@@ -157,7 +156,7 @@ Where two seemed to need each other, a value stands between them, and only the h
 - Code and Store: Store makes Code over a view; Code knows no Store.
 
 **Modules.** Layer 0 is the module `db`, of its own. Layers 1, 2, 4 and 5 are three namespaces: `code` (Path to
-Span, Signature, Place, Stamp, Epoch, Id, Extent, Pattern, Selector, File, Declaration, Target, Use, Mention, Files,
+Span, Signature, Place, Stamp, Id, Extent, Pattern, Selector, File, Declaration, Target, Use, Mention, Files,
 Declarations, Uses, Mentions, Dependents, Reach), `search` (Word, Words, Digest, Model, Vector, Question, Ranking,
 Text, Meaning, Embedder, Texts, Postings, Meanings, Fusion), `notes` (Author, Anchor, Note, Notes). `search` and
 `notes` need `code`; `code` needs neither; they need each other not at all. Reading, Code and Store are the root,
@@ -185,15 +184,15 @@ Store.keep(reading, embedder?):
         with database.write() as t:                               -- ≤ 1 minute, else Busy
             if embedder and Code(t).missing(embedder.model, reading.digests()) − fresh:
                 abandon t; continue                               -- another keeper dropped some meanwhile
-            Code(t).replace(reading, Epoch.new(), embedder ? (embedder.model, fresh) : none)
+            Code(t).replace(reading, embedder ? (embedder.model, fresh) : none)
             → Kept                                                -- committed, or nothing at all
 
-Code.replace(reading, epoch, fresh?):
-    files, declarations, mentions .replace(the reading's, by epoch)
-    uses.replace(reading.uses(epoch), one per (user, line, written, target))
+Code.replace(reading, fresh?):
+    files, declarations, mentions .replace(the reading's)
+    uses.replace(reading.uses(), one per (user, line, written, target))
     texts.replace(Id → Digest); postings.replace(Id → reading.words(i))
     if fresh (model, vectors): meanings.put(model, vectors); meanings.keep_only(model, reading.digests())
-    stamp = reading.stamp; epoch = epoch
+    stamp = reading.stamp
 
 Code.missing(model, digests):  meanings.find_missing(model, digests)
 
@@ -207,9 +206,6 @@ the one (selector):
         Named(p?, x) → answer(declarations.find_named(x, p) ∪ declarations.find_ending(x, p), without files, impls)
     answer: none → Nothing("`x` is nothing that is declared here"); one → One;
             more → Several(each Place and Signature, as declared)
-
-by what it is known (id):
-    id.is_of(code.epoch) ? (declarations.get(id) → One, else Nothing) : Stale
 
 called so (pattern, limit):
     declarations.find_called(pattern) without impls,
@@ -314,8 +310,7 @@ over each declaration's Words, all that have a word of the question; a question 
 more `add`. Fusion: score(d) = Σ over rankings 1 / (60 + rank of d there); lifted, final(d) = score(d) + 0.1 × Σ
 score of the others found in d's file; `top` orders by final, then Id.
 
-**5.5 Answers.** The one: `One | Several(places) | Nothing(why)`. By Id: `One | Stale(read again since; ask once
-more) | Nothing`. Keeping: `Kept | Busy(a minute passed) | Malformed(the problem) | Embedder(why, from outside) |
+**5.5 Answers.** The one: `One | Several(places) | Nothing(why)`. Keeping: `Kept | Busy(a minute passed) | Malformed(the problem) | Embedder(why, from outside) |
 Io(why, from outside)`. Noting and forgetting: `Done | Busy | Io`. Selector readings, tried in order, the first
 whose path is kept deciding: the whole text as a path; `path:line` (split at the last `:`, digits after it);
 `path:name` (split at the last `:`); the whole text as a name.
@@ -327,7 +322,6 @@ whose path is kept deciding: the whole text as a path; `path:line` (split at the
   of it, holding all of it; each reference is in the reading. Else keeping is Malformed and changes nothing. So all
   a declaration holds follows it at once, and an Extent is a range.
 - A file's Name is the last segment of its path, whatever the reader called it.
-- An Id carries a random Epoch, so no Id of a store made anew is taken for one of the new.
 - "In it" means at any depth. "Itself", for uses, unused and reach, is it and what is in it.
 - With `*`, the pattern fits the declaration's name whole; without, a part. Exact match in **called so** is equal
   when folded; in **the one** and for namesakes, equal as written. "Most used" is the number of **uses of** it.
@@ -346,4 +340,4 @@ whose path is kept deciding: the whole text as a path; `path:line` (split at the
 - The embedder is asked before the writer's lock, so its time never counts against another writer's minute. A
   keeper that finds, once it writes, that another dropped meanings it needs asks the embedder again for those only;
   a minute after it first waited without keeping, it is Busy.
-- Questions about one take a Declaration this Code gave, by **the one** or by Id.
+- Questions about one take a Declaration this Code gave.

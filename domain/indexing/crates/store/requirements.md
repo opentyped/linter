@@ -60,7 +60,6 @@ left out: `Wallet.save`; a file's is empty.
   of its own is itself. `path:12` is what begins on that line. A path given is the file it must be in. A file is
   found only by its path, and an impl never. Of none it says `` `x` is nothing that is declared here``; of
   several, that they are several and to ask for one by its line, each with its place and the line that says it.
-- **By what it is known**: the one; when the code was read again since, it says so, to ask once more.
 - **In a file**: what it declares, as declared, without the file, fields and enum members; or, for notes, all of it.
 - **How many** are declared, files counted.
 - **Files under** a directory (none is all): those in it and below it, by path, each with its language and whether
@@ -98,5 +97,6 @@ left out: `Wallet.save`; a file's is empty.
 ## What is not required
 
 Nobody asks whether a declaration is public, what a file is known by, any count but that of declarations, which use
-is of several or unknown, or the mentions but as above; nor to change or forget one note. Those are not to be
+is of several or unknown, or the mentions but as above; for a declaration by what it is known; nor to change or
+forget one note. Those are not to be
 offered.
