@@ -223,7 +223,7 @@ fn what_is_asked_is_answered() -> Result<()> {
     let reach = store.reach();
     assert_eq!(reach.find_tests(&["bank.x".to_owned()])?, ["bank.x"]);
     assert!(reach.find_tests(&["shop.x".to_owned()])?.is_empty());
-    assert_eq!(reach.find_tests_calling(&["shop.x".to_owned()])?, ["bank.x"]);
+    assert_eq!(reach.find_tests_mentioning(&["shop.x".to_owned()])?, ["bank.x"]);
     let copy = place.join("b.db");
     store.copy(&copy)?;
     assert_eq!(Store::open(&copy)?.declarations().get_named("save")?, save);

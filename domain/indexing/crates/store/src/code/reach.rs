@@ -86,8 +86,9 @@ fn holders() -> SelectStatement {
         .take()
 }
 
-/// Who calls something by the name of what is reached, on a value nobody says the type of.
-fn callers() -> SelectStatement {
+/// Who mentions a function or a method that is reached: calls it by its name alone, on a value nobody says the
+/// type of.
+fn mentioners() -> SelectStatement {
     let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
     let same = Expr::col((MentionColumn::Table, MentionColumn::Name))
         .equals((DeclarationColumn::Table, DeclarationColumn::Name));
@@ -159,14 +160,15 @@ impl Reach<'_> {
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses, or is one of
-    /// them; where also who calls a function or a method by its name alone uses it, so that these are more.
+    /// them; where also who mentions a function or a method, calling it by its name alone, uses it, so that these
+    /// are more.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_tests_calling(&self, paths: &[String]) -> Result<Vec<String>> {
+    pub fn find_tests_mentioning(&self, paths: &[String]) -> Result<Vec<String>> {
         let mut reached = Self::reached_from(paths);
-        reached.union(UnionType::Distinct, callers());
+        reached.union(UnionType::Distinct, mentioners());
         self.tests(reached)
     }
 
