@@ -67,28 +67,29 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
 /// The functions in `file` that are in no other.
 fn bodies<'a>(project: &Project, file: File<'a>) -> Result<Vec<Body<'a>>, Refusal> {
     let text = file.text()?.unwrap_or_default();
-    let comments = file.pieces().into_iter().filter(|it| it.shape == Shape::Comment);
+    let comments =
+        project.code(file.path).nodes().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<u32> = comments
         .filter(|it| {
-            let line = text.lines().nth(it.line as usize - 1).unwrap_or_default();
+            let line = text.lines().nth(it.line.index()).unwrap_or_default();
             it.text.lines().next().is_some_and(|first| line.trim_start().starts_with(first))
         })
-        .flat_map(|it| it.line..=it.last)
+        .flat_map(|it| u32::from(it.line)..=u32::from(it.last))
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for node in project.code(file.path).declarations() {
-        let called = matches!(node.symbol.kind, Kind::Function | Kind::Method | Kind::Macro);
-        if !called || u32::from(node.span.first) < end {
+    for declaration in project.code(file.path).declarations() {
+        let called = matches!(declaration.symbol.kind, Kind::Function | Kind::Method | Kind::Macro);
+        if !called || u32::from(declaration.span.first) < end {
             continue;
         }
-        end = u32::from(node.span.first) + node.span.lines;
-        let lines = (1..).zip(text.lines()).skip(node.span.first.index());
-        let lines = lines.take(node.span.lines as usize);
+        end = u32::from(declaration.span.first) + declaration.span.lines;
+        let lines = (1..).zip(text.lines()).skip(declaration.span.first.index());
+        let lines = lines.take(declaration.span.lines as usize);
         let lines = lines.map(|(at, line)| (at, line.trim().to_owned()));
         let lines = lines.filter(|(at, line)| !line.is_empty() && !comments.contains(at));
-        bodies.push(Body { file, name: node.symbol.name, lines: lines.collect() });
+        bodies.push(Body { file, name: declaration.symbol.name, lines: lines.collect() });
     }
     Ok(bodies)
 }

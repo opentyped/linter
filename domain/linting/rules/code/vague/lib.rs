@@ -37,13 +37,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     for path in &place.code {
         let file = project.file(path);
-        let nodes = project.code(file.path).declarations().into_iter().filter(is_named);
-        found.extend(nodes.filter_map(|node| {
+        let declarations = project.code(file.path).declarations().into_iter().filter(is_named);
+        found.extend(declarations.filter_map(|declaration| {
             Some(tell(
                 file.path,
-                Some(node.span.first),
-                &node.symbol.name,
-                &vague(&node.symbol.name)?,
+                Some(declaration.span.first),
+                &declaration.symbol.name,
+                &vague(&declaration.symbol.name)?,
             ))
         }));
     }
@@ -58,11 +58,11 @@ fn parts<'a>(place: &'a Place, path: &'a str) -> impl Iterator<Item = &'a str> {
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
 }
 
-/// Whether `node` is called what its author chose, and others call it. A file is told by its
+/// Whether `declaration` is called what its author chose, and others call it. A file is told by its
 /// path, an `impl` is called as its type.
-fn is_named(node: &Declaration) -> bool {
+fn is_named(declaration: &Declaration) -> bool {
     !matches!(
-        node.symbol.kind,
+        declaration.symbol.kind,
         Kind::File | Kind::Impl | Kind::Field | Kind::EnumMember | Kind::Constant | Kind::Variable
     )
 }

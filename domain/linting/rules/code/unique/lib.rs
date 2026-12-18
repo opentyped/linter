@@ -17,16 +17,16 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         let file = project.file(path);
         // What no manifest has is together in what is checked.
         let package = file.package().map(|package| package.manifest).unwrap_or_default();
-        let nodes = project.code(file.path).declarations().into_iter();
-        for node in nodes.filter(|node| kinds.has(node.symbol.kind)) {
-            let key = (package.clone(), node.symbol.name.clone());
-            let (there, line) = *first.entry(key).or_insert((file.path, node.span.first));
-            if (there, line) == (file.path, node.span.first) {
+        let declarations = project.code(file.path).declarations().into_iter();
+        for declaration in declarations.filter(|declaration| kinds.has(declaration.symbol.kind)) {
+            let key = (package.clone(), declaration.symbol.name.clone());
+            let (there, line) = *first.entry(key).or_insert((file.path, declaration.span.first));
+            if (there, line) == (file.path, declaration.span.first) {
                 continue;
             }
-            let message = format!("`{}` is in {there} too", node.symbol.name);
+            let message = format!("`{}` is in {there} too", declaration.symbol.name);
             found.push(
-                Finding::at(file.path, node.span.first, message)
+                Finding::at(file.path, declaration.span.first, message)
                     .hint("name each for what it is, or make them one"),
             );
         }

@@ -12,8 +12,8 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, File, Filter, Finding, Id, Kind, Path, Piece, Place, Project, Selection,
-    Shape, Verdict,
+    Config, Declaration, File, Filter, Finding, Kind, Node, Path, Place, Project, Selection, Shape,
+    Verdict,
 };
 
 /// How many of the heaviest are named.
@@ -61,24 +61,24 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// The functions of `file` that are not tests, each with how heavy it is.
 fn weights(project: &Project, file: File) -> Vec<Weight> {
-    let pieces = file.pieces();
+    let nodes = project.code(file.path).nodes();
     let functions = project.code(file.path).declarations().into_iter();
     let functions = functions
         .filter(|it| matches!(it.symbol.kind, Kind::Function | Kind::Method) && it.span.lines > 0);
-    functions.map(|function| weight(&function, &pieces, file.path)).collect()
+    functions.map(|function| weight(&function, &nodes, file.path)).collect()
 }
 
-/// How heavy `function` is, of the `pieces` of its file at `path`.
-fn weight(function: &Declaration, pieces: &[Piece], path: &Path) -> Weight {
-    let decides = |piece: &&Piece| {
-        Id::from(piece.node) == function.id
-            && matches!(piece.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
+/// How heavy `function` is, of the `nodes` of its file at `path`.
+fn weight(function: &Declaration, nodes: &[Node], path: &Path) -> Weight {
+    let decides = |node: &&Node| {
+        node.declaration == function.id
+            && matches!(node.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
     };
     Weight {
         name: function.symbol.name.clone(),
         at: format!("{path}:{}", function.span.first),
         lines: function.span.lines,
-        decisions: pieces.iter().filter(decides).count(),
+        decisions: nodes.iter().filter(decides).count(),
     }
 }
 

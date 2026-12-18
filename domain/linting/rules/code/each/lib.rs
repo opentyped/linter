@@ -26,9 +26,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
             project.code(file.path).says_each(*kind)?;
         }
-        let nodes = project.code(file.path).declarations();
-        for node in &nodes {
-            each.look(project, (&nodes[0].symbol.name, node), &mut found);
+        let declarations = project.code(file.path).declarations();
+        for declaration in &declarations {
+            each.look(project, (&declarations[0].symbol.name, declaration), &mut found);
         }
     }
     Ok(found)

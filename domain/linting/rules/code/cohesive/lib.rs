@@ -24,20 +24,25 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     let files = paths.iter().map(|path| project.file(path));
     for file in files {
-        let nodes = project.code(file.path).declarations();
-        for node in
-            nodes.iter().filter(|node| matches!(node.symbol.kind, Kind::Struct | Kind::Class))
+        let declarations = project.code(file.path).declarations();
+        for declaration in declarations
+            .iter()
+            .filter(|declaration| matches!(declaration.symbol.kind, Kind::Struct | Kind::Class))
         {
             project.code(file.path).says_each(Kind::Field)?;
-            let groups = groups(project, node, but.as_deref())?;
+            let groups = groups(project, declaration, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
             }
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
-            let message =
-                format!("`{}` is {} types: {}", node.symbol.name, parts.len(), parts.join("; "));
+            let message = format!(
+                "`{}` is {} types: {}",
+                declaration.symbol.name,
+                parts.len(),
+                parts.join("; ")
+            );
             found.push(
-                Finding::at(file.path, node.span.first, message)
+                Finding::at(file.path, declaration.span.first, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -59,6 +64,20 @@ impl Group {
         functions > 2 && fields > 0 || functions > 1 && fields > 1
     }
 
+    /// `groups` and it, one with those it shares a function or a field with.
+    fn joined(mut self, groups: Vec<Self>) -> Vec<Self> {
+        let touches = |other: &Self| {
+            !other.functions.is_disjoint(&self.functions) || !other.fields.is_disjoint(&self.fields)
+        };
+        let (near, mut far): (Vec<Self>, Vec<Self>) = groups.into_iter().partition(touches);
+        for other in near {
+            self.functions.extend(other.functions);
+            self.fields.extend(other.fields);
+        }
+        far.push(self);
+        far
+    }
+
     fn says(&self) -> String {
         let list = |names: &BTreeSet<String>| {
             names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")
@@ -67,13 +86,17 @@ impl Group {
     }
 }
 
-/// The groups the functions of `node` are in, of those that make one.
-fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>, Refusal> {
-    let inside = project.members(node);
+/// The groups the functions of `declaration` are in, of those that make one.
+fn groups(
+    project: &Project,
+    declaration: &Declaration,
+    but: Option<&str>,
+) -> Result<Vec<Group>, Refusal> {
+    let inside = project.members(declaration);
     let names = |kind: Kind| inside.iter().filter(move |one| one.symbol.kind == kind);
     let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.symbol.name.as_str()).collect();
     let makes = |one: &Declaration| {
-        one.signature.makes.as_ref().is_some_and(|it| it.name == node.symbol.name)
+        one.signature.makes.as_ref().is_some_and(|it| it.name == declaration.symbol.name)
     };
     let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.symbol.name));
     // What is written for a trait is in an `impl` of it.
@@ -101,17 +124,7 @@ fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Ve
         group.functions.extend(words.intersection(&called).map(|name| (*name).to_owned()));
         group.functions.insert(one.symbol.name.clone());
         group.fields.extend(words.intersection(&fields).map(|name| (*name).to_owned()));
-        let touches = |other: &Group| {
-            !other.functions.is_disjoint(&group.functions)
-                || !other.fields.is_disjoint(&group.fields)
-        };
-        let (near, far): (Vec<Group>, Vec<Group>) = groups.into_iter().partition(touches);
-        for other in near {
-            group.functions.extend(other.functions);
-            group.fields.extend(other.fields);
-        }
-        groups = far;
-        groups.push(group);
+        groups = group.joined(groups);
     }
     groups.retain(Group::is_one);
     Ok(groups)

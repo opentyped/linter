@@ -39,6 +39,8 @@ mod known;
 mod languages;
 mod layer;
 mod line;
+mod node;
+mod nodes;
 mod package;
 mod path;
 mod place;
@@ -52,7 +54,7 @@ mod verdict;
 
 pub use allowed::Allowed;
 pub use bindings::opentyped::linter::{
-    code::{Kind, Name, Origin, Piece, Reference, Shape, Target},
+    code::{Kind, Name, Origin, Reference, Shape, Target},
     files::{Level, Place as Instance},
     packages::{Dependency, Offer, Package, Purpose, Source, Version},
 };
@@ -73,6 +75,8 @@ pub use kinds::Kinds;
 pub use languages::Languages;
 pub use layer::Layer;
 pub use line::Line;
+pub use node::Node;
+pub use nodes::Nodes;
 pub use package::Manifest;
 pub use path::Path;
 pub use place::Place;

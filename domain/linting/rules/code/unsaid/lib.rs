@@ -24,12 +24,12 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let files = paths.iter().map(|path| project.file(path));
     for file in files {
         let mut said = BTreeSet::new();
-        for (line, text) in texts(file)? {
+        for (line, text) in texts(project, file)? {
             said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            Finding::at(file.path, Line::from(line), message).hinted(hint.clone())
+            Finding::at(file.path, line, message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -37,12 +37,12 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// Each text in `file` and its line: what code says and writes beside itself, test
 /// code left out; every line of what is no code.
-fn texts(file: File) -> Result<Vec<(u32, String)>, Refusal> {
+fn texts(project: &Project, file: File) -> Result<Vec<(Line, String)>, Refusal> {
     if !file.is_code() {
         let text = file.text()?.unwrap_or_default();
-        return Ok((1..).zip(text.lines().map(str::to_owned)).collect());
+        return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = file.pieces().into_iter();
+    let code = project.code(file.path).nodes().into_iter();
     let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(code.map(|it| (it.line, it.text)).collect())
 }

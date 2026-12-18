@@ -5,7 +5,7 @@ use std::{fs, io::ErrorKind, path::Path};
 use crate::{
     Path as RepositoryPath, Refusal,
     bindings::opentyped::linter::{
-        code::{self, Piece, Reference},
+        code::{self, Reference},
         files::{self, Place as Instance},
         packages::Package,
     },
@@ -64,12 +64,6 @@ impl File<'_> {
 
 /// What it says, when it is code. Test code is left out.
 impl File<'_> {
-    /// Its code, in its order: the same tree in every language.
-    #[must_use]
-    pub fn pieces(self) -> Vec<Piece> {
-        code::pieces(self.path.text())
-    }
-
     /// What it names.
     #[must_use]
     pub fn references(self) -> Vec<Reference> {

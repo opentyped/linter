@@ -16,19 +16,20 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".into());
     }
-    let nodes: Vec<Declaration> =
+    let declarations: Vec<Declaration> =
         place.code.iter().flat_map(|path| project.code(path).declarations()).collect();
-    let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
-    let members = members.map(|least| twins(&nodes, Kind::EnumMember, least));
+    let fields = fields.map(|least| twins(&declarations, Kind::Field, least));
+    let members = members.map(|least| twins(&declarations, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
 }
 
 /// The types that share `least` or more of their parts of `kind`.
-fn twins(nodes: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
-    let types: BTreeMap<Id, &Declaration> = nodes.iter().map(|node| (node.id, node)).collect();
+fn twins(declarations: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
+    let types: BTreeMap<Id, &Declaration> =
+        declarations.iter().map(|declaration| (declaration.id, declaration)).collect();
     // Several variants of one enum may have the same: that is one thing it has.
     let mut owners: BTreeMap<(&str, Option<&str>), BTreeSet<Id>> = BTreeMap::new();
-    for part in nodes.iter().filter(|node| node.symbol.kind == kind) {
+    for part in declarations.iter().filter(|declaration| declaration.symbol.kind == kind) {
         // A field without a type says too little to be the same as another.
         let said = kind != Kind::Field || part.signature.returns.is_some();
         if let Some(of) = part.signature.owner.filter(|_| said) {

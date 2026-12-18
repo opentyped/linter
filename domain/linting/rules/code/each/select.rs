@@ -66,16 +66,23 @@ impl Select {
         Ok((select, asked))
     }
 
-    /// Whether `node` is meant, in the file called `file`, inside `within`.
-    pub(crate) fn is(&self, node: &Declaration, file: &str, within: Option<&Declaration>) -> bool {
-        let within = within.map_or(node.symbol.name.as_str(), |node| &node.symbol.name);
-        let like =
-            |pattern: &Pattern| word::matches(&pattern.fill(file, within), &node.symbol.name);
-        self.kinds.has(node.symbol.kind)
+    /// Whether `declaration` is meant, in the file called `file`, inside `within`.
+    pub(crate) fn is(
+        &self,
+        declaration: &Declaration,
+        file: &str,
+        within: Option<&Declaration>,
+    ) -> bool {
+        let within =
+            within.map_or(declaration.symbol.name.as_str(), |declaration| &declaration.symbol.name);
+        let like = |pattern: &Pattern| {
+            word::matches(&pattern.fill(file, within), &declaration.symbol.name)
+        };
+        self.kinds.has(declaration.symbol.kind)
             && self.name.as_ref().is_none_or(like)
             && !self.not.as_ref().is_some_and(like)
-            && self.public.is_none_or(|public| public == node.public)
-            && self.attribute.as_ref().is_none_or(|glob| has_attribute(node, glob))
+            && self.public.is_none_or(|public| public == declaration.public)
+            && self.attribute.as_ref().is_none_or(|glob| has_attribute(declaration, glob))
     }
 
     /// What is meant, for a message about `file` and `within`.
@@ -93,9 +100,9 @@ impl Select {
     }
 }
 
-/// Whether one of `node`'s attributes is `glob`, its arguments left out or not.
-pub(crate) fn has_attribute(node: &Declaration, glob: &str) -> bool {
-    node.signature.attributes.iter().any(|attribute| {
+/// Whether one of `declaration`'s attributes is `glob`, its arguments left out or not.
+pub(crate) fn has_attribute(declaration: &Declaration, glob: &str) -> bool {
+    declaration.signature.attributes.iter().any(|attribute| {
         let name = attribute.split(['(', '=', ' ']).next().unwrap_or_default();
         word::matches(glob, name) || word::matches(glob, attribute)
     })

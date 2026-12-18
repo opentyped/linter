@@ -25,43 +25,48 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let paths = paths.iter().map(|path| project.file(path));
     for file in paths {
         let all = project.code(file.path).declarations();
-        let nodes = all.iter().filter(|node| kinds.has(node.symbol.kind)).cloned();
-        let nodes: Vec<Declaration> = nodes.collect();
-        if nodes.is_empty() {
+        let declarations =
+            all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();
+        let declarations: Vec<Declaration> = declarations.collect();
+        if declarations.is_empty() {
             continue;
         }
         project.code(file.path).says_each(Kind::Field)?;
         let named = if own { file.references() } else { Vec::new() };
-        let borrowed = nodes
+        let borrowed = declarations
             .iter()
             .filter(|_| own)
-            .filter_map(|node| Some((node, only(project, node, &named)?)));
-        found.extend(borrowed.map(|(node, other)| {
+            .filter_map(|declaration| Some((declaration, only(project, declaration, &named)?)));
+        found.extend(borrowed.map(|(declaration, other)| {
             let message =
-                format!("`{}` has nothing but a reference to `{other}`", node.symbol.name);
+                format!("`{}` has nothing but a reference to `{other}`", declaration.symbol.name);
             let hint =
                 format!("what it does is for `{other}` to do, or give it something of its own");
-            Finding::at(file.path, node.span.first, message).hint(hint)
+            Finding::at(file.path, declaration.span.first, message).hint(hint)
         }));
         // What is written for one in a function is not known of it.
         let functions =
             all.iter().filter(|one| matches!(one.symbol.kind, Kind::Function | Kind::Method));
         let functions: Vec<Id> = functions.map(|one| one.id).collect();
-        let in_function =
-            |node: &&Declaration| node.parent.is_some_and(|id| functions.contains(&id));
-        let empty = nodes.iter().filter(|node| !in_function(node) && is_empty(project, node));
-        found.extend(empty.map(|node| {
-            let message = format!("`{}` holds nothing, and is made for nothing", node.symbol.name);
-            Finding::at(file.path, node.span.first, message)
+        let in_function = |declaration: &&Declaration| {
+            declaration.parent.is_some_and(|id| functions.contains(&id))
+        };
+        let empty = declarations
+            .iter()
+            .filter(|declaration| !in_function(declaration) && is_empty(project, declaration));
+        found.extend(empty.map(|declaration| {
+            let message =
+                format!("`{}` holds nothing, and is made for nothing", declaration.symbol.name);
+            Finding::at(file.path, declaration.span.first, message)
                 .hint("make its functions a module's, or remove it")
         }));
     }
     Ok(found)
 }
 
-/// The type of the project that all `node` has is a reference to: one of those `named` in its file.
-fn only(project: &Project, node: &Declaration, named: &[Reference]) -> Option<String> {
-    let inside = project.members(node);
+/// The type of the project that all `declaration` has is a reference to: one of those `named` in its file.
+fn only(project: &Project, declaration: &Declaration, named: &[Reference]) -> Option<String> {
+    let inside = project.members(declaration);
     let mut fields = inside.iter().filter(|inner| inner.symbol.kind == Kind::Field);
     let field = fields.next().filter(|_| fields.next().is_none())?;
     let kind = field.signature.returns.as_deref()?.strip_prefix('&')?;
@@ -75,11 +80,11 @@ fn only(project: &Project, node: &Declaration, named: &[Reference]) -> Option<St
     named.iter().any(|one| is(&one)).then(|| name.to_owned())
 }
 
-fn is_empty(project: &Project, node: &Declaration) -> bool {
+fn is_empty(project: &Project, declaration: &Declaration) -> bool {
     let holds = |inner: &Declaration| matches!(inner.symbol.kind, Kind::Field | Kind::EnumMember);
-    node.signature.implements.is_empty()
+    declaration.signature.implements.is_empty()
         && project
-            .members(node)
+            .members(declaration)
             .iter()
             .all(|inner| !holds(inner) && inner.signature.implements.is_empty())
 }

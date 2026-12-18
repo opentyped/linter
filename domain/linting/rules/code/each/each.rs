@@ -58,26 +58,26 @@ impl Each {
         })
     }
 
-    /// Checks `node` of `project`, when it is one of these, in the file called `file`.
+    /// Checks `declaration` of `project`, when it is one of these, in the file called `file`.
     pub(crate) fn look(
         &self,
         project: &Project,
-        (file, node): (&str, &Declaration),
+        (file, declaration): (&str, &Declaration),
         found: &mut Vec<Finding>,
     ) {
-        if !self.select.is(node, file, None) {
+        if !self.select.is(declaration, file, None) {
             return;
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in project.members(node) {
+                for inner in project.members(declaration) {
                     each.look(project, (file, &inner), found);
                 }
                 continue;
             }
-            found.extend(expect.fails(project, file, node).map(|message| {
+            found.extend(expect.fails(project, file, declaration).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                Finding::at(&node.symbol.path, node.span.first, message).hinted(hint)
+                Finding::at(&declaration.symbol.path, declaration.span.first, message).hinted(hint)
             }));
         }
     }
