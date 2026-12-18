@@ -8,9 +8,9 @@ use crate::{
     place::Placement,
 };
 
-/// What a command gives back: what it says, and as JSON its own data, where it has some.
+/// What a command gives when it is run: what it says, and as JSON its own data, where it has some.
 #[derive(Debug)]
-pub enum Answer {
+pub enum Output {
     /// What was done, in words.
     Message(String),
     /// What a check found.
@@ -29,7 +29,7 @@ pub enum Answer {
     Addition(Addition),
 }
 
-impl Answer {
+impl Output {
     /// Whether it is a check that found something new: what a person's exit code says.
     #[must_use]
     pub const fn has_findings(&self) -> bool {
@@ -37,7 +37,7 @@ impl Answer {
     }
 }
 
-impl Display for Answer {
+impl Display for Output {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
             Self::Message(text) => f.write_str(text),
@@ -53,7 +53,7 @@ impl Display for Answer {
 }
 
 /// What it gives back: its own data, where it has some, and else what it says.
-impl Serialize for Answer {
+impl Serialize for Output {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Report(report) => report.serialize(serializer),
