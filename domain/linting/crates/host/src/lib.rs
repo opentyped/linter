@@ -11,6 +11,7 @@ mod layout;
 mod lint;
 mod report;
 mod repository;
+mod request;
 mod trust;
 
 pub use guest::{module::describe, modules::ModuleMap};
