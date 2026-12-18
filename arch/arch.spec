@@ -188,7 +188,8 @@ layer "domain" "domain" {
                     directory "src" required=#true {
                         file "lib.rs" required=#true
                         file "*.rs" "*.sql" case="snake" words=1
-                        directory "*" case="snake" words=1 { file "*.rs" case="snake" words=1 }
+                        // A directory holds the parts of one concept: two or more.
+                        directory "*" case="snake" words=1 least=2 { file "*.rs" case="snake" words=1 }
                     }
                     directory "tests" { file "*.rs" case="snake" words=1 }
                 }
@@ -267,7 +268,11 @@ layer "apps" "apps/*" {
     tree {
         file "Cargo.toml" required=#true
         file "build.rs"
-        directory "src" required=#true { file "main.rs" required=#true; any }
+        directory "src" required=#true {
+            file "main.rs" required=#true
+            directory "*" least=2 { any }
+            any
+        }
         directory "tests" required=#true { file "run.rs" required=#true; any }
         // What else a program has is its own, and a layer inside it says what that is like.
         directory "*" case="snake" words=1 { any }
