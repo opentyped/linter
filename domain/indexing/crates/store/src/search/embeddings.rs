@@ -4,9 +4,9 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 
-use super::{Encoder, TextMap};
+use super::{Digest, Encoder, TextMap};
 use crate::{
-    code::{Declaration, DeclarationColumn, Digest, FileColumn},
+    code::{Declaration, DeclarationColumn, FileColumn},
     database::{Database, fill, rows, run},
 };
 

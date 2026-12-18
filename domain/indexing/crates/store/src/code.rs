@@ -3,8 +3,6 @@
 
 pub mod declaration;
 mod declarations;
-mod digest;
-mod digests;
 mod directory;
 mod file;
 mod files;
@@ -21,8 +19,6 @@ mod stamp;
 pub use declaration::Declaration;
 pub(crate) use declaration::DeclarationColumn;
 pub use declarations::Declarations;
-pub(crate) use digest::Digest;
-pub(crate) use digests::DigestMap;
 pub use directory::Directory;
 pub use file::File;
 pub(crate) use file::FileColumn;

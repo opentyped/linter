@@ -5,8 +5,8 @@ use graph::{DeclarationId, Document};
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Query};
 
-use super::{DeclarationColumn, Digest};
-use crate::database::run;
+use super::Digest;
+use crate::{code::DeclarationColumn, database::run};
 
 /// What the text of each declaration that has one is known by, by the declaration.
 pub(crate) struct DigestMap(BTreeMap<DeclarationId, Digest>);

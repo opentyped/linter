@@ -4,11 +4,9 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{
-        Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, References, Stamp,
-    },
+    code::{Declaration, Declarations, Files, Mentions, Reach, Reading, References, Stamp},
     database::Database,
-    search::{Embeddings, Encoder, Fusion, Postings, TextMap},
+    search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };
 
 /// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
