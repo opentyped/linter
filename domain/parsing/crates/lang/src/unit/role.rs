@@ -1,8 +1,9 @@
-//! What a name is looked for as.
+//! What a name stands for where it is written.
 
-/// What a name is looked for as. A parameter `wallet` hides no type `wallet`.
+/// What a name stands for where it is written, and so what it is looked for as. A parameter
+/// `wallet` hides no type `wallet`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Sought {
+pub enum Role {
     /// A value: a function, a variable, a constant.
     Value,
     /// A type, or what a path starts with.

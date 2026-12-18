@@ -29,7 +29,7 @@ fn check(_: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Ver
         let seen: BTreeSet<Path> = seen.collect();
         // Where it did not run at all, that is what is wrong.
         let ran = !run.failed() || !errors.is_empty();
-        let own = place.code.iter().filter(|path| ran && is_own(directory, path));
+        let own = place.sources.iter().filter(|path| ran && is_own(directory, path));
         found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
             Finding::at(path, None, message).hint("have the `include` of tsconfig.json have it")

@@ -1,5 +1,5 @@
-use super::{Name, Named, Target};
-use crate::bindings::opentyped::linter::code;
+use super::{Name, Target};
+use crate::{bindings::opentyped::linter::code, pattern::Named};
 
 /// What a name of the project stands for, where a file of it only passes on what is outside, as `pub use
 /// std::process::Command` does.

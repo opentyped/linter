@@ -6,7 +6,7 @@ pub mod bindings;
 
 use bindings::Guest;
 
-use crate::{Fit, Pack, Package, Text, Workspace, mapping::Mapping};
+use crate::{Fit, Pack, Package, Text, Workspace, alias::Settings};
 
 impl<T: Pack> Guest for T {
     fn manifest(text: String, above: Vec<String>) -> Result<Package, String> {
@@ -20,13 +20,13 @@ impl<T: Pack> Guest for T {
         workspace.map_err(|error| format!("{error:#}"))
     }
 
-    fn mapping(name: String, text: String) -> Result<Mapping, String> {
-        let mapping = <T as Pack>::mapping(&name, &Text::from(text.as_str()));
-        mapping.map_err(|error| format!("{error:#}"))
+    fn alias_file(name: String, text: String) -> Result<Settings, String> {
+        let settings = <T as Pack>::alias_file(&name, &Text::from(text.as_str()));
+        settings.map_err(|error| format!("{error:#}"))
     }
 
-    fn fits(version: Option<String>, range: String) -> Fit {
-        <T as Pack>::fits(version.as_deref(), &range)
+    fn fits(version: Option<String>, requirement: String) -> Fit {
+        <T as Pack>::fits(version.as_deref(), &requirement)
     }
 }
 

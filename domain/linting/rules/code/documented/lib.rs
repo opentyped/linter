@@ -7,10 +7,7 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{
-    Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict, code::Shape,
-    filter::Selection,
-};
+use sdk::{Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict, code::Shape};
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = setting.texts()?;
@@ -19,9 +16,9 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if globs.is_empty() {
         return Err("`documented` takes the files that say what something is".into());
     }
-    let Selection { paths, findings: mut found } =
-        Filter::from(Some(globs.join("|"))).select(&place.code);
-    for path in &paths {
+    let filter = Filter::from(Some(globs.join("|")));
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         let wrong = match said(repository, path) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),

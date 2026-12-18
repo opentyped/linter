@@ -113,8 +113,7 @@ impl<'a> Scanner<'a> {
 
     fn read(&mut self, path: &String) -> Result<Parsed> {
         let name = path.rsplit('/').next().unwrap_or_default();
-        let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
-        let language = self.languages.iter().find(|language| language.speaks(extension));
+        let language = self.languages.iter().find(|language| language.definition.reads(name));
         let is_test = (self.tests)(path);
         let file = Parsed { path: path.clone(), test: is_test, ..Parsed::default() };
         let Some(language) = language else {

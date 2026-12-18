@@ -1,7 +1,6 @@
 use std::fmt;
 
-use super::Named;
-use crate::bindings::opentyped::linter::code;
+use crate::{bindings::opentyped::linter::code, pattern::Named};
 
 /// A name as it is written, in its parts: `std::process::Command` is `std`, then `std::process`, then all of
 /// it, however the language joins them.

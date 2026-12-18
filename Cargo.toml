@@ -69,6 +69,9 @@ ureq = "3.6"
 wasmtime = { version = "48.0.11", features = ["component-model", "cache"] }
 wasmtime-wasi = "48.0.11"
 wit-bindgen = "0.64"
+# Makes modules of a contract, to show how one built for another is taken.
+wit-component = { version = "0.264", features = ["dummy-module"] }
+wit-parser = "0.264"
 
 [workspace.lints.rust]
 missing_docs = "deny"

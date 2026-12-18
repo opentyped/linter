@@ -1,6 +1,6 @@
 //! The scopes a name is looked for in, where files are modules.
 
-use lang::{DeclarationId, Here, Inheritance, Kind};
+use lang::{DeclarationId, Home, Inheritance, Kind};
 
 use super::{Binding, Resolver, Site};
 use crate::{
@@ -59,7 +59,7 @@ impl<'a> Scope<'a> {
         let language = site.file().language.as_ref()?;
         let home = modules.name(site.files.file_of(site.from));
         let files = modules.of(language)?.get(home);
-        let nameless = language.definition.imports.here == Here::Namespace && home.is_empty();
+        let nameless = language.definition.imports.here == Home::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         (!nameless).then_some(Self::Siblings(place))
     }

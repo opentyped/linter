@@ -61,7 +61,7 @@ impl From<&packaging::Requirement> for Version {
         match requirement {
             packaging::Requirement::Unsaid => Self::Unsaid,
             packaging::Requirement::Unknown => Self::Unknown,
-            packaging::Requirement::Said(range) => Self::Is(range.clone()),
+            packaging::Requirement::Said(text) => Self::Is(text.clone()),
         }
     }
 }

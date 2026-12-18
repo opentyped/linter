@@ -6,8 +6,9 @@ pub enum Start {
     /// In it.
     #[default]
     Inside,
-    /// In something given there, whose members come first: only a type says which those are.
-    Given,
+    /// In the receiver of the code it is in, whose members come first: only a type says which those
+    /// are.
+    Receiver,
     /// Around it: in what it extends, it is meant as outside of it.
     Outside,
 }

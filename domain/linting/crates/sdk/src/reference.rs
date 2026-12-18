@@ -1,22 +1,18 @@
 //! A name written in a file, and where it leads.
 
 mod name;
-mod named;
 mod origin;
 mod origins;
-mod pattern;
 mod target;
 
 use std::fmt;
 
 pub use name::Name;
-pub use named::Named;
 pub use origin::Origin;
 pub use origins::Origins;
-pub use pattern::Pattern;
 pub use target::Target;
 
-use crate::{Line, Path, bindings::opentyped::linter::code};
+use crate::{Line, Path, bindings::opentyped::linter::code, pattern::Named};
 
 /// A name written in a file, that means something declared elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]

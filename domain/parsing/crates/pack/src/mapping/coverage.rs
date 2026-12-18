@@ -1,8 +1,0 @@
-use super::Coverage;
-
-impl Default for Coverage {
-    /// All that is below the file, as when it says neither which files nor which globs.
-    fn default() -> Self {
-        Self { files: None, include: None, exclude: None }
-    }
-}

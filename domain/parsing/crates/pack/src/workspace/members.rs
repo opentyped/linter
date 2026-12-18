@@ -1,4 +1,6 @@
-use crate::{Members, Pattern};
+pub use crate::guest::bindings::opentyped::packages::manifests::Members;
+
+use crate::Pattern;
 
 impl Members {
     /// Its own directory, and those `patterns` take.

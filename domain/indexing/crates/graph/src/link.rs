@@ -6,7 +6,7 @@ mod signatures;
 use std::{collections::HashMap, slice};
 
 use crate::{Declaration, Types};
-use lang::{DeclarationId, Language, Names, Start};
+use lang::{DeclarationId, Language, Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
@@ -38,18 +38,23 @@ pub(crate) fn link(
     (0..files.all.len() as u32).into_par_iter().map(look).collect()
 }
 
-/// Makes test code of the `files`, which say `names`, that are modules others say are, and of
-/// their `declarations`.
-pub(crate) fn test(files: &mut [File], nodes: &mut [Declaration], names: &[Names]) {
-    let of = |(file, names): (&File, &Names)| {
+/// Makes test code of the `files`, in `namespaces`, that are modules others say are, as their
+/// `test_modules`, and of their `declarations`.
+pub(crate) fn test(
+    files: &mut [File],
+    nodes: &mut [Declaration],
+    namespaces: &[Vec<String>],
+    test_modules: &[Vec<String>],
+) {
+    let of = |(file, spaces): (&File, &Vec<String>)| {
         let language = file.language.as_ref()?;
-        Some(module::name::of(language, &file.path, names.namespace()))
+        Some(module::name::of(language, &file.path, spaces.last().map(String::as_str)))
     };
-    let modules: Vec<Option<String>> = files.iter().zip(names).map(of).collect();
+    let modules: Vec<Option<String>> = files.iter().zip(namespaces).map(of).collect();
     let mut tests = Vec::new();
-    for (module, names) in modules.iter().zip(names) {
+    for (module, test_modules) in modules.iter().zip(test_modules) {
         let below = |name| Some(join(module.as_ref()?, slice::from_ref(name)));
-        tests.extend(names.tests.iter().filter_map(below));
+        tests.extend(test_modules.iter().filter_map(below));
     }
     let is_test = |module: &Option<String>| {
         module.as_ref().is_some_and(|module| tests.iter().any(|test| within(test, module)))
@@ -91,7 +96,7 @@ fn nameless<'a>(
     let language = files.all[import.file as usize].language.as_ref()?;
     let site = Site::new(files, import.declaration, language);
     let place = locate(modules, packages, site, import.bound(), &[])?;
-    files.names[place.files[0] as usize].namespace()
+    files.namespace(place.files[0])
 }
 
 /// What each name the file at `at` writes is, as `resolver` finds it; `None` where there is nothing
@@ -106,8 +111,8 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
     let site = Site::named(resolver.files, language, named);
     let from = resolver.files.declaration(named.declaration());
-    let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
-    let lead = if named.start() == Start::Given { Resolution::UNKNOWN } else { lead };
+    let (mut name, lead) = look(resolver, site, Want::named(named), named.name())?;
+    let lead = if named.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
     if named.is_open() {
         name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
     }

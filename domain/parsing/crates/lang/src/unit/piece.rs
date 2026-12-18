@@ -1,7 +1,8 @@
 //! One piece of code.
 
+use super::Shape;
 use super::{DeclarationId, Numbered};
-use crate::{Lines, Shape};
+use crate::Lines;
 
 /// One piece of code inside a declaration.
 #[derive(Clone, Debug)]

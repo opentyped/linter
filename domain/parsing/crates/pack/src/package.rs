@@ -1,6 +1,11 @@
 mod layout;
 
-use crate::{Layout, Package, Version, Visibility};
+pub use crate::guest::bindings::opentyped::packages::manifests::{
+    Package, Parent, Place, Visibility,
+};
+pub use layout::{Entry, Layout};
+
+use crate::Version;
 
 impl Package {
     /// One that says nothing but its `name`, by which code calls it too.

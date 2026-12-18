@@ -18,7 +18,7 @@ use sdk::{Finding, Path, Place, Programs, Reference, Repository, Setting, Verdic
 
 fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
-    for path in &place.code {
+    for path in &place.sources {
         let Some(package) = repository.file(path).package else { continue };
         let names = repository.code(path).references().into_iter();
         let names = names.flat_map(|named| what(repository, &named));
@@ -59,7 +59,7 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
 fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<String> {
     let of =
         |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
-    let pieces = place.code.iter().filter(of).flat_map(|path| repository.code(path).pieces());
+    let pieces = place.sources.iter().filter(of).flat_map(|path| repository.code(path).pieces());
     let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }

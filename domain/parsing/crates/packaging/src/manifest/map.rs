@@ -86,8 +86,8 @@ impl Map {
         roots.collect()
     }
 
-    /// Whether `workspace` is of the same family.
-    pub(crate) fn speaks(&self, workspace: &Workspace) -> bool {
+    /// Whether `workspace` is of their family.
+    pub(crate) fn is_of_family(&self, workspace: &Workspace) -> bool {
         workspace.language.definition.family() == self.language.definition.family()
     }
 

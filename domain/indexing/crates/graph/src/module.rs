@@ -28,7 +28,7 @@ impl<'a> Modules<'a> {
         let mut names = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
             let module = file.language.as_ref().map(|language| {
-                let namespace = files.names[at].namespace();
+                let namespace = files.namespace(at as u32);
                 let module = name::of(language, &file.path, namespace);
                 by_family
                     .entry(language.definition.family())
@@ -65,7 +65,7 @@ impl<'a> Modules<'a> {
         let modules = self.of(&package.language)?;
         let roots =
             || package.manifest.layout.roots.iter().find_map(|root| modules.get(root).first());
-        let entry = match self.offered(package, "") {
+        let entry = match self.exported(package, "") {
             Some(files) => files.first().copied(),
             None => roots().copied(),
         };
@@ -74,9 +74,9 @@ impl<'a> Modules<'a> {
 
     /// The files `package` has by `name`, the one that says what is in it first: none when they are
     /// not here, or it has none by that; nothing when it does not say what it has.
-    pub(crate) fn offered(&self, package: &Package, name: &str) -> Option<Vec<u32>> {
+    pub(crate) fn exported(&self, package: &Package, name: &str) -> Option<Vec<u32>> {
         self.of(&package.language)?;
-        let paths = package.offered(name);
+        let paths = package.exported(name);
         let found = paths.iter().filter_map(|path| self.at(&package.language, path));
         let mut files: Vec<u32> = found.flatten().copied().collect();
         let mut seen = HashSet::new();

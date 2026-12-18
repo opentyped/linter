@@ -66,9 +66,9 @@ impl Pack for Cargo {
     }
 
     /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
-    fn fits(version: Option<&str>, range: &str) -> Fit {
-        match (VersionReq::parse(range), version.map(Exact::parse)) {
-            (Ok(range), Some(Ok(version))) => range.matches(&version).into(),
+    fn fits(version: Option<&str>, requirement: &str) -> Fit {
+        match (VersionReq::parse(requirement), version.map(Exact::parse)) {
+            (Ok(requirement), Some(Ok(version))) => requirement.matches(&version).into(),
             _ => Fit::Unknown,
         }
     }

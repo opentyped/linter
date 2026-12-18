@@ -1,6 +1,6 @@
 //! What a name is wanted as where it is written.
 
-use lang::{DeclarationId, Kind, Language, Sought, Space};
+use lang::{DeclarationId, Kind, Language, Space};
 
 use crate::{Declaration, file::Files, named::Named, symbol::ArityMap};
 
@@ -24,7 +24,7 @@ impl Want {
 
     /// What `named` is wanted as.
     pub(crate) const fn named(named: Named) -> Self {
-        Self { role: Role::of(named.sought()), arity: named.arity() }
+        Self { role: Role::of(named.role()), arity: named.arity() }
     }
 
     /// The same name, as one that has what is named inside it.
@@ -79,14 +79,14 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// As what is named is sought: where it is not, as a path.
-    pub(crate) const fn of(sought: Option<Sought>) -> Self {
-        match sought {
+    /// As what a name stands for where it is written: where it says nothing, as a path.
+    pub(crate) const fn of(role: Option<lang::Role>) -> Self {
+        match role {
             None => Self::Path,
-            Some(Sought::Value) => Self::Value,
-            Some(Sought::Type) => Self::Type,
-            Some(Sought::Member) => Self::Member,
-            Some(Sought::Near) => Self::Near,
+            Some(lang::Role::Value) => Self::Value,
+            Some(lang::Role::Type) => Self::Type,
+            Some(lang::Role::Member) => Self::Member,
+            Some(lang::Role::Near) => Self::Near,
         }
     }
 

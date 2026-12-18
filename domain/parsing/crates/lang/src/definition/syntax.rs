@@ -1,4 +1,4 @@
-//! What a language's syntax means: its query, and what is said beside it.
+//! A language's syntax: the query that says what it means, and what is said beside it.
 
 use std::fmt;
 
@@ -6,11 +6,14 @@ use serde::Deserialize;
 
 use crate::Kind;
 
-/// What its syntax means.
+/// A language's syntax: its query, patterns whose captures say what each syntax is, and what
+/// is said beside it. The file calls it `query`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Query {
-    pub text: String,
+pub(crate) struct Syntax {
+    /// The query. The file's word is `text`.
+    #[serde(rename = "text")]
+    pub query: String,
     /// The kinds and shapes it has no syntax for. Every other has to be in the query.
     #[serde(default)]
     pub without: Vec<String>,
@@ -29,7 +32,7 @@ pub(crate) struct Query {
     pub closing: Option<String>,
 }
 
-impl fmt::Display for Query {
+impl fmt::Display for Syntax {
     /// What a rule cannot ask of the language, each on a line of its own after a line break.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.without.is_empty() {

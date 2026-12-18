@@ -1,4 +1,4 @@
-use crate::Pattern;
+pub use crate::guest::bindings::opentyped::packages::manifests::Pattern;
 
 impl Pattern {
     /// `text` as a manager writes one: one after `!` leaves out.

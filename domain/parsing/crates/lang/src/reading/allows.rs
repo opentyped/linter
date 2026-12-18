@@ -2,44 +2,39 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source, row, siblings};
-use crate::{
-    Allow, Lines, Shape, Span,
-    language::{Capture, Matches},
-};
+use super::{Declarations, Matches, Text, row, siblings};
+use crate::{Allow, Lines, Shape, Span, language::Capture};
 
-/// What the comments of `source` let off, as `matches` capture them, in `declarations`. A comment
+/// What the comments of `text` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement
 /// after it.
-pub(crate) fn allows(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
-    let closing = source.language.definition.query.closing.as_deref().unwrap_or_default();
+pub(crate) fn allows(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
+    let closing = text.language.definition.syntax.closing.as_deref().unwrap_or_default();
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
         let lines = || {
-            about(source, comment, matches, declarations)
-                .unwrap_or_else(|| Lines::one(row(comment)))
+            about(text, comment, matches, declarations).unwrap_or_else(|| Lines::one(row(comment)))
         };
-        Allow::read(source.text(comment), closing, row(comment), lines)
+        Allow::read(text.text(comment), closing, row(comment), lines)
     };
     comments.filter_map(read).collect()
 }
 
 /// The lines of what `comment` stands before, when it is on a line of its own.
 fn about(
-    source: Source,
+    text: Text,
     comment: Node,
     matches: &Matches,
     declarations: &Declarations,
 ) -> Option<Lines> {
-    if !source.starts_line(comment) {
+    if !text.starts_line(comment) {
         return None;
     }
     let attributes = matches.spans(Capture::Attribute);
     let is_attribute = |node: &Node| {
         let span = Span::from(node.byte_range());
-        let within = |attribute: &Span| span.contains(*attribute);
         // What is declared has its attributes inside it in some languages.
-        attributes.iter().any(within) && declarations.around(*node) == declarations.around(comment)
+        attributes.inside(span) && declarations.around(*node) == declarations.around(comment)
     };
     let next = siblings(comment).find(|next| !is_attribute(next))?;
     Some(Lines { first: row(comment), last: next.end_position().row as u32 + 1 })

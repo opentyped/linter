@@ -5,15 +5,20 @@ mod allows;
 mod broken;
 mod declarations;
 mod declared;
+mod exports;
 mod imports;
 mod locals;
+mod marks;
+mod matches;
+mod modules;
 mod names;
-mod nested;
+mod node;
 mod params;
 mod pieces;
 mod references;
-mod source;
-mod tested;
+mod region;
+mod specifier;
+mod text;
 
 use tree_sitter::Tree;
 
@@ -22,20 +27,22 @@ use self::{
     broken::broken,
     declarations::Declarations,
     declared::Declared,
+    exports::exports,
     imports::imports,
     locals::locals,
+    marks::{marked, test_code},
+    matches::{Match, Matches},
+    modules::{namespaces, test_modules},
     names::names,
-    nested::Nested,
+    node::{row, siblings},
     params::ParamTypes,
     pieces::pieces,
     references::references,
-    source::{Source, marked, row, siblings},
-    tested::Tested,
+    region::Region,
+    specifier::Specifier,
+    text::Text,
 };
-use crate::{
-    Language, Unit,
-    language::{Capture, Dialect, Matches},
-};
+use crate::{Language, Unit, language::Dialect};
 
 /// What `tree`, the syntax of `text`, says, read with `dialect` of `language`; `stem` is the
 /// file's name without its extension. Each step takes what those before it made.
@@ -46,35 +53,19 @@ pub(crate) fn read(
     text: &str,
     stem: &str,
 ) -> Unit {
-    let source = Source { language, text };
     let matches = Matches::of(dialect, tree, text);
-    let declarations = declarations(source, &matches, stem);
-    let tested = Tested::of(&matches);
+    let text = Text { language, text };
+    let declarations = Declarations::read(text, &matches, stem);
+    let test_code = test_code(&matches, |node| declarations.declares(node));
     Unit {
-        pieces: pieces(source, &matches, &declarations),
-        names: names(source, &matches, &declarations, &tested),
-        allows: allows(source, &matches, &declarations),
+        pieces: pieces(text, &matches, &declarations),
+        names: names(text, &matches, &declarations, &test_code),
+        locals: locals(text, &matches, &declarations),
+        exports: exports(text, &matches),
+        namespaces: namespaces(text, &matches),
+        test_modules: test_modules(text, &matches, &test_code),
+        allows: allows(text, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }
-}
-
-/// The declarations `matches` capture in `source`, called `stem`, with all that is said of each:
-/// what is written in clauses made one, where each starts with its comments, the owner of each
-/// member, what of each is test code, and the type each makes.
-fn declarations(source: Source, matches: &Matches, stem: &str) -> Declarations {
-    let nested = Nested::all(matches, |capture| match capture {
-        Capture::Kind(kind) => Some(kind),
-        _ => None,
-    });
-    let (mut declarations, map) = Declarations::declare(source, stem, &nested);
-    declarations.describe(source, matches, &map);
-    if source.language.definition.query.clauses {
-        declarations.join_clauses();
-    }
-    declarations.lead(source, matches);
-    declarations.own();
-    declarations.count_tests();
-    declarations.make(source, matches);
-    declarations
 }

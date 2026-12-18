@@ -1,6 +1,6 @@
 //! What is declared by its qualified name, as far as it can be seen from where a name is written.
 
-use lang::{DeclarationId, Outer};
+use lang::{DeclarationId, Nesting};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Want};
 use crate::{
@@ -135,7 +135,7 @@ fn longest(
     let (files, partial) = (sight.resolver.files, &sight.resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
-    let flat = sight.site.language.definition.imports.scope.around == Outer::Nothing;
+    let flat = sight.site.language.definition.imports.scope.around == Nesting::Nothing;
     let value = want.role == Role::Value;
     let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
     (least..=parts.len()).rev().find_map(|used| {

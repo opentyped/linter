@@ -1,6 +1,6 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{DeclarationId, Here, Import, Kind, Language, Path, Space, Start};
+use lang::{DeclarationId, Home, Import, Kind, Language, Name, Space, Start};
 use word::path::{join, parent};
 
 use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};
@@ -56,13 +56,14 @@ impl<'a> Site<'a> {
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.definition.imports.separator.as_str();
         let space = self.module().join(separator);
-        let said = || self.files.names(self.from).namespace().unwrap_or_default().to_owned();
+        let said =
+            || self.files.namespace(self.files.file_of(self.from)).unwrap_or_default().to_owned();
         let space = if space.is_empty() { said() } else { space };
         space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }
 
     /// The first part of `path`, as a member of the type around: none when it is local.
-    pub(crate) fn near(self, path: &Path) -> Option<String> {
+    pub(crate) fn near(self, path: &Name) -> Option<String> {
         let names = &self.language.definition.imports;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         (!self.files.is_local(self.from, Space::Value, &first, self.at)).then_some(first)
@@ -73,16 +74,16 @@ impl<'a> Site<'a> {
     /// no file is a module.
     pub(crate) fn start(self, module: &str) -> Option<String> {
         Some(match self.language.definition.imports.here {
-            Here::Module => {
+            Home::Module => {
                 let in_file =
                     self.files.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.syntax.name.clone()).collect();
                 names.reverse();
                 join(module, &names)
             }
-            Here::Directory => parent(&self.file().path).to_owned(),
-            Here::Nothing => return None,
-            Here::Namespace => module.to_owned(),
+            Home::Directory => parent(&self.file().path).to_owned(),
+            Home::Nothing => return None,
+            Home::Namespace => module.to_owned(),
         })
     }
 }

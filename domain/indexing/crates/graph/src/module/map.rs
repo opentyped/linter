@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Here, ModuleSystem};
+use lang::{Home, ModuleSystem};
 use word::path::join;
 
 use super::Place;
@@ -41,12 +41,12 @@ impl ModuleMap {
         rest: &[String],
     ) -> Option<Place<'_>> {
         let all: Vec<String> = parts.iter().chain(rest).cloned().collect();
-        if imports.here == Here::Module {
+        if imports.here == Home::Module {
             // `base` may be a module written inside a file: that file is above it.
             let base = base.split('/').filter(|part| !part.is_empty()).map(str::to_owned);
             return self.longest("", &base.chain(all).collect::<Vec<_>>(), 1);
         }
-        if imports.here == Here::Namespace {
+        if imports.here == Home::Namespace {
             return self.longest(base, &all, 1);
         }
         if imports.submodules {
