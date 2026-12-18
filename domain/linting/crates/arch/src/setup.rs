@@ -122,7 +122,7 @@ impl<'a> Setup<'a> {
             let (_, language) = found?;
             if language.reads(path) {
                 let path = Path::from(path);
-                return Ok(if language.imports.has_file_modules() {
+                return Ok(if language.modules.has_file_modules() {
                     File::Stem(path)
                 } else {
                     File::Plain(path)

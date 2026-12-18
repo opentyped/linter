@@ -8,12 +8,13 @@ use super::{Inheritance, Nesting, Typing};
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scope {
-    /// From which of those it extends a type has what comes before what is outside it.
-    #[serde(default)]
-    pub inherited: Inheritance,
-    /// What a module called `a.b` has of `a`.
-    #[serde(default)]
-    pub around: Nesting,
+    /// From which of those it extends a type has what comes before what is outside it. The file's
+    /// word is `inherited`.
+    #[serde(default, rename = "inherited")]
+    pub inheritance: Inheritance,
+    /// What a module called `a.b` has of `a`. The file's word is `around`.
+    #[serde(default, rename = "around")]
+    pub nesting: Nesting,
     /// Whether what is imported with everything of something hides what is beside the file.
     #[serde(default)]
     pub hides: bool,

@@ -29,7 +29,7 @@ pub(crate) fn lead(
         return unplaced(resolver, site, path);
     };
     let (here, own) =
-        (site.language.definition.imports.here, place.file(site.files.file_of(site.from)));
+        (site.language.definition.modules.home, place.file(site.files.file_of(site.from)));
     let whole = (place.rest.is_empty() && here != Home::Namespace).then(|| {
         // A module of several files is none of them: the first only says where it is.
         let one = place.files.len() == 1;
@@ -84,9 +84,9 @@ fn passed_on(resolver: &Resolver, own: u32, place: &Place) -> Resolution {
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
 pub(crate) fn file(resolver: &Resolver, site: Site, path: &lang::Name) -> Option<u32> {
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
-    if imports.here == Home::Directory && imports.roots.contains_key(&first) {
+    if imports.home == Home::Directory && imports.roots.contains_key(&first) {
         return resolver.files.beside(site.file(), &path.text);
     }
     let (file, files) = (&site.file().path, resolver.files);
@@ -243,7 +243,7 @@ impl<'a> Trail<'a> {
         let site = Site::new(resolver.files, import.declaration, language);
         let (modules, packages) = (&resolver.modules, &resolver.packages);
         let Some(place) = locate(modules, packages, site, import.bound(), rest) else {
-            let name = Name::of(&language.definition.imports, import.bound(), rest);
+            let name = Name::of(&language.definition.modules, import.bound(), rest);
             return vec![Origin { name, outside: outside(packages, site, &import.bound().text) }];
         };
         self.passed(resolver, &place)
@@ -286,10 +286,10 @@ fn near<'a>(
     path: &lang::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let parts = imports.split(&path.text, &imports.separator);
     let rooted = path.rooted || parts.first().is_some_and(|one| imports.roots.contains_key(one));
-    let named = |_: &String| imports.here == Home::Namespace && !rooted;
+    let named = |_: &String| imports.home == Home::Namespace && !rooted;
     let here = site.start(modules.name(site.files.file_of(site.from))).filter(named)?;
     let all: Vec<String> =
         parts.into_iter().chain(path.member.clone()).chain(more.to_vec()).collect();
@@ -305,14 +305,14 @@ pub(crate) fn locate<'a>(
     path: &lang::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let map = modules.of(site.language)?;
     let parts = imports.split(&path.text, &imports.separator);
     let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
     let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
     let here = site.start(modules.name(site.files.file_of(site.from)))?;
     if path.rooted {
-        let found = if imports.here == Home::Namespace { map.longest("", &all, 1) } else { None };
+        let found = if imports.home == Home::Namespace { map.longest("", &all, 1) } else { None };
         return found.or_else(|| packaged(modules, packages, site, &parts, &rest));
     }
     let roots: Vec<Anchor> =
@@ -325,7 +325,7 @@ pub(crate) fn locate<'a>(
         });
         return map.under(imports, &base, &parts[roots.len()..], &rest);
     }
-    let beside = match imports.here {
+    let beside = match imports.home {
         Home::Module => map.longest(&here, &all, 1),
         Home::Namespace => map.longest("", &all, 1),
         // Where a path with no root is from here too, nothing is that root.
@@ -351,9 +351,9 @@ fn packaged<'a>(
     parts: &[String],
     rest: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.imports;
+    let imports = &site.language.definition.modules;
     let map = modules.of(site.language)?;
-    if imports.here == Home::Directory && imports.submodules {
+    if imports.home == Home::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);
         let own = packages.of_file(site.files.file_of(site.from));
         let near =

@@ -6,8 +6,8 @@ use word::path::parent;
 
 /// The module the file at `path`, in `language`, is, in a package of its `namespace`.
 pub(crate) fn of(language: &Language, path: &str, namespace: Option<&str>) -> String {
-    let imports = &language.definition.imports;
-    if imports.here == Home::Namespace {
+    let imports = &language.definition.modules;
+    if imports.home == Home::Namespace {
         return namespace.unwrap_or_default().replace(&imports.separator, "/");
     }
     let name = path.rfind('/').map_or(0, |at| at + 1);

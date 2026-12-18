@@ -20,7 +20,7 @@ impl<'a> QualifiedMap<'a> {
             .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
             let language = files.all[node.file as usize].language.as_ref();
-            let Some(language) = language.filter(|it| it.definition.imports.here == Home::Nothing)
+            let Some(language) = language.filter(|it| it.definition.modules.home == Home::Nothing)
             else {
                 continue;
             };
@@ -29,12 +29,12 @@ impl<'a> QualifiedMap<'a> {
                 around.filter(|node| node.syntax.parent.is_some()).collect();
             // What is written for something is called through that.
             let makes =
-                language.definition.imports.scope.types.makes && node.syntax.kind == Kind::Method;
+                language.definition.modules.scope.types.makes && node.syntax.kind == Kind::Method;
             let made = around.first().filter(|of| makes && of.syntax.name == node.syntax.name);
             if made.is_some() || around.iter().any(|node| node.syntax.kind == Kind::Impl) {
                 continue;
             }
-            let name = Self::name(files, node.id).join(&language.definition.imports.separator);
+            let name = Self::name(files, node.id).join(&language.definition.modules.separator);
             let name = (language.definition.family(), name);
             known.entry(name).or_default().push(node.id);
         }
@@ -49,7 +49,7 @@ impl<'a> QualifiedMap<'a> {
 
     /// Every declaration that `name` is the qualified name of.
     pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<DeclarationId> {
-        let name = name.join(&language.definition.imports.separator);
+        let name = name.join(&language.definition.modules.separator);
         self.0.get(&(language.definition.family(), name)).cloned().unwrap_or_default()
     }
 

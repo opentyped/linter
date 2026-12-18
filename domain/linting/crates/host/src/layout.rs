@@ -67,6 +67,6 @@ fn locate(file: &File) -> layer::File {
     let joined = file
         .language
         .as_ref()
-        .is_some_and(|language| language.definition.imports.has_file_modules());
+        .is_some_and(|language| language.definition.modules.has_file_modules());
     if joined { layer::File::Stem(path) } else { layer::File::Plain(path) }
 }

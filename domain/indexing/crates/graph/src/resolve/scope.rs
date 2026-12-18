@@ -59,7 +59,7 @@ impl<'a> Scope<'a> {
         let language = site.file().language.as_ref()?;
         let home = modules.name(site.files.file_of(site.from));
         let files = modules.of(language)?.get(home);
-        let nameless = language.definition.imports.here == Home::Namespace && home.is_empty();
+        let nameless = language.definition.modules.home == Home::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         (!nameless).then_some(Self::Siblings(place))
     }
@@ -88,7 +88,7 @@ impl<'a> Scope<'a> {
     fn inherits(files: Files, from: DeclarationId) -> Binding<'a> {
         let language = files.file(from).language.as_ref();
         let inherits = language
-            .is_some_and(|it| it.definition.imports.scope.inherited != Inheritance::Nothing);
+            .is_some_and(|it| it.definition.modules.scope.inheritance != Inheritance::Nothing);
         if inherits { Binding::Inherited } else { Binding::Unbound }
     }
 

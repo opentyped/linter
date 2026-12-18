@@ -6,7 +6,7 @@ use crate::{ExportMap, language::Capture};
 /// What `text` calls things itself that it exports by another name, or by none, as `matches`
 /// capture them.
 pub(crate) fn exports(text: Text, matches: &Matches) -> ExportMap {
-    let nameless = text.language.definition.imports.spelling.nameless.as_deref();
+    let nameless = text.language.definition.modules.spelling.nameless.as_deref();
     let exported = |(one, own): (&Match, _)| {
         let name = one.get(Capture::Alias).map(|alias| text.text(alias));
         let name = name.or_else(|| one.get(Capture::Nameless).and(nameless))?;

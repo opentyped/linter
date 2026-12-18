@@ -85,15 +85,15 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
             return Extended::Nothing;
         };
-        let inherited = language.definition.imports.scope.inherited;
+        let inherited = language.definition.modules.scope.inheritance;
         let Some(above) = inherited.of(node.syntax.kind, &node.syntax.signature.implements).get(at)
         else {
             return Extended::Nothing;
         };
         let above = above.split('(').next().unwrap_or_default();
-        let arity = language.definition.imports.arity(above);
-        let above = language.definition.imports.plain(above);
-        let (text, rooted) = language.definition.imports.unrooted(above.trim());
+        let arity = language.definition.modules.arity(above);
+        let above = language.definition.modules.plain(above);
+        let (text, rooted) = language.definition.modules.unrooted(above.trim());
         let path = Name { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
         let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });

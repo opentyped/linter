@@ -93,6 +93,6 @@ impl<'a> Modules<'a> {
             return Some(&files[at..=at]);
         }
         let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
-        modules.exact(&language.definition.imports, "", &parts)
+        modules.exact(&language.definition.modules, "", &parts)
     }
 }

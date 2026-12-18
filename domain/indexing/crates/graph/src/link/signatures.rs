@@ -80,7 +80,7 @@ fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<Declarat
     let files = resolver.files;
     let language = files.file(node).language.as_ref()?;
     let site = Site::new(files, node, language);
-    let (name, rooted) = site.language.definition.imports.unrooted(name);
+    let (name, rooted) = site.language.definition.modules.unrooted(name);
     let path = lang::Name { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
@@ -97,7 +97,7 @@ impl Found<'_, '_> {
     /// Whether all that is named in `span`, in `language`, is known to be of nothing of the
     /// project.
     fn outside(&self, language: &Language, span: Span) -> bool {
-        let imports = &language.definition.imports;
+        let imports = &language.definition.modules;
         let ours = |found: &Option<Reference>| {
             let Some(found) = found else { return false };
             let start = imports.split(&found.name.text, &imports.separator);

@@ -77,10 +77,10 @@ fn reference(
         None if one.has(Capture::Rest) => text.span(one.bytes(node)).to_owned(),
         arguments => text.called(node, arguments),
     };
-    let imports = &text.language.definition.imports;
-    let arity = imports.arity(&written);
-    let plain: String = imports.plain(&written).split_whitespace().collect();
-    let (plain, rooted) = imports.unrooted(plain.trim_end_matches(imports.member()));
+    let modules = &text.language.definition.modules;
+    let arity = modules.arity(&written);
+    let plain: String = modules.plain(&written).split_whitespace().collect();
+    let (plain, rooted) = modules.unrooted(plain.trim_end_matches(modules.member()));
     let name = Name { text: plain.to_owned(), member: None, rooted };
     Reference {
         declaration: declarations.around(node),
@@ -95,7 +95,7 @@ fn reference(
 /// The paths right in `tokens`: names joined by what joins a name to what is in it, two or more.
 /// Each is of a type.
 fn paths(text: Text, tokens: Node, declarations: &Declarations) -> Vec<Reference> {
-    let joint = text.language.definition.imports.member();
+    let joint = text.language.definition.modules.member();
     let reference = |path: Vec<Node>| {
         let text = path.iter().map(|part| text.text(*part)).collect::<Vec<_>>().join(joint);
         Reference {

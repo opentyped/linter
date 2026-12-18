@@ -54,7 +54,7 @@ impl<'a> Site<'a> {
 
     /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
-        let separator = self.language.definition.imports.separator.as_str();
+        let separator = self.language.definition.modules.separator.as_str();
         let space = self.module().join(separator);
         let said =
             || self.files.namespace(self.files.file_of(self.from)).unwrap_or_default().to_owned();
@@ -64,7 +64,7 @@ impl<'a> Site<'a> {
 
     /// The first part of `path`, as a member of the type around: none when it is local.
     pub(crate) fn near(self, path: &Name) -> Option<String> {
-        let names = &self.language.definition.imports;
+        let names = &self.language.definition.modules;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         (!self.files.is_local(self.from, Space::Value, &first, self.at)).then_some(first)
     }
@@ -73,7 +73,7 @@ impl<'a> Site<'a> {
     /// those written around it in the file; the directory; or the declared namespace. None where
     /// no file is a module.
     pub(crate) fn start(self, module: &str) -> Option<String> {
-        Some(match self.language.definition.imports.here {
+        Some(match self.language.definition.modules.home {
             Home::Module => {
                 let in_file =
                     self.files.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);

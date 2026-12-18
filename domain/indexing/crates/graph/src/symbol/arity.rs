@@ -17,7 +17,7 @@ impl ArityMap {
         let mut arity = HashMap::new();
         for (node, space, _) in files.locals.iter().flat_map(LocalMap::names) {
             let counts =
-                || language(node).is_some_and(|it| it.definition.imports.scope.types.arity);
+                || language(node).is_some_and(|it| it.definition.modules.scope.types.arity);
             if space == Space::Type && counts() {
                 *arity.entry(node).or_default() += 1;
             }

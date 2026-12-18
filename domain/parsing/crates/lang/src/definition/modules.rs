@@ -15,8 +15,9 @@ pub struct ModuleSystem {
     /// What a path may start with, and where that is.
     #[serde(default)]
     pub roots: HashMap<String, Anchor>,
-    /// What [`Anchor::Home`] is: where a path with no root starts.
-    pub here: Home,
+    /// What [`Anchor::Home`] is: where a path with no root starts. The file's word is `here`.
+    #[serde(rename = "here")]
+    pub home: Home,
     /// File names that stand for their directory; `*` is every one.
     #[serde(default)]
     pub index: Vec<String>,
@@ -42,7 +43,7 @@ impl ModuleSystem {
     /// `models.rs` and `models/`.
     #[must_use]
     pub fn has_file_modules(&self) -> bool {
-        self.here == Home::Module
+        self.home == Home::Module
     }
 
     /// Whether each directory is one module, all its files together.
@@ -99,7 +100,7 @@ impl ModuleSystem {
     #[must_use]
     pub fn unrooted<'a>(&self, path: &'a str) -> (&'a str, bool) {
         let rest = path.strip_prefix(self.separator.as_str());
-        let rest = rest.filter(|_| self.here != Home::Directory);
+        let rest = rest.filter(|_| self.home != Home::Directory);
         rest.map_or((path, false), |rest| (rest, true))
     }
 }

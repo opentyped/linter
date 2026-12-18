@@ -99,7 +99,7 @@ impl<'a> ImportMap<'a> {
         name: &str,
     ) -> impl Iterator<Item = Import<'a>> {
         let language = files.file(from).language.as_ref();
-        let nameless = language.and_then(|one| one.definition.imports.spelling.nameless.as_ref());
+        let nameless = language.and_then(|one| one.definition.modules.spelling.nameless.as_ref());
         let around: Vec<DeclarationId> = files.upward(from).map(|one| one.id).collect();
         let name = name.to_owned();
         Import::of(files, files.file_of(from)).filter(move |one| {

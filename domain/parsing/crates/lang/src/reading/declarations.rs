@@ -233,7 +233,7 @@ fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
         None if one.meaning == Kind::Field => place(),
         None => String::new(),
     };
-    text.language.definition.imports.plain(text.unmarked(&name)).to_owned()
+    text.language.definition.modules.plain(text.unmarked(&name)).to_owned()
 }
 
 /// Says of `declaration` what `capture` says: `text`, or the parameter `param` gives.

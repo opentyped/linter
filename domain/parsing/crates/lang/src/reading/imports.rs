@@ -26,7 +26,7 @@ fn import(
     declarations: &Declarations,
     test_code: &Spans,
 ) -> Vec<Import> {
-    let modules = &text.language.definition.imports;
+    let modules = &text.language.definition.modules;
     let written = text.unmarked(&text.line(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
         Specifier::read(&written, modules).into_iter().partition(|one| {
@@ -64,7 +64,7 @@ struct Selection {
 impl Selection {
     /// What `one` says, in `text`; `out` are what its text leaves out.
     fn of(text: Text, one: &Match, out: &[Specifier]) -> Self {
-        let modules = &text.language.definition.imports;
+        let modules = &text.language.definition.modules;
         let said = |capture| one.get(capture).map(|name| text.text(name).to_owned());
         let nameless = one.get(Capture::Nameless).and_then(|_| modules.spelling.nameless.clone());
         let last = |path: &str| path.rsplit(modules.separator.as_str()).next().map(str::to_owned);
@@ -81,7 +81,7 @@ impl Selection {
 
     /// What `specifier`, of an import that selects this, makes known, and by which name.
     fn binds(&self, text: Text, specifier: &Specifier) -> Binding {
-        let modules = &text.language.definition.imports;
+        let modules = &text.language.definition.modules;
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);
         let name =
             self.alias.clone().or_else(|| specifier.alias.clone()).or_else(|| self.member.clone());

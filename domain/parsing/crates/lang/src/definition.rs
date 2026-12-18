@@ -48,8 +48,9 @@ pub struct Definition {
     /// them takes when nobody tells it which. A language whose code says it, or where nothing does, has none.
     #[serde(default)]
     pub tests: Vec<String>,
-    /// How its imports become files.
-    pub imports: ModuleSystem,
+    /// How its imports become files. The file's word is `imports`.
+    #[serde(rename = "imports")]
+    pub modules: ModuleSystem,
     /// Its packages, when it has any that say so.
     pub package: Option<Packaging>,
     /// Its query, and what is said beside it.

@@ -22,10 +22,10 @@ impl<'a> NamespaceMap<'a> {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
         for (at, (file, said)) in files.all.iter().zip(files.namespaces).enumerate() {
             let Some(language) = &file.language else { continue };
-            let separator = &language.definition.imports.separator;
+            let separator = &language.definition.modules.separator;
             // One that is written around what is in it says so itself.
             let modules = files.declarations_of(file).iter().filter(|node| {
-                language.definition.imports.scope.around == Nesting::All
+                language.definition.modules.scope.nesting == Nesting::All
                     && node.syntax.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module.id).join(separator));
@@ -50,6 +50,6 @@ impl<'a> NamespaceMap<'a> {
         name: &[String],
     ) -> Option<&'s Namespace> {
         self.0
-            .get(&(language.definition.family(), name.join(&language.definition.imports.separator)))
+            .get(&(language.definition.family(), name.join(&language.definition.modules.separator)))
     }
 }

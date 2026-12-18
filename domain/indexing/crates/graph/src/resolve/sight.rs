@@ -135,7 +135,7 @@ fn longest(
     let (files, partial) = (sight.resolver.files, &sight.resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
-    let flat = sight.site.language.definition.imports.scope.around == Nesting::Nothing;
+    let flat = sight.site.language.definition.modules.scope.nesting == Nesting::Nothing;
     let value = want.role == Role::Value;
     let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
     (least..=parts.len()).rev().find_map(|used| {
