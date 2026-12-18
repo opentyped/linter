@@ -100,8 +100,8 @@ impl Role {
         }
     }
 
-    /// What the list of the team says of it, when its work is as `status` says.
-    pub(crate) const fn state(&self, status: &Status) -> &'static str {
+    /// What the list of the team and the plan say of its work, when that is as `status` says.
+    pub(crate) const fn phrase(&self, status: &Status) -> &'static str {
         match (self, status) {
             (Self::Summarizer, _) => "sums up what the others said, last",
             (Self::Reviewer, _) => "says what is wrong",

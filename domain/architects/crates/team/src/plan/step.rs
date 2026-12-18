@@ -17,10 +17,10 @@ impl fmt::Display for Step<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Alone(one, status, writes) => {
-                let (name, state) = (&one.name, one.role.state(status));
+                let (name, role) = (&one.name, one.role.phrase(status));
                 write!(
                     f,
-                    "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {writes}."
+                    "`{name}` ({role}): one agent, told by `architect` name=\"{name}\". It may change {writes}."
                 )
             }
             Self::Together(all) => {
