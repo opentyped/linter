@@ -9,7 +9,7 @@ use crate::{Allow, Lines, Shape, Span, language::Capture};
 /// beside code is about its line, one on a line of its own about the declaration or statement
 /// after it.
 pub(crate) fn allows(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
-    let closing = text.language.definition.syntax.closing.as_deref().unwrap_or_default();
+    let closing = text.language.definition.query.closing.as_deref().unwrap_or_default();
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
         let lines = || {

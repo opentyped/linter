@@ -29,7 +29,7 @@ impl Declarations {
         });
         let (mut declarations, map) = Self::declare(text, stem, &regions);
         declarations.describe(text, matches, &map);
-        if text.language.definition.syntax.clauses {
+        if text.language.definition.query.clauses {
             declarations.join_clauses();
         }
         declarations.lead_with_comments(text, matches);

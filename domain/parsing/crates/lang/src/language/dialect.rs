@@ -35,7 +35,7 @@ impl Dialect {
     ) -> Result<Self> {
         let name = grammar_name(engine, wasm).context("is not a grammar")?;
         let loaded = WasmStore::new(engine)?.load_language(&name, wasm)?;
-        let query = Query::new(&loaded, &format!("{}{}", definition.syntax.query, grammar.query))?;
+        let query = Query::new(&loaded, &format!("{}{}", definition.query.text, grammar.query))?;
         let captures = query.capture_names().iter().map(|word| word.parse());
         let captures = captures.collect::<Result<Vec<Capture>>>()?;
         let extensions = grammar.extensions.clone();
@@ -65,7 +65,7 @@ impl Dialect {
                 _ => {}
             }
         }
-        let odd = definition.syntax.without.iter();
+        let odd = definition.query.without.iter();
         let mut odd =
             odd.filter(|word| word.parse::<Kind>().is_err() && word.parse::<Shape>().is_err());
         odd.next()
