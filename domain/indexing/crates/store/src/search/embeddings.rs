@@ -7,17 +7,18 @@ use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 use super::{Digest, Encoder, TextMap};
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
-    database::{Database, fill, rows, run},
+    database::{fill, rows, run},
 };
 
-/// What the texts of the declarations mean, each a vector a model made, kept by the digest of the text.
+/// What the texts of the declarations mean, each a vector a model made, kept by the digest of the text, on a
+/// connection to the file they are in.
 pub(crate) struct Embeddings<'a> {
-    database: &'a Database,
+    on: &'a Connection,
 }
 
-impl<'a> From<&'a Database> for Embeddings<'a> {
-    fn from(database: &'a Database) -> Self {
-        Self { database }
+impl<'a> From<&'a Connection> for Embeddings<'a> {
+    fn from(on: &'a Connection) -> Self {
+        Self { on }
     }
 }
 
@@ -48,17 +49,17 @@ impl Embeddings<'_> {
             .order_by((declaration, DeclarationColumn::Id), Order::Asc)
             .limit(max.into())
             .take();
-        self.database.read(|on| rows(on, &query, |row| Declaration::read(row, 0)))
+        rows(self.on, &query, |row| Declaration::read(row, 0))
     }
 
     /// Has there be one of each of `texts`, by what `encoder` makes, and of no text a declaration no longer
     /// has: those it made before are kept, and it is given only the others.
-    pub(crate) fn update(on: &Connection, encoder: &impl Encoder, texts: &TextMap) -> Result<()> {
+    pub(crate) fn update(&self, encoder: &impl Encoder, texts: &TextMap) -> Result<()> {
         let model = encoder.name();
-        Self::forget(on, model)?;
+        self.forget(model)?;
         let kept =
             Query::select().column(EmbeddingColumn::Digest).from(EmbeddingColumn::Table).take();
-        let kept: HashSet<Digest> = rows(on, &kept, |row| row.get(0))?.into_iter().collect();
+        let kept: HashSet<Digest> = rows(self.on, &kept, |row| row.get(0))?.into_iter().collect();
         let (digests, new): (Vec<Digest>, Vec<String>) = texts
             .into_iter()
             .filter(|(digest, _)| !kept.contains(*digest))
@@ -69,11 +70,11 @@ impl Embeddings<'_> {
         };
         let columns = [EmbeddingColumn::Digest, EmbeddingColumn::Model, EmbeddingColumn::Vector];
         let made = digests.into_iter().zip(encoder.vectors(&new));
-        fill(on, EmbeddingColumn::Table, columns, made.map(row))
+        fill(self.on, EmbeddingColumn::Table, columns, made.map(row))
     }
 
     /// Forgets those another model than `model` made, and those of a text no declaration has.
-    fn forget(on: &Connection, model: &str) -> Result<()> {
+    fn forget(&self, model: &str) -> Result<()> {
         let digest = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Digest));
         let there = Query::select()
             .expr(digest())
@@ -82,7 +83,7 @@ impl Embeddings<'_> {
             .take();
         let gone = Expr::col(EmbeddingColumn::Digest).not_in_subquery(there);
         let other = Expr::col(EmbeddingColumn::Model).ne(model);
-        run(on, Query::delete().from_table(EmbeddingColumn::Table).and_where(other.or(gone)))
+        run(self.on, Query::delete().from_table(EmbeddingColumn::Table).and_where(other.or(gone)))
     }
 }
 

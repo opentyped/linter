@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 use graph::{Graph, Kind};
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 use sea_query::{
     Alias, Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
     extension::sqlite::SqliteBinOper,
@@ -49,6 +49,27 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
     }
     names.reverse();
     names.join(".")
+}
+
+/// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
+/// where it is a number, and else what is called so, or by its last part after a `.`. Never files or impls.
+fn named(path: &str, own: &str) -> SelectStatement {
+    let is_called = own.parse::<u32>().map_or_else(
+        |_| {
+            // A name may have a dot of its own.
+            let last = own.rsplit_once('.').map_or(own, |(_, last)| last);
+            Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
+        },
+        |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
+    );
+    let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
+    let mut query = query();
+    query
+        .and_where(is_called)
+        .and_where(declaration::is_kind(DeclarationColumn::Table, is_container).not())
+        .and_where_option((!path.is_empty()).then(|| is_in(path)))
+        .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
+    query
 }
 
 impl Declarations<'_> {
@@ -100,30 +121,14 @@ impl Declarations<'_> {
         let mut file = query();
         file.and_where(is_in(name))
             .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
-        if let Some(file) = self.find(&file)?.pop() {
+        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
+        let read = |row: &Row| Declaration::read(row, 0);
+        let (file, mut found) = self
+            .database
+            .read(|on| Ok((rows(on, &file, read)?.pop(), rows(on, &named(path, own), read)?)))?;
+        if let Some(file) = file {
             return Ok(file);
         }
-        let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
-        let is_called = own.parse::<u32>().map_or_else(
-            |_| {
-                // A name may have a dot of its own.
-                let last = own.rsplit_once('.').map_or(own, |(_, last)| last);
-                Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
-            },
-            |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
-        );
-        let mut query = query();
-        query
-            .and_where(is_called)
-            .and_where(
-                declaration::is_kind(DeclarationColumn::Table, |kind| {
-                    Self::CONTAINERS.contains(&kind)
-                })
-                .not(),
-            )
-            .and_where_option((!path.is_empty()).then(|| is_in(path)))
-            .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
-        let mut found = self.find(&query)?;
         if own.contains('.') {
             let is_own = |qualified: &str| {
                 let rest = qualified.strip_suffix(own);

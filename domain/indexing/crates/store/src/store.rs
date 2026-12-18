@@ -60,10 +60,10 @@ impl Store {
             digests.keep(on)?;
             References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
-            Postings::replace(on, documents)?;
-            // After the declarations: what they no longer have a text of is no more of use.
+            Postings::from(on).replace(documents)?;
+            // After the digests: the meaning of a text no declaration has any more is of no use.
             if let Some(encoder) = encoder {
-                Embeddings::update(on, encoder, &TextMap::from(documents))?;
+                Embeddings::from(on).update(encoder, &TextMap::from(documents))?;
             }
             fingerprint.keep(on)
         })
@@ -81,14 +81,18 @@ impl Store {
         encoder: Option<&impl Encoder>,
         max: usize,
     ) -> Result<Vec<Declaration>> {
-        let mut fusion = Fusion::default();
-        fusion.add(Postings::from(&self.database).rank(question, Fusion::PLACES)?);
-        if let Some(encoder) = encoder
-            && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
-        {
-            let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::PLACES)?);
-        }
+        let meaning = encoder.and_then(|encoder| {
+            let vector = encoder.vectors(&[question.to_owned()]).pop()?;
+            Some((encoder.name(), vector))
+        });
+        let fusion = self.database.read(|on| {
+            let mut fusion = Fusion::default();
+            fusion.add(Postings::from(on).rank(question, Fusion::PLACES)?);
+            if let Some((model, vector)) = &meaning {
+                fusion.add(Embeddings::from(on).rank(model, vector, Fusion::PLACES)?);
+            }
+            Ok(fusion)
+        })?;
         let found =
             fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())

@@ -28,14 +28,17 @@ impl Mentions<'_> {
             return Ok(Vec::new());
         }
         let all = Self::named(one);
-        if one.kind.is_callable() {
-            let is_called = Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true);
-            let called = self.find(&all.clone().and_where(is_called).take())?;
-            if !called.is_empty() {
-                return Ok(called);
+        let is_called = Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true);
+        let called = all.clone().and_where(is_called).take();
+        self.database.read(|on| {
+            if one.kind.is_callable() {
+                let called = rows(on, &called, Mention::read)?;
+                if !called.is_empty() {
+                    return Ok(called);
+                }
             }
-        }
-        self.find(&all)
+            rows(on, &all, Mention::read)
+        })
     }
 
     /// Those of the name of `one`, by others, in the order of who writes them.
@@ -52,10 +55,6 @@ impl Mentions<'_> {
             .and_where(Expr::col((MentionColumn::Table, MentionColumn::By)).ne(one.id))
             .order_by((MentionColumn::Table, MentionColumn::By), Order::Asc)
             .take()
-    }
-
-    fn find(&self, query: &SelectStatement) -> Result<Vec<Mention>> {
-        self.database.read(|on| rows(on, query, Mention::read))
     }
 
     /// Has `mentions` be all there are.
