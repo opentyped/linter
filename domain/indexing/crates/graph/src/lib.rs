@@ -30,14 +30,12 @@ mod sight;
 mod texts;
 mod typed;
 mod whole;
-mod words;
 
 pub use lang::{Allow, Kind, Node, Param, Shape, Signature, Span, Syntax};
 pub use links::{Link, Links};
 pub use manifest::{Package, Workspace};
 pub use mention::Mention;
 pub use model::{File, Graph, Origin, Reference, Target};
-pub use name::Name;
+pub use name::{Name, Terms};
 pub use outline::Outline;
 pub use texts::Text;
-pub use words::spoken;

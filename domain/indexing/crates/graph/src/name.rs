@@ -1,6 +1,11 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
+mod terms;
+
 use lang::{Imports, Language, Path};
+
+pub use terms::Terms;
+pub(crate) use terms::is_letter;
 
 /// A name in full.
 #[derive(Clone, Debug)]

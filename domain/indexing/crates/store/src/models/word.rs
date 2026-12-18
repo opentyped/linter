@@ -11,7 +11,7 @@ pub(crate) mod db {
     use std::collections::BTreeSet;
 
     use anyhow::Result;
-    use graph::spoken;
+    use graph::Terms;
     use rusqlite::Connection;
     use sea_query::{Expr, ExprTrait as _, Order, Query, extension::sqlite::SqliteBinOper};
 
@@ -26,7 +26,7 @@ pub(crate) mod db {
 
     /// What has words of `question`, the most first: the rarer they are, and the more often they are there.
     pub(crate) fn about(store: &Store, question: &str, max: u32) -> Result<Hits> {
-        let words: BTreeSet<String> = spoken(question).into_iter().collect();
+        let words: BTreeSet<String> = Terms::of(question).into_iter().collect();
         let words: Vec<String> = words.iter().map(|word| format!("\"{word}\"")).collect();
         if words.is_empty() {
             return Ok(Vec::new());

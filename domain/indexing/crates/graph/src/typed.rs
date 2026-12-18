@@ -8,8 +8,8 @@ use crate::{
     Graph, Name, Target,
     index::Index,
     meaning::Meaning,
+    name::is_letter,
     scope::{Scope, Site, Wanted},
-    words::is_letter,
 };
 
 /// The types of a file's declarations, looked up.

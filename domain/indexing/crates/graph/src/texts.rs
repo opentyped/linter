@@ -6,7 +6,10 @@ use std::{ops::Range, path::Path};
 use anyhow::Result;
 use lang::{Kind, Node, Shape, Span};
 
-use crate::{File, Graph};
+use crate::{File, Graph, Terms};
+
+/// How often the name of something counts as said in it.
+const NAMED: usize = 3;
 
 /// What is written of one declaration.
 #[derive(Debug)]
@@ -20,6 +23,12 @@ pub struct Text {
 }
 
 impl Text {
+    /// Its words, those of its name as often as that counts.
+    #[must_use]
+    pub fn terms(&self) -> Terms {
+        Terms::of(&self.name).repeated(NAMED, Terms::of(&self.text))
+    }
+
     /// The text of each declaration of `graph` that is not in a function, of the code under `root`; not of
     /// tests.
     ///

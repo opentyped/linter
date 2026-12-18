@@ -68,7 +68,10 @@ impl Store {
             symbol::db::add(on, graph, &marks)?;
             usage::db::add(on, graph)?;
             mention::db::add(on, mentions)?;
-            let words = |text: &Text| Words { symbol: text.node, words: text.words() };
+            let words = |text: &Text| Words {
+                symbol: text.node,
+                words: text.terms().into_iter().collect(),
+            };
             word::db::replace(on, &texts.iter().map(words).collect::<Vec<_>>())?;
             if let Some(encoder) = encoder {
                 encode(on, texts, encoder)?;
