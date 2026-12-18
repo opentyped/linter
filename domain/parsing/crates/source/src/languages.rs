@@ -6,7 +6,7 @@ use lang::{Definition, Language, Packaging};
 use packaging::Pack;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
-use crate::{Modules, Sha256};
+use crate::{Location, Pin, Root, Sha256, Store};
 
 /// An engine for modules, which keeps what it compiled in wasmtime's own cache.
 ///
@@ -42,45 +42,70 @@ impl Languages {
             .to_string()
     }
 
-    /// Those this program knows by itself that some of `files` are written in.
+    /// Those this program knows by itself that some of `files` are written in: what they name is
+    /// had from under `root`, or from `store`.
     ///
     /// # Errors
     ///
     /// When something of one does not load.
-    pub fn known(modules: &Modules, files: &[String]) -> Result<Self> {
+    pub fn known(files: &[String], root: &Root, store: &Store) -> Result<Self> {
         let mut definitions = Vec::new();
         for file in KNOWN.files() {
             let name = file.path().display();
             let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
             let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
             if files.iter().any(|path| definition.reads(path)) {
-                definitions.push((format!("{}/{name}", env!("LANGUAGES")), definition));
+                let location = Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str());
+                definitions.push((location, definition));
             }
         }
-        Self::load(modules, definitions)
+        Self::load(definitions, root, store)
     }
 
-    /// Those of `definitions`, each with where its file is: what it names is had from `modules`.
+    /// Those of `definitions`, each with where its file is: what it names is had from under `root`,
+    /// or from `store`.
     ///
     /// # Errors
     ///
     /// When one is there twice, or something of it does not load.
-    pub fn load(modules: &Modules, definitions: Vec<(String, Definition)>) -> Result<Self> {
-        let engine = engine()?;
-        let (mut all, mut packs) = (Vec::<Arc<Language>>::new(), Vec::new());
-        for (path, definition) in definitions {
+    pub fn load(
+        definitions: Vec<(Location, Definition)>,
+        root: &Root,
+        store: &Store,
+    ) -> Result<Self> {
+        let mut languages = Self { all: Vec::new(), packs: Vec::new(), engine: engine()? };
+        for (location, definition) in definitions {
             let name = &definition.name;
-            let twice = all.iter().any(|known| known.definition.name == *name);
-            ensure!(!twice, "`{name}` is there twice: {path} is another file of it");
-            let grammar = |module: &str, sha: &str| modules.beside(&path, module, Some(sha));
-            let language = Language::new(&engine, definition, grammar)?;
-            if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
-                let wasm = modules.beside(&path, module, sha256.as_deref())?;
-                let pack = Pack::load(&engine, &wasm, Arc::clone(&language));
-                packs.push(Arc::new(pack.with_context(|| module.clone())?));
-            }
-            all.push(language);
+            let twice = languages.all.iter().any(|known| known.definition.name == *name);
+            ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
+            languages.add(definition, &location, root, store)?;
         }
-        Ok(Self { all, packs, engine })
+        Ok(languages)
+    }
+
+    /// Has the language of `definition`, whose file is at `location`, be one of them: the modules
+    /// it names beside it are had from under `root`, or from `store`.
+    fn add(
+        &mut self,
+        definition: Definition,
+        location: &Location,
+        root: &Root,
+        store: &Store,
+    ) -> Result<()> {
+        let load = |module: &str, sha256: Option<&str>| {
+            let sha256 = sha256.map(str::parse).transpose()?;
+            let pin = Pin::new(location.beside(module), sha256);
+            pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
+                .load(root, store)
+        };
+        let language =
+            Language::new(&self.engine, definition, |module, sha| load(module, Some(sha)))?;
+        if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
+            let pack =
+                Pack::load(&self.engine, &load(module, sha256.as_deref())?, Arc::clone(&language));
+            self.packs.push(Arc::new(pack.with_context(|| module.clone())?));
+        }
+        self.all.push(language);
+        Ok(())
     }
 }

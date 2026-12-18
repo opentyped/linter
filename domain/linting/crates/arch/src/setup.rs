@@ -4,10 +4,13 @@ use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
-use source::{Code, Files, Installed, Languages, Modules, Paths, engine};
+use source::{Code, Files, Installed, Languages, Location, Paths, PinMap, Store, engine};
 use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
 
-use crate::{Accepted, Arch};
+use crate::{
+    Accepted, Arch,
+    arch::{definition, pins},
+};
 
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
@@ -19,8 +22,8 @@ pub struct Setup<'a> {
     arch: &'a Arch,
     /// Its spec, read strictly.
     spec: Spec,
-    /// Where what the spec names is had from.
-    modules: Modules,
+    /// What the modules the spec names at an address must be.
+    pins: PinMap,
 }
 
 impl<'a> Setup<'a> {
@@ -32,7 +35,7 @@ impl<'a> Setup<'a> {
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()??;
         let spec = arch.text().parse()?;
-        Ok(Self { arch, spec, modules: arch.modules(lock.digests()) })
+        Ok(Self { arch, spec, pins: pins(lock.digests())? })
     }
 
     /// That of `arch`, with what it names as it was last locked, or as nothing is: describing and placing a file
@@ -44,7 +47,7 @@ impl<'a> Setup<'a> {
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
         let spec = arch.text().parse()?;
         let last = arch.read::<Lock>()?;
-        Ok(Self { arch, spec, modules: arch.modules(last.iter().flat_map(Lock::digests)) })
+        Ok(Self { arch, spec, pins: pins(last.iter().flat_map(Lock::digests))? })
     }
 
     /// What is read for a check: the repository's root, its spec, the graph of its code in the languages the spec
@@ -54,10 +57,10 @@ impl<'a> Setup<'a> {
     ///
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
-        let root = &self.modules.root;
+        let root = &self.arch.root.directory;
         let Files { all, untracked } = source::Repository::open(root)?.files(root)?;
         let graph = self.graph(all)?;
-        let (root, untracked) = (self.modules.root.clone(), untracked.into_iter().collect());
+        let (root, untracked) = (root.clone(), untracked.into_iter().collect());
         Ok(Repository { root, spec: self.spec.clone(), graph, untracked })
     }
 
@@ -68,7 +71,7 @@ impl<'a> Setup<'a> {
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
-        let module = |rule: &Rule| self.modules.module(rule.source().as_str());
+        let module = |rule: &Rule| self.arch.module(&self.pins, rule.source().as_str());
         let rules = ModuleMap::load(&engine()?, repository.spec.rules(), module)?;
         host::lint(&repository, &rules, trust)
     }
@@ -100,7 +103,7 @@ impl<'a> Setup<'a> {
     /// When what it names cannot be had, or does not read.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
-            let wasm = self.modules.module(rule.source().as_str())?;
+            let wasm = self.arch.module(&self.pins, rule.source().as_str())?;
             return host::describe(&engine()?, &wasm).map(Some);
         }
         for found in self.definitions() {
@@ -138,7 +141,7 @@ impl<'a> Setup<'a> {
     fn definitions(&self) -> impl Iterator<Item = Result<(&str, Definition)>> {
         self.spec.languages().iter().map(|language| {
             let location = language.as_str();
-            Ok((location, self.modules.definition(location)?))
+            Ok((location, definition(self.arch.module(&self.pins, location)?, location)?))
         })
     }
 
@@ -156,16 +159,15 @@ impl<'a> Setup<'a> {
                  leave it out, make it a submodule, or ignore it in arch.spec with a reason"
             );
         }
-        let owned =
-            |found: Result<(&str, _)>| found.map(|(location, one)| (location.to_owned(), one));
-        let definitions = self.definitions().map(owned);
-        let languages = Languages::load(&self.modules, definitions.collect::<Result<_>>()?)
-            .context("arch.spec")?;
+        let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
+        let definitions = self.definitions().map(located).collect::<Result<_>>()?;
+        let (root, store) = (&self.arch.root, &Store::from(&self.arch.cache));
+        let languages = Languages::load(definitions, root, store).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
         let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
-        refuse(&Installed::among(&self.modules.root, &seen, &languages.all))?;
+        refuse(&Installed::among(&root.directory, &seen, &languages.all))?;
         let paths = Paths { all, ignore: &ignore, tests: &tests };
-        Ok(Code::read(&self.modules.root, &languages, paths)?.into())
+        Ok(Code::read(root, &languages, paths)?.into())
     }
 }
 

@@ -1,4 +1,4 @@
-use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
+use std::{cell::RefCell, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
 use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
@@ -7,7 +7,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 use word::path::within;
 
-use crate::{Cache, Installed, Languages, Modules, tests::Tests};
+use crate::{Cache, Installed, Languages, Root, Store, tests::Tests};
 
 /// Which files there are, and which are special.
 pub struct Paths<'a> {
@@ -52,13 +52,11 @@ impl Code {
     /// # Errors
     ///
     /// When a file cannot be read, or a manifest is none.
-    pub fn of(root: &Path, mut files: Vec<String>, cache: &Cache) -> Result<Self> {
+    pub fn of(root: &Root, mut files: Vec<String>, cache: &Cache) -> Result<Self> {
         // A repository in this one is another.
         files.retain(|path| !path.ends_with('/'));
-        let (root_path, locked) = (root.to_owned(), BTreeMap::new());
-        let modules = Modules { root: root_path, cache: cache.clone(), locked };
-        let languages = Languages::known(&modules, &files)?;
-        let installed = Installed::among(root, &files, &languages.all);
+        let languages = Languages::known(&files, root, &Store::from(cache))?;
+        let installed = Installed::among(&root.directory, &files, &languages.all);
         let ignore = |path: &str| installed.iter().any(|one| within(&one.directory, path));
         Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &|_| false })
     }
@@ -68,10 +66,11 @@ impl Code {
     /// # Errors
     ///
     /// When a file cannot be read, or a manifest is none.
-    pub fn read(root: &Path, languages: &Languages, paths: Paths) -> Result<Self> {
+    pub fn read(root: &Root, languages: &Languages, paths: Paths) -> Result<Self> {
         let Paths { all, ignore, tests } = paths;
         let (paths, ignored): (Vec<String>, _) = all.into_iter().partition(|path| !ignore(path));
-        let project = Project::read(Tree { root, paths: &paths }, &languages.packs)?;
+        let tree = Tree { root: &root.directory, paths: &paths };
+        let project = Project::read(tree, &languages.packs)?;
         let known = Tests::of(&languages.all, &paths)?;
         let tests = |path: &str| tests(path) || known.has(path);
         // A grammar takes longer to load than most files to read: each thread loads it once.
@@ -93,7 +92,7 @@ impl Code {
 
 /// Reads files, one at a time.
 struct Scanner<'a> {
-    root: &'a Path,
+    root: &'a Root,
     languages: &'a [Arc<Language>],
     packages: &'a [Package],
     tests: &'a (dyn Fn(&str) -> bool + Sync),
@@ -103,7 +102,7 @@ struct Scanner<'a> {
 impl<'a> Scanner<'a> {
     const fn new(
         parser: Parser,
-        root: &'a Path,
+        root: &'a Root,
         languages: &'a [Arc<Language>],
         packages: &'a [Package],
         tests: &'a (dyn Fn(&str) -> bool + Sync),
@@ -124,12 +123,12 @@ impl<'a> Scanner<'a> {
             let unit = Unit { declarations: node.into_iter().collect(), ..Unit::default() };
             return Ok(Parsed { unit, ..file });
         };
-        if self.root.join(path).is_symlink() {
+        if self.root.directory.join(path).is_symlink() {
             // What it leads to is read where it is, or is not the repository's.
             let unit = Unit { broken: Some(0), ..Unit::default() };
             return Ok(Parsed { unit, ..file });
         }
-        let bytes = fs::read(self.root.join(path)).with_context(|| path.clone())?;
+        let bytes = self.root.read(path)?;
         let text = String::from_utf8_lossy(&bytes);
         let unit = self.parser.read(language, name, &text).with_context(|| path.clone())?;
         Ok(Parsed { language: Some(Arc::clone(language)), unit, ..file })

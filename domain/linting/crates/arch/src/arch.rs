@@ -8,7 +8,8 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use source::{Address, Cache, Files, Modules, Repository, Root, Sha256, Store};
+use lang::Definition;
+use source::{Address, Cache, Files, Location, PinMap, Repository, Root, Sha256, Store};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
@@ -24,7 +25,7 @@ pub struct Arch {
     /// Its spec's text.
     text: String,
     /// What was fetched of what its spec names.
-    cache: Cache,
+    pub(crate) cache: Cache,
 }
 
 impl Arch {
@@ -165,7 +166,7 @@ impl Arch {
     ///
     /// When the spec does not read with them, names another language of one's name, or cannot be written.
     pub fn add<'e>(&mut self, entries: &[&'e Entry]) -> Result<Vec<&'e Entry>> {
-        let modules = self.modules(self.read::<Lock>()?.iter().flat_map(Lock::digests));
+        let pins = pins(self.read::<Lock>()?.iter().flat_map(Lock::digests))?;
         let (mut text, mut added) = (self.text.clone(), Vec::new());
         for entry in entries {
             if let Added::Now(more) = spec::add(&text, entry.module())? {
@@ -177,7 +178,7 @@ impl Arch {
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
             for other in others.map(Source::as_str) {
-                let language = modules.definition(other)?;
+                let language = definition(self.module(&pins, other)?, other)?;
                 ensure!(
                     language.name != entry.name,
                     "arch.spec has `{}` already: {other}",
@@ -204,15 +205,36 @@ impl Arch {
         self.rewrite(text).map(drop)
     }
 
-    /// Where the modules its spec names are had from, as `digests` pins them: those at a URL only when it does.
-    pub(crate) fn modules<'a>(
-        &self,
-        digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
-    ) -> Modules {
-        let locked =
-            digests.into_iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
-        Modules { root: self.root.directory.clone(), cache: self.cache.clone(), locked }
+    /// The bytes of the module its spec names at `location`, which `pins` pins where it is at an
+    /// address.
+    ///
+    /// # Errors
+    ///
+    /// When it is not pinned, cannot be had, or is not what it must be.
+    pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
+        pins.pin(Location::from(location))?.load(&self.root, &Store::from(&self.cache))
     }
+}
+
+/// What the modules a spec names at an address must be, as `digests` of its lock say.
+///
+/// # Errors
+///
+/// When one of them is no address, or no SHA-256.
+pub(crate) fn pins<'a>(
+    digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
+) -> Result<PinMap> {
+    let pin = |(url, digest): (&String, &Digest)| Ok((url.parse()?, digest.to_string().parse()?));
+    digests.into_iter().map(pin).collect()
+}
+
+/// The language whose definition is `bytes`, which a spec names at `location`.
+///
+/// # Errors
+///
+/// When they are no definition.
+pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
+    String::from_utf8(bytes)?.parse().with_context(|| location.to_owned())
 }
 
 /// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
