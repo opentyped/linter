@@ -69,7 +69,7 @@ impl Form {
         }
         // A comment at the end of its line is what ends the node, as a line break is.
         let end = node.format().map(|it| it.terminator.as_str()).unwrap_or_default();
-        let after = end.split('\n').next().unwrap_or_default().trim();
+        let after = end.split_once('\n').map_or(end, |(line, _)| line).trim();
         if after.starts_with("//") {
             self.text.extend([" ", after]);
         }
@@ -157,27 +157,31 @@ fn wrapped(words: &[String], indent: &str) -> String {
 fn entry_text(entry: &KdlEntry) -> String {
     let value =
         entry.format().map_or_else(|| entry.value().to_string(), |it| it.value_repr.clone());
-    entry.name().map_or_else(|| value.clone(), |name| format!("{name}={value}"))
+    match entry.name() {
+        Some(name) => format!("{name}={value}"),
+        None => value,
+    }
 }
 
-/// What is in `children` in one line, when it was written so and has no comment.
+/// What is in `children` in one line, when it was written so and has no comment, nor has what is inside it.
 fn inline(children: &KdlDocument) -> Option<String> {
     let format = children.format();
     let written =
         format.is_some_and(|it| !it.leading.contains('\n') && !it.trailing.contains('\n'));
     let nodes = children.nodes();
-    let plain = nodes.iter().all(|node| {
-        let leading = node.format().map(|it| it.leading.as_str()).unwrap_or_default();
-        !leading.contains('\n')
-            && !leading.contains("//")
-            && node.children().is_none_or(|it| inline(it).is_some())
-    });
-    if !written || !plain || nodes.is_empty() {
+    if !written || nodes.is_empty() {
         return None;
     }
-    let each = nodes.iter().map(|node| match node.children().and_then(inline) {
-        Some(inner) => format!("{} {{ {inner} }}", words(node).join(" ")),
-        None => words(node).join(" "),
+    let each = nodes.iter().map(|node| {
+        let above = leading(node);
+        if above.contains('\n') || above.contains("//") {
+            return None;
+        }
+        let head = words(node).join(" ");
+        match node.children() {
+            Some(inner) => Some(format!("{head} {{ {} }}", inline(inner)?)),
+            None => Some(head),
+        }
     });
-    Some(each.collect::<Vec<_>>().join("; "))
+    Some(each.collect::<Option<Vec<_>>>()?.join("; "))
 }
