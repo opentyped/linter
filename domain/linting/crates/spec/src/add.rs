@@ -1,7 +1,7 @@
 use crate::{
     document::{Document, Node},
+    mistake::Mistake,
     module::Module,
-    refusal::Refusal,
 };
 
 /// What becomes of a spec a module is named in.
@@ -19,7 +19,7 @@ pub enum Added {
 /// # Errors
 ///
 /// When `text` is no KDL, or the line, once written, is not read as one there.
-pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
+pub fn add(text: &str, module: Module) -> Result<Added, Mistake> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
         let texts = node.setting(&|_| false).ok().and_then(|setting| setting.texts().ok());
@@ -33,7 +33,7 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let (more, line) = document.with_node(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),
-        _ => Err(Refusal::new(
+        _ => Err(Mistake::new(
             line,
             format!("no place for `{module}`: write it where modules are named"),
         )),

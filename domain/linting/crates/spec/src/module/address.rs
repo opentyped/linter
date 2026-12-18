@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::{document::Node, line::Line, refusal::Refusal};
+use crate::{document::Node, line::Line, mistake::Mistake};
 
 /// Where a file the spec names is, as written at its line: a URL, or a path from the root.
 #[derive(Clone, Debug)]
@@ -15,7 +15,7 @@ impl Address {
     /// # Errors
     ///
     /// When it is not one text, and nothing else.
-    pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
+    pub(crate) fn read(node: Node) -> Result<Self, Mistake> {
         let text = node.read(|setting| setting.argument().map_err(|it| node.refuse(it)))?;
         Ok(Self::new(text, node.line()))
     }

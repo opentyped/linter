@@ -4,7 +4,7 @@
 
 use kdl::{KdlDocument, KdlEntry, KdlNode};
 
-use crate::{document::Document, keyword::Keyword, refusal::Refusal, section::Section};
+use crate::{document::Document, keyword::Keyword, mistake::Mistake, section::Section};
 
 /// How wide a block written in one line may be, to stay one.
 const WIDE: usize = 120;
@@ -17,7 +17,7 @@ const INDENT: &str = "    ";
 /// # Errors
 ///
 /// When it is no KDL.
-pub fn format(text: &str) -> Result<String, Refusal> {
+pub fn format(text: &str) -> Result<String, Mistake> {
     let document = Document::read(text)?;
     let nodes: Vec<&KdlNode> = document.nodes().into_iter().map(|node| node.kdl).collect();
     let first = nodes.first().copied().map(leading).unwrap_or_default();

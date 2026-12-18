@@ -10,7 +10,7 @@ fn refused(text: &str) -> String {
     text.parse::<Spec>()
         .and_then(Spec::finished)
         .err()
-        .map_or_else(|| "accepted".to_owned(), |refusal| refusal.to_string())
+        .map_or_else(|| "accepted".to_owned(), |mistake| mistake.to_string())
 }
 
 #[test]

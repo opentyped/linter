@@ -10,9 +10,9 @@ use crate::{
     document::Node,
     keyword::Keyword,
     line::Line,
+    mistake::Mistake,
     module::{Address, Module},
     name::Name,
-    refusal::Refusal,
 };
 
 /// What judges checks: the name they call it by, where its module is, and what it may run.
@@ -29,7 +29,7 @@ impl Rule {
     /// # Errors
     ///
     /// When it is not two texts, the first a word of the spec, or has a property or a line inside but `run`.
-    pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
+    pub(crate) fn read(node: Node) -> Result<Self, Mistake> {
         // The lines inside are its `run`s, each read at its own line.
         let [name, address] = node.read_own(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
@@ -48,7 +48,7 @@ impl Rule {
     }
 
     /// The permissions `node`, a `run` line inside a rule, gives it.
-    fn read_run(node: Node) -> Result<Vec<Permission>, Refusal> {
+    fn read_run(node: Node) -> Result<Vec<Permission>, Mistake> {
         if node.word() != "run" {
             return Err(
                 node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))

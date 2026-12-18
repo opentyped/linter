@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-use crate::{name::Name, refusal::Refusal, rule::Rule};
+use crate::{mistake::Mistake, name::Name, rule::Rule};
 
 /// The rules of a spec, by the names checks call them, in the order written.
 #[derive(Clone, Debug, Default)]
@@ -12,9 +12,9 @@ impl Rules {
     /// # Errors
     ///
     /// When one of its name is there already.
-    pub(crate) fn add(&mut self, rule: Rule) -> Result<(), Refusal> {
+    pub(crate) fn add(&mut self, rule: Rule) -> Result<(), Mistake> {
         if self.contains(rule.name()) {
-            return Err(Refusal::new(
+            return Err(Mistake::new(
                 rule.line(),
                 format!("rule `{}` is declared twice", rule.name()),
             ));
