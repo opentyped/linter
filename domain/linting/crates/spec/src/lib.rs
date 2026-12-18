@@ -36,7 +36,7 @@ mod section;
 mod source;
 mod spec;
 mod stored;
-mod unmatched;
+mod vacancy;
 mod word;
 
 pub use add::{Added, add};
@@ -71,4 +71,4 @@ pub use scope::Scope;
 pub use source::Source;
 pub use spec::Spec;
 pub use stored::Stored;
-pub use unmatched::Unmatched;
+pub use vacancy::Vacancy;

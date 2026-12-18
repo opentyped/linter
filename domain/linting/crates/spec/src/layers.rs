@@ -2,7 +2,7 @@ use std::{iter::once, slice::Iter};
 
 use crate::{
     chain::Chain, file::File, files::Files, instance::Instance, layer::Layer, name::Name,
-    overlap::Overlap, path::Path, unmatched::Unmatched,
+    overlap::Overlap, path::Path, vacancy::Vacancy,
 };
 
 /// Layers beside each other, in the order written.
@@ -71,22 +71,17 @@ impl<'a> Layers<'a> {
     /// were alone: what one before it holds counts. Inside a layer only the files it claims count, below their
     /// instances; inside one that claims none, nothing is told.
     #[must_use]
-    pub fn unmatched(self, files: &Files) -> Vec<Unmatched<'a>> {
-        self.unmatched_in(files, &Chain::default())
-    }
-
-    fn unmatched_in(self, files: &Files, around: &Chain) -> Vec<Unmatched<'a>> {
+    pub fn vacancies(self, files: &Files) -> Vec<Vacancy<'a>> {
         let mut all = Vec::new();
         for layer in self.0 {
-            let chain = around.plus(layer.name());
-            let idle = layer.globs().into_iter().filter(|glob| !files.matched_by(glob));
-            all.extend(idle.map(|glob| Unmatched { layer: chain.clone(), glob }));
+            let vacant = layer.globs().into_iter().filter(|glob| !files.matched_by(glob));
+            all.extend(vacant.map(|glob| Vacancy { layer, glob }));
             let claims: Vec<_> =
                 files.into_iter().filter_map(|file| Some((file, layer.claim(file)?))).collect();
             if !claims.is_empty() {
                 let below: Files =
                     claims.iter().filter_map(|(file, claim)| file.within(claim)).collect();
-                all.extend(Self(layer.inner()).unmatched_in(&below, &chain));
+                all.extend(Self(layer.inner()).vacancies(&below));
             }
         }
         all

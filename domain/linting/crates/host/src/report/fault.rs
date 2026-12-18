@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use graph::{File, Graph, Suppression};
-use spec::{Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec};
+use spec::{
+    Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy,
+};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -71,13 +73,11 @@ impl<'a> Fault<'a> {
 
     /// The paths of the layers of `spec` where no file of `graph` is.
     pub(crate) fn empty_layer_paths(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let layers = spec.layers();
         let files: Files = graph.files.iter().map(locate).collect();
-        let empty = layers.unmatched(&files).into_iter().filter_map(|unmatched| {
-            let layer = layers.get(&unmatched.layer)?;
-            Some(Self::EmptyLayerPath { layer, path: unmatched.glob.as_str() })
-        });
-        empty.collect()
+        let vacancies = spec.layers().vacancies(&files).into_iter();
+        vacancies
+            .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
+            .collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`
