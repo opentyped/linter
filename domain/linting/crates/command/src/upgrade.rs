@@ -14,7 +14,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let mut arch = Arch::open(directory, cache)?;
     arch.locked()??;
     let catalog = Catalog::released()?;
-    let (pairs, gone) = readdresses(&arch.spec()?, &catalog);
+    let (pairs, gone) = readdresses(&arch.text().parse()?, &catalog);
     arch::readdress(&mut arch, &pairs)?;
     lock::relock(&arch)?;
     let mut says = vec![format!("{} of {} now, and locked", pairs.len(), catalog.version)];

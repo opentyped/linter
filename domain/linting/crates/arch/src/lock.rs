@@ -1,6 +1,6 @@
 use anyhow::Result;
 use source::{digest, is_remote};
-use spec::{DigestMap, Lock, Module};
+use spec::{DigestMap, Lock, Module, Spec};
 
 use crate::Arch;
 
@@ -10,7 +10,7 @@ use crate::Arch;
 ///
 /// When the spec does not read, a URL does not answer, or `arch.lock` cannot be written.
 pub fn lock(arch: &Arch, known: &DigestMap) -> Result<()> {
-    let spec = arch.spec()?;
+    let spec: Spec = arch.text().parse()?;
     let mut digests = DigestMap::default();
     for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
         let digest = match known.get(url) {

@@ -31,7 +31,7 @@ impl Spec {
     /// When it does not read.
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
-        let spec = arch.spec()?;
+        let spec: spec::Spec = arch.text().parse()?;
         let architects = spec.architects().iter().map(|it| Path::from(it.as_str()));
         let architects = architects.collect();
         let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();

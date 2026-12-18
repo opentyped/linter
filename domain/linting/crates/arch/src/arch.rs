@@ -53,15 +53,6 @@ impl Arch {
         &self.text
     }
 
-    /// Its spec.
-    ///
-    /// # Errors
-    ///
-    /// When it does not read.
-    pub fn spec(&self) -> Result<Spec> {
-        Ok(self.text.parse()?)
-    }
-
     /// What is kept in its file of `T`; nothing when there is none.
     ///
     /// # Errors
