@@ -3,7 +3,7 @@
 use anyhow::{Context as _, Result};
 use include_dir::{Dir, File, include_dir};
 
-use crate::{Architect, Defect, Path, Refusal};
+use crate::{Architect, Defect, Refusal, repository::Path};
 
 /// The files of its architects.
 static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");

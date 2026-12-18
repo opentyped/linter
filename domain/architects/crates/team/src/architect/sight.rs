@@ -1,6 +1,6 @@
 use std::path;
 
-use crate::{Path, Subject, Templates};
+use crate::{Subject, Templates, repository::Path};
 
 /// How an architect sees the code.
 #[derive(Clone, Copy, Debug)]

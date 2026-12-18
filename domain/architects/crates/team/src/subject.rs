@@ -1,4 +1,4 @@
-use crate::Path;
+use crate::repository::Path;
 
 /// What stands for the subject in a text: what an architect changes, reads, must have there, and is to do.
 const SUBJECT: &str = "{subject}";

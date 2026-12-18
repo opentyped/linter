@@ -1,40 +1,14 @@
-//! What the architects ask of what is outside them, and never make: the files of a repository, its spec, and
-//! what its index knows.
+//! What the architects ask of what is outside them, and never make: the spec of a repository, and what its
+//! index knows.
 
-use std::{path::PathBuf, sync::OnceLock};
+use std::sync::OnceLock;
 
 use anyhow::Result;
 use arch::{Arch, Trust};
-use source::{Cache, Files};
+use source::Cache;
 use store::{file, note};
 
-use crate::{Name, Path, Rule, Subject};
-
-/// The files of a repository.
-pub(crate) struct Repository {
-    root: PathBuf,
-}
-
-impl Repository {
-    /// The one `directory` is in.
-    ///
-    /// # Errors
-    ///
-    /// When it is in none.
-    pub(crate) fn of(directory: &std::path::Path) -> Result<Self> {
-        Ok(Self { root: Files::root(directory)? })
-    }
-
-    /// Where it is.
-    pub(crate) fn root(&self) -> &std::path::Path {
-        &self.root
-    }
-
-    /// Whether something is at `path`.
-    pub(crate) fn has(&self, path: &Path) -> bool {
-        self.root.join(path).exists()
-    }
-}
+use crate::{Name, Rule, Subject, repository::Path};
 
 /// The arch.spec in force: the architects it names, the rules it checks with, and what `check` finds.
 pub(crate) struct Spec {

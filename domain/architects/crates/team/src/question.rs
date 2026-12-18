@@ -7,8 +7,9 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Architect, Brief, Defect, Name, Path, Plan, Refusal, Roster, Status, Subject, Team, builtin,
-    outside::{Index, Repository, Spec},
+    Architect, Brief, Defect, Name, Plan, Refusal, Roster, Status, Subject, Team, builtin,
+    outside::{Index, Spec},
+    repository::{Path, Repository},
 };
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.

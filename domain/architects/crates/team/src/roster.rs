@@ -3,10 +3,7 @@ use std::fmt;
 use anyhow::Result;
 use arch::Accepted;
 
-use crate::{
-    Architect, Rule, Status, Subject, Team,
-    outside::{Repository, Spec},
-};
+use crate::{Architect, Rule, Status, Subject, Team, outside::Spec, repository::Repository};
 
 /// The team listed in its order, each with whether its work holds; then the rules of the spec it does not ask
 /// about, and how many problems are accepted.
