@@ -3,8 +3,8 @@ use std::str::FromStr;
 use serde::Deserialize;
 
 use crate::{
-    Condition, Defect,
-    architect::{Name, Template},
+    Defect,
+    architect::{Conditions, Name, Template},
 };
 
 /// An architect's file, as it is written.
@@ -30,8 +30,8 @@ pub(super) struct File {
     #[serde(default)]
     pub(super) skills: Vec<String>,
     /// When it is done, for one that changes something.
-    #[serde(default, deserialize_with = "Condition::read")]
-    pub(super) done: Vec<Condition>,
+    #[serde(default)]
+    pub(super) done: Conditions,
     /// What it is to do.
     #[serde(rename = "brief")]
     pub(super) task: Template,

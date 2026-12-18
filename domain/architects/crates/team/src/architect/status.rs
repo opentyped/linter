@@ -1,4 +1,4 @@
-use crate::Lack;
+use crate::architect::Lack;
 
 /// Whether an architect's work holds.
 #[derive(Clone, Debug, PartialEq, Eq)]

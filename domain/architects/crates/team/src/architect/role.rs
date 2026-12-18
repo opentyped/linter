@@ -1,6 +1,6 @@
 use crate::{
-    Clash, Condition, Defect, Status, Subject,
-    architect::{Globs, Name, Phase, Sight, Waits},
+    Clash, Defect, Subject,
+    architect::{Conditions, Globs, Name, Phase, Sight, Status, Waits},
     repository::Repository,
     spec::Spec,
 };
@@ -16,7 +16,7 @@ pub(crate) enum Role {
         /// The files it may change, as globs.
         changes: Globs,
         /// What it says of being done.
-        done: Vec<Condition>,
+        done: Conditions,
     },
     /// Changes files, reading only some and no code, so that what it makes follows from what is asked.
     BlindAuthor {
@@ -25,7 +25,7 @@ pub(crate) enum Role {
         /// The files it reads, as globs.
         reads: Globs,
         /// What it says of being done.
-        done: Vec<Condition>,
+        done: Conditions,
     },
     /// Notes what is wrong, on the code.
     Reviewer,
@@ -44,7 +44,7 @@ impl Role {
         waits: &Waits,
         changes: Globs,
         reads: Globs,
-        done: Vec<Condition>,
+        done: Conditions,
     ) -> Result<Self, Defect> {
         // One that says nothing of files changed, files read or being done notes, or sums up.
         let says_nothing = changes.is_empty() && reads.is_empty() && done.is_empty();
@@ -91,11 +91,12 @@ impl Role {
         repository: &Repository,
         spec: Option<&Spec>,
     ) -> Status {
-        let done = match self {
-            Self::Author { done, .. } | Self::BlindAuthor { done, .. } => done.as_slice(),
-            Self::Reviewer | Self::Summarizer => &[],
-        };
-        done.iter().filter_map(|it| it.lack(subject, repository, spec)).collect()
+        match self {
+            Self::Author { done, .. } | Self::BlindAuthor { done, .. } => {
+                done.status(subject, repository, spec)
+            }
+            Self::Reviewer | Self::Summarizer => Status::Holds,
+        }
     }
 
     /// What the list of the team says of it, when its work is as `status` says.

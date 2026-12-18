@@ -1,6 +1,9 @@
 use std::{fmt, path};
 
-use crate::{Architect, Status, Subject, architect::Phase};
+use crate::{
+    Architect, Subject,
+    architect::{Phase, Status},
+};
 
 /// All that one architect is told, in the order it is told: who it is and what it is to do, how it sees the code,
 /// its subject, how it ends, what is still missing, and its skills.

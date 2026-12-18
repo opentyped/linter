@@ -4,7 +4,8 @@ use anyhow::Result;
 use arch::Accepted;
 
 use crate::{
-    Architect, Status, Subject, Team,
+    Architect, Subject, Team,
+    architect::Status,
     repository::Repository,
     spec::{Rule, Spec},
 };
