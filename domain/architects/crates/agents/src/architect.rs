@@ -99,8 +99,8 @@ impl Definition {
             format!(
                 "You change nothing. What you find you say with `note`, signed `by` \"{name}\", on the very thing it is \
                  about: what is wrong, why that matters, and how to fix it, in two or three sentences. Whoever works on \
-                 that code next reads it there. Say only what you have looked at, and nothing twice. Notes signed so that \
-                 are there already are from an earlier time: what of them still holds you need not say again.\n\nYour \
+                 that code next reads it there. Say only what you have looked at, and nothing twice: what you noted \
+                 here before is forgotten, as you look again.\n\nYour \
                  answer, when you are done: how many notes you left, and the sentences your work ends with."
             )
         } else {
