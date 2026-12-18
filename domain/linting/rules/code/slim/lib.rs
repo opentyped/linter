@@ -15,7 +15,6 @@ use sdk::{
     Declaration, Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict,
     code::{Piece, Shape},
     declaration::Kind,
-    filter::Selection,
 };
 
 /// How many of the heaviest are named.
@@ -33,9 +32,10 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     let (lines, decisions, most): (u32, usize, usize) =
         (setting.property("lines")?, setting.property("decisions")?, setting.property("most")?);
     let path: Option<String> = setting.property("path")?;
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let filter = Filter::from(path);
+    let mut found = filter.faults(&place.sources);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
-    for path in &paths {
+    for path in filter.select(&place.sources) {
         let Some(package) = repository.file(path).package else { continue };
         packages.entry(package.manifest).or_default().extend(weights(repository, path));
     }

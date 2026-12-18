@@ -9,9 +9,8 @@ pub use home::Home;
 pub use package::Package;
 
 use crate::{
-    Path, Refusal,
+    Instances, Path, Refusal,
     bindings::opentyped::linter::{files, packages},
-    layer::{Instance, Instances},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.
@@ -37,7 +36,7 @@ impl File {
             path: path.clone(),
             exists: files::exists(text),
             is_code: files::is_known(text),
-            instances: files::places(text).into_iter().map(Instance::from).collect(),
+            instances: Instances::from(files::places(text)),
             package: packages::packaged(text).map(Package::from),
         }
     }

@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Finding, Place, Programs, Repository, Setting, Verdict, reference::Pattern};
+use sdk::{Finding, Pattern, Place, Programs, Repository, Setting, Verdict};
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let denied = Pattern::from(setting.texts()?);

@@ -12,7 +12,7 @@ use sdk::{
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let max: usize = setting.property("max")?;
     let mut found = Vec::new();
-    for path in &place.code {
+    for path in &place.sources {
         let pieces = repository.code(path).pieces();
         // Told where it first goes too deep, not again for all that is inside.
         let deep = pieces.iter().filter(|piece| nests(piece) && depth(&pieces, piece) == max + 1);

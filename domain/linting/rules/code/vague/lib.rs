@@ -38,7 +38,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         let stem = stem.map_or(name, |(stem, _)| stem);
         found.extend(vague(stem).map(|word| tell(&Path::from(path), None, name, &word)));
     }
-    for path in &place.code {
+    for path in &place.sources {
         let declarations = repository.code(path).declarations().into_iter().filter(is_named);
         found.extend(declarations.filter_map(|declaration| {
             Some(tell(
