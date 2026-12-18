@@ -3,7 +3,7 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Declaration;
-use lang::{Allow, DeclarationId, Language, Names, Piece, Space};
+use lang::{Allow, DeclarationId, ExportMap, Language, LocalMap, Names, Piece, Space};
 use word::path::{along, parent};
 
 /// A file of the project.
@@ -28,13 +28,19 @@ pub struct File {
 }
 
 /// All files, sorted by path, their declarations, by file and then as written, and what each
-/// names.
+/// names, gives and is in.
 #[derive(Clone, Copy)]
 pub(crate) struct Files<'a> {
     pub(crate) all: &'a [File],
     pub(crate) declarations: &'a [Declaration],
-    /// By file.
+    /// What each names, by file.
     pub(crate) names: &'a [Names],
+    /// The names the declarations of each give of their own, by file.
+    pub(crate) locals: &'a [LocalMap],
+    /// What each exports by another name, by file.
+    pub(crate) exports: &'a [ExportMap],
+    /// The namespaces each is in, the outermost first, by file.
+    pub(crate) namespaces: &'a [Vec<String>],
 }
 
 impl<'a> Files<'a> {
@@ -67,7 +73,7 @@ impl<'a> Files<'a> {
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
     /// another.
     pub(crate) fn declared_as(self, at: u32, rest: &[String]) -> Vec<String> {
-        let exports = &self.names[at as usize].exports;
+        let exports = &self.exports[at as usize];
         let own = rest.first().and_then(|first| exports.get(first));
         own.into_iter().chain(&rest[usize::from(own.is_some())..]).cloned().collect()
     }
@@ -82,9 +88,9 @@ impl<'a> Files<'a> {
         &self.all[self.file_of(id) as usize]
     }
 
-    /// What the file the declaration `id` is in names.
-    pub(crate) fn names(self, id: DeclarationId) -> &'a Names {
-        &self.names[self.file_of(id) as usize]
+    /// The namespace the file at `at` is in: the innermost.
+    pub(crate) fn namespace(self, at: u32) -> Option<&'a str> {
+        self.namespaces[at as usize].last().map(String::as_str)
     }
 
     /// The declaration `id`, and what it is in, the innermost first.
@@ -106,7 +112,7 @@ impl<'a> Files<'a> {
     /// Whether `name`, at the byte `at`, is one of the declaration `id`'s own, or of what is around
     /// it: a parameter, a variable. It hides what is declared outside.
     pub(crate) fn is_local(self, id: DeclarationId, space: Space, name: &str, at: usize) -> bool {
-        let locals = &self.names(id).locals;
+        let locals = &self.locals[self.file_of(id) as usize];
         self.upward(id).any(|node| {
             let mut params = node.syntax.signature.params.iter().filter(|_| space == Space::Value);
             params.any(|param| param.name == name) || locals.holds(node.id, space, name, at)

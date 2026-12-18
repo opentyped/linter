@@ -5,8 +5,10 @@ mod allows;
 mod broken;
 mod declarations;
 mod declared;
+mod exports;
 mod imports;
 mod locals;
+mod modules;
 mod names;
 mod nested;
 mod params;
@@ -23,8 +25,10 @@ use self::{
     broken::broken,
     declarations::Declarations,
     declared::Declared,
+    exports::exports,
     imports::imports,
     locals::locals,
+    modules::{namespaces, test_modules},
     names::names,
     nested::Nested,
     params::ParamTypes,
@@ -55,6 +59,10 @@ pub(crate) fn read(
     Unit {
         pieces: pieces(source, &matches, &declarations),
         names: names(source, &matches, &declarations, &tested),
+        locals: locals(source, &matches, &declarations),
+        exports: exports(source, &matches),
+        namespaces: namespaces(source, &matches),
+        test_modules: test_modules(source, &matches, &tested),
         allows: allows(source, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),

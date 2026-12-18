@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{DeclarationId, Kind, Language, Numbered as _, Unit};
+use lang::{DeclarationId, Kind, Language, Numbered as _};
 use packaging::Project;
 use source::{Code, Parsed};
 
@@ -120,16 +120,28 @@ impl From<Code> for Graph {
         let Code { files, project, languages, ignored } = code;
         let Project { packages, workspaces, aliases } = project;
         let mut graph = Self { languages, ignored, ..Self::default() };
-        let mut names = Vec::with_capacity(files.len());
+        let (mut names, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut namespaces, mut test_modules) = (Vec::new(), Vec::new());
         for Parsed { path, language, test, unit } in files {
-            let Unit { declarations, pieces, names: written, allows, broken } =
-                unit.after(graph.declarations.len() as u32);
-            names.push(written);
+            let unit = unit.after(graph.declarations.len() as u32);
+            names.push(unit.names);
+            locals.push(unit.locals);
+            exports.push(unit.exports);
+            namespaces.push(unit.namespaces);
+            test_modules.push(unit.test_modules);
+            let (pieces, allows, broken) = (unit.pieces, unit.allows, unit.broken);
             let file = File { path, language, test, broken, pieces, allows, ..File::default() };
-            graph.push(file, declarations);
+            graph.push(file, unit.declarations);
         }
-        link::test(&mut graph.files, &mut graph.declarations, &names);
-        let files = Files { all: &graph.files, declarations: &graph.declarations, names: &names };
+        link::test(&mut graph.files, &mut graph.declarations, &namespaces, &test_modules);
+        let files = Files {
+            all: &graph.files,
+            declarations: &graph.declarations,
+            names: &names,
+            locals: &locals,
+            exports: &exports,
+            namespaces: &namespaces,
+        };
         let found = link::link(files, &packages, &aliases);
         for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;

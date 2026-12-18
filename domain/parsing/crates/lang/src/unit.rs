@@ -37,8 +37,16 @@ pub struct Unit {
     pub declarations: Vec<Declaration>,
     /// Its code, in the order it starts.
     pub pieces: Vec<Piece>,
-    /// What it names, and the names it gives.
+    /// What it names.
     pub names: Names,
+    /// The names its declarations give of their own.
+    pub locals: LocalMap,
+    /// What it exports by another name.
+    pub exports: ExportMap,
+    /// The namespaces it is in, the outermost first, each whole: where one is in another, both.
+    pub namespaces: Vec<String>,
+    /// Its modules in files of their own that are test code, by their names.
+    pub test_modules: Vec<String>,
     /// Its `linter:allow` comments.
     pub allows: Vec<Allow>,
     /// The line of the first part of it that did not parse.
@@ -51,6 +59,7 @@ impl Numbered for Unit {
             declarations: self.declarations.after(first),
             pieces: self.pieces.after(first),
             names: self.names.after(first),
+            locals: self.locals.after(first),
             ..self
         }
     }

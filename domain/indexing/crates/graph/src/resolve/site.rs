@@ -56,7 +56,8 @@ impl<'a> Site<'a> {
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.definition.imports.separator.as_str();
         let space = self.module().join(separator);
-        let said = || self.files.names(self.from).namespace().unwrap_or_default().to_owned();
+        let said =
+            || self.files.namespace(self.files.file_of(self.from)).unwrap_or_default().to_owned();
         let space = if space.is_empty() { said() } else { space };
         space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }

@@ -20,7 +20,7 @@ impl<'a> NamespaceMap<'a> {
     /// The namespaces files say they are in, and each around one, by family: with the files there.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
-        for (at, (file, names)) in files.all.iter().zip(files.names).enumerate() {
+        for (at, (file, said)) in files.all.iter().zip(files.namespaces).enumerate() {
             let Some(language) = &file.language else { continue };
             let separator = &language.definition.imports.separator;
             // One that is written around what is in it says so itself.
@@ -29,7 +29,7 @@ impl<'a> NamespaceMap<'a> {
                     && node.syntax.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module.id).join(separator));
-            let all: Vec<String> = names.namespaces.iter().cloned().chain(modules).collect();
+            let all: Vec<String> = said.iter().cloned().chain(modules).collect();
             for space in &all {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
                 for end in ends {

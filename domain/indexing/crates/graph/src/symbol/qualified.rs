@@ -43,7 +43,7 @@ impl<'a> QualifiedMap<'a> {
 
     /// The qualified name of the declaration `id` of `files`; of a file, that of its namespace.
     pub(crate) fn name(files: Files, id: DeclarationId) -> Vec<String> {
-        let space = files.names(id).namespace().into_iter();
+        let space = files.namespace(files.file_of(id)).into_iter();
         space.chain(files.names_of(id)).map(str::to_owned).collect()
     }
 

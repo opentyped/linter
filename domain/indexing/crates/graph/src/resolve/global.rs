@@ -188,7 +188,7 @@ fn elsewhere<'a>(
     }
     let ours = |source: &Vec<String>| sight.has(want, source);
     let hidden = scope.hides && !sources.iter().all(ours);
-    let spaces = &site.files.names(site.from).namespaces;
+    let spaces = &site.files.namespaces[site.files.file_of(site.from) as usize];
     let separator = site.language.definition.imports.separator.as_str();
     for space in spaces.iter().rev() {
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
