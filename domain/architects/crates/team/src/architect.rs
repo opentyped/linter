@@ -36,7 +36,7 @@ pub(crate) use template::Template;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]
-pub(crate) struct Architect {
+pub struct Architect {
     /// What it is called.
     pub(crate) name: Name,
     /// What it is for, in a few words.

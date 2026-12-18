@@ -33,7 +33,7 @@ impl<'a> Roster<'a> {
         spec: Option<&'a Spec>,
     ) -> Result<Self> {
         let status = |one: &'a Architect| (one, one.role.status(&Subject::Whole, repository, spec));
-        let rows = team.iter().map(status).collect();
+        let rows = team.into_iter().map(status).collect();
         let (running, accepted) = match spec {
             Some(spec) => (spec.running(), spec.accepted()?),
             None => (&[][..], 0),

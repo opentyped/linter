@@ -30,7 +30,7 @@ impl<'a> Plan<'a> {
             let writes = one.role.writes()?;
             Some(Step::Alone(one, one.role.status(&Subject::Whole, repository, spec), writes))
         };
-        let mut steps: Vec<Step<'a>> = team.iter().filter_map(alone).collect();
+        let mut steps: Vec<Step<'a>> = team.into_iter().filter_map(alone).collect();
         let together: Vec<&Architect> = team.find_by_phase(Phase::Reviewing).collect();
         if !together.is_empty() {
             steps.push(Step::Together(together));

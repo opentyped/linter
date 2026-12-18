@@ -16,12 +16,12 @@ mod spec;
 mod subject;
 mod team;
 
-pub(crate) use architect::Architect;
+pub use architect::Architect;
 pub use architect::Name;
 pub(crate) use brief::Brief;
 pub(crate) use plan::Plan;
-pub use question::{Question, order};
+pub use question::Question;
 pub(crate) use refusal::Refusal;
 pub(crate) use roster::Roster;
 pub(crate) use subject::Subject;
-pub(crate) use team::Team;
+pub use team::Team;

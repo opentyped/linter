@@ -53,6 +53,16 @@ impl Spec {
         self.arch.folder.text(&path.to_string())
     }
 
+    /// The text of the skill `name` of the architect whose file is at `path`: it is in `skills`, beside the
+    /// directory of that file.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub(crate) fn skill(&self, path: &Path, name: &str) -> Result<String> {
+        self.read(&path.parent().parent().join("skills").join(&format!("{name}.md")))
+    }
+
     /// Whether it checks with `rule`.
     pub(crate) fn checks(&self, rule: &Rule) -> bool {
         self.checks.contains(rule)
