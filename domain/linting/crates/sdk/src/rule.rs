@@ -22,3 +22,25 @@ pub fn serve(
     }
     Ok(found.into_iter().map(bindings::Finding::from).collect())
 }
+
+/// Makes a function the rule of its module. It is said in `lib.rs`.
+#[macro_export]
+macro_rules! rule {
+    ($check:path) => {
+        struct Module;
+
+        impl $crate::bindings::Guest for Module {
+            fn about() -> String {
+                $crate::doc(include_str!("lib.rs"))
+            }
+
+            fn check(
+                request: $crate::bindings::Request,
+            ) -> Result<Vec<$crate::bindings::Finding>, String> {
+                $crate::serve($check, request)
+            }
+        }
+
+        $crate::bindings::export!(Module with_types_in $crate::bindings);
+    };
+}
