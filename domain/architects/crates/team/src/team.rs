@@ -22,19 +22,29 @@ impl Team {
         let builtin: Vec<Architect> =
             builtin.into_iter().filter(|one| !given.has(&one.name)).collect();
         given.0.extend(builtin);
-        let unknown =
-            |one: &Architect| one.after.names().iter().find(|name| !given.has(name)).cloned();
-        if let Some((who, after)) =
-            given.iter().find_map(|one| Some((one.name.clone(), unknown(one)?)))
-        {
-            return Err(Refusal::Unknown { who, after });
-        }
+        given.check_names()?;
         if let Some(edges) =
             given.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
         {
             return Err(Refusal::Circle(edges));
         }
         Ok(given.ordered())
+    }
+
+    /// Whether each name one comes after is that of one of them.
+    ///
+    /// # Errors
+    ///
+    /// The first that is nobody's, with who comes after it.
+    fn check_names(&self) -> Result<(), Refusal> {
+        for one in self {
+            for after in one.after.names() {
+                if !self.has(after) {
+                    return Err(Refusal::Unknown { who: one.name.clone(), after: after.clone() });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The first circle of those that wait for each other, walking from `one` along `path` to those it waits for,
