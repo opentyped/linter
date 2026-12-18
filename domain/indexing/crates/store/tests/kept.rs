@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{File, Graph, Kind, Node, Reference, Span, Spelled, Target, Text};
+use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target, Text};
 use rusqlite::Connection;
 use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
 
@@ -42,7 +42,7 @@ fn code() -> (Graph, Vec<Text>) {
     let used = Reference {
         from: 3,
         line: 7,
-        name: Spelled::new("bank.save"),
+        name: Name::new("bank.save"),
         origins: Vec::new(),
         target: Target::File(0),
         to: Some(1),

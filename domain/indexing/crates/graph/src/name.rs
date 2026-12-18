@@ -1,17 +1,17 @@
-//! A name as it is written, in full.
+//! A name as it is written, in full: what an import is of, and what is named inside it.
 
 use lang::{Imports, Language, Path};
 
 /// A name in full.
 #[derive(Clone, Debug)]
-pub struct Spelled {
+pub struct Name {
     /// All of it.
     pub text: String,
     /// How much of it is as an import writes it; after it are members.
     pub(crate) path: usize,
 }
 
-impl Spelled {
+impl Name {
     /// What is called `text`, as it is.
     #[must_use]
     pub fn new(text: &str) -> Self {
@@ -34,7 +34,7 @@ impl Spelled {
     /// Where each of its parts ends in its text, as `language` joins them: what comes after is in it. `std`,
     /// `std::fs` and `std::fs::read`.
     #[must_use]
-    pub fn ends(&self, language: Option<&Language>) -> Vec<u32> {
+    pub fn cuts(&self, language: Option<&Language>) -> Vec<u32> {
         let Self { text, path } = self;
         let mut ends = Vec::new();
         if let Some(language) = language {

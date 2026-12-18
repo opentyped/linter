@@ -5,7 +5,7 @@ use std::{collections::HashMap, ops::Range};
 use lang::{Kind, Named, Node, Part, Path, Space, Types};
 
 use crate::{
-    Graph, Spelled, Target,
+    Graph, Name, Target,
     index::Index,
     meaning::Meaning,
     scope::{Scope, Site, Wanted},
@@ -82,7 +82,7 @@ fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
     };
     let (name, rooted) = site.language.imports().unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
-    let (Spelled { text, .. }, Meaning { to, .. }) = index.look(site, &path)?;
+    let (Name { text, .. }, Meaning { to, .. }) = index.look(site, &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let whole = |node: &Node| {
         let rest = text.strip_suffix(node.name.as_str());

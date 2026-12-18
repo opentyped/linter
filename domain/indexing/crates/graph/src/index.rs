@@ -8,7 +8,7 @@ use manifest::{Dependency, Purpose, Source};
 use manifest::Settings;
 
 use crate::{
-    File, Graph, Package, Reference, Spelled, Target,
+    File, Graph, Name, Package, Reference, Target,
     addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
@@ -143,7 +143,7 @@ impl<'a> Index<'a> {
         Reference {
             from: from_node,
             line,
-            name: Spelled { path: text.len(), text },
+            name: Name { path: text.len(), text },
             origins: Vec::new(),
             target: at.map_or(Target::Unknown, Target::File),
             // One in no known language has no node.
@@ -174,7 +174,7 @@ impl<'a> Index<'a> {
         let to = file.map(|file| self.code.graph.files[file as usize].nodes.start);
         // What code calls it, so that both say the same; a manifest's own name where it cannot be.
         let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
-        let name = Spelled { path: text.len(), text };
+        let name = Name { path: text.len(), text };
         let line = stated.line;
         Reference {
             from: node,
@@ -215,7 +215,7 @@ impl<'a> Index<'a> {
     }
 
     /// What `path` is at `site`, and its name in full.
-    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Meaning)> {
+    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Meaning)> {
         let imports = &site.language.imports();
         if imports.here == Here::Anywhere {
             return self.anywhere().look(site, path);
@@ -225,9 +225,9 @@ impl<'a> Index<'a> {
             if found.target == Target::Unknown {
                 found = self.imported().other(site, path).unwrap_or(found);
             }
-            return Some((Spelled::of(imports, path, &[]), found));
+            return Some((Name::of(imports, path, &[]), found));
         };
-        let written = || Spelled::new(&path.text);
+        let written = || Name::new(&path.text);
         if space == Space::Member {
             let node = site.scope.member(&path.text)?;
             return Some((written(), Meaning::node(self.code.graph, node)));
@@ -249,7 +249,7 @@ impl<'a> Index<'a> {
         }
         if let Some(binding) = site.scope.bindings(first).first() {
             let found = self.imported().resolve(site.import(binding), &binding.path, &parts[1..]);
-            return Some((Spelled::of(imports, &binding.path, &parts[1..]), found));
+            return Some((Name::of(imports, &binding.path, &parts[1..]), found));
         }
         if let Some(found) = self.imported().beside(site.scope, &parts) {
             return Some((written(), found));

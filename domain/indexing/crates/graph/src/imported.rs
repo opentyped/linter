@@ -7,7 +7,7 @@ use lang::{Binding, Here, Kind, Path, Root};
 use word::path::{along, join, parent, within};
 
 use crate::{
-    File, Origin, Spelled, Target,
+    File, Name, Origin, Target,
     addresses::Addresses,
     code::Code,
     meaning::Meaning,
@@ -84,7 +84,7 @@ impl<'i> Imported<'i, '_> {
                 match self.locate(site, &binding.path, rest) {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
-                        name: Spelled::of(imports, &binding.path, rest),
+                        name: Name::of(imports, &binding.path, rest),
                         target: self.addresses.packages.external(site, &binding.path),
                     }],
                 }

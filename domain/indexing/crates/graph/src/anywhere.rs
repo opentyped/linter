@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root, Space};
 
 use crate::{
-    Spelled, Target,
+    Name, Target,
     addresses::Addresses,
     ancestry::Ancestry,
     borders::Borders,
@@ -34,7 +34,7 @@ impl<'i> Anywhere<'i, '_> {
     }
 
     /// What `path` is at `site`, and its name in full; nothing when it is local.
-    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Spelled, Meaning)> {
+    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Meaning)> {
         let parts = split(site, path);
         let first = parts.first()?;
         if matches!(site.wanted, Wanted::Name(space) if site.scope.is_local(space, first, site.at))
@@ -47,7 +47,7 @@ impl<'i> Anywhere<'i, '_> {
         }
         let text = found.name.join(&site.language.imports().separator);
         let path = if site.wanted == Wanted::Path { text.len() } else { 0 };
-        Some((Spelled { text, path }, found.into()))
+        Some((Name { text, path }, found.into()))
     }
 
     /// Where `parts` leads from `site`; `used` are the imports that made it what it is.

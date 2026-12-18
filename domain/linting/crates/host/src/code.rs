@@ -91,7 +91,7 @@ impl Host for Code {
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
         let language = file.language.as_deref();
         let spell =
-            |name: &graph::Spelled| Name { text: name.text.clone(), parts: name.ends(language) };
+            |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let mut aim = |target: &Place| match target {
             Place::File(file) => Target::File(graph.files[*file as usize].path.clone()),
             Place::Several(files) => Target::Several(self.several(files)),

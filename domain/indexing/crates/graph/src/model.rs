@@ -5,13 +5,13 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
 use lang::{Allow, Language, Node, Syntax};
 
-use crate::{Package, Spelled, Workspace};
+use crate::{Name, Package, Workspace};
 
 /// What a name is outside the project.
 #[derive(Clone, Debug)]
 pub struct Origin {
     /// Its name there.
-    pub name: Spelled,
+    pub name: Name,
     /// The package it is in, when that is known.
     pub target: Target,
 }
@@ -24,7 +24,7 @@ pub struct Reference {
     /// Its line, from 1.
     pub line: u32,
     /// What is named, an imported alias replaced by its import.
-    pub name: Spelled,
+    pub name: Name,
     /// What that is outside the project, when a file of it only passes it on: one of these.
     pub origins: Vec<Origin>,
     /// Where that is.
