@@ -5,4 +5,4 @@ mod schema;
 mod statement;
 
 pub(crate) use database::Database;
-pub(crate) use statement::{clear, fill, rows, run};
+pub(crate) use statement::{clear, fill, row, rows, run};

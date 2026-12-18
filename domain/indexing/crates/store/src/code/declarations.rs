@@ -1,7 +1,5 @@
 //! What is declared in the code, as last read.
 
-use std::collections::BTreeMap;
-
 use anyhow::{Result, bail};
 use graph::{Graph, Kind, Node};
 use rusqlite::Connection;
@@ -11,10 +9,10 @@ use sea_query::{
 };
 
 use super::{
-    CONTAINERS, Declaration, DeclarationColumn, Digest, Directory, FileColumn, MEMBERS,
-    MentionColumn, UsageColumn,
+    CONTAINERS, Declaration, DeclarationColumn, Directory, FileColumn, MEMBERS, MentionColumn,
+    Texts, UsageColumn,
 };
-use crate::db::{Database, clear, fill, rows};
+use crate::db::{Database, clear, fill, row, rows};
 
 /// All of it.
 pub struct Declarations<'a> {
@@ -233,16 +231,11 @@ impl Declarations<'_> {
             .expr(Func::count(Expr::col(DeclarationColumn::Id)))
             .from(DeclarationColumn::Table)
             .take();
-        let count = self.database.read(|on| rows(on, &query, |row| row.get(0)))?;
-        Ok(count.first().copied().unwrap_or_default())
+        self.database.read(|on| row(on, &query, |row| row.get(0)))
     }
 
-    /// Has what `graph` declares be all there is; `digests` has what the text of each is known by.
-    pub(crate) fn replace(
-        on: &Connection,
-        graph: &Graph,
-        digests: &BTreeMap<u32, Digest>,
-    ) -> Result<()> {
+    /// Has what `graph` declares be all there is, each with what its text in `texts` is known by.
+    pub(crate) fn replace(on: &Connection, graph: &Graph, texts: &Texts) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &Node| {
             let around = node.parent.map(|parent| &graph.nodes[parent as usize]);
@@ -262,7 +255,7 @@ impl Declarations<'_> {
                 node.span.last.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                digests.get(&node.id).map_or(Value::Bytes(None), |digest| (*digest).into()),
+                texts.digest(node.id).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [

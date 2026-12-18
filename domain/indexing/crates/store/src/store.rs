@@ -1,31 +1,13 @@
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use anyhow::Result;
-use rusqlite::Connection;
-use sea_query::{Expr, ExprTrait as _, Iden, Query};
 
 use crate::{
     Notes, Reading,
-    code::{CONTAINERS, Declaration, Declarations, Digest, Files, Mentions, Reach, Usages},
-    db::{Database, rows, run},
+    code::{CONTAINERS, Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
+    db::Database,
     search::{Embeddings, Encoder, Fusion, Postings},
 };
-
-/// The table of what the code was read as, in one row, and its column.
-#[derive(Clone, Copy, Iden)]
-#[iden = "stamp"]
-enum StampColumn {
-    Table,
-    Text,
-}
-
-/// Has the code be of `stamp`, and of no other.
-fn stamp(on: &Connection, stamp: &str) -> Result<()> {
-    run(on, Query::delete().from_table(StampColumn::Table))?;
-    let mut keep = Query::insert();
-    keep.into_table(StampColumn::Table).columns([StampColumn::Text]).values([stamp.into()])?;
-    run(on, &keep)
-}
 
 /// One, open.
 pub struct Store {
@@ -60,12 +42,7 @@ impl Store {
     ///
     /// When it cannot be read.
     pub fn is_of(&self, stamp: &str) -> Result<bool> {
-        let query = Query::select()
-            .expr(Expr::val(1))
-            .from(StampColumn::Table)
-            .and_where(Expr::col(StampColumn::Text).eq(stamp))
-            .take();
-        self.database.read(|on| Ok(!rows(on, &query, |_| Ok(()))?.is_empty()))
+        self.database.read(|on| Stamp::from(stamp).is_kept(on))
     }
 
     /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
@@ -76,22 +53,18 @@ impl Store {
     /// When it cannot be written.
     pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
         let Reading { stamp, graph, documents, mentions } = *reading;
-        let (mut digests, mut texts) = (BTreeMap::new(), BTreeMap::new());
-        for document in documents {
-            let digest = Digest::of(&document.text);
-            digests.insert(document.node, digest);
-            texts.insert(digest, document.text.as_str());
-        }
+        let texts = Texts::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
-            Declarations::replace(on, graph, &digests)?;
+            Declarations::replace(on, graph, &texts)?;
             Usages::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;
+            // After the declarations: what they no longer have a text of is no more of use.
             if let Some(encoder) = encoder {
                 Embeddings::update(on, encoder, &texts)?;
             }
-            self::stamp(on, stamp)
+            Stamp::from(stamp).keep(on)
         })
     }
 

@@ -34,6 +34,16 @@ pub(crate) fn rows<T>(
     Ok(query.query_map(params(values)?, read)?.collect::<Result<_, _>>()?)
 }
 
+/// What `read` makes of the one row of `query`.
+pub(crate) fn row<T>(
+    on: &Connection,
+    query: &impl QueryStatementWriter,
+    read: impl FnOnce(&Row) -> rusqlite::Result<T>,
+) -> Result<T> {
+    let (text, values) = query.build(SqliteQueryBuilder);
+    Ok(on.prepare_cached(&text)?.query_row(params(values)?, read)?)
+}
+
 /// Has `change` made.
 pub(crate) fn run(on: &Connection, change: &impl QueryStatementWriter) -> Result<()> {
     let (text, values) = change.build(SqliteQueryBuilder);
