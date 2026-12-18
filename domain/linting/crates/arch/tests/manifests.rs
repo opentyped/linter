@@ -1208,7 +1208,7 @@ const MANAGED: &str = "<project><groupId>x</groupId><artifactId>all</artifactId>
 #[test]
 fn manifests_mean_what_their_managers_say() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").canonicalize()?;
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     let mut wrong = Vec::new();
     for (place, (languages, lines, files, expected)) in CASES.iter().enumerate() {
         let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("packages/{place}"));

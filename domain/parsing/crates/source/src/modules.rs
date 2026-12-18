@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf};
 use anyhow::{Context as _, Result, ensure};
 use lang::Definition;
 
-use crate::cache::{Cache, digest, is_remote};
+use crate::{Address, Cache, Sha256, Store};
 
 /// Where modules are had from: files below `root`, and what was downloaded.
 #[derive(Clone, Debug)]
@@ -25,11 +25,12 @@ impl Modules {
     ///
     /// When it is not there, or is another.
     pub fn module(&self, module: &str) -> Result<Vec<u8>> {
-        if !is_remote(module) {
+        let Ok(address) = module.parse::<Address>() else {
             return fs::read(self.root.join(module)).with_context(|| format!("reading {module}"));
-        }
+        };
         let sha256 = self.locked.get(module);
-        self.cache.get(module, sha256.with_context(|| format!("{module} is not locked"))?)
+        let sha256 = sha256.with_context(|| format!("{module} is not locked"))?.parse()?;
+        address.load(sha256, &Store::from(&self.cache))
     }
 
     /// The language whose file `language` is.
@@ -52,18 +53,18 @@ impl Modules {
     ) -> Result<Vec<u8>> {
         let beside = language.rsplit_once('/').map_or("", |(directory, _)| directory);
         let full = match beside {
-            _ if is_remote(module) => module.to_owned(),
+            _ if module.parse::<Address>().is_ok() => module.to_owned(),
             "" => module.to_owned(),
             _ if module.starts_with('/') => module.to_owned(),
             _ => format!("{beside}/{module}"),
         };
-        if is_remote(&full) {
+        if let Ok(address) = full.parse::<Address>() {
             let sha256 =
                 sha256.with_context(|| format!("{language} gives no sha256 of {module}"))?;
-            return self.cache.get(&full, sha256);
+            return address.load(sha256.parse()?, &Store::from(&self.cache));
         }
         let bytes = fs::read(self.root.join(&full)).with_context(|| format!("reading {full}"))?;
-        let found = digest(&bytes);
+        let found = Sha256::of(&bytes).to_string();
         let is = sha256.is_none_or(|sha256| sha256 == found);
         ensure!(is, "{full} is not {}, but {found}", sha256.unwrap_or_default());
         Ok(bytes)

@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use source::{Cache, Files, Modules, Repository, Root, digest, is_remote};
+use source::{Address, Cache, Files, Modules, Repository, Root, Sha256, Store};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
@@ -119,7 +119,7 @@ impl Arch {
     /// When `arch.lock` is there, and cannot be read.
     pub fn locked(&self) -> Result<Result<Lock, NoLock>> {
         let Some(lock) = self.read::<Lock>()? else { return Ok(Err(NoLock::Missing)) };
-        let same = lock.spec().to_string() == digest(self.text.as_bytes());
+        let same = lock.spec().to_string() == Sha256::of(self.text.as_bytes()).to_string();
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
@@ -132,14 +132,16 @@ impl Arch {
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
-        for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
+        let store = Store::from(&self.cache);
+        for url in spec.modules().map(Module::source) {
+            let Ok(address) = url.parse::<Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest.clone(),
-                None => self.cache.download(url)?.parse()?,
+                None => store.keep(&address.fetch()?)?.to_string().parse()?,
             };
             digests.keep(url, digest);
         }
-        Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
+        Ok(Lock::new(Sha256::of(self.text.as_bytes()).to_string().parse()?, digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.

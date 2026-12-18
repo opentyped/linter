@@ -18,7 +18,7 @@ const LAST: &str = "call";
 /// The graph of the program in each language there is a file for.
 fn graphs() -> Result<Vec<(String, Graph)>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     let mut graphs = Vec::new();
     for language in fs::read_dir(root.join("../../../../domain/parsing/languages"))? {
         let path = language?.path();
@@ -279,7 +279,7 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
         fs::write(place.join(path), text)?;
     }
     let files = source::Repository::open(&place)?.files(&place)?.all;
-    Ok(Code::of(&place, files, &Cache::own()?)?.into())
+    Ok(Code::of(&place, files, &Cache::locate()?)?.into())
 }
 
 /// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.

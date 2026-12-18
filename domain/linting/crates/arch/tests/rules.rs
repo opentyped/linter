@@ -16,7 +16,7 @@ use spec::DigestMap;
 
 #[test]
 fn examples_are_found_wrong() -> Result<()> {
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     let mut wrong = Vec::new();
     for rule in rules(Path::new("domain/linting/rules"))? {
         let (place, expected) = apart("examples", &rule).with_context(|| rule.clone())?;
@@ -40,7 +40,7 @@ fn examples_are_found_wrong() -> Result<()> {
 /// What runs programs can be left out: that is said, and nothing is concluded from it.
 #[test]
 fn what_runs_programs_can_be_left_out() -> Result<()> {
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     for rule in rules(Path::new("domain/linting/rules/language"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;

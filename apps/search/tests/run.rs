@@ -288,7 +288,7 @@ fn what_is_noted_comes_along() -> Result<()> {
     // A cache of its own, with what was downloaded.
     let cache = place.join(".git/cache");
     create_dir_all(cache.join("opentyped/linter"))?;
-    let own = Cache::own()?.0.join("content-v2");
+    let own = Cache::locate()?.directory().join("content-v2");
     symlink(own, cache.join("opentyped/linter/content-v2"))?;
     let run = |words: &[&str]| {
         let mut run = Command::new(env!("CARGO_BIN_EXE_search"));

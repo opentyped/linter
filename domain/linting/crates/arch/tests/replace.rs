@@ -21,7 +21,7 @@ fn a_module_is_replaced_whatever_its_text() -> Result<()> {
     Repository::init(&place)?;
     let spec = place.join("arch/arch.spec");
     write(&spec, "rule \"a\" \"x\\\\\\\"y\\\".wasm\"\na\n")?;
-    let mut arch = Arch::open(&place, &Cache::own()?)?;
+    let mut arch = Arch::open(&place, &Cache::locate()?)?;
     arch.replace(&BTreeMap::from([("x\\\"y\".wasm".to_owned(), "z.wasm".to_owned())]))?;
     assert_eq!(read_to_string(&spec)?, "rule \"a\" \"z.wasm\"\na\n");
     Ok(())

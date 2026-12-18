@@ -6,7 +6,7 @@ use lang::{Definition, Language, Packaging};
 use packaging::Pack;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
-use crate::{Modules, digest};
+use crate::{Modules, Sha256};
 
 /// An engine for modules, which keeps what it compiled in wasmtime's own cache.
 ///
@@ -38,7 +38,8 @@ impl Languages {
     /// What says which languages this program knows by itself: another when one of them changes.
     #[must_use]
     pub fn mark() -> String {
-        digest(&KNOWN.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
+        Sha256::of(&KNOWN.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
+            .to_string()
     }
 
     /// Those this program knows by itself that some of `files` are written in.
