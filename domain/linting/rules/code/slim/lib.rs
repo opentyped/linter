@@ -43,12 +43,11 @@ fn check(config: &Config, project: &Project) -> Result {
         let heaviest = all.iter().take(NAMED).map(|it| {
             format!("`{}` at {}: {} lines, {} decisions", it.name, it.at, it.lines, it.decisions)
         });
-        let message = format!(
-            "{slim} of its {} functions are slim, fewer than {most} in a hundred",
-            all.len()
-        );
+        // The counts are in the hint: what was accepted stays known while they change.
+        let message = format!("fewer than {most} in a hundred of its functions are slim");
         let hint = format!(
-            "ask each thing what it knows, in a function of its own: {}",
+            "{slim} of {} are; ask each thing what it knows, in a function of its own: {}",
+            all.len(),
             heaviest.collect::<Vec<_>>().join("; ")
         );
         found.push(Finding::new(&manifest, None, message).hint(hint));

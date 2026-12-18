@@ -94,7 +94,7 @@ pub enum Query {
         within: Option<String>,
     },
     /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
-    /// the code changes.
+    /// the code changes. Who notes the same thing again says it anew, in place of what they said before.
     Note {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
