@@ -23,7 +23,8 @@ and every program ask it.
    ending in `/`: `inner/`. The top of the working tree that a directory is in.
 2. **A root**: the nearest directory, from where who asks upward, that the asker says is one (it holds
    `arch/arch.spec`, say); with where who asks. A path said from where who asks becomes one from the root; the
-   same, refused when nothing is there. A file's text; its lines `from`..`to`, each numbered.
+   same, refused when nothing is there. A file's text; its lines `from`..`to`, each numbered, and the same
+   lines without their numbers, which the `like` tool searches with.
 3. **The code**: each file, in the order given: its path, its language or none, whether it is test code, and what
    is in it; the packages, read from the manifests among the files read; the languages it was read in; and the
    paths that were left out. Given the paths, what to leave out and what else is test code; or given only the
@@ -49,7 +50,8 @@ an error.
 `.` is the root itself, the empty path. A path that leaves the root, or is not UTF-8, is refused, naming it.
 
 **Text.** A file's whole text must be UTF-8. Its lines are counted from 1; `from` 0 is 1; a range past the end
-gives what there is; bytes that are not UTF-8 are replaced. Each line is given as its number, a tab, the line.
+gives what there is; bytes that are not UTF-8 are replaced. Numbered, each line is given as its number, a tab,
+the line.
 
 **Installed code.** A definition's mark is a directory's name (`node_modules`), or `*` or a name, then `/` and a
 file in it (`*/pyvenv.cfg`): the file is looked for on disk, because Git may ignore it. A directory that holds any
@@ -97,7 +99,6 @@ error that says so.
 
 ## What is not required
 
-- Lines without their numbers: only numbered lines are asked for.
 - A range whose end is before its start: nobody asks for one.
 - Reading in parallel, or loading a grammar once per thread: that is how, not what. Only the order of the result and
   of the error is required.
