@@ -1,10 +1,12 @@
 use graph::{Document, Graph, Mention};
 
+use super::Stamp;
+
 /// The code as it was read, given whole: what is declared, what uses what, the texts and the mentions, and
 /// which state of the code that is.
 pub struct Reading<'a> {
     /// Which state of the code it is, in the words of who read it.
-    pub stamp: &'a str,
+    pub stamp: Stamp<'a>,
     /// What is declared, and what uses what.
     pub graph: &'a Graph,
     /// The text of each declaration that has one.

@@ -1,3 +1,8 @@
+//! The one file the store is kept in: its tables, and who may read and write them when.
+
+mod schema;
+mod statement;
+
 use std::{
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
@@ -10,7 +15,7 @@ use rusqlite::{
     auto_extension::{RawAutoExtension, register_auto_extension},
 };
 
-use super::schema;
+pub(crate) use statement::{clear, fill, row, rows, run};
 
 /// How long it is waited for another program that writes.
 const PATIENCE: Duration = Duration::from_mins(1);

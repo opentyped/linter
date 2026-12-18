@@ -7,7 +7,7 @@ use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::Sql
 
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
-    db::{Database, fill, rows, run},
+    database::{Database, fill, rows, run},
 };
 
 /// The words of each declaration, as a full-text index has them.

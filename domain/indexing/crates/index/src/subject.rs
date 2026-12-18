@@ -64,7 +64,8 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn callers(&self) -> Result<Users<Caller>> {
         let store = &self.index.store;
-        let certain = store.usages().find_of(&self.declaration)?.iter().map(Caller::from).collect();
+        let certain =
+            store.references().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         let maybe = store.mentions().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         Ok(Users::new(certain, maybe))
     }
@@ -75,7 +76,7 @@ impl<'a> Subject<'a> {
     ///
     /// When the index cannot be read.
     pub(crate) fn callees(&self) -> Result<Vec<Callee>> {
-        let used = self.index.store.usages().find_by(&self.declaration)?;
+        let used = self.index.store.references().find_by(&self.declaration)?;
         Ok(used.iter().filter_map(Callee::of).collect())
     }
 
@@ -89,7 +90,7 @@ impl<'a> Subject<'a> {
         if one.kind == Kind::File {
             return Ok(String::new());
         }
-        let lines = (one.lead.into(), one.lines.last.into());
+        let lines = (one.lead.into(), one.span.last.into());
         Ok(self.index.folder.numbered(&one.path, lines)? + "\n")
     }
 
@@ -101,7 +102,7 @@ impl<'a> Subject<'a> {
     /// When there is none, or the index cannot be read.
     pub(crate) fn like(&self, max: usize) -> Result<Vec<Declaration>> {
         let one = &self.declaration;
-        let text = self.index.folder.lines(&one.path, one.lines.into())?;
+        let text = self.index.folder.lines(&one.path, one.span.into())?;
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {

@@ -30,21 +30,21 @@ create index if not exists declaration_name on declaration(name);
 
 create index if not exists declaration_file on declaration(file);
 
-create table if not exists usage(
+create table if not exists reference(
     by integer not null references declaration(id),
     line integer not null,
     name text not null,
     declaration integer,
     file integer,
-    package text,
+    external text,
     library text
 ) strict;
 
-create index if not exists usage_by on usage(by);
+create index if not exists reference_by on reference(by);
 
-create index if not exists usage_declaration on usage(declaration);
+create index if not exists reference_declaration on reference(declaration);
 
-create index if not exists usage_file on usage(file);
+create index if not exists reference_file on reference(file);
 
 -- Where a name is written, and it is not known of what.
 create table if not exists mention(

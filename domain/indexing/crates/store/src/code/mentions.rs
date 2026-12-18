@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Order, Query, SelectStatement};
 
 use super::{Declaration, DeclarationColumn, FileColumn, Mention, MentionColumn};
-use crate::db::{Database, clear, fill, rows};
+use crate::database::{Database, clear, fill, rows};
 
 /// Where names are written, and it is not known of what, in the code as last read.
 pub struct Mentions<'a> {
