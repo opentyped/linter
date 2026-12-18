@@ -1,33 +1,21 @@
 //! The alias files of a project: the names it has for its own files, as `@/button` for
 //! `src/button`, each said for all that is below it.
 
-use std::collections::{HashMap, hash_map::Entry};
-
 use anyhow::Result;
 use itertools::Itertools as _;
-use word::path::{above, parent};
 
-use super::File;
-use crate::{Pack, Packages, Tree, wildcard::Wildcard};
+use super::FileMap;
+use crate::{Pack, Packages, Tree};
 
-/// The alias files of a project that one pack reads, for each kind of them in order, by the
-/// directory they are in: where a directory has several of a kind, the first name of the kind.
-pub struct Files(Vec<HashMap<String, File>>);
+/// The alias files of a project that one pack reads, for each kind of them in order.
+pub struct Files(Vec<FileMap>);
 
 impl Files {
     /// What those in `tree` say that `pack` reads. What they name in a package is looked for
     /// among `packages`.
     pub(crate) fn read(pack: &Pack, tree: Tree, packages: &Packages) -> Result<Self> {
-        let read = |kind: &Vec<String>| {
-            let mut all = HashMap::new();
-            let paths = kind.iter().flat_map(|name| tree.find_by_name(Wildcard::from(&**name)));
-            for path in paths {
-                let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
-                first.insert(File::read(pack, tree, packages, path)?);
-            }
-            Ok(all)
-        };
-        pack.alias_kinds().iter().map(read).collect::<Result<_>>().map(Self)
+        let kinds = pack.alias_kinds().iter();
+        kinds.map(|kind| FileMap::read(pack, tree, packages, kind)).collect::<Result<_>>().map(Self)
     }
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.
@@ -39,8 +27,7 @@ impl Files {
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
         self.0.iter().find_map(|kind| {
-            let nearest = above(path).find_map(|directory| kind.get(directory))?;
-            let speakers = nearest.speakers(path).into_iter();
+            let speakers = kind.nearest(path)?.speakers(path).into_iter();
             let mut found =
                 speakers.filter_map(|one| one.paths(text).iter().find_map(|path| find(path)));
             found.all_equal_value().ok()
