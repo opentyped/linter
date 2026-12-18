@@ -16,7 +16,8 @@ impl Source {
     ///
     /// When it is not one text, and nothing else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let text = node.read(&|_| true, |config| config.text().map_err(|it| node.refuse(it)))?;
+        let text =
+            node.read(&|_| true, |setting| setting.argument().map_err(|it| node.refuse(it)))?;
         Ok(Self::new(text, node.line()))
     }
 

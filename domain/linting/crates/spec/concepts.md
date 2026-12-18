@@ -3,7 +3,7 @@
 Made from `requirements.md` alone, then brought to the code: this says the code as it is. Where the code departs
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
 library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
-a line of the spec is read through `config`, as its rules read theirs: none of them is written here.
+a line of the spec is read through `setting`, as its rules read theirs: none of them is written here.
 
 ## 1. The concepts
 
@@ -43,9 +43,9 @@ in the directory of that one: `layer/description.rs`, `lock/digest.rs`, `lock/di
   the file's path below it (none when the file is its instance).
 - `Node`: a line of a spec with what it holds, a view of the KDL library's node and the text it is in. Answers for
   where a line is and what is in it. Asked: `word()`, `line()`, `written()`, `end()` (where something can come after
-  it), `inside()`, `refuse(message)`, `config(keep)` (the line as a rule reads it, with the lines inside that `keep`
-  keeps), and `read(keep, reader)`: the same line, read by `reader` through `config`'s questions (one text, texts, a
-  property), and refused for what it leaves unread, in `config`'s words.
+  it), `inside()`, `refuse(message)`, `setting(keep)` (the line as a rule reads it, with the lines inside that `keep`
+  keeps), and `read(keep, reader)`: the same line, read by `reader` through `setting`'s questions (one text, texts, a
+  property), and refused for what it leaves unread, in `setting`'s words.
 - `Document`: a text read as KDL, every byte kept. Answers for what was written where. Asked: `read(text)` (refused
   at its first mistake, at its line), `nodes()` (the top ones; what is commented out is none), `footer()` (what is
   after the last line), `last(word)`, `with_node(text, after)` (§4).
@@ -73,7 +73,7 @@ in the directory of that one: `layer/description.rs`, `lock/digest.rs`, `lock/di
 - `Scope`: the files a line of paths names, by its `Globs`, at its `Line`: an `ignore`, a `tests` or an `except` line
   (§5). Asked: `read(node)` (a `tests` line: paths alone), `justified(node)` (an `ignore` or `except` line: one path
   or more, and a reason that is demanded and not kept), `globs()`, `line()`.
-- `Check`: a line a rule judges. Holds the rule's `Name`; the line as the rule reads it, a `config::Config`, less its
+- `Check`: a line a rule judges. Holds the rule's `Name`; the line as the rule reads it, a `setting::Setting`, less its
   own `except` lines (the lines inside those stay: they are the rule's); the `Chain` around it; its text as written;
   its `except`s, as `Scope`s; its `Line`. Asked: `read(node, around)`, these.
 - `Draft`: a spec as read, whose checks may still call rules it does not declare. Asked: `languages()`,
@@ -120,11 +120,11 @@ Spec ─ Draft
        ├─ Source* (languages, architects)
        ├─ Rules ─ Rule ─ Name, Source, Permission*
        ├─ Scope* (ignore, tests) ─ Globs ─ Glob
-       ├─ Check* ─ Name, Config, Chain ─ Name*; Scope* (except)
+       ├─ Check* ─ Name, Setting, Chain ─ Name*; Scope* (except)
        ├─ Layers ─ Layer ─ Name, Description ─ Level; Level, Globs, Layer*
        └─ modules() ─ Module* ─ Word
 Layers.place(File ─ Path, Claim*) ─ Instance*     Layers.overlaps(Files) ─ Overlap*     Layers.vacancies(Files) ─ Vacancy*
-Document ─ Node ─ Line, Config        Refusal ─ Line        Lock ─ Digest, DigestMap        Glossary
+Document ─ Node ─ Line, Setting        Refusal ─ Line        Lock ─ Digest, DigestMap        Glossary
 ```
 
 ## 3. The order
@@ -183,10 +183,11 @@ read_node(node, around, level, layers beside it):
         describe (at the top), none -> checks += Check.read(node, around)
 
 Node.read(keep, reader):
-    config = node.config(keep)                  -- each value, here and inside: refused when no rule reads it
-    read = reader(config)                       -- asks config: text(), texts(), prop(key); refuses with node.refuse
-    config.unread() ? refuse(it, as config says it) : read
-Source.read(node):      read(all inside): config.text()                -- `language` takes one name, …
+    setting = node.setting(keep)                -- each value, here and inside: refused when no rule reads it
+    read = reader(setting)                      -- asks setting: argument(), texts(), property(key); refuses with
+                                                -- node.refuse
+    setting.unread() ? refuse(it, as setting says it) : read
+Source.read(node):      read(all inside): setting.argument()            -- `language` takes one name, …
 Rule.read(node):        read(none inside): texts, exactly two (else usage); the first no Word (else a rule named by
                         a word); then each line inside, at its own line: word `run` (else refuse), read(all inside):
                         texts, one or more, none blank (else no command), each a Permission
@@ -201,11 +202,11 @@ Description.read(node):
     read(all inside): texts; last: not blank, no level, else refuse(no text); before it at most one (else usage),
     a Level (else refuse with the four)
 Check.read(node, around):
-    config = node.config(keep: lines inside that are not `except`)
+    setting = node.setting(keep: lines inside that are not `except`)
         each argument and property value, here and in every line kept, at any depth: refused when no rule reads it
         a property twice in one line -> refuse(at that line)
     excepts = Scope.justified each line inside of word `except`
-    Check(Name(node.word()), config, around, node.written(), excepts, node.line())
+    Check(Name(node.word()), setting, around, node.written(), excepts, node.line())
 Spec::try_from(draft):
     first = draft.undeclared().first()
     first ? refuse(first.line(), no rule declared, first.rule()) : Spec(draft)
@@ -237,7 +238,7 @@ Layers.get(chain):    walk down the names, each found among the layers of the on
 
 add(text, module):
     document = Document.read(text)                      -- else Refusal(no KDL)
-    a top node of word module.word() whose config's texts are exactly module.texts() -> Already
+    a top node of word module.word() whose setting's texts are exactly module.texts() -> Already
     anchor = document.last(word) for the first word of module.anchors() that has one, else none
     (new, line) = document.with_node(module's line, after = anchor)
     Document.read(new) has such a node ? Now(new) : refuse(line, no place for module's line)
@@ -287,7 +288,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
   change.
 - **`Stored`**: `Lock` (`arch/arch.lock`) and arch's `Accepted` (`arch/arch.accepted`). One more is a type with its
   path, `FromStr` and `Display`.
-- **What a refusal says**: each is written where it is refused. `config`'s, for a line of the spec's own read
+- **What a refusal says**: each is written where it is refused. `setting`'s, for a line of the spec's own read
   through it: one text, a text where one is found, a property not read or of another kind, a line inside not read.
   The spec's own: no KDL; `model`, not said since 0.1.4; a word that belongs outside every layer; a line not as its
   word takes it (its usage); no path; no reason (blank or missing); no glob; no command (blank or missing); a line
@@ -314,7 +315,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 - `except` lines are taken from the check alone, not from the lines inside it. Their paths are matched against paths
   from the root, as the host has always matched them.
 - A fraction is read as a 64-bit float; `#inf`, `#nan`, a number past 64 bits and a type annotation are refused, as
-  values a rule cannot read. They are refused so in a line of the spec's own too, which is made a `Config` as a
+  values a rule cannot read. They are refused so in a line of the spec's own too, which is made a `Setting` as a
   check is: `#null` there says nothing, a property written twice is said twice.
 - `run "a b c"` is one permission: program `a`, arguments starting `b c`; `run "a" "b"` is two.
 - A refusal of something twice names the line of the second; one about a value, the line of the node it is in; one
@@ -349,7 +350,7 @@ What the design said, and the code does not, and why:
 - **`Name.read` refusing a blank name, `Glob.read` refusing what `globset` takes, `Globs.holds` also matching
   a directory the path is in, `Tests` needing a path, `describe` refused at the top**: each was the design deciding
   what the requirements left open, where the code answered otherwise; the code's answer stays (see Decided).
-- **`Check` holds its `Node`**: it holds the `config::Config` made of it, which is what its rule is given and what
+- **`Check` holds its `Node`**: it holds the `setting::Setting` made of it, which is what its rule is given and what
   the host sends; a `Node` is a view of a text, and a check outlives the text.
 - **`Node.comments_above`, `end_comment`, `close_comment`, `inline`, `Document.header`, `blank_before`**: the form
   asks them of the KDL library's node in `form.rs`, as `Form` writes. These are asked by the form alone.

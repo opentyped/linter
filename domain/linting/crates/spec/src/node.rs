@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fmt::Display};
 
-use config::{Config, Float, Value};
 use kdl::{KdlEntry, KdlNode, KdlValue};
+use setting::{Float, Setting, Value};
 
 use crate::{line::Line, refusal::Refusal};
 
@@ -50,8 +50,8 @@ impl<'a> Node<'a> {
         Refusal::new(self.line(), message)
     }
 
-    /// What `reader` reads of it as a line of `config`, with the lines inside that `keep` keeps. What is written
-    /// there and never read is refused, as `config` says it.
+    /// What `reader` reads of it as a `Setting`, with the lines inside that `keep` keeps. What is written there
+    /// and never read is refused, as the `Setting` says it.
     ///
     /// # Errors
     ///
@@ -59,11 +59,11 @@ impl<'a> Node<'a> {
     pub(crate) fn read<T>(
         self,
         keep: &dyn Fn(Self) -> bool,
-        reader: impl FnOnce(&Config) -> Result<T, Refusal>,
+        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
     ) -> Result<T, Refusal> {
-        let config = self.config(keep)?;
-        let read = reader(&config)?;
-        config.unread().map_or(Ok(read), |unread| Err(self.refuse(unread)))
+        let setting = self.setting(keep)?;
+        let read = reader(&setting)?;
+        setting.unread().map_or(Ok(read), |unread| Err(self.refuse(unread)))
     }
 
     /// It as a rule reads it, with the lines inside it that `keep` keeps, and all inside those.
@@ -71,7 +71,7 @@ impl<'a> Node<'a> {
     /// # Errors
     ///
     /// When a value of it, or of a line inside, is none a rule reads, or a property is given twice.
-    pub(crate) fn config(self, keep: &dyn Fn(Self) -> bool) -> Result<Config, Refusal> {
+    pub(crate) fn setting(self, keep: &dyn Fn(Self) -> bool) -> Result<Setting, Refusal> {
         let (mut arguments, mut properties) = (Vec::new(), BTreeMap::new());
         for entry in self.kdl.entries() {
             let value = value(entry).map_err(|message| self.refuse(message))?;
@@ -88,8 +88,8 @@ impl<'a> Node<'a> {
             }
         }
         let inside = self.inside().into_iter().filter(|inner| keep(*inner));
-        let inside = inside.map(|inner| inner.config(&|_| true)).collect::<Result<_, _>>()?;
-        Ok(Config::new(self.word(), arguments, properties, inside))
+        let inside = inside.map(|inner| inner.setting(&|_| true)).collect::<Result<_, _>>()?;
+        Ok(Setting::new(self.word(), arguments, properties, inside))
     }
 }
 

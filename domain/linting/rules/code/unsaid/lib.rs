@@ -10,14 +10,14 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict,
+    Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict,
     code::Shape, filter::Selection,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = config.texts()?;
-    let path: Option<String> = config.prop("path")?;
-    let hint: Option<String> = config.prop("hint")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let words = setting.texts()?;
+    let path: Option<String> = setting.property("path")?;
+    let hint: Option<String> = setting.property("hint")?;
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".into());
     }

@@ -1,8 +1,8 @@
 //! What a rule is written with. A rule is a check and one line:
 //!
 //! ```ignore
-//! fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-//!     let max: u32 = config.prop("max")?;
+//! fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+//!     let max: u32 = setting.property("max")?;
 //!     let mut found = Vec::new();
 //!     for path in &place.code {
 //!         let long = repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
@@ -41,9 +41,6 @@ mod rule;
 mod verdict;
 
 pub use code::Code;
-#[doc(hidden)]
-pub use config::about;
-pub use config::{Config, Value};
 pub use declaration::Declaration;
 pub use dependency::Dependency;
 pub use file::File;
@@ -60,4 +57,7 @@ pub use refusal::Refusal;
 pub use repository::Repository;
 #[doc(hidden)]
 pub use rule::serve;
+#[doc(hidden)]
+pub use setting::about;
+pub use setting::{Setting, Value};
 pub use verdict::Verdict;

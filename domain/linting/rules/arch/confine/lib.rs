@@ -12,13 +12,13 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Layer, Line, Path, Place, Programs, Repository, Verdict, reference::Pattern,
+    Finding, Layer, Line, Path, Place, Programs, Repository, Setting, Verdict, reference::Pattern,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = Pattern::from(config.texts()?);
-    let hint: Option<String> = config.prop("hint")?;
-    let [to] = config.inside() else { return Err(SHAPE.into()) };
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let globs = Pattern::from(setting.texts()?);
+    let hint: Option<String> = setting.property("hint")?;
+    let [to] = setting.inside() else { return Err(SHAPE.into()) };
     let words = to.texts()?;
     let layers: Vec<Layer> = words.iter().map(|word| Layer::from(word.as_str())).collect();
     if globs.is_empty() || to.name() != "to" || layers.is_empty() {

@@ -10,15 +10,15 @@
 //! left.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Place, Programs, Repository, Verdict,
+    Declaration, Filter, Finding, Place, Programs, Repository, Setting, Verdict,
     declaration::{Kind, Kinds},
     filter::Selection,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.text()?.parse()?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let kinds: Kinds = setting.argument()?.parse()?;
     repository.languages().admit(&kinds, place)?;
-    let path: Option<String> = config.prop("path")?;
+    let path: Option<String> = setting.property("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
         let types =

@@ -11,13 +11,13 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Declaration, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    Declaration, Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
     declaration::Kind,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = config.texts()?;
-    let hint: Option<String> = config.prop("hint")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let words = setting.texts()?;
+    let hint: Option<String> = setting.property("hint")?;
     if words.is_empty() {
         return Err("`vague` takes the words that say nothing".into());
     }

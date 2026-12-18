@@ -464,14 +464,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "config"
-version = "0.1.3"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "console"
 version = "0.15.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3061,9 +3053,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "sdk"
 version = "0.1.3"
 dependencies = [
- "config",
  "globset",
  "serde_json",
+ "setting",
  "wit-bindgen 0.64.1",
  "word",
 ]
@@ -3191,6 +3183,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "setting"
+version = "0.1.3"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sha-1"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3295,10 +3295,10 @@ name = "spec"
 version = "0.1.3"
 dependencies = [
  "anyhow",
- "config",
  "globset",
  "kdl",
  "serde",
+ "setting",
  "strum",
  "toml 1.2.3+spec-1.1.0",
  "word",

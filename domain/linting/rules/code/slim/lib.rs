@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Path, Place, Programs, Repository, Verdict,
+    Declaration, Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict,
     code::{Piece, Shape},
     declaration::Kind,
     filter::Selection,
@@ -29,10 +29,10 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
-        (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
-    let path: Option<String> = config.prop("path")?;
+        (setting.property("lines")?, setting.property("decisions")?, setting.property("most")?);
+    let path: Option<String> = setting.property("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
     for path in &paths {

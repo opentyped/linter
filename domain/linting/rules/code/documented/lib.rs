@@ -8,14 +8,14 @@
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
 use sdk::{
-    Config, Filter, Finding, Path, Place, Programs, Repository, Verdict, code::Shape,
+    Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict, code::Shape,
     filter::Selection,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = config.texts()?;
-    let max: u32 = config.prop("max")?;
-    let hint: Option<String> = config.prop("hint")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let globs = setting.texts()?;
+    let max: u32 = setting.property("max")?;
+    let hint: Option<String> = setting.property("hint")?;
     if globs.is_empty() {
         return Err("`documented` takes the files that say what something is".into());
     }

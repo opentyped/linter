@@ -88,10 +88,10 @@ In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 //! short max=20
 //! ```
 
-use sdk::{Config, Kind, Project, Result};
+use sdk::{Setting, Kind, Project, Result};
 
-fn check(config: &Config, project: &Project) -> Result {
-    let max: u32 = config.prop("max")?;
+fn check(setting: &Setting, project: &Project) -> Result {
+    let max: u32 = setting.property("max")?;
     let mut found = Vec::new();
     for file in project.code() {
         let functions = file.declarations().into_iter().filter(|it| it.kind == Kind::Function);

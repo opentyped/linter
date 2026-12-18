@@ -1,4 +1,4 @@
-use sdk::{Config, Declaration, Place, Refusal, Repository, declaration::Kinds};
+use sdk::{Declaration, Place, Refusal, Repository, Setting, declaration::Kinds};
 
 use crate::pattern::Pattern;
 
@@ -22,13 +22,13 @@ pub(crate) struct Asked {
 }
 
 impl Select {
-    /// Reads the argument and the properties of `config`.
+    /// Reads the argument and the properties of `setting`.
     pub(crate) fn read(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let word = config.text()?;
+        let word = setting.argument()?;
         // `*` is any, and so of whatever language.
         let kinds = if word == "*" {
             Kinds::any()
@@ -39,23 +39,23 @@ impl Select {
         };
         let select = Self {
             kinds,
-            name: config.prop("name")?,
-            not: config.prop("not")?,
-            attribute: config.prop("attribute")?,
-            public: config.prop("public")?,
-            path: config.prop("path")?,
+            name: setting.property("name")?,
+            not: setting.property("not")?,
+            attribute: setting.property("attribute")?,
+            public: setting.property("public")?,
+            path: setting.property("path")?,
         };
-        let (min, max) = (config.prop("min")?, config.prop("max")?);
-        Ok((select, Asked { min, max, hint: config.prop("hint")? }))
+        let (min, max) = (setting.property("min")?, setting.property("max")?);
+        Ok((select, Asked { min, max, hint: setting.property("hint")? }))
     }
 
     /// The same, of what is inside something, and so in the file of that.
     pub(crate) fn inner(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let (select, asked) = Self::read(config, place, repository)?;
+        let (select, asked) = Self::read(setting, place, repository)?;
         if select.path.is_some() {
             return Err("`path=` is for the outermost `each`".into());
         }

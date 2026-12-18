@@ -8,14 +8,14 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
     programs::{Command, Run},
 };
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
 
-fn check(_: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
+fn check(_: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
     let mut found = Vec::new();
     for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];

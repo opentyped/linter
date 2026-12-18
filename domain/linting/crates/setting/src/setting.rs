@@ -9,7 +9,7 @@ use crate::{
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
 /// remembers what was read of it, so that what nobody read can be refused.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Config {
+pub struct Setting {
     name: String,
     arguments: Arguments,
     properties: PropertyMap,
@@ -18,7 +18,7 @@ pub struct Config {
     inside_read: Tick,
 }
 
-impl Config {
+impl Setting {
     /// The line `name` with these parts.
     #[must_use]
     pub fn new(
@@ -39,7 +39,7 @@ impl Config {
 
     /// Its arguments, as written.
     #[must_use]
-    pub fn values(&self) -> &[Value] {
+    pub fn arguments(&self) -> &[Value] {
         self.arguments.values()
     }
 
@@ -57,7 +57,7 @@ impl Config {
     /// # Errors
     ///
     /// When one is not a text, or there is not one.
-    pub fn text(&self) -> Result<String, Refusal> {
+    pub fn argument(&self) -> Result<String, Refusal> {
         self.arguments.text().map_err(|fault| self.refuse(fault))
     }
 
@@ -66,7 +66,7 @@ impl Config {
     /// # Errors
     ///
     /// When it is not a `T`, or not written and has to be.
-    pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T, Refusal> {
+    pub fn property<T: DeserializeOwned>(&self, key: &str) -> Result<T, Refusal> {
         self.properties.get(key).map_err(|fault| self.refuse(fault))
     }
 
@@ -102,27 +102,27 @@ impl Config {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::Config;
+    use super::Setting;
     use crate::{Float, Value};
 
     #[test]
     fn what_is_not_read_is_refused() {
         let inner =
-            Config::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
-        let outer = Config::new("outer", Vec::new(), BTreeMap::new(), vec![inner]);
+            Setting::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
+        let outer = Setting::new("outer", Vec::new(), BTreeMap::new(), vec![inner]);
         let unread = || outer.unread().map(|refusal| refusal.to_string());
         assert!(unread().is_some_and(|told| told.contains("nothing inside")));
         let inner = &outer.inside()[0];
         assert!(unread().is_some_and(|told| told.contains("`inner` takes no argument")));
-        assert_eq!(inner.text().ok().as_deref(), Some("x"));
+        assert_eq!(inner.argument().ok().as_deref(), Some("x"));
         assert_eq!(unread(), None);
     }
 
     #[test]
     fn a_property_left_out_is_none_or_asked_for() {
-        let config = Config::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
-        assert_eq!(config.prop::<Option<u32>>("max").ok(), Some(None));
-        let refusal = config.prop::<u32>("max").map_err(|refusal| refusal.to_string());
+        let setting = Setting::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
+        assert_eq!(setting.property::<Option<u32>>("max").ok(), Some(None));
+        let refusal = setting.property::<u32>("max").map_err(|refusal| refusal.to_string());
         assert_eq!(refusal, Err("`lines` takes `max=`".to_owned()));
     }
 
@@ -131,12 +131,12 @@ mod tests {
         let float = Float::new(2.0).map(Value::Float);
         let values = [Value::Integer(2), Value::Text("a".into()), Value::Flag(true)];
         let properties = BTreeMap::from([("max".to_owned(), Value::Integer(3))]);
-        let inner = Config::new("inner", Vec::new(), properties, Vec::new());
+        let inner = Setting::new("inner", Vec::new(), properties, Vec::new());
         let values = values.into_iter().chain(float).collect();
-        let written = Config::new("outer", values, BTreeMap::new(), vec![inner]);
-        assert_eq!(written.values().len(), 4);
+        let written = Setting::new("outer", values, BTreeMap::new(), vec![inner]);
+        assert_eq!(written.arguments().len(), 4);
         let text = serde_json::to_string(&written)?;
-        let read: Config = serde_json::from_str(&text)?;
+        let read: Setting = serde_json::from_str(&text)?;
         assert_eq!(serde_json::to_string(&read)?, text);
         let unread = read.unread().map(|refusal| refusal.to_string());
         assert_eq!(unread.as_deref(), Some("`outer` takes no argument: 2"));

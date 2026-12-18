@@ -1,4 +1,4 @@
-use config::Config;
+use setting::Setting;
 
 use crate::{Place, Programs, Repository, Verdict, bindings};
 
@@ -10,14 +10,14 @@ use crate::{Place, Programs, Repository, Verdict, bindings};
 ///
 /// With why the line cannot be checked.
 pub fn serve(
-    check: fn(&Config, &Place, &Repository, &Programs) -> Verdict,
+    check: fn(&Setting, &Place, &Repository, &Programs) -> Verdict,
     request: bindings::Request,
 ) -> Result<Vec<bindings::Finding>, String> {
-    let config: Config =
+    let setting: Setting =
         serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
-    let found = check(&config, &Place::from(request), &Repository::default(), &Programs::told())?;
+    let found = check(&setting, &Place::from(request), &Repository::default(), &Programs::told())?;
     // What the rule did not read, it does not know: a setting is never ignored in silence.
-    if let Some(refusal) = config.unread() {
+    if let Some(refusal) = setting.unread() {
         return Err(refusal.to_string());
     }
     Ok(found.into_iter().map(bindings::Finding::from).collect())

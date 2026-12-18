@@ -1,9 +1,9 @@
 [package]
-name = "config"
+name = "setting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "A line of the spec as its rule reads it, the levels of a layer, and what a file says of itself"
+description = "A line of the spec as its rule reads it, and what a file says of itself"
 
 [lib]
 doctest = false
