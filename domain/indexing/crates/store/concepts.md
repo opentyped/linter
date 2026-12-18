@@ -9,335 +9,281 @@ the notes on it, and it answers questions about all three.
 
 | Name | What it is | Holds | Can be asked |
 |---|---|---|---|
-| `Path` | where a file is, from the root | `/`-separated text | its segments, its last segment |
-| `Directory` | a path and everything below it; empty is the root | a Path | `holds(Path)`: a whole-segment prefix, taken literally (`[a]` is itself) |
-| `Language` | what a file is written in | a name | equality |
-| `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … | a name | its traits (§5.1) |
-| `Name` | what a declaration is called | text | `folded()`, by Unicode case folding |
-| `Qualified` | its own name after the names of all that hold it, the file left out: `Wallet.save`; a file's is empty | Names | `ends_with(text)`: the text begins where one of its Names begins |
-| `Line` | a line, counted from 1 | number | order |
-| `Span` | the first and last line of something | two Lines | `around(Span)` |
+| `Path` | where a file is, from the root | `/`-separated text | — |
+| `Directory` | a path and everything below it; the default is the root | a Path | `has(column)`: the path in it is that of a file in it, or is it, taken literally (`[a]` is itself) |
+| `Language` | what a file is written in | a name | — |
+| `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … (`graph::Kind`) | a name | its traits, as lists of kinds (§5.1) |
+| `Name` | what a declaration is called | text | in small letters, for **called so** |
+| `Qualified` | its own name after the names of all that hold it, the file left out: `Wallet.save`; a file's is empty | text, worked out when the code is kept | ends with a name, where a name of it begins |
+| `Line` | a line, counted from 1 | number | order, its text |
+| `Span` | the first and last line of something | two Lines | `holds(Span)` |
 | `Signature` | the one line that says a declaration | text | — |
 | `Place` | where a declaration begins: `bank.py:12` | Path, Line | its text |
-| `Stamp` | the reader's word for which state of the code it read | text | equality |
-| `Id` | what a declaration is known by until the code is read again | ordinal | ordinals are the order *as declared* |
-| `Extent` | a declaration and all it holds | its Id, the last Id it holds | `has(Id)` |
-| `Pattern` | a name asked for in **called so** | text, whether it has `*` | `fits(Name)` |
-| `Selector` | a name asked for in **the one** | text | `readings()` (§5.5) |
-| `Word` | a word, case-folded and stemmed (Snowball English) | text | `split(text)`: runs of letters and digits, also split where lower turns to upper |
-| `Words` | words with how often each counts | Word → count | count of a Word, total; `of(text)` splits, folds and stems |
-| `Digest` | what a text is known by: the SHA-256 of it | bytes | equality |
+| `Stamp` | the reader's word for which state of the code it read | text | `is_kept`, `keep` |
+| `Id` | what a declaration is known by until the code is read again | the node's ordinal | order: of two in a file, the one declared first is the less |
+| `Extent` | a declaration and all it holds, at any depth | its Id | as a table of a query: `with`, `ids`, `has(column)` |
+| `Pattern` | a name asked for in **called so** | text; with `*` the whole name must fit | — |
+| `Selector` | a name asked for in **the one** | text | its readings (§5.5) |
+| `Digest` | what a text is known by: the SHA-256 of it | 32 bytes | equality, order |
 | `Model` | the name of a model of meaning | text | equality |
-| `Vector` | a meaning, as a model gives it | numbers | `cosine(Vector)` |
-| `Question` | what is asked in **about** | Words of its text; a Model and a Vector by it when there is a model | — |
-| `Ranking` | Ids, best first | Ids | rank of an Id, from 1 |
+| `Vector` | a meaning, as a model gives it | numbers | cosine distance, in `SQLite` |
+| `Question` | what is asked in **about** | text, and the Encoder when there is one | its words (`graph::Terms`) |
+| `Ranking` | declarations, best first | Declarations | the place of each |
 | `Author` | who writes notes | text | equality |
 | `Anchor` | what a note is on: `bank.py:Wallet.save`, or the path alone | Path, Qualified | its text |
 
 ### Entities and relations
 
-- **`File`** — a file of the repository. It alone answers for what language a file is in and whether it is of
-  tests. Holds Path (its identity), Language when known, tests.
-- **`Declaration`** — something declared; a file is one too. It alone answers for what was declared, where and as
-  what. Holds Id (identity), Path, Kind, Name, Qualified, Signature, Span, test code, implementing (what holds it
-  implements something), holder (an Id, none for a file), Extent. Asked: its Place, its kind's traits.
-- **`Target`** — what a use is of: a Declaration's Id, a Package (`requests`), the Library (`std`), or Unresolved
-  (§5.2). Asked: `is_certain`, `is_outside(Extent)`.
-- **`Use`** — a declaration's dependence on a Target, on a line. It alone answers for who depends on what. Holds
-  user (Id), Line, the name as written, Target. Asked: `writes(Name)` (the last identifier written is the name).
-- **`Mention`** — a name written by a declaration, and not known of what. Holds by (Id), Line, Name, called.
-- **`Text`** — the text of a declaration. Holds Digest (identity) and the text. Two declarations with one text have
-  one Text.
-- **`Meaning`** — a Model's Vector for a Text. Identity: Model and Digest.
-- **`Note`** — what an Author wrote on an Anchor. It alone answers for what was noted. Holds a sequence number
-  (identity; the order noted), Anchor, Author, text. It knows no Id, so it outlives every reading.
-- **`Embedder`** — the model of meaning, from outside: a Model and `vectors(texts)`, which may fail.
+- **`File`** — a file of the code. Holds Path (its identity), Language when known, whether it is of tests.
+- **`Declaration`** — something declared; a file is one too. Holds Id, Path, Kind, Name, Qualified, Signature,
+  Span (`lines`), test code. Asked: its Place, `is_callable`, `holds(other)`: both in one file, its lines around
+  the other's, and the other declared after it. What holds it, whether that implements something, and the Digest
+  of its text are kept with it and asked only in queries.
+- **`Target`** — what a use is of: a Declaration (a file, when it is named as a whole: `import bank`), a Package
+  (`requests`), the Library (`std`), or Unresolved: one of several, a file but not what in it, or unknown.
+- **`Usage`** — a declaration's use of a Target, on a Line. Holds who uses (`by`, a Declaration), Line, the name
+  as written, Target.
+- **`Mention`** — a name written by a declaration, and not known of what. As given back: who writes it (`by`, a
+  Declaration) and the Line; as kept, also the Name and whether it is called there.
+- **`Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
+- **`Note`** — what an Author wrote on an Anchor: Path, Qualified, Author, text; the order noted is its row's.
+  It knows no Id, so it outlives every reading.
+- **`Encoder`** — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It makes the vectors
+  of the texts kept and of the question asked, so both are of one model.
 
 ### The reading
 
-- **`Reading`** — the code as read, given whole. It alone answers whether what was read is well-formed. Holds the
-  Stamp, the Files, and in order as declared: declarations (holder by position), their Words and Texts, uses and
-  mentions (who by position). Asked: `problems()`; `declarations()`, `uses()`, `mentions()`, which give the
-  entities with their Ids; `words(i)`; `digests()`; `texts(Digests)`.
+- **`Reading`** — the code as read, given whole: the Stamp, the graph (files, declarations, uses), the documents
+  (the text and words of each declaration that has one) and the mentions. It is kept as it is given: nothing in
+  it is checked.
 
 ### Collections and indexes
 
-Each is read from a view of the Database (a Snapshot or a Transaction) and written through a Transaction; none needs
-another collection. `find_*` gives a list, empty when there is none; `get_*` gives one or fails. Each collection of
-code is asked `replace(t, rows)`: what it held goes, the rows come.
+Each that is read holds the Database and reads it in one query; each that is kept is replaced in the writing of
+`Store::keep`. `find_*` gives a list, empty when there is none; `get_*` gives one or fails.
 
 | Name | Finds what, by what | Asked |
 |---|---|---|
-| `Files` | File by Path | `get(Path)`, `has(Path)`, `find_under(Directory)` by path |
-| `Declarations` | Declaration by Id, Name, Qualified suffix, Path and Line | `get(Id)`, `get_file(Path)`, `find_in(Path)` (all of the file, as declared), `find_called(Pattern)`, `find_named(Name, Path?)` (equal as written), `find_ending(text, Path?)`, `find_at(Path, Line)` (beginning there), `find_enclosing(Id)` (all that hold it, nearest first), `count` |
-| `Uses` | Use by Target and by user | `find_into(Extent)` (certain, of anything in it), `find_of(Id)` (certain, of it alone), `find_from(Extent)` (by anything in it), `find_unresolved_writing(Name)` |
-| `Mentions` | Mention by Name | `find_named(Name)`, `find_called(Name)` (called only) |
-| `Texts` | the Digest of each Id | `find_with(Digest)`: the Ids, as declared |
-| `Postings` | the inverted index: Word → (Id, count), and the length of each Id's Words | `rank(Words)`: a Ranking by BM25 of all that have a Word |
-| `Meanings` | Meaning by Model and Digest | `find_missing(Model, Digests)`, `find_nearest(Model, Vector)`: Digests, nearest first; `put(Model, Digest → Vector)`, `keep_only(Model, Digests)` |
-| `Notes` | Note by Path, by Author | `find_of(Path)` as noted, `find_all` and `find_by(Author)` by path then as noted, `add(Anchor, Author, text)`, `forget(Author, Paths)` |
+| `Files` | File by Directory | `find_under(Directory)` by path; `replace(files)` |
+| `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_called(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph, Texts)` |
+| `Usages` | Usage by the Extent of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is outside it or not certain); `replace(references)` |
+| `Mentions` | Mention by Name | `find_of(Declaration)` (§4); `replace(mentions)` |
+| `Texts` | the Digest of each declaration's text, and each text once by its Digest | made of the documents of a Reading, and not kept |
+| `Postings` | the words of each declaration, as a full-text index (FTS5, porter stemming) | `rank(question, max)`; `replace(documents)` |
+| `Embeddings` | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, Texts)` |
+| `Notes` | Note by Path, Directory, Author | `add(Note)` (in place of what its author said there before), `find_under(Directory)` and `find_by_author(Author)` by path then as noted, `find_in_file(Path)` as noted, `forget(Author, Paths)` |
 
 ### The file
 
-- **`Database`** — one file of tables, kept in one `Form`. It alone answers for who may read and write when: readers
-  never wait, one writer waits for another at most a minute, the last to close leaves the one file and nothing
-  beside it. Asked: `open(path)` (made when absent), `form`, `remake(Form)`, `snapshot()`, `write()`,
-  `backup(to)`, `close()`.
-- **`Form`** — the shape of the tables, by number, and which tables outlive remaking (notes, meanings).
-- **`Snapshot`** — the file at one moment, for reading. **`Transaction`** — one writing, all or nothing.
+- **`Database`** — one file of tables, open: several read while one writes. Readers never wait; a writer waits for
+  another at most a minute; a writing is all or nothing, and what a row refers to is checked when it is done; the
+  last to close it leaves the one file and nothing beside it. Asked: `open(path)` (made when absent, in the form of
+  the schema), `read`, `write`, `copy(to)`.
+- **`schema`** — the tables as `schema.sql` makes them; its form is a number taken from the SHA-256 of that text.
+  `is_current`, and `remake`: the tables the file has go, those of `schema.sql` are made, and the survivors
+  (`embedding`, `note`) come back with the columns both forms have.
+- **`statement`** — what sea-query builds, run on a connection: `rows`, `row`, `run`, `fill`, `clear`; a value
+  of a kind the store never gives `SQLite` is an error.
 
 ### Following and ranking
 
-- **`Dependents`** — one way of being dependent on a declaration. All answer `users(front)`: the Ids that depend
-  on any in the front (§5.3).
-- **`Reach`** — the transitive dependents of some declarations, each at its fewest steps. Holds Id → step. Made by
-  `Reach.of(seeds, steps?, dependents)` (§4) from Declarations and Dependents; asked: its Ids, by step then Id.
-- **`Fusion`** — reciprocal rank fusion of Rankings, with what is found in one file lifting each other. Holds Id →
-  score. Asked: `add(Ranking)`, `lift(file of)`, `top(limit)` (§5.4).
+- **`Reach`** — what depends on declarations, over all the code: `find_dependents(Declaration, depth)`,
+  `find_tests(Paths)`, `find_tests_calling(Paths)` (§4). It is recursive SQL over Usages, Declarations and
+  Mentions, with Dependents as its pieces (§5.3).
+- **`Fusion`** — rankings made one, with what is found in one file lifting each other. Holds each Declaration with
+  its score, and each file's. Asked: `add(Ranking)`, `ranked()` (§5.4).
 
 ### The whole
 
-- **`Code`** — the last reading as kept, over one view of the Database: Stamp (none before the first), Files,
-  Declarations, Uses, Mentions, Texts, Postings, Meanings. It alone answers the questions about code, and alone
-  replaces it. Asked: the questions of §4, `missing(Model, Digests)`, `replace(reading, fresh?)`.
-- **`Store`** — the file `arch.db` (`Store::NAME`, which who keeps it asks for to find it and to leave it out of the
-  code). Holds the Database. Asked: `open`, `code()`, `notes()`, `keep`, `note`, `forget`, `copy(to)`, `close`.
+- **`Store`** — the file `arch.db` (`Store::FILE`, which who keeps it asks for to find it and to leave it out of
+  the code). Holds the Database. Asked: `open`, `copy`, `is_of(Stamp)`, `keep(Reading, Encoder?)`,
+  `about(question, Encoder?, max)`, and the collections that are read: `files`, `declarations`, `usages`,
+  `mentions`, `reach`, `notes`.
 
 ## 2. How the smaller make the larger
 
 ```
 Store
-├── Database ── Form, Snapshot, Transaction
+├── Database ── schema, statement
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
-└── Code ── Stamp
-    ├── Files ── File ── Path, Language
-    ├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span, Extent
-    ├── Uses ── Use ── Id, Line, Target
-    ├── Mentions ── Mention ── Id, Line, Name
-    ├── Texts ── Id → Digest
-    ├── Postings ── Word → (Id, count)
-    ├── Meanings ── Meaning ── Model, Digest, Vector
-    ├── Reach ── Dependents (Uses, Calls)
-    └── Fusion ── Ranking
-given: Reading (Files, declarations, Words, Texts, uses, mentions), Embedder, Question, Pattern, Selector, Directory
+├── Stamp
+├── Files ── File ── Path, Language
+├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span (Line), Place
+├── Usages ── Usage ── Declaration, Line, Target ── Extent
+├── Mentions ── Mention ── Declaration, Line
+├── Reach ── Dependent ── Extent
+├── Postings, Embeddings ── Texts ── Digest
+└── Fusion ── Ranking
+given: Reading (Stamp, graph, documents, mentions), Encoder, Question, Pattern, Selector, Directory
 ```
 
 ## 3. The order
 
 | Layer | Concepts | Needs |
 |---|---|---|
-| 0 `db` | Database, Form, Snapshot, Transaction | nothing of the store |
-| 1 values | §1 primitives | nothing |
-| 2 entities | File, Declaration, Target, Use, Mention, Text, Meaning, Note, Embedder | 1 |
-| 3 the reading | Reading | 1, 2 |
-| 4 collections | Files, Declarations, Uses, Mentions, Texts, Postings, Meanings, Notes | 0, 1, 2 — each only its own entity |
-| 5 following and ranking | Dependents, Reach (Declarations, Uses, Mentions); Fusion (Ranking, Id) | 1, 2, 4 |
-| 6 the code | Code | 0, 1, 2, 3, 4, 5 |
-| 7 the store | Store | 0, 1, 3, 4 (Notes), 6 |
+| 0 `db` | Database, schema, statement | nothing of the store |
+| 1 values | Id, Line, Span, Digest, Directory, Kind's lists | nothing |
+| 2 entities | File, Declaration, Target, Usage, Mention, Dependent, Stamp, Texts, Extent | 0, 1 |
+| 3 collections of code | Files, Declarations, Usages, Mentions, Reach | 0, 1, 2 — each its own table, joined with others in its queries |
+| 4 search | Encoder, Postings, Embeddings, Fusion | 0, 1, 2 |
+| 5 the root | Reading, Note, Notes, Store | 0 to 4 |
 
-Every need, by concept: Database → Form, Snapshot, Transaction. Values → values below them in the table. File →
-Path, Language. Declaration → Id, Path, Kind, Name, Qualified, Signature, Span, Extent. Target → Id, Extent. Use →
-Id, Line, Name, Target. Mention → Id, Line, Name. Text → Digest. Meaning → Model, Digest, Vector. Note → Anchor,
-Author. Embedder → Model, Vector. Reading → Stamp, File, Declaration, Use, Mention, Text, Words. Each
-collection → the view, its entity and its values. Dependents → Declarations, Uses, Mentions. Reach → Declarations,
-Dependents. Fusion → Ranking, Id, Path. Code → its collections, Reach, Dependents, Fusion, Reading, the view. Store
-→ Database, Form, Code, Notes, Reading, Embedder. None of these comes back to itself.
+**Modules.** Layer 0 is `db`. Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the other
+way round. The root holds Reading, Note, Notes and Store; Notes needs `code` for the Directory, and Store needs all.
+No collection knows the Store or the Reading: the Store gives each the Database, and the parts of the Reading
+they keep. None of these comes back to itself.
 
 Where two seemed to need each other, a value stands between them, and only the higher one knows it:
 
-- A Declaration and its holder: the holder, Qualified and Extent are values fixed at keeping; no Declaration knows
-  another.
-- Uses and Declarations ("in it", "most used"): Uses take an Extent or an Id; Code counts the uses.
-- Notes and Declarations: a note is on an Anchor, not on an Id.
-- Meanings and Texts: both know the Digest; neither knows the other.
-- Remaking and Notes: the Form names the tables that outlive it; the Database copies the columns both forms share,
-  and knows no Note.
-- The reading and the code: the Reading gives entities; Code keeps them, and no collection knows the Reading.
-- Code and Store: Store makes Code over a view; Code knows no Store.
-
-**Modules.** Layer 0 is the module `db`, of its own. Layers 1, 2, 4 and 5 are three namespaces: `code` (Path to
-Span, Signature, Place, Stamp, Id, Extent, Pattern, Selector, File, Declaration, Target, Use, Mention, Files,
-Declarations, Uses, Mentions, Dependents, Reach), `search` (Word, Words, Digest, Model, Vector, Question, Ranking,
-Text, Meaning, Embedder, Texts, Postings, Meanings, Fusion), `notes` (Author, Anchor, Note, Notes). `search` and
-`notes` need `code`; `code` needs neither; they need each other not at all. Reading, Code and Store are the root,
-`store`, which needs all three.
+- A Declaration and its holder: the holder is an id kept with it, and Qualified a text worked out when kept.
+- Uses and declarations ("in it", "most used"): Usages take an Extent; Declarations count uses in a query.
+- Notes and declarations: a note is on an Anchor, not on an Id.
+- Embeddings and declarations: both know the Digest.
+- Remaking and notes: the schema names the tables that survive it, and copies the columns both forms share.
 
 ## 4. The main flows
 
 ```
 Store.open(path):
-    database = Database.open(path)                         -- made when absent
-    if database.form ≠ FORM:
-        with database.write() as t:                        -- ≤ 1 minute, else Busy
-            if database.form ≠ FORM: database.remake(FORM) -- of several, one remakes; the others find it done
-                                                           -- notes, meanings kept by shared columns; code gone
-Store.code():   Code(database.snapshot())
-Store.notes():  Notes(database.snapshot())
+    database = Database.open(path)                         -- made when absent; wal, foreign keys, a minute's wait
+    if not schema.is_current (read without waiting):
+        with database.write():                             -- of several, one remakes; the others find it done
+            if not schema.is_current: schema.remake        -- survivors kept by shared columns; code gone
 
-Store.keep(reading, embedder?):
-    if reading.problems() → Malformed(first problem)
-    fresh = {}                                                    -- Digest → Vector, by embedder.model
-    loop:                                                         -- a minute after first waiting, Busy
-        if embedder:
-            missing = self.code().missing(embedder.model, reading.digests()) − fresh
-            fresh += embedder.vectors(reading.texts(missing))     -- outside the lock; fails → Embedder(why), nothing changed
-        with database.write() as t:                               -- ≤ 1 minute, else Busy
-            if embedder and Code(t).missing(embedder.model, reading.digests()) − fresh:
-                abandon t; continue                               -- another keeper dropped some meanwhile
-            Code(t).replace(reading, embedder ? (embedder.model, fresh) : none)
-            → Kept                                                -- committed, or nothing at all
+Store.keep(reading, encoder?):
+    texts = Texts(reading.documents)                       -- each digest taken once
+    with database.write():                                 -- all or nothing; the encoder is asked inside it
+        files, declarations (with qualified, digest), usages, mentions, postings .replace(the reading's)
+        if encoder: embeddings.update(encoder, texts)      -- after the declarations, whose digests say what is gone
+        stamp.keep(reading.stamp)
 
-Code.replace(reading, fresh?):
-    files, declarations, mentions .replace(the reading's)
-    uses.replace(reading.uses(), one per (user, line, written, target))
-    texts.replace(Id → Digest); postings.replace(Id → reading.words(i))
-    if fresh (model, vectors): meanings.put(model, vectors); meanings.keep_only(model, reading.digests())
-    stamp = reading.stamp
+Embeddings.update(encoder, texts):
+    forget those of another model, and those of a digest no declaration has
+    give encoder only the texts with no vector yet, in the order of their digests; keep what it makes
 
-Code.missing(model, digests):  meanings.find_missing(model, digests)
+is of (stamp):   stamp is kept                             -- none before the first keeping
 
-is of (stamp):   code.stamp = stamp                              -- no stamp before the first keeping
+the one (selector):                                        -- Declarations.get_named
+    a file whose path is the whole selector → it
+    (path, own) = split at the last `:`, or ("", selector)
+    candidates, as declared, never files or impls, in path when there is one:
+        own is digits → those beginning on that line
+        else → those called own, or called its last part after a `.`
+    if own has a `.`: only those whose Qualified is own, or ends in `.own`
+    none → "`x` is nothing that is declared here"; one → it; more → "`x` is several: ask for one by its line" with
+    each Place and Signature
 
-the one (selector):
-    for r in selector.readings():
-        if r has a path and not files.has(path): continue
-        File(p)      → One(declarations.get_file(p))
-        At(p, n)     → answer(declarations.find_at(p, n) without files and impls)
-        Named(p?, x) → answer(declarations.find_named(x, p) ∪ declarations.find_ending(x, p), without files, impls)
-    answer: none → Nothing("`x` is nothing that is declared here"); one → One;
-            more → Several(each Place and Signature, as declared)
+called so (pattern, max):
+    the name in small letters fits the pattern (a part of it, or the whole with `*`), never impls;
+    called just so first, then the most uses of it, then as declared; the first max
 
-called so (pattern, limit):
-    declarations.find_called(pattern) without impls,
-    ordered by: name folded equals pattern folded first, then count of uses of (d) most first, then Id; first limit
+in a file (path):       declarations.find_outline: as declared, no file, field or enum member
+all in a file (path):   declarations.find_in_file: as declared, the file first
+how many:               declarations.count, files counted
+files under (dir):      files.find_under(dir), by path
 
-in a file (path):     declarations.find_in(path) whose kind shows in a file (§5.1), as declared
-how many:             declarations.count
-files under (dir):    files.find_under(dir), each with its Language and tests
+uses of (d):   with d's extent: the usages whose target is in it and whose user is not, by user then line;
+               one per user, name and line
+uses by (d):   with d's extent: the usages whose user is in it and whose target is not in it or not certain
 
-uses of (d):   uses.find_into(d.extent) whose user ∉ d.extent, by user then line
-uses by (d):   uses.find_from(d.extent) whose target is certain and outside d.extent, by user then line
-
-maybe uses (d):
+maybe uses (d):                                            -- Mentions.find_of
     if d is a file: none
-    ms = mentions.find_named(d.name) whose by ∉ d.extent
-    if d is callable and some of ms are called: only those
-    by who, then line
+    mentions of d.name, not by d itself, by who
+    if d is callable and some are called: only those
 
 unused (dir):
-    for f in files.find_under(dir), by path, not of tests:
-        for d in declarations.find_in(f.path), as declared, whose kind may be unused (§5.1),
-                not test code, not implementing:
-            other(x) = x ∉ d.extent
-            used = uses.find_into(d.extent) has a user other
-                or some n in declarations.find_named(d.name), n ≠ d: uses.find_of(n.id) has a user other
-                or uses.find_unresolved_writing(d.name) has a user other
-                or mentions.find_named(d.name) has a by other
-            if not used: give d
+    as declared, in files under dir that are not of tests: what is not of a kind left out (§5.1), not test code,
+    not there as its holder implements something,
+    and that no use of anything called the same has a user other than itself,
+    and that no mention of its name has a writer other than itself
 
-Reach.of(seeds, steps?, dependents):                  -- each Id enters once, and there are finitely many
-    inside = all Ids of the seeds' extents; seen = inside
-    zero = lift(inside) − seen; record zero at 0; seen += zero
-    front = inside ∪ zero; step = 0
-    while front and (no steps or step < steps):
-        step += 1
-        next = (∪ of d.users(front) for d in dependents) − seen
-        next = (next ∪ lift(next)) − seen; record next at step; seen += next; front = next
-    give recorded, by step, then Id
+reach (d, depth):                                          -- Reach.find_dependents, recursive SQL
+    reached = d's extent at 0
+            ∪ users of what is reached, at its depth + 1, while that depth < depth
+            ∪ holders of what is reached (§5.3), at the same depth
+    give each once at its least depth, not in d's extent, by depth then as declared
 
-lift(ids): until nothing is added:
-    a member adds its holder; anything adds each callable in declarations.find_enclosing(it)
+tests of (paths):                                          -- Reach.find_tests
+    reached = all declared in the files at paths ∪ who uses one of those files as a whole (`import bank`)
+            ∪ users of what is reached ∪ holders of what is reached
+    give the paths of the files of what is reached that is test code or in a file of tests, once each, by path
+tests of (paths), by calls too:                            -- Reach.find_tests_calling
+    the same, where also who calls a function or a method that is reached, by its name alone, is reached
 
-reach (d, steps):   Reach.of([d.extent], steps, [Uses])
+about (question, encoder?, max):
+    fusion.add(postings.rank(question, 1000))
+    if encoder: fusion.add(embeddings.rank(encoder.name, encoder.vectors([question]), 1000))
+    give fusion.ranked() without files and impls, the first max
 
-tests of (paths, with calls?):
-    seeds = declarations.get_file(p).extent for each kept p     -- whole files, so `import bank` reaches from a seed
-    dependents = [Uses] + (with calls ? [Calls] : [])
-    found = Ids of seeds ∪ Reach.of(seeds, no limit, dependents)
-    tests = those d in found that are test code, or whose files.get(d.path) is of tests
-    give files.get(d.path) of each test, once each, by path
-
-about (question, limit):
-    fusion = Fusion()
-    fusion.add(postings.rank(question.words) without files and impls)
-    if question has a vector:
-        fusion.add(the Ids of texts.find_with(g) for g in meanings.find_nearest(question.model, question.vector),
-                   in that order, without files and impls, first 10 × limit)
-    fusion.lift(id → declarations.get(id).path)
-    give fusion.top(limit)
-
-notes of (path):     notes.find_of(path)
-all notes:           notes.find_all
-notes by (author):   notes.find_by(author)
-note (anchor, author, text):  with database.write() as t: Notes(t).add(anchor, author, text)
-forget (author, paths):       with database.write() as t: Notes(t).forget(author, paths)
-copy (to):           database.backup(to)      -- from one snapshot, written beside `to`, then renamed onto it
-close:               database.close()
+notes:   find_under(dir) and find_by_author(author) by path then as noted; find_in_file(path) as noted
+note:    add(note): what its author said on the same anchor goes, and it comes
+forget:  forget(author, paths): all the author said on those files
+copy:    database.copy(to): `vacuum into`, whoever else has it open
 ```
 
 ## 5. Where the cases differ
 
-**5.1 `Kind`.** All share a name and these traits; each kind is one row, and a kind not in the table is
-*ordinary*. One more is one row.
+**5.1 `Kind`.** Each question leaves out kinds by a list of `graph::Kind`: `CALLABLES` (function, method),
+`MEMBERS` (field, enum member), `CONTAINERS` (file, impl: what is shown by what is in it). A kind in none of the
+lists is ordinary.
 
-| Kind | called so | the one | in a file | may be unused | in reach |
-|---|---|---|---|---|---|
-| file | by its name, the last segment of its path | by path only | no | no | — |
-| impl | no | no | yes | no | — |
-| module | yes | yes | yes | no | — |
-| function, method (*callable*) | yes | yes | yes | yes | holds what is reached in it; calls are its dependents |
-| field, enum member (*member*) | yes | yes | no | no | lifts to its holder |
-| class, enum, ordinary | yes | yes | yes | yes | — |
+| Kind | called so | the one | in a file | may be unused | in reach | about |
+|---|---|---|---|---|---|---|
+| file | by its name | by path only | no | no | — | no |
+| impl | no | no | yes | no | — | no |
+| module | yes | yes | yes | no | — | yes |
+| function, method (*callable*) | yes | yes | yes | yes | what is reached in it reaches it; calls by name reach it, for tests | yes |
+| field, enum member (*member*) | yes | yes | no | no | reaching it reaches its holder | yes |
+| ordinary | yes | yes | yes | yes | — | yes |
 
-**5.2 `Target`** of a use. All are what a use is of; they differ in whether they are certain and shown.
+**5.2 `Target`** of a use, as read from its row: the declaration it is of when that is certain, else the package,
+else the library, else Unresolved.
 
-| Target | certain | in uses by | counts for unused |
+| Target | in uses of | in uses by | counts for unused |
 |---|---|---|---|
-| Declaration (an Id; a file when `import bank`) | yes | when outside | when it is in it, or is a namesake |
-| Package (`requests`) | yes | yes | no |
-| Library (`std`) | yes | yes | no |
-| Unresolved (of several, unknown, or only of a file) | no | no | by the name it writes |
+| Declaration | when in it, from outside | when outside | when it is the declaration or a namesake of it |
+| Package (`requests`) | no | yes | no |
+| Library (`std`) | no | yes | no |
+| Unresolved (several, a file but not what in it, unknown) | no | yes | no |
 
-Which of the unresolved it is was never asked, so it is not kept. One more target is one row and one variant.
+A use of a file and not of what in it is kept with its file, and counts for the tests of that file.
 
-**5.3 `Dependents`** — who depends on a declaration, as `Reach` follows it. *Uses*: the users of
-`uses.find_into(x.extent)` for each x in the front. *Calls*: the `by` of `mentions.find_called(x.name)` for each
-callable x in the front. One more is one more kind that answers `users`; `Reach` does not change.
+**5.3 Dependents** — who depends on what is reached, as `Reach` follows it. *Users*: who uses what is reached,
+certainly. *Holders*: the holder of a member that is reached, and the function or method that holds what is
+reached. *Callers*: who calls, by its name alone, a function or a method that is reached; only for the tests by
+calls too.
 
-**5.4 Rankings** of `about`. All give a Ranking; `Fusion` treats them alike. *Words*: BM25 (k1 = 1.2, b = 0.75)
-over each declaration's Words, all that have a word of the question; a question of no words ranks nothing.
-*Meaning*: cosine to the question's Vector, of the question's Model only, the nearest 10 × limit. One more is one
-more `add`. Fusion: score(d) = Σ over rankings 1 / (60 + rank of d there); lifted, final(d) = score(d) + 0.1 × Σ
-score of the others found in d's file; `top` orders by final, then Id.
+**5.4 Rankings** of `about`. *Words*: the question cut by `graph::Terms`, each word quoted and any of them enough
+(`OR` and `NOT` are words), ranked by FTS5's bm25 over each declaration's words, the first 1000. *Meaning*: the
+cosine distance of the question's vector to those the same Model made, nearest first, the first 1000. Fusion: a
+declaration's score is Σ over rankings of 1 / (K + its place there), places from 0, K = 20; each file's is Σ over
+rankings of 1 / (K + how many files came first in that ranking); the final score is the declaration's and its
+file's; `ranked` orders by it, then by Id.
 
-**5.5 Answers.** The one: `One | Several(places) | Nothing(why)`. Keeping: `Kept | Busy(a minute passed) | Malformed(the problem) | Embedder(why, from outside) |
-Io(why, from outside)`. Noting and forgetting: `Done | Busy | Io`. Selector readings, tried in order, the first
-whose path is kept deciding: the whole text as a path; `path:line` (split at the last `:`, digits after it);
-`path:name` (split at the last `:`); the whole text as a name.
+**5.5 Answers.** The one: a Declaration, or an error that says it is nothing or several. Everything else that can
+fail (the file cannot be read or written, another writer kept it a minute) is an error with its cause.
 
 ## Decided
 
-- The holder given must be the one the lines say: within a file, declarations come by first line, then longer
-  first, then as given; spans never cross; each path is one file; each file has one declaration of kind file, first
-  of it, holding all of it; each reference is in the reading. Else keeping is Malformed and changes nothing. So all
-  a declaration holds follows it at once, and an Extent is a range.
-- A file's Name is the last segment of its path, whatever the reader called it.
-- "In it" means at any depth. "Itself", for uses, unused and reach, is it and what is in it.
-- With `*`, the pattern fits the declaration's name whole; without, a part. Exact match in **called so** is equal
-  when folded; in **the one** and for namesakes, equal as written. "Most used" is the number of **uses of** it.
-- For **unused**, a namesake counts by the certain uses of it alone, not of what is in it: the requirement counts a
-  use of what is called the same.
-- An unresolved use writes the last identifier of its written name; package and library uses count for no
-  namesake.
-- Reach holds both what was reached in a function and the function. Tests of a file include the tests in it; a
-  test's file is given, whether or not the whole file is of tests.
-- Words come per declaration, split by the reader; the store folds and stems them, and splits a question by
-  `Word::split`, which it offers to the reader. No word is dropped. Words live in Postings, per Id; a Text is only
-  for meaning, and its text is not kept: nobody asks for it.
-- By words, all that have a word are ranked, so no depth cuts what a file's lift could raise; by meaning, every
-  declaration is near to some degree, so only the nearest 10 × limit are found.
-- An unread store is code with no stamp and nothing in it: it is of no stamp, and finds nothing.
-- The embedder is asked before the writer's lock, so its time never counts against another writer's minute. A
-  keeper that finds, once it writes, that another dropped meanings it needs asks the embedder again for those only;
-  a minute after it first waited without keeping, it is Busy.
-- Questions about one take a Declaration this Code gave.
+- The reading is kept as it is given. The design checked it (one file declaration first, holders by lines, spans
+  that never cross) and refused a malformed one; nothing asked for that, and today's store never refused one, so it
+  does not. An Extent is therefore a recursive table of what holds what, not a range of Ids.
+- An Id is the node's ordinal in the reading, and stale Ids are not told apart: nobody asks by an Id, and the
+  requirement to was taken out.
+- The encoder is asked inside the writing, as before: a keeper waits for the model while it holds the lock.
+- The words are ranked by `SQLite`'s FTS5 with its porter stemmer, and fused with K = 20 and a lift by the first
+  places of each file, as before; the design's BM25 by hand, Snowball, k = 60 and lift of 0.1 would have given
+  other answers.
+- Unused is as before: a namesake's use or a mention counts when its user or writer is anything but the
+  declaration itself, not anything outside its extent.
+- There is no `Code` beside the Store: it would only have handed out the collections, and the Store already holds
+  the Database and keeps the reading. There is no Snapshot: each question is one query under the connection's
+  lock.
+- What a declaration's text is known by is a column of the declaration, not a table of Texts; `Texts` is made of
+  a reading only to keep it.
+- Pattern, Selector, Name, Path, Language, Author and Anchor are text: each is asked in one place, and that place
+  says how it is read.
+- The note's qualified name stays in the column `symbol`, so that notes of older files come along. The table of
+  vectors is `embedding`, keyed by `digest`; those kept as `meaning` before are made again once.
+- The question is compared only with vectors of the encoder's own model.
+- `Reading` carries the stamp with the code, so `keep` takes what was read and the encoder, and no more.
