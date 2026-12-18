@@ -9,8 +9,9 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Line, Path, Pattern, Place, Programs, Repository, Verdict,
+    Config, Finding, Line, Path, Place, Programs, Repository, Verdict,
     dependency::{Purpose, Source},
+    reference::Pattern,
 };
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
@@ -26,7 +27,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     let hint = format!("what may be: {allowed}");
     for path in &place.files {
         let carried = carried(repository, path).into_iter();
-        let wrong = carried.filter(|(name, _)| allowed.find(name).is_none());
+        let wrong = carried.filter(|(name, _)| allowed.find(name.as_str()).is_none());
         found.extend(wrong.map(|(name, way)| {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
             let by =

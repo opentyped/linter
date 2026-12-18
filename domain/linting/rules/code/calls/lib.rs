@@ -6,7 +6,7 @@
 //!
 //! Where a language has macros, a call inside a macro's arguments is not seen.
 
-use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict, code::Shape};
+use sdk::{Config, Finding, Place, Programs, Repository, Verdict, code::Shape, reference::Pattern};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let denied = Pattern::from(config.texts()?);
@@ -18,7 +18,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     for path in &place.code {
         let nodes = repository.code(path).nodes();
         for call in nodes.iter().filter(|node| node.shape == Shape::Call) {
-            let Some(glob) = denied.find(&call.text) else {
+            let Some(glob) = denied.find(call.text.as_str()) else {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));

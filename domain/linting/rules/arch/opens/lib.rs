@@ -5,7 +5,7 @@
 //! opens "react"
 //! ```
 
-use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict};
+use sdk::{Config, Finding, Place, Programs, Repository, Verdict, reference::Pattern};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(config.texts()?);
@@ -13,7 +13,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     for path in &place.code {
         let all = repository.code(path).references().into_iter().filter(|one| one.imported);
         let of = all.filter_map(|one| Some((one.line, of(one.name.text())?)));
-        let wrong = of.filter(|(_, of)| allowed.find(of).is_none());
+        let wrong = of.filter(|(_, of)| allowed.find(of.as_str()).is_none());
         found.extend(wrong.map(|(line, of)| {
             Finding::at(path, line, format!("imports everything of `{of}`"))
                 .hint("name what it uses")

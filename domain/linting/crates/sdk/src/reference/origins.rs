@@ -1,6 +1,6 @@
 use std::{fmt, ops::Deref};
 
-use crate::Origin;
+use super::Origin;
 
 /// What one name stands for: one of these.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

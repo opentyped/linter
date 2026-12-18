@@ -1,13 +1,19 @@
+//! A name written in a file, and where it leads.
+
 mod name;
+mod named;
 mod origin;
 mod origins;
+mod pattern;
 mod target;
 
 use std::fmt;
 
 pub use name::Name;
+pub use named::Named;
 pub use origin::Origin;
 pub use origins::Origins;
+pub use pattern::Pattern;
 pub use target::Target;
 
 use crate::{Line, Path, bindings::opentyped::linter::code};
@@ -32,14 +38,26 @@ pub struct Reference {
 impl Reference {
     /// Whether it is of something the project declares, by its name alone: an `exec` declared here is not
     /// the `exec` a spec denies.
-    #[must_use]
-    pub(crate) fn is_own(&self) -> bool {
+    fn is_own(&self) -> bool {
         matches!(self.target, Target::File(_)) && self.name.prefixes().count() == 1
     }
 
     /// The packages from outside it is of: those of what it stands for, then its own.
     pub fn packages(&self) -> impl Iterator<Item = &str> {
         self.origins.packages().chain(self.target.package())
+    }
+}
+
+/// A glob names what it is or is in, the package it leads to, or what it stands for, taken as from outside.
+/// Nothing names what the project declares itself.
+impl Named for Reference {
+    fn is_named(&self, glob: &str) -> bool {
+        if self.is_own() {
+            return false;
+        }
+        let outside = !self.target.in_project();
+        leads(glob, &self.name, &self.target, outside)
+            || self.origins.iter().any(|origin| leads(glob, &origin.name, &origin.target, true))
     }
 }
 
@@ -65,4 +83,11 @@ impl From<code::Reference> for Reference {
             imported: told.imported,
         }
     }
+}
+
+/// Whether `glob` names what `name` is or is in, the package `target` is, or, where it is `outside` the
+/// project, some of all that `name` opens.
+fn leads(glob: &str, name: &Name, target: &Target, outside: bool) -> bool {
+    let package = target.package().is_some_and(|package| word::matches(glob, package));
+    name.is(glob) || package || outside && name.opens(glob)
 }

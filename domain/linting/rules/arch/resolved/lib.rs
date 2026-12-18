@@ -10,7 +10,8 @@
 //! What is not is a mistake, generated code, or a package nobody declared.
 
 use sdk::{
-    Config, Finding, Path, Pattern, Place, Programs, Reference, Repository, Target, Verdict,
+    Config, Finding, Path, Place, Programs, Reference, Repository, Verdict,
+    reference::{Pattern, Target},
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {

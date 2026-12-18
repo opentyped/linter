@@ -11,7 +11,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Verdict};
+use sdk::{
+    Config, Finding, Layer, Line, Path, Place, Programs, Repository, Verdict, reference::Pattern,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = Pattern::from(config.texts()?);
@@ -46,7 +48,7 @@ const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 fn uses(repository: &Repository, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
     let mut told = BTreeSet::new();
     let confined = repository.code(path).references().into_iter().filter(|reference| {
-        globs.naming(reference).is_some() && told.insert(reference.name.text().to_owned())
+        globs.find(reference).is_some() && told.insert(reference.name.text().to_owned())
     });
     confined.map(|reference| (reference.line, reference.to_string())).collect()
 }

@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict};
+use sdk::{Config, Finding, Place, Programs, Repository, Verdict, reference::Pattern};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let denied = Pattern::from(config.texts()?);
@@ -18,7 +18,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     for path in &place.files {
         let mut told = BTreeSet::new();
         for reference in repository.code(path).references() {
-            let Some(glob) = denied.naming(&reference) else { continue };
+            let Some(glob) = denied.find(&reference) else { continue };
             if !told.insert(reference.name.text().to_owned()) {
                 continue;
             }

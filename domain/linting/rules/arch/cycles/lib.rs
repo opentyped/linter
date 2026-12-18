@@ -11,7 +11,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Target, Verdict};
+use sdk::{
+    Config, Finding, Path, Place, Programs, Reference, Repository, Verdict, reference::Target,
+};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
