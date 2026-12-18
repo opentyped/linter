@@ -58,37 +58,52 @@
 //! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
 //! `linter accept` was last run: later checks tell only what is new.
 
-/// What a spec is and how it is written, in Markdown: what this file starts with.
-#[must_use]
-pub fn about() -> String {
-    config::about(include_str!("about.rs"))
+use crate::point::Point;
+
+/// What the spec's own words mean, as points: what this file starts with.
+#[derive(Clone, Debug)]
+pub struct Glossary(String);
+
+impl Glossary {
+    /// All of it, in Markdown.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+
+    /// What of it speaks of `word`, a word of a spec itself as `tests`, under a line that says it is one; nothing when
+    /// no point does.
+    #[must_use]
+    pub fn about(&self, word: &str) -> Option<String> {
+        let points: Vec<Point> =
+            self.points().into_iter().filter(|point| point.speaks_of(word)).collect();
+        (!points.is_empty()).then(|| {
+            let head = format!("`{word}` is a word of arch.spec itself; `linter describe arch.spec` has all of them.\n");
+            let points = points.iter().map(|point| format!("- {point}"));
+            [head].into_iter().chain(points).collect::<Vec<_>>().join("\n") + "\n"
+        })
+    }
+
+    /// Its points, in order: each line that starts with `- `, with those that go on from it.
+    fn points(&self) -> Vec<Point> {
+        let mut points: Vec<String> = Vec::new();
+        for line in self.0.lines() {
+            match (line.strip_prefix("- "), points.last_mut()) {
+                (Some(point), _) => points.push(point.to_owned()),
+                (None, Some(last)) if line.starts_with("  ") => {
+                    last.push(' ');
+                    last.push_str(line.trim());
+                }
+                _ => {}
+            }
+        }
+        points.into_iter().map(Point::from).collect()
+    }
 }
 
-/// What of [`about`] says what `word` is, a word of a spec itself as `tests`: the points that name it. Nothing
-/// when none does.
-#[must_use]
-pub fn word(word: &str) -> Option<String> {
-    let about = about();
-    let mut points: Vec<String> = Vec::new();
-    for line in about.lines() {
-        match (line.strip_prefix("- "), points.last_mut()) {
-            (Some(point), _) => points.push(point.to_owned()),
-            (None, Some(last)) if line.starts_with("  ") => {
-                last.push(' ');
-                last.push_str(line.trim());
-            }
-            _ => {}
-        }
+/// The one there is, kept in this file.
+impl Default for Glossary {
+    fn default() -> Self {
+        Self(config::about(include_str!("glossary.rs")))
     }
-    let named = |point: &&String| {
-        [format!("`{word}`"), format!("`{word} ")].iter().any(|it| point.contains(it))
-    };
-    let said: Vec<&String> = points.iter().filter(named).collect();
-    (!said.is_empty()).then(|| {
-        let head = format!(
-            "`{word}` is a word of arch.spec itself; `linter describe arch.spec` has all of them.\n"
-        );
-        let points = said.iter().map(|point| format!("- {point}"));
-        [head].into_iter().chain(points).collect::<Vec<_>>().join("\n") + "\n"
-    })
 }

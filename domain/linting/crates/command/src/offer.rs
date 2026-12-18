@@ -47,7 +47,8 @@ pub struct Described {
 pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
     let name = name.to_owned();
     if name == "arch.spec" {
-        return Ok(Described { name, about: spec::about(), example: None, note: None });
+        let about = spec::Glossary::default().text().to_owned();
+        return Ok(Described { name, about, example: None, note: None });
     }
     let entry = Catalog::own()?.and_then(|catalog| catalog.find(&name).cloned());
     let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
@@ -67,7 +68,7 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
         return Ok(Described { name, about, example: entry.example, note });
     }
     // Neither a rule nor a language: one of the words a spec is written with, or nothing.
-    let about = own.or_else(|| spec::word(&name)).with_context(|| {
+    let about = own.or_else(|| spec::Glossary::default().about(&name)).with_context(|| {
         format!("no rule or language, and no word of arch.spec, is called `{name}`")
     })?;
     Ok(Described { name, about, example: None, note })

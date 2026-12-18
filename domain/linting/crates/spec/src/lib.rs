@@ -1,7 +1,6 @@
 //! `arch.spec`, read: the modules a codebase is checked with, its layers, and the checks that
-//! apply in them. `about.rs` says how one is written.
+//! apply in them. `glossary.rs` says how one is written.
 
-mod about;
 mod add;
 mod architect;
 mod chain;
@@ -17,6 +16,7 @@ mod except;
 mod file;
 mod files;
 mod form;
+mod glossary;
 mod ignore;
 mod instance;
 mod language;
@@ -33,6 +33,7 @@ mod path;
 mod pattern;
 mod patterns;
 mod place;
+mod point;
 mod quoted;
 mod reason;
 mod refusal;
@@ -46,7 +47,6 @@ mod unmatched;
 mod value;
 mod word;
 
-pub use about::{about, word};
 pub use add::{Added, add};
 pub use architect::Architect;
 pub use chain::Chain;
@@ -62,6 +62,7 @@ pub use except::Except;
 pub use file::File;
 pub use files::Files;
 pub use form::format;
+pub use glossary::Glossary;
 pub use ignore::Ignore;
 pub use language::Language;
 pub use layer::Layer;
