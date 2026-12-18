@@ -5,7 +5,7 @@ use serde::Deserialize;
 use crate::{
     Template,
     architect::{Defect, Name},
-    done::Conditions,
+    work::Conditions,
 };
 
 /// An architect's file, as it is written.

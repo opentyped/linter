@@ -31,6 +31,13 @@ pub(crate) struct Query {
     pub(crate) closing: Option<String>,
 }
 
+impl Query {
+    /// `name` without what it is written between.
+    pub(crate) fn unmarked<'a>(&self, name: &'a str) -> &'a str {
+        name.trim_matches(|it: char| it.is_whitespace() || self.marks.contains(it))
+    }
+}
+
 impl fmt::Display for Query {
     /// What a rule cannot ask of the language, each on a line of its own after a line break.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

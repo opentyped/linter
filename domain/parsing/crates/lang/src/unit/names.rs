@@ -1,6 +1,6 @@
 //! What a file names.
 
-use super::{Include, Numbered};
+use super::{Include, Renumber};
 use crate::{Import, Reference};
 
 /// What a file names, not looked up yet.
@@ -14,7 +14,7 @@ pub struct Names {
     pub includes: Vec<Include>,
 }
 
-impl Numbered for Names {
+impl Renumber for Names {
     fn after(self, first: u32) -> Self {
         Self {
             references: self.references.after(first),

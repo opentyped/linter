@@ -1,6 +1,6 @@
 //! A `linter:allow` comment, which lets findings off: `linter:allow nesting -- why`.
 
-use crate::Lines;
+use crate::text::Lines;
 
 /// What one starts with, after its comment's marks.
 const ALLOW: &str = "linter:allow";
@@ -66,7 +66,7 @@ impl Allow {
 #[cfg(test)]
 mod tests {
     use super::{Allow, Reach};
-    use crate::Lines;
+    use crate::text::Lines;
 
     #[test]
     fn its_word_ends_where_its_rules_start() {

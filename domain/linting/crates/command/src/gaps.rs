@@ -15,7 +15,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::{Accepted, Arch, Linter};
 use graph::File;
-use host::{Layout, Repository};
+use host::{Places, Repository};
 use spec::{Lock, Spec, Stored, layer::Instance};
 
 use self::{hole::Hole, section::Section};
@@ -34,23 +34,23 @@ impl Gaps {
         let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
-        let layout = Layout::new(&spec, &graph);
-        let placed = graph.files.iter().zip(layout.iter().map(Vec::as_slice));
-        let placed: Vec<(&File, &[Instance])> =
-            placed.filter(|(file, _)| !own.contains(&&*file.path)).collect();
+        let places = Places::new(&spec, &graph);
+        let described = graph.files.iter().zip(places.iter().map(Vec::as_slice));
+        let described: Vec<(&File, &[Instance])> =
+            described.filter(|(file, _)| !own.contains(&&*file.path)).collect();
         // A directory stands for its files only where it holds nothing else, the spec's own files too.
         let all: Vec<&str> = graph.files.iter().map(|file| file.path.as_str()).collect();
-        let mut sections = Hole::sections(spec.layers(), &placed, &all);
+        let mut sections = Hole::sections(spec.layers(), &described, &all);
         sections.extend([
             Section::new(
                 "layers that do not `describe` what they are, or how general",
                 layers::undescribed(&spec),
             ),
             Section::new("layers with no rule of their own", layers::unchecked(&spec)),
-            Section::new("layers where no file is", layers::vacancies(&spec, &layout)),
+            Section::new("layers where no file is", layers::vacancies(&spec, &places)),
             Section::new(
                 "in no language of arch.spec",
-                unread::extensions(placed.iter().map(|(file, _)| *file)),
+                unread::extensions(described.iter().map(|(file, _)| *file)),
             ),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",

@@ -7,7 +7,6 @@ mod declarations;
 mod exports;
 mod imports;
 mod locals;
-mod marks;
 mod matches;
 mod names;
 mod namespaces;
@@ -16,7 +15,7 @@ mod pieces;
 mod references;
 mod region;
 mod specifier;
-mod text;
+mod test;
 
 use tree_sitter::Tree;
 
@@ -27,7 +26,6 @@ use self::{
     exports::exports,
     imports::imports,
     locals::locals,
-    marks::{marked, siblings, test_code, test_modules},
     matches::{Match, Matches},
     names::names,
     namespaces::namespaces,
@@ -36,31 +34,32 @@ use self::{
     references::references,
     region::Region,
     specifier::Specifier,
-    text::Text,
+    test::{siblings, test_code, test_modules, written_on},
 };
-use crate::{Language, Unit, language::Dialect};
+use crate::{Definition, Unit, language::Dialect, text::Text};
 
-/// What `tree`, the syntax of `text`, says, read with `dialect` of `language`; `stem` is the
-/// file's name without its extension. Each step takes what those before it made.
+/// What `tree`, the syntax of `text`, says, read with `dialect` of the language `definition`
+/// defines; `stem` is the file's name without its extension. Each step takes what those before
+/// it made.
 pub(crate) fn read(
-    language: &Language,
+    definition: &Definition,
     dialect: &Dialect,
     tree: &Tree,
     text: &str,
     stem: &str,
 ) -> Unit {
     let matches = Matches::of(dialect, tree, text);
-    let text = Text { language, text };
-    let declarations = Declarations::read(text, &matches, stem);
+    let text = Text { text };
+    let declarations = Declarations::read(definition, text, &matches, stem);
     let test_code = test_code(&matches, |node| declarations.declares(node));
     Unit {
-        pieces: pieces(text, &matches, &declarations),
-        names: names(text, &matches, &declarations, &test_code),
+        pieces: pieces(definition, text, &matches, &declarations),
+        names: names(definition, text, &matches, &declarations, &test_code),
         locals: locals(text, &matches, &declarations),
-        exports: exports(text, &matches),
-        namespaces: namespaces(text, &matches),
+        exports: exports(definition, text, &matches),
+        namespaces: namespaces(definition, text, &matches),
         test_modules: test_modules(text, &matches, &test_code),
-        allows: allows(text, &matches, &declarations),
+        allows: allows(definition, text, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }

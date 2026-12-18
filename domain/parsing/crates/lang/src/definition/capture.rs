@@ -101,8 +101,9 @@ impl Capture {
         matches!(self, Self::Kind(_) | Self::Shape(_)) || self.says()
     }
 
-    /// Whether it marks the declaration it stands before: an attribute, a derive, a test mark.
-    pub(crate) const fn marks(self) -> bool {
+    /// Whether it annotates the declaration it stands before: an attribute, a derive, a test
+    /// annotation.
+    pub(crate) const fn annotates(self) -> bool {
         matches!(self, Self::Attribute | Self::Derives | Self::Test)
     }
 }

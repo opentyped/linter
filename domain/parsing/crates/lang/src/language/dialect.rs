@@ -7,10 +7,9 @@ use tree_sitter::{
     wasmtime::{Engine, Module},
 };
 
-use super::Capture;
 use crate::{
     Definition,
-    definition::Grammar,
+    definition::{Capture, Grammar},
     unit::{declaration::Kind, piece::Shape},
 };
 

@@ -6,9 +6,9 @@ use spec::Stored as _;
 
 use crate::{
     Architect, Subject, Team,
-    done::Status,
     repository::Repository,
     spec::{Rule, Spec},
+    work::Status,
 };
 
 /// The team listed in its order, each with whether its work holds; then the rules of the spec it does not ask

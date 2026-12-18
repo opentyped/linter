@@ -1,14 +1,18 @@
-//! The text of a file being read, in its language.
+//! A file's text, and the places in it: its lines and its bytes.
+
+mod lines;
+mod point;
+mod span;
+mod spans;
 
 use tree_sitter::Node;
 
-use crate::{Language, Lines};
+pub(crate) use self::spans::Spans;
+pub use self::{lines::Lines, point::Point, span::Span};
 
-/// The text of a file, and the language it is written in.
+/// The text of a file.
 #[derive(Clone, Copy)]
 pub(crate) struct Text<'a> {
-    /// The language it is written in.
-    pub(crate) language: &'a Language,
     /// The text.
     pub(crate) text: &'a str,
 }
@@ -22,12 +26,6 @@ impl<'a> Text<'a> {
     /// The text of `node` on one line.
     pub(crate) fn flat(self, node: Node) -> String {
         self.text(node).split_whitespace().collect::<Vec<_>>().join(" ")
-    }
-
-    /// `name` without what it is written between.
-    pub(crate) fn unmarked(self, name: &str) -> &str {
-        let marks = &self.language.definition.query.marks;
-        name.trim_matches(|it: char| it.is_whitespace() || marks.contains(it))
     }
 
     /// What `call` calls: all of it before its `arguments`. A chain over several lines reads

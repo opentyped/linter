@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
-use super::Numbered;
-use crate::{Lines, Span};
+use super::Renumber;
+use crate::text::{Lines, Span};
 
 /// Something a file declares; the file is one too.
 #[derive(Clone, Debug, Default)]
@@ -53,7 +53,7 @@ impl Declaration {
     }
 }
 
-impl Numbered for Declaration {
+impl Renumber for Declaration {
     fn after(self, first: u32) -> Self {
         Self { parent: self.parent.after(first), ..self }
     }
@@ -87,7 +87,7 @@ impl From<DeclarationId> for u32 {
     }
 }
 
-impl Numbered for DeclarationId {
+impl Renumber for DeclarationId {
     fn after(self, first: u32) -> Self {
         Self(self.0 + first)
     }
@@ -161,9 +161,9 @@ impl Kind {
 /// How much of a declaration is test code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Test {
-    /// All of it: it is marked as test code, or is in what is.
+    /// All of it: it is annotated as test code, or is in what is.
     All,
-    /// Part of it: this many of its lines, those of what is marked as test code in it.
+    /// Part of it: this many of its lines, those of what is annotated as test code in it.
     Part(u32),
 }
 
