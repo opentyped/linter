@@ -42,8 +42,8 @@ impl File {
         }
     }
 
-    /// What its language compiles it with as one, by its path: its directory, where the files of a directory
-    /// are one namespace, `.` at the root; itself otherwise.
+    /// The path of the unit it is in: its directory, where a language has the files of a directory be one
+    /// namespace, `.` at the root; its own path otherwise.
     #[must_use]
     pub fn unit(&self) -> String {
         files::unit(self.path.text())

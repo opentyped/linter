@@ -12,7 +12,7 @@ pub struct Repository {
 }
 
 impl Repository {
-    /// What is at `path`, whether the rule is asked about it or not.
+    /// What is at `path`, any path of the repository, in the place or not.
     #[must_use]
     pub fn file(&self, path: &Path) -> File {
         let mut files = self.files.borrow_mut();

@@ -19,19 +19,19 @@ impl Command {
         Self { program: program.to_owned(), args, directory: directory.clone() }
     }
 
-    /// The program.
+    /// What runs: a program by its name, or a file of the repository when it has a `/`.
     #[must_use]
     pub(crate) fn program(&self) -> &str {
         &self.program
     }
 
-    /// Its arguments.
+    /// What it is given, in order.
     #[must_use]
     pub(crate) fn args(&self) -> &[String] {
         &self.args
     }
 
-    /// Where it runs.
+    /// The directory of the repository it runs in.
     #[must_use]
     pub(crate) const fn directory(&self) -> &Path {
         &self.directory

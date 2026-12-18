@@ -6,8 +6,8 @@ use location::Location;
 
 use crate::{Line, Path, bindings};
 
-/// One thing a rule found wrong, and how to fix it when that is known. The wordings every rule shares are its
-/// constructors, so that no rule spells them itself.
+/// One thing a rule found wrong, and how to fix it when that is known. What several rules say alike of a path
+/// is one of its constructors, so that no rule spells it itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
     location: Location,
@@ -53,7 +53,7 @@ impl Finding {
         self.hinted(Some(hint.into()))
     }
 
-    /// The same, and how to fix it when the spec says.
+    /// The same, and how to fix it when there is a hint.
     #[must_use]
     pub fn hinted(self, hint: Option<String>) -> Self {
         Self { hint, ..self }
@@ -70,5 +70,5 @@ impl From<Finding> for bindings::Finding {
     }
 }
 
-/// Where the linter has the spec.
+/// Where the linter has the spec, as `spec::Spec::FILE` says: a rule's module cannot take that crate.
 const SPEC: &str = "arch/arch.spec";

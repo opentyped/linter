@@ -50,10 +50,11 @@ impl Named for Target {
 
 impl From<code::Target> for Target {
     fn from(target: code::Target) -> Self {
-        let paths = |paths: Vec<String>| paths.into_iter().map(Path::from).collect();
         match target {
             code::Target::File(path) => Self::File(Path::from(path)),
-            code::Target::Several(paths_) => Self::Namespace(paths(paths_)),
+            code::Target::Several(paths) => {
+                Self::Namespace(paths.into_iter().map(Path::from).collect())
+            }
             code::Target::External(name) => Self::Package(name),
             code::Target::Library(_) => Self::Library,
             code::Target::Unknown => Self::Unknown,

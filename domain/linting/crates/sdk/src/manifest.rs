@@ -6,7 +6,7 @@ pub use offer::Offer;
 
 use crate::{Dependency, Path, bindings::opentyped::linter::packages};
 
-/// A file that says what a package needs: nothing, when the file is none.
+/// A file that says what a package needs. A path that is no manifest needs nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Manifest {
     path: Path,

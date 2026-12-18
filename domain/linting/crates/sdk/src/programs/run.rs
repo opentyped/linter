@@ -24,7 +24,7 @@ impl Run {
         Self { command, status, printed, complained, root }
     }
 
-    /// Whether it failed.
+    /// Whether it ended with a status other than 0, or by a signal.
     #[must_use]
     pub fn failed(&self) -> bool {
         self.status != Some(0)

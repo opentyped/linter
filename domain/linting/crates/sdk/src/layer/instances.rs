@@ -7,7 +7,7 @@ use super::Instance;
 pub struct Instances(Vec<Instance>);
 
 impl Instances {
-    /// The innermost.
+    /// The one nearest the path, the last; none where it is in no layer.
     #[must_use]
     pub fn innermost(&self) -> Option<&Instance> {
         self.0.last()
