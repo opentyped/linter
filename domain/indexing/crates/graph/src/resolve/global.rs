@@ -1,16 +1,14 @@
-//! Names where no file is a module: what is declared has one qualified name, and a shorter one where
-//! it is written, beside it, and where an import gives it that. They are looked up from the
-//! inside out: what is nearer hides what is further.
+//! The lookup where no file is a module: what is declared has one qualified name, and a shorter
+//! one where it is written, beside it, and where an import gives it that. Names are looked up from
+//! the inside out: what is nearer hides what is further.
 
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::{DeclarationId, Given, Import, Inheritance, Kind, Outer, Path, Root};
 
-use super::{
-    Qualified, Resolution, Resolver, Role, Site, Supertypes, Want,
-    sight::{self, Sight},
-};
+use super::sight::{self, Sight};
+use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
 use crate::{
     Declaration, Name,
     symbol::{ImportMap, kept},

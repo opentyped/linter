@@ -2,9 +2,9 @@
 //! around it where files are modules, and by its qualified name where none is.
 
 mod binding;
+mod global;
 mod locator;
 mod look;
-mod namespace;
 mod qualified;
 mod resolution;
 mod resolver;

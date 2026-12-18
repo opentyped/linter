@@ -1,6 +1,6 @@
 //! What the page is told. `ui/src/model/sent.ts` is written from these types.
 
-use graph::Links;
+use graph::Ties;
 use std::collections::HashMap;
 
 use anyhow::Result;
@@ -36,8 +36,8 @@ impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Repository { root, spec, graph, .. } = Setup::locked(arch)?.repository()?;
-        let links = Links::of(&graph);
-        let clusters = links.clusters(&graph)?;
+        let ties = Ties::of(&graph);
+        let clusters = ties.clusters(&graph)?;
         let mut cluster_of = HashMap::new();
         for (at, cluster) in clusters.iter().enumerate() {
             cluster_of.extend(cluster.iter().map(|path| (*path, at)));
@@ -62,9 +62,9 @@ impl Sent {
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
-        let links = links.iter().filter_map(|link| {
-            let (from, to) = (*number.get(&link.from)?, *number.get(&link.to)?);
-            Some([from, to, link.count as usize, usize::from(link.sure)])
+        let links = ties.iter().filter_map(|tie| {
+            let (from, to) = (*number.get(&tie.from)?, *number.get(&tie.to)?);
+            Some([from, to, tie.count as usize, usize::from(tie.sure)])
         });
         let name = root.file_name().map(|name| name.to_string_lossy().into_owned());
         Ok(Self {

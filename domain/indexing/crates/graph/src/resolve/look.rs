@@ -4,9 +4,7 @@
 use itertools::Itertools as _;
 use lang::{DeclarationId, Here, Import, Path};
 
-use super::{
-    Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, locator, namespace,
-};
+use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
 use crate::{Name, Target};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
@@ -18,7 +16,7 @@ pub(crate) fn look(
 ) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.imports;
     if imports.here == Here::Nothing {
-        return namespace::look(resolver, site, want, path);
+        return global::look(resolver, site, want, path);
     }
     let written = || Name::new(&path.text);
     match want.role {

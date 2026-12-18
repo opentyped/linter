@@ -21,7 +21,7 @@ mod signature;
 mod symbol;
 mod target;
 
-pub use coupling::{Link, Links};
+pub use coupling::{Tie, Ties};
 pub use declaration::{Declaration, ParamType, Types};
 pub use file::File;
 pub use graph::Graph;
