@@ -3,10 +3,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::{
-    Notes,
-    code::{
-        Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References, Snapshot,
-    },
+    Notes, Snapshot,
+    code::{Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References},
     database::Database,
     search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };

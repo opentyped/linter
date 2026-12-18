@@ -9,13 +9,15 @@ mod database;
 mod note;
 mod notes;
 mod search;
+mod snapshot;
 mod store;
 
 pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Line, Mention,
-    Mentions, Reference, References, Snapshot, Span, declaration, dependents, reference,
+    Mentions, Reference, References, Span, declaration, dependents, reference,
 };
 pub use note::Note;
 pub use notes::Notes;
-pub use search::Encoder;
+pub use search::{Document, Encoder};
+pub use snapshot::Snapshot;
 pub use store::Store;

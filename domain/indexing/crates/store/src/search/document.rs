@@ -1,16 +1,10 @@
-//! The text of each declaration. Every line is of one, the innermost it is in, with the comment
-//! right above it.
+//! The text of each declaration, as search reads it. Every line is of one, the innermost it is in, with the
+//! comment right above it.
 
 use std::{ops::Range, path::Path};
 
 use anyhow::Result;
-use lang::{
-    DeclarationId,
-    text::Lines,
-    unit::{declaration::Kind, piece::Shape},
-};
-
-use crate::{Declaration, File, Graph, text};
+use graph::{Declaration, DeclarationId, File, Graph, Kind, Lines, Shape};
 
 /// What is written of one declaration.
 #[derive(Debug)]
@@ -32,7 +26,7 @@ impl Document {
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         let wanted = |file: &File| !file.test && !file.declarations.is_empty();
-        text::read(graph, root, wanted, |file, text| documents(graph, file, text))
+        graph::text::read(graph, root, wanted, |file, text| documents(graph, file, text))
     }
 }
 

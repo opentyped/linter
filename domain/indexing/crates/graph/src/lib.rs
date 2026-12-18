@@ -6,7 +6,6 @@
 
 mod coupling;
 mod declaration;
-mod document;
 mod file;
 mod graph;
 mod linking;
@@ -16,12 +15,11 @@ mod package;
 mod reference;
 mod resolve;
 mod symbol;
-mod text;
+pub mod text;
 mod unit;
 
 pub use coupling::{Tie, Ties};
 pub use declaration::{Declaration, ParamType, Types};
-pub use document::Document;
 pub use file::File;
 pub use graph::Graph;
 pub use lang::{

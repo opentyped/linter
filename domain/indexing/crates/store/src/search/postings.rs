@@ -1,11 +1,10 @@
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use graph::Document;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::SqliteBinOper};
 
-use super::Terms;
+use super::{Document, Terms};
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
     database::{fill, rows, run},

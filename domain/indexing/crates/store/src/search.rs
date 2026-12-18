@@ -2,6 +2,7 @@
 
 mod digest;
 mod digests;
+mod document;
 mod embeddings;
 mod encoder;
 mod fusion;
@@ -11,6 +12,7 @@ mod texts;
 
 use digest::Digest;
 pub(crate) use digests::DigestMap;
+pub use document::Document;
 pub(crate) use embeddings::Embeddings;
 pub use encoder::Encoder;
 pub(crate) use fusion::Fusion;
