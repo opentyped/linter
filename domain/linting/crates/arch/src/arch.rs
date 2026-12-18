@@ -152,7 +152,7 @@ impl Arch {
     pub fn check(&self, trust: Trust) -> Result<Report> {
         let mut report = self.lint(trust)?;
         if let Some(accepted) = self.read::<Accepted>()? {
-            accepted.know(&mut report);
+            accepted.settle(&mut report);
         }
         if spec::format(&self.text)? != self.text {
             let message = "is not written as `linter fmt` writes it".to_owned();

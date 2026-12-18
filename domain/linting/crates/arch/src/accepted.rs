@@ -36,9 +36,9 @@ impl Accepted {
         self.problems.is_empty()
     }
 
-    /// Moves the problems of `report` that were accepted to the accepted ones. One that was
-    /// accepted and is gone is a finding.
-    pub fn know(&self, report: &mut Report) {
+    /// Settles `report` with what was accepted: each finding that takes an accepted problem, while one is left, is
+    /// moved to those accepted; each accepted problem left, whose rule was asked, is a finding: it is gone.
+    pub(crate) fn settle(&self, report: &mut Report) {
         let mut seen: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
             *seen.entry(problem).or_default() += 1;
@@ -137,7 +137,7 @@ mod tests {
         })?;
         let findings = vec![found("a \"quoted\" one", 9), found("twice", 3), found("twice", 4)];
         let mut report = Report { findings, ..Report::default() };
-        accepted.know(&mut report);
+        accepted.settle(&mut report);
         // One more of what was known twice, and one that is gone.
         assert_eq!((report.accepted.len(), report.findings.len()), (2, 2));
         assert_eq!(report.findings[1].rule, "accepted");
