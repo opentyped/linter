@@ -1,5 +1,5 @@
-//! What a manifest says of its package, made whole here: a file writes paths from its own
-//! directory, and the crate has them from the root.
+//! A manifest's record: what it says of its package, made whole here. A file writes paths from its
+//! own directory, and the crate has them from the root.
 
 use word::path::along;
 

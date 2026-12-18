@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pathfinding::prelude::dfs_reach;
 
-use super::Map;
+use crate::manifests::ManifestMap;
 use crate::{Linking, Workspace, WorkspaceId, Workspaces};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
@@ -17,7 +17,7 @@ pub(crate) struct Membership<'a> {
 
 impl<'a> Membership<'a> {
     /// Who of `manifests` is a member of which of `workspaces`.
-    pub(crate) fn of(manifests: &'a Map, workspaces: &'a Workspaces) -> Self {
+    pub(crate) fn of(manifests: &'a ManifestMap, workspaces: &'a Workspaces) -> Self {
         let direct: BTreeMap<WorkspaceId, Vec<&str>> =
             workspaces.ids().map(|at| (at, taken(manifests, &workspaces[at]))).collect();
         // The workspaces its members are, by their manifests' paths.
@@ -66,7 +66,7 @@ impl<'a> Membership<'a> {
 }
 
 /// The manifests of `manifests` that the globs of `workspace` take itself: none of another family.
-fn taken<'a>(manifests: &'a Map, workspace: &Workspace) -> Vec<&'a str> {
+fn taken<'a>(manifests: &'a ManifestMap, workspace: &Workspace) -> Vec<&'a str> {
     if !manifests.is_of_family(workspace) {
         return Vec::new();
     }
