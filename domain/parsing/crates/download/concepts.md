@@ -1,7 +1,7 @@
 # Concepts: what is downloaded
 
 Designed from `requirements.md`; this says the code as it is. The crate is one namespace, `download`, its types
-named at its root (`download::Cache`).
+named at its root (`download::Address`).
 
 ## 1. The concepts
 
@@ -10,6 +10,9 @@ named at its root (`download::Cache`).
 - **`Sha256`**: 32 bytes. *Alone:* hashing (`sha2`), and reading and writing 64 hex digits. *Asked:* `of(bytes)`,
   `parse` (`FromStr`; a text that is not 64 hex digits is refused, in either case), `Display` in lowercase hex,
   `Serialize` as that, `Deserialize` of lowercase hex only (what was serialized is read back as it was written).
+- **`Address`**: an `https://` URL. *Alone:* the network (`ureq`). *Asked:* `parse` (anything else is refused),
+  `fetch()` (a minute at most, 64 MiB at most), `load(sha256, cache)`: what the cache keeps as it, or fetched, kept,
+  and refused when it is no longer that. `Display` as written.
 
 ### Entities
 
@@ -24,6 +27,18 @@ named at its root (`download::Cache`).
 |---|---|---|
 | 0 | `sha256` (Sha256) | `sha2`, `serde` |
 | 1 | `cache` (Cache) | 0, `cacache`, environment |
+| 2 | `address` (Address) | 0–1, `ureq`, network |
+
+Every edge points down. `Cache` keeps and gives without the network; `Address::load` asks the cache first.
+
+## 3. The main flows
+
+```
+address.load(sha256, cache):
+  cache.get(sha256), else bytes ← address.fetch(); found ← cache.keep(bytes); found = sha256, or refused
+
+the SHA-256 an address has now (arch's pin of a spec): cache.keep(address.fetch())
+```
 
 ## Decided
 

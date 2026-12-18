@@ -19,7 +19,6 @@ packaging.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
 thread_local.workspace = true
-ureq.workspace = true
 wasmtime.workspace = true
 
 [lints]

@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context as _, Result, ensure};
-use download::{Cache, Sha256};
+use download::{Address, Cache, Sha256};
 
 use super::Location;
-use crate::{Address, Root};
+use crate::Root;
 
 /// A module, with the SHA-256 it must have.
 #[derive(Debug)]

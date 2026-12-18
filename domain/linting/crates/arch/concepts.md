@@ -25,7 +25,7 @@ Who uses this package takes these from their own packages: it shows only what is
 
 The design's values `Digest` (a `download::Sha256`), `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are
 those of the packages below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`,
-`Module::address`): a location; one that parses as a `source::Address` is a URL, and only it is locked.
+`Module::address`): a location; one that parses as a `download::Address` is a URL, and only it is locked.
 
 ### Values
 

@@ -853,6 +853,7 @@ dependencies = [
  "cacache",
  "serde",
  "sha2",
+ "ureq",
 ]
 
 [[package]]
@@ -3320,7 +3321,6 @@ dependencies = [
  "rayon",
  "relative-path",
  "thread_local",
- "ureq",
  "wasmtime",
 ]
 

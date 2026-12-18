@@ -138,7 +138,7 @@ impl Arch {
         let spec = self.text.parse::<Spec>()?.finished()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::address) {
-            let Ok(address) = url.parse::<source::Address>() else { continue };
+            let Ok(address) = url.parse::<download::Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest,
                 None => self.cache.keep(&address.fetch()?)?,

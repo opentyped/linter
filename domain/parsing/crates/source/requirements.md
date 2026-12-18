@@ -30,8 +30,8 @@ and every program ask it.
    paths, which it reads in the languages it was built with.
 4. **Installed directories**: each with how many of the paths are in it.
 5. **Modules**: a module's bytes, from a path or an address; a definition read from one; the languages loaded from
-   definitions; the SHA-256 an address has now; one mark that changes
-   whenever a built-in definition does; one runtime for every module.
+   definitions; one mark that changes whenever a built-in definition does; one runtime for
+   every module.
 
 ## The rules it keeps
 
@@ -83,10 +83,7 @@ too. A file that does not parse as a definition is refused, naming it.
 **Modules.** A module is at an address when it starts with `https://`; otherwise it is a path from the root. A
 module of a spec at an address must be locked: one that is not is refused. A file that has a SHA-256 given must have
 it: `go.wasm is not <given>, but <found>`; one with none given is taken. An address with no SHA-256 given is refused.
-
-**Fetching.** What `download`'s `Cache` keeps under a SHA-256 is given without the network. What is not kept,
-or is kept damaged, is fetched again, and kept there; if it is no longer what was locked, it is refused: `<address>
-changed: expected sha256 <a>, found <b>`. A fetch takes a minute at most, and 64 MiB at most.
+What is at an address is had as `download` has it: kept, or fetched and kept.
 
 **The runtime** keeps what it compiles on disk, so a module is compiled once, not each run. It not starting is an
 error that says so.
@@ -96,4 +93,3 @@ error that says so.
 - A range whose end is before its start: nobody asks for one.
 - Reading in parallel, or loading a grammar once per thread: that is how, not what. Only the order of the result and
   of the error is required.
-- Any address but `https://`: nobody names one.
