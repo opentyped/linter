@@ -24,7 +24,7 @@ the notes on it, and it answers questions about all three.
 | `declaration::Subtree` | a declaration and all it holds, at any depth | its Id | as a table of a query: `with`, `ids`, `has(column)` |
 | `Pattern` | a name asked for in **called so** | text; with `*` the whole name must fit | — |
 | `Selector` | a name asked for in **the one** | text | its readings (§5.5) |
-| `search::Digest` | what a declaration's text is known by: the SHA-256 of it | 32 bytes | equality, order |
+| `embedding::Digest` | what a declaration's text is known by: the SHA-256 of it | 32 bytes | equality, order |
 | `Model` | the name of a model of meaning | text | equality |
 | `Vector` | a meaning, as a model gives it | numbers | cosine distance, in `SQLite` |
 | `Question` | what is asked in **about** | text, and the Encoder when there is one | its words (`search::Terms`) |
@@ -52,20 +52,24 @@ the notes on it, and it answers questions about all three.
 - **`dependents::Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
 - **`Note`** — what an Author wrote on an Anchor: Path, Qualified, Author, text; the order noted is its row's.
   It knows no Id, so it outlives every snapshot.
-- **`Encoder`** — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It makes the vectors
-  of the texts kept and of the question asked, so both are of one model.
+- **`Encoder`** (`embedding`) — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It
+  makes the vectors of the texts kept and of the question asked, so both are of one model.
+- **`Document`** (`search`) — what search reads of a declaration that has a text: its id, its title (its name
+  with the one around it) and its text (its file's path, then its lines and the comments right above, less those
+  of what is in it that has its own and of test code). `Document::all(graph, root)` makes them, reading the files
+  through graph's `text::read`; the index asks for them and hands them over in the Snapshot.
 
 ### The snapshot
 
 - **`Snapshot`** — the code as read, given whole: its Fingerprint, the graph (files, declarations, references),
-  the documents (the text and words of each declaration that has one) and the mentions. It is kept as it is given:
+  the Documents and the mentions. It is kept as it is given:
   nothing in it is checked. The index makes the Fingerprint (`index::fingerprint::of`), asks `is_of` with it, and
   keeps by it.
 
 ### Collections and indexes
 
 Each that the Store hands out holds the Database, and answers each question in one read of it; each that is kept
-is replaced in the writing of `Store::keep`. Postings and Embeddings, which only the Store asks, are reached on the
+is replaced in the writing of `Store::keep`. Postings and Vectors, which only the Store asks, are reached on the
 connection of a read or of that writing. `find_*` gives a list, empty when there is none; `get_*` gives one or
 fails.
 
@@ -75,10 +79,10 @@ fails.
 | `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_by_name(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph)`; `CONTAINERS` (§5.1) |
 | `References` | Reference by the Subtree of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is declared outside it, or in a package or the library); `replace(references)` |
 | `Mentions` | Mention by Name | `find_of(Declaration)` (§4); `replace(mentions)` |
-| `DigestMap` (`search`) | the Digest of each declaration's text, by the declaration | `keep`: into each declaration's `digest` column, once `Declarations::replace` made them; made of the documents of a Snapshot |
-| `TextMap` (`search`) | each text once, by its Digest, in the order of the Digests | iterated; made of the documents of a Snapshot for `Embeddings::update`, only with an Encoder, and not kept |
+| `DigestMap` (`embedding`) | the Digest of each declaration's text, by the declaration | `keep`: into each declaration's `digest` column, once `Declarations::replace` made them; made of the documents of a Snapshot |
+| `TextMap` (`embedding`) | each text once, by its Digest, in the order of the Digests | iterated; made of the documents of a Snapshot for `Vectors::update`, only with an Encoder, and not kept |
 | `Postings` | the words of each declaration, as a full-text index (FTS5, porter stemming) | `rank(question, max)`; `replace(documents)` |
-| `Embeddings` | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, TextMap)` |
+| `Vectors` (`embedding`) | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, TextMap)` |
 | `Notes` | Note by Path, Directory, Author | `add(Note)` (in place of what its author said there before), `find_under(Directory)` and `find_by_author(Author)` by path then as noted, `find_in_file(Path)` as noted, `forget(Author, Paths)` |
 
 ### The file
@@ -123,8 +127,8 @@ Store
 ├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
 ├── Dependents ── Dependent ── Subtree
-├── Postings ── Terms
-├── Embeddings ── TextMap ── Digest
+├── Postings ── Terms ── Document
+├── Vectors ── TextMap ── Digest
 └── Fusion ── Ranking
 given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pattern, Selector, Directory
 ```
@@ -135,14 +139,17 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 |---|---|---|
 | 0 `database` | Database, schema, statement | nothing of the store |
 | 1 values | Id, Line, Span, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
-| 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint, Snapshot | 0, 1 |
+| 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint | 0, 1 |
 | 3 collections of code | Files, Declarations, References, Mentions, Dependents | 0, 1, 2 — each its own table, joined with others in its queries |
-| 4 search | Encoder, Digest, DigestMap, TextMap, Terms, Postings, Embeddings, Fusion | 0, 1, 2 |
-| 5 the root | Note, Notes, Store | 0 to 4 |
+| 4 search | Document, Terms, Postings, Fusion | 0, 1, 2 |
+| 5 embedding | Encoder, Digest, DigestMap, TextMap, Vectors | 0, 1, 2, and the Document of 4 |
+| 6 the root | Snapshot, Note, Notes, Store | 0 to 5 |
 
 **Modules.** Layer 0 is `database` (`database.rs`, with `database/schema.rs` and `database/statement.rs`; the text
 `schema.sql` is at the root of `src`). Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
-other way round. The root holds Note, Notes and Store; Notes needs `code` for the Directory, and Store needs all.
+other way round, and layer 5 is `embedding`, which needs `code` and the Document of `search`. The root holds
+Snapshot, Note, Notes and Store; Snapshot needs the Fingerprint of `code` and the Document of `search`, which is why
+it is not in `code`; Notes needs `code` for the Directory, and Store needs all.
 Outside the crate a Declaration's Id is `store::declaration::Id`, a use's Target `store::reference::Target`, and a
 step of a reach `store::dependents::Dependent`; the rest is at the top, `store::Declaration` and so on.
 No collection knows the Store or the Snapshot: the Store gives each the Database or a connection, and the parts
@@ -153,8 +160,8 @@ Where two seemed to need each other, a value stands between them, and only the h
 - A Declaration and its holder: the holder is an id kept with it, and Qualified a text worked out when kept.
 - Uses and declarations ("in it", "most used"): References take a Subtree; Declarations count uses in a query.
 - Notes and declarations: a note is on an Anchor, not on an Id.
-- Declarations and digests: `code` knows no Digest. The declarations are kept first, and search's DigestMap then
-  writes each one's digest into its column, which only search reads: Embeddings join a declaration to its vector
+- Declarations and digests: `code` knows no Digest. The declarations are kept first, and embedding's DigestMap then
+  writes each one's digest into its column, which only embedding reads: Vectors join a declaration to its vector
   by it.
 - Remaking and notes: the schema names the tables that survive it, and copies the columns both forms share.
 
@@ -174,10 +181,10 @@ Store.keep(snapshot, encoder?):
         digests.keep()                                     -- into the declarations' column
         references, mentions, postings .replace(the snapshot's)
         if encoder:                                        -- after the digests, which say what is gone
-            embeddings.update(encoder, TextMap(snapshot.documents))
+            vectors.update(encoder, TextMap(snapshot.documents))
         snapshot.fingerprint.keep()
 
-Embeddings.update(encoder, texts):                         -- texts: a TextMap
+Vectors.update(encoder, texts):                            -- texts: a TextMap
     forget those of another model, and those of a digest no declaration has
     give encoder only the texts with no vector yet, in the order of their digests; keep what it makes
 
@@ -236,7 +243,7 @@ about (question, encoder?, max):
     vector = encoder.vectors([question]) if encoder           -- before the read: the model takes its time
     in one read:
         fusion.add(postings.rank(question, Fusion::PLACES))
-        if vector: fusion.add(embeddings.rank(encoder.name, vector, Fusion::PLACES))
+        if vector: fusion.add(vectors.rank(encoder.name, vector, Fusion::PLACES))
     give fusion.ranked() without files and impls, the first max
 
 notes:   find_under(dir) and find_by_author(author) by path then as noted; find_in_file(path) as noted
@@ -307,9 +314,9 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   the Database and keeps the snapshot. There is no view of the store at one moment beside it: each question is
   asked in one read, a transaction of the connection under its lock, and so of one state of the file, however
   many statements it takes.
-- What a declaration's text is known by is a column of the declaration, not a table of texts. It is search's: a
+- What a declaration's text is known by is a column of the declaration, not a table of texts. It is embedding's: a
   `DigestMap` writes it, by one update of each declaration that has a text once all are kept, so that `code` needs
-  nothing of search, which needs `code`; that is one more statement per text than writing it with the row. A
+  nothing of embedding, which needs `code`; that is one more statement per text than writing it with the row. A
   `DigestMap` and a `TextMap` are made of a snapshot only to keep it: two maps for their two users, so the digest of
   a text is taken once more when there is an encoder.
 - Pattern, Selector, Name, Path, Language, Author and Anchor are text: each is asked in one place, and that place
@@ -318,7 +325,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   vectors is `embedding`, keyed by `digest`; those kept as `meaning` before are made again once.
 - The question is compared only with vectors of the encoder's own model.
 - `Snapshot` carries the fingerprint with the code, so `keep` takes what was read and the encoder, and no more.
-  Both are of `code`, the code as read. The Fingerprint is one type for the index and the store: the store's,
+  It is at the root, not in `code`: it carries the Documents, which are `search`'s. The Fingerprint is one type for the index and the store: the store's,
   which the index makes of the files, the model and itself (`index::fingerprint::of`); the index has no type of
   its own for it.
 - One thing has one word across graph, store and index: a use is a `Reference`, as graph keeps it, and a package
