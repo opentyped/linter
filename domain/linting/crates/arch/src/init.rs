@@ -10,7 +10,6 @@ use crate::{
     Arch,
     arch::write,
     catalog::{Catalog, Entry, Kind},
-    lock::lock,
 };
 
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
@@ -54,7 +53,7 @@ pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Arch> 
     let text = format!("{languages}\n\n{rules}\n\n{checks}\n\n{NEXT}");
     let folder = Folder { root: directory.clone(), directory };
     let arch = Arch { folder, text, cache: cache.clone() };
-    lock(&arch, &catalog.digests())?;
+    arch.lock(&catalog.digests())?;
     write(&arch.folder.root, Spec::FILE, &arch.text)?;
     Ok(arch)
 }

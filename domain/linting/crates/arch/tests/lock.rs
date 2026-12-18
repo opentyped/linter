@@ -22,7 +22,7 @@ fn an_unreadable_lock_is_no_missing_one() -> Result<()> {
     write(place.join("arch/arch.spec"), "")?;
     let arch = Arch::open(&place, &Cache::own()?)?;
     assert_eq!(arch.locked()?.err(), Some(Unlocked::Missing));
-    arch::lock(&arch, &DigestMap::default())?;
+    arch.lock(&DigestMap::default())?;
     arch.locked()??;
     write(place.join("arch/arch.spec"), "// another\n")?;
     let arch = Arch::open(&place, &Cache::own()?)?;

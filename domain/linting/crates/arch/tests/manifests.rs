@@ -1241,7 +1241,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
             fs::write(path, text)?;
         }
         let arch = Arch::open(&place, &cache)?;
-        arch::lock(&arch, &DigestMap::default())?;
+        arch.lock(&DigestMap::default())?;
         let report = Setup::locked(&arch)?.lint(Trust::Programs)?;
         let about = report.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));

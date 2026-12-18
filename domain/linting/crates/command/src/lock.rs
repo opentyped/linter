@@ -13,5 +13,5 @@ pub(crate) fn relock(arch: &Arch) -> Result<()> {
     for (url, sha256) in &released {
         known.keep(url, sha256.clone());
     }
-    arch::lock(arch, &known)
+    arch.lock(&known)
 }

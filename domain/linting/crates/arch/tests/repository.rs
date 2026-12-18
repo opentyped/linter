@@ -27,7 +27,7 @@ fn installed_code_is_refused() -> Result<()> {
         fs::create_dir_all(place.join("arch"))?;
         fs::write(place.join("arch/arch.spec"), spec)?;
         let arch = Arch::open(&place, &cache)?;
-        arch::lock(&arch, &DigestMap::default())?;
+        arch.lock(&DigestMap::default())?;
         Setup::locked(&arch)?.lint(Trust::Programs).map(drop)
     };
 

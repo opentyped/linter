@@ -1,8 +1,8 @@
 use std::{fs, io::ErrorKind, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use source::{Cache, Folder, Modules, digest};
-use spec::{Digest, Lock, Spec, Stored};
+use source::{Cache, Folder, Modules, digest, is_remote};
+use spec::{Digest, DigestMap, Lock, Module, Spec, Stored};
 
 use crate::{Unlocked, upgrade::OLD_SPEC};
 
@@ -85,6 +85,24 @@ impl Arch {
         let Some(lock) = self.read::<Lock>()? else { return Ok(Err(Unlocked::Missing)) };
         let same = lock.spec().to_string() == digest(self.text.as_bytes());
         Ok(if same { Ok(lock) } else { Err(Unlocked::Changed) })
+    }
+
+    /// Locks its spec as it is: each URL it names as `known` has it, and only the others as they answer now.
+    ///
+    /// # Errors
+    ///
+    /// When the spec does not read, a URL does not answer, or `arch.lock` cannot be written.
+    pub fn lock(&self, known: &DigestMap) -> Result<()> {
+        let spec: Spec = self.text.parse()?;
+        let mut digests = DigestMap::default();
+        for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
+            let digest = match known.get(url) {
+                Some(digest) => digest.clone(),
+                None => self.cache.download(url)?.parse()?,
+            };
+            digests.keep(url, digest);
+        }
+        self.save(&Lock::new(digest(self.text.as_bytes()).parse()?, digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.
