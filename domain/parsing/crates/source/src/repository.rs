@@ -52,7 +52,7 @@ impl Repository {
         let below = directory.strip_prefix(&self.top)?;
         let mut files = Files::default();
         for entry in &statuses {
-            let Some(one) = Files::entry(directory, below, entry.path_bytes()) else { continue };
+            let Some(one) = Entry::listed(directory, below, entry.path_bytes()) else { continue };
             files.add(one, entry.status().contains(Status::WT_NEW));
         }
         files.sort();
