@@ -4,7 +4,7 @@ use store::{Declaration, Note};
 
 use crate::{
     Index,
-    answer::{Callee, Caller, Detail, Impact, Place, Remark, Split, Step},
+    answer::{Callee, Caller, Detail, Impact, Place, Remark, Split, impact::Step},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.

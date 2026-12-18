@@ -6,7 +6,7 @@ mod code;
 mod detail;
 mod excerpt;
 mod exploration;
-mod impact;
+pub mod impact;
 mod link;
 mod note;
 mod piece;
@@ -15,7 +15,6 @@ mod places;
 mod remark;
 mod split;
 mod status;
-mod step;
 mod test;
 
 use std::fmt::{self, Display, Formatter};
@@ -36,7 +35,6 @@ pub use remark::Remark;
 use serde::Serialize;
 pub use split::{Item, Split};
 pub use status::Status;
-pub use step::Step;
 pub use test::Test;
 
 /// What a question is answered with.
