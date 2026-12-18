@@ -12,9 +12,9 @@ pub(crate) struct Debounce {
 }
 
 impl Debounce {
-    /// That of the code: who saves many files does so at once, and something may always be written, as what a
-    /// build makes.
-    pub(crate) const CODE: Self =
+    /// That of changes on disk: who saves many files does so at once, and something may always be written, as
+    /// what a build makes.
+    pub(crate) const DISK: Self =
         Self { quiet: Duration::from_millis(200), limit: Duration::from_secs(1) };
 
     /// What else comes on `changes` until the burst is over; none when nothing says what changes any more.

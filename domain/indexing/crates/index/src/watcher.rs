@@ -1,3 +1,5 @@
+mod debounce;
+
 use std::{
     iter,
     path::PathBuf,
@@ -7,7 +9,8 @@ use std::{
 use anyhow::Result;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 
-use crate::{Index, debounce::Debounce};
+use self::debounce::Debounce;
+use crate::Index;
 
 /// A watch of the files of a repository, which keeps its index as the code is.
 pub struct Watcher<'a> {
@@ -44,7 +47,7 @@ impl<'a> Watcher<'a> {
         }
         loop {
             let Ok(first) = self.changes.recv() else { return Ok(()) };
-            let Some(more) = Debounce::CODE.settle(&self.changes) else { return Ok(()) };
+            let Some(more) = Debounce::DISK.settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
             if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener() {
