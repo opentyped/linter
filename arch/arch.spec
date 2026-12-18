@@ -177,6 +177,8 @@ layer "domain" "domain" {
                 directory "*" case="snake" words=1 {
                     file "Cargo.toml" required=#true
                     file "build.rs"
+                    // What it must do, and the concepts it is designed of: the architects requirements and blindesign.
+                    file "requirements.md" "concepts.md"
                     directory "src" required=#true {
                         file "lib.rs" required=#true
                         file "*.rs" "*.sql" case="snake" words=1
