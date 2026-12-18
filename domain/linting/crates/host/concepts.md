@@ -17,8 +17,8 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 
 ### Values
 
-- **Line** (`finding/line.rs`): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
-  which comes before line 1. It is shown as 0 only where a finding is printed or sent (`Line::number`). It holds what
+- **Line** (`text::Line`, the generic package's): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
+  which comes before line 1. It is shown as 0 only where a finding is printed or sent. It holds what
   a rule says as the rule says it: the sdk's line is a number too, and a rule's 0 is kept, not made `None`.
 - **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it,
   the line of arch.spec that asked, and whether it is firm: nothing lets it off, as its rule said. *Answers for* its own order: by path, then line, then the rest, so that two
@@ -37,7 +37,7 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 - **Program** (`process/program.rs`): what a command runs: the system's, by its name, or a file of the repository,
   found from the directory it runs in.
 - **Refusal** (`process/refusal.rs`): why a command is not run, said to the rule.
-- **Rejection** (`module/rejection.rs`): why a module is not run.
+- **Rejection** (`module.rs`, beside the `Module` it refuses): why a module is not run.
 - **Fault** (`judge/fault.rs`): something wrong that the host tells itself. *Asked*: `finding()`, the one place where
   each kind says what is wrong, where, and how to fix it.
 
@@ -106,7 +106,7 @@ Each concept needs only those of a lower layer.
 | Layer | Concepts | Needs | Module |
 |---|---|---|---|
 | 0 | Repository, Trust, and what is given | nothing here | `repository`, `trust` |
-| 1 | Places, Line, Program, Refusal, Rejection, rule.wit's types | the outside | `places`, `finding`, `process`, `module`, `contract` |
+| 1 | Places, Program, Refusal, Rejection, rule.wit's types | the outside | `places`, `process`, `module`, `contract` |
 | 2 | Request, Verdict, Finding, Process, Files, Code, Packages | Places; rule.wit's; Line; Program, Refusal; Places; Places; — | `contract`, `verdict`, `finding`, `process`, `guest` |
 | 3 | Guest, Fault, Report | Files, Code, Packages, Process; Finding, Line, Verdict, Places; Finding | `guest`, `judge`, `report` |
 | 4 | Module, Allow, Excepts | Guest, Rejection, Verdict, Request; Fault, Finding; Fault, Finding | `module`, `judge` |

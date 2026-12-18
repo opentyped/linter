@@ -1,10 +1,8 @@
-pub(crate) mod line;
-
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Spec, rule::Check};
+use text::Line;
 use ts_rs::TS;
 
-use self::line::Line;
 use crate::contract;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
@@ -45,14 +43,14 @@ impl Finding {
 
     /// That `message` is wrong in arch.spec, at `line`, which asks for it.
     pub(crate) fn of_spec(line: spec::Line, message: impl Into<String>) -> Self {
-        let line = Line::from(line);
+        let line = Line::from(line.number());
         Self { spec: Some(line), ..Self::new("spec", Spec::FILE, Some(line), message) }
     }
 
     /// What `check` found, as its rule says it: of no path is of the whole repository, and of
     /// arch.spec is at the check's line.
     pub(crate) fn placed(found: contract::Finding, check: &Check) -> Self {
-        let line = Line::from(check.line());
+        let line = Line::from(check.line().number());
         let of_spec = found.path == Spec::FILE;
         let path = if found.path.is_empty() { ".".to_owned() } else { found.path };
         Self {
@@ -77,7 +75,7 @@ impl Serialize for Finding {
         sent.serialize_field("rule", &self.rule)?;
         sent.serialize_field("message", &self.message)?;
         sent.serialize_field("hint", &self.hint)?;
-        sent.serialize_field("spec", &Line::number(self.spec))?;
+        sent.serialize_field("spec", &self.spec.map_or(0, u32::from))?;
         sent.serialize_field("firm", &self.firm)?;
         sent.end()
     }

@@ -2,7 +2,7 @@ use std::fmt::{self, Formatter};
 
 use anyhow::Result;
 use arch::{Arch, Linter};
-use host::{Finding, Line, Report, Trust};
+use host::{Finding, Report, Trust};
 
 /// What every check of `arch` finds, as far as `trust` lets, of what is in one of `paths`, files or directories as
 /// who asks writes them, or about a directory one of them is in: all of it when there is none.
@@ -23,7 +23,7 @@ pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Repor
 pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
     for Finding { path, line, rule, message, hint, spec, .. } in &report.findings {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
-        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", Line::number(*spec))?;
+        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", spec.map_or(0, u32::from))?;
         if let Some(hint) = hint {
             writeln!(f, "    {hint}")?;
         }

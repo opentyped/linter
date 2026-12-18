@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result};
 use arch::{Arch, Linter};
 use download::Cache;
 use git2::Repository;
-use host::{Finding, Line, Trust};
+use host::{Finding, Trust};
 use spec::DigestMap;
 
 /// Languages, spec lines, files as `path: text`, and what is found.
@@ -1245,7 +1245,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         arch.save(&arch.pin(&DigestMap::default())?)?;
         let report = Linter::locked(&arch)?.lint(Trust::Programs)?;
         let about = report.findings.iter().filter(|one| one.path != "arch/arch.spec");
-        let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
+        let at = |one: &Finding| format!("{}:{}", one.path, one.line.map_or(0, u32::from));
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));
             wrong.push(format!("{lines}\n  expected {expected:?}\n{}", all.collect::<String>()));

@@ -9,12 +9,9 @@ use spec::{
     layer::{Chain, Vacancy},
     rule::{Check, Permission},
 };
+use text::Line;
 
-use crate::{
-    finding::{Finding, line::Line},
-    places::Places,
-    verdict::Verdict,
-};
+use crate::{finding::Finding, places::Places, verdict::Verdict};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {

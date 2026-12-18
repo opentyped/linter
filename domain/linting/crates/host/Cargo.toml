@@ -17,6 +17,7 @@ relative-path.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 spec.workspace = true
+text.workspace = true
 ts-rs.workspace = true
 wasmtime-wasi.workspace = true
 wasmtime.workspace = true

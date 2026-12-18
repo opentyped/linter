@@ -3,7 +3,7 @@ name = "text"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Text as code writes it: the words of a name, its case, a term said by itself, a name inside another"
+description = "Text as code writes it: the words of a name, its case, a term said by itself, a name inside another, a line of a text"
 
 [lib]
 doctest = false
