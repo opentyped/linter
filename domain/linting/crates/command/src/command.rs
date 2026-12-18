@@ -10,7 +10,7 @@ use source::Cache;
 use spec::DigestMap;
 
 use crate::{
-    Answer, accept, add, catalog, check, describe::Descriptions, forget, format, gaps::Gaps, lock,
+    Output, accept, add, catalog, check, describe::Descriptions, forget, format, gaps::Gaps, lock,
     overview::Overview, place::Placement, upgrade,
 };
 
@@ -103,24 +103,24 @@ impl Command {
     /// # Errors
     ///
     /// When it cannot be done: that is no finding.
-    pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Answer> {
+    pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Output> {
         let open = || Arch::open(directory, cache);
         Ok(match self {
-            Self::Init {} => Answer::Message(
+            Self::Init {} => Output::Message(
                 Arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
             ),
-            Self::Overview {} => Answer::Overview(Overview::of(&open()?)?),
-            Self::Place { path } => Answer::Placement(Placement::of(&open()?, path)?),
+            Self::Overview {} => Output::Overview(Overview::of(&open()?)?),
+            Self::Place { path } => Output::Placement(Placement::of(&open()?, path)?),
             Self::Check { paths, no_run } => {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };
-                Answer::Report(check::check(&open()?, paths, trust)?)
+                Output::Report(check::check(&open()?, paths, trust)?)
             }
-            Self::Gaps { max } => Answer::Gaps(Gaps::of(&open()?, *max)?),
-            Self::Catalog {} => Answer::Catalog(catalog::Lines::from(&Catalog::released()?)),
+            Self::Gaps { max } => Output::Gaps(Gaps::of(&open()?, *max)?),
+            Self::Catalog {} => Output::Catalog(catalog::Lines::from(&Catalog::released()?)),
             Self::Describe { names } => {
-                Answer::Descriptions(Descriptions::of(directory, cache, names)?)
+                Output::Descriptions(Descriptions::of(directory, cache, names)?)
             }
-            Self::Add { names } => Answer::Addition(add::add(&mut open()?, names)?),
+            Self::Add { names } => Output::Addition(add::add(&mut open()?, names)?),
             Self::Lock { update } => {
                 let arch = open()?;
                 // Updated, nothing known is trusted: every module is fetched again.
@@ -129,12 +129,12 @@ impl Command {
                 } else {
                     lock::relock(&arch)
                 }?;
-                Answer::Message("locked".to_owned())
+                Output::Message("locked".to_owned())
             }
-            Self::Accept {} => Answer::Message(accept::accept(&open()?)?),
-            Self::Forget {} => Answer::Message(forget::forget(&open()?)?),
-            Self::Upgrade {} => Answer::Message(upgrade::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Message(format::format(&mut open()?)?),
+            Self::Accept {} => Output::Message(accept::accept(&open()?)?),
+            Self::Forget {} => Output::Message(forget::forget(&open()?)?),
+            Self::Upgrade {} => Output::Message(upgrade::upgrade(directory, cache)?),
+            Self::Fmt {} => Output::Message(format::format(&mut open()?)?),
         })
     }
 }
