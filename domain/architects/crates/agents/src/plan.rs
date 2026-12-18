@@ -19,8 +19,11 @@ impl Team {
             rest.into_iter().partition(|one| one.definition.is_last());
         let mut steps = Vec::new();
         for one in changes {
-            let state =
-                if self.missing(&one.definition.done).is_empty() { "holds" } else { "to do" };
+            let state = if self.missing(&one.definition.of(None).done).is_empty() {
+                "holds"
+            } else {
+                "to do"
+            };
             let name = &one.definition.name;
             steps.push(format!(
                 "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {}.",

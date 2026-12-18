@@ -18,6 +18,9 @@ A simple concept:
 What braids, and how it is taken apart:
 
 - A type whose fields fall in two groups, each used by its own functions: two types.
+- A type whose fields are right together only in some cases, as a target and a node that is there only when the target
+  is a file: it is one choice of cases, each holding what it needs, and then no state is written that cannot be. A
+  constructor that takes any combination, and a bare number for what is a thing, are signs of it.
 - A function with a flag, a mode or a kind that changes what it does: one function each.
 - A piece of work spread as methods over a type made only to carry its inputs: the work is a function, or a method
   of the one thing it is about.

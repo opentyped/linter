@@ -56,7 +56,9 @@ impl Query {
                 let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
                 places(&symbol::db::unused(store, &within)?)
             }
-            Self::Notes {} => Found::Notes(reader.every_note()?),
+            Self::Notes { within } => Found::Notes(
+                reader.every_note(&index.folder.path(within.as_deref().unwrap_or("."))?)?,
+            ),
             Self::Note { name, text, by } => noted(reader, &reader.one(name)?, text, by)?,
             Self::Status {} => Found::Status(index.status()?),
         })

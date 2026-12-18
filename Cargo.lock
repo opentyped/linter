@@ -2827,6 +2827,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rule-slim"
+version = "0.1.3"
+dependencies = [
+ "sdk",
+]
+
+[[package]]
 name = "rule-tree"
 version = "0.1.3"
 dependencies = [
@@ -2899,6 +2906,14 @@ name = "rule-versions"
 version = "0.1.3"
 dependencies = [
  "sdk",
+]
+
+[[package]]
+name = "rule-whole"
+version = "0.1.3"
+dependencies = [
+ "sdk",
+ "word",
 ]
 
 [[package]]
