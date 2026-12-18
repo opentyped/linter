@@ -54,8 +54,6 @@ schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1", features = ["raw_value"] }
-# What has its own text, as that text: a SHA-256 of `source` in TOML and JSON.
-serde_with = { version = "3.22", default-features = false, features = ["macros", "alloc"] }
 sha2 = "0.10"
 simple_txtar = "1.1"
 sqlite-vec = "0.1.9"

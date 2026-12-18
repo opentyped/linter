@@ -9,17 +9,14 @@ use std::{
 
 use anyhow::{Context as _, Error};
 use serde::{Deserialize, Serialize};
-use serde_with::{DisplayFromStr, serde_as};
 use source::Sha256;
 
 use crate::stored::Stored;
 
 /// `arch.lock`: what a spec pins: its own SHA-256, and that of what each URL it names answered.
-#[serde_as]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
-    #[serde_as(as = "DisplayFromStr")]
     spec: Sha256,
     #[serde(default, rename = "modules")]
     digests: DigestMap,
@@ -61,7 +58,7 @@ impl FromStr for Lock {
 /// Its text: TOML, under a line that says what writes it.
 impl Display for Lock {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        // A SHA-256 and a map of them, each as its hex digits, are always TOML.
+        // A SHA-256 and a map of them are always TOML.
         let Ok(toml) = toml::to_string(self) else { return Err(fmt::Error) };
         write!(f, "# Written by `linter lock`.\n{toml}")
     }

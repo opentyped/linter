@@ -1,14 +1,12 @@
 use std::collections::{BTreeMap, btree_map::Iter};
 
 use serde::{Deserialize, Serialize};
-use serde_with::{DisplayFromStr, serde_as};
 use source::Sha256;
 
 /// The SHA-256 of what each URL answered, by URL, in the order of the URLs.
-#[serde_as]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct DigestMap(#[serde_as(as = "BTreeMap<_, DisplayFromStr>")] BTreeMap<String, Sha256>);
+pub struct DigestMap(BTreeMap<String, Sha256>);
 
 impl DigestMap {
     /// The SHA-256 of what `url` answered.
