@@ -3,7 +3,7 @@ use sea_query::{Expr, ExprTrait as _, Order, Query};
 
 use crate::{
     Directory, Note,
-    db::{Database, rows, run},
+    database::{Database, rows, run},
     note::NoteColumn,
 };
 

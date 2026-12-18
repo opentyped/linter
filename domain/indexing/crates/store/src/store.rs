@@ -3,10 +3,12 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::{
-    Notes, Reading,
-    code::{CONTAINERS, Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
-    db::Database,
-    search::{Embeddings, Encoder, Fusion, Postings},
+    Notes,
+    code::{
+        Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, References, Stamp,
+    },
+    database::Database,
+    search::{Embeddings, Encoder, Fusion, Postings, TextMap},
 };
 
 /// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
@@ -41,8 +43,8 @@ impl Store {
     /// # Errors
     ///
     /// When it cannot be read.
-    pub fn is_of(&self, stamp: &str) -> Result<bool> {
-        self.database.read(|on| Stamp::from(stamp).is_kept(on))
+    pub fn is_of(&self, stamp: Stamp) -> Result<bool> {
+        self.database.read(|on| stamp.is_kept(on))
     }
 
     /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
@@ -53,18 +55,18 @@ impl Store {
     /// When it cannot be written.
     pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
         let Reading { stamp, graph, documents, mentions } = *reading;
-        let texts = Texts::from(documents);
+        let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
-            Declarations::replace(on, graph, &texts)?;
-            Usages::replace(on, &graph.references)?;
+            Declarations::replace(on, graph, &digests)?;
+            References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;
             // After the declarations: what they no longer have a text of is no more of use.
             if let Some(encoder) = encoder {
-                Embeddings::update(on, encoder, &texts)?;
+                Embeddings::update(on, encoder, &TextMap::from(documents))?;
             }
-            Stamp::from(stamp).keep(on)
+            stamp.keep(on)
         })
     }
 
@@ -81,14 +83,15 @@ impl Store {
         max: usize,
     ) -> Result<Vec<Declaration>> {
         let mut fusion = Fusion::default();
-        fusion.add(Postings::from(&self.database).rank(question, Fusion::DEPTH)?);
+        fusion.add(Postings::from(&self.database).rank(question, Fusion::PLACES)?);
         if let Some(encoder) = encoder
             && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
         {
             let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::DEPTH)?);
+            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::PLACES)?);
         }
-        let found = fusion.ranked().into_iter().filter(|it| !CONTAINERS.contains(&it.kind));
+        let found =
+            fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())
     }
 
@@ -106,8 +109,8 @@ impl Store {
 
     /// What uses what in the code, as last read.
     #[must_use]
-    pub fn usages(&self) -> Usages<'_> {
-        Usages::from(&self.database)
+    pub fn references(&self) -> References<'_> {
+        References::from(&self.database)
     }
 
     /// Where names are written in the code, as last read, and it is not known of what.

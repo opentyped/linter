@@ -54,4 +54,16 @@ impl Kind {
             Self::Class | Self::Struct | Self::Union | Self::Interface | Self::Trait | Self::Enum
         )
     }
+
+    /// Whether it can be called: who writes its name in a call may call it.
+    #[must_use]
+    pub const fn is_callable(self) -> bool {
+        matches!(self, Self::Function | Self::Method)
+    }
+
+    /// Whether it is a part of what holds it: a field of a type, a member of an enum.
+    #[must_use]
+    pub const fn is_member(self) -> bool {
+        matches!(self, Self::Field | Self::EnumMember)
+    }
 }

@@ -7,10 +7,10 @@ use sea_query::{
 };
 
 use super::{
-    CONTAINERS, Declaration, DeclarationColumn, Directory, FileColumn, MEMBERS, MentionColumn,
-    Texts, UsageColumn,
+    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn,
+    ReferenceColumn, declaration,
 };
-use crate::db::{Database, clear, fill, row, rows};
+use crate::database::{Database, clear, fill, row, rows};
 
 /// What is declared in the code, as last read.
 pub struct Declarations<'a> {
@@ -32,10 +32,9 @@ fn query() -> SelectStatement {
         .take()
 }
 
-/// Whether a declaration is of one of `kinds`.
-fn is_one_of(kinds: &[Kind]) -> Expr {
-    let kinds = kinds.iter().map(<&str>::from);
-    Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind)).is_in(kinds)
+/// Whether a declaration is of a kind that `is` says.
+fn is_kind(is: impl Fn(Kind) -> bool + 'static) -> Expr {
+    Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind)).is_in(declaration::kinds(is))
 }
 
 /// Whether a declaration is in the file at `path`.
@@ -58,6 +57,10 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
 }
 
 impl Declarations<'_> {
+    /// The kinds that hold others and are shown by them, and never by themselves: a file is found by its path,
+    /// and an impl by nothing.
+    pub(crate) const CONTAINERS: [Kind; 2] = [Kind::File, Kind::Impl];
+
     fn find(&self, query: &SelectStatement) -> Result<Vec<Declaration>> {
         self.database.read(|on| rows(on, query, |row| Declaration::read(row, 0)))
     }
@@ -73,16 +76,16 @@ impl Declarations<'_> {
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Lowercase));
-        let target = || Expr::col((UsageColumn::Table, UsageColumn::Declaration));
+        let target = || Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
         let times = Query::select()
             .expr(Func::count(target()))
-            .from(UsageColumn::Table)
+            .from(ReferenceColumn::Table)
             .and_where(target().equals((DeclarationColumn::Table, DeclarationColumn::Id)))
             .take();
         let mut query = query();
         query
             .and_where(own().binary(SqliteBinOper::Glob, glob))
-            .and_where(is_one_of(&[Kind::Impl]).not())
+            .and_where(is_kind(|kind| kind == Kind::Impl).not())
             .order_by_expr(own().ne(name), Order::Asc)
             .order_by_expr(Expr::SubQuery(None, Box::new(times.into())), Order::Desc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
@@ -98,7 +101,7 @@ impl Declarations<'_> {
     /// When there is none, or several.
     pub fn get_named(&self, name: &str) -> Result<Declaration> {
         let mut file = query();
-        file.and_where(is_in(name)).and_where(is_one_of(&[Kind::File]));
+        file.and_where(is_in(name)).and_where(is_kind(|kind| kind == Kind::File));
         if let Some(file) = self.find(&file)?.pop() {
             return Ok(file);
         }
@@ -114,7 +117,7 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(is_called)
-            .and_where(is_one_of(&CONTAINERS).not())
+            .and_where(is_kind(|kind| Self::CONTAINERS.contains(&kind)).not())
             .and_where_option((!path.is_empty()).then(|| is_in(path)))
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
         let mut found = self.find(&query)?;
@@ -146,8 +149,8 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(is_in(path))
-            .and_where(is_one_of(&[Kind::File]).not())
-            .and_where(is_one_of(&MEMBERS).not())
+            .and_where(is_kind(|kind| kind == Kind::File).not())
+            .and_where(is_kind(Kind::is_member).not())
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
         self.find(&query)
     }
@@ -175,18 +178,18 @@ impl Declarations<'_> {
     /// When the store cannot be read.
     pub fn find_unused(&self, directory: &Directory) -> Result<Vec<Declaration>> {
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
-        // Of two that are called the same, which is meant may be for a system or a setting to say.
         let namesake = Alias::new("namesake").into_iden();
         let of = |column: DeclarationColumn| Expr::col((namesake.clone(), column.into_iden()));
-        let by = || Expr::col((UsageColumn::Table, UsageColumn::By));
+        let by = || Expr::col((ReferenceColumn::Table, ReferenceColumn::By));
         let used = Query::select()
-            .column((UsageColumn::Table, UsageColumn::Declaration))
-            .from(UsageColumn::Table)
+            .column((ReferenceColumn::Table, ReferenceColumn::Declaration))
+            .from(ReferenceColumn::Table)
             .join_as(
                 JoinType::InnerJoin,
                 DeclarationColumn::Table,
                 namesake.clone(),
-                of(DeclarationColumn::Id).equals((UsageColumn::Table, UsageColumn::Declaration)),
+                of(DeclarationColumn::Id)
+                    .equals((ReferenceColumn::Table, ReferenceColumn::Declaration)),
             )
             .and_where(
                 of(DeclarationColumn::Name)
@@ -204,13 +207,16 @@ impl Declarations<'_> {
                     .not_equals((DeclarationColumn::Table, DeclarationColumn::Id)),
             )
             .take();
-        // Only what a reader may take away: not a part of something else, nor what holds others.
-        let parts = [Kind::File, Kind::Module, Kind::Impl, Kind::Field, Kind::EnumMember];
+        // Only what a reader may take away alone: not what is shown by what is in it, a module, or a part of
+        // what holds it.
+        let left_out = |kind: Kind| {
+            Self::CONTAINERS.contains(&kind) || kind == Kind::Module || kind.is_member()
+        };
         let is = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column)).eq(true);
         let mut query = query();
         query
             .and_where(directory.has((FileColumn::Table, FileColumn::Path)))
-            .and_where(is_one_of(&parts).not())
+            .and_where(is_kind(left_out).not())
             .and_where(is(DeclarationColumn::Test).not())
             .and_where(Expr::col((FileColumn::Table, FileColumn::Test)).eq(false))
             .and_where(is(DeclarationColumn::Implementing).not())
@@ -233,8 +239,8 @@ impl Declarations<'_> {
         self.database.read(|on| row(on, &query, |row| row.get(0)))
     }
 
-    /// Has what `graph` declares be all there is, each with what its text in `texts` is known by.
-    pub(crate) fn replace(on: &Connection, graph: &Graph, texts: &Texts) -> Result<()> {
+    /// Has what `graph` declares be all there is, each with what its text is known by in `digests`.
+    pub(crate) fn replace(on: &Connection, graph: &Graph, digests: &DigestMap) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &graph::Declaration| {
             let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
@@ -255,7 +261,7 @@ impl Declarations<'_> {
                 node.syntax.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                texts.digest(node.id.into()).map_or(Value::Bytes(None), Value::from),
+                digests.get(node.id).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [

@@ -1,8 +1,14 @@
-use graph::Kind;
-use rusqlite::{Row, types::Type};
-use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden};
+//! Something declared, and what it is known by.
 
-use super::{CALLABLES, FileColumn, Id, Line, Span};
+use graph::Kind;
+use rusqlite::{
+    Row,
+    types::{FromSql, FromSqlResult, Type, ValueRef},
+};
+use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden, Value};
+use strum::VariantArray as _;
+
+use super::{FileColumn, Line, Span};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,8 +25,8 @@ pub struct Declaration {
     pub qualified: String,
     /// It in one line: what it takes and returns.
     pub signature: String,
-    /// Its lines.
-    pub lines: Span,
+    /// Its first and last line.
+    pub span: Span,
     /// The line it starts on with the comments and attributes right above it; its first where
     /// there are none.
     pub lead: Line,
@@ -35,20 +41,20 @@ impl Declaration {
     /// Where it is: its path, and its first line.
     #[must_use]
     pub fn place(&self) -> String {
-        format!("{}:{}", self.path, self.lines.first)
+        format!("{}:{}", self.path, self.span.first)
     }
 
     /// Whether it can be called: a function or a method.
     #[must_use]
     pub fn is_callable(&self) -> bool {
-        CALLABLES.contains(&self.kind)
+        self.kind.is_callable()
     }
 
     /// Whether `other` is in it.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
         // Of two on the same lines, the one that comes later is in the other.
-        self.id < other.id && self.path == other.path && self.lines.holds(other.lines)
+        self.id < other.id && self.path == other.path && self.span.holds(other.span)
     }
 
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
@@ -85,11 +91,33 @@ impl Declaration {
             name: row.get(at + 3)?,
             qualified: row.get(at + 4)?,
             signature: row.get(at + 5)?,
-            lines: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
+            span: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
             test: row.get(at + 8)?,
             lead: row.get(at + 9)?,
         })
     }
+}
+
+/// What a declaration is known by until the code is read again: of two in a file, the one declared first is
+/// the less.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Id(u32);
+
+impl FromSql for Id {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        u32::column_result(value).map(Self)
+    }
+}
+
+impl From<Id> for Value {
+    fn from(id: Id) -> Self {
+        id.0.into()
+    }
+}
+
+/// The kinds that `is` says, as a query writes them.
+pub(crate) fn kinds(is: impl Fn(Kind) -> bool) -> impl Iterator<Item = &'static str> {
+    Kind::VARIANTS.iter().copied().filter(move |kind| is(*kind)).map(<&str>::from)
 }
 
 /// The table declarations are kept in, and its columns.
