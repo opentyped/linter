@@ -7,9 +7,7 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Brief, Plan, Roster, Team,
-    architect::Name,
-    repository::{Code, Repository},
+    Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, repository::Repository,
     spec::Spec,
 };
 
@@ -50,12 +48,12 @@ impl Question {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),
             Self::Architect { name, subject } => {
-                let code = Code::open(directory, cache)?;
-                let subject = code.subject(subject.as_deref())?;
+                let codebase = Codebase::open(directory, cache)?;
+                let subject = codebase.subject(subject.as_deref())?;
                 let name = Name::from(name.clone());
                 let brief = Brief::of(&team, &name, &subject, &repository, spec)?.to_string();
                 // Who looks again says it again: what it noted before, there, is forgotten.
-                code.forget(&name, &subject)?;
+                codebase.forget(&name, &subject)?;
                 Ok(brief)
             }
         }
