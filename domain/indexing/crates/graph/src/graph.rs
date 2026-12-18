@@ -10,7 +10,7 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, Package, Packages, Reference, Workspaces, file::File, link, module::Modules,
+    Declaration, Package, Packages, Reference, Workspaces, file::File, linking, module::Modules,
     package, signature, unit::Units,
 };
 
@@ -154,7 +154,7 @@ impl From<Code> for Graph {
             exports: &exports,
             namespaces: &namespaces,
         };
-        let found = link::link(units, modules, &packages, &aliases);
+        let found = linking::link(units, modules, &packages, &aliases);
         for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

@@ -9,7 +9,7 @@ mod declaration;
 mod document;
 mod file;
 mod graph;
-mod link;
+mod linking;
 mod mention;
 mod module;
 mod occurrence;
