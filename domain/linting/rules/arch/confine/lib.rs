@@ -11,9 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Finding, Layer, Line, Path, Place, Programs, Repository, Setting, Verdict, reference::Pattern,
-};
+use sdk::{Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Setting, Verdict};
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = Pattern::from(setting.texts()?);

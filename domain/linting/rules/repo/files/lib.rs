@@ -12,9 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Finding, Path, Place, Programs, Refusal, Repository, Setting, Verdict, reference::Pattern,
-};
+use sdk::{Finding, Path, Pattern, Place, Programs, Refusal, Repository, Setting, Verdict};
 
 struct Files {
     require: Vec<String>,

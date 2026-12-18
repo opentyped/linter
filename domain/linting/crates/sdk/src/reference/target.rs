@@ -1,5 +1,4 @@
-use super::Named;
-use crate::{Path, bindings::opentyped::linter::code};
+use crate::{Path, bindings::opentyped::linter::code, pattern::Named};
 
 /// Where a name leads.
 #[derive(Clone, Debug, PartialEq, Eq)]
