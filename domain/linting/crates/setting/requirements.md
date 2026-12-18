@@ -3,7 +3,7 @@
 It holds one line of `arch.spec`, as the person wrote it, and hands it to who reads it: the spec itself for its own
 words (`layer`, `rule`, `language`, `ignore`, `tests`, `describe`, `except`), and each rule for the line that asks
 it to check (`names case="snake"`). Whatever was written and was never read is refused, so that no setting is
-ignored in silence. It also gives what a rule or the spec says of itself.
+ignored in silence.
 
 ## What it is given
 
@@ -13,7 +13,6 @@ ignored in silence. It also gives what a rule or the spec says of itself.
   nothing. `param 1 name="ctx" type="Context"` has the name `param`, the argument 1, and two properties.
 - **That same line as text**, when a rule runs apart from the linter: what was given, written out by the linter
   and read back by the rule.
-- **The text of a source file**, of which only its first lines matter.
 
 Nothing else: no disk, no clock, no setting of its own.
 
@@ -23,7 +22,6 @@ Nothing else: no disk, no clock, no setting of its own.
   key, as whatever the reader wants it to be, or none when the reader allows none; the lines inside it.
 - Whether all that was written was read, or what was not.
 - The line written out as text, and read back, the same: name, arguments in order, properties, lines inside.
-- What a source file says of itself.
 
 A refusal is a sentence for the person who wrote the spec, and names the line it is of by its name (`names`,
 `each`): the spec puts its own line number before it.
@@ -64,12 +62,6 @@ first, then its properties, then the lines inside: the first fault is the one to
 
 What was read is not carried with the line as text: a rule that receives a line has read nothing of it yet, and
 answers for all of it.
-
-**What a file says of itself.** It is the lines a file begins with that begin `//!`, the `//!` taken off and one
-space after it, any further indentation kept, joined by line breaks. The first line that does not begin so ends
-it, an empty line too; what comes after says nothing.
-`//! One.` / `//!` / `//!     two` / (empty) / `//! not this` says `One.`, an empty line, `    two`. A file that
-does not begin so says nothing. A rule says what it is so, from its own source, and so does the spec.
 
 ## No requirements
 

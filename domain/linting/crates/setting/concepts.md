@@ -1,8 +1,7 @@
 # Concepts: a line of the spec, and what it says to its reader
 
 A line is a form, the `Setting` its reader is given. Its reader asks for its parts, and each part is ticked as it
-is given. When the reader is done, whatever was left unticked is a `Refusal`. Apart from the form there is one small
-thing both sides need: what a file says of itself, its `about`.
+is given. When the reader is done, whatever was left unticked is a `Refusal`.
 
 The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and its `Line` is already a line of a
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
@@ -30,15 +29,6 @@ The kind a reader wants is its own type, read through serde's `Deserialize`: `u3
 what reads itself from a text, as `word::Case` and the `each` rule's `Pattern` do by their `FromStr`. What may be
 left out is an `Option` of it. Whether a value is of the kind is the type's answer, in serde's words. A new kind is
 a new type that is `Deserialize`; nothing here changes.
-
-### What a file says of itself
-
-| Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
-|---|---|---|---|---|---|
-| about | what a file says of itself | which lines of a file are its own words | — | `about(source)` → the text, its `//!` taken off; empty when there is none | — |
-
-It is here only because both sides link this crate: `sdk::rule!` gives it as a rule's `about`, and the spec's
-glossary reads its own text with it.
 
 ### What can go wrong
 
@@ -99,14 +89,13 @@ Setting
 └── Tick                                 (whether the lines inside were asked for)
 Refusal ── name, Fault
 Fault ── Value, key, serde's error
-about
 ```
 
 ## 3. The order
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | `Float`, `Tick`, `about` | nothing |
+| 0 | `Float`, `Tick` | nothing |
 | 1 | `Value` | `Float` |
 | 2 | `Fault` | `Value` |
 | 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Tick`, `Fault`. `Property`: `Value`, `Tick` |
@@ -117,8 +106,8 @@ Every need points to a lower layer. `Arguments`, `Property` and `PropertyMap` do
 they give a `Fault`, or serde's error, and the `Setting` names it. The one self-reference is a `Setting` holding the
 lines inside it: a tree, one concept.
 
-Modules, none needing one above it: `float`, `value`, `tick`, `about`, `fault`, `refusal`, `arguments`, `property`,
-`properties` (`PropertyMap`), `setting`. `about` stands alone: the spec and rules use it without a line.
+Modules, none needing one above it: `float`, `value`, `tick`, `fault`, `refusal`, `arguments`, `property`,
+`properties` (`PropertyMap`), `setting`.
 
 ## 4. Main flows
 
@@ -176,11 +165,6 @@ running a rule apart:
   host: t = serde_json::to_string(setting)
   rule: setting = serde_json::from_str(t)    -- has read nothing
         check(setting, …);  setting.unread()
-
-about(source):
-  for each line of source, from the first, while it begins //!:
-     take off //!, then one space if one follows
-  those lines, joined by line breaks         -- empty when there is none
 ```
 
 `unread` ends: a line is a finite tree, and each step goes one line down. Nothing here is a fixpoint.
@@ -222,5 +206,3 @@ more case and its sentence; nothing that makes the others changes.
   exponent, yes or no a boolean. It is not checked when read back: the linter wrote it. Read back, a line has read
   nothing, and its name, arguments, properties and lines inside are those written out. The contract's field that
   carries it is still called `config`: rules built apart are bound to that name.
-- An `about` line begins with `//!` at its very first character. A line ends at `\n`, and a `\r` before that is part
-  of the break. Only one space after `//!` is taken off; a tab after it is kept. `//!` alone is an empty line of it.

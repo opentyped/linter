@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+doc.workspace = true
 globset.workspace = true
 kdl.workspace = true
 serde.workspace = true

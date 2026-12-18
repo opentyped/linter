@@ -104,6 +104,6 @@ impl Glossary {
 /// The one there is, kept in this file.
 impl Default for Glossary {
     fn default() -> Self {
-        Self(setting::about(include_str!("glossary.rs")))
+        Self(doc::about(include_str!("glossary.rs")))
     }
 }
