@@ -11,7 +11,6 @@ mod entry;
 mod init;
 mod lock;
 mod place;
-mod problem;
 mod read;
 mod readdress;
 mod upgrade;

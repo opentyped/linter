@@ -1,3 +1,5 @@
+mod problem;
+
 use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
@@ -9,7 +11,7 @@ use host::{Finding, Report};
 use kdl::{KdlDocument, KdlEntry, KdlValue};
 use spec::{Quoted, Stored};
 
-use crate::problem::Problem;
+use problem::Problem;
 
 /// What its text starts with.
 const HEAD: &str = "// Problems that were accepted. `linter check` tells what is new since.\n";
