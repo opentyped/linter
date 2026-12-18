@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { Map, type Picked } from "./view/map/map";
 import type { Grouping } from "./model/box";
 import { arrange, type Layout } from "./model/layout";
 import { check, type File, load, type Problem, type Repo } from "./model/repo";
 import { hues, theme } from "./model/theme";
-import { strays } from "./model/home";
-import { Inside } from "./view/panel/box";
-import { About, Files } from "./view/panel/file";
 import { Header } from "./view/header";
-import { Layers } from "./view/panel/layer";
 import { Legend } from "./view/map/legend";
-import { Problems } from "./view/panel/problem";
+import { Map, type Picked } from "./view/map/map";
+import { Inside } from "./view/panel/box";
 import { Clusters } from "./view/panel/cluster";
-import { Strays } from "./view/panel/stray";
+import { About } from "./view/panel/file";
+import { Layers } from "./view/panel/layer";
+import { Problems } from "./view/panel/problem";
+import { Search } from "./view/panel/search";
 
 export function App() {
   const [repo, setRepo] = useState<Repo | null>(null);
@@ -77,7 +76,7 @@ function Look({ repo, problems, onReload }: LookProps) {
         </div>
         <aside>
           {query ? (
-            <Found repo={repo} query={query} onSelect={open} />
+            <Search repo={repo} query={query} onSelect={open} />
           ) : (
             <Beside {...{ repo, layout, problems, by, file, box }} onSelect={select} />
           )}
@@ -100,57 +99,19 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
   const open = (file: File | null) => {
     onSelect(file?.path ?? "");
   };
-  const told = <Told key="told" {...{ repo, problems, at: file ?? box, onSelect }} />;
-  if (file) return [<About key="file" file={file} onSelect={open} />, told];
-  if (box) return [<Inside key="box" box={box} onSelect={open} onPackage={onSelect} />, told];
-  if (by === "package") return [<Layers key="layers" {...{ layout, onSelect }} />, told];
-  return [<Clusters key="clusters" repo={repo} onSelect={open} />, told];
-}
-
-type ToldProps = {
-  repo: Repo;
-  problems: Problem[] | null;
-  at: File | { files: File[] } | null;
-  onSelect: (path: string) => void;
-};
-
-/** What is wrong, and what may be out of place: in all, or in what is looked at. */
-function Told({ repo, problems, at, onSelect }: ToldProps) {
-  const lost = useMemo(() => strays(repo), [repo]);
-  const files = at && ("path" in at ? [at] : at.files);
-  const here = new Set(files?.map((file) => file.path));
-  const within = (path: string) => !files || here.has(path);
   return (
     <>
-      <Problems
-        title={files ? "problems here" : "problems"}
-        problems={problems?.filter((problem) => within(problem.path)) ?? null}
-        onSelect={onSelect}
-      />
-      <Strays
-        strays={lost.filter((stray) => within(stray.file.path))}
-        onSelect={(file) => {
-          onSelect(file.path);
-        }}
-      />
+      {file ? (
+        <About file={file} onSelect={open} />
+      ) : box ? (
+        <Inside box={box} onSelect={open} onPackage={onSelect} />
+      ) : by === "package" ? (
+        <Layers {...{ layout, onSelect }} />
+      ) : (
+        <Clusters repo={repo} onSelect={open} />
+      )}
+      <Problems {...{ repo, problems, at: file ?? box, onSelect }} />
     </>
-  );
-}
-
-type FoundProps = { repo: Repo; query: string; onSelect: (file: File | null) => void };
-
-/** The files whose path has every word of `query`. */
-function Found({ repo, query, onSelect }: FoundProps) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = repo.files.filter(({ path }) => {
-    const text = path.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
-  return (
-    <section className="fill">
-      <h2>{found.length.toLocaleString()} files</h2>
-      <Files files={found} onSelect={onSelect} />
-    </section>
   );
 }
 
