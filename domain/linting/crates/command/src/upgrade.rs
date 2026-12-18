@@ -11,7 +11,12 @@ use spec::{Module, Spec};
 use crate::lock;
 
 /// Has the spec of the repository `directory` is in name what it has of another release as it is in this one, and
-/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `arch/` first.
+/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `arch/` first, and
+/// only then must it be locked.
+///
+/// # Errors
+///
+/// When there is no release, the spec cannot be moved or read, it is not locked, or it cannot be locked again.
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::upgrade(directory)?;
     let mut arch = Arch::open(directory, cache)?;
