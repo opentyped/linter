@@ -12,19 +12,20 @@ use bindings::{
     },
 };
 
-use crate::{Fit, Pack};
+use crate::{Fit, Pack, Text};
 
 impl<T: Pack> Guest for T {
     fn describe(text: String, above: Vec<String>) -> Result<Manifest, String> {
-        T::manifest(unmarked(&text), &above).map_err(|error| format!("{error:#}"))
+        let above: Vec<Text> = above.iter().map(|one| Text::from(one.as_str())).collect();
+        T::manifest(&Text::from(text.as_str()), &above).map_err(|error| format!("{error:#}"))
     }
 
     fn gather(text: String) -> Result<Workspace, String> {
-        T::workspace(unmarked(&text)).map_err(|error| format!("{error:#}"))
+        T::workspace(&Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
     }
 
     fn aliases(name: String, text: String) -> Result<Aliasing, String> {
-        T::names(&name, unmarked(&text)).map_err(|error| format!("{error:#}"))
+        T::names(&name, &Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
     }
 
     fn fits(version: Option<String>, needed: String) -> Option<bool> {
@@ -34,12 +35,6 @@ impl<T: Pack> Guest for T {
             Fit::Unknown => None,
         }
     }
-}
-
-/// `text` without the mark some editors start a file with: it is no part of what is said, and
-/// would put every line in the wrong place.
-fn unmarked(text: &str) -> &str {
-    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 /// Makes a [`Pack`] the module the linter runs.

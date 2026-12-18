@@ -5,7 +5,7 @@
 //! struct Shelf;
 //!
 //! impl pack::Pack for Shelf {
-//!     fn manifest(text: &str, above: &[String]) -> anyhow::Result<pack::Manifest> {
+//!     fn manifest(text: &pack::Text, above: &[pack::Text]) -> anyhow::Result<pack::Manifest> {
 //!         …
 //!     }
 //! }
@@ -18,16 +18,19 @@
 
 mod fit;
 pub mod json;
+mod key;
 mod line;
 mod manifest;
 #[doc(hidden)]
 pub mod module;
 mod pack;
 mod refusal;
+mod text;
 pub mod toml;
 
 pub use fit::Fit;
-pub use line::line;
+pub use key::Key;
+pub use line::Line;
 #[doc(hidden)]
 pub use module::bindings::export;
 pub use module::bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
@@ -36,3 +39,4 @@ pub use module::bindings::opentyped::packages::manifests::{
     Version, Workspace,
 };
 pub use pack::Pack;
+pub use text::Text;

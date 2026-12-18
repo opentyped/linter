@@ -2,7 +2,7 @@
 
 use ::toml::de::DeValue;
 
-use crate::line;
+use crate::Text;
 
 /// What is at `keys`, joined by `.`, in `value`.
 #[must_use]
@@ -18,11 +18,13 @@ pub fn said<'a>(value: &'a DeValue<'a>, keys: &str) -> Option<&'a str> {
 
 /// What the table `value` has, each key with its line in `text`.
 pub fn rows<'a>(
-    text: &'a str,
+    text: &'a Text,
     value: &'a DeValue<'a>,
 ) -> impl Iterator<Item = (&'a str, u32, &'a DeValue<'a>)> {
     let rows = value.as_table().into_iter().flatten();
-    rows.map(|(key, value)| (&**key.get_ref(), line(text, key.span().start), value.get_ref()))
+    rows.map(|(key, value)| {
+        (&**key.get_ref(), text.line_of(key.span().start).into(), value.get_ref())
+    })
 }
 
 /// The texts in the list at `keys` in `value`.

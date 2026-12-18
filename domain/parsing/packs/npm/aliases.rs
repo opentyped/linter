@@ -4,8 +4,8 @@
 
 use anyhow::Result;
 use pack::{
-    Alias, Aliasing, Covers, Other, Spot,
-    json::{self, Value, said},
+    Alias, Aliasing, Covers, Other, Spot, Text,
+    json::{Document, Value},
 };
 
 use crate::offered::leaves;
@@ -14,15 +14,15 @@ use crate::offered::leaves;
 const ASKER: &str = "${configDir}";
 
 /// `imports`: names only the package itself has.
-pub(crate) fn imports(text: &str) -> Result<Aliasing> {
-    let document = json::read(text)?;
-    let names = json::get(&document, "imports").map(|all| {
-        let rows = json::rows(text, all).map(|(name, _, value)| {
+pub(crate) fn imports(text: &Text) -> Result<Aliasing> {
+    let document = Document::strict(text)?;
+    let names = document.root().at("imports").map(|all| {
+        let rows = all.entries().map(|(key, value)| {
             let mut paths = Vec::new();
             leaves(value, &mut |path| paths.push(path.to_owned()));
             // Any other is of another package.
             let paths = paths.iter().filter(|path| path.starts_with("./"));
-            Alias { name: name.to_owned(), paths: paths.map(|path| spot(path)).collect() }
+            Alias { name: key.name.to_owned(), paths: paths.map(|path| spot(path)).collect() }
         });
         rows.collect()
     });
@@ -30,28 +30,29 @@ pub(crate) fn imports(text: &str) -> Result<Aliasing> {
 }
 
 /// `paths`, and what else says which files they are for.
-pub(crate) fn settings(text: &str) -> Result<Aliasing> {
-    let document = json::relaxed(text)?;
-    let options = json::get(&document, "compilerOptions");
-    let option = |key: &str| options.and_then(|options| json::get(options, key));
+pub(crate) fn settings(text: &Text) -> Result<Aliasing> {
+    let document = Document::settings(text)?;
+    let document = document.root();
+    let options = document.at("compilerOptions");
+    let option = |key: &str| options.and_then(|options| options.at(key));
     let names = option("paths").map(|paths| {
-        let rows = json::rows(text, paths).map(|(name, _, all)| Alias {
-            name: name.to_owned(),
+        let rows = paths.entries().map(|(key, all)| Alias {
+            name: key.name.to_owned(),
             paths: texts(all).map(spot).collect(),
         });
         rows.collect()
     });
-    let list = |key: &str| Some(texts(json::get(&document, key)?).map(spot).collect());
-    let globs = |key: &str| Some(texts(json::get(&document, key)?).map(glob).collect::<Vec<_>>());
-    let refers = json::get(&document, "references").into_iter().flat_map(json::items);
-    let refers = refers.filter_map(|one| said(one, "path"));
+    let list = |key: &str| Some(texts(document.at(key)?).map(spot).collect());
+    let globs = |key: &str| Some(texts(document.at(key)?).map(glob).collect::<Vec<_>>());
+    let refers = document.at("references").into_iter().flat_map(Value::items);
+    let refers = refers.filter_map(|one| one.at("path")?.text());
     // A file, or the directory it is in.
     let refers =
         refers.map(|path| Other::Beside(vec![path.into(), format!("{path}/tsconfig.json")]));
     Ok(Aliasing {
-        extends: json::get(&document, "extends").into_iter().flat_map(texts).map(other).collect(),
+        extends: document.at("extends").into_iter().flat_map(texts).map(other).collect(),
         refers: refers.collect(),
-        base: option("baseUrl").and_then(json::text).map(spot),
+        base: option("baseUrl").and_then(Value::text).map(spot),
         names,
         covers: Covers {
             files: list("files"),
@@ -67,8 +68,8 @@ const fn nothing() -> Aliasing {
 }
 
 /// A text, or a list of them.
-fn texts<'a>(value: &'a Value<'a>) -> impl Iterator<Item = &'a str> {
-    json::text(value).into_iter().chain(json::items(value).filter_map(json::text))
+fn texts(value: Value<'_>) -> impl Iterator<Item = &str> {
+    value.text().into_iter().chain(value.items().filter_map(Value::text))
 }
 
 fn spot(path: &str) -> Spot {
@@ -105,17 +106,17 @@ fn glob(path: &str) -> Spot {
 
 #[cfg(test)]
 mod tests {
-    use pack::Other;
+    use pack::{Other, Text};
 
     use super::{glob, imports, other, settings};
 
     #[test]
     fn reads_what_tsc_does() -> anyhow::Result<()> {
-        let said = settings(
+        let said = settings(&Text::from(
             r#"{ // a comment
             "extends": "./base", "references": [{ "path": "./app" }], "include": ["src"],
             "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["${configDir}/src/*", "./old/*"], }, }, }"#,
-        )?;
+        ))?;
         assert_eq!(said.extends, [Other::Beside(vec!["./base".into(), "./base.json".into()])]);
         assert_eq!(said.refers.len(), 1);
         let include = said.covers.include.unwrap_or_default();
@@ -129,7 +130,7 @@ mod tests {
         {
             assert_eq!(glob(path).path, all);
         }
-        let broken = settings("{ \"a\": ").err();
+        let broken = settings(&Text::from("{ \"a\": ")).err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));
         Ok(())
     }
@@ -137,7 +138,7 @@ mod tests {
     #[test]
     fn reads_what_only_the_package_names() -> anyhow::Result<()> {
         let text = r##"{ "imports": { "#db/*": "./src/db/*.js", "#far": { "node": "far" } } }"##;
-        let names = imports(text)?.names.unwrap_or_default();
+        let names = imports(&Text::from(text))?.names.unwrap_or_default();
         let count = names.iter().map(|one| (&*one.name, one.paths.len()));
         assert_eq!(count.collect::<Vec<_>>(), [("#db/*", 1), ("#far", 0)]);
         Ok(())

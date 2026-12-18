@@ -3,7 +3,7 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{Dependency, Manifest, Pack, Reach, Source, Version};
+use pack::{Dependency, Manifest, Pack, Reach, Source, Text, Version};
 use roxmltree::{Document, Node};
 
 /// .NET, as its projects say.
@@ -11,8 +11,8 @@ struct Dotnet;
 
 impl Pack for Dotnet {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
-        let document = Document::parse(text)?;
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+        let document = Document::parse(text.content())?;
         let root = document.root_element();
         let all = |name: &'static str| {
             let named = move |node: &Node| node.is_element() && node.tag_name().name() == name;
@@ -76,7 +76,7 @@ fn line(node: Node) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use pack::{Source, Version};
+    use pack::{Source, Text, Version};
 
     use pack::Pack as _;
 
@@ -85,7 +85,8 @@ mod tests {
     #[test]
     fn says_what_a_project_needs() -> anyhow::Result<()> {
         let said = Dotnet::manifest(
-            r#"<Project Sdk="Microsoft.NET.Sdk">
+            &Text::from(
+                r#"<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Serilog" Version="4.0.0" />
     <PackageReference Include="Moq"><Version>4.1</Version></PackageReference>
@@ -93,6 +94,7 @@ mod tests {
     <ProjectReference Include="..\Shop.Db\Shop.Db.csproj" />
   </ItemGroup>
 </Project>"#,
+            ),
             &[],
         )?;
         let needs = said.dependencies.iter().map(|one| (&*one.package, one.line));

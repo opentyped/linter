@@ -6,7 +6,9 @@ mod tag;
 // linter:allow-file once -- each manager has words of its own, and some are the same
 use anyhow::Result;
 use chain::{Chain, Managed};
-use pack::{Dependency, Fit, Manifest, Pack, Parent, Place, Purpose, Source, Version, Workspace};
+use pack::{
+    Dependency, Fit, Manifest, Pack, Parent, Place, Purpose, Source, Text, Version, Workspace,
+};
 use roxmltree::{Document, Node};
 use tag::Tag;
 
@@ -15,8 +17,8 @@ struct Maven;
 
 impl Pack for Maven {
     /// What the manifest that is `text`, and inherits from those `above`, says.
-    fn manifest(text: &str, above: &[String]) -> Result<Manifest> {
-        let texts = std::iter::once(text).chain(above.iter().map(String::as_str));
+    fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
+        let texts = std::iter::once(text).chain(above).map(Text::content);
         let documents: Vec<Document> = texts.map(Document::parse).collect::<Result<_, _>>()?;
         let chain = Chain::of(&documents);
         let project = documents[0].root_element();
@@ -97,7 +99,7 @@ fn dependency(chain: &Chain, one: Node) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Parent, Place, Purpose, Version};
+    use pack::{Parent, Place, Purpose, Text, Version};
 
     use pack::Pack as _;
 
@@ -130,7 +132,7 @@ mod tests {
 
     #[test]
     fn fills_in_what_it_says_itself() -> Result<()> {
-        let said = Maven::manifest(TEXT, &[])?;
+        let said = Maven::manifest(&Text::from(TEXT), &[])?;
         assert_eq!(said.name.as_deref(), Some("org.shop:api"));
         let Parent::At(Place { path, name, version }) = &said.parent else {
             return Err(anyhow::anyhow!("it has a parent"));
@@ -153,7 +155,7 @@ mod tests {
 
     #[test]
     fn inherits_first_and_fills_in_then() -> Result<()> {
-        let said = Maven::manifest(TEXT, &[ABOVE.to_owned()])?;
+        let said = Maven::manifest(&Text::from(TEXT), &[Text::from(ABOVE)])?;
         let versions = said.dependencies.iter().map(|one| one.version.clone());
         let versions: Vec<Version> = versions.collect();
         // `c` is its own in what is managed above, too; with another classifier it is not managed.

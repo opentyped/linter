@@ -1,7 +1,7 @@
 use anyhow::Result;
 
 use crate::{
-    Fit,
+    Fit, Text,
     module::bindings::opentyped::packages::{
         aliases::Aliasing,
         manifests::{Manifest, Workspace},
@@ -18,7 +18,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or the manager has no manifest.
-    fn manifest(_: &str, _: &[String]) -> Result<Manifest> {
+    fn manifest(_: &Text, _: &[Text]) -> Result<Manifest> {
         Err(Refusal::Manifest.into())
     }
 
@@ -27,7 +27,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or the manager has no such file.
-    fn workspace(_: &str) -> Result<Workspace> {
+    fn workspace(_: &Text) -> Result<Workspace> {
         Err(Refusal::Workspace.into())
     }
 
@@ -36,7 +36,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or nothing of the manager gives such names.
-    fn names(_: &str, _: &str) -> Result<Aliasing> {
+    fn names(_: &str, _: &Text) -> Result<Aliasing> {
         Err(Refusal::Names.into())
     }
 

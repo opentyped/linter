@@ -2,7 +2,7 @@
 
 use anyhow::{Context as _, Result, ensure};
 use pack::{
-    Dependency, Fit, Manifest, Pack, Purpose, Reach, Replacement, Source, Version, Workspace,
+    Dependency, Fit, Manifest, Pack, Purpose, Reach, Replacement, Source, Text, Version, Workspace,
 };
 
 /// Go's modules, as `go.mod` and `go.work` say.
@@ -10,7 +10,7 @@ struct Go;
 
 impl Pack for Go {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let (mut name, mut dependencies, mut tools) = (None, Vec::new(), Vec::new());
         let mut instead = Vec::new();
         for Statement { line, words, comment } in statements(text)? {
@@ -60,7 +60,7 @@ impl Pack for Go {
     }
 
     /// What the `go.work` that is `text` says: <https://go.dev/ref/mod#go-work-file>.
-    fn workspace(text: &str) -> Result<Workspace> {
+    fn workspace(text: &Text) -> Result<Workspace> {
         let (mut packages, mut instead) = (Vec::new(), Vec::new());
         for Statement { line, words, .. } in statements(text)? {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -113,9 +113,9 @@ struct Statement {
     comment: String,
 }
 
-fn statements(text: &str) -> Result<Vec<Statement>> {
+fn statements(text: &Text) -> Result<Vec<Statement>> {
     let (mut all, mut block): (_, Option<String>) = (Vec::new(), None);
-    for (line, text) in (1..).zip(text.lines()) {
+    for (line, text) in (1..).zip(text.content().lines()) {
         let (mut words, comment) =
             words(text).with_context(|| format!("line {line} does not read"))?;
         match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
@@ -168,7 +168,7 @@ fn is_indirect(comment: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source};
+    use pack::{Purpose, Source, Text};
 
     use pack::Pack as _;
 
@@ -195,7 +195,7 @@ ignore (
 
     #[test]
     fn says_what_it_needs_itself() -> Result<()> {
-        let said = Go::manifest(TEXT, &[])?;
+        let said = Go::manifest(&Text::from(TEXT), &[])?;
         assert_eq!(said.name.as_deref(), Some("example.com/shop"));
         let own = said.dependencies.iter().filter(|one| one.purpose != Some(Purpose::Indirect));
         let all = own.map(|one| (&*one.package, &one.source, one.purpose));
@@ -209,7 +209,7 @@ ignore (
             ]
         );
         assert!(
-            Go::manifest("require (", &[])
+            Go::manifest(&Text::from("require ("), &[])
                 .is_err_and(|error| error.to_string().contains("not closed"))
         );
         Ok(())
@@ -218,7 +218,7 @@ ignore (
     #[test]
     fn a_tool_is_of_the_longest_module() -> Result<()> {
         let text = "require x.org/tools v1\nrequire x.org/tools/gopls v1 // indirect\ntool x.org/tools/gopls";
-        let said = Go::manifest(text, &[])?;
+        let said = Go::manifest(&Text::from(text), &[])?;
         assert_eq!(said.dependencies[0].purpose, Some(Purpose::Use));
         Ok(())
     }

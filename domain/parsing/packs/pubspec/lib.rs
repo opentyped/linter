@@ -1,7 +1,9 @@
 //! What a `pubspec.yaml` says: <https://dart.dev/tools/pub/pubspec>.
 
 use anyhow::{Context as _, Result};
-use pack::{Dependency, Fit, Manifest, Pack, Purpose, Replacement, Source, Version, Workspace};
+use pack::{
+    Dependency, Fit, Manifest, Pack, Purpose, Replacement, Source, Text, Version, Workspace,
+};
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
 // linter:allow once -- each manager has tables of its own, and some share a name
@@ -13,9 +15,11 @@ struct Pub;
 
 impl Pack for Pub {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
-        let document =
-            MarkedYaml::load_from_str(text)?.into_iter().next().context("an empty pubspec.yaml")?;
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+        let document = MarkedYaml::load_from_str(text.content())?
+            .into_iter()
+            .next()
+            .context("an empty pubspec.yaml")?;
         let listed = |table: &str| {
             let rows =
                 document.get(table).and_then(|table| table.data.as_mapping()).into_iter().flatten();
@@ -83,7 +87,7 @@ fn said<'a>(value: &'a MarkedYaml, key: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source, Version};
+    use pack::{Purpose, Source, Text, Version};
 
     use pack::Pack as _;
 
@@ -92,7 +96,7 @@ mod tests {
     #[test]
     fn says_what_it_needs() -> Result<()> {
         let text = "name: app\nworkspace:\n  - in/a\ndependencies:\n  http: ^1.6.0\n  flutter:\n    sdk: flutter\n  near:\n    path: ../near\ndev_dependencies:\n  far:\n    git:\n      url: https://x.y/far\n";
-        let said = Pub::manifest(text, &[])?;
+        let said = Pub::manifest(&Text::from(text), &[])?;
         assert_eq!(said.called.as_deref(), Some("package:app"));
         let all = said.dependencies.iter().map(|one| (&*one.package, &one.source, one.line));
         assert_eq!(

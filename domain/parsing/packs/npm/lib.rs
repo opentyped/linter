@@ -8,9 +8,9 @@ use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
 use offered::entries;
 use pack::{
-    Aliasing, Dependency, Fit, Manifest, Offer, Pack, Parent, Purpose, Reach, Replacement, Source,
-    Version, Workspace,
-    json::{self, Value, said},
+    Aliasing, Dependency, Fit, Key, Line, Manifest, Offer, Pack, Parent, Purpose, Reach,
+    Replacement, Source, Text, Version, Workspace,
+    json::{Document, Value},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
@@ -27,46 +27,46 @@ struct Npm;
 
 impl Pack for Npm {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
-        let document = json::read(text)?;
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+        let document = Document::strict(text)?;
+        let document = document.root();
         let listed = |table: &str| {
-            let rows =
-                json::get(&document, table).into_iter().flat_map(|all| json::rows(text, all));
+            let rows = document.at(table).into_iter().flat_map(Value::entries);
             // What is not text is for what one of them needs: it has some of its own.
             let said =
-                rows.filter_map(|(name, line, how)| Some(dependency(name, line, json::text(how)?)));
+                rows.filter_map(|(key, how)| Some(dependency(key.name, key.line, how.text()?)));
             said.collect::<Vec<_>>()
         };
         let needs = |(table, purpose): &(&str, Purpose)| {
             listed(table).into_iter().map(|one| one.of(*purpose)).collect::<Vec<_>>()
         };
-        let root = json::get(&document, "workspaces");
+        let root = document.at("workspaces");
         // A list of them, or an object that has it.
-        let packages = root.into_iter().chain(root.and_then(|root| json::get(root, "packages")));
-        let packages = packages.flat_map(json::items).filter_map(json::text).map(str::to_owned);
+        let packages = root.into_iter().chain(root.and_then(|root| root.at("packages")));
+        let packages = packages.flat_map(Value::items).filter_map(Value::text).map(str::to_owned);
         Ok(Manifest {
             roots: vec![String::new()],
-            entries: entries(text, &document),
+            entries: entries(document),
             dependencies: TABLES.iter().flat_map(needs).collect(),
-            version: Version::read(said(&document, "version")),
+            version: Version::read(document.at("version").and_then(Value::text)),
             // Bun has its catalogs here; those of others are elsewhere.
             workspace: root.map(|root| Workspace {
-                offers: offers(text, &document).chain(offers(text, root)).collect(),
+                offers: offers(document).chain(offers(root)).collect(),
                 whole: false,
                 ..Workspace::new(packages)
             }),
             parent: Parent::Nearest,
             // Node looks in every `node_modules` above.
             reach: Reach::Around,
-            ..Manifest::new(said(&document, "name").map(str::to_owned))
+            ..Manifest::new(document.at("name").and_then(Value::text).map(str::to_owned))
         }
-        .replacing(instead(text, &document)))
+        .replacing(instead(document)))
     }
 
     /// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>, and
     /// <https://pnpm.io/catalogs>. One that is empty says nothing.
-    fn workspace(text: &str) -> Result<Workspace> {
-        let documents = MarkedYaml::load_from_str(text)?;
+    fn workspace(text: &Text) -> Result<Workspace> {
+        let documents = MarkedYaml::load_from_str(text.content())?;
         let Some(document) = documents.first() else { return Ok(Workspace::new([])) };
         let packages = document.get("packages").and_then(|all| all.data.as_sequence());
         let packages = packages.into_iter().flatten().filter_map(|one| one.data.as_str());
@@ -82,10 +82,8 @@ impl Pack for Npm {
             links: document.get("linkWorkspacePackages").and_then(|links| {
                 if links.data.as_str() == Some("deep") { Some(true) } else { links.data.as_bool() }
             }),
-            offers: offers
-                .map(|(catalog, (name, line, how))| offer(catalog, name, line, how))
-                .collect(),
-            instead: instead.map(|(key, line, how)| replacement(key, line, how, None)).collect(),
+            offers: offers.map(|(catalog, (key, how))| offer(catalog, key, how)).collect(),
+            instead: instead.map(|(key, how)| replacement(key, how, None)).collect(),
             ..Workspace::new(packages.map(str::to_owned))
         })
     }
@@ -101,7 +99,7 @@ impl Pack for Npm {
     }
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
-    fn names(name: &str, text: &str) -> Result<Aliasing> {
+    fn names(name: &str, text: &Text) -> Result<Aliasing> {
         if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
     }
 }
@@ -109,18 +107,18 @@ impl Pack for Npm {
 pack::module!(Npm);
 
 /// What is taken instead of what is asked for; `$name` is as the package itself needs `name`.
-fn instead<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Replacement> {
+fn instead(document: Value) -> Vec<Replacement> {
     let mut instead = Vec::new();
-    let own = ["overrides", "resolutions"].map(|table| json::get(document, table));
-    let pnpm = json::get(document, "pnpm").and_then(|pnpm| json::get(pnpm, "overrides"));
+    let own = ["overrides", "resolutions"].map(|table| document.at(table));
+    let pnpm = document.at("pnpm").and_then(|pnpm| pnpm.at("overrides"));
     for table in own.into_iter().chain([pnpm]).flatten() {
-        replaced(text, table, None, &mut instead);
+        replaced(table, None, &mut instead);
     }
     for one in &mut instead {
         let Some(name) = asked(&one.by) else { continue };
-        let own = |(table, _): &(&str, _)| said(json::get(document, table)?, &name);
+        let own = |(table, _): &(&str, _)| document.at(table)?.at(&name)?.text();
         if let Some(how) = TABLES.iter().find_map(own) {
-            one.by = dependency(&one.by.package, one.by.line, how);
+            one.by = dependency(&one.by.package, Line::from(one.by.line), how);
         }
     }
     instead
@@ -128,8 +126,8 @@ fn instead<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Replacement> {
 
 /// `how` is a version, or says where the package is instead:
 /// <https://docs.npmjs.com/cli/using-npm/package-spec>.
-fn dependency(name: &str, line: u32, how: &str) -> Dependency {
-    let own = Dependency { source: Source::Project, ..Dependency::new(name, line) };
+fn dependency(name: &str, line: Line, how: &str) -> Dependency {
+    let own = Dependency { source: Source::Project, ..Dependency::new(name, line.into()) };
     if let Some((kind, rest)) = how.split_once(':') {
         return match kind {
             "npm" => Dependency { source: Source::Registry, ..other(own, rest) },
@@ -173,31 +171,23 @@ fn offered(catalog: &str, package: &str) -> String {
 }
 
 /// The catalogs in `value`, as Bun has them: <https://bun.sh/docs/pm/catalogs>.
-fn offers<'a>(text: &'a str, value: &'a Value<'a>) -> impl Iterator<Item = Offer> {
-    let rows = move |all| json::rows(text, all);
-    let one = json::get(value, "catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
-    let more = json::get(value, "catalogs").into_iter().flat_map(rows);
-    let more = more.flat_map(move |(catalog, _, all)| rows(all).map(move |row| (catalog, row)));
-    one.chain(more).filter_map(|(catalog, (name, line, how))| {
-        Some(offer(catalog, name, line, json::text(how)?))
-    })
+fn offers(value: Value) -> impl Iterator<Item = Offer> {
+    let one = value.at("catalog").into_iter().flat_map(Value::entries).map(|row| (DEFAULT, row));
+    let more = value.at("catalogs").into_iter().flat_map(Value::entries);
+    let more = more.flat_map(|(catalog, all)| all.entries().map(move |row| (catalog.name, row)));
+    one.chain(more).filter_map(|(catalog, (key, how))| Some(offer(catalog, key, how.text()?)))
 }
 
-fn offer(catalog: &str, name: &str, line: u32, how: &str) -> Offer {
-    Offer { name: offered(catalog, name), what: dependency(name, line, how) }
+fn offer(catalog: &str, key: Key, how: &str) -> Offer {
+    Offer { name: offered(catalog, key.name), what: dependency(key.name, key.line, how) }
 }
 
 /// Gives `instead` what `table` says is taken instead: everywhere, or for what `of` needs.
 /// <https://docs.npmjs.com/cli/configuring-npm/package-json#overrides>, and the same of others.
-fn replaced<'a>(
-    text: &'a str,
-    table: &'a Value<'a>,
-    of: Option<&str>,
-    instead: &mut Vec<Replacement>,
-) {
-    for (key, line, how) in json::rows(text, table) {
-        instead.extend(json::text(how).map(|how| replacement(key, line, how, of)));
-        replaced(text, how, Some(overridden(key, of)), instead);
+fn replaced(table: Value, of: Option<&str>, instead: &mut Vec<Replacement>) {
+    for (key, how) in table.entries() {
+        instead.extend(how.text().map(|how| replacement(key, how, of)));
+        replaced(how, Some(overridden(key.name, of)), instead);
     }
 }
 
@@ -210,12 +200,12 @@ fn overridden<'a>(key: &'a str, of: Option<&'a str>) -> &'a str {
     if name == "." { of.unwrap_or(name) } else { name }
 }
 
-fn replacement(key: &str, line: u32, how: &str, of: Option<&str>) -> Replacement {
-    let name = overridden(key, of);
+fn replacement(key: Key, how: &str, of: Option<&str>) -> Replacement {
+    let name = overridden(key.name, of);
     // One that is only for some says which in more than its name.
-    let certain = key == "." || (name == key && of.is_none());
+    let certain = key.name == "." || (name == key.name && of.is_none());
     let of = if certain { Version::Unsaid } else { Version::Unknown };
-    Replacement { of, fitting: false, by: dependency(name, line, how) }
+    Replacement { of, fitting: false, by: dependency(name, key.line, how) }
 }
 
 /// What `one`, when it is `$name`, is called.
@@ -225,10 +215,11 @@ fn asked(one: &Dependency) -> Option<String> {
 }
 
 /// What the mapping `value` says in text: each key, its line and that.
-fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (&'a str, u32, &'a str)> {
+fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (Key<'a>, &'a str)> {
     let rows = value.data.as_mapping().into_iter().flatten();
     rows.filter_map(|(key, how)| {
-        Some((key.data.as_str()?, key.span.start.line() as u32, how.data.as_str()?))
+        let line = Line::from(key.span.start.line() as u32);
+        Some((Key { name: key.data.as_str()?, line }, how.data.as_str()?))
     })
 }
 
@@ -267,7 +258,7 @@ fn other(own: Dependency, rest: &str) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source, Version};
+    use pack::{Line, Purpose, Source, Text, Version};
 
     use pack::{Fit, Pack as _};
 
@@ -276,7 +267,7 @@ mod tests {
     #[test]
     fn says_where_each_is_from() {
         let read = |how: &str| {
-            let one = dependency("own", 1, how);
+            let one = dependency("own", Line::from(1), how);
             (one.package, one.source, one.version)
         };
         let is = |text: &str| Version::Is(text.to_owned());
@@ -326,7 +317,7 @@ mod tests {
     fn says_what_files_it_gives() -> Result<()> {
         let text = r#"{ "name": "page", "exports": { ".": { "types": "./a.d.ts", "default": "./a.js" }, "./b": "./src/b.js", "./c/*": "./c/*.js" },
             "peerDependencies": { "react": ">=18" }, "overrides": { "far": "owner/far", "deep": { "one": "1" } } }"#;
-        let said = Npm::manifest(text, &[])?;
+        let said = Npm::manifest(&Text::from(text), &[])?;
         let entries = said.entries.iter().map(|one| (&*one.name, &*one.path));
         assert_eq!(
             entries.collect::<Vec<_>>(),

@@ -2,7 +2,7 @@
 //! <https://getfoundry.sh/projects/dependencies/#remapping-dependencies>
 
 use anyhow::Result;
-use pack::{Alias, Aliasing, Covers, Pack, Spot};
+use pack::{Alias, Aliasing, Covers, Pack, Spot, Text};
 use toml::{Table, Value};
 
 /// Foundry, which knows names of paths and no manifest.
@@ -11,15 +11,15 @@ struct Foundry;
 impl Pack for Foundry {
     /// What the file called `name`, that is `text`, says. A line is `<start of a path>=<what is there
     /// instead>`.
-    fn names(name: &str, text: &str) -> Result<Aliasing> {
+    fn names(name: &str, text: &Text) -> Result<Aliasing> {
         let settings = name == "foundry.toml";
         let lines: Vec<String> = if settings {
-            let settings: Table = text.parse()?;
+            let settings: Table = text.content().parse()?;
             let own = settings.get("profile").and_then(|all| all.get("default"));
             let own = own.and_then(|own| own.get("remappings")).and_then(Value::as_array);
             own.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
         } else {
-            text.lines().map(str::to_owned).collect()
+            text.content().lines().map(str::to_owned).collect()
         };
         let rows = lines.iter().filter_map(|line| line.trim().split_once('='));
         // One after `<directory>:` is for what is in that alone: what it is elsewhere is not certain.
@@ -49,12 +49,12 @@ pack::module!(Foundry);
 
 #[cfg(test)]
 mod tests {
-    use pack::Pack as _;
+    use pack::{Pack as _, Text};
 
     use super::Foundry;
 
     fn names(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
-        let names = Foundry::names(name, text)?.names.unwrap_or_default();
+        let names = Foundry::names(name, &Text::from(text))?.names.unwrap_or_default();
         let paths =
             |one: &pack::Alias| one.paths.iter().map(|spot| spot.path.clone()).collect::<String>();
         Ok(names.iter().map(|one| format!("{} {}", one.name, paths(one))).collect())

@@ -3,7 +3,7 @@
 use anyhow::Result;
 use pack::{
     Dependency, Entry, Fit, Manifest, Offer, Pack, Parent, Place, Purpose, Reach, Replacement,
-    Source, Version, Workspace,
+    Source, Text, Version, Workspace,
     toml::{at, rows, said, texts},
 };
 use semver::{Version as Exact, VersionReq};
@@ -24,8 +24,8 @@ struct Cargo;
 
 impl Pack for Cargo {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
-        let document = DeValue::Table(DeTable::parse(text)?.into_inner());
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+        let document = DeValue::Table(DeTable::parse(text.content())?.into_inner());
         // What a macro needs is run when others are built, and is in none of them.
         let is_macro = at(&document, "lib.proc-macro").and_then(DeValue::as_bool) == Some(true);
         let purpose = |purpose: Purpose| match purpose {
@@ -81,7 +81,7 @@ impl Pack for Cargo {
 pack::module!(Cargo);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
-fn together(text: &str, workspace: &DeValue) -> Workspace {
+fn together(text: &Text, workspace: &DeValue) -> Workspace {
     let out = texts(workspace, "exclude");
     let out = out.flat_map(|path| [format!("!{path}"), format!("!{path}/**")]);
     let packages = std::iter::once("**".to_owned()).chain(out).chain(texts(workspace, "members"));
@@ -92,7 +92,7 @@ fn together(text: &str, workspace: &DeValue) -> Workspace {
 
 /// `[patch.crates-io]`, or of another place packages are taken from.
 fn patched<'a>(
-    text: &'a str,
+    text: &'a Text,
     document: &'a DeValue<'a>,
 ) -> impl Iterator<Item = Replacement> + use<'a> {
     let registries = at(document, "patch").into_iter().flat_map(move |all| rows(text, all));
@@ -129,7 +129,7 @@ fn roots(document: &DeValue) -> (Vec<String>, Vec<Entry>) {
 
 /// What the table called `table` in `value` says is needed.
 fn listed<'a>(
-    text: &'a str,
+    text: &'a Text,
     value: &'a DeValue<'a>,
     table: &str,
 ) -> impl Iterator<Item = Dependency> + use<'a> {
@@ -167,7 +167,7 @@ fn dependency(name: &str, line: u32, how: &DeValue) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result};
-    use pack::{Parent, Purpose, Source, Version};
+    use pack::{Parent, Purpose, Source, Text, Version};
 
     use pack::Pack as _;
 
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn says_what_it_needs() -> Result<()> {
-        let said = Cargo::manifest(TEXT, &[])?;
+        let said = Cargo::manifest(&Text::from(TEXT), &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
         assert_eq!((said.roots.len(), &*said.entries[0].path), (2, "lib/lib.rs"));
         assert!(matches!(said.parent, Parent::Nearest));
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn shares_what_a_workspace_has() -> Result<()> {
-        let said = Cargo::manifest("[workspace.dependencies]\nserde = \"1\"", &[])?;
+        let said = Cargo::manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
         let shared = said.workspace.context("is no workspace")?;
         assert_eq!(shared.offers[0].what.version, Version::Is("1".to_owned()));
         assert!(matches!(said.parent, Parent::None));

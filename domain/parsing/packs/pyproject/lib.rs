@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Manifest, Pack, Purpose, Replacement, Source, Version, Workspace,
+    Dependency, Manifest, Pack, Purpose, Replacement, Source, Text, Version, Workspace,
     toml::{at, rows, said, texts},
 };
 use toml::de::{DeTable, DeValue};
@@ -31,8 +31,8 @@ struct Pyproject;
 
 impl Pack for Pyproject {
     /// What the manifest that is `text` says.
-    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
-        let document = DeValue::Table(DeTable::parse(text)?.into_inner());
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+        let document = DeValue::Table(DeTable::parse(text.content())?.into_inner());
         let workspace = at(&document, "tool.uv.workspace").map(|workspace| {
             let out = texts(workspace, "exclude").map(|path| format!("!{path}"));
             let mut workspace = Workspace::new(texts(workspace, "members").chain(out));
@@ -61,7 +61,7 @@ impl Pack for Pyproject {
 pack::module!(Pyproject);
 
 /// All that `document` needs, in whichever table it is said.
-fn needed(text: &str, document: &DeValue) -> Vec<Dependency> {
+fn needed(text: &Text, document: &DeValue) -> Vec<Dependency> {
     let mut all = Vec::new();
     for (list, purpose) in LISTS {
         let list = at(document, list).into_iter().flat_map(|list| listed(text, list));
@@ -118,10 +118,10 @@ const SOURCES: &str = "tool.uv.sources";
 
 /// `one`, from where `how`, a version or a table, says; from each of several, by where it runs:
 /// one at least.
-fn sourced(text: &str, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
+fn sourced(text: &Text, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
     if let DeValue::Array(several) = how {
         let each = several.iter().flat_map(|how| {
-            let line = pack::line(text, how.span().start);
+            let line = text.line_of(how.span().start).into();
             sourced(text, &Dependency { line, ..one.clone() }, how.get_ref())
         });
         let each: Vec<_> =
@@ -149,10 +149,10 @@ fn sourced(text: &str, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
 
 /// What the list `value` says is needed. What is not text includes another group, which is there
 /// itself.
-fn listed<'a>(text: &'a str, value: &'a DeValue<'a>) -> impl Iterator<Item = Dependency> {
+fn listed<'a>(text: &'a Text, value: &'a DeValue<'a>) -> impl Iterator<Item = Dependency> {
     let list = value.as_array().into_iter().flatten();
     list.filter_map(|one| {
-        Some(dependency(one.get_ref().as_str()?, pack::line(text, one.span().start)))
+        Some(dependency(one.get_ref().as_str()?, text.line_of(one.span().start).into()))
     })
 }
 
@@ -181,7 +181,7 @@ fn dependency(text: &str, line: u32) -> Dependency {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source, Version};
+    use pack::{Purpose, Source, Text, Version};
 
     use pack::Pack as _;
 
@@ -216,7 +216,7 @@ mod tests {
             python = "^3"
             far = { git = "https://x.y/far" }
         "#;
-        let said = Pyproject::manifest(text, &[])?;
+        let said = Pyproject::manifest(&Text::from(text), &[])?;
         assert_eq!(said.name.as_deref(), Some("my-app"));
         let all = said.dependencies.iter().map(|one| (&*one.package, &one.source, one.purpose));
         assert_eq!(
