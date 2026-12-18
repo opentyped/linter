@@ -35,7 +35,8 @@ fn away(repository: &Repository, of: &Declaration) -> Vec<Declaration> {
     let away: Vec<Declaration> = members
         .filter(|member| {
             member.symbol.path != of.symbol.path
-                && repository.file(&of.symbol.path).together(&repository.file(&member.symbol.path))
+                && repository.file(&of.symbol.path).home()
+                    == repository.file(&member.symbol.path).home()
         })
         .collect();
     let told = |member: &Declaration| {

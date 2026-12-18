@@ -1,7 +1,11 @@
+//! What is at a path of the repository.
+
+mod home;
 mod package;
 
 use std::{fs, io::ErrorKind};
 
+pub use home::Home;
 pub use package::Package;
 
 use crate::{
@@ -45,14 +49,11 @@ impl File {
         files::unit(self.path.text())
     }
 
-    /// Whether what it declares could be in `other`: they are in the same innermost instance and of the same
-    /// package, or in none and of none.
+    /// Where it belongs: the innermost instance it is in, and the manifest of its package.
     #[must_use]
-    pub fn together(&self, other: &Self) -> bool {
-        let instance =
-            |file: &Self| file.instances.innermost().map(|instance| instance.path.clone());
-        let manifest = |file: &Self| file.package.as_ref().map(|package| package.manifest.clone());
-        instance(self) == instance(other) && manifest(self) == manifest(other)
+    pub fn home(&self) -> Home {
+        let instance = self.instances.innermost().map(|instance| instance.path.clone());
+        Home::new(instance, self.package.as_ref().map(|package| package.manifest.clone()))
     }
 
     /// What is in it, when it is text.

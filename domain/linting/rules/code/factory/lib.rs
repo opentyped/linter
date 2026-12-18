@@ -42,7 +42,7 @@ fn makers<'a>(
     let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
     functions.filter_map(move |function| {
         let of = made(&function).filter(|of| kinds.has(of.kind))?.clone();
-        repository.file(path).together(&repository.file(&of.path)).then_some((function, of))
+        (repository.file(path).home() == repository.file(&of.path).home()).then_some((function, of))
     })
 }
 
