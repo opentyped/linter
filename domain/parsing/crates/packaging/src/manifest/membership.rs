@@ -45,7 +45,7 @@ impl<'a> Membership<'a> {
     }
 
     /// Whether the manifests at `path` and at `other` are members of one workspace.
-    pub(crate) fn beside(&self, path: &str, other: &str) -> bool {
+    pub(crate) fn shares_workspace(&self, path: &str, other: &str) -> bool {
         self.workspaces_of(path).iter().any(|at| self.workspaces_of(other).contains(at))
     }
 

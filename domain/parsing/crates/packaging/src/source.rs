@@ -35,9 +35,9 @@ pub(crate) fn resolve(
     Ok(())
 }
 
-/// Where the package of the project that `one`, stated at `path`, is by its name is: the one
-/// beside it of that name, else the one in the project, when it is by name; when together, the
-/// one beside it where it fits, else a registry.
+/// Where the package of the project that `one`, stated at `path`, is by its name is: the one of
+/// that name that shares a workspace with it, else the one in the project, when it is by name;
+/// when together, the one that shares a workspace with it where it fits, else a registry.
 fn named(
     one: &Dependency,
     path: &str,
@@ -46,7 +46,8 @@ fn named(
     pack: &Pack,
 ) -> Result<Source> {
     let all = manifests.find_by_name(&one.package);
-    let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
+    let (near, far): (Vec<_>, Vec<_>) =
+        all.partition(|(it, _)| membership.shares_workspace(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
             together(it, said, &one.requirement, membership.linking(path), pack)?
@@ -123,8 +124,8 @@ fn replaced(
 
 /// What the manifest at `path` of `manifests` takes instead of what it asks for, the first that
 /// holds deciding: what its workspaces in the deepest directory that has one say, then the
-/// manifests there, then where one of those workspaces is joint, those beside it. Its own, where
-/// it is in none.
+/// manifests there, then where one of those workspaces is joint, those that share a
+/// workspace with it. Its own, where it is in none.
 fn replacements<'a>(
     path: &str,
     manifests: &'a Map,
@@ -139,8 +140,9 @@ fn replacements<'a>(
     let said = there.iter().flat_map(|one| &one.replacements);
     let roots = manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
     let joint = there.iter().any(|one| one.reach == Reach::Workspace);
-    let beside = manifests.into_iter().filter(|(one, _)| joint && membership.beside(one, path));
-    said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
+    let fellows = |(one, _): &(&String, _)| joint && membership.shares_workspace(one, path);
+    let fellows = manifests.into_iter().filter(fellows);
+    said.chain(roots).chain(fellows.flat_map(|(_, one)| &one.replacements)).collect()
 }
 
 /// Whether the package of `manifests` in the directory `by` is taken from is one that

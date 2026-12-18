@@ -93,9 +93,9 @@ impl Package {
         })
     }
 
-    /// Whether it is worked on together with `other`.
+    /// Whether it is a member of a workspace with `other`.
     #[must_use]
-    pub fn is_beside(&self, other: &Self) -> bool {
+    pub fn shares_workspace(&self, other: &Self) -> bool {
         self.workspaces.iter().any(|workspace| other.workspaces.contains(workspace))
     }
 
