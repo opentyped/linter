@@ -32,7 +32,7 @@ impl Hole {
 
     /// A section for each hole in `layers` that some of `files` are in, each with its places, outside first: those
     /// files, a directory standing for its files where all of them are in that hole.
-    pub(super) fn sections(layers: Layers, files: &[(&File, &Vec<Instance>)]) -> Vec<Section> {
+    pub(super) fn sections(layers: Layers, files: &[(&File, &[Instance])]) -> Vec<Section> {
         let mut holes: BTreeMap<Self, Vec<&str>> = BTreeMap::new();
         for (file, places) in files {
             if let Some(hole) = Self::of(layers, places) {

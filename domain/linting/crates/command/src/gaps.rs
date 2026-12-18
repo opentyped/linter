@@ -35,8 +35,8 @@ impl Gaps {
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
         let layout = Layout::new(&spec, &graph);
-        let placed = graph.files.iter().zip(&layout);
-        let placed: Vec<(&File, &Vec<Instance>)> =
+        let placed = graph.files.iter().zip(layout.iter().map(Vec::as_slice));
+        let placed: Vec<(&File, &[Instance])> =
             placed.filter(|(file, _)| !own.contains(&&*file.path)).collect();
         let mut sections = Hole::sections(spec.layers(), &placed);
         sections.extend([
