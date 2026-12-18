@@ -2,9 +2,9 @@
 //! is described at; and what a file says of itself. A rule is compiled with it, so it knows nothing else of the
 //! spec.
 
+mod about;
 mod arguments;
 mod config;
-mod doc;
 mod fault;
 mod float;
 mod level;
@@ -14,8 +14,8 @@ mod refusal;
 mod tick;
 mod value;
 
+pub use about::about;
 pub use config::Config;
-pub use doc::doc;
 pub use float::Float;
 pub use level::{Level, NoLevel};
 pub use refusal::Refusal;

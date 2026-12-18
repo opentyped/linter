@@ -42,7 +42,7 @@ mod verdict;
 
 pub use code::Code;
 #[doc(hidden)]
-pub use config::doc;
+pub use config::about;
 pub use config::{Config, Level, Value};
 pub use declaration::Declaration;
 pub use dependency::Dependency;

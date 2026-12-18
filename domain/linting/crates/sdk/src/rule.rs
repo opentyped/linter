@@ -31,7 +31,7 @@ macro_rules! rule {
 
         impl $crate::bindings::Guest for Module {
             fn about() -> String {
-                $crate::doc(include_str!("lib.rs"))
+                $crate::about(include_str!("lib.rs"))
             }
 
             fn check(
