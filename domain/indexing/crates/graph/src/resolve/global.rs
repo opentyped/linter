@@ -14,8 +14,10 @@ use lang::{
     unit::{declaration::Kind, import::Binding},
 };
 
-use super::sight::{self, Sight};
-use super::{Environment, Qualified, Resolution, Role, Site, Supertypes, Want};
+use super::{
+    Environment, Resolution, Role, Site, Supertypes, Want,
+    qualified::{self, View},
+};
 use crate::{
     Declaration, Name, Package,
     symbol::{Import, ImportMap},
@@ -41,7 +43,7 @@ pub(crate) fn look(
 ) -> Option<(Name, Resolution)> {
     let mut found = find(env, &SourceMap::default(), site, want, path)?;
     if found.resolution.is_unknown() {
-        found.resolution = Resolution::files(Sight { env, site }.files(want, &found.path));
+        found.resolution = Resolution::files(View { env, site }.files(want, &found.path));
     }
     let text = found.path.join(&site.language.definition.modules.separator);
     let module_end = if want.role == Role::Path { text.len() } else { 0 };
@@ -56,7 +58,7 @@ fn find<'a>(
     site: Site<'a>,
     want: Want,
     path: &lang::Name,
-) -> Option<Qualified> {
+) -> Option<qualified::Match> {
     let parts = split(site, path);
     let first = parts.first()?;
     if want.role.space().is_some_and(|space| site.units.is_local(site.from, space, first, site.at))
@@ -73,17 +75,17 @@ fn lead<'a>(
     want: Want,
     parts: &[String],
     chase: &mut Chase<'_, 'a>,
-) -> Qualified {
-    let (imports, sight) = (&site.language.definition.modules, Sight { env, site });
-    let Some(first) = parts.first() else { return Qualified::named(Vec::new()) };
+) -> qualified::Match {
+    let (imports, view) = (&site.language.definition.modules, View { env, site });
+    let Some(first) = parts.first() else { return qualified::Match::named(Vec::new()) };
     match imports.roots.get(first) {
-        Some(Anchor::Home) => return sight::resolution(sight, want, &site.module(), &parts[1..]),
-        Some(Anchor::Package) => return sight::resolution(sight, want, &[], &parts[1..]),
+        Some(Anchor::Home) => return view.resolution(want, &site.module(), &parts[1..]),
+        Some(Anchor::Package) => return view.resolution(want, &[], &parts[1..]),
         _ => {}
     }
     let mut unknown = false;
     for around in site.upward() {
-        if let Some(found) = sight::right_inside(sight, want, around, parts) {
+        if let Some(found) = view.right_inside(want, around, parts) {
             return either(env, site, parts, found, chase);
         }
         let given = gives(env, around, first);
@@ -101,10 +103,10 @@ fn lead<'a>(
         unknown = true;
     }
     if unknown {
-        return Qualified::named(parts.to_vec());
+        return qualified::Match::named(parts.to_vec());
     }
     if let Some(path) = given_to_all(env, site, first).filter(|path| path != parts) {
-        return sight::resolution(sight, want, &[], &[&path, &parts[1..]].concat());
+        return view.resolution(want, &[], &[&path, &parts[1..]].concat());
     }
     elsewhere(env, site, want, parts, chase)
 }
@@ -115,9 +117,9 @@ fn either<'a>(
     env: &Environment<'a>,
     site: Site<'a>,
     parts: &[String],
-    found: Qualified,
+    found: qualified::Match,
     chase: &mut Chase<'_, 'a>,
-) -> Qualified {
+) -> qualified::Match {
     let imports = &site.language.definition.modules;
     let units = env.units;
     let is = |id: DeclarationId| {
@@ -138,8 +140,10 @@ fn either<'a>(
     let of = lead(env, site, Want::of(Role::Type), &parts[..1], chase).resolution.declaration();
     let of = of.filter(|of| units.declaration(*of).syntax.kind == Kind::Enum);
     match of.map_or(&[][..], |of| env.table.members.has(of, &parts[1])) {
-        [] => Qualified::named(parts.to_vec()),
-        members => Qualified::found(env.units, &env.table.partial, members).inside(&parts[2..]),
+        [] => qualified::Match::named(parts.to_vec()),
+        members => {
+            qualified::Match::found(env.units, &env.table.partial, members).inside(&parts[2..])
+        }
     }
 }
 
@@ -151,7 +155,7 @@ fn inherited<'a>(
     want: Want,
     of: &Declaration,
     name: &str,
-) -> Option<Qualified> {
+) -> Option<qualified::Match> {
     let language = env.units.file(of.id).language.as_deref()?;
     let inherits = language.definition.modules.scope.inheritance != Inheritance::Nothing;
     let types = inherits && want.role != Role::Path && of.syntax.kind.is_type();
@@ -170,8 +174,8 @@ fn elsewhere<'a>(
     want: Want,
     parts: &[String],
     chase: &Chase<'_, 'a>,
-) -> Qualified {
-    let (scope, sight) = (site.language.definition.modules.scope, Sight { env, site });
+) -> qualified::Match {
+    let (scope, view) = (site.language.definition.modules.scope, View { env, site });
     if scope.nesting == Nesting::All {
         return nested(env, site, want, parts, chase);
     }
@@ -182,32 +186,32 @@ fn elsewhere<'a>(
     let sources: Vec<Vec<String>> =
         opens.map(|open| source_of(env, site, open, chase.sources)).collect();
     // Of two that give it, neither is certain.
-    let given: Vec<Qualified> =
-        sources.iter().filter_map(|source| sight::one(sight, want, source, parts)).collect();
+    let given: Vec<qualified::Match> =
+        sources.iter().filter_map(|source| view.one(want, source, parts)).collect();
     let mut declared = given.iter().filter_map(|found| found.resolution.declaration());
     if let Ok(node) = declared.all_equal_value() {
         let one = given.into_iter().find(|found| found.resolution.declaration() == Some(node));
-        let found = || Qualified::found(env.units, &env.table.partial, &[node]);
+        let found = || qualified::Match::found(env.units, &env.table.partial, &[node]);
         return one.unwrap_or_else(found);
     }
-    let ours = |source: &Vec<String>| sight.has(want, source);
+    let ours = |source: &Vec<String>| view.has(want, source);
     let hidden = scope.hides && !sources.iter().all(ours);
     let spaces = &site.units.namespaces[site.units.file_of(site.from) as usize];
     let separator = site.language.definition.modules.separator.as_str();
     for space in spaces.iter().rev() {
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
         let full = || [space.as_slice(), parts].concat();
-        if let Some(found) = sight::one(sight, want, &space, parts) {
-            return if hidden { Qualified::named(parts.to_vec()) } else { found };
+        if let Some(found) = view.one(want, &space, parts) {
+            return if hidden { qualified::Match::named(parts.to_vec()) } else { found };
         }
-        if sight.is_space(&full()) {
-            return Qualified::named(full());
+        if view.is_space(&full()) {
+            return qualified::Match::named(full());
         }
     }
     if hidden && parts.len() == 1 {
-        Qualified::named(parts.to_vec())
+        qualified::Match::named(parts.to_vec())
     } else {
-        sight::resolution(sight, want, &[], parts)
+        view.resolution(want, &[], parts)
     }
 }
 
@@ -227,7 +231,8 @@ fn source_of<'a>(
     // As written, for one that its own path leads through.
     sources.0.borrow_mut().insert(key, path.clone());
     let mut chase = Chase { used: vec![open], sources };
-    let Qualified { path, .. } = lead(env, site.import(&open), Want::PATH, &path, &mut chase);
+    let qualified::Match { path, .. } =
+        lead(env, site.import(&open), Want::PATH, &path, &mut chase);
     sources.0.borrow_mut().insert(key, path.clone());
     path
 }
@@ -240,10 +245,10 @@ fn nested<'a>(
     want: Want,
     parts: &[String],
     chase: &Chase<'_, 'a>,
-) -> Qualified {
-    let (space, sight) = (site.namespace(), Sight { env, site });
+) -> qualified::Match {
+    let (space, view) = (site.namespace(), View { env, site });
     let mut around = (0..=space.len()).rev().filter_map(|end| {
-        let found = sight::right_in(sight, want, &space[..end], parts)?;
+        let found = view.right_in(want, &space[..end], parts)?;
         Some((end, found))
     });
     let near = around.next();
@@ -264,18 +269,18 @@ fn nested<'a>(
         // What is imported in a namespace comes before what is around that.
         let within = open.declaration;
         inner |= within != file && env.units.file_of(within) == site.units.file_of(site.from);
-        given.extend(sight::right_in(sight, want, &source, parts));
+        given.extend(view.right_in(want, &source, parts));
     }
     let Some((_, near)) = near else {
         // Of two that give it, neither is certain; one that is in several files has one name.
         let one =
             given.iter().map(|found| (found.resolution.declaration(), &found.path)).all_equal();
         let first = given.into_iter().next().filter(|_| one);
-        return first.unwrap_or_else(|| Qualified::named(parts.to_vec()));
+        return first.unwrap_or_else(|| qualified::Match::named(parts.to_vec()));
     };
     let same =
         given.iter().all(|found| found.resolution.declaration() == near.resolution.declaration());
-    if inner && !same { Qualified::named(parts.to_vec()) } else { near }
+    if inner && !same { qualified::Match::named(parts.to_vec()) } else { near }
 }
 
 /// The imports that every file of the package `site` is in has, but its own.

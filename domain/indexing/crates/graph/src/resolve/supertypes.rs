@@ -6,7 +6,7 @@ use lang::{
     DeclarationId, Language, Name, definition::scope::Inheritance, unit::declaration::Kind,
 };
 
-use super::{Environment, Qualified, Role, Site, Want};
+use super::{Environment, Role, Site, Want, qualified};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
@@ -52,7 +52,12 @@ impl<'r, 'a> Supertypes<'r, 'a> {
 
     /// What `name`, wanted as `want` in `language`, is of them: of the first that has it, or not
     /// known, when one before is not here.
-    pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Qualified> {
+    pub(crate) fn member(
+        self,
+        want: Want,
+        language: &Language,
+        name: &str,
+    ) -> Option<qualified::Match> {
         let (units, table) = (self.env.units, &self.env.table);
         let mut unknown = false;
         for supertype in self {
@@ -64,10 +69,10 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 |own: &DeclarationId| want.fits(units.declaration(*own), &table.arity, language);
             let own: Vec<DeclarationId> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
-                return Some(Qualified::found(units, &table.partial, &own));
+                return Some(qualified::Match::found(units, &table.partial, &own));
             }
         }
-        unknown.then(|| Qualified::named(Vec::new()))
+        unknown.then(|| qualified::Match::named(Vec::new()))
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `env` knows.
