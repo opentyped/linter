@@ -17,8 +17,8 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::{Accepted, Arch, Setup};
 use graph::File;
-use host::Repository;
-use spec::{Lock, Spec, Stored};
+use host::{Layout, Repository};
+use spec::{Instance, Lock, Spec, Stored};
 
 use self::{counts::CountMap, ending::Ending, hole::Hole, section::Section};
 
@@ -36,16 +36,19 @@ impl Gaps {
         let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
-        let files: Vec<&File> =
-            graph.files.iter().filter(|file| !own.contains(&&*file.path)).collect();
-        let mut sections = Hole::sections(spec.layers(), &files);
+        let layout = Layout::new(&spec, &graph);
+        let placed = graph.files.iter().zip(&layout);
+        let placed: Vec<(&File, &Vec<Instance>)> =
+            placed.filter(|(file, _)| !own.contains(&&*file.path)).collect();
+        let files: Vec<&File> = placed.iter().map(|(file, _)| *file).collect();
+        let mut sections = Hole::sections(spec.layers(), &placed);
         sections.extend([
             Section::new(
                 "layers that do not `describe` what they are, or how general",
                 layers::undescribed(&spec),
             ),
             Section::new("layers with no rule of their own", layers::unchecked(&spec)),
-            Section::new("layers where no file is", layers::vacancies(&spec, &graph)),
+            Section::new("layers where no file is", layers::vacancies(&spec, &layout)),
             Section::new("in no language of arch.spec", unread(&files)),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",

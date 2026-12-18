@@ -4,12 +4,10 @@
 use std::collections::BTreeMap;
 
 use graph::{File, Graph, Suppression};
-use spec::{
-    Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy,
-};
+use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
 
 use super::{finding::Finding, line::Line};
-use crate::{guest::run::Run, layout::locate};
+use crate::{guest::run::Run, layout::Layout};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -50,13 +48,12 @@ impl<'a> Fault<'a> {
         graph.files.iter().filter_map(stop).collect()
     }
 
-    /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
+    /// The layers of `spec` that have the same files of `layout`: once for any two, as that is
     /// one mistake, with the first of those files and how many more.
-    pub(crate) fn overlaps(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+    pub(crate) fn overlaps(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
         let layers = spec.layers();
-        let files: Files = graph.files.iter().map(locate).collect();
         let mut pairs: BTreeMap<(Chain, Chain), (Path, usize)> = BTreeMap::new();
-        for overlap in layers.overlaps(&files) {
+        for overlap in layers.overlaps(layout.files()) {
             let pair = pairs.entry((overlap.first, overlap.second));
             pair.and_modify(|(_, more)| *more += 1).or_insert((overlap.file, 0));
         }
@@ -71,10 +68,9 @@ impl<'a> Fault<'a> {
         pairs.into_iter().filter_map(fault).collect()
     }
 
-    /// The paths of the layers of `spec` where no file of `graph` is.
-    pub(crate) fn empty_layer_paths(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let files: Files = graph.files.iter().map(locate).collect();
-        let vacancies = spec.layers().vacancies(&files).into_iter();
+    /// The paths of the layers of `spec` where no file of `layout` is.
+    pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+        let vacancies = spec.layers().vacancies(layout.files()).into_iter();
         vacancies
             .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
             .collect()

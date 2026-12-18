@@ -31,7 +31,7 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
     let runs: Vec<Option<Run>> = runs.into_iter().collect::<Result<_>>()?;
     let ran = checks.into_iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
     let unasked = unasked.iter().map(|rule| rule.name().to_string()).collect();
-    Ok(judge(repository, ran.collect(), unasked))
+    Ok(judge(repository, &layout, ran.collect(), unasked))
 }
 
 /// What the rule of `check` found and used, run as a guest in `repository`, laid out in
@@ -54,8 +54,14 @@ fn run(
 }
 
 /// What the checks that `ran` found, as comments and the spec's excepts let it stand, and what
-/// the host finds itself; `unasked` are the rules that were not asked.
-fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>) -> Report {
+/// the host finds itself of `repository`, laid out in `layout`; `unasked` are the rules that
+/// were not asked.
+fn judge(
+    repository: &Repository,
+    layout: &Layout,
+    ran: Vec<(&Check, Run)>,
+    unasked: Vec<String>,
+) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
     let mut faults = Fault::unused_permissions(spec, &ran);
@@ -75,8 +81,8 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
     faults.extend(comments.faults(&report.unasked));
     let own = [
         Fault::parse_stops(graph),
-        Fault::overlaps(spec, graph),
-        Fault::empty_layer_paths(spec, graph),
+        Fault::overlaps(spec, layout),
+        Fault::empty_layer_paths(spec, layout),
         Fault::unused_globs(spec, graph),
         Fault::unused_languages(spec, graph),
         Fault::unused_rules(spec),

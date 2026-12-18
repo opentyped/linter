@@ -14,7 +14,7 @@ mod shell;
 mod trust;
 
 pub use guest::{module::describe, modules::ModuleMap};
-pub use layout::locate;
+pub use layout::Layout;
 pub use lint::lint;
 pub use report::{Report, finding::Finding, line::Line};
 pub use repository::Repository;
