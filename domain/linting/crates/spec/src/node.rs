@@ -33,7 +33,7 @@ impl<'a> Node<'a> {
     /// It as written, with what is inside it.
     pub(crate) fn written(self) -> &'a str {
         let span = self.kdl.span();
-        self.text.get(span.offset()..span.offset() + span.len()).unwrap_or_default().trim()
+        self.text[span.offset()..span.offset() + span.len()].trim()
     }
 
     /// Where something can come after it in its text: at the end of its line, when only a comment is left there.
