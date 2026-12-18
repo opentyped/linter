@@ -40,12 +40,15 @@ the notes on it, and it answers questions about all three.
   shows its code from), test code. Asked: its Place, `holds(other)`: both in one file, its lines around the other's,
   and the other declared after it; whether it can be called is asked of its Kind. What holds it, whether that
   implements something, and the Digest of its text are kept with it and asked only in queries.
-- **`reference::Target`** — what a use is of: a Declaration, an External package (`requests`, graph's word), the
-  Library (`std`), or Unresolved: one of several, a file but not what in it (`import bank`), or unknown.
+- **`reference::Target`** — what a use is of, as it is given back: a Declaration, an External package
+  (`requests`, graph's word), or the Library (`std`). A use of what is not known for certain (one of several, a
+  file but not what in it, `import bank`, or unknown) is kept, and never given back (§5.2).
 - **`Reference`** — a declaration's use of a Target, on a Line, as graph calls it. Holds who uses (`by`, a
-  Declaration), Line, the name as written, Target.
+  Declaration), Line, the name as written, Target. Asked, in the crate: `columns`, the columns of a row it is read
+  from, in their order, and `read` of such a row.
 - **`Mention`** — a name written by a declaration, and not known of what. As given back: who writes it (`by`, a
-  Declaration) and the Line; as kept, also the Name and whether it is called there.
+  Declaration) and the Line; as kept, also the Name and whether it is called there. Asked, in the crate:
+  `columns` and `read`, as a Reference is.
 - **`reach::Dependent`** — what depends on a declaration: a Declaration, and by how many uses (`depth`).
 - **`Note`** — what an Author wrote on an Anchor: Path, Qualified, Author, text; the order noted is its row's.
   It knows no Id, so it outlives every snapshot.
@@ -70,7 +73,7 @@ fails.
 |---|---|---|
 | `Files` | File by Directory | `find_under(Directory)` by path; `replace(files)` |
 | `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_by_name(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph)`; `CONTAINERS` (§5.1) |
-| `References` | Reference by the Subtree of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is outside it or not certain); `replace(references)` |
+| `References` | Reference by the Subtree of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is declared outside it, or in a package or the library); `replace(references)` |
 | `Mentions` | Mention by Name | `find_of(Declaration)` (§4); `replace(mentions)` |
 | `DigestMap` (`search`) | the Digest of each declaration's text, by the declaration | `keep`: into each declaration's `digest` column, once `Declarations::replace` made them; made of the documents of a Snapshot |
 | `TextMap` (`search`) | each text once, by its Digest, in the order of the Digests | iterated; made of the documents of a Snapshot for `Embeddings::update`, only with an Encoder, and not kept |
@@ -180,13 +183,13 @@ Embeddings.update(encoder, texts):                         -- texts: a TextMap
 
 is of (fingerprint):   fingerprint is kept               -- none before the first keeping
 
-the one (selector):                                        -- Declarations.get_named, in one read
+the one (selector):                                        -- Declarations.get_named, two queries in one read
     a file whose path is the whole selector → it
     (path, own) = split at the last `:`, or ("", selector)
-    candidates, as declared, never files or impls, in path when there is one:
+    candidates, in one query, as declared, never files or impls, in path when there is one:
         own is digits → those beginning on that line
         else → those called own, or called its last part after a `.`
-    if own has a `.`: only those whose Qualified is own, or ends in `.own`
+        and if own has a `.`: whose Qualified is own, or ends in `.own`
     none → "`x` is nothing that is declared here"; one → it; more → "`x` is several: ask for one by its line" with
     each Place and Signature
 
@@ -201,7 +204,8 @@ files under (dir):      files.find_under(dir), by path
 
 uses of (d):   with d's subtree: the references whose target is in it and whose user is not, by user then line;
                one per user, name and line
-uses by (d):   with d's subtree: the references whose user is in it and whose target is not in it or not certain
+uses by (d):   with d's subtree: the references whose user is in it and whose target is a declaration not in it,
+               or, of none, a package or the library
 
 maybe uses (d):                                            -- Mentions.find_of, in one read
     if d is a file: none
@@ -260,14 +264,14 @@ that is none of these is ordinary.
 | ordinary | yes | yes | yes | yes | — | yes |
 
 **5.2 `Target`** of a use, as read from its row: the declaration it is of when that is certain, else the package,
-else the library, else Unresolved.
+else the library. A row of none of these is never read: no question gives it back.
 
-| Target | in uses of | in uses by | counts for unused |
+| What a use is of | in uses of | in uses by | counts for unused |
 |---|---|---|---|
 | Declaration | when in it, from outside | when outside | when it is the declaration or a namesake of it |
 | External (`requests`) | no | yes | no |
 | Library (`std`) | no | yes | no |
-| Unresolved (several, a file but not what in it, unknown) | no | yes | no |
+| not known for certain (several, a file but not what in it, unknown) | no | no | no |
 
 A use of a file and not of what in it is kept with its file, and counts for the tests of that file.
 
@@ -328,3 +332,9 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   owner's; for the same reason `schema.sql` is at the root of `src`, beside the module `database` that reads it.
 - A Declaration keeps the line it leads with, `lead`, which the requirements leave out and the index shows a
   declaration's code from.
+- A use of what is not known for certain is kept as graph gives it, as a use of a file but not of what in it counts
+  for the tests of that file; it is no Target. **Uses by** may leave out what is not certain, and does, in its query:
+  the index's callees, its one user, dropped it.
+- A row is read by the columns its entity says beside its `read` (`Declaration::columns`, `File::COLUMNS`,
+  `Reference::columns`, `Mention::columns`, `Note::COLUMNS`), so a query and a read cannot drift apart. A
+  Dependent's depth is the least of a group, worked out in the query of `Reach`, beside which it is declared.
