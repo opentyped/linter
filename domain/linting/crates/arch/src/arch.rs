@@ -215,7 +215,7 @@ impl Arch {
     ///
     /// When it is not pinned, cannot be had, or is not what it must be.
     pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-        pins.pin(Location::from(location))?.load(&self.root, &self.cache)
+        pins.pin(Location::from(location))?.load(&self.root.directory, &self.cache)
     }
 }
 

@@ -48,7 +48,7 @@ impl Languages {
             let module = |module: &str, sha256: Option<&str>| {
                 let pin = Pin::new(location.beside(module), sha256.map(str::parse).transpose()?);
                 pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
-                    .load(root, cache)
+                    .load(&root.directory, cache)
             };
             languages.add(definition, runtime, module)?;
         }
