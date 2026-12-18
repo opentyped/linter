@@ -42,7 +42,7 @@ impl<'a> Setup<'a> {
     /// When it is not locked to its very text, the lock cannot be read, or the spec does not read.
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()??;
-        let spec = arch.text().parse()?;
+        let spec = arch.text().parse::<Spec>()?.finished()?;
         Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
@@ -53,7 +53,7 @@ impl<'a> Setup<'a> {
     ///
     /// When the spec does not read, or the lock is there and cannot be read.
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
-        let spec = arch.text().parse()?;
+        let spec = arch.text().parse::<Spec>()?.finished()?;
         let last = arch.read::<Lock>()?;
         Ok(Self {
             arch,

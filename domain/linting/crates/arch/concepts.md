@@ -11,9 +11,9 @@ the repository a directory is in, `Repository::files` lists the files below one,
 `Cache` (`source::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
 that is not kept: this package never opens the network itself; and the packages below:
 
-- `spec`: the spec read strictly (`Spec`, where a check that names an undeclared rule is an error at its line) or
-  leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
-  `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file kept in `arch/`
+- `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is
+  an error at its line), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
+  `layer::File` (a file as layers see it), `module::Address` (where a language is); `Lock`, and `Stored`, a file kept in `arch/`
   that reads from its text and writes as it.
 - `lang`: a language's `Definition`. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a
   location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the
@@ -22,7 +22,7 @@ that is not kept: this package never opens the network itself; and the packages 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
+below. Where a module is, as the spec writes it, is a `spec::module::Address` (`Address::as_str`, `Module::address`): a
 location; one that parses as a `source::Address` is a URL, and only it is locked.
 
 ### Values
@@ -55,7 +55,7 @@ location; one that parses as a `source::Address` is a URL, and only it is locked
   (`NoLock`), and an error only when the lock cannot be read; `pin(known)`, the lock of the spec as it is, which
   `save` keeps; `rewrite(text)`, whether the spec was another; `add(entries)`, the
   entries it added; `replace(addresses)`. `module(pins, location)` is the bytes of what the spec names, as the
-  `PinMap` that `pins(digests)` makes of a lock's digests pins it. The spec is read from `text()` by who needs it, strictly (`Spec`) or leniently (`Draft`).
+  `PinMap` that `pins(digests)` makes of a lock's digests pins it. The spec is read from `text()` by who needs it, finished (`Spec::finished`) or not.
 - **Setup**: the spec of an `Arch`, read strictly, with the modules it names as a lock pins them: what checking
   takes, and describing and placing a file. `Setup::locked(&arch)` takes the lock of the spec's very text, and
   refuses as `NoLock` says; `Setup::last_locked(&arch)` takes the last lock as it is, or none. Asked:
@@ -215,7 +215,7 @@ arch.add(entries):
     → "arch.spec has `<name>` already: <there>"
   arch.rewrite(text)
   -- `linter add` relocks when it was locked before, and tells the checks that name an undeclared rule and the
-  -- rules it added that no check uses, as `spec::Draft` answers them
+  -- rules it added that no check uses, as `spec::Spec` answers them
 
 arch.replace(addresses):
   each quoted address becomes the quoted one it is mapped to; the text must read (lenient); arch.rewrite
