@@ -9,12 +9,13 @@
 //! list of them, or a type from elsewhere, belongs to none of them.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Programs, Repository,
-    Selection, Symbol, Verdict,
+    Config, Declaration, Filter, Finding, Path, Place, Programs, Repository, Verdict,
+    declaration::{Kind, Kinds, Symbol},
+    filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
@@ -39,7 +40,7 @@ fn takers<'a>(
     let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
     functions.filter_map(move |function| {
         let of = taken(&function).filter(|of| kinds.has(of.kind))?.clone();
-        repository.file(path).together(&repository.file(&of.path)).then_some((function, of))
+        (repository.file(path).home() == repository.file(&of.path).home()).then_some((function, of))
     })
 }
 

@@ -10,12 +10,12 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Selection, Shape,
-    Verdict,
+    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict,
+    code::Shape, filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = config.words()?;
+    let words = config.texts()?;
     let path: Option<String> = config.prop("path")?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
@@ -39,13 +39,13 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
 /// code left out; every line of what is no code.
 fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Refusal> {
     let file = repository.file(path);
-    if !file.code {
+    if !file.is_code {
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = repository.code(path).nodes().into_iter();
-    let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
-    Ok(code.map(|it| (it.line, it.text)).collect())
+    let pieces = repository.code(path).pieces().into_iter();
+    let said = pieces.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
+    Ok(said.map(|it| (it.line, it.text)).collect())
 }
 
 sdk::rule!(check);

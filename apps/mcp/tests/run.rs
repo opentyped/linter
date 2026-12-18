@@ -94,13 +94,12 @@ fn an_agent_has_all_of_it() -> Result<()> {
     let tools = agent.ask("tools/list", &json!({}))?;
     let tools = tools["tools"].as_array().context("no tools")?;
     let find = |name: &str| tools.iter().find(|tool| tool["name"] == name);
-    // Of each domain, and none that is for the person.
+    // Of each domain.
     for name in ["explore", "impact", "status", "check", "place", "architects", "plan"] {
         let tool = find(name).with_context(|| format!("no `{name}`"))?;
         assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
         assert!(tool["description"].as_str().is_some_and(|it| !it.is_empty()), "{tool}");
     }
-    assert!(find("accept").is_none() && find("upgrade").is_none());
     let (says, _) = agent.call("callers", &json!({ "name": "save" }))?;
     assert_eq!(says, "bank.py:6  function pay\n");
     let (says, _) = agent.call("lock", &json!({}))?;
@@ -120,8 +119,24 @@ fn an_agent_has_all_of_it() -> Result<()> {
     // What is wrong with a call is said to who called.
     let (says, failed) = agent.call("callers", &json!({ "nam": "save" }))?;
     assert!(failed && says.contains("nam"), "{says}");
+    Ok(())
+}
+
+/// What changes what the spec names, or what is accepted, is neither offered to an agent nor done for it.
+#[test]
+fn the_person_decides() -> Result<()> {
+    let place = made("decided")?;
+    let mut agent = Agent::start(&["-C", place.to_str().context("no UTF-8")?])?;
+    let tools = agent.ask("tools/list", &json!({}))?;
+    let tools = tools["tools"].as_array().context("no tools")?;
+    let find = |name: &str| tools.iter().find(|tool| tool["name"] == name);
+    assert!(find("accept").is_none() && find("upgrade").is_none());
+    let lock = find("lock").context("no `lock`")?;
+    assert!(lock["inputSchema"]["properties"].get("update").is_none(), "{lock}");
     let (says, failed) = agent.call("accept", &json!({}))?;
     assert!(failed && says.contains("for the person"), "{says}");
+    let (says, failed) = agent.call("lock", &json!({ "update": true }))?;
+    assert!(failed && says.starts_with("`lock --update` is for the person"), "{says}");
     Ok(())
 }
 

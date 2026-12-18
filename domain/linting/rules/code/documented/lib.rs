@@ -7,10 +7,13 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Selection, Shape, Verdict};
+use sdk::{
+    Config, Filter, Finding, Path, Place, Programs, Repository, Verdict, code::Shape,
+    filter::Selection,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = config.words()?;
+    let globs = config.texts()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
     if globs.is_empty() {
@@ -31,8 +34,8 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
 
 /// How many lines of comment `file` starts with: none when there is code before them.
 fn said(repository: &Repository, path: &Path) -> u32 {
-    let nodes = repository.code(path).nodes();
-    let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
+    let pieces = repository.code(path).pieces();
+    let comments = || pieces.iter().filter(|piece| piece.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
     let declared = repository.code(path).declarations().into_iter().skip(1);
@@ -43,9 +46,9 @@ fn said(repository: &Repository, path: &Path) -> u32 {
         .into_iter()
         .filter(|one| one.imported)
         .map(|one| one.line);
-    let code = nodes.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
-    let code = code.map(|it| it.line);
-    if declared.chain(named).chain(code).any(|line| line < start) {
+    let lines = pieces.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
+    let lines = lines.map(|it| it.line);
+    if declared.chain(named).chain(lines).any(|line| line < start) {
         return 0;
     }
     // Each line of it may be a comment of its own.

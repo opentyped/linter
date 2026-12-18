@@ -10,12 +10,13 @@
 //! left.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Kinds, Place, Programs, Repository, Selection,
-    Verdict,
+    Config, Declaration, Filter, Finding, Place, Programs, Repository, Verdict,
+    declaration::{Kind, Kinds},
+    filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
@@ -36,7 +37,8 @@ fn away(repository: &Repository, of: &Declaration) -> Vec<Declaration> {
     let away: Vec<Declaration> = members
         .filter(|member| {
             member.symbol.path != of.symbol.path
-                && repository.file(&of.symbol.path).together(&repository.file(&member.symbol.path))
+                && repository.file(&of.symbol.path).home()
+                    == repository.file(&member.symbol.path).home()
         })
         .collect();
     let told = |member: &Declaration| {

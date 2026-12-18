@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result};
 use git2::Repository;
 use index::Index;
 use source::Cache;
-use store::{Note, note};
+use store::Note;
 
 fn made(name: &str) -> Result<PathBuf> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -81,16 +81,22 @@ fn who_looks_again_says_it_again() -> Result<()> {
     for (author, path) in [("slop", "bank/a.py"), ("slop", "shop/b.py"), ("weak", "bank/a.py")] {
         let note = Note {
             path: path.to_owned(),
-            symbol: String::new(),
+            qualified: String::new(),
             author: author.to_owned(),
             text: "old".to_owned(),
         };
-        note::db::add(&index.store, &note)?;
+        index.store.notes().add(&note)?;
     }
     let (code, told) = run(&place, &["architect", "slop", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     let left = |author: &str| -> Result<Vec<String>> {
-        Ok(note::db::by(&index.store, author)?.iter().map(|note| note.path.clone()).collect())
+        Ok(index
+            .store
+            .notes()
+            .find_by_author(author)?
+            .iter()
+            .map(|note| note.path.clone())
+            .collect())
     };
     assert_eq!(left("slop")?, ["shop/b.py"]);
     assert_eq!(left("weak")?, ["bank/a.py"]);

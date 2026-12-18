@@ -1,18 +1,17 @@
-mod instance;
-mod instances;
+//! What is at a path of the repository.
+
+mod home;
 mod package;
-mod unit;
 
 use std::{fs, io::ErrorKind};
 
-pub use instance::Instance;
-pub use instances::Instances;
+pub use home::Home;
 pub use package::Package;
-pub use unit::Unit;
 
 use crate::{
     Path, Refusal,
     bindings::opentyped::linter::{files, packages},
+    layer::{Instance, Instances},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.
@@ -23,7 +22,7 @@ pub struct File {
     /// Whether the repository has it: one that Git ignores too.
     pub exists: bool,
     /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
-    pub code: bool,
+    pub is_code: bool,
     /// The instances of the layers it is in, the outermost first.
     pub instances: Instances,
     /// The package it is in, when a manifest above it says.
@@ -37,27 +36,24 @@ impl File {
         Self {
             path: path.clone(),
             exists: files::exists(text),
-            code: files::is_known(text),
+            is_code: files::is_known(text),
             instances: files::places(text).into_iter().map(Instance::from).collect(),
             package: packages::packaged(text).map(Package::from),
         }
     }
 
-    /// What it is one module with: its directory, where its language has all files of one be that; itself
-    /// otherwise.
+    /// The path of the unit it is in: its directory, where a language has the files of a directory be one
+    /// namespace, `.` at the root; its own path otherwise.
     #[must_use]
-    pub fn unit(&self) -> Unit {
-        Unit::from(files::unit(self.path.text()))
+    pub fn unit(&self) -> String {
+        files::unit(self.path.text())
     }
 
-    /// Whether what it declares could be in `other`: they are in the same innermost instance and of the same
-    /// package, or in none and of none.
+    /// Where it is at home: the innermost instance it is in, and the manifest of its package.
     #[must_use]
-    pub fn together(&self, other: &Self) -> bool {
-        let instance =
-            |file: &Self| file.instances.innermost().map(|instance| instance.path.clone());
-        let manifest = |file: &Self| file.package.as_ref().map(|package| package.manifest.clone());
-        instance(self) == instance(other) && manifest(self) == manifest(other)
+    pub fn home(&self) -> Home {
+        let instance = self.instances.innermost().map(|instance| instance.path.clone());
+        Home::new(instance, self.package.as_ref().map(|package| package.manifest.clone()))
     }
 
     /// What is in it, when it is text.

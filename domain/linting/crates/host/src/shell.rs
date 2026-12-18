@@ -1,12 +1,12 @@
-use std::path::PathBuf;
+mod program;
+mod refusal;
+
+use std::path::{Component, Path, PathBuf};
 
 use spec::Command;
 
-use crate::{
-    bindings::opentyped::linter::process::{Host, Output},
-    program::{Program, is_inside},
-    refusal::Refusal,
-};
+use self::{program::Program, refusal::Refusal};
+use crate::bindings::opentyped::linter::process::{Host, Output};
 
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
 pub(crate) struct Shell {
@@ -36,14 +36,6 @@ impl Shell {
         self.used.push(permission.clone());
         Ok(())
     }
-
-    /// `directory` of the repository, from the root, where it stays in it.
-    fn directory(&self, directory: &str) -> Result<PathBuf, Refusal> {
-        if !is_inside(directory) {
-            return Err(Refusal::Outside(directory.to_owned()));
-        }
-        Ok(self.root.join(directory))
-    }
 }
 
 impl Host for Shell {
@@ -58,9 +50,19 @@ impl Host for Shell {
         directory: String,
     ) -> Result<Output, String> {
         let ran = self.permit(&program, &args).and_then(|()| {
-            let directory = self.directory(&directory)?;
+            let directory = self.root.join(inside(&directory)?);
+            // A program with a `/` is a file of the repository.
+            if program.contains('/') {
+                inside(&program)?;
+            }
             Program::find(&program, &directory, &self.root)?.run(&args, &directory)
         });
         ran.map_err(|refusal| refusal.to_string())
     }
+}
+
+/// `path`, from a directory of the repository, where it stays in it: it goes down only.
+fn inside(path: &str) -> Result<&str, Refusal> {
+    let down = Path::new(path).components().all(|part| matches!(part, Component::Normal(_)));
+    if down { Ok(path) } else { Err(Refusal::Outside(path.to_owned())) }
 }

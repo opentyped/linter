@@ -1,20 +1,26 @@
 use std::path::Path;
 
 use anyhow::Result;
-use arch::Catalog;
-use arch::{Accepted, Arch, Trust};
+use arch::{Arch, Catalog, DigestMap, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, gaps, offer, overview, place};
+use crate::{
+    Answer, accept, add, catalog, check,
+    describe::Descriptions,
+    forget, form,
+    gaps::{Gaps, Max},
+    lock,
+    overview::Overview,
+    place::Placement,
+    upgrade,
+};
 
-/// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
-/// the code is another.
-pub const FOR_PEOPLE: [&str; 3] = ["accept", "forget", "upgrade"];
-
-/// What can be done.
+/// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
+/// person to decide, as what is wrong may stay or what the spec names may be another, is marked a `decision`: an
+/// agent is neither offered it nor has it done.
 #[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
@@ -37,16 +43,16 @@ pub enum Command {
         paths: Vec<String>,
         /// Ask no rule that runs a program: nothing of a repository nobody trusts yet runs.
         #[arg(long)]
-        #[serde(default = "yes")]
+        #[serde(default = "leave_programs")]
         no_run: bool,
     },
     /// Show what is left to describe: files that arch.spec has no place for, as whole directories,
     /// and what it says of nothing. What Git ignores is left out.
     Gaps {
         /// The most of each kind.
-        #[arg(long, default_value_t = 100)]
-        #[serde(default = "many")]
-        max: usize,
+        #[arg(long, default_value_t)]
+        #[serde(default)]
+        max: Max,
     },
     /// List the rules and languages there are, each on one line.
     Catalog {},
@@ -68,25 +74,26 @@ pub enum Command {
     Lock {
         /// Ask every URL again, and take what it answers now.
         #[arg(long)]
+        #[schemars(extend("decision" = true))]
         #[serde(default)]
         update: bool,
     },
     /// Accept all that is wrong now: later checks tell only what is new.
+    #[schemars(extend("decision" = true))]
     Accept {},
     /// Forget the accepted problems that are gone.
+    #[schemars(extend("decision" = true))]
     Forget {},
     /// Write arch.spec in the one form it has, and lock it again: what it says stays as it is.
     Fmt {},
     /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
+    #[schemars(extend("decision" = true))]
     Upgrade {},
 }
 
-const fn yes() -> bool {
+/// An agent's check asks no rule that runs a program, unless it says so: the agent may have written that program.
+const fn leave_programs() -> bool {
     true
-}
-
-const fn many() -> usize {
-    100
 }
 
 impl Command {
@@ -98,45 +105,35 @@ impl Command {
     pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Answer> {
         let open = || Arch::open(directory, cache);
         Ok(match self {
-            Self::Init {} => Answer::Text(offer::init(directory, cache)?),
-            Self::Overview {} => Answer::Text(overview::answer(&open()?)?),
-            Self::Place { path } => Answer::Placed(place::answer(&open()?, path)?),
+            Self::Init {} => Answer::Message(
+                arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
+            ),
+            Self::Overview {} => Answer::Overview(Overview::of(&open()?)?),
+            Self::Place { path } => Answer::Placement(Placement::of(&open()?, path)?),
             Self::Check { paths, no_run } => {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };
-                let arch = open()?;
-                let within = paths.iter().map(|path| arch.folder.existing(path));
-                let within = within.collect::<Result<Vec<_>>>()?;
-                let mut report = arch.check(trust)?;
-                report.narrow(&within);
-                Answer::Checked(report)
+                Answer::Report(check::check(&open()?, paths, trust)?)
             }
-            Self::Gaps { max } => Answer::Text(gaps::answer(&open()?, *max)?),
-            Self::Catalog {} => Answer::Listed(offer::list(&Catalog::released()?)),
+            Self::Gaps { max } => Answer::Gaps(Gaps::of(&open()?, *max)?),
+            Self::Catalog {} => Answer::Catalog(catalog::Lines::from(&Catalog::released()?)),
             Self::Describe { names } => {
-                // One of a release can be asked of where there is no spec yet.
-                let arch = Arch::find(directory, cache)?;
-                let one = |name: &String| offer::describe(arch.as_ref(), name);
-                Answer::Described(names.iter().map(one).collect::<Result<_>>()?)
+                Answer::Descriptions(Descriptions::of(directory, cache, names)?)
             }
-            Self::Add { names } => Answer::Taken(offer::add(&mut open()?, names)?),
+            Self::Add { names } => Answer::Addition(add::add(&mut open()?, names)?),
             Self::Lock { update } => {
-                offer::relock(&open()?, *update)?;
-                Answer::Text("locked".to_owned())
-            }
-            Self::Accept {} => {
                 let arch = open()?;
-                let accepted: Accepted = arch.lint(Trust::Programs)?.all().collect();
-                arch.save(&accepted)?;
-                Answer::Text(format!("{} problems are accepted", accepted.len()))
+                // Updated, nothing known is trusted: every module is fetched again.
+                if *update {
+                    arch::lock(&arch, &DigestMap::default())
+                } else {
+                    lock::relock(&arch)
+                }?;
+                Answer::Message("locked".to_owned())
             }
-            Self::Forget {} => {
-                let arch = open()?;
-                let left: Accepted = arch.check(Trust::Programs)?.accepted.iter().collect();
-                arch.save(&left)?;
-                Answer::Text(format!("{} problems are still accepted", left.len()))
-            }
-            Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Text(offer::format(&mut open()?)?),
+            Self::Accept {} => Answer::Message(accept::accept(&open()?)?),
+            Self::Forget {} => Answer::Message(forget::forget(&open()?)?),
+            Self::Upgrade {} => Answer::Message(upgrade::upgrade(directory, cache)?),
+            Self::Fmt {} => Answer::Message(form::write(&mut open()?)?),
         })
     }
 }

@@ -12,7 +12,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Path, Pattern, Place, Programs, Refusal, Repository, Verdict};
+use sdk::{
+    Config, Finding, Path, Place, Programs, Refusal, Repository, Verdict, reference::Pattern,
+};
 
 struct Files {
     require: Vec<String>,
@@ -23,10 +25,10 @@ impl Files {
     fn read(config: &Config) -> Result<Self, Refusal> {
         let mut files = Self { require: Vec::new(), only: None };
         let mut only: Option<Vec<String>> = None;
-        for child in config.children() {
-            match child.name.as_str() {
-                "require" => files.require.extend(child.words()?),
-                "only" => only.get_or_insert_default().extend(child.words()?),
+        for inner in config.inside() {
+            match inner.name() {
+                "require" => files.require.extend(inner.texts()?),
+                "only" => only.get_or_insert_default().extend(inner.texts()?),
                 other => {
                     return Err(format!("`files` takes `require` and `only`, not `{other}`").into());
                 }
@@ -54,7 +56,7 @@ impl Files {
         let top = |path: &str| path.split('/').next().unwrap_or_default().to_owned();
         let names: BTreeSet<String> = inside.iter().map(|path| top(path)).collect();
         for name in &names {
-            let allowed = only.find(name).is_some();
+            let allowed = only.find(name.as_str()).is_some();
             if !allowed && !self.require.iter().any(|path| top(path) == *name) {
                 found.push(Finding::stray(&directory.join(name), &only));
             }

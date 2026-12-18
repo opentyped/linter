@@ -1,4 +1,4 @@
-use sdk::{Config, Declaration, Kinds, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Place, Refusal, Repository, declaration::Kinds};
 
 use crate::pattern::Pattern;
 
@@ -28,7 +28,7 @@ impl Select {
         place: &Place,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let word = config.word()?;
+        let word = config.text()?;
         // `*` is any, and so of whatever language.
         let kinds = if word == "*" {
             Kinds::any()
@@ -37,14 +37,10 @@ impl Select {
             repository.languages().admit(&kinds, place)?;
             kinds
         };
-        let pattern = |key| {
-            let text: Option<String> = config.prop(key)?;
-            text.as_deref().map(Pattern::read).transpose()
-        };
         let select = Self {
             kinds,
-            name: pattern("name")?,
-            not: pattern("not")?,
+            name: config.prop("name")?,
+            not: config.prop("not")?,
             attribute: config.prop("attribute")?,
             public: config.prop("public")?,
             path: config.prop("path")?,

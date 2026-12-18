@@ -1,205 +1,78 @@
-//! What differs between the files there are and what arch.spec says of them: what is left to
-//! describe. What Git or the spec ignores is no part of it.
+//! What is left to describe: what arch.spec says of none of the files there are, and what it does not say of them.
+//! What Git or the spec ignores is no part of it.
 
-use std::{
-    cmp::Reverse,
-    collections::{BTreeMap, BTreeSet},
-};
+mod counts;
+mod ending;
+mod entry;
+mod hole;
+mod imports;
+mod layers;
+mod max;
+mod section;
+
+pub(crate) use max::Max;
+
+use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock, Stored, locate};
-use graph::{Graph, Target};
-use spec::{Chain, File, Files, Layers, Spec};
+use arch::{Accepted, Arch, Lock, Repository, Stored};
+use graph::File;
+use spec::Spec;
 
-/// A file, and where the spec has no place for it: in the layer of that name, or in none when that
-/// is empty. Nothing when it has one.
-type Placed<'a> = (&'a str, Option<String>);
+use self::{counts::CountMap, ending::Ending, hole::Hole, section::Section};
 
-/// All that the spec of `arch` does not say of its files, and what it says of none.
-pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
-    let repository = arch.project()?;
-    let (spec, files) = (&repository.spec, &repository.graph.files);
-    // What the spec itself is kept in is nothing to describe.
-    let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
-    let listed = || files.iter().filter(|file| !own.contains(&&*file.path));
-    let placed: Vec<Placed> =
-        listed().map(|file| (file.path.as_str(), lost(spec.layers(), &locate(file)))).collect();
-    let mut parts = Vec::new();
-    for (layer, found) in whole(&placed) {
-        let title = if layer.is_empty() {
-            "in no layer".to_owned()
-        } else {
-            format!("in `{layer}`, and in no layer inside it")
-        };
-        parts.push((title, found.iter().map(|(at, files)| counted(at, files)).collect()));
+/// What is left to describe, in sections: those that say nothing are left out, and each is cut.
+#[derive(Debug)]
+pub struct Gaps(Vec<Section>);
+
+impl Gaps {
+    /// Those of `arch`, each section of `max` lines at most.
+    ///
+    /// # Errors
+    ///
+    /// When it is not locked, or cannot be read.
+    pub(crate) fn of(arch: &Arch, max: Max) -> Result<Self> {
+        let Repository { spec, graph, .. } = arch.project()?;
+        // What the spec itself is kept in is nothing to describe.
+        let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
+        let files: Vec<&File> =
+            graph.files.iter().filter(|file| !own.contains(&&*file.path)).collect();
+        let mut sections = Hole::sections(spec.layers(), &files);
+        sections.extend([
+            Section::new(
+                "layers that do not `describe` what they are, or how general",
+                layers::undescribed(&spec),
+            ),
+            Section::new("layers with no rule of their own", layers::unchecked(&spec)),
+            Section::new("layers where no file is", layers::unmatched(&spec, &graph)),
+            Section::new("in no language of arch.spec", unread(&files)),
+            Section::new(
+                "imported, and by that name neither here nor in a manifest",
+                imports::unresolved(&graph),
+            ),
+            Section::new(
+                "of a package here, and which file of it is not known: only its package is",
+                imports::unlocated(&graph),
+            ),
+        ]);
+        sections.retain(|section| !section.is_empty());
+        Ok(Self(sections.into_iter().map(|section| section.cut(max)).collect()))
     }
-    parts.extend(unsaid(spec, &files.iter().map(locate).collect()));
-    let unread: Vec<&str> =
-        listed().filter(|file| file.language.is_none()).map(|file| file.path.as_str()).collect();
-    if !unread.is_empty() {
-        parts.push(("in no language of arch.spec".to_owned(), vec![endings(&unread)]));
-    }
-    let lost = lost_imports(&repository.graph);
-    let title = "imported, and by that name neither here nor in a manifest";
-    parts.push((title.to_owned(), lost));
-    let title = "of a package here, and which file of it is not known: only its package is";
-    parts.push((title.to_owned(), unsure_imports(&repository.graph)));
-    parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
-    let said = parts.iter().map(|(title, lines)| section(title, lines, max));
-    let said = said.collect::<String>();
-    Ok(if said.is_empty() { "nothing: arch.spec has a place for all\n".to_owned() } else { said })
 }
 
-/// What `spec` leaves unsaid of its layers: what they are, what they are held to, and where of `files` they are.
-fn unsaid(spec: &Spec, files: &Files) -> [(String, Vec<String>); 3] {
-    let (mut unsaid, mut free) = (Vec::new(), Vec::new());
-    let layers = spec.layers();
-    for chain in layers.inside(&Chain::default()) {
-        let Some(layer) = layers.get(&chain) else { continue };
-        let name = format!("{chain} ({})", layer.line());
-        // A layer is as general as the nearest around it that says so.
-        if layer.description().is_none() || layer.level().is_none() {
-            unsaid.push(name.clone());
+/// The endings of `files` that no language of the spec reads, on one line; none when there is none.
+fn unread<'a>(files: &[&'a File]) -> Option<CountMap<Ending<'a>>> {
+    let unread = files.iter().filter(|file| file.language.is_none());
+    let endings: CountMap<Ending> = unread.map(|file| Ending::from(file.path.as_str())).collect();
+    (!endings.is_empty()).then_some(endings)
+}
+
+/// Each section; when there is none, that the spec has a place for all.
+impl Display for Gaps {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        if self.0.is_empty() {
+            return writeln!(f, "nothing: arch.spec has a place for all");
         }
-        if !is_held(spec, &chain) {
-            free.push(name);
-        }
-    }
-    let idle = layers.unmatched(files).into_iter().filter_map(|unmatched| {
-        let layer = layers.get(&unmatched.layer)?;
-        Some(format!("{} {} ({})", layer.name(), unmatched.pattern, layer.line()))
-    });
-    [
-        ("layers that do not `describe` what they are, or how general".to_owned(), unsaid),
-        ("layers with no rule of their own".to_owned(), free),
-        ("layers where no file is".to_owned(), idle.collect()),
-    ]
-}
-
-/// The layer `file` is in that has others inside, and not one for it; no name when it is in none.
-fn lost(layers: Layers, file: &File) -> Option<String> {
-    let chain: Chain = layers.place(file).into_iter().map(|place| place.layer).collect();
-    let inside = layers.get(&chain).map(|layer| !layer.inner().is_empty());
-    (chain.names().is_empty() || inside == Some(true)).then(|| chain.to_string())
-}
-
-/// Those of `files` that have no place, by the layer that has none for them: a directory instead
-/// of what is in it, where that is so of all of it.
-fn whole<'a>(files: &[Placed<'a>]) -> BTreeMap<String, BTreeMap<String, Vec<&'a str>>> {
-    let above = |path: &'a str| path.match_indices('/').map(move |(at, _)| &path[..=at]);
-    let mut kinds: BTreeMap<&str, BTreeSet<&Option<String>>> = BTreeMap::new();
-    for (path, layer) in files {
-        above(path).for_each(|directory| {
-            kinds.entry(directory).or_default().insert(layer);
-        });
-    }
-    let mut found: BTreeMap<String, BTreeMap<String, Vec<&str>>> = BTreeMap::new();
-    for (path, layer) in files {
-        let Some(layer) = layer else { continue };
-        let at = above(path).find(|directory| kinds[directory].len() == 1).unwrap_or(path);
-        found.entry(layer.clone()).or_default().entry(at.to_owned()).or_default().push(path);
-    }
-    found
-}
-
-/// What is imported that leads nowhere, by how much of it there is; `resolved` holds each. What is
-/// of one package is told of once, by what its name starts with.
-fn lost_imports(graph: &Graph) -> Vec<String> {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for file in &graph.files {
-        let named = &graph.references[file.references.start as usize..file.references.end as usize];
-        let Some(language) = &file.language else { continue };
-        let imports = &language.definition.imports;
-        let start = |name: &'_ str| -> usize {
-            let end = name.find(&imports.separator).filter(|end| *end > 0);
-            end.filter(|end| !imports.roots.contains_key(&name[..*end])).unwrap_or(name.len())
-        };
-        let lost = named.iter().filter(|one| one.imported && one.target == Target::Unknown);
-        for one in lost {
-            let name = one.name.module();
-            *counts.entry(&name[..start(name)]).or_default() += 1;
-        }
-    }
-    let counts = most(counts);
-    counts.iter().map(|(name, count)| format!("{name} ({count})")).collect()
-}
-
-/// What is imported of a package of the project that leads to its manifest: it offers what is not
-/// there, as before it is built.
-fn unsure_imports(graph: &Graph) -> Vec<String> {
-    let manifests: BTreeSet<&str> = graph.packages.iter().map(|one| one.path.as_str()).collect();
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for file in graph.files.iter().filter(|file| file.language.is_some()) {
-        let named = &graph.references[file.references.start as usize..file.references.end as usize];
-        for one in named.iter().filter(|one| one.imported) {
-            let Target::File(to) = one.target else { continue };
-            if manifests.contains(&*graph.files[to as usize].path) {
-                *counts.entry(one.name.module()).or_default() += 1;
-            }
-        }
-    }
-    most(counts).iter().map(|(name, count)| format!("{name} ({count})")).collect()
-}
-
-/// Whether a check is written in the layer of `chain`, or in one inside it.
-fn is_held(spec: &Spec, chain: &Chain) -> bool {
-    spec.checks().iter().any(|check| check.chain().names().starts_with(chain.names()))
-}
-
-/// What is `at` a path: how many files, and of what kind, when it is a directory.
-fn counted(at: &str, files: &[&str]) -> String {
-    if at.ends_with('/') { format!("{at}: {}", endings(files)) } else { at.to_owned() }
-}
-
-/// How many of `files` end in what, the most first.
-fn endings(files: &[&str]) -> String {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for path in files {
-        let name = path.rsplit('/').next().unwrap_or(path);
-        *counts.entry(name.rfind('.').map_or(name, |at| &name[at..])).or_default() += 1;
-    }
-    let counts = most(counts);
-    let counts = counts.iter().map(|(ending, count)| format!("{count} {ending}"));
-    counts.collect::<Vec<_>>().join(", ")
-}
-
-/// Each of `counts`, the most first, and then by name.
-fn most<T: Ord>(counts: BTreeMap<T, usize>) -> Vec<(T, usize)> {
-    let mut counts: Vec<(T, usize)> = counts.into_iter().collect();
-    // As they are by name already, those that are as many stay so.
-    counts.sort_by_key(|(_, count)| Reverse(*count));
-    counts
-}
-
-/// At most `max` of `lines` below `title`, and how many more there are.
-fn section(title: &str, lines: &[String], max: usize) -> String {
-    let mut said = vec![format!("{title}:")];
-    said.extend(lines.iter().take(max).map(|line| format!("  {line}")));
-    let more = lines.len().saturating_sub(max);
-    said.extend((more > 0).then(|| format!("  and {more} more")));
-    said.join("\n") + "\n"
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{endings, whole};
-
-    #[test]
-    fn a_directory_stands_for_what_is_in_it() {
-        let (none, sdk) = (Some(String::new()), Some("sdk".to_owned()));
-        let files = [
-            ("a.sh", none.clone()),
-            ("new/deep/a.ts", none.clone()),
-            ("new/b.sql", none),
-            ("sdk/graph/a.rs", None),
-            ("sdk/graph/new/a.rs", sdk.clone()),
-            ("sdk/lost/a.rs", sdk),
-        ];
-        let found = whole(&files);
-        let at = |layer: &str| found[layer].keys().map(String::as_str).collect::<Vec<_>>();
-        assert_eq!(at(""), ["a.sh", "new/"]);
-        assert_eq!(at("sdk"), ["sdk/graph/new/", "sdk/lost/"]);
-        assert_eq!(found[""]["new/"], ["new/deep/a.ts", "new/b.sql"]);
-        assert_eq!(endings(&["a/b.ts", "c.sql", "d.ts", "Makefile"]), "2 .ts, 1 .sql, 1 Makefile");
+        self.0.iter().try_for_each(|section| write!(f, "{section}"))
     }
 }

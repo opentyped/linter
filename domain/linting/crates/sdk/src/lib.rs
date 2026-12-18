@@ -22,87 +22,42 @@
 
 #[doc(hidden)]
 pub mod bindings;
-mod code;
-mod command;
-mod declaration;
-mod dependency;
-mod exit;
-mod file;
-mod filter;
+pub mod code;
+pub mod declaration;
+pub mod dependency;
+pub mod file;
+pub mod filter;
 mod finding;
-mod glob;
-mod kind;
-mod kinds;
-mod languages;
-mod layer;
+pub mod layer;
 mod line;
-mod manifest;
-mod node;
-mod nodes;
-mod offer;
+pub mod manifest;
 mod path;
-mod pattern;
 mod place;
-mod programs;
-mod reference;
+pub mod programs;
+pub mod reference;
 mod refusal;
 mod repository;
-mod root;
 mod rule;
-mod span;
-mod symbol;
 mod verdict;
 
-pub use bindings::opentyped::linter::code::{Kind, Shape};
-#[doc(hidden)]
-pub use bindings::{Guest, Request, export};
 pub use code::Code;
-pub use command::Command;
-pub use config::{Config, Level};
-pub use declaration::{Declaration, Id, Param, Signature};
-pub use dependency::{Dependency, Need, Source, Version};
-pub use exit::Exit;
-pub use file::{File, Instance, Instances, Package, Unit};
-pub use filter::{Filter, Selection};
+#[doc(hidden)]
+pub use config::doc;
+pub use config::{Config, Level, Value};
+pub use declaration::Declaration;
+pub use dependency::Dependency;
+pub use file::File;
+pub use filter::Filter;
 pub use finding::Finding;
-pub use kinds::Kinds;
-pub use languages::Languages;
 pub use layer::Layer;
 pub use line::Line;
 pub use manifest::Manifest;
-pub use node::Node;
-pub use nodes::Nodes;
-pub use offer::Offer;
 pub use path::Path;
-pub use pattern::Pattern;
 pub use place::Place;
 pub use programs::Programs;
-pub use reference::{Name, Origin, Origins, Reference, Target};
+pub use reference::Reference;
 pub use refusal::Refusal;
 pub use repository::Repository;
-pub use rule::{Check, Rule};
-pub use span::Span;
-pub use symbol::Symbol;
+#[doc(hidden)]
+pub use rule::serve;
 pub use verdict::Verdict;
-
-/// Makes a function the rule of its module. It is said in `lib.rs`.
-#[macro_export]
-macro_rules! rule {
-    ($check:path) => {
-        struct Module;
-
-        const RULE: $crate::Rule = $crate::Rule::new(include_str!("lib.rs"), $check);
-
-        impl $crate::Guest for Module {
-            fn about() -> String {
-                RULE.describe()
-            }
-
-            fn check(request: $crate::Request) -> Result<Vec<$crate::bindings::Finding>, String> {
-                RULE.serve(request)
-            }
-        }
-
-        $crate::export!(Module with_types_in $crate::bindings);
-    };
-}

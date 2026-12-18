@@ -11,15 +11,17 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Verdict};
+use sdk::{
+    Config, Finding, Layer, Line, Path, Place, Programs, Repository, Verdict, reference::Pattern,
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = Pattern::from(config.words()?);
+    let globs = Pattern::from(config.texts()?);
     let hint: Option<String> = config.prop("hint")?;
-    let [to] = config.children() else { return Err(SHAPE.into()) };
-    let words = to.words()?;
+    let [to] = config.inside() else { return Err(SHAPE.into()) };
+    let words = to.texts()?;
     let layers: Vec<Layer> = words.iter().map(|word| Layer::from(word.as_str())).collect();
-    if globs.is_empty() || to.name != "to" || layers.is_empty() {
+    if globs.is_empty() || to.name() != "to" || layers.is_empty() {
         return Err(SHAPE.into());
     }
     if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {
@@ -28,7 +30,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     let mut found = Vec::new();
     for path in &place.files {
         let uses = uses(repository, path, &globs);
-        let inside = repository.file(path).instances.layer().below(place.layer.depth());
+        let inside = Layer::from(&repository.file(path).instances).below(place.layer.depth());
         if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }
@@ -46,7 +48,7 @@ const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 fn uses(repository: &Repository, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
     let mut told = BTreeSet::new();
     let confined = repository.code(path).references().into_iter().filter(|reference| {
-        globs.naming(reference).is_some() && told.insert(reference.name.text().to_owned())
+        globs.find(reference).is_some() && told.insert(reference.name.text().to_owned())
     });
     confined.map(|reference| (reference.line, reference.to_string())).collect()
 }

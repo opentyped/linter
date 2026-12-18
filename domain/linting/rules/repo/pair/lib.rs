@@ -9,7 +9,7 @@
 use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let (words, hint) = (config.words()?, config.prop::<Option<String>>("hint")?);
+    let (words, hint) = (config.texts()?, config.prop::<Option<String>>("hint")?);
     let [one, other] = words.as_slice() else {
         return Err("`pair` takes a path, and the path of what belongs to it".into());
     };

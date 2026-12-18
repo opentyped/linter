@@ -1,7 +1,5 @@
 //! The code of a repository, read as its spec says; and nothing, when what was not written here is among it.
 
-use std::sync::Arc;
-
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::Repository;
@@ -17,7 +15,7 @@ const LISTED: usize = 10;
 /// languages that names, as `modules` has them.
 pub(crate) fn read(spec: Spec, modules: &Modules) -> Result<Repository> {
     let Files { all, untracked } = Files::of(&modules.root)?;
-    let graph = Arc::new(graph(&spec, modules, all)?);
+    let graph = graph(&spec, modules, all)?;
     let (root, untracked) = (modules.root.clone(), untracked.into_iter().collect());
     Ok(Repository { root, spec, graph, untracked })
 }

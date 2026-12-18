@@ -3,10 +3,7 @@
 problems {
     "slim" "apps/architect/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "apps/linter/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "apps/mcp/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "apps/search/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "domain/indexing/crates/store/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "domain/linting/crates/command/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "domain/parsing/crates/source/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "packages/word/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "whole" "domain/indexing/crates/index/src/answer.rs" "an `impl` of `Index` is written apart from it"
@@ -24,5 +21,4 @@ problems {
     "whole" "domain/indexing/crates/index/src/says.rs" "an `impl` of `Tests` is written apart from it"
     "whole" "domain/indexing/crates/index/src/says.rs" "an `impl` of `Use` is written apart from it"
     "whole" "domain/indexing/crates/index/src/watch.rs" "an `impl` of `Index` is written apart from it"
-    "whole" "domain/indexing/crates/store/src/keep.rs" "an `impl` of `Store` is written apart from it"
 }

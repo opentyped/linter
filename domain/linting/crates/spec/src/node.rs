@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
+
 use config::Config;
 use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
-use serde_json::Map;
 
-use crate::{line::Line, reason::Reason, refusal::Refusal, value::Value};
+use crate::{line::Line, reason::Reason, refusal::Refusal, value};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -122,9 +123,9 @@ impl<'a> Node<'a> {
     ///
     /// When a value of it, or of a line inside, is none a rule reads, or a property is given twice.
     pub(crate) fn config(self, keep: &dyn Fn(Self) -> bool) -> Result<Config, Refusal> {
-        let (mut arguments, mut properties) = (Vec::new(), Map::new());
+        let (mut arguments, mut properties) = (Vec::new(), BTreeMap::new());
         for entry in self.kdl.entries() {
-            let value = Value::read(entry).map_err(|reason| self.refuse(reason))?.into();
+            let value = value::read(entry).map_err(|reason| self.refuse(reason))?;
             let Some(key) = entry.name() else {
                 arguments.push(value);
                 continue;

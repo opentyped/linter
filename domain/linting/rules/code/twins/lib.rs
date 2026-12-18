@@ -8,7 +8,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, Finding, Id, Kind, Place, Programs, Repository, Verdict};
+use sdk::{
+    Config, Declaration, Finding, Place, Programs, Repository, Verdict,
+    declaration::{Id, Kind},
+};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let fields: Option<usize> = config.prop("fields")?;

@@ -1,76 +1,67 @@
 use std::fmt::{self, Display, Formatter};
 
-use arch::Example;
-use arch::{Finding, Line, Report};
-use serde::Serialize;
+use arch::Report;
+use serde::{Serialize, Serializer};
 
 use crate::{
-    offer::{Described, Offered, Taken},
-    place::Placed,
+    add::Addition, catalog, check, describe::Descriptions, gaps::Gaps, overview::Overview,
+    place::Placement,
 };
 
-/// What came of it.
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
+/// What a command gives back: what it says, and as JSON its own data, where it has some.
+#[derive(Debug)]
 pub enum Answer {
-    /// Something to be read.
-    Text(String),
-    /// What is wrong.
-    Checked(Report),
-    /// Where a file belongs.
-    Placed(Placed),
-    /// What a release has.
-    Listed(Vec<Offered>),
-    /// What something says of itself.
-    Described(Vec<Described>),
-    /// What became of the spec.
-    Taken(Taken),
+    /// What was done, in words.
+    Message(String),
+    /// What a check found.
+    Report(Report),
+    /// The whole project at once.
+    Overview(Overview),
+    /// What is left to describe.
+    Gaps(Gaps),
+    /// Where a file is, or would be.
+    Placement(Placement),
+    /// The rules and languages of the release.
+    Catalog(catalog::Lines),
+    /// What each name asked says of itself.
+    Descriptions(Descriptions),
+    /// What `add` did to the spec.
+    Addition(Addition),
 }
 
 impl Answer {
-    /// Whether nothing is wrong.
+    /// Whether it is a check that found something new: what a person's exit code says.
     #[must_use]
-    pub const fn is_well(&self) -> bool {
-        !matches!(self, Self::Checked(report) if !report.findings.is_empty())
+    pub const fn has_findings(&self) -> bool {
+        matches!(self, Self::Report(report) if !report.findings.is_empty())
     }
 }
 
 impl Display for Answer {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Text(text) => f.write_str(text),
-            Self::Checked(found) => checked(f, found),
-            Self::Placed(placed) => placed.fmt(f),
-            Self::Listed(all) => all
-                .iter()
-                .try_for_each(|one| writeln!(f, "{:<13} {:<11} {}", one.subject, one.name, one.is)),
-            Self::Described(all) => all.iter().try_for_each(|one| described(f, one)),
-            Self::Taken(taken) => f.write_str(&taken.says()),
+            Self::Message(text) => f.write_str(text),
+            Self::Report(report) => check::write(f, report),
+            Self::Overview(overview) => overview.fmt(f),
+            Self::Gaps(gaps) => gaps.fmt(f),
+            Self::Placement(placement) => placement.fmt(f),
+            Self::Catalog(lines) => lines.fmt(f),
+            Self::Descriptions(descriptions) => descriptions.fmt(f),
+            Self::Addition(addition) => addition.fmt(f),
         }
     }
 }
 
-fn checked(f: &mut Formatter, found: &Report) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec } in &found.findings {
-        let line = line.map(|line| format!(":{line}")).unwrap_or_default();
-        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", Line::number(*spec))?;
-        if let Some(hint) = hint {
-            writeln!(f, "    {hint}")?;
+/// What it gives back: its own data, where it has some, and else what it says.
+impl Serialize for Answer {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Report(report) => report.serialize(serializer),
+            Self::Placement(placement) => placement.serialize(serializer),
+            Self::Catalog(lines) => lines.serialize(serializer),
+            Self::Descriptions(descriptions) => descriptions.serialize(serializer),
+            Self::Addition(addition) => addition.serialize(serializer),
+            Self::Message(_) | Self::Overview(_) | Self::Gaps(_) => serializer.collect_str(self),
         }
     }
-    let (new, known, excepted) = (found.findings.len(), found.accepted.len(), found.excepted.len());
-    writeln!(f, "{new} findings, {known} known, {excepted} excepted")?;
-    if !found.unasked.is_empty() {
-        writeln!(f, "not asked, as they run programs: {}", found.unasked.join(", "))?;
-    }
-    Ok(())
-}
-
-fn described(f: &mut Formatter, one: &Described) -> fmt::Result {
-    writeln!(f, "{}", one.about)?;
-    if let Some(Example { spec, findings }) = &one.example {
-        let findings = findings.trim();
-        writeln!(f, "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}")?;
-    }
-    one.note.as_ref().map_or(Ok(()), |note| writeln!(f, "\n{note}"))
 }

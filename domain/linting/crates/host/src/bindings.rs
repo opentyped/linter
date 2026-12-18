@@ -1,10 +1,15 @@
 //! The types of `rule.wit`, and how those of the graph, the spec and manifests become them.
 
+use anyhow::Result;
+use graph::File;
+use spec::{Chain, Check, Name};
+
 use self::opentyped::linter::{
     code::{Kind, Shape},
     files::{Level, Place},
     packages::{Dependency, Purpose, Source, Version},
 };
+use crate::{layout::Layout, repository::Repository};
 
 /// Made from `rule.wit`.
 mod wit {
@@ -90,6 +95,53 @@ impl From<&manifest::Dependency> for Dependency {
             source: (&one.source).into(),
             inherited: one.inherited.clone(),
             line: one.line,
+        }
+    }
+}
+
+/// What one check covers: the request its rule is asked with.
+impl Request {
+    /// What `check` covers in `repository`, laid out in `layout`: the files of its layer, or
+    /// all.
+    pub(crate) fn new(check: &Check, repository: &Repository, layout: &Layout) -> Result<Self> {
+        let chain = check.chain();
+        let (layers, depth) = (repository.spec.layers(), chain.names().len());
+        let outer: Chain = chain.names().iter().take(depth.saturating_sub(1)).cloned().collect();
+        let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
+        let mut request = Self {
+            config: serde_json::to_string(check.config())?,
+            layers: chain.names().iter().map(Name::to_string).collect(),
+            beside: named(layers.inside(&outer)),
+            within: named(layers.inside(chain)),
+            instances: Vec::new(),
+            files: Vec::new(),
+            sources: Vec::new(),
+            untracked: Vec::new(),
+        };
+        for (at, file) in (0..).zip(&repository.graph.files) {
+            let places = layout.of(at);
+            if places.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
+                // At the top, the instance is the root.
+                let instance = depth
+                    .checked_sub(1)
+                    .map_or("", |innermost| places[innermost].instance.as_str());
+                request.add(file, instance, repository);
+            }
+        }
+        Ok(request)
+    }
+
+    /// Adds `file` of `repository`, in `instance` of the check's layer.
+    fn add(&mut self, file: &File, instance: &str, repository: &Repository) {
+        if !self.instances.iter().any(|one| one == instance) {
+            self.instances.push(instance.to_owned());
+        }
+        self.files.push(file.path.clone());
+        if repository.untracked.contains(&file.path) {
+            self.untracked.push(file.path.clone());
+        }
+        if file.language.is_some() && !file.test {
+            self.sources.push(file.path.clone());
         }
     }
 }

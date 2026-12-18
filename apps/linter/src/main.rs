@@ -58,7 +58,7 @@ fn run() -> Result<ExitCode> {
     };
     let answer = command.run(&directory, &cache)?;
     line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
-    Ok(ExitCode::from(u8::from(!answer.is_well())))
+    Ok(ExitCode::from(u8::from(answer.has_findings())))
 }
 
 /// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.

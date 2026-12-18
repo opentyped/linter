@@ -11,12 +11,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Target, Verdict};
+use sdk::{
+    Config, Finding, Path, Place, Programs, Reference, Repository, Verdict, reference::Target,
+};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let instances = match config.word()?.as_str() {
+    let instances = match config.text()?.as_str() {
         "files" => false,
         "instances" if (place.layer.depth() == 0) => {
             return Err("only a layer has instances".into());
@@ -29,7 +31,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
         let file = repository.file(path);
         let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
         let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
-        instance.unwrap_or_else(|| file.unit().to_string())
+        instance.unwrap_or_else(|| file.unit())
     };
     let mut uses = Uses::new();
     for path in &place.code {

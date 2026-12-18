@@ -1,4 +1,14 @@
-use crate::{Command, Exit, Refusal, bindings::opentyped::linter::process, root::Root};
+//! The programs a rule runs.
+
+mod command;
+mod root;
+mod run;
+
+pub use command::Command;
+use root::Root;
+pub use run::Run;
+
+use crate::{Refusal, bindings::opentyped::linter::process};
 
 /// The programs the spec lets a rule run, which the linter runs for it.
 #[derive(Clone, Debug)]
@@ -17,8 +27,8 @@ impl Programs {
     /// # Errors
     ///
     /// When it does not, or the program does not start.
-    pub fn run(&self, command: Command) -> Result<Exit, Refusal> {
+    pub fn run(&self, command: Command) -> Result<Run, Refusal> {
         let output = process::run(command.program(), command.args(), command.directory().text())?;
-        Ok(Exit::new(command, output, self.root.clone()))
+        Ok(Run::new(command, output, self.root.clone()))
     }
 }

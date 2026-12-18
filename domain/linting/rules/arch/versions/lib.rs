@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict, Version};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
 fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     // A name is of one registry: manifests called the same share theirs.
@@ -21,7 +21,7 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
             if !one.is_published() {
                 continue;
             }
-            let Version::Written(version) = one.version else { continue };
+            let Some(version) = one.version else { continue };
             let key = (kind, one.name.clone());
             let (other, there) = first.entry(key).or_insert_with(|| (version.clone(), path));
             if *other == version {

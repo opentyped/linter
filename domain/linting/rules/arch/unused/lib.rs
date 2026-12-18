@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Shape, Verdict};
+use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Verdict, code::Shape};
 
 fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
@@ -27,7 +27,7 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
     let mut found = Vec::new();
     for path in &place.files {
         let own = repository.file(path).package;
-        let own = own.filter(|own| own.called_so && own.manifest == *path);
+        let own = own.filter(|own| own.says_import_names && own.manifest == *path);
         if own.is_none() {
             continue;
         }
@@ -59,8 +59,8 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
 fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<String> {
     let of =
         |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
-    let nodes = place.code.iter().filter(of).flat_map(|path| repository.code(path).nodes());
-    let literals = nodes.filter(|node| node.shape == Shape::Literal);
+    let pieces = place.code.iter().filter(of).flat_map(|path| repository.code(path).pieces());
+    let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }
 

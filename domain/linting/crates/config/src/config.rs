@@ -1,143 +1,145 @@
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Map, Value};
 
-/// What was read, or what is wrong with it.
-pub type Result<T> = std::result::Result<T, String>;
+use crate::{
+    Refusal, Value, arguments::Arguments, fault::Fault, mark::Mark, properties::PropertyMap,
+};
 
-/// A node of the spec: `name arg… key=value… { children }`. It remembers what was read of
-/// it, so that what nobody read can be refused.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Config {
-    /// The node's name; the outermost is the rule's.
-    pub name: String,
-    args: Vec<Value>,
-    props: BTreeMap<String, Property>,
-    children: Vec<Self>,
-    #[serde(skip)]
-    read: Read,
-}
-
-/// The value of `key=value`, and whether it was asked for.
+/// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
+/// remembers what was read of it, so that what nobody read can be refused.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(transparent)]
-struct Property {
-    value: Value,
+pub struct Config {
+    name: String,
+    arguments: Arguments,
+    properties: PropertyMap,
+    inside: Vec<Self>,
     #[serde(skip)]
-    read: OnceLock<()>,
-}
-
-/// Which parts of a node were asked for.
-#[derive(Clone, Debug, Default)]
-struct Read {
-    args: OnceLock<()>,
-    children: OnceLock<()>,
+    inside_read: Mark,
 }
 
 impl Config {
-    /// The node `name` with these parts.
+    /// The line `name` with these parts.
     #[must_use]
     pub fn new(
         name: &str,
-        args: Vec<Value>,
-        props: Map<String, Value>,
-        children: Vec<Self>,
+        arguments: Vec<Value>,
+        properties: BTreeMap<String, Value>,
+        inside: Vec<Self>,
     ) -> Self {
-        let property = |(key, value)| (key, Property { value, read: OnceLock::new() });
-        let props = props.into_iter().map(property).collect();
-        Self { name: name.to_owned(), args, props, children, read: Read::default() }
+        let (arguments, properties) = (Arguments::from(arguments), PropertyMap::from(properties));
+        Self { name: name.to_owned(), arguments, properties, inside, inside_read: Mark::default() }
     }
 
-    /// Its arguments, in order.
+    /// Its first word: the outermost line's is its rule's.
     #[must_use]
-    pub fn args(&self) -> &[Value] {
-        self.read.args.get_or_init(|| ());
-        &self.args
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
-    /// The nodes inside its braces.
+    /// Its arguments, as written.
     #[must_use]
-    pub fn children(&self) -> &[Self] {
-        self.read.children.get_or_init(|| ());
-        &self.children
+    pub fn values(&self) -> &[Value] {
+        self.arguments.values()
     }
 
-    /// Its property `key`; what may be left out is an `Option`.
-    ///
-    /// # Errors
-    ///
-    /// When it is not a `T`, or not there and has to be.
-    pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
-        let value = self.props.get(key).map(|property| {
-            property.read.get_or_init(|| ());
-            property.value.clone()
-        });
-        let wrong = match value {
-            Some(_) => format!("`{}`: `{key}` is something else", self.name),
-            None => format!("`{}` takes `{key}=`", self.name),
-        };
-        serde_json::from_value(value.unwrap_or_default())
-            .map_err(|error| format!("{wrong}: {error}"))
-    }
-
-    /// Its arguments, all of them text.
+    /// Its arguments, each a text.
     ///
     /// # Errors
     ///
     /// When one is not.
-    pub fn words(&self) -> Result<Vec<String>> {
-        let word = |value: &Value| {
-            let text = value.as_str().map(str::to_owned);
-            text.ok_or_else(|| format!("`{}`: expected text, found {value}", self.name))
-        };
-        self.args().iter().map(word).collect()
+    pub fn texts(&self) -> Result<Vec<String>, Refusal> {
+        self.arguments.texts().map_err(|fault| self.refuse(fault))
     }
 
-    /// Its only argument.
+    /// Its one argument, a text.
     ///
     /// # Errors
     ///
-    /// When there is none, more than one, or it is not text.
-    pub fn word(&self) -> Result<String> {
-        let word = self.words()?.try_into().ok();
-        let [word] = word.ok_or_else(|| format!("`{}` takes one name", self.name))?;
-        Ok(word)
+    /// When one is not a text, or there is not one.
+    pub fn text(&self) -> Result<String, Refusal> {
+        self.arguments.text().map_err(|fault| self.refuse(fault))
     }
 
-    /// Nothing, when all that is written was asked for: nothing is ignored in silence.
+    /// Its property `key` as a `T`; what may be left out is an `Option`.
     ///
     /// # Errors
     ///
-    /// With the first part of it, or of a node inside, that was not.
-    pub fn spent(&self) -> Result<()> {
-        let (name, read) = (&self.name, &self.read);
-        if read.args.get().is_none() && !self.args.is_empty() {
-            return Err(format!("`{name}` takes no argument: {}", self.args[0]));
+    /// When it is not a `T`, or not written and has to be.
+    pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T, Refusal> {
+        self.properties.get(key).map_err(|fault| self.refuse(fault))
+    }
+
+    /// The lines inside it, in order.
+    #[must_use]
+    pub fn inside(&self) -> &[Self] {
+        self.inside_read.set();
+        &self.inside
+    }
+
+    /// Of what is written in it, and in the lines inside, what was never asked for: the first. Nothing is
+    /// ignored in silence.
+    #[must_use]
+    pub fn unread(&self) -> Option<Refusal> {
+        if let Some(value) = self.arguments.unread() {
+            return Some(self.refuse(Fault::UnreadArgument(value.clone())));
         }
-        let mut props = self.props.iter();
-        if let Some((key, _)) = props.find(|(_, property)| property.read.get().is_none()) {
-            return Err(format!("`{name}` has no property `{key}`"));
+        if let Some(key) = self.properties.unread() {
+            return Some(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
-        if let Some(child) = self.children.first().filter(|_| read.children.get().is_none()) {
-            return Err(format!("`{name}` has nothing inside it, not `{}`", child.name));
+        if let Some(inner) = self.inside.first().filter(|_| !self.inside_read.is_set()) {
+            return Some(self.refuse(Fault::UnreadInside(inner.name.clone())));
         }
-        self.children.iter().try_for_each(Self::spent)
+        self.inside.iter().find_map(Self::unread)
+    }
+
+    fn refuse(&self, fault: Fault) -> Refusal {
+        Refusal::new(&self.name, fault)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::Config;
+    use crate::{Fraction, Value};
 
     #[test]
     fn what_is_not_read_is_refused() {
-        let child = Config::new("inner", vec!["x".into()], serde_json::Map::new(), Vec::new());
-        let config = Config::new("outer", Vec::new(), serde_json::Map::new(), vec![child]);
-        assert!(config.spent().is_err_and(|error| error.contains("nothing inside")));
-        let inner = &config.children()[0];
-        assert!(config.spent().is_err_and(|error| error.contains("`inner` takes no argument")));
-        assert_eq!(inner.word().as_deref(), Ok("x"));
-        assert_eq!(config.spent(), Ok(()));
+        let inner =
+            Config::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
+        let outer = Config::new("outer", Vec::new(), BTreeMap::new(), vec![inner]);
+        let unread = || outer.unread().map(|refusal| refusal.to_string());
+        assert!(unread().is_some_and(|told| told.contains("nothing inside")));
+        let inner = &outer.inside()[0];
+        assert!(unread().is_some_and(|told| told.contains("`inner` takes no argument")));
+        assert_eq!(inner.text().ok().as_deref(), Some("x"));
+        assert_eq!(unread(), None);
+    }
+
+    #[test]
+    fn a_property_left_out_is_none_or_asked_for() {
+        let config = Config::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
+        assert_eq!(config.prop::<Option<u32>>("max").ok(), Some(None));
+        let refusal = config.prop::<u32>("max").map_err(|refusal| refusal.to_string());
+        assert_eq!(refusal, Err("`lines` takes `max=`".to_owned()));
+    }
+
+    #[test]
+    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), serde_json::Error> {
+        let fraction = Fraction::new(2.0).map(Value::Fraction);
+        let values = [Value::Whole(2), Value::Text("a".into()), Value::Flag(true)];
+        let properties = BTreeMap::from([("max".to_owned(), Value::Whole(3))]);
+        let inner = Config::new("inner", Vec::new(), properties, Vec::new());
+        let values = values.into_iter().chain(fraction).collect();
+        let written = Config::new("outer", values, BTreeMap::new(), vec![inner]);
+        assert_eq!(written.values().len(), 4);
+        let text = serde_json::to_string(&written)?;
+        let read: Config = serde_json::from_str(&text)?;
+        assert_eq!(serde_json::to_string(&read)?, text);
+        let unread = read.unread().map(|refusal| refusal.to_string());
+        assert_eq!(unread.as_deref(), Some("`outer` takes no argument: 2"));
+        Ok(())
     }
 }

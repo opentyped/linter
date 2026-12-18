@@ -1,56 +1,46 @@
-use config::{Config, about};
+use config::Config;
 
-use crate::{
-    Place, Programs, Repository, Verdict,
-    bindings::{Finding, Request},
-};
+use crate::{Place, Programs, Repository, Verdict, bindings};
 
-/// How a rule checks one line of the spec on one place.
-pub type Check = fn(&Config, &Place, &Repository, &Programs) -> Verdict;
-
-/// A rule: a program that checks one line of the spec on one place. What [`rule!`](crate::rule) makes of a
-/// check.
-#[derive(Clone, Copy, Debug)]
-pub struct Rule {
-    /// Its source, whose first comment says what it is.
-    source: &'static str,
-    check: Check,
+/// What a rule that checks with `check` answers the linter for one line on one place: what it found, or why
+/// the line cannot be checked. Its own refusal is told as it is; else what the line has that it never read
+/// is refused.
+///
+/// # Errors
+///
+/// With why the line cannot be checked.
+pub fn serve(
+    check: fn(&Config, &Place, &Repository, &Programs) -> Verdict,
+    request: bindings::Request,
+) -> Result<Vec<bindings::Finding>, String> {
+    let config: Config =
+        serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
+    let found = check(&config, &Place::from(request), &Repository::default(), &Programs::told())?;
+    // What the rule did not read, it does not know: a setting is never ignored in silence.
+    if let Some(refusal) = config.unread() {
+        return Err(refusal.to_string());
+    }
+    Ok(found.into_iter().map(bindings::Finding::from).collect())
 }
 
-impl Rule {
-    /// The rule of `source` that checks with `check`.
-    #[must_use]
-    pub const fn new(source: &'static str, check: Check) -> Self {
-        Self { source, check }
-    }
+/// Makes a function the rule of its module. It is said in `lib.rs`.
+#[macro_export]
+macro_rules! rule {
+    ($check:path) => {
+        struct Module;
 
-    /// What it is and how a spec says it, as the `//!` lines its source begins with say.
-    #[must_use]
-    pub fn describe(&self) -> String {
-        about(self.source)
-    }
+        impl $crate::bindings::Guest for Module {
+            fn about() -> String {
+                $crate::doc(include_str!("lib.rs"))
+            }
 
-    /// What it answers the linter for one line on one place: what it found, or why the line cannot be checked.
-    ///
-    /// # Errors
-    ///
-    /// With why the line cannot be checked.
-    pub fn serve(&self, request: Request) -> Result<Vec<Finding>, String> {
-        Ok(self.judge(request)?.into_iter().map(Finding::from).collect())
-    }
+            fn check(
+                request: $crate::bindings::Request,
+            ) -> Result<Vec<$crate::bindings::Finding>, String> {
+                $crate::serve($check, request)
+            }
+        }
 
-    /// Its verdict: its own refusal as it is, or else, of what the line has that it never read, the first.
-    fn judge(&self, request: Request) -> Verdict {
-        let config: Config =
-            serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
-        let found = (self.check)(
-            &config,
-            &Place::from(request),
-            &Repository::default(),
-            &Programs::told(),
-        )?;
-        // What the rule did not read, it does not know: a setting is never ignored in silence.
-        config.spent()?;
-        Ok(found)
-    }
+        $crate::bindings::export!(Module with_types_in $crate::bindings);
+    };
 }

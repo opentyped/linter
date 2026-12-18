@@ -24,9 +24,7 @@ impl Description {
         let what = what.ok_or_else(|| node.refuse(Reason::NoText))?;
         let level = match texts[..] {
             [] => None,
-            [level] => {
-                Some(level.parse().map_err(|said: String| node.refuse(Reason::Level(said)))?)
-            }
+            [level] => Some(level.parse().map_err(|no| node.refuse(Reason::Level(no)))?),
             _ => {
                 return Err(
                     node.refuse(Reason::Usage("`describe` takes a level, and what it is for"))

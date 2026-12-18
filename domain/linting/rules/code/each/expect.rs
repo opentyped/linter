@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Place, Refusal, Repository, Value};
 use word::Case;
 
 use crate::{
@@ -38,15 +38,13 @@ impl Expect {
         place: &Place,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Ok(match config.name.as_str() {
+        Ok(match config.name() {
             "each" => Self::Each(Each::inner(config, place, repository)?),
             "has" => Self::has(config, place, repository)?,
             "name" => Self::name(config)?,
             "param" => {
-                let at = match config.args() {
-                    [at] => {
-                        at.as_u64().and_then(|at| usize::try_from(at).ok()).filter(|at| *at > 0)
-                    }
+                let at = match config.values() {
+                    [Value::Whole(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
                     _ => None,
                 };
                 let at = at.ok_or("`param` takes its place: 1 is the first")?;
@@ -54,11 +52,11 @@ impl Expect {
             }
             "params" => Self::Params { max: config.prop("max")? },
             "lines" => Self::Lines { max: config.prop("max")? },
-            "returns" => Self::Returns(config.word()?),
-            "avoids" => Self::Avoids(config.words()?),
-            "attribute" => Self::Attribute(config.word()?),
-            "public" => match config.args() {
-                [public] => Self::Public(public.as_bool().ok_or("`public` takes #true or #false")?),
+            "returns" => Self::Returns(config.text()?),
+            "avoids" => Self::Avoids(config.texts()?),
+            "attribute" => Self::Attribute(config.text()?),
+            "public" => match config.values() {
+                [Value::Flag(public)] => Self::Public(*public),
                 _ => return Err("`public` takes #true or #false".into()),
             },
             other => {
@@ -70,17 +68,17 @@ impl Expect {
     }
 
     fn name(config: &Config) -> Result<Self, Refusal> {
-        let (not, case): (Option<String>, Option<String>) =
+        let (not, case): (Option<Pattern>, Option<Case>) =
             (config.prop("not")?, config.prop("case")?);
-        let globs = config.words()?;
+        let globs = config.texts()?;
         let words: Option<usize> = config.prop("words")?;
         if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
             return Err("`name` says nothing of what a name is to be".into());
         }
         Ok(Self::Name {
-            globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_, _>>()?,
-            not: not.as_deref().map(Pattern::read).transpose()?,
-            case: case.map(|case| case.parse()).transpose()?,
+            globs: globs.iter().map(|glob| glob.parse()).collect::<Result<_, _>>()?,
+            not,
+            case,
             words,
         })
     }

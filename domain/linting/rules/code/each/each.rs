@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Finding, Place, Refusal, Repository, declaration::Kind};
 
 use crate::{
     expect::Expect,
@@ -43,12 +43,12 @@ impl Each {
             return Err("`each` looks at every one; `has` counts them".into());
         }
         let expects = config
-            .children()
+            .inside()
             .iter()
             .map(|one| Expect::read(one, place, repository))
             .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
-            return Err(format!("`{}` expects nothing of what it finds", config.name).into());
+            return Err(format!("`{}` expects nothing of what it finds", config.name()).into());
         }
         Ok(Self { select, expects, hint })
     }

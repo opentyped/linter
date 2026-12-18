@@ -44,7 +44,7 @@ spec: number, };
 
 export type Report = { 
 /**
- * What has to be fixed, by path.
+ * What has to be fixed.
  */
 findings: Array<Finding>, 
 /**

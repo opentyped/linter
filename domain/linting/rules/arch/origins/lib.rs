@@ -5,12 +5,14 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Config, Dependency, Finding, Path, Place, Programs, Repository, Source, Verdict};
+use sdk::{
+    Config, Dependency, Finding, Path, Place, Programs, Repository, Verdict, dependency::Source,
+};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = config.words()?;
+    let allowed = config.texts()?;
     if let Some(odd) = allowed.iter().find(|origin| !ALL.contains(&origin.as_str())) {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());
     }
@@ -43,8 +45,8 @@ fn origin(source: &Source) -> Option<(&'static str, &str)> {
         Source::Directory(path) => Some((ALL[1], path.text())),
         Source::Address(address) => Some((ALL[2], address)),
         // Nothing above says where: that is what is wrong, whatever is allowed.
-        Source::Inherited(_) => Some(("", "a manifest above, which does not say")),
-        Source::Project | Source::Workspace | Source::Unknown => None,
+        Source::Inherited => Some(("", "a manifest above, which does not say")),
+        Source::Other => None,
     }
 }
 

@@ -1,12 +1,22 @@
+//! What a file declares.
+
 mod id;
+mod kind;
+mod kinds;
 mod param;
 mod signature;
+mod span;
+mod symbol;
 
 pub use id::Id;
+pub use kinds::Kinds;
 pub use param::Param;
 pub use signature::Signature;
+pub use span::Span;
+pub use symbol::Symbol;
 
-use crate::{Line, Path, Span, Symbol, bindings::opentyped::linter::code};
+pub use crate::bindings::opentyped::linter::code::Kind;
+use crate::{Line, Path, bindings::opentyped::linter::code};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,13 +41,13 @@ impl From<code::Declaration> for Declaration {
             params: told.params.into_iter().map(Param::from).collect(),
             returns: told.returns,
             makes: told.makes.map(Symbol::from),
-            owner: told.owner.map(Id::from),
+            owner: told.owner.map(Id::new),
             implements: told.implements,
             attributes: told.attributes,
         };
         Self {
-            id: told.id.into(),
-            parent: told.parent.map(Id::from),
+            id: Id::new(told.id),
+            parent: told.parent.map(Id::new),
             symbol: Symbol { kind: told.kind, name: told.name, path: Path::from(told.path) },
             span: Span { first: Line::from(told.line), lines: told.lines },
             public: told.public,

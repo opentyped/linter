@@ -1,10 +1,10 @@
-mod need;
-mod source;
-mod version;
+//! What a package needs.
 
-pub use need::Need;
+mod purpose;
+mod source;
+
+pub use purpose::Purpose;
 pub use source::Source;
-pub use version::Version;
 
 use crate::{Line, bindings::opentyped::linter::packages};
 
@@ -13,10 +13,11 @@ use crate::{Line, bindings::opentyped::linter::packages};
 pub struct Dependency {
     /// The package's name, as manifests call it.
     pub name: String,
-    /// What versions of it are asked for.
-    pub version: Version,
-    /// Why it is needed.
-    pub need: Need,
+    /// What versions of it are asked for, as written: `^1.2`. None where it is not written, or depends on
+    /// something that is not here.
+    pub version: Option<String>,
+    /// What it is needed for.
+    pub purpose: Purpose,
     /// Whether it is there only when who takes the package asks for it, as one of its options.
     pub optional: bool,
     /// Where it is taken from.
@@ -32,7 +33,7 @@ impl Dependency {
     #[must_use]
     pub fn is_published(&self) -> bool {
         // What a peer may be is a range, and nothing is taken.
-        self.source == Source::Registry && self.need != Need::Peer
+        self.source == Source::Registry && self.purpose != Purpose::Peer
     }
 }
 
@@ -40,8 +41,11 @@ impl From<packages::Dependency> for Dependency {
     fn from(told: packages::Dependency) -> Self {
         Self {
             name: told.package,
-            version: told.version.into(),
-            need: told.purpose.into(),
+            version: match told.version {
+                packages::Version::Is(version) => Some(version),
+                packages::Version::Unsaid | packages::Version::Unknown => None,
+            },
+            purpose: told.purpose.into(),
             optional: told.optional,
             source: told.source.into(),
             inherited: told.inherited,

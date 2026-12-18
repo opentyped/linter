@@ -43,9 +43,9 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
   or nowhere known.
 - **Of a manifest**: the dependencies it states, those it has only through others left out; what it, or a
   workspace written there, puts in place of one; what the workspaces around it offer to inherit, each with the
-  workspace's path. A dependency: its package; its version (unsaid, unknown, or as written: `^1.2`); why it is needed
-  (use, build, peer, development) or unsaid; whether optional; where from (the registry, this project, the same
-  workspace, a directory, an address, inherited by a name, unknown); the name it inherits; its line.
+  workspace's path. A dependency: its package; its version as written (`^1.2`), or none; why it is needed (use, peer, or
+  another) or unsaid; whether optional; where from (the registry, a directory, an address, a workspace above that
+  does not say, or elsewhere); the name it inherits; its line.
 - **A program run**, in a directory, with arguments: its status, none when a signal ended it; what it printed;
   what it complained of. Or why it did not run: which runs the spec allows is the linter's to judge. And the
   repository's own path, to read what a program prints.

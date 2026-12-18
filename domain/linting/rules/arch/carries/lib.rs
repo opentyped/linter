@@ -9,7 +9,9 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Line, Need, Path, Pattern, Place, Programs, Repository, Source, Verdict,
+    Config, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    dependency::{Purpose, Source},
+    reference::Pattern,
 };
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
@@ -20,12 +22,12 @@ struct Way {
 }
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.words()?);
+    let allowed = Pattern::from(config.texts()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
     for path in &place.files {
         let carried = carried(repository, path).into_iter();
-        let wrong = carried.filter(|(name, _)| allowed.find(name).is_none());
+        let wrong = carried.filter(|(name, _)| allowed.find(name.as_str()).is_none());
         found.extend(wrong.map(|(name, way)| {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
             let by =
@@ -43,7 +45,7 @@ fn carried(repository: &Repository, path: &Path) -> Vec<(String, Way)> {
     while let Some(way) = next.pop() {
         let name = way.manifest.name().to_owned();
         let needed = repository.manifest(&way.manifest).dependencies().into_iter();
-        let used = needed.filter(|one| matches!(one.need, Need::Unsaid | Need::Use));
+        let used = needed.filter(|one| matches!(one.purpose, Purpose::Unsaid | Purpose::Use));
         let used = used.filter(|one| way.through.is_empty() || !one.optional);
         for one in used {
             let line = Some(way.line.unwrap_or(one.line));

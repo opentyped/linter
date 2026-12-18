@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use crate::{
-    Code, Declaration, File, Languages, Manifest, Path, bindings::opentyped::linter::code,
+    Code, Declaration, File, Manifest, Path, bindings::opentyped::linter::code, code::Languages,
 };
 
 /// The repository as a rule reads it, by path, for the whole run: what it has told of a file it tells again at
@@ -12,7 +12,7 @@ pub struct Repository {
 }
 
 impl Repository {
-    /// What is at `path`, whether the rule is asked about it or not.
+    /// What is at `path`, any path of the repository, in the place or not.
     #[must_use]
     pub fn file(&self, path: &Path) -> File {
         let mut files = self.files.borrow_mut();

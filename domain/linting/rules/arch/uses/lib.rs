@@ -20,7 +20,7 @@ use sdk::{Config, Finding, Layer, Path, Place, Programs, Reference, Refusal, Rep
 type There = (Layer, Path);
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = config.words()?;
+    let allowed = config.texts()?;
     let layer = place.layer.name().ok_or("`uses` belongs in a layer")?;
     let beside: Vec<String> = place.beside.iter().map(ToString::to_string).collect();
     order(&allowed, layer, &beside)?;
@@ -77,7 +77,7 @@ fn used(place: &Place, repository: &Repository, path: &Path) -> Vec<(Vec<There>,
         let there = repository.file(to).instances;
         let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
-        Some((there.layer().below(depth), there.innermost()?.path.clone()))
+        Some((Layer::from(&there).below(depth), there.innermost()?.path.clone()))
     };
     let all = |reference: Reference| {
         let all: Option<Vec<There>> = reference.target.files().iter().map(other).collect();

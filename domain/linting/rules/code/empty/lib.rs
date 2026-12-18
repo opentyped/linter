@@ -12,12 +12,13 @@
 //! of the project is functions about that one, and they are its.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Programs, Reference, Repository,
-    Selection, Verdict,
+    Config, Declaration, Filter, Finding, Place, Programs, Reference, Repository, Verdict,
+    declaration::{Id, Kind, Kinds},
+    filter::Selection,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
