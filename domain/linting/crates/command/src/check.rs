@@ -11,7 +11,7 @@ use host::{Finding, Line, Report, Trust};
 ///
 /// When one of `paths` is not there, or the repository cannot be checked.
 pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Report> {
-    let within = paths.iter().map(|path| arch.folder.existing(path));
+    let within = paths.iter().map(|path| arch.root.existing(path));
     let within = within.collect::<Result<Vec<_>>>()?;
     let mut report = Setup::locked(arch)?.check(trust)?;
     report.narrow(&within);

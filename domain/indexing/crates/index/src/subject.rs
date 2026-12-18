@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use graph::Kind;
+use graph::{Kind, Lines};
 use store::Declaration;
 
 use crate::{
@@ -30,7 +30,7 @@ impl<'a> Subject<'a> {
         let (path, own) =
             name.rsplit_once(':').map_or((name.as_str(), None), |(path, own)| (path, Some(own)));
         // What is no path is a name.
-        let full = index.folder.existing(path).ok();
+        let full = index.root.existing(path).ok();
         let name = match (full, own) {
             (Some(path), Some(own)) => format!("{path}:{own}"),
             (Some(path), None) => path,
@@ -90,8 +90,8 @@ impl<'a> Subject<'a> {
         if one.kind == Kind::File {
             return Ok(String::new());
         }
-        let lines = (one.lead.into(), one.span.last.into());
-        Ok(self.index.folder.numbered(&one.path, lines)? + "\n")
+        let lines = Lines { first: one.lead.into(), last: one.span.last.into() };
+        Ok(format!("{}\n", self.index.root.lines(&one.path, lines)?))
     }
 
     /// The `max` things that are most like it, by what is written in them: of its kind, where a function and a
@@ -102,7 +102,8 @@ impl<'a> Subject<'a> {
     /// When there is none, or the index cannot be read.
     pub(crate) fn like(&self, max: usize) -> Result<Vec<Declaration>> {
         let one = &self.declaration;
-        let text = self.index.folder.lines(&one.path, one.span.into())?;
+        let lines = Lines { first: one.span.first.into(), last: one.span.last.into() };
+        let text = self.index.root.lines(&one.path, lines)?.text();
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {

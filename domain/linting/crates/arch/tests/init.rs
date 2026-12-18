@@ -50,7 +50,7 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
     let place = repository("started")?;
     let entries = entries()?;
     let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
-    let cache = Cache::own()?;
+    let cache = Cache::locate()?;
     for _ in 0..2 {
         let refused = Arch::init(&place, &catalog, &cache).err().map(|error| error.to_string());
         assert!(refused.is_some_and(|error| error.starts_with("downloading")));
@@ -71,7 +71,7 @@ fn a_spec_that_cannot_be_written_leaves_no_lock() -> Result<()> {
     create_dir_all(place.join("arch"))?;
     // Where the spec would be is a link to where nothing can be written.
     symlink(place.join("none/arch.spec"), place.join("arch/arch.spec"))?;
-    assert!(Arch::init(&place, &built(entries()?)?, &Cache::own()?).is_err());
+    assert!(Arch::init(&place, &built(entries()?)?, &Cache::locate()?).is_err());
     assert!(!place.join("arch/arch.lock").exists());
     Ok(())
 }
@@ -83,7 +83,7 @@ fn a_spec_above_is_named() -> Result<()> {
     write(place.join("arch/arch.spec"), "")?;
     create_dir_all(place.join("app"))?;
     write(place.join("app/main.js"), "export const two = 2;\n")?;
-    let refused = Arch::init(&place.join("app"), &built(entries()?)?, &Cache::own()?);
+    let refused = Arch::init(&place.join("app"), &built(entries()?)?, &Cache::locate()?);
     let said = refused.err().map(|error| error.to_string()).unwrap_or_default();
     assert!(said.ends_with(&place.canonicalize()?.display().to_string()), "{said}");
     assert!(!place.join("app/arch").exists());

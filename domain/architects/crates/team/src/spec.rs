@@ -52,7 +52,7 @@ impl Spec {
     ///
     /// When it cannot be read.
     pub(crate) fn read(&self, path: &Path) -> Result<String> {
-        self.arch.folder.text(&path.to_string())
+        self.arch.root.text(&path.to_string())
     }
 
     /// The text of the skill `name` of the architect whose file is at `path`: it is in `skills`, beside the

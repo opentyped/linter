@@ -17,6 +17,7 @@ include_dir.workspace = true
 lang.workspace = true
 packaging.workspace = true
 rayon.workspace = true
+sha2.workspace = true
 thread_local.workspace = true
 ureq.workspace = true
 wasmtime.workspace = true

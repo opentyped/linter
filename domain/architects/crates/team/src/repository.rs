@@ -1,7 +1,6 @@
 mod path;
 
 use anyhow::Result;
-use source::Files;
 
 pub(crate) use path::Path;
 
@@ -17,7 +16,7 @@ impl Repository {
     ///
     /// When it is in none.
     pub(crate) fn of(directory: &std::path::Path) -> Result<Self> {
-        Ok(Self { root: Files::root(directory)? })
+        Ok(Self { root: source::Repository::open(directory)?.top().to_owned() })
     }
 
     /// Where it is.

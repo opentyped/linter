@@ -1,85 +1,94 @@
-use std::sync::Arc;
+//! The languages code is read in.
 
-use anyhow::{Context as _, Result, anyhow, ensure};
-use include_dir::{Dir, File, include_dir};
+mod builtins;
+
+use std::{slice, sync::Arc};
+
+use anyhow::{Context as _, Result, ensure};
 use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
-use wasmtime::{Cache, CacheConfig, Config, Engine};
 
-use crate::{Modules, digest};
+pub use self::builtins::Builtins;
+use crate::{Cache, Location, Pin, Root, runtime::Engine};
 
-/// An engine for modules, which keeps what it compiled in wasmtime's own cache.
-///
-/// # Errors
-///
-/// When there is no place for that cache.
-pub fn engine() -> Result<Engine> {
-    let engine = || {
-        let mut config = Config::new();
-        config.cache(Some(Cache::new(CacheConfig::new())?));
-        Engine::new(&config)
-    };
-    engine().map_err(|error| anyhow!("starting wasmtime: {error:#}"))
-}
-
-/// Those a program knows by itself, and where each was: what it names may be beside it.
-static KNOWN: Dir = include_dir!("$LANGUAGES");
-
-/// The languages a codebase is read in, and what knows their packages.
+/// The languages code is read in, in their order, and what reads their packages.
 #[derive(Clone)]
 pub struct Languages {
     /// Each of them.
-    pub all: Vec<Arc<Language>>,
+    all: Vec<Arc<Language>>,
+    /// What reads the manifests of those that have packages.
     pub(crate) packs: Vec<Arc<Pack>>,
-    pub(crate) engine: Engine,
+    /// The runtime they were loaded in, which reads with them.
+    pub(crate) runtime: Engine,
 }
 
 impl Languages {
-    /// What says which languages this program knows by itself: another when one of them changes.
-    #[must_use]
-    pub fn mark() -> String {
-        digest(&KNOWN.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
-    }
-
-    /// Those this program knows by itself that some of `files` are written in.
-    ///
-    /// # Errors
-    ///
-    /// When something of one does not load.
-    pub fn known(modules: &Modules, files: &[String]) -> Result<Self> {
-        let mut definitions = Vec::new();
-        for file in KNOWN.files() {
-            let name = file.path().display();
-            let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
-            let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
-            if files.iter().any(|path| definition.reads(path)) {
-                definitions.push((format!("{}/{name}", env!("LANGUAGES")), definition));
-            }
-        }
-        Self::load(modules, definitions)
-    }
-
-    /// Those of `definitions`, each with where its file is: what it names is had from `modules`.
+    /// Those of `definitions`, each with where its file is, loaded in `runtime`: what they name is
+    /// had from under `root`, or from `cache`.
     ///
     /// # Errors
     ///
     /// When one is there twice, or something of it does not load.
-    pub fn load(modules: &Modules, definitions: Vec<(String, Definition)>) -> Result<Self> {
-        let engine = engine()?;
-        let (mut all, mut packs) = (Vec::<Arc<Language>>::new(), Vec::new());
-        for (path, definition) in definitions {
+    pub fn load(
+        definitions: Vec<(Location, Definition)>,
+        root: &Root,
+        cache: &Cache,
+        runtime: &Engine,
+    ) -> Result<Self> {
+        let mut languages = Self { all: Vec::new(), packs: Vec::new(), runtime: runtime.clone() };
+        for (location, definition) in definitions {
             let name = &definition.name;
-            let twice = all.iter().any(|known| known.definition.name == *name);
-            ensure!(!twice, "`{name}` is there twice: {path} is another file of it");
-            let grammar = |module: &str, sha: &str| modules.beside(&path, module, Some(sha));
-            let language = Language::new(&engine, definition, grammar)?;
-            if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
-                let wasm = modules.beside(&path, module, sha256.as_deref())?;
-                let pack = Pack::load(&engine, &wasm, Arc::clone(&language));
-                packs.push(Arc::new(pack.with_context(|| module.clone())?));
-            }
-            all.push(language);
+            let twice = languages.all.iter().any(|known| known.definition.name == *name);
+            ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
+            languages.add(definition, &location, root, cache)?;
         }
-        Ok(Self { all, packs, engine })
+        Ok(languages)
+    }
+
+    /// Has the language of `definition`, whose file is at `location`, be one of them: the modules
+    /// it names beside it are had from under `root`, or from `cache`.
+    fn add(
+        &mut self,
+        definition: Definition,
+        location: &Location,
+        root: &Root,
+        cache: &Cache,
+    ) -> Result<()> {
+        let load = |module: &str, sha256: Option<&str>| {
+            let sha256 = sha256.map(str::parse).transpose()?;
+            let pin = Pin::new(location.beside(module), sha256);
+            pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
+                .load(root, cache)
+        };
+        let language =
+            Language::new(&self.runtime, definition, |module, sha| load(module, Some(sha)))?;
+        if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
+            let pack =
+                Pack::load(&self.runtime, &load(module, sha256.as_deref())?, Arc::clone(&language));
+            self.packs.push(Arc::new(pack.with_context(|| module.clone())?));
+        }
+        self.all.push(language);
+        Ok(())
+    }
+
+    /// Each of them, in their order.
+    pub fn iter(&self) -> slice::Iter<'_, Arc<Language>> {
+        self.all.iter()
+    }
+
+    /// The one that reads the file at `path`: the first that does.
+    #[must_use]
+    pub fn reading(&self, path: &str) -> Option<&Arc<Language>> {
+        self.all.iter().find(|language| language.definition.reads(path))
+    }
+}
+
+/// Each of them, in their order.
+impl<'a> IntoIterator for &'a Languages {
+    type Item = &'a Arc<Language>;
+    type IntoIter = slice::Iter<'a, Arc<Language>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }

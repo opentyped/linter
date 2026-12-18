@@ -21,12 +21,12 @@ fn an_unreadable_lock_is_no_missing_one() -> Result<()> {
     create_dir_all(place.join("arch"))?;
     Repository::init(&place)?;
     write(place.join("arch/arch.spec"), "")?;
-    let arch = Arch::open(&place, &Cache::own()?)?;
+    let arch = Arch::open(&place, &Cache::locate()?)?;
     assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
     arch.save(&arch.pin(&DigestMap::default())?)?;
     arch.locked()??;
     write(place.join("arch/arch.spec"), "// another\n")?;
-    let arch = Arch::open(&place, &Cache::own()?)?;
+    let arch = Arch::open(&place, &Cache::locate()?)?;
     assert_eq!(arch.locked()?.err(), Some(NoLock::Changed));
     // A directory where the lock would be is there, and cannot be read.
     remove_file(place.join("arch/arch.lock"))?;

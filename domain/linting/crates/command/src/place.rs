@@ -52,7 +52,7 @@ impl Placement {
     ///
     /// When the path is outside the repository, or the spec, the lock or a language does not read.
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
-        let (spec, path) = (arch.text().parse::<Spec>()?, arch.folder.path(path)?);
+        let (spec, path) = (arch.text().parse::<Spec>()?, arch.root.path(path)?);
         let places = spec.layers().place(&Setup::last_locked(arch)?.file(&path)?);
         let enclosure = |instance: &Instance| Enclosure {
             name: instance.level.map_or_else(

@@ -6,24 +6,24 @@ it departs from the first design, what it does and why.
 
 ## 1. The concepts
 
-Given from outside, and not designed here: the disk; Git, through `source` (`Folder::find` walks up to the top of
-the repository a directory is in, `Files::of` lists the files below one, and which are untracked); the `Cache`
-(`source::Cache`), which keeps bytes by SHA-256 and downloads a URL when asked: this package never opens the network
-itself; and the packages below:
+Given from outside, and not designed here: the disk; Git, through `source` (`Root::find` walks up to the top of
+the repository a directory is in, `Repository::files` lists the files below one, and which are untracked); the
+`Cache` (`source::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
+that is not kept: this package never opens the network itself; and the packages below:
 
 - `spec`: the spec read strictly (`Spec`, where a check that names an undeclared rule is an error at its line) or
   leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
   `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file kept in `arch/`
   that reads from its text and writes as it.
-- `lang`: a language's `Definition`. `source`: `Modules`, the bytes of a location as a lock pins it; `Languages`,
-  `Code`, `Installed`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the
+- `lang`: a language's `Definition`. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a
+  location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the
   rules loaded), `lint`, which runs them, and `describe`, what a rule's module says of itself. `graph`.
 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
 below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
-location; one that `source::is_remote` says is remote is a URL, and only it is locked.
+location; one that parses as a `source::Address` is a URL, and only it is locked.
 
 ### Values
 
@@ -46,7 +46,7 @@ location; one that `source::is_remote` says is remote is a URL, and only it is l
 ### Entities
 
 - **Arch**: what is kept of a repository in `arch/`: the text of its spec, the files beside it, and where the
-  repository is (`folder`); with the cache of what its spec names. It is the design's `Repository` with its three
+  repository is (`root`, a `source::Root`); with the cache of what its spec names. It is the design's `Repository` with its three
   `File`s: the spec's text is held, `read::<T>()` and `save(&T)` read and write the files kept beside it (`Lock`,
   `Accepted`), each a `Stored`, and writing makes `arch/` when it is not there. A file that is not there is none;
   one that cannot be read is an error naming it. Asked: `find(here)`, the nearest above with `arch/arch.spec`, none,
@@ -54,8 +54,8 @@ location; one that `source::is_remote` says is remote is a URL, and only it is l
   one, where none is here or above; `text()`; `locked()`, the lock of this very text, or why there is none
   (`NoLock`), and an error only when the lock cannot be read; `pin(known)`, the lock of the spec as it is, which
   `save` keeps; `rewrite(text)`, whether the spec was another; `add(entries)`, the
-  entries it added; `replace(addresses)`. `modules(digests)` is where what the spec names is had, as those
-  digests pin it. The spec is read from `text()` by who needs it, strictly (`Spec`) or leniently (`Draft`).
+  entries it added; `replace(addresses)`. `module(pins, location)` is the bytes of what the spec names, as the
+  `PinMap` that `pins(digests)` makes of a lock's digests pins it. The spec is read from `text()` by who needs it, strictly (`Spec`) or leniently (`Draft`).
 - **Setup**: the spec of an `Arch`, read strictly, with the modules it names as a lock pins them: what checking
   takes, and describing and placing a file. `Setup::locked(&arch)` takes the lock of the spec's very text, and
   refuses as `NoLock` says; `Setup::last_locked(&arch)` takes the last lock as it is, or none. Asked:
@@ -85,8 +85,8 @@ location; one that `source::is_remote` says is remote is a URL, and only it is l
 - The catalog's entries are a list, in its order. The files Git lists are `source::Files`. The digests of a lock
   are a `spec::DigestMap`. The addresses `replace` is given are a `BTreeMap` of each address to the next.
 - The design's `Languages` is `Setup::definitions()`, without a type: reading the code collects it, `file` takes
-  the first that reads a path, `describe` the one of a name. `Arch::add`, which reads its new text leniently, asks
-  `Modules::definition` of each other language itself.
+  the first that reads a path, `describe` the one of a name. `Arch::add`, which reads its new text leniently, reads
+  the `definition` of each other language itself.
 - The design's `Rules` are `host::ModuleMap`, and its `split(trust)` is done by `host::lint`, which lists the rules
   not asked in the report.
 - The design's `Obstacles` are the two refusals of `Setup::repository`, each a message with its mending: a type for
@@ -107,7 +107,7 @@ problem is taken by at most as many findings as it counts. An entry has one kind
 | Catalog | Entry, json::Release, a DigestMap below |
 | Accepted | Problem, findings and reports below |
 | Arch, NoLock | Catalog, Entry, upgrade's OLD_SPEC, the cache, Git, the disk, the spec below |
-| Setup | Arch, Accepted, Modules, the spec, the host below |
+| Setup | Arch, Accepted, PinMap, the runtime, the spec, the host below |
 
 ### Processes
 
@@ -121,10 +121,10 @@ repository walks up a finite chain of directories.
 ## 2. How the smaller make the larger
 
 ```
-Arch ── the spec's text · Folder · Cache
+Arch ── the spec's text · Root · Cache
 └── Lock, Accepted (Stored, beside it in arch/)
-Setup ── &Arch · Spec · Modules
-└── repository ── definitions ── Modules
+Setup ── &Arch · Spec · PinMap · runtime
+└── repository ── definitions ── Arch::module
 Accepted ── Problem
 Catalog ── Entry ── Kind ── Subject · Example | Definition
         └─ json::Release ── json::Record
@@ -148,7 +148,8 @@ No circle: each uses only those of the layers before it. Where two seemed to nee
   The parts of the catalog take each other from their own files (`example`, `subject`, `json`), and not through
   what `catalog.rs` shows.
 - Arch and Setup: a setup borrows its arch and is made from it (`Setup::locked(&arch)`); Arch knows nothing of
-  Setup. What both need, where the spec's modules are had, is `Arch::modules(digests)`.
+  Setup. What both need, the bytes of a module the spec names, is `Arch::module(pins, location)`, with
+  `pins(digests)` and `definition(bytes, location)` beside it.
 - Accepted and Problem: the finding of a problem that is gone is made where they are counted.
 - Spec and Lock: `Arch::pin` digests the spec's text into a lock; neither knows the other.
 

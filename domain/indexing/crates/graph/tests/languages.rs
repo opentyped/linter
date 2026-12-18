@@ -5,7 +5,7 @@ use std::{collections::HashSet, fs, path::Path};
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
-use source::{Cache, Code, Files};
+use source::{Cache, Code, Root};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
 /// Literals and comments differ with the syntax around them.
@@ -18,14 +18,16 @@ const LAST: &str = "call";
 /// The graph of the program in each language there is a file for.
 fn graphs() -> Result<Vec<(String, Graph)>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cache = Cache::own()?;
+    let (cache, runtime) = (Cache::locate()?, source::runtime::start()?);
     let mut graphs = Vec::new();
     for language in fs::read_dir(root.join("../../../../domain/parsing/languages"))? {
         let path = language?.path();
         let name = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
         let program = root.join("tests/programs").join(&name);
         ensure!(program.is_dir(), "no program in {name} proves that it is read as the others are");
-        let code = Code::of(&program, Files::of(&program)?.all, &cache)?;
+        let files = source::Repository::open(&program)?.files(&program)?.all;
+        let root = Root { directory: program.clone(), here: program };
+        let code = Code::builtin(&root, files, &cache, &runtime)?;
         graphs.push((name, code.into()));
     }
     Ok(graphs)
@@ -277,7 +279,10 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
     for (path, text) in files {
         fs::write(place.join(path), text)?;
     }
-    Ok(Code::of(&place, Files::of(&place)?.all, &Cache::own()?)?.into())
+    let files = source::Repository::open(&place)?.files(&place)?.all;
+    let root = Root { directory: place.clone(), here: place };
+    let cache = Cache::locate()?;
+    Ok(Code::builtin(&root, files, &cache, &source::runtime::start()?)?.into())
 }
 
 /// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.
