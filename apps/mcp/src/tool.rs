@@ -1,6 +1,9 @@
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde_json::{Map, Value, json};
 
+/// What marks, in what a tool says of itself, a tool or a flag of it that is for the person to decide.
+const DECISION: &str = "decision";
+
 /// One, as an agent is told of it.
 #[derive(Clone, Debug)]
 pub(crate) struct Tool {
@@ -10,6 +13,8 @@ pub(crate) struct Tool {
     pub(crate) description: String,
     /// What it takes, as JSON Schema.
     pub(crate) takes: Map<String, Value>,
+    /// Whether calling it is for the person to decide, and for no agent.
+    pub(crate) decision: bool,
 }
 
 impl Tool {
@@ -28,22 +33,37 @@ impl Tool {
                 // It is written in lines, and read as a paragraph.
                 description: variant["description"].as_str()?.replace('\n', " "),
                 takes,
+                decision: variant[DECISION] == true,
             })
         };
         variants.filter_map(one).collect()
     }
 
-    /// What of it an agent is offered, as `decides` says of a call what is for the person to decide: nothing when a
-    /// call of it is, and else none of the flags that make one so.
-    pub(crate) fn offered(mut self, decides: impl Fn(Value) -> bool) -> Option<Self> {
-        if decides(json!({ &self.name: {} })) {
+    /// What of it an agent is offered: nothing when calling it is for the person to decide, and else none of the
+    /// flags that are.
+    pub(crate) fn offered(mut self) -> Option<Self> {
+        if self.decision {
             return None;
         }
-        let name = self.name.clone();
         if let Some(Value::Object(properties)) = self.takes.get_mut("properties") {
-            properties.retain(|property, _| !decides(json!({ &name: { property: true } })));
+            properties.retain(|_, property| property[DECISION] != true);
         }
         Some(self)
+    }
+
+    /// What of a call of it with `arguments` is for the person to decide, as the person asks for it: `accept`, or a
+    /// flag set to other than its default, `lock --update`. Nothing when none of it is.
+    pub(crate) fn decision(&self, arguments: &Map<String, Value>) -> Option<String> {
+        if self.decision {
+            return Some(self.name.clone());
+        }
+        let properties = self.takes.get("properties")?;
+        let set = |(flag, value): &(&String, &Value)| {
+            let property = &properties[flag.as_str()];
+            property[DECISION] == true && property.get("default") != Some(*value)
+        };
+        let (flag, _) = arguments.iter().find(set)?;
+        Some(format!("{} --{}", self.name, flag.replace('_', "-")))
     }
 
     /// The same, where each call has to say `name` too, which is text and `is` this.

@@ -8,11 +8,13 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Decision, Max, accept, add, catalog, check, describe::Description, fmt, forget,
-    gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
+    Answer, Max, accept, add, catalog, check, describe::Description, fmt, forget, gaps::Gaps, lock,
+    overview::Overview, place::Placement, upgrade,
 };
 
-/// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON.
+/// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
+/// person to decide, as what is wrong may stay or what the spec names may be another, is marked a `decision`: an
+/// agent is neither offered it nor has it done.
 #[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
@@ -66,16 +68,20 @@ pub enum Command {
     Lock {
         /// Ask every URL again, and take what it answers now.
         #[arg(long)]
+        #[schemars(extend("decision" = true))]
         #[serde(default)]
         update: bool,
     },
     /// Accept all that is wrong now: later checks tell only what is new.
+    #[schemars(extend("decision" = true))]
     Accept {},
     /// Forget the accepted problems that are gone.
+    #[schemars(extend("decision" = true))]
     Forget {},
     /// Write arch.spec in the one form it has, and lock it again: what it says stays as it is.
     Fmt {},
     /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
+    #[schemars(extend("decision" = true))]
     Upgrade {},
 }
 
@@ -85,18 +91,6 @@ const fn leave_programs() -> bool {
 }
 
 impl Command {
-    /// What of it is for the person to decide; nothing when all of it is for an agent too.
-    #[must_use]
-    pub const fn decision(&self) -> Option<Decision> {
-        match self {
-            Self::Accept {} => Some(Decision::Accept),
-            Self::Forget {} => Some(Decision::Forget),
-            Self::Upgrade {} => Some(Decision::Upgrade),
-            Self::Lock { update: true } => Some(Decision::Update),
-            _ => None,
-        }
-    }
-
     /// Does it in the repository `directory` is in. Downloads are kept in `cache`.
     ///
     /// # Errors
