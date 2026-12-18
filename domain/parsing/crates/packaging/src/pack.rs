@@ -12,7 +12,7 @@ use wasmtime::{
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
-use crate::pattern::Pattern;
+use crate::wildcard::Wildcard;
 use contract::{
     Packager, PackagerPre,
     aliaser::{
@@ -67,13 +67,13 @@ impl Pack {
     }
 
     /// What its manifests are called, when it has them.
-    pub(crate) fn manifest_name(&self) -> Option<Pattern> {
-        self.packaging()?.manifest.as_deref().map(Pattern::from)
+    pub(crate) fn manifest_name(&self) -> Option<Wildcard> {
+        self.packaging()?.manifest.as_deref().map(Wildcard::from)
     }
 
     /// What its files are called that only say what a workspace is, when it has them.
-    pub(crate) fn workspace_name(&self) -> Option<Pattern> {
-        self.packaging()?.workspace.as_deref().map(Pattern::from)
+    pub(crate) fn workspace_name(&self) -> Option<Wildcard> {
+        self.packaging()?.workspace.as_deref().map(Wildcard::from)
     }
 
     /// The kinds of its alias files, in order: each the names of which one stands for the next.

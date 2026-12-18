@@ -7,10 +7,10 @@ mod manifest;
 mod pack;
 mod package;
 mod packages;
-mod pattern;
 mod project;
 mod source;
 mod tree;
+mod wildcard;
 mod workspace;
 mod workspaces;
 

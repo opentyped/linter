@@ -2,21 +2,21 @@
 
 /// A text where one `*` is any other: `icons/*.js`.
 #[derive(Clone, Debug)]
-pub(crate) struct Pattern {
+pub(crate) struct Wildcard {
     /// What is before the `*`, or all of it.
     before: String,
     after: Option<String>,
 }
 
-/// How a text is as a pattern says.
+/// How a text is as a wildcard says.
 pub(crate) struct Match<'a> {
-    /// How much of the text the pattern fixes before its `*`: one without a `*` fixes it all.
+    /// How much of the text the wildcard fixes before its `*`: one without a `*` fixes it all.
     pub(crate) fixed: usize,
     /// What the `*` is.
     pub(crate) capture: &'a str,
 }
 
-impl Pattern {
+impl Wildcard {
     /// Whether `text` is as this says, and how.
     pub(crate) fn fit<'a>(&self, text: &'a str) -> Option<Match<'a>> {
         let Some(after) = &self.after else {
@@ -27,7 +27,7 @@ impl Pattern {
     }
 }
 
-impl From<&str> for Pattern {
+impl From<&str> for Wildcard {
     fn from(text: &str) -> Self {
         match text.split_once('*') {
             Some((before, after)) => Self { before: before.into(), after: Some(after.into()) },

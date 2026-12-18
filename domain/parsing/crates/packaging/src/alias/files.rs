@@ -8,7 +8,7 @@ use itertools::Itertools as _;
 use word::path::{above, parent};
 
 use super::File;
-use crate::{Pack, Packages, Tree, pattern::Pattern};
+use crate::{Pack, Packages, Tree, wildcard::Wildcard};
 
 /// The alias files of a project that one pack reads, for each kind of them in order, by the
 /// directory they are in: where a directory has several of a kind, the first name of the kind.
@@ -20,7 +20,7 @@ impl Files {
     pub(crate) fn read(pack: &Pack, tree: Tree, packages: &Packages) -> Result<Self> {
         let read = |kind: &Vec<String>| {
             let mut all = HashMap::new();
-            let paths = kind.iter().flat_map(|name| tree.find_by_name(Pattern::from(&**name)));
+            let paths = kind.iter().flat_map(|name| tree.find_by_name(Wildcard::from(&**name)));
             for path in paths {
                 let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
                 first.insert(File::read(pack, tree, packages, path)?);
