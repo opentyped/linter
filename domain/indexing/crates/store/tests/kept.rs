@@ -54,8 +54,11 @@ fn code() -> (Graph, Vec<Document>) {
         node(3, 1, Kind::Function, "pay"),
     ];
     graph.references = vec![used];
-    let text =
-        |node, name: &str, text: &str| Document { node, title: name.into(), text: text.into() };
+    let text = |node: u32, name: &str, text: &str| Document {
+        declaration: node.into(),
+        title: name.into(),
+        text: text.into(),
+    };
     let texts = vec![text(1, "bank save", "keeps aaa"), text(3, "shop pay", "takes bbb")];
     (graph, texts)
 }
@@ -168,7 +171,7 @@ fn what_is_asked_is_answered() -> Result<()> {
     let (mut graph, texts) = code();
     // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
     graph.files[0].test = true;
-    let mentions = [Mention { from: 1, line: 2, name: "pay".to_owned(), called: true }];
+    let mentions = [Mention { from: 1.into(), line: 2, name: "pay".to_owned(), called: true }];
     let reading = Reading { stamp: "first", graph: &graph, documents: &texts, mentions: &mentions };
     store.keep(&reading, None::<&Letters>)?;
     let declarations = store.declarations();

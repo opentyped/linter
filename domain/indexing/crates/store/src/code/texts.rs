@@ -29,7 +29,7 @@ impl<'a> From<&'a [Document]> for Texts<'a> {
         let (mut digests, mut texts) = (BTreeMap::new(), BTreeMap::new());
         for document in documents {
             let digest = Digest::of(&document.text);
-            digests.insert(document.node, digest);
+            digests.insert(u32::from(document.declaration), digest);
             texts.insert(digest, document.text.as_str());
         }
         Self { digests, texts }

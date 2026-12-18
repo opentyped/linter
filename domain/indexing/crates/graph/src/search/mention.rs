@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::Result;
-use lang::Shape;
+use lang::{DeclarationId, Shape};
 
 use super::read::read;
 use crate::{File, Graph, reference::is_letter};
@@ -17,7 +17,7 @@ use crate::{File, Graph, reference::is_letter};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mention {
     /// The innermost declaration it is in.
-    pub from: u32,
+    pub from: DeclarationId,
     /// Its line, from 1.
     pub line: u32,
     /// The name.
@@ -56,13 +56,13 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     let text = uncommented(file, text);
     let lines = text.lines().count() as u32;
     // Those inside others come after them: the last that takes a line has it.
-    let mut of = vec![file.declarations.start; lines as usize + 1];
+    let mut of = vec![DeclarationId::from(file.declarations.start); lines as usize + 1];
     for node in graph.declarations_of(file) {
         of[node.syntax.lines.first.min(lines) as usize
             ..=node.syntax.lines.last.min(lines) as usize]
-            .fill(node.id.into());
+            .fill(node.id);
     }
-    let mut found: BTreeMap<(u32, &str), Mention> = BTreeMap::new();
+    let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
     for (line, text) in (1..).zip(text.lines()) {
         for (name, rest) in words(text).filter(|(name, _)| names.contains(name)) {
             if known.contains(&(line, name)) {

@@ -57,7 +57,7 @@ impl Postings<'_> {
         run(on, &clear)?;
         let row = |one: &Document| {
             let words: Vec<String> = one.terms().into_iter().collect();
-            [one.node.into(), words.join(" ").into()]
+            [u32::from(one.declaration).into(), words.join(" ").into()]
         };
         let columns = [PostingColumn::Rowid, PostingColumn::Words];
         fill(on, PostingColumn::Table, columns, documents.iter().map(row))

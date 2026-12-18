@@ -16,8 +16,8 @@ const NAMED: usize = 3;
 /// What is written of one declaration.
 #[derive(Debug)]
 pub struct Document {
-    /// Its declaration.
-    pub node: u32,
+    /// Which.
+    pub declaration: DeclarationId,
     /// What it is called, and what it is in.
     pub title: String,
     /// The path of its file, and then its lines but for those of what is in it.
@@ -83,7 +83,7 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
     let mut documents: Vec<Document> = own
         .iter()
         .map(|node| Document {
-            node: node.id.into(),
+            declaration: node.id,
             title: title(node),
             text: format!("{}\n", file.path),
         })
