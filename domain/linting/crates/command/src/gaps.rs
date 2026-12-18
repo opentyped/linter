@@ -7,10 +7,7 @@ mod entry;
 mod hole;
 mod imports;
 mod layers;
-mod max;
 mod section;
-
-pub(crate) use max::Max;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -32,7 +29,7 @@ impl Gaps {
     /// # Errors
     ///
     /// When it is not locked, or cannot be read.
-    pub(crate) fn of(arch: &Arch, max: Max) -> Result<Self> {
+    pub(crate) fn of(arch: &Arch, max: usize) -> Result<Self> {
         let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];

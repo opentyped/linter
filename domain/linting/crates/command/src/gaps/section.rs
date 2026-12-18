@@ -1,7 +1,5 @@
 use std::fmt::{self, Display, Formatter};
 
-use super::max::Max;
-
 /// A part of the gaps: a title, and the lines below it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Section {
@@ -30,7 +28,7 @@ impl Section {
 
     /// The same with its first lines, `max` at most, and then how many more there are.
     #[must_use]
-    pub(super) fn cut(mut self, Max(max): Max) -> Self {
+    pub(super) fn cut(mut self, max: usize) -> Self {
         let more = self.lines.len().saturating_sub(max);
         self.lines.truncate(max);
         self.lines.extend((more > 0).then(|| format!("and {more} more")));

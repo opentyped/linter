@@ -10,14 +10,8 @@ use source::Cache;
 use spec::DigestMap;
 
 use crate::{
-    Answer, accept, add, catalog, check,
-    describe::Descriptions,
-    forget, form,
-    gaps::{Gaps, Max},
-    lock,
-    overview::Overview,
-    place::Placement,
-    upgrade,
+    Answer, accept, add, catalog, check, describe::Descriptions, forget, form, gaps::Gaps, lock,
+    overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
@@ -52,9 +46,9 @@ pub enum Command {
     /// and what it says of nothing. What Git ignores is left out.
     Gaps {
         /// The most of each kind.
-        #[arg(long, default_value_t)]
-        #[serde(default)]
-        max: Max,
+        #[arg(long, default_value_t = most())]
+        #[serde(default = "most")]
+        max: usize,
     },
     /// List the rules and languages there are, each on one line.
     Catalog {},
@@ -96,6 +90,11 @@ pub enum Command {
 /// An agent's check asks no rule that runs a program, unless it says so: the agent may have written that program.
 const fn leave_programs() -> bool {
     true
+}
+
+/// How many lines of each kind of gap are shown at most: as many as are read at a glance.
+const fn most() -> usize {
+    100
 }
 
 impl Command {
