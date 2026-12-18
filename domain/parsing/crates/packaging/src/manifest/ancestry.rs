@@ -23,22 +23,23 @@ impl Ancestry {
     pub(crate) fn of(path: &str, manifests: &Map, workspaces: &[Workspace]) -> Self {
         let above = manifests.above(path);
         let last = above.last().copied().unwrap_or(path);
-        // What a manifest offers as a workspace it inherits itself.
-        let mut found = Vec::new();
-        for manifest in iter::once(path).chain(above) {
-            found.extend((0..workspaces.len()).filter(|at| workspaces[*at].path == manifest));
-        }
+        let parent = manifests.get(last).and_then(|one| one.inherits.as_ref());
+        let nearest = match parent {
+            Some(Parent::Nearest) => nearest(manifests, workspaces, last),
+            _ => Vec::new(),
+        };
         // A parent that is not followed is not known: outside the project, or come round again.
-        let mut whole = match manifests.get(last).and_then(|one| one.inherits.as_ref()) {
-            Some(Parent::Nearest) => {
-                let nearest = nearest(manifests, workspaces, last);
-                found.extend(&nearest);
-                !nearest.is_empty()
-            }
+        let followed = match parent {
+            Some(Parent::Nearest) => !nearest.is_empty(),
             Some(Parent::At(_) | Parent::Elsewhere) => false,
             None => true,
         };
-        whole &= found.iter().all(|at| workspaces[*at].offers.is_whole());
+        // What a manifest offers as a workspace it inherits itself.
+        let own = iter::once(path).chain(above).flat_map(|manifest| {
+            (0..workspaces.len()).filter(move |at| workspaces[*at].path == manifest)
+        });
+        let found: Vec<usize> = own.chain(nearest).collect();
+        let whole = followed && found.iter().all(|at| workspaces[*at].offers.is_whole());
         Self { workspaces: found, whole }
     }
 

@@ -18,19 +18,18 @@ pub(crate) struct Membership<'a> {
 impl<'a> Membership<'a> {
     /// Who of `manifests` is a member of which of `workspaces`.
     pub(crate) fn of(manifests: &'a Map, workspaces: &'a [Workspace]) -> Self {
-        let takes = |at: usize| {
-            let paths = manifests.into_iter().map(|(path, _)| path.as_str());
-            paths
-                .filter(move |path| manifests.speaks(&workspaces[at]) && workspaces[at].takes(path))
-        };
-        // The workspace a member is, by its manifest's path.
+        let direct: Vec<Vec<&str>> = workspaces.iter().map(|one| taken(manifests, one)).collect();
+        // The workspaces its members are, by their manifests' paths.
         let nested = |at: &usize| {
-            let members: Vec<&str> = takes(*at).collect();
-            (0..workspaces.len()).filter(move |one| members.contains(&&*workspaces[*one].path))
+            let members = &direct[*at];
+            (0..workspaces.len())
+                .filter(move |one| members.contains(&workspaces[*one].path.as_str()))
         };
         let mut of: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for at in 0..workspaces.len() {
-            let mut members: Vec<&str> = dfs_reach(at, nested).flat_map(takes).collect();
+            let reached = dfs_reach(at, nested);
+            let mut members: Vec<&str> =
+                reached.flat_map(|one| direct[one].iter().copied()).collect();
             members.sort_unstable();
             members.dedup();
             for member in members {
@@ -64,4 +63,13 @@ impl<'a> Membership<'a> {
     pub(crate) fn workspaces(&self, path: &str) -> impl Iterator<Item = &'a Workspace> {
         self.workspaces_of(path).iter().map(|at| &self.workspaces[*at])
     }
+}
+
+/// The manifests of `manifests` that the globs of `workspace` take itself: none of another family.
+fn taken<'a>(manifests: &'a Map, workspace: &Workspace) -> Vec<&'a str> {
+    if !manifests.speaks(workspace) {
+        return Vec::new();
+    }
+    let paths = manifests.into_iter().map(|(path, _)| path.as_str());
+    paths.filter(|path| workspace.takes(path)).collect()
 }

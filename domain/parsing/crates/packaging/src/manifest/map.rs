@@ -34,14 +34,15 @@ impl Map {
         let alone = texts.iter().map(|(path, text)| read(path, text, &[]));
         let language = Arc::clone(&pack.language);
         let alone = Self { language, map: alone.collect::<Result<_>>()? };
-        let whole = texts.iter().zip(&alone.map).map(|((path, text), (_, said))| {
+        let again = texts.iter().filter_map(|(path, text)| {
             let above = alone.above(path).into_iter().filter_map(|one| texts.get(one).cloned());
-            match above.collect::<Vec<_>>().as_slice() {
-                [] => Ok((path.to_string(), said.clone())),
-                above => read(path, text, above),
-            }
+            let above: Vec<String> = above.collect();
+            (!above.is_empty()).then(|| read(path, text, &above))
         });
-        Ok(Self { map: whole.collect::<Result<_>>()?, ..alone })
+        let again: Vec<_> = again.collect::<Result<_>>()?;
+        let Self { language, mut map } = alone;
+        map.extend(again);
+        Ok(Self { language, map })
     }
 
     pub(crate) fn get(&self, path: &str) -> Option<&manifests::Package> {
