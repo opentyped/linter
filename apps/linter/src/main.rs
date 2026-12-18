@@ -11,7 +11,7 @@ use std::{
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use command::Command;
-use source::Cache;
+use download::Cache;
 
 #[derive(Parser)]
 #[command(version, about)]

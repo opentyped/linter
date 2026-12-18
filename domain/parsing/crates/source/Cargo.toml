@@ -10,7 +10,6 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-cacache.workspace = true
 download.workspace = true
 git2.workspace = true
 globset.workspace = true

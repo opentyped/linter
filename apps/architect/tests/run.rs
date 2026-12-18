@@ -7,9 +7,9 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
+use download::Cache;
 use git2::Repository;
 use index::Index;
-use source::Cache;
 use store::Note;
 
 fn made(name: &str) -> Result<PathBuf> {

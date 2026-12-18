@@ -21,6 +21,7 @@ source.workspace = true
 text.workspace = true
 
 [dev-dependencies]
+download.workspace = true
 git2.workspace = true
 
 [lints]

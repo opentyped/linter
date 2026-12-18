@@ -3,10 +3,11 @@
 use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
+use download::Cache;
 use git2::Repository;
 use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
 use source::{
-    Cache, Code, Languages, Root, Selection,
+    Code, Languages, Root, Selection,
     wasm::runtime::{self, Engine},
 };
 

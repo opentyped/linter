@@ -6,9 +6,9 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use command::Command;
+use download::Cache;
 use index::Index;
 use serde_json::{Map, Value, json};
-use source::Cache;
 
 use crate::tool::Tool;
 

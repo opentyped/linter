@@ -8,9 +8,9 @@ description = "Finds its way in a codebase: what is about a question, what uses 
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+download.workspace = true
 index.workspace = true
 serde_json.workspace = true
-source.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

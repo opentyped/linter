@@ -2,9 +2,9 @@ use std::path;
 
 use anyhow::Result;
 use clap::Subcommand;
+use download::Cache;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use source::Cache;
 
 use crate::{
     Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, repository::Repository,

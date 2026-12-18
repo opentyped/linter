@@ -8,7 +8,7 @@ it departs from the first design, what it does and why.
 
 Given from outside, and not designed here: the disk; Git, through `source` (`Root::find` walks up to the top of
 the repository a directory is in, `Repository::files` lists the files below one, and which are untracked); the
-`Cache` (`source::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
+`Cache` (`download::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
 that is not kept: this package never opens the network itself; and the packages below:
 
 - `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is

@@ -3,10 +3,10 @@ use std::path::Path;
 use anyhow::Result;
 use arch::{Arch, Catalog};
 use clap::Subcommand;
+use download::Cache;
 use host::Trust;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use source::Cache;
 use spec::DigestMap;
 
 use crate::{

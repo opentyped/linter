@@ -2,7 +2,6 @@
 //! says by itself. What they say of one another is for who links them.
 
 mod address;
-mod cache;
 mod code;
 mod excerpt;
 mod languages;
@@ -11,7 +10,6 @@ mod root;
 pub mod wasm;
 
 pub use address::Address;
-pub use cache::Cache;
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use excerpt::Excerpt;
 pub use languages::Languages;
