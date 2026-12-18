@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::Language;
-use packaging::{Dependency, Package, Settings, Source, Visibility};
+use packaging::{Dependency, Package, Source, Visibility, alias};
 use word::path::starts;
 
 use crate::File;
@@ -13,11 +13,14 @@ use crate::File;
 pub(crate) struct Packages<'a> {
     all: &'a [Package],
     /// By family of languages.
-    aliases: &'a HashMap<String, Settings>,
+    aliases: &'a HashMap<String, alias::Files>,
 }
 
 impl<'a> Packages<'a> {
-    pub(crate) const fn new(all: &'a [Package], aliases: &'a HashMap<String, Settings>) -> Self {
+    pub(crate) const fn new(
+        all: &'a [Package],
+        aliases: &'a HashMap<String, alias::Files>,
+    ) -> Self {
         Self { all, aliases }
     }
 

@@ -1,14 +1,11 @@
 //! What the manifests of a project say together: its packages, which of them are worked on as one,
 //! what one takes from another, and the names there are for its own files.
 
-mod alias;
+pub mod alias;
 mod answer;
-mod config;
-mod coverage;
 mod dependency;
 mod exports;
 mod glob;
-mod location;
 mod manifest;
 mod members;
 mod name;
@@ -17,7 +14,6 @@ mod pack;
 mod package;
 mod packages;
 mod pattern;
-mod settings;
 mod source;
 mod tree;
 mod workspace;
@@ -31,6 +27,5 @@ pub use pack::{
 };
 pub use package::Package;
 pub use packages::Packages;
-pub use settings::Settings;
 pub use tree::Tree;
 pub use workspace::Workspace;

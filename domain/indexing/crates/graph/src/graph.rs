@@ -146,7 +146,7 @@ impl From<Code> for Graph {
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let found = link::link(files, &packages.all, &packages.settings);
+        let found = link::link(files, &packages.all, &packages.aliases);
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

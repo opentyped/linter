@@ -6,7 +6,7 @@ use std::{
 use anyhow::Result;
 
 use crate::pack::manifests;
-use crate::{Pack, Package, Settings, Tree, Workspace};
+use crate::{Pack, Package, Tree, Workspace, alias};
 use crate::{
     manifest::{self, Ancestry, Membership},
     source::resolve,
@@ -20,7 +20,7 @@ pub struct Packages {
     /// What says which of them are worked on together.
     pub workspaces: Vec<Workspace>,
     /// The names there are for the project's own files, by family of languages.
-    pub settings: HashMap<String, Settings>,
+    pub aliases: HashMap<String, alias::Files>,
 }
 
 impl Packages {
@@ -46,11 +46,14 @@ impl Packages {
             }
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
-        let settings = packs.iter().map(|pack| {
-            Ok((pack.language.definition.family().to_owned(), Settings::read(pack, tree, &all)?))
+        let aliases = packs.iter().map(|pack| {
+            Ok((
+                pack.language.definition.family().to_owned(),
+                alias::Files::read(pack, tree, &all)?,
+            ))
         });
-        let settings = settings.collect::<Result<_>>()?;
-        Ok(Self { all, workspaces, settings })
+        let aliases = aliases.collect::<Result<_>>()?;
+        Ok(Self { all, workspaces, aliases })
     }
 }
 

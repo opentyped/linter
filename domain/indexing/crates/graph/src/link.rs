@@ -7,7 +7,7 @@ use std::{collections::HashMap, slice};
 
 use crate::Node;
 use lang::{DeclarationId, Language, Names, Start};
-use packaging::{Dependency, Package, Purpose, Settings, Source};
+use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
 
@@ -29,7 +29,7 @@ pub(crate) use typed::{Part, Typed};
 pub(crate) fn link(
     files: Files,
     all: &[Package],
-    aliases: &HashMap<String, Settings>,
+    aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Typed)> {
     let resolver = resolver(files, all, aliases);
     let look = |file: u32| {
@@ -70,7 +70,7 @@ pub(crate) fn test(files: &mut [File], nodes: &mut [Node], names: &[Names]) {
 fn resolver<'a>(
     files: Files<'a>,
     all: &'a [Package],
-    aliases: &'a HashMap<String, Settings>,
+    aliases: &'a HashMap<String, alias::Files>,
 ) -> Resolver<'a> {
     let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
     let borders = Borders::new(all, paths);
