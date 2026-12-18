@@ -1,0 +1,51 @@
+mod file;
+mod phase;
+mod role;
+mod sight;
+mod waits;
+
+use anyhow::Result;
+use file::File;
+
+pub(crate) use phase::Phase;
+pub(crate) use role::Role;
+pub(crate) use sight::Sight;
+pub(crate) use waits::Waits;
+
+use crate::{Defect, Name, Skill, Template};
+
+/// One member of the team, known by its name.
+#[derive(Debug)]
+pub(crate) struct Architect {
+    /// What it is called.
+    pub(crate) name: Name,
+    /// What it is for, in a few words.
+    pub(crate) purpose: String,
+    /// Whom it comes after.
+    pub(crate) waits: Waits,
+    /// The work it does.
+    pub(crate) role: Role,
+    /// What it is to do.
+    pub(crate) task: Template,
+    /// What it should know, in the order it names them.
+    pub(crate) skills: Vec<Skill>,
+}
+
+impl Architect {
+    /// The one written in `text`; `skill` has the text of each skill it names.
+    ///
+    /// # Errors
+    ///
+    /// When it is refused.
+    pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
+        let File { name, purpose, after, changes, reads, skills, done, task } = text.parse()?;
+        let read = |named: &String| match skill(named) {
+            Ok(text) => Ok(Skill::from(text.as_str())),
+            Err(error) => Err(Defect::NoSkill(named.clone(), error)),
+        };
+        let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
+        let waits = Waits::read(&name, after)?;
+        let role = Role::read(&name, &waits, changes, reads, done)?;
+        Ok(Self { name, purpose, waits, role, task, skills })
+    }
+}

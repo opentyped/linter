@@ -9,8 +9,7 @@ use command::{Command, FOR_PEOPLE};
 use index::{Index, Query};
 use serde_json::{Map, Value, json};
 use source::Cache;
-
-use agents::Judge;
+use team::Question;
 
 use crate::tool::Tool;
 
@@ -56,7 +55,7 @@ impl Toolbox {
     /// Every tool.
     #[must_use]
     pub(crate) fn tools(&self) -> Vec<Tool> {
-        let mut all = [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Judge>()].concat();
+        let mut all = [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Question>()].concat();
         all.retain(|tool| !FOR_PEOPLE.contains(&tool.name.as_str()));
         if self.directory.is_none() {
             all = all.into_iter().map(|tool| tool.with(DIRECTORY, WHERE)).collect();
@@ -89,8 +88,8 @@ impl Toolbox {
             ensure!(!anew, "what the spec names may be another then: that is for the person");
             return Ok(command.run(&directory, &self.cache)?.to_string());
         }
-        if has(&Tool::of::<Judge>()) {
-            return serde_json::from_value::<Judge>(call)?.run(&directory, &self.cache);
+        if has(&Tool::of::<Question>()) {
+            return serde_json::from_value::<Question>(call)?.answer(&directory, &self.cache);
         }
         bail!("there is no tool `{name}`")
     }

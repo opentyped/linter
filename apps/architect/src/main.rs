@@ -7,12 +7,12 @@ use std::{
     process::ExitCode,
 };
 
-use agents::{Judge, Team};
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
 use source::Cache;
 use store::{Note, note};
+use team::{Name, Question, order};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -26,17 +26,9 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
-    /// List them, in the order they work, and whose work holds.
-    List,
-    /// Say how to have them judge this repository: which agents to start, in which order, and who sums up.
-    Plan,
-    /// Say all that one of them is told: to give to an agent of your own.
-    Told {
-        name: String,
-        /// The directory it is to judge; all of the code without one.
-        #[arg(long)]
-        subject: Option<String>,
-    },
+    /// What the tools of `mcp` answer, the same.
+    #[command(flatten)]
+    Question(Question),
     /// Show what they found, by where it is.
     Notes {
         /// Of these; of all of them without one.
@@ -49,23 +41,20 @@ fn main() -> Result<ExitCode> {
     let Arguments { directory, command } = Arguments::parse();
     let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
     let cache = Cache::own()?;
-    // What the tools of `mcp` answer, the same.
-    let asked = match command {
-        Command::List => Judge::Architects {},
-        Command::Plan => Judge::Plan {},
-        Command::Told { name, subject } => Judge::Architect { name, subject },
+    match command {
+        Command::Question(question) => {
+            line(&question.answer(&directory, &cache)?);
+        }
         Command::Notes { names } => {
-            let (team, index) = (Team::of(&directory, &cache)?, Index::open(&directory, &cache)?);
-            let all = team.all().iter().map(|one| &one.definition.name);
-            for name in all.filter(|name| names.is_empty() || names.contains(name)) {
-                for note in note::db::by(&index.store, name)?.iter() {
+            let (all, index) = (order(&directory, &cache)?, Index::open(&directory, &cache)?);
+            let asked = |name: &&Name| names.is_empty() || names.contains(&name.to_string());
+            for name in all.iter().filter(asked) {
+                for note in note::db::by(&index.store, name.as_ref())?.iter() {
                     line(&noted(note));
                 }
             }
-            return Ok(ExitCode::SUCCESS);
         }
-    };
-    line(&asked.run(&directory, &cache)?);
+    }
     Ok(ExitCode::SUCCESS)
 }
 

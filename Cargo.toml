@@ -10,7 +10,6 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 arch = { path = "domain/linting/crates/arch" }
-agents = { path = "domain/architects/crates/agents" }
 config = { path = "domain/linting/crates/config" }
 command = { path = "domain/linting/crates/command" }
 word = { path = "packages/word" }
@@ -24,6 +23,7 @@ index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 pack = { path = "domain/parsing/crates/pack" }
 spec = { path = "domain/linting/crates/spec" }
+team = { path = "domain/architects/crates/team" }
 anyhow = "1"
 # 13.1 does not build without an async runtime, of which nothing here has use.
 cacache = { version = "=13.0.0", default-features = false }

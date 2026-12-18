@@ -1,9 +1,9 @@
 [package]
-name = "agents"
+name = "team"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Agents that judge an architecture, as files"
+description = "The architects of a repository: who they are, in which order they work, whose work holds, and what each is told"
 
 [lib]
 doctest = false
@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 arch.workspace = true
+clap.workspace = true
 globset.workspace = true
 include_dir.workspace = true
 index.workspace = true
@@ -18,7 +19,6 @@ schemars.workspace = true
 serde-saphyr.workspace = true
 serde.workspace = true
 source.workspace = true
-spec.workspace = true
 store.workspace = true
 
 [lints]

@@ -6,7 +6,6 @@ rust-version.workspace = true
 description = "Everything here for agents, over the Model Context Protocol"
 
 [dependencies]
-agents.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 command.workspace = true
@@ -15,6 +14,7 @@ rmcp.workspace = true
 schemars.workspace = true
 serde_json.workspace = true
 source.workspace = true
+team.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
