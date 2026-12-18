@@ -105,7 +105,7 @@ impl Toolbox {
     fn index(&self, directory: &Path) -> Result<Arc<Index>> {
         let mut indexes = self.indexes.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(index) = indexes.get(directory).filter(|index| !index.has_moved()) {
-            index.sync()?;
+            index.refresh()?;
             return Ok(Arc::clone(index));
         }
         let index = Arc::new(Index::open(directory, &self.cache)?);

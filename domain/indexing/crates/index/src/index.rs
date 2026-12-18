@@ -15,10 +15,10 @@ use crate::{
 
 /// The index of a repository.
 pub struct Index {
-    /// Where that is.
-    pub folder: Folder,
-    /// What is known of it.
-    pub store: Store,
+    /// Where the repository is, and where in it who asks is.
+    pub(crate) folder: Folder,
+    /// What is known of it, as of when it was last brought up to date.
+    pub(crate) store: Store,
     /// Where it is kept.
     pub(crate) location: Location,
     cache: Cache,
@@ -65,16 +65,17 @@ impl Index {
         let store = Store::open(&own)?;
         drop(lock);
         let index = Self { folder, store, location, cache: cache.clone(), model: OnceLock::new() };
-        index.sync()?;
+        index.refresh()?;
         Ok(index)
     }
 
-    /// Has it know the code as it is now; whether something changed since it last did.
+    /// Brings it up to date: reads the code again where that changed since it was last read, and says whether it
+    /// did.
     ///
     /// # Errors
     ///
     /// When the code cannot be read, or the store cannot be written.
-    pub fn sync(&self) -> Result<bool> {
+    pub fn refresh(&self) -> Result<bool> {
         let root = &self.folder.root;
         let mut files = Files::of(root)?.all;
         files.retain(|path| !self.location.holds(path));
@@ -96,6 +97,18 @@ impl Index {
         Ok(true)
     }
 
+    /// The directory of the repository.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.folder.root
+    }
+
+    /// What is known of the repository, as of when it was last brought up to date.
+    #[must_use]
+    pub const fn store(&self) -> &Store {
+        &self.store
+    }
+
     /// Whether it would be opened elsewhere now: in `arch/`, as soon as the repository has a place for it there.
     #[must_use]
     pub fn has_moved(&self) -> bool {
@@ -107,7 +120,7 @@ impl Index {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn about(&self, question: &str, max: usize) -> Result<Vec<Declaration>> {
+    pub(crate) fn about(&self, question: &str, max: usize) -> Result<Vec<Declaration>> {
         self.store.about(question, self.model()?, max)
     }
 
@@ -116,7 +129,7 @@ impl Index {
     /// # Errors
     ///
     /// Never, when this was built as it was tested.
-    pub fn has_meaning(&self) -> Result<bool> {
+    pub(crate) fn has_meaning(&self) -> Result<bool> {
         Ok(Definition::own()?.is_kept(&self.cache))
     }
 

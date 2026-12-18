@@ -41,11 +41,11 @@ fn main() -> Result<()> {
     match query {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;
-            line(&format!("{} is indexed", index.folder.root.display()));
+            line(&format!("{} is indexed", index.root().display()));
         }
         Command::Watch => {
             let index = Index::open(&directory, &cache)?;
-            line(&format!("{} is watched", index.folder.root.display()));
+            line(&format!("{} is watched", index.root().display()));
             Watcher::new(&index)?.run(|| line("the code changed, and is indexed"))?;
         }
         Command::Question(question) => {

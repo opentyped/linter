@@ -39,7 +39,7 @@ impl<'a> Watcher<'a> {
     /// When the code cannot be read.
     pub fn run(&self, mut told: impl FnMut() -> bool) -> Result<()> {
         // What changed before anybody watched.
-        if self.index.sync()? && !told() {
+        if self.index.refresh()? && !told() {
             return Ok(());
         }
         loop {
@@ -47,7 +47,7 @@ impl<'a> Watcher<'a> {
             let Some(more) = Debounce::CODE.settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
-            if iter::once(first).chain(more).any(is) && self.index.sync()? && !told() {
+            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !told() {
                 return Ok(());
             }
         }
