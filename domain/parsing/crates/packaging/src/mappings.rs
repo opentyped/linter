@@ -11,8 +11,8 @@ impl Mappings {
     /// when none is for it.
     pub(crate) fn paths(&self, text: &str) -> Option<Vec<String>> {
         let fitting = self.0.iter().filter_map(|one| Some((one.name.fit(text)?, one)));
-        let (fit, one) = fitting.rev().max_by_key(|(fit, _)| fit.fixed)?;
-        Some(one.paths(fit.capture))
+        let (found, one) = fitting.rev().max_by_key(|(found, _)| found.fixed)?;
+        Some(one.paths(found.capture))
     }
 
     pub(crate) fn is_empty(&self) -> bool {
