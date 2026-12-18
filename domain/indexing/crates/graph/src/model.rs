@@ -6,18 +6,9 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use lang::{Language, Node};
 
 use crate::{
-    Name, Package, Workspace,
+    Name, Origin, Package, Target, Workspace,
     source::{File, Files},
 };
-
-/// What a name is outside the project.
-#[derive(Clone, Debug)]
-pub struct Origin {
-    /// Its name there.
-    pub name: Name,
-    /// The package it is in, when that is known.
-    pub target: Target,
-}
 
 /// One place naming something.
 #[derive(Clone, Debug)]
@@ -38,32 +29,6 @@ pub struct Reference {
     pub test: bool,
     /// Whether an import says it.
     pub imported: bool,
-}
-
-/// Where what is named is declared.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// In this file, an index into [`Graph::files`].
-    File(u32),
-    /// All of something that is in these files, as a namespace: which of them, the name does not say.
-    Several(Vec<u32>),
-    /// In a package from outside the project that its manifest names.
-    External(String),
-    /// Of what the language has itself: the root of it that is named, as `std`.
-    Library(String),
-    /// Not known: code that is generated, a mistake.
-    Unknown,
-}
-
-impl Target {
-    /// Where something is that is declared in `files`: none, one, or all of them.
-    pub(crate) fn of(files: Vec<u32>) -> Self {
-        match files.as_slice() {
-            [] => Self::Unknown,
-            [file] => Self::File(*file),
-            _ => Self::Several(files),
-        }
-    }
 }
 
 /// Every file, node and reference; those of one file are beside each other.

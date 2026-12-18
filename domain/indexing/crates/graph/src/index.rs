@@ -12,11 +12,11 @@ use crate::{
     ancestry::Ancestry,
     anywhere::Anywhere,
     imported::{Imported, from},
-    meaning::Meaning,
     memo::{Memo, Opened, kept},
     module::Modules,
     name::Role,
     package::{Aliases, Packages},
+    scope::Meaning,
     scope::{Site, only},
     source::{Arity, Code, Declaration, Declarations, Files, Globals, Parts},
 };

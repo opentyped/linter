@@ -8,8 +8,8 @@ use crate::{
     Target,
     name::Role,
     scope::Site,
+    scope::Whole,
     source::{Code, Declaration},
-    whole::Whole,
 };
 
 /// What the types around a name extend, up to the last that is here.
@@ -82,7 +82,7 @@ impl Ancestry<'_, '_> {
                 parts.flat_map(|part| self.code.declarations.members.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
-                return Some(Declaration::found(self.code, &own));
+                return Some(Whole::found(self.code, &own));
             }
             self.inherits(above, name, seen)
         }))

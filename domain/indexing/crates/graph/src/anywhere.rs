@@ -9,14 +9,14 @@ use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
 use crate::{
     Name, Target,
     ancestry::Ancestry,
-    meaning::Meaning,
     memo::{Memo, kept},
     name::Role,
     package::Packages,
+    scope::Meaning,
+    scope::Whole,
     scope::{Site, only},
     sight::Sight,
     source::{Code, Declaration},
-    whole::Whole,
 };
 
 /// Names that are looked up from the inside out.
@@ -105,7 +105,7 @@ impl<'i> Anywhere<'i, '_> {
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
         match of.map_or(&[][..], |of| self.code.declarations.members.has(of, &parts[1])) {
             [] => Whole::named(parts.to_vec()),
-            members => Declaration::found(self.code, members).inside(&parts[2..]),
+            members => Whole::found(self.code, members).inside(&parts[2..]),
         }
     }
 
@@ -138,7 +138,7 @@ impl<'i> Anywhere<'i, '_> {
             sources.iter().filter_map(|source| self.sight(site).one(source, parts)).collect();
         if let Some(node) = only(given.iter().filter_map(|found| found.to)) {
             let one = given.into_iter().find(|found| found.to == Some(node));
-            return one.unwrap_or_else(|| Declaration::found(self.code, &[node]));
+            return one.unwrap_or_else(|| Whole::found(self.code, &[node]));
         }
         let ours = |source: &Vec<String>| self.sight(site).has(source);
         let hidden = scope.hides && !sources.iter().all(ours);

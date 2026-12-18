@@ -7,7 +7,6 @@ use std::{
 };
 
 use super::{Arity, Files, Wholes};
-use crate::{Target, whole::Whole};
 
 /// Of each type written in several parts, all of them, by every one.
 pub(crate) struct Parts(HashMap<u32, Arc<[u32]>>);
@@ -46,14 +45,15 @@ impl Parts {
         self.0.get(node).map_or_else(|| slice::from_ref(node), |parts| parts)
     }
 
-    /// Where all of `nodes` of `graph`, of one name, are: with the first, when they are one thing, or in one file.
-    pub(crate) fn found(&self, files: Files, nodes: &[u32]) -> Whole {
+    /// The files all of `nodes`, of one name, are in, and the first of them when they are one thing,
+    /// or in one file.
+    pub(crate) fn spread(&self, files: Files, nodes: &[u32]) -> (Vec<u32>, Option<u32>) {
         let parts = nodes.iter().flat_map(|node| self.of(node));
         let files: BTreeSet<u32> = parts.map(|node| files.nodes[*node as usize].file).collect();
         let first = nodes.first().copied();
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.of(first).contains(node))
         });
-        Whole::at(Target::of(files.into_iter().collect()), one)
+        (files.into_iter().collect(), one)
     }
 }

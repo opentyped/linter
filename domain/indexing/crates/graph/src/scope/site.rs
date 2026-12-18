@@ -1,0 +1,89 @@
+//! Where a name is written, as far as looking it up goes.
+
+use lang::{Binding, Kind, Language};
+
+use crate::{name::Role, source::Declaration};
+
+/// Where a name is written.
+#[derive(Clone, Copy)]
+pub(crate) struct Site<'a> {
+    pub(crate) from: Declaration<'a>,
+    pub(crate) language: &'a Language,
+    /// Its first byte; 0 is before everything that is known only after something else.
+    pub(crate) at: usize,
+    /// What it is the name of.
+    pub(crate) role: Role,
+    /// Whether it is meant as outside of its scope.
+    pub(crate) outside: bool,
+    /// Of how many others what is named is, when that is known and counts.
+    pub(crate) arity: Option<usize>,
+}
+
+impl<'a> Site<'a> {
+    /// Where something is imported in `from`.
+    pub(crate) const fn new(from: Declaration<'a>, language: &'a Language) -> Self {
+        Self { from, language, at: 0, role: Role::Path, outside: false, arity: None }
+    }
+
+    /// The same, where `binding` has what it names.
+    pub(crate) fn of(self, binding: &Binding) -> Self {
+        Self { from: Declaration::of(self.from.code, binding.within), outside: false, ..self }
+    }
+
+    /// Where `binding` itself is written.
+    pub(crate) fn import(self, binding: &Binding) -> Self {
+        Self::new(Declaration::of(self.from.code, binding.within), self.language)
+    }
+
+    /// What is around the name, the innermost first.
+    pub(crate) fn upward(self) -> impl Iterator<Item = Declaration<'a>> {
+        self.from.upward().skip(usize::from(self.outside))
+    }
+
+    /// The same name, as one that has what is named inside it.
+    pub(crate) fn around(self) -> Self {
+        Self { role: Role::Path, arity: self.arity.map(|_| 0), ..self }
+    }
+
+    /// Whether what is named here can be `one`: where a type is meant, a type of as many others. A
+    /// language without classes means its modules.
+    pub(crate) fn fits(self, one: Declaration) -> bool {
+        let kind = one.node.kind;
+        let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
+        self.role.fits(kind, self.language)
+            && counts.is_none_or(|arity| one.code.arity.of(one.node.id) == arity)
+    }
+
+    /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
+    /// thing that is called so and has members of its own.
+    pub(crate) fn pick(self, nodes: &[u32], left: bool) -> Option<u32> {
+        if self.role == Role::Type && !left {
+            return nodes.first().copied();
+        }
+        let graph = self.from.code.files;
+        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
+        let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
+        // What is in a type is of each one of it: by a name, only what is in the other is meant.
+        let alone = |id: &&u32| {
+            let parent = graph.nodes[**id as usize].parent;
+            parent.is_none_or(|parent| !graph.nodes[parent as usize].kind.is_type())
+        };
+        let found = others.clone().find(alone).or_else(|| others.next());
+        found.or_else(|| nodes.first()).copied()
+    }
+
+    /// The whole name of the module around it.
+    pub(crate) fn home(self) -> Vec<String> {
+        let module = |one: &Declaration| matches!(one.node.kind, Kind::Module | Kind::Interface);
+        self.upward().find(module).map(Declaration::name).unwrap_or_default()
+    }
+
+    /// The whole name of the namespace it is in, in its parts.
+    pub(crate) fn namespace(self) -> Vec<String> {
+        let separator = self.language.imports().separator.as_str();
+        let home = self.home().join(separator);
+        let said = || self.from.names().namespace.clone().unwrap_or_default();
+        let home = if home.is_empty() { said() } else { home };
+        home.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
+    }
+}

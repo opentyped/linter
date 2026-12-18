@@ -5,7 +5,7 @@ use std::{collections::HashMap, ops::Range};
 use lang::{Kind, Named, Node, Part, Path, Types};
 
 use crate::{
-    Graph, Name, Target, index::Index, meaning::Meaning, name::Role, name::is_letter, scope::Site,
+    Graph, Name, Target, index::Index, name::Role, name::is_letter, scope::Meaning, scope::Site,
     source::Declaration,
 };
 

@@ -1,6 +1,7 @@
 //! What a written name means.
 
-use crate::{Origin, Target, source::Files, whole::Whole};
+use super::{Origin, Target, Whole};
+use crate::source::Files;
 
 /// Where what a name names is declared, and what it is outside when the project only passes it on.
 #[derive(Clone)]

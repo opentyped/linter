@@ -4,7 +4,7 @@ use std::iter::{once, successors};
 
 use lang::{Binding, Gives, Kind, Names, Node, Space};
 
-use crate::{File, source::Code, whole::Whole};
+use crate::{File, source::Code};
 
 /// A declaration, as it is in the code: what is around it, and the names it has of its own.
 #[derive(Clone, Copy)]
@@ -17,13 +17,6 @@ impl<'a> Declaration<'a> {
     /// What `node` is in `code`.
     pub(crate) fn of(code: &'a Code<'a>, node: u32) -> Self {
         Self { code, node: &code.files.nodes[node as usize] }
-    }
-
-    /// Where `nodes` of `code` are, all of one name, and that in full.
-    pub(crate) fn found(code: &Code, nodes: &[u32]) -> Whole {
-        let name =
-            nodes.first().map(|node| Declaration::of(code, *node).name()).unwrap_or_default();
-        Whole { name, ..code.parts.found(code.files, nodes) }
     }
 
     pub(crate) fn file(self) -> &'a File {

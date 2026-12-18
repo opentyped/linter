@@ -8,11 +8,11 @@ use word::path::{along, join, parent, within};
 
 use crate::{
     File, Name, Origin, Target,
-    meaning::Meaning,
     memo::kept,
     module::{Modules, Place},
     name::Role,
     package::{Aliases, Packages},
+    scope::Meaning,
     scope::{Site, only},
     source::{Code, Declaration},
 };
@@ -88,11 +88,7 @@ impl<'i> Imported<'i, '_> {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
                         name: Name::of(imports, &binding.path, rest),
-                        target: self.packages.external(
-                            site.language,
-                            &site.from.file().path,
-                            &binding.path.text,
-                        ),
+                        target: Target::outside(self.packages, site, &binding.path.text),
                     }],
                 }
             };
@@ -190,10 +186,7 @@ impl<'i> Imported<'i, '_> {
             let Some(own) =
                 self.packages.find_by_name(site.language, &site.from.file().path, &path.text)
             else {
-                return Meaning::at(
-                    self.packages.external(site.language, &site.from.file().path, &path.text),
-                    None,
-                );
+                return Meaning::at(Target::outside(self.packages, site, &path.text), None);
             };
             let file = self.code.files.get_by_path(&own.0.path);
             let node = file.map(|file| self.code.files.all[file as usize].nodes.start);
