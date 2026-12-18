@@ -3306,6 +3306,7 @@ dependencies = [
  "packaging",
  "rayon",
  "relative-path",
+ "serde",
  "sha2",
  "thread_local",
  "ureq",
@@ -3323,6 +3324,7 @@ dependencies = [
  "sdk",
  "serde",
  "setting",
+ "source",
  "strum",
  "toml 1.2.3+spec-1.1.0",
 ]

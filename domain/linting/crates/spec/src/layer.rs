@@ -22,7 +22,7 @@ pub use overlap::Overlap;
 pub use vacancy::Vacancy;
 
 use crate::{
-    document::Node, globs::Globs, keyword::Keyword, line::Line, name::Name, refusal::Refusal,
+    document::Node, globs::Globs, keyword::Keyword, line::Line, mistake::Mistake, name::Name,
 };
 
 /// A part of the repository, named, and the layers inside it.
@@ -43,7 +43,7 @@ impl Layer {
     /// # Errors
     ///
     /// When it has no name and paths, a path that is no glob, a property, or does not describe itself well.
-    pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
+    pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Mistake> {
         // The lines inside are read apart: its `describe` here, and the rest by the spec.
         let (name, globs) = node.read_own(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;

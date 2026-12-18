@@ -1,9 +1,9 @@
 use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
-use graph::{Document, Graph, Mention};
+use graph::{Graph, Mention};
 use source::{Cache, Code, Entry, Languages, Repository, Root, Selection, wasm::runtime};
-use store::{Declaration, Directory, Snapshot, Store};
+use store::{Declaration, Directory, Document, Snapshot, Store};
 
 use crate::{
     answer::Status,

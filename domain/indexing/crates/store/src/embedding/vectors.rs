@@ -12,11 +12,11 @@ use crate::{
 
 /// What the texts of the declarations mean, each a vector a model made, kept by the digest of the text, on a
 /// connection to the file they are in.
-pub(crate) struct Embeddings<'a> {
+pub(crate) struct Vectors<'a> {
     on: &'a Connection,
 }
 
-impl<'a> From<&'a Connection> for Embeddings<'a> {
+impl<'a> From<&'a Connection> for Vectors<'a> {
     fn from(on: &'a Connection) -> Self {
         Self { on }
     }
@@ -27,7 +27,7 @@ fn bytes(vector: &[f32]) -> Vec<u8> {
     vector.iter().flat_map(|number| number.to_le_bytes()).collect()
 }
 
-impl Embeddings<'_> {
+impl Vectors<'_> {
     /// The `max` declarations whose text means the most nearly what `vector` does, as `model` made it, the
     /// nearest first.
     pub(crate) fn rank(&self, model: &str, vector: &[f32], max: u32) -> Result<Vec<Declaration>> {

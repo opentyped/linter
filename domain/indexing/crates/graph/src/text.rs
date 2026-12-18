@@ -13,7 +13,7 @@ use crate::{File, Graph};
 /// # Errors
 ///
 /// When one cannot be read: the first, the same one every time.
-pub(crate) fn read<T: Send>(
+pub fn read<T: Send>(
     graph: &Graph,
     root: &Path,
     wanted: impl Fn(&File) -> bool + Sync,

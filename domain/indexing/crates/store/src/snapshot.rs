@@ -1,6 +1,6 @@
-use graph::{Document, Graph, Mention};
+use graph::{Graph, Mention};
 
-use super::Fingerprint;
+use crate::{code::Fingerprint, search::Document};
 
 /// The code as it was read, given whole: what is declared, what uses what, the texts and the mentions, and
 /// which state of the code that is.

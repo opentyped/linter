@@ -3,12 +3,11 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::{
-    Notes,
-    code::{
-        Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References, Snapshot,
-    },
+    Notes, Snapshot,
+    code::{Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References},
     database::Database,
-    search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
+    embedding::{DigestMap, Encoder, TextMap, Vectors},
+    search::{Fusion, Postings},
 };
 
 /// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
@@ -65,7 +64,7 @@ impl Store {
             Postings::from(on).replace(documents)?;
             // After the digests: the meaning of a text no declaration has any more is of no use.
             if let Some(encoder) = encoder {
-                Embeddings::from(on).update(encoder, &TextMap::from(documents))?;
+                Vectors::from(on).update(encoder, &TextMap::from(documents))?;
             }
             fingerprint.keep(on)
         })
@@ -91,7 +90,7 @@ impl Store {
             let mut fusion = Fusion::default();
             fusion.add(Postings::from(on).rank(question, Fusion::PLACES)?);
             if let Some((model, vector)) = &meaning {
-                fusion.add(Embeddings::from(on).rank(model, vector, Fusion::PLACES)?);
+                fusion.add(Vectors::from(on).rank(model, vector, Fusion::PLACES)?);
             }
             Ok(fusion)
         })?;

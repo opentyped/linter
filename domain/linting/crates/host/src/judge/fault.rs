@@ -5,10 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{Comment, File, Graph};
 use spec::{
-    Check, Globs, Layer, Path, Rule, Scope, Spec,
+    Address, Globs, Layer, Path, Rule, Scope, Spec,
     layer::{Chain, Vacancy},
-    module::Address,
-    rule::Permission,
+    rule::{Check, Permission},
 };
 
 use crate::{

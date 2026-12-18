@@ -1,4 +1,4 @@
-//! What a name is wanted as where it is written.
+//! The role a name plays where it is written, which decides what declaration it may be.
 
 use lang::{
     DeclarationId, Language,

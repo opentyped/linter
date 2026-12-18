@@ -1,4 +1,4 @@
-use spec::{Check, Path};
+use spec::{Path, rule::Check};
 
 use super::fault::Fault;
 use crate::finding::Finding;

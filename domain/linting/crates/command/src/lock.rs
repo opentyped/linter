@@ -16,7 +16,7 @@ pub(crate) fn relock(arch: &Arch) -> Result<()> {
     // One that was built by hand knows none: what its spec names answers for itself.
     let released = Catalog::own()?.map(|catalog| catalog.digests()).unwrap_or_default();
     for (url, sha256) in &released {
-        known.keep(url, sha256.clone());
+        known.keep(url, *sha256);
     }
     arch.save(&arch.pin(&known)?)
 }

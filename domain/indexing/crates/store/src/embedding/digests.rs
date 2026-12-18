@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
 use anyhow::Result;
-use graph::{DeclarationId, Document};
+use graph::DeclarationId;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Query};
 
 use super::Digest;
+use crate::search::Document;
 use crate::{code::DeclarationColumn, database::run};
 
 /// What the text of each declaration that has one is known by, by the declaration.

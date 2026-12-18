@@ -5,14 +5,14 @@ use std::{
 
 use crate::line::Line;
 
-/// Why a spec does not read: what is wrong, said where it was found, at a line of it.
+/// What is wrong in the text of a spec, said where it was found, at a line of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Refusal {
+pub struct Mistake {
     line: Line,
     message: String,
 }
 
-impl Refusal {
+impl Mistake {
     /// That `message` is wrong at `line`.
     pub(crate) fn new(line: Line, message: impl Display) -> Self {
         Self { line, message: message.to_string() }
@@ -20,10 +20,10 @@ impl Refusal {
 }
 
 /// `arch.spec:2: …`.
-impl Display for Refusal {
+impl Display for Mistake {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}: {}", self.line, self.message)
     }
 }
 
-impl Error for Refusal {}
+impl Error for Mistake {}

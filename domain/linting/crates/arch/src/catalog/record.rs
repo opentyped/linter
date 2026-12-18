@@ -1,7 +1,7 @@
 //! An entry of the catalog as a release writes it, before it is read: in JSON.
 
 use serde::Deserialize;
-use spec::Digest;
+use source::Sha256;
 
 use super::example::Example;
 
@@ -24,5 +24,5 @@ pub(super) struct Record {
     /// Where its module or file is.
     pub(super) url: String,
     /// What that is, when the release was built with it.
-    pub(super) sha256: Option<Digest>,
+    pub(super) sha256: Option<Sha256>,
 }

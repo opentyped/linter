@@ -1,6 +1,6 @@
 use anyhow::Result;
 use graph::File;
-use spec::{Check, Name, layer::Chain};
+use spec::{Name, layer::Chain, rule::Check};
 
 use super::Request;
 use crate::{places::Places, repository::Repository};

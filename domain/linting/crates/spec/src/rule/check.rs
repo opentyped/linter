@@ -1,6 +1,6 @@
 use setting::Setting;
 
-use crate::{document::Node, layer::Chain, line::Line, name::Name, refusal::Refusal, scope::Scope};
+use crate::{document::Node, layer::Chain, line::Line, mistake::Mistake, name::Name, scope::Scope};
 
 /// A line a rule judges: the rule's name, what the line gives it, the layers around it, and where it does not hold.
 #[derive(Clone, Debug)]
@@ -19,7 +19,7 @@ impl Check {
     /// # Errors
     ///
     /// When a value is none a rule reads, a property is given twice, or an `except` of it does not read.
-    pub(crate) fn read(node: Node, chain: &Chain) -> Result<Self, Refusal> {
+    pub(crate) fn read(node: Node, chain: &Chain) -> Result<Self, Mistake> {
         let is_except = |inner: Node| inner.word() == "except";
         // The `except` lines are the spec's, and not the rule's: those inside the others are.
         let setting = node.setting(&|inner| !is_except(inner))?;

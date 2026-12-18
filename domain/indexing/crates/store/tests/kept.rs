@@ -6,9 +6,9 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
+use graph::{DeclarationId, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
 use rusqlite::Connection;
-use store::{Declaration, Directory, Encoder, Fingerprint, Note, Snapshot, Store};
+use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
