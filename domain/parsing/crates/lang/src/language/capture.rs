@@ -33,9 +33,9 @@ pub(crate) enum Capture {
     Locals,
     Since,
     Until,
-    /// Code that is given something whose members it names as its own, before all that is around
-    /// it: a lambda or a function with a receiver. What a name is there, its syntax does not say.
-    Given,
+    /// Code with a receiver, whose members it names as its own before all that is around it: a
+    /// lambda or a function with a receiver. What a name is there, its syntax does not say.
+    Receiver,
     /// What the grammar takes for something it is not, and says nothing of. Where another pattern
     /// has a `@_name` for it, that knows what it is.
     Broken,
@@ -134,7 +134,7 @@ impl Capture {
             "locals" => Self::Locals,
             "locals.since" => Self::Since,
             "locals.until" => Self::Until,
-            "given" => Self::Given,
+            "given" => Self::Receiver,
             "namespace" => Self::Namespace,
             "arguments" => Self::Arguments,
             "reference" => Self::Reference(Sought::Value),

@@ -36,7 +36,7 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
     references.retain(|(.., node)| !given.contains(&node.id()));
     let within = Within {
         imports: matches.spans(Capture::Import),
-        given: matches.spans(Capture::Given),
+        receivers: matches.spans(Capture::Receiver),
         extended: matches.spans(Capture::Implements),
     };
     let mut end = 0;
@@ -60,7 +60,7 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
 /// What a name may be written in that says where looking it up starts.
 struct Within {
     imports: Vec<Span>,
-    given: Vec<Span>,
+    receivers: Vec<Span>,
     extended: Vec<Span>,
 }
 
@@ -71,7 +71,7 @@ impl Within {
         match sought {
             _ if any(&self.extended) => Start::Outside,
             Sought::Type => Start::Inside,
-            _ if any(&self.given) => Start::Given,
+            _ if any(&self.receivers) => Start::Receiver,
             _ => Start::Inside,
         }
     }
