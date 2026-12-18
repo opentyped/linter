@@ -1,4 +1,4 @@
-use crate::{File, Finding, Path, Refusal, path::Glob};
+use crate::{File, Finding, Path, Refusal, glob::Glob};
 
 /// The modules path globs name: each directory or file one of them matches, with all that is in it, as a layer's
 /// path names its instances. A file its language has be one with the directory of its stem is one module with it.

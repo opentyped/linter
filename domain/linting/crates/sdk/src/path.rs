@@ -1,10 +1,7 @@
 //! Where something is in the repository, and the globs that take it.
 
-mod glob;
-
 use std::fmt;
 
-pub(crate) use glob::Glob;
 use relative_path::RelativePath;
 
 /// Where something is in the repository: its names from the root, `/` between them. The root is the empty

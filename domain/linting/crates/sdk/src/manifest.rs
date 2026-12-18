@@ -1,10 +1,6 @@
 //! What a package needs, as a file says it.
 
-mod offer;
-
-pub use offer::Offer;
-
-use crate::{Dependency, Path, contract::packages};
+use crate::{Dependency, Offer, Path, contract::packages};
 
 /// A file that says what a package needs. A path that is no manifest needs nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]

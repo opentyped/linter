@@ -20,7 +20,7 @@ is listed in section 3.
 - **Path**: where something is in the repository, written from the root, the root being the empty path. *Alone*:
   how paths are spelled. *Holds*: its text. *Asked*: `text`, `name`, `parent`, `join` (an empty part adds nothing),
   `inside(directory)` (where it is from there, when it is inside it).
-  - **Glob** (`path::Glob`, `path/glob.rs`, the crate's own): one path pattern, in which `*` never crosses `/` and
+  - **Glob** (`glob.rs`, beside `path.rs`, the crate's own): one path pattern, in which `*` never crosses `/` and
     `**` does. *Asked*: read from text, or why it is no path; `matches(path)`, of a path's text; `anywhere()`, the
     same with `**/` in front when it has no `/`. Filter and Modules use it.
 - **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
@@ -175,7 +175,7 @@ is listed in section 3.
 - **Repository**: the repository as the rule reads it, by path, for the whole run. *Alone*: a File is told once,
   and asked again it costs nothing. *Asked*: `file(path)`, `code(path)`, `manifest(path)`, `members(declaration)`,
   `languages`.
-- **Languages** (`repository::Languages`): the repository's languages, as the kinds they have. *Asked*:
+- **Languages** (`languages.rs`): the repository's languages, as the kinds they have. *Asked*:
   `admit(kinds, area)`.
 
 ### One rule program
@@ -208,7 +208,7 @@ Name ─ Pattern ─ Bearer;  glob      Path ─ Glob
 | Layer | Concepts | Uses |
 |---|---|---|
 | 0 | the contract (`contract.rs`, from `rule.wit`): Kind, Shape, Level, what the linter sends; Setting | — |
-| 1 | Path, Glob (`path/`), Line; Name, Pattern, Bearer (`name/`) | 0 |
+| 1 | Path, Glob, Line; Name, Pattern, Bearer (`name/`) | 0 |
 | 2 | Refusal, Finding, Location, Verdict | 0, 1 |
 | 3 | Layer, Level's word; Filter; Programs, Command, Run, Root | 0–2 |
 | 4 | Area; Instance, Instances (`file/`) | 0–3 |
@@ -216,14 +216,14 @@ Name ─ Pattern ─ Bearer;  glob      Path ─ Glob
 | 4 | Reference, Target, Origin, Origins | 0, 1 |
 | 4 | Dependency, Purpose, Source, Manifest, Offer | 0, 1 |
 | 5 | File, Home, Package | 0–4 |
-| 5 | Code, Piece, Pieces; Languages (`repository/`) | 0–4 |
+| 5 | Code, Piece, Pieces; Languages | 0–4 |
 | 6 | Repository; Modules | 0–5 |
 | 7 | serve, `rule!` | all |
 
 Each concept uses only the layers below it, its own parts, and, of a list, what it is a list of (Instances its
 Instance); no other of its own layer. Every concept the linter sends is made from its record of the contract in its
 own file. The files inside a concept's directory are its parts, and none of them uses the concept they are part of:
-Instance and Instances know no File, Languages no Repository. A concept the contract declares, Kind, Shape and
+Instance and Instances know no File. A concept the contract declares, Kind, Shape and
 Level, is named by the crate from `contract`, not through `declaration.rs`, `code.rs` or `layer.rs`, so that a part
 that names it leads nowhere back.
 
@@ -231,8 +231,8 @@ Where a circle would have come in, and how each is avoided:
 - A Pattern finds the glob that names a Reference, a Name, a Target or an Origin. So the Pattern takes any
   Bearer, and each of them says in its own file whether a glob names it: the Pattern, a part of `name/` beside
   Bearer, knows none of them, and Name, which has both as parts, uses them.
-- A Glob is a part of Path, and a Path is what it takes. So it takes a path's text, and `path/glob.rs` does not
-  use `path.rs`.
+- A Glob is of paths, and a Path is what it takes; Filter and Modules use it, and Path does not. So it is
+  beside `path.rs`, takes a path's text, and the two know nothing of each other.
 - An Instance is of a Layer, and holds it. So Instance and Instances are not parts of `layer/`, which they use, but
   of `file/`: they are what a file is in, and know nothing of File.
 - A Run turns printed text into a Path. Root does that, a part of Programs beside it, so Run does not need Programs.
@@ -427,10 +427,8 @@ rustfmt:
 - The spec lets `src/` have one level of directories. So a concept's parts are one directory, and subjects that
   would nest are siblings: `declaration/` and `reference/` beside `code/`, `name/` beside `reference/`,
   `dependency/` beside `manifest/`.
-- A directory holds two parts or more, but where an earlier round decided otherwise: `path/` holds Glob, `layer/`
-  Level's word, `manifest/` Offer and `repository/` Languages, each one file, each placed by a paths note; each is
-  used beyond its parent, which the glance skill would have beside it. Location, which only Finding uses, is in
-  `finding.rs`.
+- A directory holds two parts or more. Glob, Offer and Languages, each used beyond the concept it was under, are
+  beside it: `glob.rs`, `offer.rs`, `languages.rs`. Location, which only Finding uses, is in `finding.rs`.
 - What no rule reads is the crate's own though the requirements tell it: a file's stem, read by its claims for
   Modules, and what a run complained of, read by its failure. `claims` is a method of File, not of Modules: a
   function of a File alone is the File's, as `free` holds.

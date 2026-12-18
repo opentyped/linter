@@ -10,9 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Area, Dependency, Finding, Programs, Repository, Setting, Verdict,
+    Area, Dependency, Finding, Offer, Programs, Repository, Setting, Verdict,
     dependency::{Purpose, Source},
-    manifest::Offer,
 };
 
 fn check(_: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {

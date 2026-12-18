@@ -1,6 +1,6 @@
 //! Which of some files a rule looks at.
 
-use crate::{Finding, Path, path::Glob};
+use crate::{Finding, Path, glob::Glob};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
 /// takes nothing, and is a fault of the spec.
