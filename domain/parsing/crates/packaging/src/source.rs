@@ -5,7 +5,7 @@ use word::path::parent;
 
 use crate::pack::manifests;
 use crate::{
-    Dependency, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
+    Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
     answer::Answer,
     manifest::{Map, Membership},
 };
@@ -50,7 +50,11 @@ fn named(
     let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
-            let links = Answer::from(membership.links(path));
+            let links = match membership.links(path) {
+                Linking::WhenFits => Answer::Yes,
+                Linking::Never => Answer::No,
+                Linking::Unknown => Answer::Unknown,
+            };
             together(it, said, &one.requirement, links, pack)?
         }
         (Source::Linked, [], _) => Source::Registry,

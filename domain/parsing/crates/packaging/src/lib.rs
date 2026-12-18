@@ -23,7 +23,7 @@ mod workspaces;
 pub use pack::{
     Pack,
     manifests::{
-        Dependency, Entry, Fit, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
+        Dependency, Entry, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
         Replacement, Requirement, Source, Version, Visibility,
     },
 };

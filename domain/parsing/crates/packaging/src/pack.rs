@@ -19,7 +19,7 @@ use contract::{
         Mapper, MapperPre,
         opentyped::packages::mappings::{Coverage, Mapping},
     },
-    opentyped::packages::manifests::{Package, Workspace},
+    opentyped::packages::manifests::{Fit, Package, Workspace},
 };
 
 pub(crate) use contract::{mapper::opentyped::packages::mappings, opentyped::packages::manifests};
@@ -100,7 +100,12 @@ impl Pack {
 
     /// Whether a package of `version`, if it says one, is what `needed` asks for.
     pub(crate) fn fits(&self, version: Option<&str>, needed: &str) -> Result<Answer> {
-        self.call(|module, store| module.call_fits(store, version, needed)).map(Answer::from)
+        let fit = self.call(|module, store| module.call_fits(store, version, needed))?;
+        Ok(match fit {
+            Fit::Yes => Answer::Yes,
+            Fit::No => Answer::No,
+            Fit::Unknown => Answer::Unknown,
+        })
     }
 
     /// What the alias file called `name`, that is `text`, says: nothing, when this one does not
