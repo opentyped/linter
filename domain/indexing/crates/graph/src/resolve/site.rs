@@ -1,9 +1,9 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{Binding, Here, Kind, Language, Path, Space};
+use lang::{Binding, Here, Kind, Language, Named, Node, Path, Space, Stand};
 use word::path::{join, parent};
 
-use crate::symbol::Declaration;
+use crate::symbol::{ArityMap, Declaration};
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -26,14 +26,25 @@ impl<'a> Site<'a> {
         Self { from, language, at: 0, role: Role::Path, outside: false, arity: None }
     }
 
+    /// Where `named` is written in `from`, in `language`.
+    pub(crate) fn named(from: Declaration<'a>, language: &'a Language, named: &Named) -> Self {
+        Self {
+            at: named.at,
+            role: Role::of(named.space),
+            outside: named.stand == Stand::Outside,
+            arity: named.arity,
+            ..Self::new(from, language)
+        }
+    }
+
     /// The same, where `binding` has what it names.
     pub(crate) fn of(self, binding: &Binding) -> Self {
-        Self { from: Declaration::of(self.from.table, binding.within), outside: false, ..self }
+        Self { from: Declaration::of(self.from.files, binding.within), outside: false, ..self }
     }
 
     /// Where `binding` itself is written.
     pub(crate) fn import(self, binding: &Binding) -> Self {
-        Self::new(Declaration::of(self.from.table, binding.within), self.language)
+        Self::new(Declaration::of(self.from.files, binding.within), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -46,13 +57,12 @@ impl<'a> Site<'a> {
         Self { role: Role::Path, arity: self.arity.map(|_| 0), ..self }
     }
 
-    /// Whether what is named here can be `one`: where a type is meant, a type of as many others. A
-    /// language without classes means its modules.
-    pub(crate) fn fits(self, one: Declaration) -> bool {
-        let kind = one.node.kind;
+    /// Whether what is named here can be `one`: where a type is meant, a type of as many others as
+    /// `arity` says it has. A language without classes means its modules.
+    pub(crate) fn fits(self, one: &Node, arity: &ArityMap) -> bool {
+        let kind = one.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
-        self.role.fits(kind, self.language)
-            && counts.is_none_or(|arity| one.table.arity.of(one.node.id) == arity)
+        self.role.fits(kind, self.language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
@@ -61,7 +71,7 @@ impl<'a> Site<'a> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
-        let graph = self.from.table.files;
+        let graph = self.from.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
         let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.

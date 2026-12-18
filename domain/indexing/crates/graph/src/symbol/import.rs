@@ -2,32 +2,42 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding as Import, Names};
+use lang::{Binding as Import, Gives};
 
-/// The imports of the program: those that give a name at a declaration, by both, and those every
-/// file of a package has, with the file each is in, as C#'s `global using`.
-pub(crate) struct Imports<'a> {
-    given: HashMap<(u32, &'a str), Vec<&'a Import>>,
-    pub(crate) shared: Vec<(u32, &'a Import)>,
-}
+use super::Declaration;
+use crate::file::Files;
 
-impl<'a> Imports<'a> {
-    /// Those of the files that say `names`, none giving a name yet.
-    pub(crate) fn new(names: &'a [Names]) -> Self {
-        let shared = names.iter().enumerate().flat_map(|(at, names)| {
-            let shared = names.bindings.iter().filter(|one| one.shared);
-            shared.map(move |one| (at as u32, one))
-        });
-        Self { given: HashMap::new(), shared: shared.collect() }
-    }
+/// The imports that give a name at a declaration, by both.
+pub(crate) struct ImportMap<'a>(HashMap<(u32, &'a str), Vec<&'a Import>>);
 
-    /// That `import` gives `name` at the declaration `within`.
-    pub(crate) fn give(&mut self, within: u32, name: &'a str, import: &'a Import) {
-        self.given.entry((within, name)).or_default().push(import);
+impl<'a> ImportMap<'a> {
+    /// Those of `files`: an import that gives what the file it imports calls itself gives the name
+    /// `nameless` finds for it, the file it is in and its place there.
+    pub(crate) fn new(files: Files<'a>, nameless: impl Fn(u32, usize) -> Option<&'a str>) -> Self {
+        let mut given: HashMap<_, Vec<&Import>> = HashMap::new();
+        for (at, names) in files.names.iter().enumerate() {
+            for (of, import) in names.bindings.iter().enumerate() {
+                let name = match &import.gives {
+                    Gives::Name(name) => Some(name.as_str()),
+                    Gives::Inside => nameless(at as u32, of),
+                    Gives::All => None,
+                };
+                let Some(name) = name else { continue };
+                given.entry((import.within, name)).or_default().push(import);
+            }
+        }
+        Self(given)
     }
 
     /// The imports right in the declaration `node` that give `name`.
     pub(crate) fn given(&self, node: u32, name: &str) -> Vec<&'a Import> {
-        self.given.get(&(node, name)).cloned().unwrap_or_default()
+        self.0.get(&(node, name)).cloned().unwrap_or_default()
+    }
+
+    /// The innermost imports around `from` that give `name` its meaning. When one place has several,
+    /// one of them does, by what is there when it runs or is built.
+    pub(crate) fn innermost(&self, from: Declaration, name: &str) -> Vec<&'a Import> {
+        let mut given = from.upward().map(|one| self.given(one.node.id, name));
+        given.find(|given| !given.is_empty()).unwrap_or_default()
     }
 }

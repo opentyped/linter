@@ -3,6 +3,7 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use lang::{Allow, Language, Names, Node, Syntax};
+use word::path::{along, parent};
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
@@ -40,6 +41,24 @@ impl<'a> Files<'a> {
     pub(crate) fn get_by_path(self, path: &str) -> Option<u32> {
         let at = self.all.binary_search_by(|file| file.path.as_str().cmp(path));
         at.ok().map(|at| at as u32)
+    }
+
+    /// The file at `path` from the directory of `file`.
+    pub(crate) fn beside(self, file: &File, path: &str) -> Option<u32> {
+        self.get_by_path(&along(parent(&file.path), path))
+    }
+
+    /// The file the declaration `node` is in.
+    pub(crate) fn file_of(self, node: u32) -> u32 {
+        self.nodes[node as usize].file
+    }
+
+    /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
+    /// another.
+    pub(crate) fn declared_as(self, at: u32, rest: &[String]) -> Vec<String> {
+        let exports = &self.names[at as usize].exports;
+        let own = rest.first().and_then(|first| exports.get(first));
+        own.into_iter().chain(&rest[usize::from(own.is_some())..]).cloned().collect()
     }
 
     /// What `file` declares, itself first.

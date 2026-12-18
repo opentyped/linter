@@ -1,106 +1,131 @@
-//! What a type has from those it extends.
+//! The types a type extends, and theirs.
 
 use std::collections::HashSet;
 
 use lang::{Inherited, Kind, Path};
 
-use crate::{
-    resolve::Resolution,
-    resolve::Role,
-    resolve::Site,
-    symbol::{Declaration, Table},
-};
+use super::{Resolution, Resolver, Role, Site};
+use crate::symbol::Declaration;
 
-/// What the types around a name extend, up to the last that is here.
-pub(crate) struct Supertypes<'i, 'a> {
-    pub(crate) table: &'i Table<'a>,
-    /// Where the name is written.
-    pub(crate) site: Site<'i>,
-    /// What a path is at a site.
-    pub(crate) look: &'i dyn Fn(Site, &Path) -> Option<u32>,
+/// What a type written where another is extended is: how the lookup that asks of supertypes finds
+/// them, for it is that lookup's own question.
+pub(crate) type Look<'l> = dyn Fn(Site, &Path) -> Option<u32> + 'l;
+
+/// One of the types a type extends, or theirs.
+pub(crate) enum Supertype {
+    /// A type of the project.
+    Known(u32),
+    /// Something it says it extends that is not here, and may have anything.
+    Unknown,
 }
 
-impl Supertypes<'_, '_> {
-    /// What `name` is of what the types around `node` inherit, the innermost first. It is not known
-    /// when something they extend is not here, and may have it.
-    pub(crate) fn above(&self, node: u32, name: &str) -> Option<Resolution> {
-        let around = Declaration::of(self.table, node).upward().map(|one| one.node);
-        for of in around.filter(|node| node.kind.is_type()) {
-            let found = self.inherits(of.id, name, &mut HashSet::new());
-            if found.is_some() {
-                return found;
-            }
-        }
-        None
+/// What a part of a type says it extends at one place of its list.
+enum Said {
+    /// One of its supertypes.
+    Supertype(Supertype),
+    /// An interface a class implements, where a class has only from the first class it extends.
+    Interface,
+    /// Nothing more: its list ends, or it is in no language.
+    Nothing,
+}
+
+/// The types a type extends, then theirs, each before what it extends: the nearest first, and
+/// those a type is said to extend again not again.
+pub(crate) struct Supertypes<'r, 'a> {
+    resolver: &'r Resolver<'a>,
+    look: &'r Look<'r>,
+    /// The types whose supertypes are given already.
+    seen: HashSet<u32>,
+    /// The parts of types whose supertypes are being given, each with how many of them were.
+    pending: Vec<(u32, usize)>,
+    /// The type given last, whose own come next.
+    entered: Option<u32>,
+}
+
+impl<'r, 'a> Supertypes<'r, 'a> {
+    /// Those of the type `of`, each found by `look` as `resolver` knows the project.
+    pub(crate) fn of(resolver: &'r Resolver<'a>, of: u32, look: &'r Look<'r>) -> Self {
+        let (seen, pending) = (HashSet::new(), Vec::new());
+        Self { resolver, look, seen, pending, entered: Some(of) }
     }
 
-    /// What `name` is of what the type `of` inherits.
-    pub(crate) fn inherits(
-        &self,
-        of: u32,
-        name: &str,
-        seen: &mut HashSet<u32>,
-    ) -> Option<Resolution> {
-        if !seen.insert(of) {
-            return None;
-        }
-        surest(self.table.partial.of(&of).iter().map(|part| self.extended(*part, name, seen)))
-    }
-
-    /// The same, of what the part of it at `of` says it extends.
-    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Resolution> {
-        let node = &self.table.files.nodes[of as usize];
-        let file = &self.table.files.all[node.file as usize];
-        let (Some(language), Some(parent)) = (&file.language, node.parent) else {
-            return None;
-        };
-        let inherited = language.imports().scope.inherited;
-        let extends = inherited.of(node.kind, &node.signature.implements).iter();
-        surest(extends.map(|above| {
-            let above = above.split('(').next().unwrap_or_default();
-            let arity = language.imports().arity(above);
-            let above = language.imports().plain(above);
-            let (text, rooted) = language.imports().unrooted(above.trim());
-            let path = Path { text: text.to_owned(), member: None, rooted };
-            // What it extends is said outside it.
-            let site = Site {
-                role: Role::Type,
-                arity,
-                ..Site::new(Declaration::of(self.table, parent), language)
+    /// What `name`, written at `site`, is of them: of the first that has it, or not known, when
+    /// one before is not here.
+    pub(crate) fn member(self, site: Site, name: &str) -> Option<Resolution> {
+        let (files, table) = (self.resolver.files, &self.resolver.table);
+        let mut unknown = false;
+        for supertype in self {
+            let Supertype::Known(above) = supertype else {
+                unknown = true;
+                continue;
             };
-            let above = (self.look)(site, &path);
-            let above =
-                above.filter(|above| self.table.files.nodes[*above as usize].kind.is_type());
-            let Some(above) = above else {
-                return Some(Resolution::named(Vec::new()));
-            };
-            let is = |id: u32| self.table.files.nodes[id as usize].kind;
-            if inherited == Inherited::First
-                && node.kind == Kind::Class
-                && is(above) == Kind::Interface
-            {
-                return None;
-            }
-            let fits = |own: &u32| self.site.fits(Declaration::of(self.table, *own));
-            let parts = self.table.partial.of(&above).iter();
-            let own = parts.flat_map(|part| self.table.members.has(*part, name)).copied();
+            let fits = |own: &u32| site.fits(&files.nodes[*own as usize], &table.arity);
+            let parts = table.partial.of(&above).iter();
+            let own = parts.flat_map(|part| table.members.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
-                return Some(Resolution::found(self.table, &own));
+                return Some(Resolution::found(files, &table.partial, &own));
             }
-            self.inherits(above, name, seen)
-        }))
+        }
+        unknown.then(|| Resolution::named(Vec::new()))
+    }
+
+    /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
+    fn read(resolver: &Resolver, look: &Look, part: u32, at: usize) -> Said {
+        let files = resolver.files;
+        let node = &files.nodes[part as usize];
+        let file = &files.all[node.file as usize];
+        let (Some(language), Some(parent)) = (&file.language, node.parent) else {
+            return Said::Nothing;
+        };
+        let inherited = language.imports().scope.inherited;
+        let Some(above) = inherited.of(node.kind, &node.signature.implements).get(at) else {
+            return Said::Nothing;
+        };
+        let above = above.split('(').next().unwrap_or_default();
+        let arity = language.imports().arity(above);
+        let above = language.imports().plain(above);
+        let (text, rooted) = language.imports().unrooted(above.trim());
+        let path = Path { text: text.to_owned(), member: None, rooted };
+        // What it extends is said outside it.
+        let site =
+            Site { role: Role::Type, arity, ..Site::new(Declaration::of(files, parent), language) };
+        let kind = |id: u32| files.nodes[id as usize].kind;
+        let Some(above) = look(site, &path).filter(|above| kind(*above).is_type()) else {
+            return Said::Supertype(Supertype::Unknown);
+        };
+        let first = inherited == Inherited::First && node.kind == Kind::Class;
+        if first && kind(above) == Kind::Interface {
+            return Said::Interface;
+        }
+        Said::Supertype(Supertype::Known(above))
     }
 }
 
-/// The first of `all` that is certain, or else that it is not known, when one says so.
-fn surest(all: impl Iterator<Item = Option<Resolution>>) -> Option<Resolution> {
-    let mut unknown = None;
-    for found in all.flatten() {
-        if !found.lead.is_unknown() {
-            return Some(found);
+impl Iterator for Supertypes<'_, '_> {
+    type Item = Supertype;
+
+    fn next(&mut self) -> Option<Supertype> {
+        if let Some(entered) = self.entered.take()
+            && self.seen.insert(entered)
+        {
+            let parts = self.resolver.table.partial.of(&entered).iter().rev();
+            self.pending.extend(parts.map(|part| (*part, 0)));
         }
-        unknown = Some(found);
+        loop {
+            let (resolver, look) = (self.resolver, self.look);
+            let (part, at) = self.pending.last_mut()?;
+            let said = Self::read(resolver, look, *part, *at);
+            *at += 1;
+            match said {
+                Said::Supertype(Supertype::Known(above)) => {
+                    self.entered = Some(above);
+                    return Some(Supertype::Known(above));
+                }
+                Said::Supertype(Supertype::Unknown) => return Some(Supertype::Unknown),
+                Said::Interface => {}
+                Said::Nothing => _ = self.pending.pop(),
+            }
+        }
     }
-    unknown
 }

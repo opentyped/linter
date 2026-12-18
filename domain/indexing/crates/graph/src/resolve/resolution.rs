@@ -2,7 +2,10 @@
 
 use super::Lead;
 use crate::Target;
-use crate::symbol::{Declaration, Table};
+use crate::{
+    file::Files,
+    symbol::{Declaration, PartialMap},
+};
 
 /// What a lookup by qualified name finds: the name in full, in its parts, and where it leads.
 #[derive(Clone)]
@@ -13,11 +16,12 @@ pub(crate) struct Resolution {
 }
 
 impl Resolution {
-    /// What `nodes` of `table` are, all of one name, and that in full.
-    pub(crate) fn found(table: &Table, nodes: &[u32]) -> Self {
+    /// What `nodes` of `files` are, all of one name, and that in full; types in parts are as
+    /// `partial` has them.
+    pub(crate) fn found(files: Files, partial: &PartialMap, nodes: &[u32]) -> Self {
         let path =
-            nodes.first().map(|node| Declaration::of(table, *node).name()).unwrap_or_default();
-        Self { path, lead: Lead::declared(table, nodes) }
+            nodes.first().map(|node| Declaration::of(files, *node).name()).unwrap_or_default();
+        Self { path, lead: Lead::declared(files, partial, nodes) }
     }
 
     /// What is called `path`, and nothing else is known of.

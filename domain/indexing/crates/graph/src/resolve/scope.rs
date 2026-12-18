@@ -2,10 +2,10 @@
 
 use lang::{Here, Inherited, Kind};
 
-use super::Binding;
+use super::{Binding, Resolver};
 use crate::{
     module::{Modules, Place},
-    symbol::{Declaration, Table},
+    symbol::Declaration,
 };
 
 /// A region in which names are bound, where files are modules: each answers only from what it
@@ -19,8 +19,8 @@ pub(crate) enum Scope<'a> {
     Imports(Declaration<'a>),
     /// What the modules around declare in this file; not what a type does.
     Module(Declaration<'a>),
-    /// What the files of its module declare, in the symbol table.
-    Siblings(Place<'a>, &'a Table<'a>),
+    /// What the files of its module declare.
+    Siblings(Place<'a>),
     /// The imports of everything around.
     Globs(Declaration<'a>),
 }
@@ -67,20 +67,24 @@ impl<'a> Scope<'a> {
         let files = modules.of(language)?.get(home);
         let nameless = language.imports().here == Here::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
-        (!nameless).then_some(Self::Siblings(place, from.table))
+        (!nameless).then_some(Self::Siblings(place))
     }
 
-    /// What `parts`, a name in its parts, is here.
-    pub(crate) fn bind(&self, parts: &[String]) -> Binding<'a> {
+    /// What `parts`, a name in its parts, is here, as `resolver` knows the project.
+    pub(crate) fn bind(&self, resolver: &Resolver<'a>, parts: &[String]) -> Binding<'a> {
+        let table = &resolver.table;
         match self {
-            Self::Body(from) => Binding::declared(from.member(&parts[0])),
+            Self::Body(from) => Binding::declared(table.nested.member(*from, &parts[0])),
             Self::Ancestors(from) => Self::inherits(*from),
-            Self::Imports(from) => from
-                .bindings(&parts[0])
+            Self::Imports(from) => table
+                .imports
+                .innermost(*from, &parts[0])
                 .first()
                 .map_or(Binding::Unbound, |one| Binding::Locator(one)),
-            Self::Module(from) => Self::enclosing(*from, parts),
-            Self::Siblings(place, table) => Binding::declared(place.declared(table)),
+            Self::Module(from) => Self::enclosing(resolver, *from, parts),
+            Self::Siblings(place) => {
+                Binding::declared(place.declared(resolver.files, &table.nested))
+            }
             Self::Globs(from) => Binding::opened(from.opening(&parts[0]).collect()),
         }
     }
@@ -96,14 +100,14 @@ impl<'a> Scope<'a> {
     /// What a module around `from` in its file declares by `parts`. Of what a function around it
     /// declares by that name, whether it is meant there or something outside, the block it is in
     /// and where it is written say: neither is known.
-    fn enclosing(from: Declaration<'a>, parts: &[String]) -> Binding<'a> {
+    fn enclosing(resolver: &Resolver, from: Declaration<'a>, parts: &[String]) -> Binding<'a> {
         // What is in a type is not called by its name alone.
         let around =
             from.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
         for one in around {
             let names: Vec<&str> =
                 one.around().into_iter().chain(parts.iter().map(String::as_str)).collect();
-            let Some(node) = from.table.nested.get(from.node.file, &names) else {
+            let Some(node) = resolver.table.nested.get(from.node.file, &names) else {
                 continue;
             };
             let module = one.node.kind == Kind::Module || one.node.parent.is_none();

@@ -1,52 +1,23 @@
-//! The packages of the project: which a file is in, which a name is of, and what the code of one
-//! sees of the others.
+//! The packages of the project: which a file is in, and which a name is of.
 
-use std::{
-    cmp::Reverse,
-    collections::{HashMap, HashSet},
-};
+use std::{cmp::Reverse, collections::HashMap};
 
 use lang::Language;
 use manifest::{Dependency, Package, Reach, Settings, Source};
-use word::path::{above, starts};
+use word::path::starts;
 
-/// All of them, and which each file is in where a manifest bounds what its code sees.
+use crate::File;
+
+/// The packages of the project, and the names it has for paths of its own.
 pub(crate) struct Packages<'a> {
     all: &'a [Package],
-    /// Of each file, the bounded one it is in.
-    bounds: Vec<Option<usize>>,
-    /// Of each bounded one, those it sees, itself too.
-    sees: Vec<HashSet<usize>>,
+    /// By family of languages.
+    aliases: &'a HashMap<String, Settings>,
 }
 
 impl<'a> Packages<'a> {
-    /// Those of `all`, for the files at the paths of `files`, each with its language.
-    pub(crate) fn new<'f>(
-        all: &'a [Package],
-        files: impl Iterator<Item = (&'f str, Option<&'f Language>)>,
-    ) -> Self {
-        // Manifests in one directory share what is in it.
-        let mut known: HashMap<(&str, &str), usize> = HashMap::new();
-        let bound = || all.iter().filter(|one| one.manifest.reach == Reach::Through);
-        for one in bound() {
-            let next = known.len();
-            known.entry((one.language.family(), one.directory())).or_insert(next);
-        }
-        let mut direct = vec![Vec::new(); known.len()];
-        for one in bound() {
-            let family = one.language.family();
-            let others = one.manifest.dependencies.iter().filter_map(|other| match &other.source {
-                Source::Directory(directory) => known.get(&(family, directory.as_str())),
-                _ => None,
-            });
-            direct[known[&(family, one.directory())]].extend(others);
-        }
-        let bounds = files.map(|(path, language)| {
-            let family = language?.family();
-            above(path).find_map(|directory| known.get(&(family, directory)).copied())
-        });
-        let sees = (0..direct.len()).map(|one| reached(&direct, one)).collect();
-        Self { all, bounds: bounds.collect(), sees }
+    pub(crate) const fn new(all: &'a [Package], aliases: &'a HashMap<String, Settings>) -> Self {
+        Self { all, aliases }
     }
 
     /// The one whose manifest is at `path`.
@@ -64,6 +35,12 @@ impl<'a> Packages<'a> {
         let mut around: Vec<_> = self.of(language).filter(|one| one.holds(path)).collect();
         around.sort_by_key(|package| Reverse(package.directory().len()));
         around
+    }
+
+    /// The directory of the nearest of those whose directory `file` is in.
+    pub(crate) fn directory_of(&self, file: &File) -> Option<&'a str> {
+        let around = self.around(file.language.as_ref()?, &file.path);
+        around.first().map(|one| one.directory())
     }
 
     /// What a manifest around the file at `file` needs and `text`, named there, starts with: of
@@ -118,41 +95,15 @@ impl<'a> Packages<'a> {
         named.next().filter(|_| named.next().is_none()).map(|package| (package, longest))
     }
 
-    /// Which of those whose code sees only what they refer to the file `file` is in.
-    pub(crate) fn bound(&self, file: u32) -> Option<usize> {
-        self.bounds[file as usize]
-    }
-
-    /// Whether code in the file `from` sees what is in `to`. What is in no bounded package is seen
-    /// by all: which it is built into is not said.
-    pub(crate) fn sees(&self, from: u32, to: u32) -> bool {
-        let (Some(from), Some(to)) = (self.bound(from), self.bound(to)) else { return true };
-        self.sees[from].contains(&to)
-    }
-}
-
-/// `one`, what is `direct` from it, and what is from that.
-fn reached(direct: &[Vec<usize>], one: usize) -> HashSet<usize> {
-    let (mut seen, mut next) = (HashSet::from([one]), vec![one]);
-    while let Some(one) = next.pop() {
-        next.extend(direct[one].iter().filter(|other| seen.insert(**other)));
-    }
-    seen
-}
-
-/// The names the project has for paths of its own, by family of languages.
-pub(crate) struct AliasMap<'a>(pub(crate) &'a HashMap<String, Settings>);
-
-impl AliasMap<'_> {
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the
     /// project has for it.
-    pub(crate) fn find<T: PartialEq>(
+    pub(crate) fn aliased<T: PartialEq>(
         &self,
         language: &Language,
         file: &str,
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.0.get(language.family())?.find(file, text, find)
+        self.aliases.get(language.family())?.find(file, text, find)
     }
 }

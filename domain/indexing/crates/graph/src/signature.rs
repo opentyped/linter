@@ -3,10 +3,12 @@
 
 use std::{collections::HashMap, ops::Range};
 
-use lang::{Kind, Named, Node, Part, Path, Types};
+use lang::{Kind, Node, Part, Path, Types};
 
 use crate::{
-    Name, Target, name::is_letter, resolve::Resolver, resolve::Role, resolve::Site,
+    Name, Reference, Target,
+    name::is_letter,
+    resolve::{Resolver, Role, Site, look},
     symbol::Declaration,
 };
 
@@ -22,21 +24,26 @@ pub(crate) struct Signatures {
 }
 
 /// The types of the project among `types`, each with where.
-fn named(index: &Resolver, types: &Types) -> Vec<(u32, Part, u32)> {
+fn named(resolver: &Resolver, types: &Types) -> Vec<(u32, Part, u32)> {
     let named = types.named.iter();
-    named.filter_map(|one| Some((one.node, one.part, kind(index, one.node, &one.name)?))).collect()
+    named
+        .filter_map(|one| Some((one.node, one.part, kind(resolver, one.node, &one.name)?)))
+        .collect()
 }
 
-/// The parameters in the file at `at` whose type is known to name nothing of the project:
-/// the node, and which of its parameters.
-fn outside(index: &Resolver, at: u32, types: &Types) -> Vec<(u32, usize)> {
-    let file = &index.table.files.all[at as usize];
-    let Some(language) = &file.language else { return Vec::new() };
-    let named = &index.table.files.names[at as usize].named;
-    let site = Site::new(Declaration::of(&index.table, file.nodes.start), language);
+/// The parameters in the file at `at` whose type is known to name nothing of the project, by
+/// `found`, what each name the file writes is: the node, and which of its parameters.
+fn outside(
+    resolver: &Resolver,
+    at: u32,
+    types: &Types,
+    found: &[Option<Reference>],
+) -> Vec<(u32, usize)> {
+    let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
+    let named = &resolver.files.names[at as usize].named;
     let roots = &language.imports().roots;
-    let ours = |named: &Named| {
-        let Some(found) = index.find(site, named) else { return false };
+    let ours = |found: &Option<Reference>| {
+        let Some(found) = found else { return false };
         let imports = &language.imports();
         let start = imports.split(&found.name.text, &imports.separator);
         let rooted = start.first().is_some_and(|start| roots.contains_key(start));
@@ -44,25 +51,26 @@ fn outside(index: &Resolver, at: u32, types: &Types) -> Vec<(u32, usize)> {
     };
     let outside = |bytes: &Range<usize>| {
         let first = named.partition_point(|named| named.at < bytes.start);
-        !named[first..].iter().take_while(|named| named.at < bytes.end).any(ours)
+        let within = named[first..].iter().zip(&found[first..]);
+        !within.take_while(|(named, _)| named.at < bytes.end).any(|(_, found)| ours(found))
     };
     let outside = types.params.iter().filter(|(.., bytes)| outside(bytes));
     outside.map(|(node, param, _)| (*node, *param)).collect()
 }
 
 /// The types of the project that what is in the file at `at` is a member of.
-fn owners(index: &Resolver, at: u32) -> Vec<(u32, u32)> {
+fn owners(resolver: &Resolver, at: u32) -> Vec<(u32, u32)> {
     let mut owners: HashMap<u32, u32> = HashMap::new();
-    for node in index.table.files.nodes_of(&index.table.files.all[at as usize]) {
-        let parent = node.parent.map(|parent| &index.table.files.nodes[parent as usize]);
+    for node in resolver.files.nodes_of(&resolver.files.all[at as usize]) {
+        let parent = node.parent.map(|parent| &resolver.files.nodes[parent as usize]);
         let owner = match parent {
-            _ if node.kind == Kind::Impl => kind(index, node.id, &node.name),
+            _ if node.kind == Kind::Impl => kind(resolver, node.id, &node.name),
             Some(parent) if parent.kind.is_type() => Some(parent.id),
             // A field some languages have a method declare is its type's.
             Some(parent) if parent.kind == Kind::Impl || node.kind == Kind::Field => {
                 owners.get(&parent.id).copied()
             }
-            _ => node.signature.of.as_ref().and_then(|of| kind(index, node.id, of)),
+            _ => node.signature.of.as_ref().and_then(|of| kind(resolver, node.id, of)),
         };
         owners.extend(owner.map(|owner| (node.id, owner)));
     }
@@ -70,26 +78,32 @@ fn owners(index: &Resolver, at: u32) -> Vec<(u32, u32)> {
 }
 
 /// The type of the project called `name` at `node`.
-fn kind(index: &Resolver, node: u32, name: &str) -> Option<u32> {
-    let language = index.table.files.all[index.table.file(node) as usize].language.as_ref()?;
-    let site =
-        Site { role: Role::Type, ..Site::new(Declaration::of(&index.table, node), language) };
+fn kind(resolver: &Resolver, node: u32, name: &str) -> Option<u32> {
+    let files = resolver.files;
+    let language = files.all[files.file_of(node) as usize].language.as_ref()?;
+    let site = Site { role: Role::Type, ..Site::new(Declaration::of(files, node), language) };
     let (name, rooted) = site.language.imports().unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
-    let (Name { text, .. }, lead) = index.look(site, &path)?;
+    let (Name { text, .. }, lead) = look(resolver, site, &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Node| {
         let rest = text.strip_suffix(node.name.as_str());
         rest.is_some_and(|rest| !rest.ends_with(is_letter))
     };
-    let node = &index.table.files.nodes[u32::from(lead.declaration()?) as usize];
+    let node = &files.nodes[u32::from(lead.declaration()?) as usize];
     Some(node.id).filter(|_| node.kind.is_type() && qualified(node))
 }
 
 impl Signatures {
-    /// Those of the file at `at`, whose declarations name `types`, looked up by `index`.
-    pub(crate) fn of(index: &Resolver, at: u32, types: &Types) -> Self {
-        let (owners, outside) = (owners(index, at), outside(index, at, types));
-        Self { types: named(index, types), owners, outside }
+    /// Those of the file at `at`, whose declarations name `types`, looked up by `resolver`, which
+    /// found what each name the file writes is.
+    pub(crate) fn of(
+        resolver: &Resolver,
+        at: u32,
+        types: &Types,
+        found: &[Option<Reference>],
+    ) -> Self {
+        let (owners, outside) = (owners(resolver, at), outside(resolver, at, types, found));
+        Self { types: named(resolver, types), owners, outside }
     }
 }

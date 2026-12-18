@@ -4,21 +4,21 @@
 use std::{collections::HashMap, fs, path::Path, slice, sync::Arc};
 
 use anyhow::{Context as _, Result};
-use lang::{Language, Names, Node, Part};
-use manifest::{Dependency, Purpose, Source};
+use lang::{Language, Named, Names, Node, Part, Stand};
+use manifest::{Dependency, Purpose, Settings, Source};
 use rayon::iter::{IntoParallelIterator as _, IntoParallelRefIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
-use word::path::{join, within};
+use word::path::{along, join, parent, within};
 
 use crate::{
     Name, Package, Reference, Target, Workspace,
+    border::Borders,
     file::{File, Files},
-    module,
-    resolve::Resolver,
-    resolve::from,
-    resolve::{Lead, Site},
+    module::{self, Modules},
+    package::Packages,
+    resolve::{Lead, Resolver, Site, locate, look},
     signature::Signatures,
-    symbol::Declaration,
+    symbol::{Declaration, ImportMap, PreludeMap, Table},
 };
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -176,9 +176,11 @@ impl From<Code> for Graph {
         }
         test(&mut graph, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let index = Resolver::new(files, &packages.all, &packages.settings);
+        let resolver = resolver(files, &packages.all, &packages.settings);
         let look = |file: u32| {
-            (references(&index, file), Signatures::of(&index, file, &types[file as usize]))
+            let found = found(&resolver, file);
+            let signatures = Signatures::of(&resolver, file, &types[file as usize], &found);
+            (references(&resolver, file, found), signatures)
         };
         let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
         for (at, (references, known)) in found.into_iter().enumerate() {
@@ -218,22 +220,77 @@ fn test(graph: &mut Graph, names: &[Names]) {
     }
 }
 
-/// What the file at `at` names: imports and paths, or a manifest's dependencies.
-fn references(index: &Resolver, at: u32) -> Vec<Reference> {
-    let file = &index.table.files.all[at as usize];
-    if let Some(language) = &file.language {
-        let site = Site::new(Declaration::of(&index.table, file.nodes.start), language);
-        let find = |named| index.find(site, named);
-        let names = &index.table.files.names[at as usize];
+/// What is known of `files`, whose packages are `all`, and which have `aliases` for their paths,
+/// all of it made before a name is looked up.
+fn resolver<'a>(
+    files: Files<'a>,
+    all: &'a [Package],
+    aliases: &'a HashMap<String, Settings>,
+) -> Resolver<'a> {
+    let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
+    let borders = Borders::new(all, paths);
+    let (packages, modules) = (Packages::new(all, aliases), Modules::new(files));
+    let nameless = |at, of| nameless(files, &modules, &packages, at, of);
+    let imports = ImportMap::new(files, nameless);
+    let prelude = PreludeMap::new(files, |at| packages.directory_of(&files.all[at as usize]));
+    let table = Table::new(files, imports, prelude, |file| borders.bound(file));
+    Resolver::new(files, table, modules, packages, borders)
+}
+
+/// The name the import `of` in the file at `at` of `files` gives where it gives what the file it
+/// imports calls itself: the namespace of that file, as `modules` and `packages` find it.
+fn nameless<'a>(
+    files: Files<'a>,
+    modules: &Modules,
+    packages: &Packages,
+    at: u32,
+    of: usize,
+) -> Option<&'a str> {
+    let import = &files.names[at as usize].bindings[of];
+    let language = files.all[at as usize].language.as_ref()?;
+    let site = Site::new(Declaration::of(files, import.within), language);
+    let place = locate(modules, packages, site, &import.path, &[])?;
+    files.names[place.files[0] as usize].namespace.as_deref()
+}
+
+/// What each name the file at `at` writes is, as `resolver` finds it; `None` where there is nothing
+/// to say of it: a local variable.
+fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
+    let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
+    let named = &resolver.files.names[at as usize].named;
+    named.iter().map(|named| find(resolver, language, named)).collect()
+}
+
+/// What `named`, written in `language`, is; `None` when there is nothing to say of it.
+fn find(resolver: &Resolver, language: &Language, named: &Named) -> Option<Reference> {
+    let site = Site::named(Declaration::of(resolver.files, named.from), language, named);
+    let (mut name, lead) = look(resolver, site, &named.path)?;
+    let lead = if named.stand == Stand::Given { Lead::Target(Target::Unknown) } else { lead };
+    if named.all {
+        name.text = [&name.text, site.language.imports().member(), "*"].concat();
+    }
+    let lead = lead.told(resolver.files, &resolver.table.overloads);
+    let from = &resolver.files.nodes[named.from as usize];
+    let reference = Reference::new(from.id, named.line, name, lead, resolver.files);
+    let (test, imported) = (from.test || named.test, named.space.is_none());
+    Some(Reference { test, imported, ..reference })
+}
+
+/// What the file at `at` names: `found` of its imports and paths, and the files it names by
+/// path, or a manifest's dependencies.
+fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Vec<Reference> {
+    let file = &resolver.files.all[at as usize];
+    if file.language.is_some() {
+        let names = &resolver.files.names[at as usize];
         let files = names
             .files
             .iter()
-            .map(|(from, line, path)| beside_file(index, file, *from, *line, path));
-        return names.named.iter().filter_map(find).chain(files).collect();
+            .map(|(from, line, path)| beside_file(resolver, file, *from, *line, path));
+        return found.into_iter().flatten().chain(files).collect();
     }
-    let package = index.packages.get_by_path(&file.path);
+    let package = resolver.packages.get_by_path(&file.path);
     package.map_or_else(Vec::new, |package| {
-        let depends = |stated| depends(index, package, file.nodes.start, stated);
+        let depends = |stated| depends(resolver, package, file.nodes.start, stated);
         let used = package.manifest.dependencies.iter();
         used.filter(|one| !matches!(one.purpose, Some(Purpose::Development | Purpose::Indirect)))
             .map(depends)
@@ -242,28 +299,33 @@ fn references(index: &Resolver, at: u32) -> Vec<Reference> {
 }
 
 /// What is at `path` from the directory of `file`, which names it.
-fn beside_file(index: &Resolver, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
-    let at = index.imported().file_at(file, path);
+fn beside_file(
+    resolver: &Resolver,
+    file: &File,
+    from_node: u32,
+    line: u32,
+    path: &str,
+) -> Reference {
+    let files = resolver.files;
+    let at = files.beside(file, path);
     // One in no known language has no node.
-    let lead = at.map_or(Lead::Target(Target::Unknown), |at| Lead::file(index.table.files, at));
-    let name = from(&file.path, path);
-    let reference = Reference::new(from_node, line, Name::imported(name), lead, index.table.files);
-    Reference {
-        test: index.table.files.nodes[from_node as usize].test,
-        imported: true,
-        ..reference
-    }
+    let lead = at.map_or(Lead::Target(Target::Unknown), |at| Lead::file(files, at));
+    let name = along(parent(&file.path), path);
+    let reference = Reference::new(from_node, line, Name::imported(name), lead, files);
+    Reference { test: files.nodes[from_node as usize].test, imported: true, ..reference }
 }
 
-fn depends(index: &Resolver, from: &Package, node: u32, stated: &Dependency) -> Reference {
+fn depends(resolver: &Resolver, from: &Package, node: u32, stated: &Dependency) -> Reference {
+    let files = resolver.files;
     let here = |directory: &String| {
-        let mut all = index.packages.of(&from.language);
+        let mut all = resolver.packages.of(&from.language);
         let package = all.find(|one| one.directory() == directory);
-        package.and_then(|package| index.modules.entry(package))
+        package.and_then(|package| resolver.modules.entry(package))
     };
     let lead = match &stated.source {
-        Source::Directory(directory) => here(directory)
-            .map_or(Lead::Target(Target::Unknown), |file| Lead::file(index.table.files, file)),
+        Source::Directory(directory) => {
+            here(directory).map_or(Lead::Target(Target::Unknown), |file| Lead::file(files, file))
+        }
         Source::Unknown
         | Source::Inherited(_)
         | Source::Project
@@ -273,7 +335,6 @@ fn depends(index: &Resolver, from: &Package, node: u32, stated: &Dependency) -> 
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
-    let reference =
-        Reference::new(node, stated.line, Name::imported(text), lead, index.table.files);
+    let reference = Reference::new(node, stated.line, Name::imported(text), lead, files);
     Reference { imported: true, ..reference }
 }

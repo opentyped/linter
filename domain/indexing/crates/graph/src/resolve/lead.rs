@@ -9,7 +9,7 @@ use crate::{
     file::Files,
     package::Packages,
     symbol::Id,
-    symbol::{Overloads, Table},
+    symbol::{Overloads, PartialMap},
 };
 
 /// Where a name leads: each case holds what it is, and no more.
@@ -47,15 +47,16 @@ impl Lead {
         }
     }
 
-    /// Somewhere in the files `nodes` of `table` are in, of one name, which of them not said.
-    pub(crate) fn among(table: &Table, nodes: &[u32]) -> Self {
-        Self::files(table.partial.spread(table.files, nodes).0)
+    /// Somewhere in the files of `files` that `nodes` are in, of one name, which of them not said,
+    /// with the files of the types in parts `partial` has.
+    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[u32]) -> Self {
+        Self::files(partial.spread(files, nodes).0)
     }
 
-    /// What `nodes` of `table`, of one name, are: the first, when they are one thing, or in one
-    /// file; else the files they are in.
-    pub(crate) fn declared(table: &Table, nodes: &[u32]) -> Self {
-        let (files, one) = table.partial.spread(table.files, nodes);
+    /// What `nodes` of `files`, of one name, are: the first, when they are one thing, as
+    /// `partial` says, or in one file; else the files they are in.
+    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[u32]) -> Self {
+        let (files, one) = partial.spread(files, nodes);
         match (one, files.len()) {
             (None, _) => Self::files(files),
             (Some(one), 1) => Self::Declaration(one.into()),

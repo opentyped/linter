@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use lang::Kind;
 
+use super::Declaration;
 use crate::file::Files;
 
 /// What each file declares, by its name and the names around it.
@@ -28,5 +29,15 @@ impl<'a> NestedMap<'a> {
     /// What the file `file` declares by `names`, the outermost first.
     pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<u32> {
         self.0.get(&(file, names.to_vec())).copied()
+    }
+
+    /// The member `name` of the type `from` is in, or of one around that, in its file.
+    pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<u32> {
+        let types = |one: &Declaration| one.node.kind.is_type() || one.node.kind == Kind::Impl;
+        from.upward().filter(types).find_map(|of| {
+            let mut names = of.around();
+            names.push(name);
+            self.get(from.node.file, &names)
+        })
     }
 }
