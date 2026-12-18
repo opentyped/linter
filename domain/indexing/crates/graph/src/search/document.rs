@@ -47,10 +47,10 @@ impl Document {
 }
 
 /// What has a text of its own: a file, and what is declared in it but not in a function.
-fn has_text(nodes: &[Declaration], first: u32, node: &Declaration) -> bool {
+fn has_text(graph: &Graph, node: &Declaration) -> bool {
     let part = matches!(node.syntax.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
     let within = |parent: DeclarationId| {
-        let parent = &nodes[(u32::from(parent) - first) as usize].syntax;
+        let parent = &graph.declarations[parent.index()].syntax;
         matches!(parent.kind, Kind::Function | Kind::Method)
     };
     !node.test && !part && !node.syntax.parent.is_some_and(within)
@@ -60,8 +60,7 @@ fn has_text(nodes: &[Declaration], first: u32, node: &Declaration) -> bool {
 fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
     let nodes = graph.declarations_of(file);
     let lines: Vec<&str> = text.lines().collect();
-    let first = file.declarations.start;
-    let own: Vec<&Declaration> = nodes.iter().filter(|node| has_text(nodes, first, node)).collect();
+    let own: Vec<&Declaration> = nodes.iter().filter(|node| has_text(graph, node)).collect();
     // Those inside others come after them: the last that takes a line has it.
     let mut of: Vec<Option<usize>> = vec![None; lines.len()];
     let mut is_above = vec![false; lines.len()];
@@ -77,10 +76,8 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
         of[range(node.syntax.lines, lines.len())].fill(None);
     }
     let title = |node: &&Declaration| {
-        let around = node
-            .syntax
-            .parent
-            .map(|parent| &*nodes[(u32::from(parent) - first) as usize].syntax.name);
+        let around =
+            node.syntax.parent.map(|parent| &*graph.declarations[parent.index()].syntax.name);
         format!("{} {}", around.unwrap_or_default(), node.syntax.name)
     };
     let mut documents: Vec<Document> = own

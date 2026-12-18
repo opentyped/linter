@@ -34,7 +34,7 @@ impl Want {
     /// others as `arity` says it has. A language without classes means its modules.
     pub(crate) fn fits(self, one: &Declaration, arity: &ArityMap, language: &Language) -> bool {
         let kind = one.syntax.kind;
-        let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
+        let counts = self.arity.filter(|_| names_type(kind));
         self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
 
@@ -49,8 +49,7 @@ impl Want {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
-        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(units.declaration(**id).syntax.kind));
+        let mut others = nodes.iter().filter(|id| !names_type(units.declaration(**id).syntax.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
         let alone = |id: &&DeclarationId| {
             let parent = units.declaration(**id).syntax.parent;
@@ -109,6 +108,11 @@ impl Role {
     /// an alias, or a module where the language has no classes.
     pub(crate) fn fits(self, kind: Kind, language: &Language) -> bool {
         let module = kind == Kind::Module && language.definition.lacks("class");
-        self != Self::Type || kind.is_type() || kind == Kind::TypeAlias || module
+        self != Self::Type || names_type(kind) || module
     }
+}
+
+/// Whether what is of `kind` names a type: a type, or an alias of one.
+fn names_type(kind: Kind) -> bool {
+    kind.is_type() || kind == Kind::TypeAlias
 }
