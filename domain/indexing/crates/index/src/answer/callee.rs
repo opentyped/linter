@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
-use store::{Target, Usage};
+use store::{Reference, reference::Target};
 
 /// What something uses, and where that is: `bank.py:1  function save`, or the package it is of.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -13,12 +13,12 @@ pub struct Callee {
 }
 
 impl Callee {
-    /// What `usage` is of, where that is known.
-    pub(crate) fn of(usage: &Usage) -> Option<Self> {
-        let name = usage.name.clone();
-        let (at, what) = match &usage.target {
+    /// What `reference` is of, where that is known.
+    pub(crate) fn of(reference: &Reference) -> Option<Self> {
+        let name = reference.name.clone();
+        let (at, what) = match &reference.target {
             Target::Declaration(of) => (of.place(), format!("{} {name}", of.kind)),
-            Target::Package(package) => (format!("package {package}"), name),
+            Target::External(package) => (format!("package {package}"), name),
             Target::Library(library) => (format!("the language's own {library}"), name),
             Target::Unresolved => return None,
         };

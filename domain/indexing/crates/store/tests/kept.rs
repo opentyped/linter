@@ -8,7 +8,7 @@ use std::{
 use anyhow::Result;
 use graph::{DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
 use rusqlite::Connection;
-use store::{Declaration, Directory, Encoder, Note, Reading, Store};
+use store::{Declaration, Directory, Encoder, Note, Reading, Stamp, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -65,7 +65,7 @@ fn code() -> (Graph, Vec<Document>) {
 
 /// What was read as `stamp`, of which nothing is mentioned.
 fn reading<'a>(stamp: &'a str, graph: &'a Graph, documents: &'a [Document]) -> Reading<'a> {
-    Reading { stamp, graph, documents, mentions: &[] }
+    Reading { stamp: Stamp::from(stamp), graph, documents, mentions: &[] }
 }
 
 fn store(name: &str) -> Result<(PathBuf, Store)> {
@@ -82,16 +82,16 @@ fn store(name: &str) -> Result<(PathBuf, Store)> {
 fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
-    assert!(!store.is_of("first")?);
+    assert!(!store.is_of(Stamp::from("first"))?);
     store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
-    assert!(store.is_of("first")? && !store.is_of("second")?);
+    assert!(store.is_of(Stamp::from("first"))? && !store.is_of(Stamp::from("second"))?);
     let save = store.declarations().get_named("save")?;
-    assert_eq!((save.path.as_str(), save.lines.into()), ("bank.x", (2, 2)));
+    assert_eq!((save.path.as_str(), save.span.into()), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
         let found = store.declarations().find_called(name, 9)?;
         assert_eq!(found, std::slice::from_ref(&save), "{name}");
     }
-    let users: Vec<(String, u32)> = (store.usages().find_of(&save)?.into_iter())
+    let users: Vec<(String, u32)> = (store.references().find_of(&save)?.into_iter())
         .map(|it| (it.by.name, it.line.into()))
         .collect();
     assert_eq!(users, [("pay".to_owned(), 7)]);
@@ -99,8 +99,8 @@ fn code_is_found_again() -> Result<()> {
     let unused = store.declarations().find_unused(&Directory::default())?;
     assert_eq!(unused.into_iter().map(|it| it.name).collect::<Vec<_>>(), ["pay"]);
     // A file uses what is used in it.
-    let used = store.usages().find_by(&store.declarations().get_named("shop.x")?)?;
-    assert_eq!(used[0].target, store::Target::Declaration(save));
+    let used = store.references().find_by(&store.declarations().get_named("shop.x")?)?;
+    assert_eq!(used[0].target, store::reference::Target::Declaration(save));
     // By its words, whatever form they have, and by what it means.
     let names =
         |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
@@ -155,7 +155,7 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     store.notes().forget("me", &["bank.x".to_owned()])?;
     assert!(store.notes().find_under(&Directory::default())?.is_empty());
     // The code is read again, and a table of the form before is no more.
-    assert!(!store.is_of("first")? && store.declarations().get_named("save").is_err());
+    assert!(!store.is_of(Stamp::from("first"))? && store.declarations().get_named("save").is_err());
     let tables = "select count(*) from sqlite_schema where name = 'gone'";
     assert_eq!(
         Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,
@@ -172,7 +172,12 @@ fn what_is_asked_is_answered() -> Result<()> {
     // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
     graph.files[0].test = true;
     let mentions = [Mention { from: 1.into(), line: 2, name: "pay".to_owned(), called: true }];
-    let reading = Reading { stamp: "first", graph: &graph, documents: &texts, mentions: &mentions };
+    let reading = Reading {
+        stamp: Stamp::from("first"),
+        graph: &graph,
+        documents: &texts,
+        mentions: &mentions,
+    };
     store.keep(&reading, None::<&Letters>)?;
     let declarations = store.declarations();
     let (save, pay) = (declarations.get_named("save")?, declarations.get_named("pay")?);

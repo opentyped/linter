@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
-use store::{Declaration, Line, Mention, Usage};
+use store::{Declaration, Line, Mention, Reference};
 
 use super::User;
 
@@ -21,9 +21,9 @@ impl Caller {
     }
 }
 
-impl From<&Usage> for Caller {
-    fn from(usage: &Usage) -> Self {
-        Self::of(&usage.by, usage.line)
+impl From<&Reference> for Caller {
+    fn from(reference: &Reference) -> Self {
+        Self::of(&reference.by, reference.line)
     }
 }
 

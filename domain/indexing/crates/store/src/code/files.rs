@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use sea_query::{Order, Query};
 
 use super::{Directory, File, FileColumn};
-use crate::db::{Database, clear, fill, rows};
+use crate::database::{Database, clear, fill, rows};
 
 /// The files of the code, as last read.
 pub struct Files<'a> {

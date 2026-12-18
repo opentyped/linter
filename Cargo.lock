@@ -3380,6 +3380,7 @@ dependencies = [
  "sea-query",
  "sha2",
  "sqlite-vec",
+ "strum",
 ]
 
 [[package]]

@@ -1,14 +1,17 @@
+//! How far a change goes, and each declaration it goes to.
+
 use anyhow::Result;
+use graph::Kind;
 use sea_query::{
     Alias, CommonTableExpression, Expr, ExprTrait as _, Func, Iden, IntoIden as _, JoinType, Order,
     Query, SelectStatement, UnionType, WithClause,
 };
 
 use super::{
-    CALLABLES, Declaration, DeclarationColumn, Dependent, Extent, FileColumn, MEMBERS,
-    MentionColumn, UsageColumn,
+    Declaration, DeclarationColumn, FileColumn, MentionColumn, ReferenceColumn, Subtree,
+    declaration,
 };
-use crate::db::{Database, rows};
+use crate::database::{Database, rows};
 
 /// The table of what is reached, in a query, and its columns.
 #[derive(Clone, Copy, Iden)]
@@ -38,6 +41,15 @@ impl<'a> From<&'a Database> for Reach<'a> {
     }
 }
 
+/// What depends on a declaration, and by how many uses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dependent {
+    /// What.
+    pub declaration: Declaration,
+    /// By how many uses, the shortest way.
+    pub depth: u32,
+}
+
 /// Whether a declaration is reached.
 fn is_reached() -> Expr {
     Expr::col((DeclarationColumn::Table, DeclarationColumn::Id)).eq(ReachedColumn::Id.expr())
@@ -45,10 +57,10 @@ fn is_reached() -> Expr {
 
 /// Who uses what is reached.
 fn users() -> SelectStatement {
-    let target = Expr::col((UsageColumn::Table, UsageColumn::Declaration));
+    let target = Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
     Query::select()
-        .column((UsageColumn::Table, UsageColumn::By))
-        .from(UsageColumn::Table)
+        .column((ReferenceColumn::Table, ReferenceColumn::By))
+        .from(ReferenceColumn::Table)
         .inner_join(ReachedColumn::Table, target.eq(ReachedColumn::Id.expr()))
         .take()
 }
@@ -58,8 +70,8 @@ fn holders() -> SelectStatement {
     let holder = Alias::new("holder").into_iden();
     let holder_kind = Expr::col((holder.clone(), DeclarationColumn::Kind.into_iden()));
     let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
-    let is_member = kind.is_in(MEMBERS.map(<&str>::from));
-    let in_callable = holder_kind.is_in(CALLABLES.map(<&str>::from));
+    let is_member = kind.is_in(declaration::kinds(Kind::is_member));
+    let in_callable = holder_kind.is_in(declaration::kinds(Kind::is_callable));
     Query::select()
         .column((DeclarationColumn::Table, DeclarationColumn::Parent))
         .from(DeclarationColumn::Table)
@@ -85,7 +97,7 @@ fn callers() -> SelectStatement {
         .from(DeclarationColumn::Table)
         .inner_join(ReachedColumn::Table, is_reached())
         .inner_join(MentionColumn::Table, same)
-        .and_where(kind.is_in(CALLABLES.map(<&str>::from)))
+        .and_where(kind.is_in(declaration::kinds(Kind::is_callable)))
         .and_where(Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true))
         .take()
 }
@@ -105,7 +117,7 @@ impl Reach<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_dependents(&self, one: &Declaration, depth: u32) -> Result<Vec<Dependent>> {
-        let start = Extent::ids().expr(Expr::val(0)).take();
+        let start = Subtree::ids().expr(Expr::val(0)).take();
         let mut next = users().expr(ReachedColumn::Depth.expr().add(1)).take();
         next.and_where(ReachedColumn::Depth.expr().lt(depth));
         let mut reach = start;
@@ -119,12 +131,12 @@ impl Reach<'_> {
             .from(ReachedColumn::Table)
             .inner_join(DeclarationColumn::Table, is_reached())
             .inner_join(FileColumn::Table, DeclarationColumn::in_file())
-            .and_where(Extent::has((ReachedColumn::Table, ReachedColumn::Id)).not())
+            .and_where(Subtree::has((ReachedColumn::Table, ReachedColumn::Id)).not())
             .group_by_col((DeclarationColumn::Table, DeclarationColumn::Id))
             .order_by_expr(least().into(), Order::Asc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
             .take();
-        let with = Extent::from(one.id)
+        let with = Subtree::from(one.id)
             .with()
             .cte(table(reach, &[ReachedColumn::Id, ReachedColumn::Depth]))
             .to_owned();
@@ -173,15 +185,15 @@ impl Reach<'_> {
             .take();
         // Who names a file, and not what in it.
         let whole = Query::select()
-            .column((UsageColumn::Table, UsageColumn::By))
-            .from(UsageColumn::Table)
+            .column((ReferenceColumn::Table, ReferenceColumn::By))
+            .from(ReferenceColumn::Table)
             .inner_join(
                 FileColumn::Table,
                 Expr::col((FileColumn::Table, FileColumn::Id))
-                    .equals((UsageColumn::Table, UsageColumn::File)),
+                    .equals((ReferenceColumn::Table, ReferenceColumn::File)),
             )
             .and_where(these())
-            .and_where(Expr::col((UsageColumn::Table, UsageColumn::Declaration)).is_null())
+            .and_where(Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration)).is_null())
             .take();
         reached.union(UnionType::Distinct, whole);
         reached.union(UnionType::Distinct, users()).union(UnionType::Distinct, holders());
