@@ -1,9 +1,6 @@
 use sdk::{Area, Declaration, Finding, Refusal, Repository, Setting, declaration::Kind};
 
-use crate::{
-    expect::Expect,
-    select::{Asked, Select},
-};
+use crate::{expect::Expect, select::Select};
 
 /// What every declaration of a kind has to be.
 pub(crate) struct Requirement {
@@ -37,12 +34,14 @@ impl Requirement {
         setting: &Setting,
         area: &Area,
         repository: &Repository,
-        (select, asked): (Select, Asked),
+        select: Select,
     ) -> Result<Self, Refusal> {
-        let Asked { min, max, hint } = asked;
+        let (min, max): (Option<usize>, Option<usize>) =
+            (setting.property("min")?, setting.property("max")?);
         if min.or(max).is_some() {
             return Err("`each` looks at every one; `has` counts them".into());
         }
+        let hint = setting.property("hint")?;
         let (mut expects, mut members) = (Vec::new(), Vec::new());
         for one in setting.inside() {
             if one.name() == "each" {

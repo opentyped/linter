@@ -3,7 +3,7 @@ use sdk::{Area, Declaration, Refusal, Repository, Setting, Value, name::Bearer};
 use crate::{
     name::Name,
     param::Param,
-    select::{Asked, Select, has_attribute},
+    select::{Select, has_attribute},
 };
 
 /// One thing expected of a declaration.
@@ -56,9 +56,12 @@ impl Expect {
     }
 
     fn has(setting: &Setting, area: &Area, repository: &Repository) -> Result<Self, Refusal> {
-        let (select, Asked { min, max, hint }) = Select::inner(setting, area, repository)?;
-
-        Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })
+        let select = Select::inner(setting, area, repository)?;
+        let (min, max): (Option<usize>, Option<usize>) =
+            (setting.property("min")?, setting.property("max")?);
+        // With neither `min=` nor `max=`, `has` asks for one at least.
+        let min = min.unwrap_or_else(|| usize::from(max.is_none()));
+        Ok(Self::Has { select, min, max, hint: setting.property("hint")? })
     }
 
     /// What to do when it is not so, in the spec's words.
