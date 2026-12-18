@@ -7,7 +7,7 @@ use tree_sitter::Node;
 use super::{Match, Matches, ParamTypes, Region, Text, marked};
 use crate::{
     Declaration, DeclarationId, Lines, Point, Span,
-    language::Capture,
+    definition::Capture,
     unit::{
         declaration::{Kind, Param, Test},
         piece::Shape,

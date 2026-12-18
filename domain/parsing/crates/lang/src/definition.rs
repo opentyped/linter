@@ -1,6 +1,7 @@
 //! A language's definition: what a file of `languages/` says, read whole and checked, with no
 //! grammar loaded.
 
+mod capture;
 mod grammar;
 pub mod modules;
 mod packaging;
@@ -11,8 +12,8 @@ use std::{fmt, str::FromStr};
 
 use serde::Deserialize;
 
-pub(crate) use self::grammar::Grammar;
 pub(crate) use self::query::Query;
+pub(crate) use self::{capture::Capture, grammar::Grammar};
 pub use self::{modules::ModuleSystem, packaging::Packaging, scope::Scope};
 use crate::unit::declaration::Kind;
 

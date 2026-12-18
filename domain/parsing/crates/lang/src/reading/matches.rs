@@ -8,12 +8,7 @@ use std::{
 use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
-use crate::{
-    Span,
-    language::{Capture, Dialect},
-    spans::Spans,
-    unit::reference::Role,
-};
+use crate::{Span, definition::Capture, language::Dialect, spans::Spans, unit::reference::Role};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {

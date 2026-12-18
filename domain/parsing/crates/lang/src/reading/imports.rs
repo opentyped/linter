@@ -4,7 +4,9 @@ use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches, Specifier, Text};
 use crate::{
-    Import, Name, definition::modules::Naming, language::Capture, spans::Spans,
+    Import, Name,
+    definition::{Capture, modules::Naming},
+    spans::Spans,
     unit::import::Binding,
 };
 

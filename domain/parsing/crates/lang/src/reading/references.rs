@@ -7,7 +7,7 @@ use tree_sitter::Node;
 use super::{Declarations, Match, Matches, Text};
 use crate::{
     Name, Reference, Span,
-    language::Capture,
+    definition::Capture,
     spans::Spans,
     unit::reference::{Role, Start},
 };

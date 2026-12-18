@@ -1,7 +1,7 @@
 //! What a file exports by another name.
 
 use super::{Match, Matches, Text};
-use crate::{language::Capture, unit::ExportMap};
+use crate::{definition::Capture, unit::ExportMap};
 
 /// What `text` calls things itself that it exports by another name, or by none, as `matches`
 /// capture them.

@@ -1,7 +1,7 @@
 //! The namespaces a file is in.
 
 use super::{Matches, Text};
-use crate::{definition::modules::Home, language::Capture};
+use crate::definition::{Capture, modules::Home};
 
 /// The namespaces `text` is in, as `matches` capture them, each whole: where a name is one in
 /// all files, each it says is in the one before; elsewhere the first is the file's.

@@ -3,7 +3,7 @@
 use tree_sitter::Node;
 
 use super::{Matches, Text};
-use crate::{language::Capture, spans::Spans};
+use crate::{definition::Capture, spans::Spans};
 
 /// What the mark at `mark` is written on, `declares` telling which syntax is a declaration: the
 /// declaration it stands before, other marks of its kind left out, or is the first part of; else
