@@ -59,7 +59,7 @@ mod tests {
 
     use super::Foundry;
 
-    fn mapped(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
+    fn aliased(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
         let aliases = Foundry::alias_file(name, &Text::from(text))?.aliases.unwrap_or_default();
         let path = |target: &Location| match target {
             Location::Writer(path) | Location::Asker(path) => path.clone(),
@@ -72,13 +72,13 @@ mod tests {
     fn says_what_a_path_starts_with() -> anyhow::Result<()> {
         let lines = "@oz/=contracts/\n\nstd/=a/\nstd/=b/\n";
         assert_eq!(
-            mapped("remappings.txt", lines)?,
+            aliased("remappings.txt", lines)?,
             ["std/* b/*", "std/* a/*", "@oz/* contracts/*"]
         );
         let toml = "[profile.default]\nsrc = 'src'\nremappings = ['@oz/=contracts/']\n";
-        assert_eq!(mapped("foundry.toml", toml)?, ["@oz/* contracts/*"]);
-        assert_eq!(mapped("remappings.txt", "lib/a:std/=a/\nstd/=b/")?, ["std/* "]);
-        let broken = mapped("foundry.toml", "[profile").err();
+        assert_eq!(aliased("foundry.toml", toml)?, ["@oz/* contracts/*"]);
+        assert_eq!(aliased("remappings.txt", "lib/a:std/=a/\nstd/=b/")?, ["std/* "]);
+        let broken = aliased("foundry.toml", "[profile").err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));
         Ok(())
     }
