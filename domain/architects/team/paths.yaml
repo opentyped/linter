@@ -12,10 +12,13 @@ brief: |
      world: say which world its word comes from (a conversation, a protocol, the code's own sorting), and in which
      layer such a word belongs. It is flagged, whatever the file holds.
   3. Then open each: `outline`, and `show` what you need. Write one sentence of what it really holds.
-  4. Where the two sentences differ, the path misleads: the file holds something its path does not say, or does not
+  4. Every directory that holds one file: class it as your skill says, the first class that holds, and say where the
+     file goes; that it will grow, only where you can name the parts it will hold. Note it on the file.
+  5. Where the two sentences differ, the path misleads: the file holds something its path does not say, or does not
      hold what its path says. Where your first sentence was vague, the path says too little: one that could be true
      of many different files ("a detail of an order", "helpers of the shop") is no promise, and is flagged too. A
      path says enough when one who knows the field could tell this file from its siblings by it: what it is of, or
-     what question, command or thing it serves. `note` it on the file: what the path promises, what the file holds, and the path that
-     would say it truly, asked of `place` first.
-  5. End with the parts and files you flagged, each with its two sentences and the path you propose.
+     what question, command or thing it serves. `note` it on the file: what the path promises, what the file holds,
+     and the path that would say it truly, asked of `place` first.
+  6. End with the parts and files you flagged, each with its two sentences and the path you propose, and the
+     directories of one file, each with its class and where the file goes.
