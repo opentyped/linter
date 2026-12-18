@@ -2,7 +2,8 @@
 
 use anyhow::{Context as _, Result, ensure};
 use pack::{
-    Dependency, Fit, Manifest, Pack, Purpose, Reach, Replacement, Source, Text, Version, Workspace,
+    Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Range, Reach,
+    Replacement, Source, Stated, Text, Version, Visibility, Workspace,
 };
 
 /// Go's modules, as `go.mod` and `go.work` say.
@@ -10,7 +11,7 @@ struct Go;
 
 impl Pack for Go {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
         let (mut name, mut dependencies, mut tools) = (None, Vec::new(), Vec::new());
         let mut instead = Vec::new();
         for Statement { line, words, comment } in statements(text)? {
@@ -21,9 +22,11 @@ impl Pack for Go {
                 ["require", module, version] => {
                     let purpose =
                         if is_indirect(&comment) { Purpose::Indirect } else { Purpose::Use };
-                    let version = Version::read(Some(version));
-                    dependencies
-                        .push(Dependency { version, ..Dependency::new(module, line).of(purpose) });
+                    dependencies.push(Dependency {
+                        requirement: Range::written(Some(version)).into(),
+                        purpose: Some(purpose),
+                        ..Dependency::on(module, line)
+                    });
                 }
                 ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
                 _ => {}
@@ -42,40 +45,38 @@ impl Pack for Go {
         }
         // Where each is from is for who knows the workspace to say; here, which version of itself.
         for one in &mut dependencies {
-            one.source = Source::Together;
-            let own = instead.iter().filter(|it| matches!(it.by.source, Source::Registry));
-            let mut own = own.filter(|it| it.by.package == one.package);
-            let of = |it: &&Replacement| it.of == Version::Unsaid || it.of == one.version;
-            if let Some(Replacement { by, .. }) = own.find(of) {
-                one.version = by.version.clone();
+            one.source = Source::Linked;
+            if let Some(requirement) = pinned(one, &instead) {
+                one.requirement = requirement;
             }
         }
-        Ok(Manifest {
-            roots: vec![String::new()],
+        Ok(Package {
+            layout: Layout { roots: vec!["".into()], ..Layout::default() },
             dependencies,
-            reach: Reach::Together,
-            instead,
-            ..Manifest::new(name)
+            visibility: Visibility::Workspace,
+            replacements: instead,
+            ..Package::named(name)
         })
     }
 
     /// What the `go.work` that is `text` says: <https://go.dev/ref/mod#go-work-file>.
     fn workspace(text: &Text) -> Result<Workspace> {
-        let (mut packages, mut instead) = (Vec::new(), Vec::new());
+        let (mut members, mut instead) = (Vec::new(), Vec::new());
         for Statement { line, words, .. } in statements(text)? {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
             match words.as_slice() {
-                ["use", directory] => packages.push((*directory).to_owned()),
+                ["use", directory] => members.push(Pattern::Include((*directory).to_owned())),
                 ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
                 _ => {}
             }
         }
         // Its own directory is one of them only when it says so.
-        Ok(Workspace { packages, instead, joint: true, ..Workspace::new([]) })
+        let members = Members::of(members).without_root();
+        Ok(Workspace { replacements: instead, reach: Reach::Shared, ..Workspace::of(members) })
     }
 
     /// A module of the workspace is taken whatever version is asked for.
-    fn fits(_: Option<&str>, _: &str) -> Fit {
+    fn fits(_: Option<&Version>, _: &Range) -> Fit {
         Fit::Yes
     }
 }
@@ -83,22 +84,35 @@ impl Pack for Go {
 pack::module!(Go);
 
 /// `module [version] => directory` or `=> other version`: which version, and what instead.
-fn replaced(module: &str, rest: &[&str], line: u32) -> Option<Replacement> {
+fn replaced(module: &str, rest: &[&str], line: Line) -> Option<Replacement> {
     let at = rest.iter().position(|word| *word == "=>")?;
-    let of = Version::read(rest[..at].first().copied());
+    let version = Version::written(rest[..at].first().copied()).into();
     let source = match rest[at + 1..] {
-        [directory] => Source::Directory(directory.to_owned()),
+        [directory] => Source::Local((*directory).into()),
         // Another version of itself.
         [other, _] if other == module => Source::Registry,
         [other, _] => Source::Address(other.to_owned()),
         _ => return None,
     };
-    let version = Version::read(rest[at + 1..].get(1).copied());
+    let requirement = Range::written(rest[at + 1..].get(1).copied()).into();
     Some(Replacement {
-        of,
-        fitting: false,
-        by: Dependency { source, version, ..Dependency::new(module, line) },
+        version,
+        when_fits: false,
+        by: Dependency { source, requirement, ..Dependency::on(module, line) },
     })
+}
+
+/// The version `one` takes instead of the one it needs, when another version of itself replaces
+/// it.
+fn pinned(one: &Dependency, instead: &[Replacement]) -> Option<Stated<Range>> {
+    let own = instead.iter().filter(|it| matches!(it.by.source, Source::Registry));
+    let mut own = own.filter(|it| it.by.package == one.package);
+    let of = |it: &&Replacement| match (&it.version, &one.requirement) {
+        (Stated::Unsaid, _) => true,
+        (Stated::Said(of), Stated::Said(needed)) => of.as_ref() == needed.as_ref(),
+        _ => false,
+    };
+    own.find(of).map(|it| it.by.requirement.clone())
 }
 
 /// Whether the package `path` is in `module`.
@@ -108,16 +122,17 @@ fn is_in(path: &str, module: &str) -> bool {
 
 /// `keyword word…`, a keyword before a block with each line in it.
 struct Statement {
-    line: u32,
+    line: Line,
     words: Vec<String>,
     comment: String,
 }
 
 fn statements(text: &Text) -> Result<Vec<Statement>> {
     let (mut all, mut block): (_, Option<String>) = (Vec::new(), None);
-    for (line, text) in (1..).zip(text.content().lines()) {
+    for (number, text) in (1..).zip(text.content().lines()) {
+        let line = Line::from(number);
         let (mut words, comment) =
-            words(text).with_context(|| format!("line {line} does not read"))?;
+            words(text).with_context(|| format!("line {number} does not read"))?;
         match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
             [] => continue,
             [")"] if block.take().is_some() => continue,
@@ -202,10 +217,10 @@ ignore (
         assert_eq!(
             all.collect::<Vec<_>>(),
             [
-                ("github.com/a/one", &Source::Together, Some(Purpose::Use)),
-                ("github.com/b/two", &Source::Together, Some(Purpose::Use)),
-                ("github.com/c/three", &Source::Together, Some(Purpose::Use)),
-                ("golang.org/x/tools", &Source::Together, Some(Purpose::Development)),
+                ("github.com/a/one", &Source::Linked, Some(Purpose::Use)),
+                ("github.com/b/two", &Source::Linked, Some(Purpose::Use)),
+                ("github.com/c/three", &Source::Linked, Some(Purpose::Use)),
+                ("golang.org/x/tools", &Source::Linked, Some(Purpose::Development)),
             ]
         );
         assert!(

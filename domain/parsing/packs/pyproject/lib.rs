@@ -4,7 +4,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Manifest, Pack, Purpose, Replacement, Source, Text, Version, Workspace,
+    Called, Dependency, Layout, Line, Members, Pack, Package, Pattern, Purpose, Range, Replacement,
+    Source, Stated, Text, Workspace,
     toml::{Item, Root},
 };
 
@@ -33,31 +34,32 @@ struct Pyproject;
 
 impl Pack for Pyproject {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
         let document = Root::read(text)?;
         let document = document.item();
         let workspace = document.at(&["tool", "uv", "workspace"]).map(|workspace| {
             let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
-            let out = texts("exclude").map(|path| format!("!{path}"));
-            let mut workspace = Workspace::new(texts("members").map(str::to_owned).chain(out));
+            let out = texts("exclude").map(|path| Pattern::Exclude(path.to_owned()));
+            let members = texts("members").map(|path| Pattern::Include(path.to_owned()));
             // Those of the root are for all that do not say it themselves.
             let sources = document.at(SOURCES).into_iter().flat_map(Item::entries);
-            let sources =
-                sources.flat_map(|(key, how)| sourced(&named(key.name, key.line.into()), how));
-            workspace.instead.extend(sources.map(Replacement::from));
-            workspace
+            let sources = sources.flat_map(|(key, how)| sourced(&named(key.name, key.line), how));
+            Workspace {
+                replacements: sources.map(Replacement::of).collect(),
+                ..Workspace::of(Members::of(members.chain(out)))
+            }
         });
         let instead = document.at(&["tool", "uv", "override-dependencies"]).into_iter();
-        let instead = instead.flat_map(listed).map(Replacement::from);
+        let instead = instead.flat_map(listed).map(Replacement::of);
         let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
         let name = text_at(&["project", "name"]).or_else(|| text_at(&["tool", "poetry", "name"]));
-        Ok(Manifest {
+        Ok(Package {
             // `PyYAML` is `yaml` in code, and only an installed one says so.
             called: None,
-            roots: vec![String::new(), "src".to_owned()],
+            layout: Layout { roots: vec!["".into(), "src".into()], ..Layout::default() },
             dependencies: needed(document),
             workspace,
-            ..Manifest::new(name.map(normal))
+            ..Package::named(name.map(normal))
         }
         .replacing(instead))
     }
@@ -70,14 +72,14 @@ fn needed(document: Item) -> Vec<Dependency> {
     let mut all = Vec::new();
     for (list, purpose) in LISTS {
         let list = document.at(list).into_iter().flat_map(listed);
-        all.extend(list.map(|one| one.of(purpose)));
+        all.extend(list.map(|one| Dependency { purpose: Some(purpose), ..one }));
     }
     for (name, purpose) in GROUPS {
         // An extra is what who takes the package may ask for.
         let optional = name == GROUPS[0].0;
         let groups = document.at(name).into_iter().flat_map(Item::entries);
         let lists = groups.flat_map(|(_, list)| listed(list));
-        all.extend(lists.map(|one| Dependency { optional, ..one.of(purpose) }));
+        all.extend(lists.map(|one| Dependency { optional, purpose: Some(purpose), ..one }));
     }
     let stated = all.len();
     let groups = document.at(&["tool", "poetry", "group"]).into_iter().flat_map(Item::entries);
@@ -86,7 +88,7 @@ fn needed(document: Item) -> Vec<Dependency> {
     for (table, purpose) in tables.chain(groups) {
         // Python itself is no package.
         for (key, how) in table.entries().filter(|(key, _)| key.name != "python") {
-            let own = named(key.name, key.line.into()).of(purpose);
+            let own = Dependency { purpose: Some(purpose), ..named(key.name, key.line) };
             let same =
                 |one: &Dependency| (&one.package, one.purpose) == (&own.package, own.purpose);
             match all[..stated].iter().position(same) {
@@ -113,8 +115,8 @@ fn normal(name: &str) -> String {
     parts.collect::<Vec<_>>().join("-").to_lowercase()
 }
 
-fn named(name: &str, line: u32) -> Dependency {
-    Dependency { called: None, ..Dependency::new(&normal(name), line) }
+fn named(name: &str, line: Line) -> Dependency {
+    Dependency { called: Called::Unnamed, ..Dependency::on(&normal(name), line) }
 }
 
 /// Where uv says what is taken from where.
@@ -123,41 +125,40 @@ const SOURCES: &[&str] = &["tool", "uv", "sources"];
 /// `one`, from where `how`, a version or a table, says; from each of several, by where it runs:
 /// one at least.
 fn sourced(one: &Dependency, how: Item) -> Vec<Dependency> {
-    let each = how
-        .items()
-        .flat_map(|how| sourced(&Dependency { line: how.line().into(), ..one.clone() }, how));
-    let each: Vec<_> = each.map(|one| Dependency { version: Version::Unknown, ..one }).collect();
+    let each =
+        how.items().flat_map(|how| sourced(&Dependency { line: how.line(), ..one.clone() }, how));
+    let each: Vec<_> = each.map(|one| Dependency { requirement: Stated::Unknown, ..one }).collect();
     if !each.is_empty() {
         return each;
     }
     let said = |key| how.at(&[key]).and_then(Item::text);
     let source = match (said("git").or_else(|| said("url")), said("path")) {
-        _ if how.at(&["workspace"]).and_then(Item::boolean) == Some(true) => Source::Project,
+        _ if how.at(&["workspace"]).and_then(Item::boolean) == Some(true) => Source::Member,
         (Some(address), _) => Source::Address(address.to_owned()),
-        (_, Some(path)) => Source::Directory(path.to_owned()),
+        (_, Some(path)) => Source::Local(path.into()),
         // Another registry.
         _ => one.source.clone(),
     };
-    let version = match how.text().or_else(|| said("version")) {
+    let requirement = match how.text().or_else(|| said("version")) {
         // Only somewhere: elsewhere it may be another.
-        _ if said("markers").or_else(|| said("python")).is_some() => Version::Unknown,
-        Some(version) => Version::read(Some(version)),
-        None => one.version.clone(),
+        _ if said("markers").or_else(|| said("python")).is_some() => Stated::Unknown,
+        Some(version) => Range::written(Some(version)).into(),
+        None => one.requirement.clone(),
     };
     // Poetry's extras.
     let optional = one.optional || how.at(&["optional"]).and_then(Item::boolean) == Some(true);
-    vec![Dependency { source, version, optional, ..one.clone() }]
+    vec![Dependency { source, requirement, optional, ..one.clone() }]
 }
 
 /// What the list `value` says is needed. What is not text includes another group, which is there
 /// itself.
 fn listed(value: Item) -> impl Iterator<Item = Dependency> {
-    value.items().filter_map(|one| Some(dependency(one.text()?, one.line().into())))
+    value.items().filter_map(|one| Some(dependency(one.text()?, one.line())))
 }
 
 /// `requests[socks]>=2; os_name == "nt"` or `name @ https://…`:
 /// <https://packaging.python.org/en/latest/specifications/dependency-specifiers/>.
-fn dependency(text: &str, line: u32) -> Dependency {
+fn dependency(text: &str, line: Line) -> Dependency {
     let end = text.find(|it: char| !it.is_ascii_alphanumeric() && !"-_.".contains(it));
     let (name, rest) = text.split_at(end.unwrap_or(text.len()));
     let rest = rest.trim_start();
@@ -169,18 +170,18 @@ fn dependency(text: &str, line: u32) -> Dependency {
         return Dependency { source: Source::Address(address), ..own };
     }
     let (version, only) = rest.split_once(';').unwrap_or((rest, ""));
-    let version = match only.trim() {
-        "" => Version::read(Some(version.trim().trim_matches(['(', ')']))),
+    let requirement = match only.trim() {
+        "" => Range::written(Some(version.trim().trim_matches(['(', ')']))).into(),
         // Only somewhere: elsewhere it may be another.
-        _ => Version::Unknown,
+        _ => Stated::Unknown,
     };
-    Dependency { version, ..own }
+    Dependency { requirement, ..own }
 }
 
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use pack::{Purpose, Source, Text, Version};
+    use pack::{Line, Purpose, Range, Source, Stated, Text};
 
     use pack::Pack as _;
 
@@ -188,15 +189,16 @@ mod tests {
 
     #[test]
     fn takes_a_requirement_apart() {
-        let socks = dependency("requests[socks]>=2, <3", 1);
+        let line = Line::from(1);
+        let socks = dependency("requests[socks]>=2, <3", line);
         assert_eq!(
-            (&*socks.package, socks.version),
-            ("requests", Version::Is(">=2, <3".to_owned()))
+            (&*socks.package, socks.requirement),
+            ("requests", Range::written(Some(">=2, <3")).into())
         );
-        let some = dependency("requests==1; os_name == \"nt\"", 1);
-        assert_eq!(some.version, Version::Unknown);
-        assert_eq!(dependency("Py_YAML", 1).package, "py-yaml");
-        let far = dependency("far @ https://x.y/far.zip ; python_version > \"3\"", 1);
+        let some = dependency("requests==1; os_name == \"nt\"", line);
+        assert_eq!(some.requirement, Stated::Unknown);
+        assert_eq!(dependency("Py_YAML", line).package, "py-yaml");
+        let far = dependency("far @ https://x.y/far.zip ; python_version > \"3\"", line);
         assert_eq!(far.source, Source::Address("https://x.y/far.zip".to_owned()));
     }
 
@@ -222,8 +224,8 @@ mod tests {
             all.collect::<Vec<_>>(),
             [
                 ("hatchling", &Source::Registry, Some(Purpose::Build)),
-                ("near", &Source::Directory("../near".to_owned()), Some(Purpose::Use)),
-                ("own", &Source::Project, Some(Purpose::Use)),
+                ("near", &Source::Local("../near".into()), Some(Purpose::Use)),
+                ("own", &Source::Member, Some(Purpose::Use)),
                 ("far", &Source::Address("https://x.y/far".to_owned()), Some(Purpose::Development)),
             ]
         );

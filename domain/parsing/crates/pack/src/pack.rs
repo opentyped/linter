@@ -1,10 +1,6 @@
 use anyhow::Result;
 
-use crate::{
-    Fit, Mapping, Text,
-    module::bindings::opentyped::packages::manifests::{Manifest, Workspace},
-    refusal::Refusal,
-};
+use crate::{Fit, Mapping, Package, Range, Text, Version, Workspace, refusal::Refusal};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.
@@ -15,7 +11,7 @@ pub trait Pack {
     /// # Errors
     ///
     /// When it cannot be read, or the manager has no manifest.
-    fn manifest(_: &Text, _: &[Text]) -> Result<Manifest> {
+    fn manifest(_: &Text, _: &[Text]) -> Result<Package> {
         Err(Refusal::Manifest.into())
     }
 
@@ -39,7 +35,7 @@ pub trait Pack {
 
     /// Whether a package of `version`, if it says one, is what `range` asks for.
     #[must_use]
-    fn fits(_: Option<&str>, _: &str) -> Fit {
+    fn fits(_: Option<&Version>, _: &Range) -> Fit {
         Fit::Unknown
     }
 }

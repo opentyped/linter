@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Fit, Key, Manifest, Offer, Pack, Parent, Place, Purpose, Reach, Replacement,
-    Source, Text, Version, Workspace,
+    Called, Dependency, Entry, Fit, Key, Layout, Members, Offer, Offers, Pack, Package, Parent,
+    Path, Pattern, Purpose, Range, Replacement, Source, Stated, Text, Version, Workspace,
     toml::{Item, Root},
 };
 use semver::{Version as Exact, VersionReq};
@@ -20,7 +20,7 @@ struct Cargo;
 
 impl Pack for Cargo {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
         let document = Root::read(text)?;
         let document = document.item();
         let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
@@ -34,43 +34,40 @@ impl Pack for Cargo {
             let targets = document.at(&["target"]).into_iter().flat_map(Item::entries);
             // Which it is of two that differ is for who builds it.
             let some = targets.flat_map(|(_, target)| listed(target, table));
-            let some = some.map(|one| Dependency { version: Version::Unknown, ..one });
+            let some = some.map(|one| Dependency { requirement: Stated::Unknown, ..one });
             let all = listed(document, table).chain(some);
-            all.map(|one| one.of(purpose(*of))).collect::<Vec<_>>()
+            all.map(|one| Dependency { purpose: Some(purpose(*of)), ..one }).collect::<Vec<_>>()
         });
         let name = text_at(&["package", "name"]).map(written);
         let library = text_at(&["lib", "name"]).map(str::to_owned);
-        let (roots, entries) = roots(document);
         let workspace = document.at(&["workspace"]);
-        let parent = match text_at(&["package", "workspace"]) {
-            Some(path) => Parent::At(Place { path: path.to_owned(), name: None, version: None }),
-            None if workspace.is_none() => Parent::Nearest,
-            None => Parent::None,
+        let inherits = match text_at(&["package", "workspace"]) {
+            Some(path) => Some(Parent::At { path: path.into(), name: None, version: None }),
+            None if workspace.is_none() => Some(Parent::Nearest),
+            None => None,
         };
-        Ok(Manifest {
+        let version = match document.at(&["package", "version"]) {
+            Some(version) => {
+                version.text().map_or(Stated::Unknown, |it| Version::written(Some(it)).into())
+            }
+            None => Version::written(Some("0.0.0")).into(),
+        };
+        Ok(Package {
             // Code calls a package as its library, which is called as the package if not said.
             called: library.or_else(|| name.clone()),
-            parent,
+            version,
+            inherits,
             workspace: workspace.map(together),
-            roots,
-            programs: vec!["src/bin".to_owned()],
-            entries,
+            layout: layout(document),
             dependencies: dependencies.collect(),
-            reach: Reach::Needed,
-            version: match document.at(&["package", "version"]) {
-                Some(version) => {
-                    version.text().map_or(Version::Unknown, |it| Version::Is(it.to_owned()))
-                }
-                None => Version::Is("0.0.0".to_owned()),
-            },
-            ..Manifest::new(name)
+            ..Package::named(name)
         }
         .replacing(patched(document)))
     }
 
     /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
-    fn fits(version: Option<&str>, range: &str) -> Fit {
-        match (VersionReq::parse(range), version.map(Exact::parse)) {
+    fn fits(version: Option<&Version>, range: &Range) -> Fit {
+        match (VersionReq::parse(range.as_ref()), version.map(|it| Exact::parse(it.as_ref()))) {
             (Ok(range), Some(Ok(version))) => range.matches(&version).into(),
             _ => Fit::Unknown,
         }
@@ -82,12 +79,14 @@ pack::module!(Cargo);
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
 fn together(workspace: Item) -> Workspace {
     let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
-    let out = texts("exclude").flat_map(|path| [format!("!{path}"), format!("!{path}/**")]);
-    let members = texts("members").map(str::to_owned);
-    let packages = std::iter::once("**".to_owned()).chain(out).chain(members);
-    let offers = listed(workspace, TABLES[0].0);
-    let offers = offers.map(|what| Offer { name: what.called.clone().unwrap_or_default(), what });
-    Workspace { offers: offers.collect(), ..Workspace::new(packages) }
+    let out = texts("exclude").flat_map(|path| [path.to_owned(), format!("{path}/**")]);
+    let members = texts("members").map(|path| Pattern::Include(path.to_owned()));
+    let patterns = std::iter::once(Pattern::Include("**".to_owned()));
+    let patterns = patterns.chain(out.map(Pattern::Exclude)).chain(members);
+    let offers = workspace.at(&[TABLES[0].0]).into_iter().flat_map(Item::entries);
+    let offers = offers
+        .map(|(key, how)| Offer { name: written(key.name), dependency: dependency(key, how) });
+    Workspace { offers: Offers::Known(offers.collect()), ..Workspace::of(Members::of(patterns)) }
 }
 
 /// `[patch.crates-io]`, or of another place packages are taken from.
@@ -97,8 +96,8 @@ fn patched(document: Item) -> impl Iterator<Item = Replacement> {
         let published = registry.name == "crates-io";
         packages.entries().map(move |(key, how)| Replacement {
             // One of another place is not told from the rest by its name.
-            of: if published { Version::Unsaid } else { Version::Unknown },
-            fitting: true,
+            version: if published { Stated::Unsaid } else { Stated::Unknown },
+            when_fits: true,
             by: dependency(key, how),
         })
     })
@@ -111,7 +110,7 @@ fn written(name: &str) -> String {
 
 /// `src`, and wherever else a library or program is said to start; the library's file, when it
 /// is said.
-fn roots(document: Item) -> (Vec<String>, Vec<Entry>) {
+fn layout(document: Item) -> Layout {
     let mut roots = vec!["src".to_owned()];
     let programs = document.at(&["bin"]).into_iter().flat_map(Item::items);
     let starts = document.at(&["lib"]).into_iter().chain(programs);
@@ -120,8 +119,12 @@ fn roots(document: Item) -> (Vec<String>, Vec<Entry>) {
         roots.extend(Some(root).filter(|root| !roots.contains(root)));
     }
     let library = document.at(&["lib", "path"]).and_then(Item::text).into_iter();
-    let entry = |path: &str| Entry { name: String::new(), path: path.to_owned() };
-    (roots, library.map(entry).collect())
+    let entry = |path: &str| Entry { name: String::new(), path: path.into() };
+    Layout {
+        roots: roots.into_iter().map(Path::from).collect(),
+        programs: vec!["src/bin".into()],
+        entries: library.map(entry).collect(),
+    }
 }
 
 /// What the table called `table` in `value` says is needed.
@@ -137,31 +140,33 @@ fn dependency(key: Key, how: Item) -> Dependency {
     let source = match (said("git"), said("path")) {
         _ if inherits => Source::Inherited(written(key.name)),
         (Some(address), _) => Source::Address(address.to_owned()),
-        (_, Some(path)) => Source::Directory(path.to_owned()),
+        (_, Some(path)) => Source::Local(path.into()),
         _ => Source::Registry,
     };
     let other = said("package");
     Dependency {
-        called: Some(written(key.name)),
-        renamed: other.is_some(),
-        version: match Version::read(how.text().or_else(|| said("version"))) {
+        called: match other {
+            Some(_) => Called::Renamed(written(key.name)),
+            None => Called::Package(written(key.name)),
+        },
+        requirement: match Range::written(how.text().or_else(|| said("version"))) {
             // Any: only what is inherited has it from above.
-            Version::Unsaid if !inherits => Version::Unknown,
+            None if !inherits => Stated::Unknown,
             // One of another registry is another package.
-            _ if said("registry").is_some() => Version::Unknown,
-            said => said,
+            _ if said("registry").is_some() => Stated::Unknown,
+            range => range.into(),
         },
         source,
         optional: how.at(&["optional"]).and_then(Item::boolean) == Some(true),
         // As it is published, and named in a spec; code calls it as `called` says.
-        ..Dependency::new(other.unwrap_or(key.name), key.line.into())
+        ..Dependency::on(other.unwrap_or(key.name), key.line)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result};
-    use pack::{Parent, Purpose, Source, Text, Version};
+    use pack::{Called, Line, Offers, Parent, Purpose, Source, Stated, Text};
 
     use pack::Pack as _;
 
@@ -187,19 +192,26 @@ mod tests {
     fn says_what_it_needs() -> Result<()> {
         let said = Cargo::manifest(&Text::from(TEXT), &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
-        assert_eq!((said.roots.len(), &*said.entries[0].path), (2, "lib/lib.rs"));
-        assert!(matches!(said.parent, Parent::Nearest));
-        let all = said.dependencies.iter().chain(said.instead.iter().map(|one| &one.by));
-        let find = |called: &str| all.clone().find(|one| one.called.as_deref() == Some(called));
+        assert_eq!(said.layout.roots.len(), 2);
+        assert_eq!(said.layout.entries[0].path, "lib/lib.rs".into());
+        assert_eq!(said.inherits, Some(Parent::Nearest));
+        let all = said.dependencies.iter().chain(said.replacements.iter().map(|one| &one.by));
+        let find = |name: &str| {
+            let called = |one: &&pack::Dependency| match &one.called {
+                Called::Package(it) | Called::Renamed(it) => it == name,
+                Called::Unnamed => false,
+            };
+            all.clone().find(called)
+        };
         assert!(
             find("serde").is_some_and(|one| one.source == Source::Inherited("serde".to_owned()))
         );
-        assert!(
-            find("web").is_some_and(|one| one.package == "ureq" && one.renamed && one.line == 9)
-        );
-        assert!(find("near").is_some_and(|one| one.source == Source::Directory("../near".into())));
+        assert!(find("web").is_some_and(|one| one.package == "ureq"
+            && one.called == Called::Renamed("web".to_owned())
+            && one.line == Line::from(9)));
+        assert!(find("near").is_some_and(|one| one.source == Source::Local("../near".into())));
         let far = find("far").context("no `far`")?;
-        assert_eq!((&far.version, far.purpose), (&Version::Unknown, Some(Purpose::Development)));
+        assert_eq!((&far.requirement, far.purpose), (&Stated::Unknown, Some(Purpose::Development)));
         assert!(find("log").is_some());
         Ok(())
     }
@@ -208,8 +220,9 @@ mod tests {
     fn shares_what_a_workspace_has() -> Result<()> {
         let said = Cargo::manifest(&Text::from("[workspace.dependencies]\nserde = \"1\""), &[])?;
         let shared = said.workspace.context("is no workspace")?;
-        assert_eq!(shared.offers[0].what.version, Version::Is("1".to_owned()));
-        assert!(matches!(said.parent, Parent::None));
+        let Offers::Known(offers) = shared.offers else { anyhow::bail!("offers more") };
+        assert_eq!(offers[0].dependency.requirement, pack::Range::written(Some("1")).into());
+        assert_eq!(said.inherits, None);
         Ok(())
     }
 }

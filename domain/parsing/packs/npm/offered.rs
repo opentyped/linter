@@ -5,7 +5,7 @@ use pack::{Entry, json::Value};
 /// `exports`, or else what `types` and `main` say. Where there are `exports`, nothing else of the
 /// package is to be had.
 pub(crate) fn entries(document: Value) -> Vec<Entry> {
-    let entry = |name: &str, path: &str| Entry { name: name.to_owned(), path: path.to_owned() };
+    let entry = |name: &str, path: &str| Entry { name: name.to_owned(), path: path.into() };
     let Some(exports) = document.at("exports") else {
         let whole = ["types", "typings", "main"].into_iter();
         return whole.filter_map(|key| Some(entry("", document.at(key)?.text()?))).collect();

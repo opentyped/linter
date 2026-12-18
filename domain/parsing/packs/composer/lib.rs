@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Fit, Key, Line, Manifest, Pack, Purpose, Replacement, Source, Text, Version,
-    Workspace,
+    Called, Dependency, Fit, Key, Line, Members, Pack, Package, Pattern, Purpose, Range,
+    Replacement, Source, Text, Version, Workspace,
     json::{Document, Value},
 };
 
@@ -15,7 +15,7 @@ struct Composer;
 
 impl Pack for Composer {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
         let document = Document::strict(text)?;
         let document = document.root();
         let listed = |(table, purpose): &(&str, Purpose)| {
@@ -24,10 +24,11 @@ impl Pack for Composer {
             let packages = packages.filter(|(key, _)| key.name.contains('/'));
             let one = |(key, how): (Key, Value)| Dependency {
                 // Code names namespaces, whatever their package is called.
-                called: None,
-                version: Version::read(how.text()),
-                source: Source::Together,
-                ..Dependency::new(key.name, key.line.into()).of(*purpose)
+                called: Called::Unnamed,
+                requirement: Range::written(how.text()).into(),
+                purpose: Some(*purpose),
+                source: Source::Linked,
+                ..Dependency::on(key.name, key.line)
             };
             packages.map(one).collect::<Vec<_>>()
         };
@@ -36,23 +37,24 @@ impl Pack for Composer {
         // One of another registry is as published as any.
         let far = repositories.iter().filter(|(_, kind, _)| !matches!(*kind, "path" | "composer"));
         let far = far.map(|(line, _, url)| Dependency {
-            called: None,
+            called: Called::Unnamed,
             source: Source::Address((*url).to_owned()),
-            ..Dependency::new(url, (*line).into())
+            ..Dependency::on(url, *line)
         });
-        Ok(Manifest {
+        let members = Members::of(local.map(|(.., url)| Pattern::written(url)));
+        Ok(Package {
             called: None,
-            version: Version::read(document.at("version").and_then(Value::text)),
-            workspace: Some(Workspace::new(local.map(|(.., url)| (*url).to_owned()))),
+            version: Version::written(document.at("version").and_then(Value::text)).into(),
+            workspace: Some(Workspace::of(members)),
             dependencies: TABLES.iter().flat_map(listed).collect(),
-            instead: far.map(Replacement::from).collect(),
-            ..Manifest::new(document.at("name").and_then(Value::text).map(str::to_owned))
+            replacements: far.map(Replacement::of).collect(),
+            ..Package::named(document.at("name").and_then(Value::text).map(str::to_owned))
         })
     }
 
     /// A package that is in a directory of `repositories` is taken from there, or not at all:
     /// <https://getcomposer.org/doc/articles/repository-priorities.md>.
-    fn fits(_: Option<&str>, _: &str) -> Fit {
+    fn fits(_: Option<&Version>, _: &Range) -> Fit {
         Fit::Yes
     }
 }
@@ -85,8 +87,8 @@ mod tests {
             "repositories": [{ "type": "vcs", "url": "https://x.y/z" }, { "packagist.org": false }] }"#;
         let said = Composer::manifest(&Text::from(text), &[])?;
         assert_eq!((said.dependencies.len(), &*said.dependencies[0].package), (1, "a/b"));
-        assert_eq!(said.instead[0].by.source, Source::Address("https://x.y/z".to_owned()));
-        assert_eq!(said.instead.len(), 1);
+        let far = Source::Address("https://x.y/z".to_owned());
+        assert_eq!(said.replacements.iter().map(|one| &one.by.source).collect::<Vec<_>>(), [&far]);
         Ok(())
     }
 }
