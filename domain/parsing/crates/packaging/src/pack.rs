@@ -98,9 +98,9 @@ impl Pack {
         said.map_err(|error| anyhow!(error))
     }
 
-    /// Whether a package of `version`, if it says one, is what `needed` asks for.
-    pub(crate) fn fits(&self, version: Option<&str>, needed: &str) -> Result<Answer> {
-        let fit = self.call(|module, store| module.call_fits(store, version, needed))?;
+    /// Whether a package of `version`, if it says one, is one that `requirement` takes.
+    pub(crate) fn fits(&self, version: Option<&str>, requirement: &str) -> Result<Answer> {
+        let fit = self.call(|module, store| module.call_fits(store, version, requirement))?;
         Ok(match fit {
             Fit::Yes => Answer::Yes,
             Fit::No => Answer::No,

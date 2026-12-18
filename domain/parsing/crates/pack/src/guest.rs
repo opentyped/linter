@@ -25,8 +25,8 @@ impl<T: Pack> Guest for T {
         mapping.map_err(|error| format!("{error:#}"))
     }
 
-    fn fits(version: Option<String>, range: String) -> Fit {
-        <T as Pack>::fits(version.as_deref(), &range)
+    fn fits(version: Option<String>, requirement: String) -> Fit {
+        <T as Pack>::fits(version.as_deref(), &requirement)
     }
 }
 

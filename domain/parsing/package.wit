@@ -127,7 +127,7 @@ interface manifests {
     record replacement {
         /// Which version of the package it replaces.
         version: version,
-        /// Whether it is taken only where its own version fits what is needed.
+        /// Whether it is taken only where its own version fits the requirement.
         when-fits: bool,
         /// What is taken in its place: the replaced package, from elsewhere or of another version.
         by: dependency,
@@ -152,7 +152,7 @@ interface manifests {
 
     /// When a workspace takes its own member for what another member needs.
     enum linking {
-        /// Where its version fits what is needed.
+        /// Where its version fits the requirement.
         when-fits,
         /// Never: what is needed is taken from the registry.
         never,
@@ -214,7 +214,7 @@ interface manifests {
         installed,
     }
 
-    /// Whether a version is one that a range takes.
+    /// Whether a version is one that a requirement takes.
     enum fit {
         yes,
         no,
@@ -325,6 +325,6 @@ world packager {
     export manifest: func(text: string, above: list<string>) -> result<%package, string>;
     /// What the file that is `text`, and only says what a workspace is, says.
     export workspace: func(text: string) -> result<workspace, string>;
-    /// Whether a package of `version`, if it says one, is one that `range` takes.
-    export fits: func(version: option<string>, range: string) -> fit;
+    /// Whether a package of `version`, if it says one, is one that `requirement` takes.
+    export fits: func(version: option<string>, requirement: string) -> fit;
 }

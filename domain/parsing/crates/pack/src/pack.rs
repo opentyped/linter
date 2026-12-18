@@ -33,7 +33,7 @@ pub trait Pack {
         bail!("nothing here has such names")
     }
 
-    /// Whether a package of `version`, if it says one, is one that `range` takes: both as
+    /// Whether a package of `version`, if it says one, is one that `requirement` takes: both as
     /// written, without the blanks around them.
     #[must_use]
     fn fits(_: Option<&str>, _: &str) -> Fit {
