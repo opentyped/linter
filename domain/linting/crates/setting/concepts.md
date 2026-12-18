@@ -1,12 +1,15 @@
 # Concepts: a line of the spec, and what it says to its reader
 
-A line is a form, the `Config` its rule is given. Its reader asks for its parts, and each part is marked read as it
-is given. When the reader is done, whatever was left unread is a `Refusal`. Apart from the form there are two small
-things the spec needs: the four `Level`s, and the doc a file begins with.
+A line is a form, the `Setting` its reader is given. Its reader asks for its parts, and each part is ticked as it
+is given. When the reader is done, whatever was left unticked is a `Refusal`. Apart from the form there is one small
+thing both sides need: what a file says of itself, its `about`.
 
-The type of a line is `Config`, not `Line`: `sdk` gives both to every rule, and its `Line` is already a line of a
-source file. The spec reads its own words (`layer`, `rule`, `describe`…) with its own reader of KDL, and makes a
-`Config` only of a line a rule checks.
+The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and its `Line` is already a line of a
+source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
+its line: it makes one of each line, and refuses what it leaves unread in the same words.
+
+How general a layer is, its `Level`, is not here: it is the spec's (`spec::Level`), and a rule is given the
+contract's twin of it (`sdk::layer::Level`).
 
 ## 1. The concepts
 
@@ -16,8 +19,8 @@ source file. The spec reads its own words (`layer`, `rule`, `describe`…) with 
 |---|---|---|---|---|---|
 | name | the first word of a line | how a refusal names its line | a `String`: `names` | — | — |
 | key | the key of a property | how a property is named in a refusal | a `String`: `case` | — | — |
-| `Fraction` | a number with a fraction | being finite | a 64-bit float | `Fraction::new(number)` → one, or none when not finite; its number | — |
-| `Value` | a value written in the spec | being exactly one of four kinds | `Whole` (64-bit signed), `Fraction`, `Text` or `Flag` | which it is; shown as the spec writes it: `3`, `0.5`, `"forty"`, `#true`; as JSON | `Fraction` |
+| `Float` | a number written with a point | being finite | a 64-bit float | `Float::new(number)` → one, or none when not finite; its number | — |
+| `Value` | a value written in the spec | being exactly one of four kinds, KDL's but `#null` | `Integer` (64-bit signed), `Float`, `Text` or `Flag` | which it is; shown as the spec writes it: `3`, `0.5`, `"forty"`, `#true`; as JSON | `Float` |
 
 A name and a key are their text: nobody asks more of them, and each refusal writes them in its own sentence.
 
@@ -28,13 +31,14 @@ what reads itself from a text, as `word::Case` and the `each` rule's `Pattern` d
 left out is an `Option` of it. Whether a value is of the kind is the type's answer, in serde's words. A new kind is
 a new type that is `Deserialize`; nothing here changes.
 
-### Levels, and what a file says of itself
+### What a file says of itself
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
-| `Level` | how general a layer is | the four levels, their order, their words | `Std`, `External`, `Domain` or `Entrypoint` | `word.parse()` → a level, or a `NoLevel`; shown as its word, `domain`; compared, the most general least | — |
-| `NoLevel` | a word that names no level | the sentence of that refusal | the word | shown as `` `core` is no level: std, external, domain, entrypoint, the most general first `` | `Level` |
-| doc | what a file says of itself | which lines of a file are its own words | — | `doc(source)` → the text, its `//!` taken off; empty when there is none | — |
+| about | what a file says of itself | which lines of a file are its own words | — | `about(source)` → the text, its `//!` taken off; empty when there is none | — |
+
+It is here only because both sides link this crate: `sdk::rule!` gives it as a rule's `about`, and the spec's
+glossary reads its own text with it.
 
 ### What can go wrong
 
@@ -44,12 +48,12 @@ shown as what is said after the line's name. It needs `Value`, and serde's error
 | Fault | Holds | Told, of `` `x` `` |
 |---|---|---|
 | `NotText` | the value found | `` `x`: expected text, found 3 `` |
-| `NotOne` | — | `` `x` takes one name `` |
+| `NotOneArgument` | — | `` `x` takes one name `` |
 | `WrongKind` | the key, and serde's error | `` `x`: `max` is something else: invalid type: string "forty", expected u32 `` |
 | `MissingProperty` | the key | ``` `x` takes `max=` ``` |
 | `UnreadArgument` | the first argument | `` `x` takes no argument: 3 `` |
 | `UnreadProperty` | the key of the first unread | ``` `x` has no property `cas` ``` |
-| `UnreadInside` | the name of the first line inside | ``` `x` has nothing inside it, not `except` ``` |
+| `UnreadLine` | the name of the first line inside | ``` `x` has nothing inside it, not `except` ``` |
 
 `Refusal`: what the person who wrote the spec is told of one line. It holds the line's name and a `Fault`, and is
 shown as one sentence: the name, then the fault's words. It carries no line number: the spec writes that before it.
@@ -57,125 +61,123 @@ shown as one sentence: the name, then the fault's words. It carries no line numb
 
 ### Entities, each with what of it was read
 
-The marks are the state here. A `Mark` only ever goes from unread to read. It is a `OnceLock`, as the spec's checks,
+The ticks are the state here. A `Tick` is made once and never taken back. It is a `OnceLock`, as the spec's checks,
 which hold their lines, are shared by threads; it is never written into text, so a line read back from text has
-read nothing. Two lines
-written the same are still two lines, each read on its own.
+read nothing. Two lines written the same are still two lines, each read on its own.
 
-- **`Arguments`**: the values written after a line's name, read as a whole. It holds them in order and one mark.
-  Every ask marks all of them read, even an ask that is then refused. It is asked `values()` → the values;
-  `texts()` → the texts, or `NotText` with the first that is not one; `text()` → the one text, `NotText`, or
-  `NotOne`, kind judged before count; `unread()` → the first argument if never asked, or none. It needs `Value`,
-  `Mark` and `Fault`.
-- **`Property`**: the value written after a key. It holds a `Value` and one mark. It is asked `read::<T>()` → the
-  value as a `T`, or serde's error, marking it read either way; `is_read()`. It needs `Value` and `Mark`.
+- **`Arguments`**: the values written after a line's name, read as a whole. It holds them in order and one tick.
+  Every ask ticks all of them, even an ask that is then refused. It is asked `values()` → the values;
+  `texts()` → the texts, or `NotText` with the first that is not one; `one()` → the one text, `NotText`, or
+  `NotOneArgument`, kind judged before count; `unread()` → the first argument if never asked, or none. It needs
+  `Value`, `Tick` and `Fault`.
+- **`Property`**: the value written after a key. It holds a `Value` and one tick. It is asked `read::<T>()` → the
+  value as a `T`, or serde's error, ticking it either way; `is_read()`. It needs `Value` and `Tick`.
 - **`PropertyMap`**: the properties written on a line, by key. It is asked `get::<T>(key)` → the `T`;
   `MissingProperty` when not written and `T` takes nothing (an `Option` takes nothing, as `None`); or `WrongKind`.
-  Asking for a key not written marks nothing. `unread()` → the key of a property not read: the first by key, the
+  Asking for a key not written ticks nothing. `unread()` → the key of a property not read: the first by key, the
   same each time. It needs `Property` and `Fault`.
-- **`Config`**: one line of the spec, as written. It alone answers for the line as a whole: it names each fault of
+- **`Setting`**: one line of the spec, as written. It alone answers for the line as a whole: it names each fault of
   its parts in a `Refusal`, and is what is written as text. It holds a name, `Arguments`, a `PropertyMap`, the lines
-  inside in order, and one mark: whether the lines inside were asked for. It is asked:
+  inside in order, and one tick: whether the lines inside were asked for. It is asked:
   - `name()`;
-  - `values()`, `texts()`, `text()`, `prop::<T>(key)`: its parts' answers, each fault a refusal of its name;
-  - `inside()` → the lines inside, in order, marking only that they were asked for;
+  - `arguments()`, `texts()`, `argument()`, `property::<T>(key)`: its parts' answers, each fault a refusal of its
+    name;
+  - `inside()` → the lines inside, in order, ticking only that they were asked for;
   - `unread()` → the first refusal of what was never read, or none.
 
-  It is `Serialize` and `Deserialize`, which is its text. It needs `Arguments`, `PropertyMap`, `Value`, `Mark`,
-  `Fault`, `Refusal`, and `Config` for the lines inside.
+  It is `Serialize` and `Deserialize`, which is its text. It needs `Arguments`, `PropertyMap`, `Value`, `Tick`,
+  `Fault`, `Refusal`, and `Setting` for the lines inside.
 
 ## 2. How the smaller make the larger
 
 ```
-Config
+Setting
 ├── name
-├── Arguments ── Value*, Mark
-├── PropertyMap ── key → Property ── Value, Mark
-├── Config*                              (inside: a line is made of smaller lines, a tree)
-└── Mark                                 (whether the lines inside were asked for)
+├── Arguments ── Value*, Tick
+├── PropertyMap ── key → Property ── Value, Tick
+├── Setting*                             (inside: a line is made of smaller lines, a tree)
+└── Tick                                 (whether the lines inside were asked for)
 Refusal ── name, Fault
 Fault ── Value, key, serde's error
-NoLevel ── Level            doc
+about
 ```
 
 ## 3. The order
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | `Fraction`, `Mark`, `Level`, `doc` | nothing |
-| 1 | `Value`, `NoLevel` | `Value`: `Fraction`. `NoLevel`: `Level` |
+| 0 | `Float`, `Tick`, `about` | nothing |
+| 1 | `Value` | `Float` |
 | 2 | `Fault` | `Value` |
-| 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Mark`, `Fault`. `Property`: `Value`, `Mark` |
+| 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Tick`, `Fault`. `Property`: `Value`, `Tick` |
 | 4 | `PropertyMap` | `Property`, `Fault` |
-| 5 | `Config` | layers 0–4, and the lines inside |
+| 5 | `Setting` | layers 0–4, and the lines inside |
 
 Every need points to a lower layer. `Arguments`, `Property` and `PropertyMap` do not know the line they belong to:
-they give a `Fault`, or serde's error, and the `Config` names it. `Level` does not know `Fault`: it gives a
-`NoLevel`, which the spec holds in its own reason. The one self-reference is a `Config` holding the lines inside it:
-a tree, one concept.
+they give a `Fault`, or serde's error, and the `Setting` names it. The one self-reference is a `Setting` holding the
+lines inside it: a tree, one concept.
 
-Modules, none needing one above it: `fraction`, `value`, `mark`, `level` (`Level` and its
-`NoLevel`), `doc`, `fault`, `refusal`, `arguments`, `property`, `properties` (`PropertyMap`), `config`. `level` and
-`doc` stand alone: the spec and rules use them without a line.
+Modules, none needing one above it: `float`, `value`, `tick`, `about`, `fault`, `refusal`, `arguments`, `property`,
+`properties` (`PropertyMap`), `setting`. `about` stands alone: the spec and rules use it without a line.
 
 ## 4. Main flows
 
 ```
 a reader reads its line                          -- names case="snake" max=40
-  case: Option<Case> = config.prop("case")?      -- snake | none | refusal
-  max: u32 = config.prop("max")?                 -- 40 | refusal
-  for inner in config.inside(): read inner       -- each the same way
+  case: Option<Case> = setting.property("case")? -- snake | none | refusal
+  max: u32 = setting.property("max")?            -- 40 | refusal
+  for inner in setting.inside(): read inner      -- each the same way
 whoever holds the line, once the reader is done:
-  config.unread()                                -- none, or the one refusal told
+  setting.unread()                               -- none, or the one refusal told
 
-config.prop::<T>(key):
+setting.property::<T>(key):
   properties.get::<T>(key)
     p = the property at key          or   -> T from nothing (None), or MissingProperty(key)
     p.read::<T>()
-      mark p read
+      tick p
       T from p's value, by serde     or   -> WrongKind(key, serde's error)
   a fault f                               -> Refusal(name, f)
 
-config.texts():                                  -- avoids "a" "b"
+setting.texts():                                 -- avoids "a" "b"
   arguments.texts()
-    mark all read
+    tick all
     the first that is not a Text v        -> NotText(v)
     the texts
   a fault f                               -> Refusal(name, f)
 
-config.text():                                   -- returns "Result"
-  arguments.text()
+setting.argument():                              -- returns "Result"
+  arguments.one()
     arguments.texts()                     -> NotText(v), as above
-    count is not 1                        -> NotOne
+    count is not 1                        -> NotOneArgument
     the text
   a fault f                               -> Refusal(name, f)
 
-config.values():
+setting.arguments():
   arguments.values()
-    mark all read
+    tick all
     the values, as written
 
-config.unread():
+setting.unread():
   arguments.unread() is a                 -> Refusal(name, UnreadArgument(a))
   properties.unread() is k                -> Refusal(name, UnreadProperty(k))
     the first by key that is not read
-  inside never asked, first is l          -> Refusal(name, UnreadInside(l's name))
+  inside never asked, first is l          -> Refusal(name, UnreadLine(l's name))
   for inner in inside, in order:             -- reached only when asked, or none inside
      inner.unread() is r                  -> r
   none
 
-the spec reads a level                           -- describe domain "what it is about"
-  word.parse::<Level>()
-    the one of the four whose word is word -> that level
-    else                                  -> NoLevel(word)
-  a NoLevel n                             -> the spec's refusal of its line, holding n
+the spec reads one of its own lines              -- language "rust"
+  node.read(keep, reader)
+    setting = the line, with the lines inside that keep keeps
+    reader(setting)                       -- asks it as a rule would
+    setting.unread() is r                 -> the spec's refusal of the line, saying r
 
 running a rule apart:
-  host: t = serde_json::to_string(config)
-  rule: config = serde_json::from_str(t)     -- has read nothing
-        check(config, …);  config.unread()
+  host: t = serde_json::to_string(setting)
+  rule: setting = serde_json::from_str(t)    -- has read nothing
+        check(setting, …);  setting.unread()
 
-doc(source):
+about(source):
   for each line of source, from the first, while it begins //!:
      take off //!, then one space if one follows
   those lines, joined by line breaks         -- empty when there is none
@@ -189,9 +191,9 @@ doc(source):
 own (a case, a pattern) gives its type a `FromStr`, and a `Deserialize` by it; then its fault is told with the line
 and the key like any other.
 
-**`Value`.** It is closed: these four are what the spec writes. It is read back from JSON trying a whole number
-first, as a fraction would take `3` too. A fifth would be added to `Value`, to how it is
-shown and to its JSON, and to the spec, which reads KDL into it.
+**`Value`.** It is closed: these four are what the spec writes. It is read back from JSON trying an integer first,
+as a float would take `3` too. A fifth would be added to `Value`, to how it is shown and to its JSON, and to the
+spec, which reads KDL into it.
 
 **`Fault`.** It is closed: one case each, each with its own words, in one place. A new fault is one
 more case and its sentence; nothing that makes the others changes.
@@ -199,26 +201,26 @@ more case and its sentence; nothing that makes the others changes.
 ## Decided
 
 - Whoever holds the line when the reader is done asks `unread`. For a rule run apart, that is `sdk`, on the rule's
-  side, which read the line back.
+  side, which read the line back. For a line of the spec's own, it is the spec.
 - When several properties were not read, the one told is the first by key: the properties are kept by key, and
   the requirement asks one, the same each time.
-- Asking for the lines inside marks only that they were asked for. Every line inside is given; none is chosen.
-- `text()` judges kind before count, as the code did: `returns 3 4` is `` `returns`: expected text, found 3 ``.
+- Asking for the lines inside ticks only that they were asked for. Every line inside is given; none is chosen.
+- `argument()` judges kind before count, as the code did: `returns 3 4` is `` `returns`: expected text, found 3 ``.
 - A property not written, asked for as what may not be left out, names the key alone, as the requirement says:
   `` `lines` takes `max=` ``. Serde's words are told only of a value written of the wrong kind, and are the
   words of that refusal: `` `lines`: `max` is something else: invalid type: string "forty", expected u32 ``.
-- The read mark of a property is the property's own: it is read once asked for by its key, whether it is then
+- The tick of a property is the property's own: it is read once asked for by its key, whether it is then
   given or refused.
 - A value is shown as the spec writes it: yes or no as `#true` and `#false`, a text in double quotes and a number as
-  JSON writes them, which for what the spec takes is as KDL writes them: `0.5`, `2.0`. A fraction is finite: the spec
+  JSON writes them, which for what the spec takes is as KDL writes them: `0.5`, `2.0`. A float is finite: the spec
   gives no number too large, and no `#inf`, `#-inf` or `#nan`.
-- The text is the JSON serde makes of a `Config`: `{"name", "arguments": [values], "properties": {key: value},
-  "inside": [lines]}`. A text is a JSON string, a whole number an integer, a fraction a number with a point or an
+- A float stays a kind of value though no reader asks for one: the spec writes `2.0`, and a rule that asks for a
+  `u32` refuses it with serde's words, as it would a text. Without it the spec would refuse the line before any
+  rule saw it, in other words.
+- The text is the JSON serde makes of a `Setting`: `{"name", "arguments": [values], "properties": {key: value},
+  "inside": [lines]}`. A text is a JSON string, an integer a JSON integer, a float a number with a point or an
   exponent, yes or no a boolean. It is not checked when read back: the linter wrote it. Read back, a line has read
-  nothing, and its name, arguments, properties and lines inside are those written out.
-- A level is shown as its word, `domain`; `linter` writes it in brackets after a layer, `` [domain]``.
-- `NoLevel` is the level's own answer of why. The spec holds it in its refusal of the line:
-  `` `core` is no level: std, external, domain, entrypoint, the most general first ``.
-- A doc line begins with `//!` at its very first character. A line ends at `\n`, and a `\r` before that is part of
-  the break. Only one space after `//!` is taken off; a tab after it is kept. `//!` alone is an empty line of the
-  doc.
+  nothing, and its name, arguments, properties and lines inside are those written out. The contract's field that
+  carries it is still called `config`: rules built apart are bound to that name.
+- An `about` line begins with `//!` at its very first character. A line ends at `\n`, and a `\r` before that is part
+  of the break. Only one space after `//!` is taken off; a tab after it is kept. `//!` alone is an empty line of it.
