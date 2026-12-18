@@ -1,9 +1,6 @@
 //! Finds its way in a codebase, for people and scripts.
 
-use std::{
-    io::{Write as _, stdout},
-    path::PathBuf,
-};
+use std::{io::stdout, path::PathBuf};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -41,22 +38,21 @@ fn main() -> Result<()> {
     match query {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;
-            line(&format!("{} is indexed", index.root().display()));
+            io::line(&mut stdout(), &format!("{} is indexed", index.root().display()))?;
         }
         Command::Watch => {
             let index = Index::open(&directory, &cache)?;
-            line(&format!("{} is watched", index.root().display()));
-            Watcher::new(&index)?.run(|| line("the code changed, and is indexed"))?;
+            io::line(&mut stdout(), &format!("{} is watched", index.root().display()))?;
+            let changed = || Ok(io::line(&mut stdout(), "the code changed, and is indexed")?);
+            Watcher::new(&index)?.run(changed)?;
         }
         Command::Question(question) => {
             let answer = question.answer(&Index::open(&directory, &cache)?)?;
-            line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
+            io::line(
+                &mut stdout(),
+                &if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() },
+            )?;
         }
     }
     Ok(())
-}
-
-/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
-fn line(text: &str) -> bool {
-    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }

@@ -13,6 +13,7 @@ arch = { path = "domain/linting/crates/arch" }
 setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
 text = { path = "packages/text" }
+io = { path = "packages/io" }
 packaging = { path = "domain/parsing/crates/packaging" }
 source = { path = "domain/parsing/crates/source" }
 wasm = { path = "domain/parsing/crates/wasm" }

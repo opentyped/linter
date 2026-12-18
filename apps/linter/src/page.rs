@@ -3,7 +3,7 @@
 
 mod map;
 
-use std::{net::Ipv4Addr, path::Path};
+use std::{io::Write, net::Ipv4Addr, path::Path};
 
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
@@ -18,14 +18,20 @@ use map::Map;
 /// The page, as `npm run build` in `page` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/page/dist");
 
-/// Serves it on `port`, of the repository `directory` is in, until the program ends; `say` tells where.
-pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -> Result<()> {
+/// Serves it on `port`, of the repository `directory` is in, until the program ends; where is told to `out`, and
+/// served all the same when nobody reads it any more.
+pub(crate) fn serve(
+    directory: &Path,
+    cache: &Cache,
+    port: u16,
+    out: &mut impl Write,
+) -> Result<()> {
     Arch::open(directory, cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     // Port 0 is any that is free.
     let port = server.server_addr().to_ip().context("it has no IP address")?.port();
-    say(&format!("http://localhost:{port}"));
+    io::line(out, &format!("http://localhost:{port}"))?;
     for request in server.incoming_requests() {
         let open = || Arch::open(directory, cache);
         let answer = match request.url() {

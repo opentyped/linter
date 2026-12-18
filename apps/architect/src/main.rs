@@ -1,11 +1,7 @@
 //! `architect`: says how to have agents judge and describe a codebase, each as one of an agent's own, with the
 //! tools of `mcp`. The linter says whether what they did holds.
 
-use std::{
-    io::{Write as _, stdout},
-    path::PathBuf,
-    process::ExitCode,
-};
+use std::{io::stdout, path::PathBuf, process::ExitCode};
 
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
@@ -43,15 +39,17 @@ fn main() -> Result<ExitCode> {
     let cache = Cache::locate()?;
     match command {
         Command::Question(question) => {
-            line(&question.answer(&directory, &cache)?);
+            io::line(&mut stdout(), &question.answer(&directory, &cache)?)?;
         }
         Command::Notes { names } => {
             let (team, index) = (Team::open(&directory, &cache)?, Index::open(&directory, &cache)?);
             let asked =
                 team.names().filter(|name| names.is_empty() || names.contains(&name.to_string()));
-            for name in asked {
-                for note in &index.store().notes().find_by_author(name.as_ref())? {
-                    line(&noted(note));
+            let notes = asked.map(|name| index.store().notes().find_by_author(name.as_ref()));
+            for note in notes.collect::<Result<Vec<_>, _>>()?.iter().flatten() {
+                // Nobody reads any more.
+                if !io::line(&mut stdout(), &noted(note))? {
+                    break;
                 }
             }
         }
@@ -62,9 +60,4 @@ fn main() -> Result<ExitCode> {
 /// What was noted, and where.
 fn noted(note: &Note) -> String {
     format!("{}\n  {}: {}", note.anchor(), note.author, note.text)
-}
-
-/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
-fn line(text: &str) -> bool {
-    writeln!(stdout(), "{}", text.trim_end()).is_ok()
 }
