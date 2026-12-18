@@ -1,5 +1,5 @@
 use std::{
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -16,13 +16,11 @@ pub(crate) enum Program {
 
 impl Program {
     /// The program `name` is, asked for in `directory` of the repository at `root`: one with a
-    /// `/` is looked for there, and in each directory above it to the root.
+    /// `/`, which stays in the repository, is looked for there, and in each directory above it
+    /// to the root.
     pub(crate) fn find(name: &str, directory: &Path, root: &Path) -> Result<Self, Refusal> {
         if !name.contains('/') {
             return Ok(Self::System(name.to_owned()));
-        }
-        if !is_inside(name) {
-            return Err(Refusal::Outside(name.to_owned()));
         }
         let above = directory.ancestors().take_while(|above| above.starts_with(root));
         let found = above.map(|above| above.join(name)).find(|file| file.is_file());
@@ -38,7 +36,7 @@ impl Program {
             Self::Repository(name, file) => (name, Command::new(file)),
         };
         let output = command.args(args).current_dir(directory).output();
-        let output = output.map_err(|error| Refusal::Failed(name.clone(), error))?;
+        let output = output.map_err(|error| Refusal::NotStarted(name.clone(), error))?;
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
         Ok(Output {
             // Ended by a signal: no status.
@@ -47,9 +45,4 @@ impl Program {
             stderr: text(&output.stderr),
         })
     }
-}
-
-/// Whether `path`, from a directory of the repository, stays in it: it goes down only.
-pub(crate) fn is_inside(path: &str) -> bool {
-    Path::new(path).components().all(|part| matches!(part, Component::Normal(_)))
 }

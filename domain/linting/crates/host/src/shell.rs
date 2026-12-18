@@ -1,14 +1,11 @@
 mod program;
 mod refusal;
 
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 use spec::Command;
 
-use self::{
-    program::{Program, is_inside},
-    refusal::Refusal,
-};
+use self::{program::Program, refusal::Refusal};
 use crate::guest::bindings::opentyped::linter::process::{Host, Output};
 
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
@@ -40,12 +37,14 @@ impl Shell {
         Ok(())
     }
 
-    /// `directory` of the repository, from the root, where it stays in it.
-    fn directory(&self, directory: &str) -> Result<PathBuf, Refusal> {
-        if !is_inside(directory) {
-            return Err(Refusal::Outside(directory.to_owned()));
+    /// `program` asked for in `directory`, both from the root, where both stay in the
+    /// repository: a program with a `/` is a file of it.
+    fn find(&self, program: &str, directory: &str) -> Result<(Program, PathBuf), Refusal> {
+        let directory = self.root.join(inside(directory)?);
+        if program.contains('/') {
+            inside(program)?;
         }
-        Ok(self.root.join(directory))
+        Ok((Program::find(program, &directory, &self.root)?, directory))
     }
 }
 
@@ -61,9 +60,15 @@ impl Host for Shell {
         directory: String,
     ) -> Result<Output, String> {
         let ran = self.permit(&program, &args).and_then(|()| {
-            let directory = self.directory(&directory)?;
-            Program::find(&program, &directory, &self.root)?.run(&args, &directory)
+            let (program, directory) = self.find(&program, &directory)?;
+            program.run(&args, &directory)
         });
         ran.map_err(|refusal| refusal.to_string())
     }
+}
+
+/// `path`, from a directory of the repository, where it stays in it: it goes down only.
+fn inside(path: &str) -> Result<&str, Refusal> {
+    let down = Path::new(path).components().all(|part| matches!(part, Component::Normal(_)));
+    if down { Ok(path) } else { Err(Refusal::Outside(path.to_owned())) }
 }
