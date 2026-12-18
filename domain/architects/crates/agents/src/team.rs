@@ -157,10 +157,12 @@ impl Team {
             )
         });
         parts.extend(subject.map(|subject| {
-            format!(
-                "Your subject is what is in `{}`: judge that. Look anywhere else that helps you understand it.",
-                subject.directory
-            )
+            let around = if one.reads.is_empty() {
+                " Look anywhere else that helps you understand it."
+            } else {
+                ""
+            };
+            format!("Your subject is what is in `{}`: judge that.{around}", subject.directory)
         }));
         parts.push(one.ends());
         if !missing.is_empty() {
