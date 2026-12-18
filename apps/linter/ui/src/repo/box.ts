@@ -136,6 +136,20 @@ export function plain(flows: Flow[]): Set<Flow> {
   return new Set(flows.filter((flow) => !implied(flow)));
 }
 
+/**
+ * The box of the package `files` are in, as the map is grouped: the outermost that holds the first
+ * of them it can, and only files of that package. Grouped by cluster, it is the part of the package
+ * in that file's cluster.
+ */
+export function home(boxes: Box[], files: File[]): Box | null {
+  for (const file of files) {
+    const own = (box: Box) => box.files.every((other) => other.home === file.home);
+    const found = boxes.find((box) => box.files.includes(file) && own(box));
+    if (found) return found;
+  }
+  return null;
+}
+
 /** The packages `box` uses, or is used by, itself left out. */
 export function ties(box: Box, side: "uses" | "usedBy"): Tie[] {
   const inside = new Set(box.files);

@@ -11,8 +11,7 @@ import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
 import { Search } from "./panel/search";
 import { Strays } from "./panel/stray";
-import type { Grouping } from "./repo/box";
-import * as home from "./repo/home";
+import { type Grouping, home } from "./repo/box";
 import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
 import type { Tie } from "./repo/tie";
@@ -106,7 +105,7 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
   const files = file ? [file] : (box?.files ?? null);
   // A package has a box of its own, or one in each cluster its files are in.
   const openPackage = (tie: Tie) => {
-    const found = home.box(layout.boxes, tie.files);
+    const found = home(layout.boxes, tie.files);
     if (found) onSelect(found.key);
   };
   return (
