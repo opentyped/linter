@@ -11,8 +11,8 @@ use crate::{guest::run::Run, layout::locate};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
-    /// A file does not parse from a line on, or at all: from line 0.
-    ParseStop(&'a File),
+    /// A file does not parse from `line` on, or at all.
+    ParseStop { path: &'a str, line: Option<Line> },
     /// Two layers beside each other both have `file`, and `more` files beside it.
     Overlap { first: &'a Layer, later: &'a Layer, file: Path, more: usize },
     /// A path of a layer where no file is.
@@ -40,7 +40,12 @@ pub(crate) enum Fault<'a> {
 impl<'a> Fault<'a> {
     /// The files of `graph` that do not parse.
     pub(crate) fn parse_stops(graph: &'a Graph) -> Vec<Self> {
-        graph.files.iter().filter(|file| file.broken.is_some()).map(Self::ParseStop).collect()
+        let stop = |file: &'a File| {
+            // At 0, none of it parses.
+            let line = file.broken?;
+            Some(Self::ParseStop { path: &file.path, line: (line > 0).then(|| Line::from(line)) })
+        };
+        graph.files.iter().filter_map(stop).collect()
     }
 
     /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
@@ -146,10 +151,9 @@ impl<'a> Fault<'a> {
     /// the line that says what is wrong.
     pub(crate) fn finding(self) -> Finding {
         match self {
-            Self::ParseStop(file) => {
-                let line = file.broken.filter(|line| *line > 0).map(Line::from);
+            Self::ParseStop { path, line } => {
                 let message = "does not parse from here: that part is not checked".to_owned();
-                Finding::new("parse", &file.path, line, message)
+                Finding::new("parse", path, line, message)
                     .hint("fix it, or `ignore` it in arch.spec")
             }
             Self::Overlap { first, later, file, more } => {
