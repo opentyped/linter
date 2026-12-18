@@ -3,7 +3,9 @@
 
 mod location;
 mod pin;
-mod pins;
 pub mod runtime;
 
-pub use self::{location::Location, pin::Pin, pins::PinMap};
+pub use self::{
+    location::Location,
+    pin::{Pin, PinMap},
+};
