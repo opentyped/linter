@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 arch.workspace = true
+clap.workspace = true
 globset.workspace = true
 include_dir.workspace = true
 index.workspace = true

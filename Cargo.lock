@@ -23,6 +23,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "arch",
+ "clap",
  "globset",
  "include_dir",
  "index",
