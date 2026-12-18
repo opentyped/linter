@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder, Languages, digest};
-use store::{Encoder, Store, Symbols, about};
+use store::{Encoder, Store, Symbol, about};
 
 use crate::{
     definition::{Definition, Part},
@@ -132,7 +132,7 @@ impl Index {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn about(&self, question: &str, max: usize) -> Result<Symbols> {
+    pub fn about(&self, question: &str, max: usize) -> Result<Vec<Symbol>> {
         let model = self.model()?;
         let vector = model.and_then(|model| model.vectors(&[question.to_owned()]).pop());
         about(&self.store, question, vector.as_deref(), max)

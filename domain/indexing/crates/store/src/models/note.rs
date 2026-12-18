@@ -1,7 +1,5 @@
 //! What somebody said of a place in the code. It stays when the code is read again.
 
-use std::ops::Deref;
-
 /// One.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -24,25 +22,13 @@ impl Note {
     }
 }
 
-/// Several, the oldest first.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Notes(pub Vec<Note>);
-
-impl Deref for Notes {
-    type Target = [Note];
-
-    fn deref(&self) -> &[Note] {
-        &self.0
-    }
-}
-
 /// How they are kept.
 pub mod db {
     use anyhow::Result;
     use rusqlite::Row;
     use sea_query::{Expr, ExprTrait as _, Order, Query};
 
-    use super::{Note, Notes};
+    use super::Note;
     use crate::{
         Store,
         db::{rows, run},
@@ -81,7 +67,7 @@ pub mod db {
     }
 
     /// Those that are so, by where they are of, the oldest first.
-    fn get(store: &Store, is: Expr) -> Result<Notes> {
+    fn get(store: &Store, is: Expr) -> Result<Vec<Note>> {
         let query = Query::select()
             .columns(ALL)
             .from(Column::Table)
@@ -89,7 +75,7 @@ pub mod db {
             .order_by(Column::Path, Order::Asc)
             .order_by(Column::Id, Order::Asc)
             .take();
-        store.read(|on| rows(on, &query, Note::read)).map(Notes)
+        store.read(|on| rows(on, &query, Note::read))
     }
 
     /// All that was said, by where it is of.
@@ -97,7 +83,7 @@ pub mod db {
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn every(store: &Store) -> Result<Notes> {
+    pub fn every(store: &Store) -> Result<Vec<Note>> {
         get(store, Expr::val(true))
     }
 
@@ -106,7 +92,7 @@ pub mod db {
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn by(store: &Store, author: &str) -> Result<Notes> {
+    pub fn by(store: &Store, author: &str) -> Result<Vec<Note>> {
         get(store, Expr::col(Column::Author).eq(author))
     }
 
@@ -129,7 +115,7 @@ pub mod db {
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn of(store: &Store, path: &str) -> Result<Notes> {
+    pub fn of(store: &Store, path: &str) -> Result<Vec<Note>> {
         get(store, Expr::col(Column::Path).eq(path))
     }
 }

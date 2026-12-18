@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Index;
 use anyhow::{Result, ensure};
-use store::{Note, Symbol, Symbols, mention, note, symbol, usage};
+use store::{Note, Symbol, mention, note, symbol, usage};
 
 use crate::found::{Around, Noted, Use};
 
@@ -12,7 +12,7 @@ pub(crate) struct Reader<'a>(pub(crate) &'a Index);
 
 impl Reader<'_> {
     /// The `max` things that `question` is most about.
-    pub(crate) fn about(self, question: &str, max: u32) -> Result<Symbols> {
+    pub(crate) fn about(self, question: &str, max: u32) -> Result<Vec<Symbol>> {
         let found = self.0.about(question, max as usize)?;
         ensure!(!found.is_empty(), "nothing here is about that: ask in other words");
         Ok(found)
@@ -37,7 +37,7 @@ impl Reader<'_> {
     pub(crate) fn like(self, one: &Symbol, max: usize) -> Result<Vec<Symbol>> {
         let callable = |one: &Symbol| ["function", "method"].contains(&one.kind.as_str());
         let text = self.0.folder.lines(&one.path, one.lines)?;
-        let found = self.0.about(&text, max.saturating_mul(4))?.0.into_iter();
+        let found = self.0.about(&text, max.saturating_mul(4))?.into_iter();
         let found = found.filter(|other| {
             let same = other.kind == one.kind || callable(one) && callable(other);
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
@@ -82,7 +82,7 @@ impl Reader<'_> {
                 || path == within
                 || path.strip_prefix(within).is_some_and(|rest| rest.starts_with('/'))
         };
-        for note in note::db::every(store)?.0.into_iter().filter(|note| inside(&note.path)) {
+        for note in note::db::every(store)?.into_iter().filter(|note| inside(&note.path)) {
             if !places.contains_key(&note.path) {
                 let there = symbol::db::of_file(store, &note.path)?;
                 let names = there.iter().map(|one| symbol::db::whole(store, one));

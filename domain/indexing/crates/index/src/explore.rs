@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
-use store::{Symbol, Symbols, usage};
+use store::{Symbol, usage};
 
 use crate::{
     found::{Excerpt, Explored, Piece, Place},
@@ -15,7 +15,7 @@ const ROOM: usize = 24_000;
 const WHOLE: u32 = 60;
 
 /// `found`, with its code as far as there is room for it, and how it hangs together.
-pub(crate) fn explore(reader: Reader, found: &Symbols) -> Result<Explored> {
+pub(crate) fn explore(reader: Reader, found: &[Symbol]) -> Result<Explored> {
     // What is in something that is shown whole is shown with it.
     let is_shown = |one: &&Symbol| !found.iter().any(|it| it.holds(one) && is_whole(it, found));
     let mut room = ROOM;

@@ -1,7 +1,5 @@
 //! How far a change goes: what uses something, what uses that, and so on.
 
-use std::ops::Deref;
-
 use crate::Symbol;
 
 /// Something it goes to.
@@ -11,18 +9,6 @@ pub struct Reached {
     pub depth: u32,
     /// What.
     pub symbol: Symbol,
-}
-
-/// All of it, the nearest first.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Reach(pub Vec<Reached>);
-
-impl Deref for Reach {
-    type Target = [Reached];
-
-    fn deref(&self) -> &[Reached] {
-        &self.0
-    }
 }
 
 /// How it is found.
@@ -35,7 +21,7 @@ pub mod db {
         SelectStatement, UnionType, WithClause,
     };
 
-    use super::{Reach, Reached};
+    use super::Reached;
     use crate::{
         Store, Symbol,
         db::rows,
@@ -134,7 +120,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn of(store: &Store, one: &Symbol, most: u32) -> Result<Reach> {
+    pub fn of(store: &Store, one: &Symbol, most: u32) -> Result<Vec<Reached>> {
         let start = Query::select().column("id").expr(Expr::val(0)).from(START).take();
         let mut next = used(at(REACH, DEPTH).add(1));
         next.and_where(at(REACH, DEPTH).lt(most));
@@ -161,7 +147,7 @@ pub mod db {
             .cte(table(REACH, &["id", DEPTH], reach))
             .to_owned();
         let read = |row: &Row| Ok(Reached { symbol: Symbol::read(row, 0)?, depth: row.get(8)? });
-        store.read(|on| rows(on, &with.query(found), read)).map(Reach)
+        store.read(|on| rows(on, &with.query(found), read))
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses; or is

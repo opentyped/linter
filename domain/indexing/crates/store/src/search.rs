@@ -6,7 +6,7 @@ use anyhow::Result;
 use graph::Kind;
 
 use crate::{
-    Store, Symbol, Symbols,
+    Store, Symbol,
     models::{meaning, symbol, word},
 };
 
@@ -23,7 +23,12 @@ const DEEP: u32 = 1000;
 /// # Errors
 ///
 /// When the store cannot be read.
-pub fn about(store: &Store, question: &str, vector: Option<&[f32]>, max: usize) -> Result<Symbols> {
+pub fn about(
+    store: &Store,
+    question: &str,
+    vector: Option<&[f32]>,
+    max: usize,
+) -> Result<Vec<Symbol>> {
     let mut rankings = vec![word::db::about(store, question, DEEP)?];
     rankings.extend(vector.map(|vector| meaning::db::near(store, vector, DEEP)).transpose()?);
     let (mut symbols, mut files) = (BTreeMap::new(), BTreeMap::new());
@@ -45,5 +50,5 @@ pub fn about(store: &Store, question: &str, vector: Option<&[f32]>, max: usize) 
     // A file or an `impl` is shown by what is in it.
     let whole = [Kind::File, Kind::Impl].map(Kind::as_str);
     let is = |one: &Result<Symbol>| !one.as_ref().is_ok_and(|it| whole.contains(&it.kind.as_str()));
-    found.filter(is).take(max).collect::<Result<_>>().map(Symbols)
+    found.filter(is).take(max).collect()
 }

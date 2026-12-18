@@ -1,7 +1,5 @@
 //! Something declared: a function, a type, a file.
 
-use std::ops::Deref;
-
 /// One.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Symbol {
@@ -37,18 +35,6 @@ impl Symbol {
     }
 }
 
-/// Several, in the order they were asked for.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Symbols(pub Vec<Symbol>);
-
-impl Deref for Symbols {
-    type Target = [Symbol];
-
-    fn deref(&self) -> &[Symbol] {
-        &self.0
-    }
-}
-
 /// How they are kept.
 pub mod db {
     use std::collections::HashMap;
@@ -61,7 +47,7 @@ pub mod db {
         extension::sqlite::SqliteBinOper,
     };
 
-    use super::{Symbol, Symbols};
+    use super::Symbol;
     use crate::{
         Store,
         db::{fill, rows, run},
@@ -111,8 +97,8 @@ pub mod db {
             .take()
     }
 
-    fn get(store: &Store, query: &SelectStatement) -> Result<Symbols> {
-        store.read(|on| rows(on, query, |row| Symbol::read(row, 0))).map(Symbols)
+    fn get(store: &Store, query: &SelectStatement) -> Result<Vec<Symbol>> {
+        store.read(|on| rows(on, query, |row| Symbol::read(row, 0)))
     }
 
     fn is_one_of(kinds: &[Kind]) -> Expr {
@@ -126,7 +112,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn named(store: &Store, name: &str, max: u32) -> Result<Symbols> {
+    pub fn named(store: &Store, name: &str, max: u32) -> Result<Vec<Symbol>> {
         let name = name.to_lowercase();
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
@@ -157,7 +143,7 @@ pub mod db {
         let at = |path: &str| Expr::col((File::Table, File::Path)).eq(path);
         let mut file = query();
         file.and_where(at(name)).and_where(is_one_of(&[Kind::File]));
-        if let Some(file) = get(store, &file)?.0.pop() {
+        if let Some(file) = get(store, &file)?.pop() {
             return Ok(file);
         }
         let (path, own) = name.rsplit_once(':').unwrap_or(("", name));
@@ -175,7 +161,7 @@ pub mod db {
             .and_where(is_one_of(&[Kind::Impl, Kind::File]).not())
             .and_where_option((!path.is_empty()).then(|| at(path)))
             .order_by((Column::Table, Column::Id), Order::Asc);
-        let mut found = get(store, &query)?.0;
+        let mut found = get(store, &query)?;
         if own.contains('.') {
             let mut wholes =
                 found.iter().map(|one| whole(store, one)).collect::<Result<Vec<_>>>()?.into_iter();
@@ -200,7 +186,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn within(store: &Store, path: &str) -> Result<Symbols> {
+    pub fn within(store: &Store, path: &str) -> Result<Vec<Symbol>> {
         let mut query = query();
         query
             .and_where(Expr::col((File::Table, File::Path)).eq(path))
@@ -215,7 +201,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn unused(store: &Store, directory: &str) -> Result<Symbols> {
+    pub fn unused(store: &Store, directory: &str) -> Result<Vec<Symbol>> {
         let own = || Expr::col((Column::Table, Column::Id));
         // Of two that are called the same, which is meant may be for a system or a setting to say.
         let (namesake, _) = other();
@@ -299,7 +285,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn of_file(store: &Store, path: &str) -> Result<Symbols> {
+    pub fn of_file(store: &Store, path: &str) -> Result<Vec<Symbol>> {
         let mut query = query();
         query
             .and_where(Expr::col((File::Table, File::Path)).eq(path))
@@ -315,7 +301,7 @@ pub mod db {
     pub fn with(store: &Store, id: u32) -> Result<Symbol> {
         let mut query = query();
         query.and_where(Expr::col((Column::Table, Column::Id)).eq(id));
-        match get(store, &query)?.0.pop() {
+        match get(store, &query)?.pop() {
             Some(one) => Ok(one),
             None => bail!("the code was read again: ask once more"),
         }

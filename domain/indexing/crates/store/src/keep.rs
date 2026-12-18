@@ -10,7 +10,7 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     Store,
     models::{
-        file::{self, File, Files},
+        file::{self, File},
         meaning::{self, Meaning},
         mention, symbol, usage,
         word::{self, Words},
@@ -62,7 +62,7 @@ impl Store {
                 language: file.language.as_ref().map(|it| it.name().to_owned()),
                 test: file.test,
             };
-            file::db::add(on, Files((0..).zip(&graph.files).map(file).collect()))?;
+            file::db::add(on, (0..).zip(&graph.files).map(file).collect())?;
             let marks: HashMap<u32, Vec<u8>> =
                 texts.iter().map(|text| (text.node, mark(text))).collect();
             symbol::db::add(on, graph, &marks)?;

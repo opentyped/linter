@@ -1,7 +1,5 @@
 //! A place where a name is written, and it is not known of what: it may be of anything of that name.
 
-use std::ops::Deref;
-
 use crate::Symbol;
 
 /// One.
@@ -13,18 +11,6 @@ pub struct Mention {
     pub line: u32,
 }
 
-/// Several, in the order of the code.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Mentions(pub Vec<Mention>);
-
-impl Deref for Mentions {
-    type Target = [Mention];
-
-    fn deref(&self) -> &[Mention] {
-        &self.0
-    }
-}
-
 /// How they are kept.
 pub mod db {
     use anyhow::Result;
@@ -32,7 +18,7 @@ pub mod db {
     use rusqlite::Connection;
     use sea_query::{Expr, ExprTrait as _, IntoIden as _, Order, Query};
 
-    use super::{Mention, Mentions};
+    use super::Mention;
     use crate::{
         Store, Symbol,
         db::{fill, rows, run},
@@ -46,17 +32,17 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn maybe(store: &Store, one: &Symbol) -> Result<Mentions> {
+    pub fn maybe(store: &Store, one: &Symbol) -> Result<Vec<Mention>> {
         if one.kind == Kind::File.as_str() {
-            return Ok(Mentions::default());
+            return Ok(Vec::new());
         }
         let callable = [Kind::Function, Kind::Method].iter().any(|kind| kind.as_str() == one.kind);
-        let called = if callable { get(store, one, true)? } else { Mentions::default() };
+        let called = if callable { get(store, one, true)? } else { Vec::new() };
         if called.is_empty() { get(store, one, false) } else { Ok(called) }
     }
 
     /// Those of the name of `one`; only where that is `called`, or all.
-    fn get(store: &Store, one: &Symbol, called: bool) -> Result<Mentions> {
+    fn get(store: &Store, one: &Symbol, called: bool) -> Result<Vec<Mention>> {
         let of_file = Expr::col((File::Table, File::Id)).equals((Symbols::Table, Symbols::File));
         let by = Expr::col((Symbols::Table, Symbols::Id)).equals((Column::Table, Column::By));
         let mut query = Query::select()
@@ -74,7 +60,7 @@ pub mod db {
         }
         let read =
             |row: &rusqlite::Row| Ok(Mention { by: Symbol::read(row, 0)?, line: row.get(8)? });
-        store.read(|on| rows(on, &query, read)).map(Mentions)
+        store.read(|on| rows(on, &query, read))
     }
 
     /// Forgets all of them.

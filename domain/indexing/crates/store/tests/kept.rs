@@ -9,7 +9,7 @@ use anyhow::Result;
 use graph::Document;
 use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
-use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
+use store::{Code, Encoder, Note, Store, Symbol, about, note, symbol, usage};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -85,7 +85,7 @@ fn code_is_found_again() -> Result<()> {
     let save = symbol::db::one(&store, "save")?;
     assert_eq!((save.path.as_str(), save.lines), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
-        assert_eq!(symbol::db::named(&store, name, 9)?, Symbols(vec![save.clone()]), "{name}");
+        assert_eq!(symbol::db::named(&store, name, 9)?, std::slice::from_ref(&save), "{name}");
     }
     let users = usage::db::of(&store, &save)?;
     assert_eq!((users.len(), users[0].by.name.as_str(), users[0].line), (1, "pay", 7));
@@ -93,7 +93,8 @@ fn code_is_found_again() -> Result<()> {
     let used = usage::db::by(&store, &symbol::db::one(&store, "shop.x")?)?;
     assert_eq!(used[0].of.as_ref(), Some(&save));
     // By its words, whatever form they have, and by what it means.
-    let names = |found: Symbols| -> Vec<String> { found.0.into_iter().map(|it| it.name).collect() };
+    let names =
+        |found: Vec<Symbol>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
     assert_eq!(names(about(&store, "who is keeping what?", None, 9)?), ["save"]);
     assert_eq!(names(about(&store, "", Some(&[0.0, 1.0]), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
@@ -112,7 +113,7 @@ fn code_is_found_again() -> Result<()> {
     assert!(
         symbol::db::one(&store, "save").is_err() && about(&store, "keeping", None, 9)?.is_empty()
     );
-    assert_eq!(note::db::of(&store, "bank.x")?, Notes(vec![says]));
+    assert_eq!(note::db::of(&store, "bank.x")?, [says]);
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
     drop(store);
@@ -140,10 +141,10 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     drop(before);
     let store = Store::open(&path)?;
     let [path, symbol, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
-    assert_eq!(note::db::every(&store)?, Notes(vec![Note { path, symbol, author, text }]));
+    assert_eq!(note::db::every(&store)?, [Note { path, symbol, author, text }]);
     // Who looks again says it again.
     note::db::forget(&store, "me", &["bank.x".to_owned()])?;
-    assert_eq!(note::db::every(&store)?, Notes(Vec::new()));
+    assert!(note::db::every(&store)?.is_empty());
     // The code is read again, and a table of the form before is no more.
     assert!(!store.is_of("first")? && symbol::db::one(&store, "save").is_err());
     let tables = "select count(*) from sqlite_schema where name = 'gone'";

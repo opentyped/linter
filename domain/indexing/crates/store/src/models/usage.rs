@@ -1,7 +1,5 @@
 //! One thing using another.
 
-use std::ops::Deref;
-
 use crate::Symbol;
 
 /// One.
@@ -21,18 +19,6 @@ pub struct Usage {
     pub library: Option<String>,
 }
 
-/// Several, as they are written.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Usages(pub Vec<Usage>);
-
-impl Deref for Usages {
-    type Target = [Usage];
-
-    fn deref(&self) -> &[Usage] {
-        &self.0
-    }
-}
-
 /// How they are kept.
 pub mod db {
     use anyhow::Result;
@@ -43,7 +29,7 @@ pub mod db {
         UnionType, WithClause,
     };
 
-    use super::{Usage, Usages};
+    use super::Usage;
     use crate::{
         Store, Symbol,
         db::{fill, rows, run},
@@ -114,7 +100,7 @@ pub mod db {
     }
 
     /// Those that `filter` leaves, where `inside` is `of` and all that is in it.
-    fn get(store: &Store, of: &Symbol, filter: Expr) -> Result<Usages> {
+    fn get(store: &Store, of: &Symbol, filter: Expr) -> Result<Vec<Usage>> {
         let below = Query::select()
             .column((Symbols::Table, Symbols::Id))
             .from(Symbols::Table)
@@ -132,7 +118,7 @@ pub mod db {
             .to_owned();
         let used = query().and_where(filter).take();
         let query = WithClause::new().recursive(true).cte(inside).to_owned().query(used);
-        store.read(|on| rows(on, &query, Usage::read)).map(Usages)
+        store.read(|on| rows(on, &query, Usage::read))
     }
 
     /// Where `one`, or something in it, is used from outside it.
@@ -140,7 +126,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn of(store: &Store, one: &Symbol) -> Result<Usages> {
+    pub fn of(store: &Store, one: &Symbol) -> Result<Vec<Usage>> {
         get(store, one, is_inside(Column::Symbol).and(is_inside(Column::By).not()))
     }
 
@@ -149,7 +135,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn by(store: &Store, one: &Symbol) -> Result<Usages> {
+    pub fn by(store: &Store, one: &Symbol) -> Result<Vec<Usage>> {
         let unknown = Expr::col((Column::Table, Column::Symbol)).is_null();
         let outside = unknown.or(is_inside(Column::Symbol).not());
         get(store, one, is_inside(Column::By).and(outside))

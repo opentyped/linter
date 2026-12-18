@@ -1,7 +1,5 @@
 //! A file of the project.
 
-use std::ops::Deref;
-
 /// One.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {
@@ -15,25 +13,13 @@ pub struct File {
     pub test: bool,
 }
 
-/// Several, by their paths.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Files(pub Vec<File>);
-
-impl Deref for Files {
-    type Target = [File];
-
-    fn deref(&self) -> &[File] {
-        &self.0
-    }
-}
-
 /// How they are kept.
 pub mod db {
     use anyhow::Result;
     use rusqlite::Connection;
     use sea_query::{Expr, ExprTrait as _, Order, Query, extension::sqlite::SqliteBinOper};
 
-    use super::{File, Files};
+    use super::File;
     use crate::{
         Store,
         db::{fill, rows, run},
@@ -55,7 +41,7 @@ pub mod db {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn under(store: &Store, directory: &str) -> Result<Files> {
+    pub fn under(store: &Store, directory: &str) -> Result<Vec<File>> {
         let query = Query::select()
             .columns(ALL)
             .from(Column::Table)
@@ -70,7 +56,7 @@ pub mod db {
                 test: row.get(3)?,
             })
         };
-        store.read(|on| rows(on, &query, read)).map(Files)
+        store.read(|on| rows(on, &query, read))
     }
 
     /// Forgets all of them.
@@ -79,10 +65,10 @@ pub mod db {
     }
 
     /// Keeps `files`.
-    pub(crate) fn add(on: &Connection, files: Files) -> Result<()> {
+    pub(crate) fn add(on: &Connection, files: Vec<File>) -> Result<()> {
         let row = |File { id, path, language, test }| {
             [id.into(), path.into(), language.into(), test.into()]
         };
-        fill(on, Column::Table, ALL, files.0.into_iter().map(row))
+        fill(on, Column::Table, ALL, files.into_iter().map(row))
     }
 }

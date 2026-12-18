@@ -12,12 +12,12 @@ mod tables;
 
 pub use keep::{Code, Encoder};
 pub use models::{
-    file::{self, File, Files},
-    mention::{self, Mention, Mentions},
-    note::{self, Note, Notes},
-    reach::{self, Reach, Reached},
-    symbol::{self, Symbol, Symbols},
-    usage::{self, Usage, Usages},
+    file::{self, File},
+    mention::{self, Mention},
+    note::{self, Note},
+    reach::{self, Reached},
+    symbol::{self, Symbol},
+    usage::{self, Usage},
 };
 pub use search::about;
 pub use store::Store;
