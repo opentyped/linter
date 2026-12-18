@@ -106,13 +106,12 @@ impl Display for Accepted {
 }
 
 /// What is found, accepted as it is: each problem a rule finds, as often as it is found. What does not parse, or is
-/// wrong in the spec or in what was accepted, is not: nothing was checked there. A comment that lets nothing off is not
-/// either: it only has to go.
+/// wrong in the spec, is not: nothing was checked there. A comment that lets nothing off is not either: it only has
+/// to go.
 impl<'a> FromIterator<&'a Finding> for Accepted {
     fn from_iter<T: IntoIterator<Item = &'a Finding>>(iter: T) -> Self {
-        let acceptable = |found: &&Finding| {
-            !matches!(found.rule.as_str(), "parse" | "spec" | "allow" | "accepted")
-        };
+        let acceptable =
+            |found: &&Finding| !matches!(found.rule.as_str(), "parse" | "spec" | "allow");
         let mut problems: Vec<Problem> =
             iter.into_iter().filter(acceptable).map(Problem::from).collect();
         problems.sort();
