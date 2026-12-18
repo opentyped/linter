@@ -1,13 +1,13 @@
 mod layout;
 
 pub use crate::guest::bindings::opentyped::packages::manifests::{
-    Package, Parent, Place, Visibility,
+    Manifest, Parent, Place, Visibility,
 };
 pub use layout::{Entry, Layout};
 
 use crate::Version;
 
-impl Package {
+impl Manifest {
     /// One that says nothing but its `name`, by which code calls it too.
     #[must_use]
     pub fn named(name: Option<String>) -> Self {

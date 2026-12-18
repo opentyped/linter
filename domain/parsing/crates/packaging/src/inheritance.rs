@@ -47,9 +47,9 @@ impl Ancestry {
     /// The same, filled in with what `manifest` does not say itself of what it takes.
     pub(crate) fn inherit(
         &self,
-        mut manifest: contract::manifests::Package,
+        mut manifest: contract::manifests::Manifest,
         workspaces: &Workspaces,
-    ) -> contract::manifests::Package {
+    ) -> contract::manifests::Manifest {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
         manifest.stated().for_each(|one| self.fill(one, &offers));

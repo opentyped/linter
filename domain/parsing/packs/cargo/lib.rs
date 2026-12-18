@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Fit, Key, Layout, Members, Name, Offer, Offers, Pack, Package, Parent,
+    Dependency, Entry, Fit, Key, Layout, Manifest, Members, Name, Offer, Offers, Pack, Parent,
     Pattern, Place, Purpose, Replacement, Requirement, Source, Text, Version, Workspace,
     toml::{Item, Root},
 };
@@ -20,7 +20,7 @@ struct Cargo;
 
 impl Pack for Cargo {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = Root::read(text)?;
         let document = document.item();
         let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
@@ -52,7 +52,7 @@ impl Pack for Cargo {
                 .map_or(Version::Unknown, |it| Version::written(Some(it)).unwrap_or_default()),
             None => Version::Said("0.0.0".to_owned()),
         };
-        Ok(Package {
+        Ok(Manifest {
             // Code calls a package as its library, which is called as the package if not said.
             called: library.or_else(|| name.clone()),
             version,
@@ -61,7 +61,7 @@ impl Pack for Cargo {
             layout: layout(document),
             dependencies: dependencies.collect(),
             replacements: patched(document).collect(),
-            ..Package::named(name)
+            ..Manifest::named(name)
         })
     }
 

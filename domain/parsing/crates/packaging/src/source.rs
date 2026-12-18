@@ -64,7 +64,7 @@ fn named(
 /// do and its workspaces take a member as `linking` says.
 fn together(
     found: &str,
-    said: &contract::manifests::Package,
+    said: &contract::manifests::Manifest,
     requirement: &Requirement,
     linking: Linking,
     pack: &Pack,

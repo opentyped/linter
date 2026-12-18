@@ -1,4 +1,4 @@
-package opentyped:packages@0.3.0;
+package opentyped:packages@0.4.0;
 
 /// What a package says of itself, whatever its manifest is written in. Something that is not
 /// certain is said to be so: nothing is concluded from it.
@@ -224,7 +224,7 @@ interface manifests {
     }
 
     /// What a manifest says of its package.
-    record %package {
+    record manifest {
         /// What other manifests call it.
         name: option<string>,
         /// What code of others calls it, when that is known.
@@ -317,12 +317,12 @@ world pack {
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,
 /// as what a lock file says, is another world: a module that does not answer it still loads.
 world packager {
-    use manifests.{%package, workspace, fit};
+    use manifests.{manifest, workspace, fit};
 
     /// What the manifest that is `text` says. An error is a mistake in it. `above` are those it
     /// inherits from by their place, the nearest first, as far as they are in the project: none
     /// when it is asked the first time.
-    export manifest: func(text: string, above: list<string>) -> result<%package, string>;
+    export manifest: func(text: string, above: list<string>) -> result<manifest, string>;
     /// What the file that is `text`, and only says what a workspace is, says.
     export workspace: func(text: string) -> result<workspace, string>;
     /// Whether a package of `version`, if it says one, is one that `requirement` takes.

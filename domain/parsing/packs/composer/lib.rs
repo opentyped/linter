@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Fit, Key, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Dependency, Fit, Key, Line, Manifest, Members, Name, Pack, Pattern, Purpose, Replacement,
     Requirement, Source, Text, Version, Workspace,
     json::{Document, Value},
 };
@@ -15,7 +15,7 @@ struct Composer;
 
 impl Pack for Composer {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = Document::strict(text)?;
         let document = document.root();
         let listed = |(table, purpose): &(&str, Purpose)| {
@@ -42,14 +42,14 @@ impl Pack for Composer {
             ..Dependency::on(url, *line)
         });
         let members = Members::of(local.map(|(.., url)| Pattern::written(url)));
-        Ok(Package {
+        Ok(Manifest {
             called: None,
             version: Version::written(document.at("version").and_then(Value::text))
                 .unwrap_or_default(),
             workspace: Some(Workspace::of(members)),
             dependencies: TABLES.iter().flat_map(listed).collect(),
             replacements: far.map(Replacement::of).collect(),
-            ..Package::named(document.at("name").and_then(Value::text).map(str::to_owned))
+            ..Manifest::named(document.at("name").and_then(Value::text).map(str::to_owned))
         })
     }
 

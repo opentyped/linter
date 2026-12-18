@@ -4,7 +4,7 @@ pub(crate) mod contract;
 
 use std::sync::Arc;
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result, anyhow, ensure};
 use lang::{Language, definition::Packaging};
 use wasmtime::{
     Engine, Store,
@@ -49,17 +49,20 @@ impl Pack {
     ///
     /// # Errors
     ///
-    /// When it is none, or it reads alias files as another contract says.
+    /// When it is none, or was built for another version of the contract, or reads alias files as
+    /// another contract says.
     pub fn load(engine: &Engine, wasm: &[u8], language: Arc<Language>) -> Result<Self> {
-        let load = || -> wasmtime::Result<_> {
-            let component = Component::new(engine, wasm)?;
+        let component = Component::new(engine, wasm).map_err(|error| anyhow!("{error:#}"));
+        let component = component.context("is not a pack")?;
+        versioned(engine, &component)?;
+        let link = || -> wasmtime::Result<_> {
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
             let module = linker.instantiate_pre(&component)?;
             Ok((PackagerPre::new(module.clone())?, module))
         };
         let (packager, module) =
-            load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
+            link().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
         let aliaser = aliaser(engine, module)?;
         Ok(Self { language, engine: engine.clone(), packager, aliaser })
     }
@@ -89,7 +92,7 @@ impl Pack {
         &self,
         text: &str,
         above: &[String],
-    ) -> Result<contract::manifests::Package> {
+    ) -> Result<contract::manifests::Manifest> {
         let said = self.call(|module, store| module.call_manifest(store, text, above))?;
         said.map_err(|error| anyhow!(error))
     }
@@ -132,6 +135,22 @@ impl Pack {
     }
 }
 
+/// Refuses `component` when it was built for another version of the contract, which each name it
+/// imports of the contract says.
+///
+/// # Errors
+///
+/// When one of them names another version, or none.
+fn versioned(engine: &Engine, component: &Component) -> Result<()> {
+    let component = component.component_type();
+    let names = component.imports(engine).map(|(name, _)| name);
+    let interfaces = names.filter_map(|name| name.strip_prefix(contract::PACKAGE));
+    let mut versions = interfaces.map(|one| one.rsplit_once('@').map(|(_, version)| version));
+    let this = versions.all(|version| version == Some(contract::VERSION));
+    ensure!(this, "was built for another version of the contract");
+    Ok(())
+}
+
 /// What reads the alias files of `module`: none when it exports only what a packager does.
 ///
 /// # Errors
@@ -163,13 +182,13 @@ mod tests {
     use wit_component::{ComponentEncoder, IndexType, StringEncoding};
     use wit_parser::{ManglingAndAbi, Resolve};
 
-    use super::aliaser;
+    use super::{aliaser, versioned};
 
     /// The contract, as packs are built from it.
     const CONTRACT: &str = include_str!("../../../package.wit");
 
-    /// Whether a module built for `world` of `contract` reads alias files, as a pack.
-    fn reads_alias_files(contract: &str, world: &str) -> Result<bool> {
+    /// A module that does nothing, built for `world` of `contract`.
+    fn module(contract: &str, world: &str) -> Result<(Engine, Component)> {
         let mut resolve = Resolve::default();
         let package = resolve.push_str("package.wit", contract)?;
         let world = resolve.select_world(&[package], Some(world))?;
@@ -188,10 +207,34 @@ mod tests {
         )?;
         let wasm = ComponentEncoder::default().module(&core)?.validate(true).encode()?;
         let engine = Engine::default();
+        let component = Component::new(&engine, wasm)?;
+        Ok((engine, component))
+    }
+
+    /// Whether a module built for `world` of `contract` reads alias files, as a pack.
+    fn reads_alias_files(contract: &str, world: &str) -> Result<bool> {
+        let (engine, component) = module(contract, world)?;
         let mut linker = Linker::new(&engine);
         add_to_linker_sync(&mut linker)?;
-        let module = linker.instantiate_pre(&Component::new(&engine, wasm)?)?;
+        let module = linker.instantiate_pre(&component)?;
         Ok(aliaser(&engine, module)?.is_some())
+    }
+
+    #[test]
+    fn a_pack_built_for_this_version_is_taken() -> Result<()> {
+        let (engine, component) = module(CONTRACT, "pack")?;
+        versioned(&engine, &component)
+    }
+
+    #[test]
+    fn a_pack_built_for_another_version_is_refused_as_such() {
+        // Packs built before a manifest's record was `manifest`: they called it `package`.
+        let (this, rest) = CONTRACT.split_once('\n').unwrap();
+        let before = "package opentyped:packages@0.3.0;";
+        assert_ne!(this, before);
+        let (engine, component) = module(&format!("{before}\n{rest}"), "pack").unwrap();
+        let error = format!("{:#}", versioned(&engine, &component).unwrap_err());
+        assert!(error.contains("was built for another version of the contract"), "{error}");
     }
 
     #[test]

@@ -15,7 +15,7 @@ use crate::{Pack, Parent, Place, Tree, Version, Workspace};
 pub(crate) struct ManifestMap {
     /// The first language of the family.
     language: Arc<Language>,
-    map: BTreeMap<String, contract::manifests::Package>,
+    map: BTreeMap<String, contract::manifests::Manifest>,
 }
 
 impl ManifestMap {
@@ -28,7 +28,7 @@ impl ManifestMap {
         let read = |path: &str,
                     text: &str,
                     above: &[String]|
-         -> Result<(String, contract::manifests::Package)> {
+         -> Result<(String, contract::manifests::Manifest)> {
             let mut manifest = pack.manifest(text, above).with_context(|| path.to_owned())?;
             manifest.root(RelativePath::new(path).parent().map_or("", RelativePath::as_str));
             Ok((path.to_owned(), manifest))
@@ -47,7 +47,7 @@ impl ManifestMap {
         Ok(Self { language, map })
     }
 
-    pub(crate) fn get(&self, path: &str) -> Option<&contract::manifests::Package> {
+    pub(crate) fn get(&self, path: &str) -> Option<&contract::manifests::Manifest> {
         self.map.get(path)
     }
 
@@ -75,8 +75,8 @@ impl ManifestMap {
         let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
         let at = |one: &str| one == full || directory(one) == full && name(one) == name(path);
         let called =
-            |one: &contract::manifests::Package| place.name.is_none() || one.name == place.name;
-        let of = |one: &contract::manifests::Package| match (&place.version, &one.version) {
+            |one: &contract::manifests::Manifest| place.name.is_none() || one.name == place.name;
+        let of = |one: &contract::manifests::Manifest| match (&place.version, &one.version) {
             (Some(asked), Version::Said(version)) => asked == version,
             _ => true,
         };
@@ -101,7 +101,7 @@ impl ManifestMap {
     pub(crate) fn in_directory<'a>(
         &'a self,
         directory: &'a str,
-    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Package)> {
+    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Manifest)> {
         self.map.iter().filter(move |(path, _)| {
             RelativePath::new(path).parent().map_or("", RelativePath::as_str) == directory
         })
@@ -111,14 +111,14 @@ impl ManifestMap {
     pub(crate) fn find_by_name<'a>(
         &'a self,
         name: &'a str,
-    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Package)> {
+    ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Manifest)> {
         self.map.iter().filter(move |(_, one)| one.name.as_deref() == Some(name))
     }
 
     /// Each, with what `change` makes of it.
     pub(crate) fn map(
         &self,
-        change: impl Fn(&str, contract::manifests::Package) -> contract::manifests::Package,
+        change: impl Fn(&str, contract::manifests::Manifest) -> contract::manifests::Manifest,
     ) -> Self {
         let map = self.map.iter().map(|(path, one)| (path.clone(), change(path, one.clone())));
         Self { language: Arc::clone(&self.language), map: map.collect() }
@@ -126,8 +126,8 @@ impl ManifestMap {
 }
 
 impl<'a> IntoIterator for &'a ManifestMap {
-    type Item = (&'a String, &'a contract::manifests::Package);
-    type IntoIter = std::collections::btree_map::Iter<'a, String, contract::manifests::Package>;
+    type Item = (&'a String, &'a contract::manifests::Manifest);
+    type IntoIter = std::collections::btree_map::Iter<'a, String, contract::manifests::Manifest>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.map.iter()

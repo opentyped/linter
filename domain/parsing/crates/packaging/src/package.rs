@@ -22,7 +22,7 @@ pub struct Package {
     pub path: String,
     /// What that says, with what it has from other manifests filled in. Directories are from the
     /// root, but in what it says as a workspace: its Workspace has those.
-    pub manifest: contract::manifests::Package,
+    pub manifest: contract::manifests::Manifest,
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<WorkspaceId>,
     /// What it has for others, by the names after its own.
@@ -39,7 +39,7 @@ impl Package {
     pub(crate) fn new(
         language: &Arc<Language>,
         path: &str,
-        manifest: contract::manifests::Package,
+        manifest: contract::manifests::Manifest,
         ancestry: Ancestry,
         membership: &Membership,
     ) -> Self {

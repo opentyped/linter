@@ -4,6 +4,12 @@
 pub(crate) use aliaser::opentyped::packages::aliases;
 pub(crate) use packager::opentyped::packages::manifests;
 
+/// What each name a module imports of the contract starts with: `opentyped:packages/manifests@0.4.0`.
+pub(crate) const PACKAGE: &str = "opentyped:packages/";
+
+/// The version of the contract, which each name a module imports of it ends with, after an `@`.
+pub(crate) const VERSION: &str = "0.4.0";
+
 /// The names of what a module built for `packager` exports: what else a pack exports is how it
 /// reads alias files.
 pub(crate) const PACKAGER: [&str; 3] = ["manifest", "workspace", "fits"];
