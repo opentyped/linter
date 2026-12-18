@@ -8,7 +8,7 @@ brief: |
      of what it probably holds, as one who knows the field would guess it. Write them all before you open any.
   2. Classify every part of every path as a sub-concept of the part before it, from the words alone: a part of it,
      a kind of it, what is done with it in its field's word, or what it gives. Write which, for each directory and
-     each file in it: `index/query` is what is done with an index. A part that is none of these comes from another
+     each file in it: `catalog/search` is what is done with a catalog. A part that is none of these comes from another
      world: say which world its word comes from (a conversation, a protocol, the code's own sorting), and in which
      layer such a word belongs. It is flagged, whatever the file holds.
   3. Then open each: `outline`, and `show` what you need. Write one sentence of what it really holds.
