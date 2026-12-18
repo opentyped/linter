@@ -10,23 +10,28 @@ The architecture below is not designed here. This crate asks it for these:
 
 - `arch::Arch`: the repository found from a directory, with its root (`folder`), its spec's text and the files kept
   in `arch/`. `Arch::open` fails where there is no spec, `Arch::find` gives none. It reads and saves what is kept
-  (`read`, `save`), gives the spec (`spec`), the current lock (`locked`, an error when there is none or the spec
-  changed since), the project read with it (`project`, an `arch::Repository`: the `Spec` and its `graph::Graph`),
-  what every check finds (`lint`), and that with what was accepted set aside and the spec held to its form
-  (`check`). `rewrite` writes a new text of the spec. `folder.path` takes a path as who asks writes it from where
+  (`read`, `save`), gives the spec's text (`text`) and its current lock (`locked`: none, or one of another text, is
+  a `NoLock`). `rewrite` writes a new text of the spec. `folder.path` takes a path as who asks writes it from where
   they are, and fails outside the root; `folder.existing` also fails where nothing is.
-- Functions of `arch` that change a repository: `init`, `add`, `readdress`, `upgrade` (moves a spec from before
-  0.1.4 into `arch/`) and `pin` (the lock of the spec, as what is known has it, a `DigestMap`; `save` keeps it). `arch::place` places a path as the last
-  lock has its languages; `arch::describe` gives what a rule or language the spec names says of itself.
+- What of `arch` changes a repository: `Arch::init`, `add`, `replace` (other addresses for modules the spec names),
+  `pin` (the lock of the spec, as what is known has it, a `DigestMap`; `save` keeps it) and `arch::upgrade` (moves a
+  spec from before 0.1.4 into `arch/`).
+- `arch::Setup`: the spec read with what it names, as it is locked (`locked`) or as it was last locked
+  (`last_locked`). It reads the project (`repository`: a `host::Repository`, the `Spec` and its `graph::Graph`),
+  gives what every check finds (`lint`) and that with what was accepted set aside and the spec held to its form
+  (`check`), what a rule or language the spec names says of itself (`describe`), and a path as the languages see it
+  (`file`).
 - `arch::Catalog`: the release's rules and languages (`Entry`: name, kind, address, summary, `about`, `Example`).
   `Catalog::own` is none in a program built by hand, `Catalog::released` fails there.
-- `arch::Report`: what a check found: new findings, known ones, excepted ones, and the rules not asked;
+- `host`: `Report`, what a check found: new findings, known ones, excepted ones, and the rules not asked;
   `narrow(paths)` keeps what is about the paths asked, and always what is about `arch/arch.spec`. `Trust` says
-  whether rules that run programs are asked.
-- `spec`: `Spec` (its layers, checks, ignores, tests, modules), `Layers` with `place(file)` (the `Place`s of a
-  file, outermost first: layer, instance, level), `inside(chain)` and `unmatched(files)`; `Layer`, `Chain` (names of
-  layers one inside the other), `Check`, `Draft` (a spec as written, read without its modules), `Glossary` (what
-  arch.spec's own words say).
+  whether rules that run programs are asked. `Layout`: the layers each file of the graph is in, in the graph's
+  order (`of(file)`, and iterated), with the files as layers see them (`files`).
+- `spec`: `Spec` (its layers, checks, ignores, tests, modules), `Layers` with `place(file)` (the `Instance`s of a
+  file, outermost first: layer, path, level, and its `chain`), `get(chain)`, `all()` (each layer with its chain,
+  those inside it right after it) and `vacancies(files)` (each `Vacancy`: a path of a layer no file is in, with its
+  layer); `Layer`, `Chain` (names of layers one inside the other), `Check`, `Draft` (a spec as written, read without
+  its modules), `Glossary` (what arch.spec's own words say).
 - `graph::Graph`: the files (each with its language, if one reads it), their nodes and references, the packages
   and what was ignored.
 
@@ -59,7 +64,7 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
   before. `forget` keeps of what was accepted what a check still sets aside as known.
 - A name of the gaps is counted once for each import of it. Plain lines go in the spec's order; files and
   directories by path; counted lines most first, and as many by name. Sections of layers with inner layers go by
-  the layer's names as written (`apps/page`).
+  the layer's names as written (`apps/page`), a character at a time: `ui-kit` before `ui/x`.
 - `describe` fails as a whole if one name can be read neither from the spec nor from the release, and when a name
   is neither a rule or language nor a word of arch.spec.
 - Only place, check, catalog, describe and add have JSON of their own. Every other command's JSON is its text as a
@@ -76,55 +81,59 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
 
 **Values** (each a file of its module)
 
-- `gaps::Max`: how many lines a section of the gaps shows at most. Its default, 100, is said once, for the
-  command line and for the agent alike.
 - `gaps::Ending`: what a file's name ends in, from its last dot (`.ts`), or its whole name if it has none
   (`Makefile`).
 - `gaps::CountMap<K>`: how many there are of each `K`. It is iterated the most first, and those as many in their
-  own order; it says itself on one line (`2 .ts, 1 .sql`), or a line each (`serde (4)`).
+  own order; it says itself on one line (`2 .ts, 1 .sql`), or a line each (`serde (4)`), and how many there are of
+  one (`get`).
 - `gaps::Section`: a title and the lines below it, in the order made. `cut(max)` keeps the first lines and adds
   `and n more`.
-- `gaps::Entry`: one line of files in a section: `Directory(path, CountMap<Ending>)` (`new/: 2 .ts, 1 .sql`) or
-  `File(path)` (`a.sh`). `Entry::fold(chosen, all)` gives the entries for the chosen files, by path: each largest
-  directory, not the root, whose files in `all` are all chosen, and each other chosen file.
-- `gaps::Hole`: where the spec has no layer for a file: `Top` (in no layer), or `Inside(chain)` (in a layer that has
-  layers inside it, and in none of them). It titles its section (`in no layer`, ``in `sdk`, and in no layer inside
-  it``).
+- `gaps::Fold`: chosen files as one line, folded: `Directory(path, CountMap<Ending>)` (`new/: 2 .ts, 1 .sql`), a
+  directory that stands for all its files, or `File(path)` (`a.sh`). `Fold::all(chosen, all)` gives those of the
+  chosen files, by path: each largest directory, not the root, whose files in `all` are all chosen, and each other
+  chosen file.
+- `gaps::Hole`: where the spec has no layer for a file: `Outside` (in no layer at all), or `Inside(chain)` (in a
+  layer that has layers inside it, and in none of them). It titles its section (`in no layer`, ``in `sdk`, and in
+  no layer inside it``), and is ordered outside first, then by its chain as written, without writing it.
 - `overview::Size`: how many files, and their lines (of files a language reads): `3 files, 7 lines`.
-- `overview::Top`: where a file is at the top: `Root` (`the root itself`) or `Directory(name)`.
+- `overview::Directory`: the directory at the top that a file is in: `Root` (`the root itself`) or `Top(name)`.
 - `overview::Extent`: how much there is of a layer: its `Size`, and the instances its files are in.
-- `chains`: the chain of each layer a file is in (`of_places`), and each layer of a spec with its chain, those
-  inside it right after it (`of_layers`).
+
+How many lines a section of the gaps shows at most is a `usize`, whose default, 100, is said once, by `most()`
+beside `Command`, for the command line and for the agent alike.
 
 **The answers** (each in the file of its command)
 
 - `Answer`: what a command gives back. It says itself as text, serializes as its own data or else as that text, and
   answers `has_findings()`, which only a `Report` with a new finding is. Its cases:
   - `Message(text)`: the answer of init, lock, fmt, accept, forget and upgrade.
-  - `Report`: the architecture's, of a check; `check::write` says it for a person, as a foreign type cannot be given
+  - `Report`: host's, of a check; `check::text` says it for a person, as a type of another crate cannot be given
     `Display` here.
   - `Overview`: the spec, whose layers it tells as nested, with an `Extent` and the layers it uses for each layer
-    a file is in, a `Size` for each `Top` of what is in no layer, and how many files are ignored.
+    a file is in, a `Size` for each `Directory` of what is in no layer (`unlayered`), and how many files are
+    ignored.
   - `Gaps`: the sections that are not empty, each cut; with none, `nothing: arch.spec has a place for all`.
-  - `Placement`: where a file is or would be: its path, a `place::Layer` for each layer it is in (its name and
-    level, the instance, the checks of exactly that layer), the checks of no layer, and a `Note`, `Ignored` or
-    `Test`, or none. JSON: `path`, `layers` (each `layer`, `within`, `to`), `everywhere`, `note`.
+  - `Placement`: where a file is or would be: its path, a `place::Enclosure` for each layer it is in (the layer as
+    it encloses the file: its name and level, the instance, the checks of exactly that layer), the checks of no
+    layer, and a `place::Exemption`, `Ignored` or `Test`, or none: why rules leave it out. JSON: `path`, `layers`
+    (each `layer`, `within`, `to`), `everywhere`, `note`.
   - `Catalog(catalog::Lines)`: a `catalog::Line` per entry of the release (`subject`, `name`, and its summary,
     `is` in JSON), in columns.
   - `Descriptions`: a `Description` per name, in the order asked: its name, what it says, the release's `Example`
-    if any, and its `Origin`: `Spec` (what the spec names, or arch.spec itself, says it), `Release` (the spec does
-    not name it: `to have it: linter add x`) or `Failure(why)` (the release's words, as reading what the spec names
-    failed: `this is the release's: what the spec names could not be read: why`). JSON: each `name`, `about`,
-    `example` (`spec`, `findings`), `note`.
+    if any, and its `Origin`: `Spec` (what the spec names, or arch.spec itself, says it) or `Release(why)` (the
+    release's words: as the spec does not name it, or, with why, as what it names could not be read). Its `hint`
+    says what that means: none, `to have it: linter add x`, or `this is the release's: what the spec names could
+    not be read: why`. JSON: each `name`, `about`, `example` (`spec`, `findings`), and the hint as `note`.
   - `Addition`: what `add` did: the names `added`, whether it is `locked`, the rules it still `lacks`, and the added
-    names no line uses (`idle`); it says what to do next.
+    names no line uses (`idle`); its `hint` says what to do next.
 
 **The menu**
 
 - `Command`: one case per command, with its arguments, declared once: the command line's grammar (clap) and the
   agent's tools (JSON Schema) are both read from it, with their words from its doc comments. Its schema marks what
   is for the person as a `decision`. `check --no-run` is a flag for a person; an agent's `no_run` is true unless it
-  says otherwise (`leave_programs`). `run(directory, cache)` hands it to its verb.
+  says otherwise (`leave_programs`). `gaps --max` is `most()` unless given. `run(directory, cache)` hands it to its
+  verb.
 
 **Processes (verbs)**
 
@@ -132,19 +141,20 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
   `Descriptions::of`, `add::add`, `lock::relock`, `form::write` (fmt), `accept::accept`, `forget::forget`,
   `upgrade::upgrade`; init, catalog and `lock --update` are one call each, in their arm of `run`. `lock::relock`
   locks the spec keeping what is known (the last lock, and the release's digests); add, fmt and upgrade call it.
-- The gaps' lines: `Hole::sections`, `layers::{undescribed, unchecked, unmatched}`, the unread endings, and
-  `imports::{unresolved, unlocated}` (a name told by its `head`: its first part, unless that is where its language
-  begins from the package or the file itself).
+- The gaps' lines, each in its file under `gaps/`: `Hole::sections`, `layers::{undescribed, unchecked,
+  vacancies}`, `files::unread` (the endings of files no language reads), and `imports::{unresolved, unlocated}` (a
+  name told by its `head`: its first part, unless that is where its language begins from the package or the file
+  itself).
 
 ## 2. How the smaller make the larger
 
 ```
-Ending ─→ CountMap ─→ Entry ─→ Hole ─→ Section ←─ Max
-          CountMap ─→ imports, unread;  chains ─→ layers ─→ Section* ─→ Gaps ──────────┐
-Size ─→ Extent;  Size, Top ─→ Overview ←─ chains, Spec*, Graph*                         │
-Place*, chains ─→ place::Layer, Note ─→ Placement                                       ├─→ Answer
-Entry* ─→ catalog::Line ─→ catalog::Lines;  Example* ─→ Description ─→ Descriptions     │
-Draft* ─→ Addition;  Report*;  Message                                                  ┘
+Ending ─→ CountMap ─→ Fold ─→ Hole ─→ Section
+          CountMap ─→ files, imports;  Layers* ─→ layers ─→ Section* ─→ Gaps ─────────┐
+Size ─→ Extent;  Size, Directory ─→ Overview ←─ Layout*, Spec*, Graph*               │
+Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                       ├─→ Answer
+Entry* ─→ catalog::Line ─→ catalog::Lines;  Example*, Origin ─→ Description ─→ Descriptions
+Draft* ─→ Addition;  Report* ─→ check::text;  Message                                ┘
 lock::relock ←─ add, form, upgrade
 Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/mcp (Agent)   (* = from below)
 ```
@@ -153,29 +163,41 @@ Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/
 
 | Layer | Concepts | Uses |
 |-------|----------|------|
-| 0 below | `arch`, `spec`, `graph`, `source` | — |
-| 1 values | `Max`, `Ending`, `CountMap`, `Size`, `Top`, `chains` | 0 |
-| 2 | `Section`, `Entry`, `Hole`, `Extent`, the gaps' lines, `place::{Layer, Note}`, `catalog::Line`, `Origin`, `Description` | 0, 1 |
-| 3 answers | `Overview`, `Gaps`, `Placement`, `catalog::Lines`, `Descriptions`, `Addition`, each made by its `of` from what is below; `check::write`; `Answer` | 0–2 |
+| 0 below | `arch`, `host`, `spec`, `graph`, `source` | — |
+| 1 values | `Ending`, `CountMap`, `Size`, `Directory` | 0 |
+| 2 | `Section`, `Fold`, `Hole`, `Extent`, the gaps' lines, `place::{Enclosure, Exemption}`, `catalog::Line`, `Origin`, `Description` | 0, 1 |
+| 3 answers | `Overview`, `Gaps`, `Placement`, `catalog::Lines`, `Descriptions`, `Addition`, each made by its `of` from what is below; `check::text`; `Answer` | 0–2 |
 | 4 verbs | `lock::relock`; `form`, `accept`, `forget`, `check::check`, `add`, `upgrade` | 0, 3, `lock::relock` |
 | 5 | `Command` and `run` | 0–4 |
 | above | `apps/linter`, `apps/mcp` | `Command`, `Answer` |
 
 Every need, and none goes up or around:
 
-- `Section` needs `Max`; `Entry` needs `CountMap` and `Ending`; `Hole` needs `Entry`, `Section` and `chains`;
-  `Extent` needs `Size`.
+- `Fold` needs `CountMap` and `Ending`; `Hole` needs `Fold` and `Section`; `files::unread` needs `CountMap` and
+  `Ending`; `Extent` needs `Size`.
 - An answer needs the values and what is below, and nothing of `Command`: where it is the work of its command,
-  that work is its own `of`, in its file. `Answer` needs the answers, and asks `check::write` for a report's text.
+  that work is its own `of`, in its file. `Answer` needs the answers, and asks `check::text` for a report's text.
 - The verbs that write a spec need `lock::relock`. `run` needs the verbs and the answers.
 - The callers need `Command` and `Answer`, and know nothing else of the crate. The agent's server knows what is for
   the person only by the mark in the schema.
 
 Values know nothing of who uses them: `Section` does not know the gaps, `CountMap` does not know endings, `Command`
-does not know callers. How programs default for an agent is said where `check` is declared.
+does not know callers. How programs default for an agent, and how many lines the gaps show, is said where the
+command is declared.
 
 The files of values and answers are at the crate's root, one per command, and in `gaps/` and `overview/` for the
-parts of those two answers. `lib.rs` exports only `Command` and `Answer`.
+parts of those two answers: one directory under `src`, as the spec allows. `lib.rs` exports only `Command` and
+`Answer`.
+
+Two things are as they are because they are below this crate, which does not change them:
+
+- The overview reads each file with its layers by going through the graph's files and the `Layout` side by side:
+  `Layout` keeps them in the graph's order, and gives them by a file's number. A `Layout` that gave each file with
+  its layers would end that.
+- The overview reads the two files of a use (the file of what is named, or the file named where only that is
+  known) as `graph::Links` does. `Links` cannot be asked in its place: it leaves out what is named of a file no
+  language reads, which a manifest is, and a use of a package here counts as one of its manifest's layer. A
+  `Graph` that gave the two files of a reference would be asked by both.
 
 ## 4. Main flows
 
@@ -195,61 +217,62 @@ agent (tool, arguments, cache):                       -- apps/mcp
 check(paths, trust):
   arch ← Arch.open(dir)                                  -- no spec
   within ← each path p: arch.folder.existing(p)          -- outside, or not there
-  report ← arch.check(trust); report.narrow(within)      -- not locked
+  report ← Setup.locked(arch).check(trust); report.narrow(within)   -- not locked
   Report(report)
 
 Overview.of(arch):
-  repository ← arch.project()                            -- not locked
-  places ← each file f: spec.layers.place(f)             -- each file once
+  repository ← Setup.locked(arch).repository()           -- not locked
+  layout ← Layout(spec, graph)                           -- each file placed once
   for each file f with its places, of lines(f):
-    no places → tops[Top(f)].add(lines)
-    each place p, chain c of chains.of_places: extents[c].add(p.instance, lines)
+    no places → unlayered[Directory(f)].add(lines)
+    each place p: extents[p.chain].add(p.path, lines)
   for each reference r, not of a test, to a node or to a file (from, to):
     parting(places[from], places[to]) = (a, b) → uses[a] += b
   ignored ← how many files the spec ignores
 
 Gaps.of(arch, max):
-  repository ← arch.project(); files ← its files but the spec's three
-  sections ← Hole.sections(layers, files)                -- by hole, top first; Entry.fold(chosen, files)
-           + [undescribed, unchecked, unmatched, unread endings, unresolved imports, unlocated imports]
+  repository ← Setup.locked(arch).repository(); layout ← Layout(spec, graph)
+  placed ← each file with its places, but the spec's three
+  sections ← Hole.sections(layers, placed)               -- by hole, outside first; Fold.all(chosen, placed)
+           + [undescribed, unchecked, vacancies, files.unread, unresolved imports, unlocated imports]
   Gaps(sections not empty, each cut(max))
 
 Placement.of(arch, written):
-  path ← arch.folder.path(written); places ← spec.layers.place(arch.place(path))
-  layers ← each place with its chain: (name [level], instance, checks of exactly that chain)
-  Placement(path, layers, checks of the top, Note: ignored, else test, else none)
+  path ← arch.folder.path(written); places ← spec.layers.place(Setup.last_locked(arch).file(path))
+  layers ← each place p, an Enclosure: (name [level], p.path, checks of exactly p.chain)
+  Placement(path, layers, checks of the top, Exemption: ignored, else test, else none)
 
 Descriptions.of(dir, names):
   arch ← Arch.find(dir), or none; catalog ← Catalog.own(), or none
   each name n:
     n is "arch.spec"                   → glossary text, Origin Spec
-    arch describes n as words          → words, the release's example, Spec
-    arch names nothing called n, release has n → release's words and example, Release
-    reading what arch names fails (why), release has n → release's words and example, Failure(why)
+    Setup.last_locked(arch) describes n as words → words, the release's example, Spec
+    arch names nothing called n, release has n → release's words and example, Release(none)
+    reading what arch names fails (why), release has n → release's words and example, Release(why)
     it fails, and the release has nothing → the error
     else a word of arch.spec           → what the glossary says of it, Spec; else the error
       ``no rule or language, and no word of arch.spec, is called `n` ``
 
 add(names):
   catalog ← Catalog.released(); each n: catalog.get(n), else ``no rule or language is called `n` ``
-  locked ← arch.locked() is fine
+  locked ← arch.locked() is a lock
   new ← arch.add(entries); if locked: lock.relock(arch)
   Addition.of(the names new, locked, the spec as written)  -- lacking: what its checks use it does not name;
-                                                            -- idle: added rules no check uses
+                                                            -- idle: added rules no check uses; hint: what next
 
 lock: update ? arch.save(arch.pin(nothing known)) : lock.relock(arch)     -- "locked"
 fmt:  form.write: arch.rewrite(spec.format(text)) is nothing new → "it is written so already";
       else relock → "written in its form, and locked"
 init: arch.init(dir, Catalog.released(), cache) → the text it wrote
-accept: accepted ← all arch.lint(programs) finds; save it → "n problems are accepted"
-forget: left ← what arch.check(programs) knows as accepted; save it → "n problems are still accepted"
+accept: accepted ← all Setup.locked(arch).lint(programs) finds; save it → "n problems are accepted"
+forget: left ← what Setup.locked(arch).check(programs) knows as accepted; save it → "n problems are still accepted"
 
 upgrade(dir):
   moved ← arch.upgrade(dir); arch ← Arch.open(dir); arch.locked()
   each address a the spec names, with counterpart(a) in this release, of a release beside it:
     the release has it → pairs += (a, counterpart)
     else               → "{version} has no {file}: {a} stays"
-  arch.readdress(pairs); lock.relock(arch)
+  arch.replace(pairs); lock.relock(arch)
   "{pairs} of {version} now, and locked", "it is in arch/ now, with what is beside it" if moved, then what stays
 ```
 
@@ -264,10 +287,10 @@ upgrade(dir):
   decision is marked once, in the declaration; the agent's server reads the mark, for any tool.
 - **Answers.** Every answer says itself as text and serializes. Only a `Report` can have findings. The JSON is the
   answer's own data, never wrapped; `Message`, `Overview` and `Gaps` give their text.
-- **Gaps.** Each section is a title in `Gaps::of` and the function that gives its lines. Files are folded into
-  entries by `Entry::fold`; counted lines come from a `CountMap`. `Section` owns the cut. A new gap is one line in
+- **Gaps.** Each section is a title in `Gaps::of` and the function that gives its lines. Files are folded by
+  `Fold::all`; counted lines come from a `CountMap`. `Section` owns the cut. A new gap is one line in
   the list, and its function.
-- **Descriptions.** What differs between them is whose words they are, an `Origin` of three; it decides the note,
-  in the text and in the JSON.
+- **Descriptions.** What differs between them is whose words they are, an `Origin` of two, the release's with
+  why or without; it decides the hint, in the text and in the JSON.
 - **Errors.** They are the architecture's, or this crate's in words, as `anyhow` errors. The exit code 2 does not
   depend on which it is.
