@@ -12,7 +12,6 @@ mod graph;
 mod linking;
 mod mention;
 mod module;
-mod occurrence;
 mod package;
 mod reference;
 mod resolve;

@@ -1,26 +1,27 @@
 //! Linking: what each name a file writes is, and what the types its signatures write are, found
 //! from all that is known of the code as it was read.
 
+mod occurrence;
 mod signature;
 
 use std::collections::HashMap;
 
-use crate::Types;
 use lang::{DeclarationId, Include, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, parent};
 
 use crate::{
-    Name, Outside, Reference,
+    Name, Outside, Reference, Types,
     file::File,
     module::Modules,
-    occurrence::Occurrence,
     package::Borders,
     resolve::{Environment, Resolution, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
     unit::Units,
 };
+
+pub(crate) use occurrence::Occurrence;
 
 /// Of each of `units`, whose packages are `all` with `aliases` for their paths, what it names
 /// and what the types the signatures of its declarations write are, on every core.

@@ -6,9 +6,9 @@ use lang::{
     unit::declaration::{Kind, Param},
 };
 
+use super::Occurrence;
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,
-    occurrence::Occurrence,
     resolve::{Environment, Role, Site, Want, look},
 };
 
