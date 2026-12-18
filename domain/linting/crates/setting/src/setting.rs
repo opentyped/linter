@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
-    Refusal, Value, arguments::Arguments, properties::PropertyMap, read::Read, refusal::Fault,
+    Refusal, Value, arguments::Arguments, mark::Mark, properties::PropertyMap, refusal::Fault,
 };
 
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
@@ -15,7 +15,7 @@ pub struct Setting {
     properties: PropertyMap,
     inside: Vec<Self>,
     #[serde(skip)]
-    inside_read: Read,
+    inside_mark: Mark,
 }
 
 impl Setting {
@@ -28,7 +28,7 @@ impl Setting {
         inside: Vec<Self>,
     ) -> Self {
         let (arguments, properties) = (Arguments::from(arguments), PropertyMap::from(properties));
-        Self { name: name.to_owned(), arguments, properties, inside, inside_read: Read::default() }
+        Self { name: name.to_owned(), arguments, properties, inside, inside_mark: Mark::default() }
     }
 
     /// Its first word: `names`, `each`, `layer`.
@@ -73,7 +73,7 @@ impl Setting {
     /// The lines inside it, in order.
     #[must_use]
     pub fn inside(&self) -> &[Self] {
-        self.inside_read.set();
+        self.inside_mark.set();
         &self.inside
     }
 
@@ -87,7 +87,7 @@ impl Setting {
         if let Some(key) = self.properties.unread() {
             return Some(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
-        if let Some(inner) = self.inside.first().filter(|_| !self.inside_read.is_set()) {
+        if let Some(inner) = self.inside.first().filter(|_| !self.inside_mark.is_set()) {
             return Some(self.refuse(Fault::UnreadLine(inner.name.clone())));
         }
         self.inside.iter().find_map(Self::unread)
