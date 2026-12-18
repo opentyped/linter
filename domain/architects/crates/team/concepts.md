@@ -31,7 +31,7 @@ Three things this package asks and never makes, each in a file of its own, each 
 
 - **`Repository`**: the files of the repository. `Repository::of(directory)`, `root()`, `has(Path)`: whether
   something is there.
-- **`Code`**: the code of the repository as the index knows it, with the notes kept on it.
+- **`repository::Code`**: the code of the repository as the index knows it, with the notes kept on it.
   `Code::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
   directory with no files of a language that are no tests under it; `forget(Name, Subject)`: removes the notes that
   author signed on the code of the subject, tests aside, and all of them for `Whole`. Only it can tell whether a
@@ -43,24 +43,24 @@ Three things this package asks and never makes, each in a file of its own, each 
   programs, accepted ones not counted, and one more when the spec is not as `linter fmt` writes it, judged once;
   `accepted() -> count`, problems accepted and still there.
 
-### Being done
+### The work
 
-What an architect says under `done:` in its file, what of that is missing, and whether all of it holds: the module
-`done`, which knows no architect.
+What an architect's work is held to, said under `done:` in its file, what of that is missing, and whether all of it
+holds: the module `work`, which knows no architect.
 
-- **`done::Lack`**: one thing still missing for an architect's work to hold, said in one line. Kinds: `NoPath(Path)`
+- **`work::Lack`**: one thing still missing for an architect's work to hold, said in one line. Kinds: `NoPath(Path)`
   "there is no `p`", `Unchecked(Rule)` "nothing is checked with `r`", `Problems(count)` "`check` finds 3", `NoSpec`
   "there is no arch.spec", and `Error(why)`, when `check` cannot tell, said as it is (as "there is no arch.lock:
   run `linter lock`").
-- **`done::Condition`**: one thing an architect says of being done. Kinds: `Path(Template)`, something there at
+- **`work::Condition`**: one thing an architect says of being done. Kinds: `Path(Template)`, something there at
   it, a file or a directory; `Checked(Rule)`; `Clean`. It alone answers `lack(Subject, Repository, Spec?) -> Lack |
   none`.
-- **`done::Conditions`**: the list of them, read from the `done` section of a file (`files`, `rules`, `clean`) in
+- **`work::Conditions`**: the list of them, read from the `done` section of a file (`files`, `rules`, `clean`) in
   that order. Asked `is_empty()` and `status(Subject, Repository, Spec?) -> Status`.
-- **`done::Status`**: whether an architect's work holds: `Holds` or `ToDo([Lack])`, the lacks in the order of its
+- **`work::Status`**: whether an architect's work holds: `Holds` or `ToDo([Lack])`, the lacks in the order of its
   conditions, `NoSpec` once, where it first comes. Made from the lacks; asked `lacks()`.
 
-### Refusal
+### Refusal and flaws
 
 - **`architect::Defect`**: why one definition is refused, its kinds in the order the first is given:
   `Unreadable(error)` (no such file, not YAML, a field unknown or missing); `NoConditions(Name)` "changes files, and
@@ -70,11 +70,13 @@ What an architect says under `done:` in its file, what of that is missing, and w
 - **`architect::Contradiction`**: what does not fit together in one definition, named for the two things:
   `AllAndNamed` (`*` among names), `AllAndAuthor` (after `*`, and files it writes or reads, or when it is done),
   `AuthorWithoutWrites` (no file written, and files it reads, or when it is done).
-- **`Refusal`**: why a question has no answer. Kinds: `Invalid(Path, Defect)`, the defect under the path; `Unknown
-  { who, after }` "`c` comes after `lost`, and no architect is called so"; `Circle([(Name, Name)])` "`a` after
-  `b`, and `b` after `a`"; `NoCode(Path)` "there is no code in `docs`"; `Nobody(Name)` "no architect is called
-  `x`"; `NotYet(Name, [Lack])` "`requirements` comes first: there is no …". A spec that does not read refuses with
-  its own error.
+- **`team::Flaw`**: why the team cannot be formed from the files of its architects. Kinds: `Invalid(Path,
+  Defect)`, the defect under the path; `Unknown { who, after }` "`c` comes after `lost`, and no architect is called
+  so"; `Circle([(Name, Name)])` "`a` after `b`, and `b` after `a`". It is not called `Defect` too, as one package
+  has one type of a name; a defect is of one definition, a flaw of the team.
+- **`Refusal`**: why a question asked of a team has no answer. Kinds: `NoCode(Path)` "there is no code in `docs`";
+  `Nobody(Name)` "no architect is called `x`"; `NotYet(Name, [Lack])` "`requirements` comes first: there is no …". A
+  spec that does not read, or a team with a flaw, refuses every question with its own error.
 
 ### The architect
 
@@ -97,11 +99,12 @@ What an architect says under `done:` in its file, what of that is missing, and w
 
 ### The team
 
-- **`builtin`**: the team that comes with the program, from `domain/architects/team` and `domain/architects/skills`,
-  written in the program and read with `Architect::read` as the spec's are. `builtin::architects() -> [Architect]`.
+- **`team::builtin`**: the team that comes with the program, from `domain/architects/team` and
+  `domain/architects/skills`, written in the program and read with `Architect::read` as the spec's are.
+  `builtin::architects() -> [Architect] | Flaw`.
 - **`Team`** (collection of `Architect`, in order): the architects who judge, in their order. Alone answers the
   order, and how it is made of a spec. `Team::open(directory, cache)` finds the spec and asks `Team::of(Spec?) ->
-  Team | Refusal`: the spec's architects, each read from its file with its skills (`Invalid`, `Taken`), then the
+  Team | Flaw`: the spec's architects, each read from its file with its skills (`Invalid`, `Taken`), then the
   program's, assembled. Asked `get(Name) -> Architect | Nobody`; `find_before(Architect) -> [Architect]`, in team
   order: those it names, and for `All` every one not after `*`; `find_by_phase(Phase) -> [Architect]`; `iter()`,
   and walked as a list; `names() -> [Name]`.
@@ -131,13 +134,14 @@ What an architect says under `done:` in its file, what of that is missing, and w
 ```
 Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Name, After ─ Name
           │                                    │            ├ Role ─┬ Phase, Sight ─ Globs ─ Glob ─ Template ─ Subject ─ Path
-          │                                    │            │       ├ done::Status ─ done::Lack ─ Path, Rule
-          │                                    │            │       └ done::Conditions ─ done::Condition ─ Template, Rule, Lack
+          │                                    │            │       ├ work::Status ─ work::Lack ─ Path, Rule
+          │                                    │            │       └ work::Conditions ─ work::Condition ─ Template, Rule, Lack
           │                                    │            ├ File ─ Conditions, Template, Name
           │                                    │            └ Skill
-          │                                    └ builtin ─ Architect
+          │                                    ├ builtin ─ Architect, Flaw
+          │                                    └ Flaw ─ Defect ─ Contradiction, Name; Path
           ├ Code ─ Subject, Refusal
-          └ Refusal ─ Defect ─ Contradiction, Name; Lack, Path
+          └ Refusal ─ Name, Lack, Path
             Repository, Spec (outside)
 ```
 
@@ -158,15 +162,16 @@ What each needs:
 | Defect     | Name, Contradiction                                              |
 | Glob, Globs | Template, Subject, Defect                                       |
 | Skill      | Defect                                                           |
-| Refusal    | Defect, Lack, Name, Path                                         |
+| Flaw       | Defect, Name, Path                                               |
+| Refusal    | Lack, Name, Path                                                 |
 | Code       | Path, Name, Subject, Refusal                                     |
 | After      | Name, Defect, Contradiction                                      |
 | Sight      | Globs                                                            |
 | Role       | After, Globs, Conditions, Status, Phase, Sight, Subject, Repository, Spec |
 | File       | Name, Template, Conditions, Defect                               |
 | Architect  | File, Name, After, Role, Template, Skill, Globs, Defect          |
-| builtin    | Architect, Refusal                                               |
-| Team       | Architect, builtin, Spec, Phase, Name, Refusal                   |
+| builtin    | Architect, Defect, Flaw                                          |
+| Team       | Architect, builtin, Flaw, Spec, Phase, Name, Defect, Refusal     |
 | Roster, Plan, Step | Team, Architect, Status, Globs, Phase, Repository, Spec  |
 | Brief      | Team, Architect, Name, Role, Sight, Phase, Subject, Status, Refusal, Repository, Spec |
 | Question   | all of the above                                                 |
@@ -175,24 +180,28 @@ What each needs:
 |-------|-------------------------------------------------------------|------------------------------------------|
 | 0     | Path, Rule, Name, Subject, Phase; Template                   | `repository/path`, `spec/rule`, `architect/name`, `subject`, `architect/phase`; `template` |
 | 1     | Repository, Spec                                            | `repository`, `spec`                     |
-| 2     | Lack, Status, Condition, Conditions                         | `done`, `done/…`                         |
-| 3     | Contradiction, Defect, Skill, Glob, Globs; Refusal; Code    | `architect/…`; `refusal`; `code`         |
+| 2     | Lack, Status, Condition, Conditions                         | `work`, `work/…`                         |
+| 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Code | `architect/…`; `team/flaw`; `refusal`; `repository/code` |
 | 4     | After, Sight, Role, File, Architect                         | `architect`, `architect/…`               |
-| 5     | builtin; Team                                               | `builtin`, `team`                        |
+| 5     | builtin; Team                                               | `team/builtin`, `team`                   |
 | 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `plan/step`, `brief`   |
 | 7     | Question                                                    | `question`                               |
 
-No circle: each needs only those below it, and so does each module. `architect/` holds all that is of one
+No circle: each needs only those below it, and so does each file. `architect/` holds all that is of one
 architect, so a path says it: `architect::Name`, `architect::Defect`; what is of the repository or of the spec is
-under them: `repository::Path`, `spec::Rule`; being done is `done/`, which `architect` uses and which knows no
-architect, so `Template`, which both read, is at the top beside `Subject`. `Condition` asks `Spec` and `Repository`,
-never an architect. `Code` knows `Refusal` to refuse a subject with no code; `Subject` knows neither, as `Refusal`
-names an architect's `Name` and `Defect`, and `architect` knows `Subject`. `Status` is a value
-of lacks and judges nothing: the architect's role makes it, and the answers ask each architect; the team never
-judges. `Refusal` names a `Name` and a `Lack`, never an `Architect`, so reading one can be refused.
-`Architect::read` gives a `Defect`, not a refusal: the file it came from is the team's to add. `Architect` does not
-know `Team`: whom it comes after is names. `Team` knows `builtin` and `Spec`, as it is made of them; `builtin` does
-not know `Team`. `Roster`, `Plan` and `Brief` do not know each other. Nothing knows the questions.
+under them: `repository::Path`, `repository::Code`, `spec::Rule`; an architect's work, what it is held to and
+whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`, which both read, is
+at the top beside `Subject`. `Condition` asks `Spec` and `Repository`, never an architect. `Code` knows `Refusal` to
+refuse a subject with no code, and `Subject` and `Name` to forget what one noted there; `Subject` knows neither.
+`repository/` so holds files of three layers, `Path` below all, `Repository`, and `Code` above `Refusal`, `Subject`
+and `architect`, which know `Path` or `Repository`: as files there is no circle, and the directory is the
+repository's, not a layer. `Status` is a value of lacks and judges nothing: the architect's role makes it, and the
+answers ask each architect; the team never judges. `Flaw` and `Refusal` name a `Name`, never an `Architect`, so
+reading one can be refused. `Architect::read` gives a `Defect`, not a flaw: the file it came from is the team's to
+add. `Architect` does not know `Team`: whom it comes after is names. `Team` knows `builtin` and `Spec`, as it is made
+of them; `builtin` knows `Flaw`, as both are under `team/`, and not `Team`. Nothing outside `team/` knows a `Flaw`
+but the questions, which give it as it is. `Roster`, `Plan` and `Brief` do not know each other. Nothing knows the
+questions.
 
 ## 4. The main flows
 
@@ -219,7 +228,7 @@ Architect::read(text, skill):
 Team::open(directory, cache):
   Team::of(Spec::find(directory, cache))       # the spec does not read: refused with its error
 
-Team::of(spec?):
+Team::of(spec?):                               # each refusal here is a Flaw
   named = []
   each path p of spec.architects():
     text = spec.read(p)                        # not read: Invalid(p, Unreadable(why))
