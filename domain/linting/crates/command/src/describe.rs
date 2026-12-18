@@ -35,10 +35,8 @@ pub(crate) struct Description {
 pub(crate) enum Origin {
     /// Those of what the spec names, or of arch.spec itself.
     Spec,
-    /// The release's, as the spec does not name it.
-    Release,
-    /// The release's, as reading what the spec names failed, and why.
-    Failure(String),
+    /// The release's: as the spec does not name it, or as what the spec names could not be read, and why.
+    Release(Option<String>),
 }
 
 impl Descriptions {
@@ -83,8 +81,10 @@ impl Description {
             .map(Option::flatten);
         let (about, origin) = match (named, entry) {
             (Ok(Some(about)), _) => (about, Origin::Spec),
-            (Ok(None), Some(entry)) => (entry.about(), Origin::Release),
-            (Err(error), Some(entry)) => (entry.about(), Origin::Failure(format!("{error:#}"))),
+            (Ok(None), Some(entry)) => (entry.about(), Origin::Release(None)),
+            (Err(error), Some(entry)) => {
+                (entry.about(), Origin::Release(Some(format!("{error:#}"))))
+            }
             (Err(error), None) => return Err(error),
             (Ok(None), None) => return Self::word(name),
         };
@@ -109,8 +109,8 @@ impl Description {
     fn note(&self) -> Option<String> {
         match &self.origin {
             Origin::Spec => None,
-            Origin::Release => Some(format!("to have it: linter add {}", self.name)),
-            Origin::Failure(why) => {
+            Origin::Release(None) => Some(format!("to have it: linter add {}", self.name)),
+            Origin::Release(Some(why)) => {
                 Some(format!("this is the release's: what the spec names could not be read: {why}"))
             }
         }
