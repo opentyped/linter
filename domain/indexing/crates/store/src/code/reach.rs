@@ -1,12 +1,13 @@
 use anyhow::Result;
+use graph::Kind;
 use sea_query::{
     Alias, CommonTableExpression, Expr, ExprTrait as _, Func, Iden, IntoIden as _, JoinType, Order,
     Query, SelectStatement, UnionType, WithClause,
 };
 
 use super::{
-    CALLABLES, Declaration, DeclarationColumn, Dependent, Extent, FileColumn, MEMBERS,
-    MentionColumn, UsageColumn,
+    Declaration, DeclarationColumn, Dependent, Extent, FileColumn, MentionColumn, UsageColumn,
+    declaration,
 };
 use crate::database::{Database, rows};
 
@@ -58,8 +59,8 @@ fn holders() -> SelectStatement {
     let holder = Alias::new("holder").into_iden();
     let holder_kind = Expr::col((holder.clone(), DeclarationColumn::Kind.into_iden()));
     let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
-    let is_member = kind.is_in(MEMBERS.map(<&str>::from));
-    let in_callable = holder_kind.is_in(CALLABLES.map(<&str>::from));
+    let is_member = kind.is_in(declaration::kinds(Kind::is_member));
+    let in_callable = holder_kind.is_in(declaration::kinds(Kind::is_callable));
     Query::select()
         .column((DeclarationColumn::Table, DeclarationColumn::Parent))
         .from(DeclarationColumn::Table)
@@ -85,7 +86,7 @@ fn callers() -> SelectStatement {
         .from(DeclarationColumn::Table)
         .inner_join(ReachedColumn::Table, is_reached())
         .inner_join(MentionColumn::Table, same)
-        .and_where(kind.is_in(CALLABLES.map(<&str>::from)))
+        .and_where(kind.is_in(declaration::kinds(Kind::is_callable)))
         .and_where(Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true))
         .take()
 }

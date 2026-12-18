@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::{
     Notes, Reading,
-    code::{CONTAINERS, Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
+    code::{Declaration, Declarations, Files, Mentions, Reach, Stamp, Texts, Usages},
     database::Database,
     search::{Embeddings, Encoder, Fusion, Postings},
 };
@@ -88,7 +88,8 @@ impl Store {
             let embeddings = Embeddings::from(&self.database);
             fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::DEPTH)?);
         }
-        let found = fusion.ranked().into_iter().filter(|it| !CONTAINERS.contains(&it.kind));
+        let found =
+            fusion.ranked().into_iter().filter(|it| !Declarations::CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())
     }
 

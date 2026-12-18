@@ -7,7 +7,9 @@ use rusqlite::{
 };
 use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden, Value};
 
-use super::{CALLABLES, FileColumn, Line, Span};
+use strum::VariantArray as _;
+
+use super::{FileColumn, Line, Span};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,7 +48,7 @@ impl Declaration {
     /// Whether it can be called: a function or a method.
     #[must_use]
     pub fn is_callable(&self) -> bool {
-        CALLABLES.contains(&self.kind)
+        self.kind.is_callable()
     }
 
     /// Whether `other` is in it.
@@ -112,6 +114,11 @@ impl From<Id> for Value {
     fn from(id: Id) -> Self {
         id.0.into()
     }
+}
+
+/// The kinds that `is` says, as a query writes them.
+pub(crate) fn kinds(is: impl Fn(Kind) -> bool) -> impl Iterator<Item = &'static str> {
+    Kind::VARIANTS.iter().copied().filter(move |kind| is(*kind)).map(<&str>::from)
 }
 
 /// The table declarations are kept in, and its columns.
