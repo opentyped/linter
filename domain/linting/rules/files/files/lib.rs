@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Area, Finding, Path, Pattern, Programs, Refusal, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Path, Programs, Refusal, Repository, Setting, Verdict, name::Pattern};
 
 /// What each directory must have, and what alone it may.
 struct Files {

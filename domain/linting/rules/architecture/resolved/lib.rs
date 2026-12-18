@@ -10,7 +10,7 @@
 //! What is not is a mistake, generated code, or a package nobody declared.
 
 use sdk::{
-    Area, Finding, Path, Pattern, Programs, Reference, Repository, Setting, Verdict,
+    Area, Finding, Path, Programs, Reference, Repository, Setting, Verdict, name::Pattern,
     reference::Target,
 };
 

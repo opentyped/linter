@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Area, Finding, Line, Path, Pattern, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, name::Pattern};
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(setting.texts()?);

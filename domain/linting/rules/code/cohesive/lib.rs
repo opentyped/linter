@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sdk::{
     Area, Declaration, Filter, Finding, Path, Programs, Refusal, Repository, Setting, Verdict,
     declaration::{Id, Kind},
-    pattern::Subject,
+    name::Bearer,
 };
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {

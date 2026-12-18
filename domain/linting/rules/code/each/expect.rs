@@ -1,4 +1,4 @@
-use sdk::{Area, Declaration, Refusal, Repository, Setting, Value, pattern::Subject};
+use sdk::{Area, Declaration, Refusal, Repository, Setting, Value, name::Bearer};
 
 use crate::{
     name::Name,

@@ -5,7 +5,7 @@
 //! opens "react"
 //! ```
 
-use sdk::{Area, Finding, Pattern, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, name::Pattern};
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(setting.texts()?);

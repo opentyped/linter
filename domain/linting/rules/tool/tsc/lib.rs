@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use sdk::{
     Area, Finding, Line, Path, Programs, Repository, Setting, Verdict,
-    pattern::Subject,
+    name::Bearer,
     programs::{Command, Run},
 };
 
