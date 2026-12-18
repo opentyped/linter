@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Place, Project, Refusal};
+use sdk::{Config, Declaration, Place, Refusal, Repository};
 use word::Case;
 
 use crate::{
@@ -33,28 +33,15 @@ pub(crate) enum Expect {
 }
 
 impl Expect {
-    pub(crate) fn read(config: &Config, place: &Place, project: &Project) -> Result<Self, Refusal> {
+    pub(crate) fn read(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<Self, Refusal> {
         Ok(match config.name.as_str() {
-            "each" => Self::Each(Each::inner(config, place, project)?),
-            "has" => Self::has(config, place, project)?,
-            "name" => {
-                let (not, case): (Option<String>, Option<String>) =
-                    (config.prop("not")?, config.prop("case")?);
-                let globs = config.words()?;
-                let words: Option<usize> = config.prop("words")?;
-                if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
-                    return Err("`name` says nothing of what a name is to be".into());
-                }
-                Self::Name {
-                    globs: globs
-                        .iter()
-                        .map(|glob| Pattern::read(glob))
-                        .collect::<Result<_, _>>()?,
-                    not: not.as_deref().map(Pattern::read).transpose()?,
-                    case: case.map(|case| case.parse()).transpose()?,
-                    words,
-                }
-            }
+            "each" => Self::Each(Each::inner(config, place, repository)?),
+            "has" => Self::has(config, place, repository)?,
+            "name" => Self::name(config)?,
             "param" => {
                 let at = match config.args() {
                     [at] => {
@@ -82,8 +69,24 @@ impl Expect {
         })
     }
 
-    fn has(config: &Config, place: &Place, project: &Project) -> Result<Self, Refusal> {
-        let (select, Asked { min, max, hint }) = Select::inner(config, place, project)?;
+    fn name(config: &Config) -> Result<Self, Refusal> {
+        let (not, case): (Option<String>, Option<String>) =
+            (config.prop("not")?, config.prop("case")?);
+        let globs = config.words()?;
+        let words: Option<usize> = config.prop("words")?;
+        if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
+            return Err("`name` says nothing of what a name is to be".into());
+        }
+        Ok(Self::Name {
+            globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_, _>>()?,
+            not: not.as_deref().map(Pattern::read).transpose()?,
+            case: case.map(|case| case.parse()).transpose()?,
+            words,
+        })
+    }
+
+    fn has(config: &Config, place: &Place, repository: &Repository) -> Result<Self, Refusal> {
+        let (select, Asked { min, max, hint }) = Select::inner(config, place, repository)?;
 
         Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })
     }
@@ -96,7 +99,7 @@ impl Expect {
     /// What is wrong with `declaration`, in the file called `file`.
     pub(crate) fn fails(
         &self,
-        project: &Project,
+        repository: &Repository,
         file: &str,
         declaration: &Declaration,
     ) -> Option<String> {
@@ -131,7 +134,7 @@ impl Expect {
                 format!("{what} is {}public", if declaration.public { "" } else { "not " })
             }),
             Self::Has { select, min, max, .. } => {
-                let inside = project.members(declaration);
+                let inside = repository.members(declaration);
                 let meant = |inner: &&Declaration| select.is(inner, file, Some(declaration));
                 let count = inside.iter().filter(meant).count();
                 let wanted = select.describe(file, declaration);

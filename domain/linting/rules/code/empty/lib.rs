@@ -12,30 +12,30 @@
 //! of the project is functions about that one, and they are its.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Project, Reference, Selection,
-    Verdict,
+    Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Programs, Reference, Repository,
+    Selection, Verdict,
 };
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = config.word()?.parse()?;
-    project.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
-        let all = project.code(path).declarations();
+        let all = repository.code(path).declarations();
         let declarations =
             all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();
         let declarations: Vec<Declaration> = declarations.collect();
         if declarations.is_empty() {
             continue;
         }
-        project.code(path).says_each(Kind::Field)?;
-        let named = if own { project.code(path).references() } else { Vec::new() };
+        repository.code(path).says_each(Kind::Field)?;
+        let named = if own { repository.code(path).references() } else { Vec::new() };
         let borrowed = declarations
             .iter()
             .filter(|_| own)
-            .filter_map(|declaration| Some((declaration, only(project, declaration, &named)?)));
+            .filter_map(|declaration| Some((declaration, only(repository, declaration, &named)?)));
         found.extend(borrowed.map(|(declaration, other)| {
             let message =
                 format!("`{}` has nothing but a reference to `{other}`", declaration.symbol.name);
@@ -52,7 +52,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         };
         let empty = declarations
             .iter()
-            .filter(|declaration| !in_function(declaration) && is_empty(project, declaration));
+            .filter(|declaration| !in_function(declaration) && is_empty(repository, declaration));
         found.extend(empty.map(|declaration| {
             let message =
                 format!("`{}` holds nothing, and is made for nothing", declaration.symbol.name);
@@ -64,8 +64,8 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// The type of the project that all `declaration` has is a reference to: one of those `named` in its file.
-fn only(project: &Project, declaration: &Declaration, named: &[Reference]) -> Option<String> {
-    let inside = project.members(declaration);
+fn only(repository: &Repository, declaration: &Declaration, named: &[Reference]) -> Option<String> {
+    let inside = repository.members(declaration);
     let mut fields = inside.iter().filter(|inner| inner.symbol.kind == Kind::Field);
     let field = fields.next().filter(|_| fields.next().is_none())?;
     let kind = field.signature.returns.as_deref()?.strip_prefix('&')?;
@@ -79,10 +79,10 @@ fn only(project: &Project, declaration: &Declaration, named: &[Reference]) -> Op
     named.iter().any(|one| is(&one)).then(|| name.to_owned())
 }
 
-fn is_empty(project: &Project, declaration: &Declaration) -> bool {
+fn is_empty(repository: &Repository, declaration: &Declaration) -> bool {
     let holds = |inner: &Declaration| matches!(inner.symbol.kind, Kind::Field | Kind::EnumMember);
     declaration.signature.implements.is_empty()
-        && project
+        && repository
             .members(declaration)
             .iter()
             .all(|inner| !holds(inner) && inner.signature.implements.is_empty())

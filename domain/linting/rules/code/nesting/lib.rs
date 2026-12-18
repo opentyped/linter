@@ -4,13 +4,13 @@
 //! nesting max=3
 //! ```
 
-use sdk::{Config, Finding, Node, Nodes, Place, Project, Shape, Verdict};
+use sdk::{Config, Finding, Node, Nodes, Place, Programs, Repository, Shape, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
     for path in &place.code {
-        let code = project.code(path).nodes();
+        let code = repository.code(path).nodes();
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|node| nests(node) && depth(&code, node) == max + 1);
         found.extend(deep.map(|node| {

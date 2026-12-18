@@ -8,7 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Kind, Line, Path, Place, Project, Refusal, Shape, Verdict};
+use sdk::{
+    Config, Finding, Kind, Line, Path, Place, Programs, Refusal, Repository, Shape, Verdict,
+};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
@@ -30,12 +32,12 @@ impl Body {
 /// A body, and a place in it.
 type Start = (usize, usize);
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let least: usize = config.prop("lines")?;
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
-    let bodies = place.code.iter().map(|path| bodies(project, path));
+    let bodies = place.code.iter().map(|path| bodies(repository, path));
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();
@@ -64,9 +66,10 @@ fn same(one: &[(Line, String)], other: &[(Line, String)]) -> usize {
 }
 
 /// The functions in the file at `path` that are in no other.
-fn bodies(project: &Project, path: &Path) -> Result<Vec<Body>, Refusal> {
-    let text = project.file(path).text()?.unwrap_or_default();
-    let comments = project.code(path).nodes().into_iter().filter(|it| it.shape == Shape::Comment);
+fn bodies(repository: &Repository, path: &Path) -> Result<Vec<Body>, Refusal> {
+    let text = repository.file(path).text()?.unwrap_or_default();
+    let comments =
+        repository.code(path).nodes().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
     let comments: BTreeSet<Line> = comments
         .filter(|it| {
@@ -77,7 +80,7 @@ fn bodies(project: &Project, path: &Path) -> Result<Vec<Body>, Refusal> {
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for declaration in project.code(path).declarations() {
+    for declaration in repository.code(path).declarations() {
         let called = matches!(declaration.symbol.kind, Kind::Function | Kind::Method | Kind::Macro);
         if !called || u32::from(declaration.span.first) < end {
             continue;

@@ -9,13 +9,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Dependency, Finding, Need, Offer, Place, Project, Source, Verdict};
+use sdk::{Config, Dependency, Finding, Need, Offer, Place, Programs, Repository, Source, Verdict};
 
-fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
     let mut taken = BTreeSet::new();
     for path in &place.files {
-        let manifest = project.manifest(path);
+        let manifest = repository.manifest(path);
         let offers = manifest.offers();
         let needed = if offers.is_empty() { Vec::new() } else { manifest.dependencies() };
         for (one, offer) in needed.iter().filter_map(|one| Some((one, has(&offers, one)?))) {

@@ -1,4 +1,4 @@
-use sdk::{Config, Declaration, Kinds, Place, Project, Refusal};
+use sdk::{Config, Declaration, Kinds, Place, Refusal, Repository};
 
 use crate::pattern::Pattern;
 
@@ -26,7 +26,7 @@ impl Select {
     pub(crate) fn read(
         config: &Config,
         place: &Place,
-        project: &Project,
+        repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
         let word = config.word()?;
         // `*` is any, and so of whatever language.
@@ -34,7 +34,7 @@ impl Select {
             Kinds::any()
         } else {
             let kinds = word.parse()?;
-            project.languages().admit(&kinds, place)?;
+            repository.languages().admit(&kinds, place)?;
             kinds
         };
         let pattern = |key| {
@@ -57,9 +57,9 @@ impl Select {
     pub(crate) fn inner(
         config: &Config,
         place: &Place,
-        project: &Project,
+        repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let (select, asked) = Self::read(config, place, project)?;
+        let (select, asked) = Self::read(config, place, repository)?;
         if select.path.is_some() {
             return Err("`path=` is for the outermost `each`".into());
         }

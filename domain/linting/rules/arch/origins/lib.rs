@@ -5,17 +5,17 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Config, Dependency, Finding, Path, Place, Project, Source, Verdict};
+use sdk::{Config, Dependency, Finding, Path, Place, Programs, Repository, Source, Verdict};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = config.words()?;
     if let Some(odd) = allowed.iter().find(|origin| !ALL.contains(&origin.as_str())) {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());
     }
     let mut found = Vec::new();
-    for (path, one) in place.files.iter().flat_map(|path| taken(project, path)) {
+    for (path, one) in place.files.iter().flat_map(|path| taken(repository, path)) {
         let Some((origin, place)) = origin(&one.source) else { continue };
         if !allowed.iter().any(|allowed| allowed == origin) {
             let message = format!("takes `{}` from {place}", one.name);
@@ -27,8 +27,11 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// What the manifest at `path` takes, for itself or instead of something.
-fn taken<'a>(project: &Project, path: &'a Path) -> impl Iterator<Item = (&'a Path, Dependency)> {
-    let manifest = project.manifest(path);
+fn taken<'a>(
+    repository: &Repository,
+    path: &'a Path,
+) -> impl Iterator<Item = (&'a Path, Dependency)> {
+    let manifest = repository.manifest(path);
     let all = [manifest.dependencies(), manifest.replacements()].concat();
     all.into_iter().map(move |one| (path, one))
 }

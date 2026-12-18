@@ -8,7 +8,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Need, Path, Pattern, Place, Project, Source, Verdict};
+use sdk::{
+    Config, Finding, Line, Need, Path, Pattern, Place, Programs, Repository, Source, Verdict,
+};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -17,12 +19,12 @@ struct Way {
     through: Vec<String>,
 }
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(config.words()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
     for path in &place.files {
-        let carried = carried(project, path).into_iter();
+        let carried = carried(repository, path).into_iter();
         let wrong = carried.filter(|(name, _)| allowed.find(name).is_none());
         found.extend(wrong.map(|(name, way)| {
             let by: Vec<String> = way.through.iter().map(|one| format!("`{one}`")).collect();
@@ -35,12 +37,12 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// Each package from outside that the manifest at `path` brings, by the first way there is.
-fn carried(project: &Project, path: &Path) -> Vec<(String, Way)> {
+fn carried(repository: &Repository, path: &Path) -> Vec<(String, Way)> {
     let (mut all, mut seen) = (Vec::new(), BTreeSet::from([path.text().to_owned()]));
     let mut next = vec![Way { manifest: path.clone(), line: None, through: Vec::new() }];
     while let Some(way) = next.pop() {
         let name = way.manifest.name().to_owned();
-        let needed = project.manifest(&way.manifest).dependencies().into_iter();
+        let needed = repository.manifest(&way.manifest).dependencies().into_iter();
         let used = needed.filter(|one| matches!(one.need, Need::Unsaid | Need::Use));
         let used = used.filter(|one| way.through.is_empty() || !one.optional);
         for one in used {

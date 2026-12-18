@@ -9,17 +9,17 @@
 //! list of them, or a type from elsewhere, belongs to none of them.
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Project, Selection, Symbol,
-    Verdict,
+    Config, Declaration, Filter, Finding, Kind, Kinds, Path, Place, Programs, Repository,
+    Selection, Symbol, Verdict,
 };
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = config.word()?.parse()?;
-    project.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
-        found.extend(takers(project, path, &kinds).map(|(function, of)| {
+        found.extend(takers(repository, path, &kinds).map(|(function, of)| {
             let message =
                 format!("`{}` takes a `{}` and nothing else", function.symbol.name, of.name);
             let hint = format!("make it a method of `{}`, in {}", of.name, of.path);
@@ -31,15 +31,15 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// The functions of the file at `path` that take one thing of its package of `kinds`, each with that.
 fn takers<'a>(
-    project: &'a Project,
+    repository: &'a Repository,
     path: &'a Path,
     kinds: &'a Kinds,
 ) -> impl Iterator<Item = (Declaration, Symbol)> + 'a {
-    let functions = project.code(path).declarations().into_iter();
+    let functions = repository.code(path).declarations().into_iter();
     let functions = functions.filter(|it| it.symbol.kind == Kind::Function);
     functions.filter_map(move |function| {
         let of = taken(&function).filter(|of| kinds.has(of.kind))?.clone();
-        project.file(path).together(&project.file(&of.path)).then_some((function, of))
+        repository.file(path).together(&repository.file(&of.path)).then_some((function, of))
     })
 }
 

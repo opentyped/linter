@@ -9,15 +9,15 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Path, Place, Project, Verdict, Version};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict, Version};
 
-fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     // A name is of one registry: manifests called the same share theirs.
     let mut first: BTreeMap<(&str, String), (String, &Path)> = BTreeMap::new();
     let mut found = Vec::new();
     for path in &place.files {
         let kind = path.name();
-        for one in project.manifest(path).dependencies() {
+        for one in repository.manifest(path).dependencies() {
             if !one.is_published() {
                 continue;
             }

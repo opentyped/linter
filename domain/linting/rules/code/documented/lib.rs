@@ -7,9 +7,9 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, Filter, Finding, Path, Place, Project, Selection, Shape, Verdict};
+use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Selection, Shape, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = config.words()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
@@ -19,7 +19,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let Selection { paths, findings: mut found } =
         Filter::from(Some(globs.join("|"))).select(&place.code);
     for path in &paths {
-        let wrong = match said(project, path) {
+        let wrong = match said(repository, path) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
             _ => continue,
@@ -30,14 +30,14 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// How many lines of comment `file` starts with: none when there is code before them.
-fn said(project: &Project, path: &Path) -> u32 {
-    let nodes = project.code(path).nodes();
+fn said(repository: &Repository, path: &Path) -> u32 {
+    let nodes = repository.code(path).nodes();
     let comments = || nodes.iter().filter(|node| node.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| u32::from(first.line)) else { return 0 };
     // A file is a declaration too, and starts where it starts.
-    let declared = project.code(path).declarations().into_iter().skip(1);
+    let declared = repository.code(path).declarations().into_iter().skip(1);
     let declared = declared.map(|one| u32::from(one.span.first));
-    let named = project
+    let named = repository
         .code(path)
         .references()
         .into_iter()

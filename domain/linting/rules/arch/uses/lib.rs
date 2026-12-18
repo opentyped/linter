@@ -13,13 +13,13 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Layer, Path, Place, Project, Reference, Refusal, Verdict};
+use sdk::{Config, Finding, Layer, Path, Place, Programs, Reference, Refusal, Repository, Verdict};
 
 /// Where a name leads, in another instance beside the file's own: the layers from there on, and the innermost
 /// instance.
 type There = (Layer, Path);
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = config.words()?;
     let layer = place.layer.name().ok_or("`uses` belongs in a layer")?;
     let beside: Vec<String> = place.beside.iter().map(ToString::to_string).collect();
@@ -33,7 +33,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     for path in &place.files {
         // A file is told once of each thing it should not use.
         let mut told = BTreeSet::new();
-        for (all, reference) in used(place, project, path) {
+        for (all, reference) in used(place, repository, path) {
             if may(&allowed, &all) || !told.insert(all[0].1.clone()) {
                 continue;
             }
@@ -71,10 +71,10 @@ fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refus
 
 /// What the file at `path` names in other layers beside its own, or in others of its own: where each file
 /// it may be in is. Where one of those is no other, it may be that.
-fn used(place: &Place, project: &Project, path: &Path) -> Vec<(Vec<There>, Reference)> {
-    let (here, depth) = (project.file(path).instances, place.layer.depth() - 1);
+fn used(place: &Place, repository: &Repository, path: &Path) -> Vec<(Vec<There>, Reference)> {
+    let (here, depth) = (repository.file(path).instances, place.layer.depth() - 1);
     let other = |to: &Path| {
-        let there = project.file(to).instances;
+        let there = repository.file(to).instances;
         let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
         Some((there.layer().below(depth), there.innermost()?.path.clone()))
@@ -83,7 +83,7 @@ fn used(place: &Place, project: &Project, path: &Path) -> Vec<(Vec<There>, Refer
         let all: Option<Vec<There>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
-    project.code(path).references().into_iter().filter_map(all).collect()
+    repository.code(path).references().into_iter().filter_map(all).collect()
 }
 
 sdk::rule!(check);

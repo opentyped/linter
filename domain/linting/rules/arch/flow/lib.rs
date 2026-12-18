@@ -18,21 +18,21 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Place, Project, Verdict};
+use sdk::{Config, Finding, Place, Programs, Repository, Verdict};
 
-fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
     for path in &place.files {
-        let instances = project.file(path).instances;
+        let instances = repository.file(path).instances;
         let Some(own) = instances.innermost().and_then(|instance| instance.level) else {
             silent.extend(instances.first().map(|instance| instance.layer.clone()));
             continue;
         };
         // A file is told once of each layer it should not use.
         let mut told = BTreeSet::new();
-        for reference in project.code(path).references() {
+        for reference in repository.code(path).references() {
             // Of all that it may be, the most general.
-            let all = reference.target.files().iter().map(|to| project.file(to).instances);
+            let all = reference.target.files().iter().map(|to| repository.file(to).instances);
             let all = all.map(|there| Some((there.innermost()?.level?, there)));
             let Some(all) = all.collect::<Option<Vec<_>>>() else { continue };
             let least = all.into_iter().min_by_key(|(level, _)| *level);

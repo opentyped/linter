@@ -14,22 +14,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Id, Kind, Path, Place, Project, Refusal, Selection,
-    Verdict,
+    Config, Declaration, Filter, Finding, Id, Kind, Path, Place, Programs, Refusal, Repository,
+    Selection, Verdict,
 };
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
-        let declarations = project.code(path).declarations();
+        let declarations = repository.code(path).declarations();
         for declaration in declarations
             .iter()
             .filter(|declaration| matches!(declaration.symbol.kind, Kind::Struct | Kind::Class))
         {
-            project.code(path).says_each(Kind::Field)?;
-            let groups = groups(project, declaration, but.as_deref())?;
+            repository.code(path).says_each(Kind::Field)?;
+            let groups = groups(repository, declaration, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
             }
@@ -87,11 +87,11 @@ impl Group {
 
 /// The groups the functions of `declaration` are in, of those that make one.
 fn groups(
-    project: &Project,
+    repository: &Repository,
     declaration: &Declaration,
     but: Option<&str>,
 ) -> Result<Vec<Group>, Refusal> {
-    let inside = project.members(declaration);
+    let inside = repository.members(declaration);
     let names = |kind: Kind| inside.iter().filter(move |one| one.symbol.kind == kind);
     let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.symbol.name.as_str()).collect();
     let makes = |one: &Declaration| {
@@ -112,7 +112,7 @@ fn groups(
     let mut groups: Vec<Group> = Vec::new();
     for one in &own {
         if !texts.contains_key(&one.symbol.path) {
-            texts.insert(&one.symbol.path, project.file(&one.symbol.path).text()?);
+            texts.insert(&one.symbol.path, repository.file(&one.symbol.path).text()?);
         }
         let Some(Some(text)) = texts.get(&one.symbol.path) else { continue };
         let lines = text.lines().skip(one.span.first.index()).take(one.span.lines as usize);

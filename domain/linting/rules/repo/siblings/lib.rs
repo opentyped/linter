@@ -7,9 +7,9 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, place: &Place, _: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
     let max: usize = config.prop("max")?;
     let mut families: BTreeMap<(Path, String), Vec<&str>> = BTreeMap::new();
     for path in &place.code {

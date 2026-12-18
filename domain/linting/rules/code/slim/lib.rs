@@ -12,8 +12,8 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Node, Path, Place, Project, Selection, Shape,
-    Verdict,
+    Config, Declaration, Filter, Finding, Kind, Node, Path, Place, Programs, Repository, Selection,
+    Shape, Verdict,
 };
 
 /// How many of the heaviest are named.
@@ -27,15 +27,15 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
     for path in &paths {
-        let Some(package) = project.file(path).package else { continue };
-        packages.entry(package.manifest).or_default().extend(weights(project, path));
+        let Some(package) = repository.file(path).package else { continue };
+        packages.entry(package.manifest).or_default().extend(weights(repository, path));
     }
     for (manifest, mut all) in packages {
         let slim = all.iter().filter(|it| it.lines <= lines && it.decisions <= decisions).count();
@@ -59,9 +59,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// The functions of `file` that are not tests, each with how heavy it is.
-fn weights(project: &Project, path: &Path) -> Vec<Weight> {
-    let nodes = project.code(path).nodes();
-    let functions = project.code(path).declarations().into_iter();
+fn weights(repository: &Repository, path: &Path) -> Vec<Weight> {
+    let nodes = repository.code(path).nodes();
+    let functions = repository.code(path).declarations().into_iter();
     let functions = functions
         .filter(|it| matches!(it.symbol.kind, Kind::Function | Kind::Method) && it.span.lines > 0);
     functions.map(|function| weight(&function, &nodes, path)).collect()

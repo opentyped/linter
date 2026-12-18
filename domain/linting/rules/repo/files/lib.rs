@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Path, Pattern, Place, Project, Refusal, Verdict};
+use sdk::{Config, Finding, Path, Pattern, Place, Programs, Refusal, Repository, Verdict};
 
 struct Files {
     require: Vec<String>,
@@ -62,11 +62,11 @@ impl Files {
     }
 }
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut files, mut found) = (Files::read(config)?, Vec::new());
     for directory in &place.instances {
         // What the layer's path matches may be a file.
-        if project.file(directory).exists {
+        if repository.file(directory).exists {
             if let [first, ..] = files.require.as_slice() {
                 let message = format!("is a file: a directory with `{first}` belongs here");
                 found.push(Finding::at(directory, None, message));

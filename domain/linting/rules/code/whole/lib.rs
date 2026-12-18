@@ -9,18 +9,21 @@
 //! several, each in a file of its own. What another package writes for it, as its own trait, cannot be moved, and is
 //! left.
 
-use sdk::{Config, Declaration, Filter, Finding, Kind, Kinds, Place, Project, Selection, Verdict};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Kinds, Place, Programs, Repository, Selection,
+    Verdict,
+};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = config.word()?.parse()?;
-    project.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
         let types =
-            project.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
+            repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {
-            found.extend(away(project, &of).iter().map(|member| apart(&of, member)));
+            found.extend(away(repository, &of).iter().map(|member| apart(&of, member)));
         }
     }
     Ok(found)
@@ -28,12 +31,12 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// What is written for `of` in another file of its package; of an `impl` there, the `impl` alone, and not each of
 /// its methods again.
-fn away(project: &Project, of: &Declaration) -> Vec<Declaration> {
-    let members = project.members(of).into_iter();
+fn away(repository: &Repository, of: &Declaration) -> Vec<Declaration> {
+    let members = repository.members(of).into_iter();
     let away: Vec<Declaration> = members
         .filter(|member| {
             member.symbol.path != of.symbol.path
-                && project.file(&of.symbol.path).together(&project.file(&member.symbol.path))
+                && repository.file(&of.symbol.path).together(&repository.file(&member.symbol.path))
         })
         .collect();
     let told = |member: &Declaration| {

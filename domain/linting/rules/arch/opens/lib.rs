@@ -5,13 +5,13 @@
 //! opens "react"
 //! ```
 
-use sdk::{Config, Finding, Pattern, Place, Project, Verdict};
+use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(config.words()?);
     let mut found = Vec::new();
     for path in &place.code {
-        let all = project.code(path).references().into_iter().filter(|one| one.imported);
+        let all = repository.code(path).references().into_iter().filter(|one| one.imported);
         let of = all.filter_map(|one| Some((one.line, of(one.name.text())?)));
         let wrong = of.filter(|(_, of)| allowed.find(of).is_none());
         found.extend(wrong.map(|(line, of)| {

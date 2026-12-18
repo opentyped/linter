@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Place, Project, Refusal};
+use sdk::{Config, Declaration, Finding, Kind, Place, Refusal, Repository};
 
 use crate::{
     expect::Expect,
@@ -15,23 +15,27 @@ pub(crate) struct Each {
 }
 
 impl Each {
-    pub(crate) fn read(config: &Config, place: &Place, project: &Project) -> Result<Self, Refusal> {
-        Self::of(config, place, project, Select::read(config, place, project)?)
+    pub(crate) fn read(
+        config: &Config,
+        place: &Place,
+        repository: &Repository,
+    ) -> Result<Self, Refusal> {
+        Self::of(config, place, repository, Select::read(config, place, repository)?)
     }
 
     /// The same, inside another.
     pub(crate) fn inner(
         config: &Config,
         place: &Place,
-        project: &Project,
+        repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Self::of(config, place, project, Select::inner(config, place, project)?)
+        Self::of(config, place, repository, Select::inner(config, place, repository)?)
     }
 
     fn of(
         config: &Config,
         place: &Place,
-        project: &Project,
+        repository: &Repository,
         (select, asked): (Select, Asked),
     ) -> Result<Self, Refusal> {
         let Asked { min, max, hint } = asked;
@@ -41,7 +45,7 @@ impl Each {
         let expects = config
             .children()
             .iter()
-            .map(|one| Expect::read(one, place, project))
+            .map(|one| Expect::read(one, place, repository))
             .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
             return Err(format!("`{}` expects nothing of what it finds", config.name).into());
@@ -58,10 +62,10 @@ impl Each {
         })
     }
 
-    /// Checks `declaration` of `project`, when it is one of these, in the file called `file`.
+    /// Checks `declaration`, when it is one of these, in the file called `file` of `repository`.
     pub(crate) fn look(
         &self,
-        project: &Project,
+        repository: &Repository,
         (file, declaration): (&str, &Declaration),
         found: &mut Vec<Finding>,
     ) {
@@ -70,12 +74,12 @@ impl Each {
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in project.members(declaration) {
-                    each.look(project, (file, &inner), found);
+                for inner in repository.members(declaration) {
+                    each.look(repository, (file, &inner), found);
                 }
                 continue;
             }
-            found.extend(expect.fails(project, file, declaration).map(|message| {
+            found.extend(expect.fails(repository, file, declaration).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
                 Finding::at(&declaration.symbol.path, declaration.span.first, message).hinted(hint)
             }));

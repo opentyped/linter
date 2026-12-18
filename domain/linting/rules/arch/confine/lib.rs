@@ -11,9 +11,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Project, Verdict};
+use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = Pattern::from(config.words()?);
     let hint: Option<String> = config.prop("hint")?;
     let [to] = config.children() else { return Err(SHAPE.into()) };
@@ -27,8 +27,8 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     let mut found = Vec::new();
     for path in &place.files {
-        let uses = uses(project, path, &globs);
-        let inside = project.file(path).instances.layer().below(place.layer.depth());
+        let uses = uses(repository, path, &globs);
+        let inside = repository.file(path).instances.layer().below(place.layer.depth());
         if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }
@@ -43,9 +43,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 const SHAPE: &str = "confine \"<what>\"… { to \"<layer>\"… }";
 
 /// What the file at `path` uses that one of `globs` is, each once, where it first does.
-fn uses(project: &Project, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
+fn uses(repository: &Repository, path: &Path, globs: &Pattern) -> Vec<(Line, String)> {
     let mut told = BTreeSet::new();
-    let confined = project.code(path).references().into_iter().filter(|reference| {
+    let confined = repository.code(path).references().into_iter().filter(|reference| {
         globs.naming(reference).is_some() && told.insert(reference.name.text().to_owned())
     });
     confined.map(|reference| (reference.line, reference.to_string())).collect()

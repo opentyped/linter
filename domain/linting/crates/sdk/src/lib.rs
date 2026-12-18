@@ -1,12 +1,12 @@
-//! What a rule is written with. A rule is a function and one line:
+//! What a rule is written with. A rule is a check and one line:
 //!
 //! ```ignore
-//! fn check(config: &Config, project: &Project) -> Result {
+//! fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
 //!     let max: u32 = config.prop("max")?;
 //!     let mut found = Vec::new();
-//!     for file in project.code() {
-//!         let long = file.declarations().into_iter().filter(|it| it.lines > max);
-//!         found.extend(long.map(|it| file.finding(it.line, "is too long")));
+//!     for path in &place.code {
+//!         let long = repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
+//!         found.extend(long.map(|it| Finding::at(path, it.span.first, "is too long")));
 //!     }
 //!     Ok(found)
 //! }
@@ -14,12 +14,11 @@
 //! sdk::rule!(check);
 //! ```
 //!
-//! A [`Project`] has files, and a [`File`] tells what is in it: what it declares, the code of that, what
-//! it uses, the layers and the package it is in. What is wrong is a [`Finding`].
-//!
-//! An error is a mistake in `config`: said once, not per file. What the rule's file starts with, in
-//! `//!`, is what `linter describe` says of it: its name, what it is for, and a block of
-//! `kdl` with how a spec says it.
+//! The [`Place`] is where the line is in the spec, and the files there. The [`Repository`] tells of any path
+//! what [`File`] is there, what its [`Code`] declares and names, and what its [`Manifest`] needs. The
+//! [`Programs`] run what the spec lets the rule run. What is wrong is a [`Finding`]; a line that cannot be
+//! checked is a [`Refusal`], said once and not per file. What the rule's file starts with, in `//!`, is what
+//! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
 #[doc(hidden)]
 pub mod bindings;
@@ -44,10 +43,12 @@ mod offer;
 mod path;
 mod pattern;
 mod place;
-mod project;
+mod programs;
 mod reference;
 mod refusal;
+mod repository;
 mod root;
+mod rule;
 mod span;
 mod symbol;
 mod verdict;
@@ -57,8 +58,6 @@ pub use bindings::opentyped::linter::code::{Kind, Shape};
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use command::Command;
-#[doc(hidden)]
-pub use config::about;
 pub use config::{Config, Level};
 pub use declaration::{Declaration, Id, Param, Signature};
 pub use dependency::{Dependency, Need, Source, Version};
@@ -78,12 +77,12 @@ pub use offer::Offer;
 pub use path::Path;
 pub use pattern::Pattern;
 pub use place::Place;
-pub use project::Project;
-#[doc(hidden)]
-pub use project::run;
+pub use programs::Programs;
 pub use reference::{Name, Origin, Origins, Reference, Target};
 pub use refusal::Refusal;
+pub use repository::Repository;
 pub use root::Root;
+pub use rule::{Check, Rule};
 pub use span::Span;
 pub use symbol::Symbol;
 pub use verdict::Verdict;
@@ -94,13 +93,15 @@ macro_rules! rule {
     ($check:path) => {
         struct Module;
 
+        const RULE: $crate::Rule = $crate::Rule::new(include_str!("lib.rs"), $check);
+
         impl $crate::Guest for Module {
             fn about() -> String {
-                $crate::about(include_str!("lib.rs"))
+                RULE.describe()
             }
 
             fn check(request: $crate::Request) -> Result<Vec<$crate::bindings::Finding>, String> {
-                $crate::run($check, request)
+                RULE.serve(request)
             }
         }
 

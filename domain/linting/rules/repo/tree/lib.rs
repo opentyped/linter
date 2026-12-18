@@ -22,7 +22,7 @@ mod entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use entry::{Contents, Entry};
-use sdk::{Config, Finding, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -31,7 +31,7 @@ struct Scope<'a> {
     outer: Option<&'a Self>,
 }
 
-fn check(config: &Config, place: &Place, _: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
     let words = config.words()?;
     let contents = Contents::read(config)?;
     if contents.again {

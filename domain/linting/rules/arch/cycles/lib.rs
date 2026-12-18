@@ -11,11 +11,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{Config, Finding, Path, Place, Project, Reference, Target, Verdict};
+use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Target, Verdict};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let instances = match config.word()?.as_str() {
         "files" => false,
         "instances" if (place.layer.depth() == 0) => {
@@ -26,7 +26,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     };
     let depth = place.layer.depth();
     let name = |path: &Path| {
-        let file = project.file(path);
+        let file = repository.file(path);
         let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
         let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
         instance.unwrap_or_else(|| file.unit().to_string())
@@ -34,11 +34,11 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let mut uses = Uses::new();
     for path in &place.code {
         let from = name(path);
-        let to = project
+        let to = repository
             .code(path)
             .references()
             .into_iter()
-            .filter_map(|named| declares(project, named));
+            .filter_map(|named| declares(repository, named));
         let to = to.map(|to| name(&to)).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
@@ -57,9 +57,9 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on
 /// what others do, it is not known which.
-fn declares(project: &Project, reference: Reference) -> Option<Path> {
+fn declares(repository: &Repository, reference: Reference) -> Option<Path> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &Path| project.code(path).declarations().len() > 1;
+    let says = |path: &Path| repository.code(path).declarations().len() > 1;
     reference.declared.or_else(|| Some(target).filter(says))
 }
 

@@ -6,18 +6,18 @@
 //! clippy "--all-features"
 //! ```
 
-use sdk::{Command, Config, Exit, Finding, Line, Place, Project, Verdict};
+use sdk::{Command, Config, Exit, Finding, Line, Place, Programs, Repository, Verdict};
 use serde_json::Value;
 
 const COMMAND: [&str; 6] =
     ["clippy", "--workspace", "--all-targets", "--keep-going", "--quiet", "--message-format=json"];
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
     let more = config.words()?;
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
     for directory in &place.instances {
-        let exit = project.run(Command::new("cargo", &args, directory))?;
+        let exit = programs.run(Command::new("cargo", &args, directory))?;
         let lines = exit.printed.lines().filter(|line| line.starts_with('{'));
         let lines: Vec<Value> = lines
             .map(|line| serde_json::from_str(line).map_err(|error| format!("cargo: {error}")))

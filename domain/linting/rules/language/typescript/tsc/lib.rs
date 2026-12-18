@@ -7,16 +7,16 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Command, Config, Exit, Finding, Line, Path, Place, Project, Verdict};
+use sdk::{Command, Config, Exit, Finding, Line, Path, Place, Programs, Repository, Verdict};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
 
-fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
     let mut found = Vec::new();
     for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
-        let exit = project.run(Command::new(PROGRAM, &args, directory))?;
+        let exit = programs.run(Command::new(PROGRAM, &args, directory))?;
         let errors: Vec<Finding> =
             exit.printed.lines().filter_map(|line| read(line, &exit)).collect();
         if exit.failed() && errors.is_empty() {

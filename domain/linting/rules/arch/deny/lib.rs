@@ -6,9 +6,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Pattern, Place, Project, Verdict};
+use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Verdict};
 
-fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let denied = Pattern::from(config.words()?);
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
@@ -17,7 +17,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let mut found = Vec::new();
     for path in &place.files {
         let mut told = BTreeSet::new();
-        for reference in project.code(path).references() {
+        for reference in repository.code(path).references() {
             let Some(glob) = denied.naming(&reference) else { continue };
             if !told.insert(reference.name.text().to_owned()) {
                 continue;
