@@ -29,7 +29,7 @@ impl<'a> NamespaceMap<'a> {
                     && node.declaration.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module).join(separator));
-            let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();
+            let all: Vec<String> = names.namespaces.iter().cloned().chain(modules).collect();
             for space in &all {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
                 for end in ends {

@@ -28,7 +28,7 @@ impl<'a> Modules<'a> {
         let mut names = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
             let module = file.language.as_ref().map(|language| {
-                let namespace = files.names[at].namespace.as_deref();
+                let namespace = files.names[at].namespace();
                 let module = name::of(language, &file.path, namespace);
                 by_family
                     .entry(language.definition.family())

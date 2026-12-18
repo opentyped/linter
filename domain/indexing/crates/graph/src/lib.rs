@@ -11,6 +11,7 @@ mod graph;
 mod link;
 mod module;
 mod name;
+mod named;
 mod node;
 mod package;
 mod reference;
@@ -23,7 +24,9 @@ mod target;
 pub use coupling::{Link, Links};
 pub use file::File;
 pub use graph::Graph;
-pub use lang::{Declaration, Kind, Param, Reach, Shape, Signature, Span, Suppression, Syntax};
+pub use lang::{
+    Declaration, Kind, Lines, Param, Piece, Reach, Shape, Signature, Suppression, Test, WrittenType,
+};
 pub use manifest::{Package, Workspace};
 pub use name::Name;
 pub use node::{Node, ParamType, Types};

@@ -1,35 +1,35 @@
 //! Reads code of any language: a tree-sitter grammar, and a query that says what its syntax
-//! means, make one tree of declarations, code and names. What a name refers to is for who has
-//! all files.
+//! means, make one unit of a file: its declarations, its code and what it names. What a name
+//! refers to is for who has all files.
 
-mod allow;
-mod clause;
 mod definition;
-mod extract;
 mod kind;
 mod language;
 mod lines;
-mod name;
-mod node;
-mod outline;
 mod parser;
-mod reader;
+mod path;
+mod point;
+mod reading;
 mod shape;
+mod span;
 mod specifier;
 mod suppression;
-mod typed;
+mod unit;
 
 pub use definition::{
     Bare, Definition, Grammar, Here, Inheritance, ModuleSystem, Naming, Outer, Packaging, Root,
     Scope, Typing,
 };
-pub use extract::Extract;
 pub use kind::Kind;
-pub use language::{Language, Space};
+pub use language::Language;
 pub use lines::Lines;
-pub use name::{Binding, Gives, Named, Names, Path, Stand};
-pub use node::{Declaration, Param, Signature, Span, Syntax};
 pub use parser::Parser;
+pub use path::Path;
+pub use point::Point;
 pub use shape::Shape;
+pub use span::Span;
 pub use suppression::{Reach, Suppression};
-pub use typed::{Part, Typed, Types};
+pub use unit::{
+    Declaration, ExportMap, Given, Import, Include, LocalMap, Names, Numbered, Param, Piece,
+    Reference, Signature, Sought, Space, Start, Test, Unit, WrittenType,
+};

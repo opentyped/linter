@@ -6,7 +6,7 @@ mod typed;
 use std::{collections::HashMap, slice};
 
 use crate::Node;
-use lang::{Language, Named, Names, Stand, Types};
+use lang::{Language, Names, Start};
 use manifest::{Dependency, Package, Purpose, Settings, Source};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
@@ -16,25 +16,25 @@ use crate::{
     border::Borders,
     file::{File, Files},
     module::{self, Modules},
+    named::Named,
     package::Packages,
     resolve::{Resolution, Resolver, Site, locate, look},
     symbol::{Declaration, ImportMap, PreludeMap, Table},
 };
 
-pub(crate) use typed::Typed;
+pub(crate) use typed::{Part, Typed};
 
-/// Of each of `files`, whose packages are `all` with `aliases` for their paths and whose
-/// signatures write `types`, what it names and what the types it writes are, on every core.
+/// Of each of `files`, whose packages are `all` with `aliases` for their paths, what it names
+/// and what the types its signatures write are, on every core.
 pub(crate) fn link(
     files: Files,
     all: &[Package],
     aliases: &HashMap<String, Settings>,
-    types: &[Types],
 ) -> Vec<(Vec<Reference>, Typed)> {
     let resolver = resolver(files, all, aliases);
     let look = |file: u32| {
         let found = found(&resolver, file);
-        let known = Typed::of(&resolver, file, &types[file as usize], &found);
+        let known = Typed::of(&resolver, file, &found);
         (references(&resolver, file, found), known)
     };
     (0..files.all.len() as u32).into_par_iter().map(look).collect()
@@ -45,7 +45,7 @@ pub(crate) fn link(
 pub(crate) fn test(files: &mut [File], nodes: &mut [Node], names: &[Names]) {
     let of = |(file, names): (&File, &Names)| {
         let language = file.language.as_ref()?;
-        Some(module::name::of(language, &file.path, names.namespace.as_deref()))
+        Some(module::name::of(language, &file.path, names.namespace()))
     };
     let modules: Vec<Option<String>> = files.iter().zip(names).map(of).collect();
     let mut tests = Vec::new();
@@ -91,33 +91,37 @@ fn nameless<'a>(
     at: u32,
     of: usize,
 ) -> Option<&'a str> {
-    let import = &files.names[at as usize].bindings[of];
+    let import = &files.names[at as usize].imports[of];
     let language = files.all[at as usize].language.as_ref()?;
-    let site = Site::new(Declaration::of(files, import.within.into()), language);
-    let place = locate(modules, packages, site, &import.path, &[])?;
-    files.names[place.files[0] as usize].namespace.as_deref()
+    let site = Site::new(Declaration::of(files, import.declaration.into()), language);
+    let place = locate(modules, packages, site, import.bound(), &[])?;
+    files.names[place.files[0] as usize].namespace()
 }
 
 /// What each name the file at `at` writes is, as `resolver` finds it; `None` where there is nothing
 /// to say of it: a local variable.
 fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
     let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
-    let named = &resolver.files.names[at as usize].named;
-    named.iter().map(|named| find(resolver, language, named)).collect()
+    let named = Named::all(&resolver.files.names[at as usize]);
+    named.into_iter().map(|named| find(resolver, language, named)).collect()
 }
 
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
-fn find(resolver: &Resolver, language: &Language, named: &Named) -> Option<Reference> {
-    let site = Site::named(Declaration::of(resolver.files, named.from.into()), language, named);
-    let (mut name, lead) = look(resolver, site, &named.path)?;
-    let lead = if named.stand == Stand::Given { Resolution::Target(Target::Unknown) } else { lead };
-    if named.all {
+fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
+    let from = Declaration::of(resolver.files, named.declaration().into());
+    let site = Site::named(from, language, named);
+    let (mut name, lead) = look(resolver, site, named.path())?;
+    let lead =
+        if named.start() == Start::Given { Resolution::Target(Target::Unknown) } else { lead };
+    if named.is_open() {
         name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
     }
     let lead = lead.told(resolver.files, &resolver.table.overloads);
-    let from = &resolver.files.nodes[named.from as usize];
-    let reference = Reference::new(from.id, named.line, name, lead, resolver.files);
-    let (test, imported) = (from.test || named.test, named.space.is_none());
+    let reference = Reference::new(from.node.id, named.point().line, name, lead, resolver.files);
+    let (test, imported) = match named {
+        Named::Import(import) => (from.node.test || import.test, true),
+        Named::Reference(_) => (from.node.test, false),
+    };
     Some(Reference { test, imported, ..reference })
 }
 
@@ -128,8 +132,9 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
     if file.language.is_none() {
         return dependencies(resolver, file);
     }
-    let named = resolver.files.names[at as usize].files.iter();
-    let files = named.map(|(from, line, path)| beside_file(resolver, file, *from, *line, path));
+    let includes = resolver.files.names[at as usize].includes.iter();
+    let files =
+        includes.map(|one| beside_file(resolver, file, one.declaration, one.line, &one.path));
     found.into_iter().flatten().chain(files).collect()
 }
 

@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{Graph, Node, ParamType, Syntax};
+use graph::{Graph, Node, ParamType};
 
 use crate::{
     bindings::opentyped::linter::{
@@ -67,15 +67,15 @@ impl code::Host for Codebase {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
-        let test = |syntax: &Syntax| graph.nodes[syntax.node as usize].test;
-        let mut numbers = Vec::with_capacity(file.syntax.len());
+        let test = |piece: &graph::Piece| graph.nodes[piece.declaration as usize].test;
+        let mut numbers = Vec::with_capacity(file.pieces.len());
         let mut kept = 0;
-        for syntax in &file.syntax {
+        for one in &file.pieces {
             numbers.push(kept);
-            kept += u32::from(!test(syntax));
+            kept += u32::from(!test(one));
         }
-        let left = file.syntax.iter().filter(|syntax| !test(syntax));
-        left.map(|syntax| piece(syntax, &numbers)).collect()
+        let left = file.pieces.iter().filter(|one| !test(one));
+        left.map(|one| piece(one, &numbers)).collect()
     }
 
     fn references(&mut self, path: String) -> Vec<Reference> {
@@ -146,7 +146,7 @@ fn describe(graph: &Graph, node: &Node) -> Declaration {
     let signature = &node.declaration.signature;
     let param = |(param, found): (&graph::Param, &ParamType)| Param {
         name: param.name.clone(),
-        type_: param.kind.clone(),
+        type_: param.written.as_ref().map(|written| written.text.clone()),
         of: match found {
             ParamType::Of(at) => Some(declared(graph, *at)),
             ParamType::Unknown | ParamType::Outside => None,
@@ -159,16 +159,16 @@ fn describe(graph: &Graph, node: &Node) -> Declaration {
         kind: node.declaration.kind.into(),
         name: node.declaration.name.clone(),
         path: graph.path(node).to_owned(),
-        line: node.declaration.span.first,
-        lines: node.declaration.span.lines(),
+        line: node.declaration.lines.first,
+        lines: node.declaration.size(),
         public: node.declaration.public,
         params: signature.params.iter().zip(&node.types.params).map(param).collect(),
-        returns: signature.kind.clone(),
+        returns: signature.returns.clone(),
         makes: node.types.makes.map(|at| declared(graph, at)),
-        of: signature.of.clone(),
+        of: signature.owner.clone(),
         owner: node.types.owner,
         implements: signature.implements.clone(),
-        attributes: signature.attributes.clone(),
+        attributes: node.declaration.attributes.clone(),
         scope,
     }
 }
@@ -201,17 +201,17 @@ fn declared(graph: &Graph, at: u32) -> Declared {
     }
 }
 
-/// The code `syntax` is, as rules are told: `numbers` are those of its file's pieces once test
-/// code is gone.
-fn piece(syntax: &Syntax, numbers: &[u32]) -> Piece {
+/// The code `one` is, as rules are told: `numbers` are those of its file's pieces once test code
+/// is gone.
+fn piece(one: &graph::Piece, numbers: &[u32]) -> Piece {
     Piece {
-        shape: syntax.shape.into(),
-        parent: syntax.parent.map(|parent| numbers[parent as usize]),
-        node: syntax.node,
-        line: syntax.span.first,
-        last: syntax.span.last,
-        attribute: syntax.attribute,
-        text: syntax.text.clone(),
+        shape: one.shape.into(),
+        parent: one.parent.map(|parent| numbers[parent as usize]),
+        node: one.declaration,
+        line: one.lines.first,
+        last: one.lines.last,
+        attribute: one.attribute,
+        text: one.text.clone(),
     }
 }
 

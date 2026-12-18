@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Result;
 use graph::Document;
-use graph::{Declaration, File, Graph, Kind, Name, Node, Reference, Span, Target, Types};
+use graph::{Declaration, File, Graph, Kind, Lines, Name, Node, Reference, Target};
 use rusqlite::Connection;
 use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
 
@@ -29,9 +29,8 @@ impl Encoder for Letters {
 
 fn node(id: u32, file: u32, kind: Kind, name: &str) -> Node {
     let parent = (kind != Kind::File).then_some(if file == 0 { 0 } else { 2 });
-    let span = Span { first: id + 1, last: id + 1, ..Span::default() };
-    let declaration = Declaration { id, parent, ..Declaration::new(kind, name, span) };
-    Node { id, file, test: false, declaration, types: Types::default() }
+    let declaration = Declaration { parent, ..Declaration::bare(kind, name, Lines::one(id + 1)) };
+    Node::new(declaration, id, file, false)
 }
 
 /// `save` in `bank.x` is used by `pay` in `shop.x`.

@@ -3,7 +3,7 @@
 //! inside out: what is nearer hides what is further.
 
 use itertools::Itertools as _;
-use lang::{Binding as Import, Gives, Inheritance, Kind, Outer, Path, Root};
+use lang::{Given, Import, Inheritance, Kind, Outer, Path, Root};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, sight};
 use crate::{
@@ -44,11 +44,11 @@ fn lead(resolver: &Resolver, site: Site, parts: &[String], used: &mut Vec<usize>
             return either(resolver, site, parts, found, used);
         }
         let given = gives(resolver, around, first);
-        let itself = |one: &Import| site.role == Role::Path && split(site, &one.path) == parts;
+        let itself = |one: &Import| site.role == Role::Path && split(site, one.bound()) == parts;
         let given = given.filter(|one| !used.contains(&kept(one)) && !itself(one));
         if let Some(import) = given {
             used.push(kept(import));
-            let path = [split(site, &import.path).as_slice(), &parts[1..]].concat();
+            let path = [split(site, import.bound()).as_slice(), &parts[1..]].concat();
             return lead(resolver, site.of(import), &path, used);
         }
         let Some(found) = inherited(resolver, site, around, first) else { continue };
@@ -79,7 +79,7 @@ fn either(
     let files = resolver.files;
     let is = |id: Id| {
         let node = files.node(id);
-        let kind = node.declaration.signature.kind.as_deref().map(|kind| imports.plain(kind));
+        let kind = node.declaration.signature.returns.as_deref().map(|kind| imports.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
         let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
         node.declaration.kind == Kind::Field
@@ -136,7 +136,7 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
     }
     let ours = |source: &Vec<String>| sight::has(resolver, site, source);
     let hidden = scope.hides && !sources.iter().all(ours);
-    let spaces = &site.from.names().spaces;
+    let spaces = &site.from.names().namespaces;
     let separator = site.language.definition.imports.separator.as_str();
     for space in spaces.iter().rev() {
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
@@ -161,7 +161,7 @@ fn source_of(resolver: &Resolver, site: Site, open: &Import) -> Vec<String> {
     if let Some(name) = resolver.sources.get(file, &kept(open)) {
         return name;
     }
-    let path = split(site, &open.path);
+    let path = split(site, open.bound());
     // As written, for one that its own path leads through.
     resolver.sources.keep(file, kept(open), path.clone());
     let at = site.import(open);
@@ -188,12 +188,13 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     let file = resolver.files.root(site.from.node.file);
     let prelude = prelude(resolver, site);
     let opens = site.from.opening(&parts[0]).chain(prelude);
-    let opens = opens.filter(|one| matches!(one.gives, Gives::All) && !used.contains(&kept(one)));
+    let opens =
+        opens.filter(|one| matches!(one.gives, Given::Everything(_)) && !used.contains(&kept(one)));
     let (mut given, mut inner) = (Vec::new(), false);
     for open in opens {
         let source = source_of(resolver, site, open);
         // What is imported in a namespace comes before what is around that.
-        let within = Id::from(open.within);
+        let within = Id::from(open.declaration);
         inner |= within != file && resolver.files.file_of(within) == site.from.node.file;
         given.extend(sight::right_in(resolver, site, &source, parts));
     }
@@ -219,14 +220,14 @@ fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a 
 
 /// What `name` stands for in every file of the package `site` is in, in its parts.
 fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<String>> {
-    let is = |one: &&Import| matches!(&one.gives, Gives::Name(own) if own == name);
-    prelude(resolver, site).find(is).map(|one| split(site, &one.path))
+    let is = |one: &&Import| one.name() == Some(name);
+    prelude(resolver, site).find(is).map(|one| split(site, one.bound()))
 }
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
 fn gives<'a>(resolver: &Resolver<'a>, from: Declaration, name: &str) -> Option<&'a Import> {
     let given = resolver.table.imports.given(from.id(), name);
-    given.into_iter().find(|one| matches!(one.gives, Gives::Name(_)))
+    given.into_iter().find(|one| one.name().is_some())
 }
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.

@@ -2,13 +2,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Declaration, Kind, Language, Part};
+use lang::{Declaration, Kind, Language, Numbered as _, Unit};
 use source::{Code, Parsed};
 
 use crate::{
     Node, Package, ParamType, Reference, Workspace,
     file::{File, Files},
-    link::{self, Typed},
+    link::{self, Part, Typed},
     signature,
     symbol::Id,
 };
@@ -54,17 +54,13 @@ impl Graph {
         &self.references[file.references.start as usize..file.references.end as usize]
     }
 
-    /// Adds `file` and its `declarations`, whose ids start at 0: they follow the ones here.
+    /// Adds `file` and its `declarations`, whose numbers follow the ones here.
     pub(crate) fn push(&mut self, mut file: File, declarations: Vec<Declaration>) {
         let (at, first) = (self.files.len() as u32, self.nodes.len() as u32);
-        let placed = declarations.into_iter().map(|declaration| Declaration {
-            id: first + declaration.id,
-            parent: declaration.parent.map(|parent| first + parent),
-            ..declaration
-        });
-        self.nodes.extend(placed.map(|declaration| Node::new(declaration, at, file.test)));
+        let ids = first..;
+        let nodes = ids.zip(declarations).map(|(id, one)| Node::new(one, id, at, file.test));
+        self.nodes.extend(nodes);
         file.nodes = first..self.nodes.len() as u32;
-        file.syntax.iter_mut().for_each(|syntax| syntax.node += first);
         self.files.push(file);
     }
 
@@ -140,20 +136,18 @@ impl From<Code> for Graph {
     fn from(code: Code) -> Self {
         let Code { files, packages, languages, ignored } = code;
         let mut graph = Self { languages, ignored, ..Self::default() };
-        let (mut names, mut types) = (Vec::with_capacity(files.len()), Vec::new());
-        for Parsed { path, language, test, extract } in files {
-            let first = graph.nodes.len() as u32;
-            names.push(extract.names.after(first));
-            types.push(extract.types.after(first));
-            let file = File { path, language, test, broken: extract.broken, ..File::default() };
-            graph.push(
-                File { syntax: extract.code, suppressions: extract.suppressions, ..file },
-                extract.nodes,
-            );
+        let mut names = Vec::with_capacity(files.len());
+        for Parsed { path, language, test, unit } in files {
+            let Unit { declarations, pieces, names: written, suppressions, broken } =
+                unit.after(graph.nodes.len() as u32);
+            names.push(written);
+            let file =
+                File { path, language, test, broken, pieces, suppressions, ..File::default() };
+            graph.push(file, declarations);
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let found = link::link(files, &packages.all, &packages.settings, &types);
+        let found = link::link(files, &packages.all, &packages.settings);
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

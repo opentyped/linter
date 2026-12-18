@@ -1,9 +1,12 @@
+//! What parses files, one at a time.
+
 use anyhow::{Context as _, Result};
 use tree_sitter::{WasmStore, wasmtime::Engine};
 
-use crate::{Extract, Language};
+use crate::{Language, Unit, reading};
 
-/// Reads code, one file at a time, with grammars that are WASM.
+/// Reads code, one file at a time, with grammars that are WASM. It is kept, for a grammar takes
+/// longer to load into it than most files to read.
 pub struct Parser(tree_sitter::Parser);
 
 impl Parser {
@@ -22,12 +25,12 @@ impl Parser {
     ///
     /// # Errors
     ///
-    /// When that is not the language of such a file.
-    pub fn read(&mut self, language: &Language, name: &str, text: &str) -> Result<Extract> {
+    /// When that is not the language of such a file, or parsing it was given up.
+    pub fn read(&mut self, language: &Language, name: &str, text: &str) -> Result<Unit> {
         let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
         let dialect = language.dialect(extension).context("it is in another language")?;
         self.0.set_language(&dialect.grammar)?;
         let tree = self.0.parse(text, None).context("parsing was given up")?;
-        Ok(Extract::read((language, dialect), &tree, text, stem))
+        Ok(reading::read(language, dialect, &tree, text, stem))
     }
 }

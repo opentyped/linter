@@ -1,17 +1,26 @@
 //! The types a file's signatures write, looked up: what a function takes and makes, and the type
 //! a member is of.
 
-use std::{collections::HashMap, ops::Range};
+use std::collections::HashMap;
 
-use crate::Node;
-use lang::{Kind, Part, Path, Types};
+use lang::{Kind, Path, Span};
 
 use crate::{
-    Name, Reference, Target,
+    Name, Node, Reference, Target,
     name::is_letter,
+    named::Named,
     resolve::{Resolver, Role, Site, look},
     symbol::{Declaration, Id},
 };
+
+/// Which part of a declaration has a type.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// This one of its parameters.
+    Param(usize),
+    /// What it returns.
+    Returns,
+}
 
 /// The types the signatures of one file's declarations name, looked up: those of parameters and
 /// what is returned, the owner of each member, and the parameters whose type is outside.
@@ -24,27 +33,25 @@ pub(crate) struct Typed {
     pub(crate) outside: Vec<(Id, usize)>,
 }
 
-/// The types of the project among `types`, each with where.
-fn named(resolver: &Resolver, types: &Types) -> Vec<(Id, Part, Id)> {
-    let named = types.named.iter();
+/// The types of the project the signatures of `nodes` name, each with where.
+fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(Id, Part, Id)> {
+    let mut named = Vec::new();
+    for node in nodes {
+        let (id, signature) = (Id::of(node), &node.declaration.signature);
+        let params = signature.params.iter().enumerate();
+        let params = params.filter_map(|(at, param)| Some((Part::Param(at), param.of.as_ref()?)));
+        let parts =
+            signature.makes.as_ref().map(|makes| (Part::Returns, makes)).into_iter().chain(params);
+        named.extend(parts.filter_map(|(part, name)| Some((id, part, kind(resolver, id, name)?))));
+    }
     named
-        .filter_map(|one| {
-            let node = Id::from(one.node);
-            Some((node, one.part, kind(resolver, node, &one.name)?))
-        })
-        .collect()
 }
 
 /// The parameters in the file at `at` whose type is known to name nothing of the project, by
 /// `found`, what each name the file writes is: the node, and which of its parameters.
-fn outside(
-    resolver: &Resolver,
-    at: u32,
-    types: &Types,
-    found: &[Option<Reference>],
-) -> Vec<(Id, usize)> {
+fn outside(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Vec<(Id, usize)> {
     let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
-    let named = &resolver.files.names[at as usize].named;
+    let named = Named::all(&resolver.files.names[at as usize]);
     let roots = &language.definition.imports.roots;
     let ours = |found: &Option<Reference>| {
         let Some(found) = found else { return false };
@@ -53,13 +60,23 @@ fn outside(
         let rooted = start.first().is_some_and(|start| roots.contains_key(start));
         matches!(found.target, Target::File(_)) || (found.target == Target::Unknown && rooted)
     };
-    let outside = |bytes: &Range<usize>| {
-        let first = named.partition_point(|named| named.at < bytes.start);
+    let outside = |span: &Span| {
+        let first = named.partition_point(|named| named.point().byte < span.start);
         let within = named[first..].iter().zip(&found[first..]);
-        !within.take_while(|(named, _)| named.at < bytes.end).any(|(_, found)| ours(found))
+        !within.take_while(|(named, _)| named.point().byte < span.end).any(|(_, found)| ours(found))
     };
-    let outside = types.params.iter().filter(|(.., bytes)| outside(bytes));
-    outside.map(|(node, param, _)| (Id::from(*node), *param)).collect()
+    let nodes = resolver.files.nodes_of(&resolver.files.all[at as usize]);
+    let params = nodes.iter().flat_map(|node| {
+        node.declaration
+            .signature
+            .params
+            .iter()
+            .enumerate()
+            .map(move |(param, one)| (node, param, one))
+    });
+    let written = params
+        .filter_map(|(node, param, one)| Some((Id::of(node), param, one.written.as_ref()?.span?)));
+    written.filter(|(.., span)| outside(span)).map(|(node, param, _)| (node, param)).collect()
 }
 
 /// The types of the project that what is in the file at `at` is a member of.
@@ -77,7 +94,7 @@ fn owners(resolver: &Resolver, at: u32) -> Vec<(Id, Id)> {
             {
                 owners.get(&parent).copied()
             }
-            _ => node.declaration.signature.of.as_ref().and_then(|of| kind(resolver, id, of)),
+            _ => node.declaration.signature.owner.as_ref().and_then(|of| kind(resolver, id, of)),
         };
         owners.extend(owner.map(|owner| (id, owner)));
     }
@@ -103,15 +120,11 @@ fn kind(resolver: &Resolver, node: Id, name: &str) -> Option<Id> {
 }
 
 impl Typed {
-    /// Those of the file at `at`, whose declarations name `types`, looked up by `resolver`, which
-    /// found what each name the file writes is.
-    pub(crate) fn of(
-        resolver: &Resolver,
-        at: u32,
-        types: &Types,
-        found: &[Option<Reference>],
-    ) -> Self {
-        let (owners, outside) = (owners(resolver, at), outside(resolver, at, types, found));
-        Self { types: named(resolver, types), owners, outside }
+    /// Those of the file at `at`, looked up by `resolver`, which found what each name the file
+    /// writes is.
+    pub(crate) fn of(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Self {
+        let (owners, outside) = (owners(resolver, at), outside(resolver, at, found));
+        let nodes = resolver.files.nodes_of(&resolver.files.all[at as usize]);
+        Self { types: named(resolver, nodes), owners, outside }
     }
 }

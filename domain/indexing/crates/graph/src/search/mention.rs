@@ -46,7 +46,7 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     // What is declared on a line, and what is known to be named there.
     let mut known: HashSet<(u32, &str)> = HashSet::new();
     for node in graph.nodes_of(file) {
-        known.insert((node.declaration.span.first, &node.declaration.name));
+        known.insert((node.declaration.lines.first, &node.declaration.name));
     }
     for (line, to) in graph.references_of(file).iter().filter_map(|it| Some((it.line, it.to?))) {
         known.insert((line, &graph.nodes[to as usize].declaration.name));
@@ -56,8 +56,8 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     // Those inside others come after them: the last that takes a line has it.
     let mut of = vec![file.nodes.start; lines as usize + 1];
     for node in graph.nodes_of(file) {
-        of[node.declaration.span.first.min(lines) as usize
-            ..=node.declaration.span.last.min(lines) as usize]
+        of[node.declaration.lines.first.min(lines) as usize
+            ..=node.declaration.lines.last.min(lines) as usize]
             .fill(node.id);
     }
     let mut found: BTreeMap<(u32, &str), Mention> = BTreeMap::new();
@@ -83,8 +83,8 @@ fn uncommented(file: &File, text: &str) -> String {
     let starts: Vec<usize> =
         std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect();
     let mut blank = text.to_owned();
-    for comment in file.syntax.iter().filter(|it| it.shape == Shape::Comment) {
-        let Some(start) = starts.get(comment.span.first as usize - 1) else { continue };
+    for comment in file.pieces.iter().filter(|it| it.shape == Shape::Comment) {
+        let Some(start) = starts.get(comment.lines.first as usize - 1) else { continue };
         let Some(at) = text[*start..].find(comment.text.as_str()) else { continue };
         let own = start + at..start + at + comment.text.len();
         let spaces = text[own.clone()].bytes().map(|it| if it == b'\n' { '\n' } else { ' ' });

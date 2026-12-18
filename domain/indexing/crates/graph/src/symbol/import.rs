@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding as Import, Gives};
+use lang::{Given, Import};
 
 use super::{Declaration, Id};
 use crate::file::Files;
@@ -16,14 +16,13 @@ impl<'a> ImportMap<'a> {
     pub(crate) fn new(files: Files<'a>, nameless: impl Fn(u32, usize) -> Option<&'a str>) -> Self {
         let mut given: HashMap<_, Vec<&Import>> = HashMap::new();
         for (at, names) in files.names.iter().enumerate() {
-            for (of, import) in names.bindings.iter().enumerate() {
+            for (of, import) in names.imports.iter().enumerate() {
                 let name = match &import.gives {
-                    Gives::Name(name) => Some(name.as_str()),
-                    Gives::Inside => nameless(at as u32, of),
-                    Gives::All => None,
+                    Given::Declared => nameless(at as u32, of),
+                    Given::Name(_) | Given::Root(_) | Given::Everything(_) => import.name(),
                 };
                 let Some(name) = name else { continue };
-                given.entry((import.within.into(), name)).or_default().push(import);
+                given.entry((import.declaration.into(), name)).or_default().push(import);
             }
         }
         Self(given)

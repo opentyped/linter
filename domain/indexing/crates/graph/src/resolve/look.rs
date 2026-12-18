@@ -2,7 +2,7 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{Binding as Import, Here, Path};
+use lang::{Here, Import, Path};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, locator, namespace};
 use crate::{Name, Target, symbol::kept};
@@ -67,7 +67,7 @@ fn named(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resoluti
     let written = || Name::new(&path.text);
     for scope in Scope::chain(site.from, &resolver.modules, &parts) {
         let binding = scope.bind(resolver, &parts);
-        let name = binding.import().map(|one| Name::of(imports, &one.path, &parts[1..]));
+        let name = binding.import().map(|one| Name::of(imports, one.bound(), &parts[1..]));
         if let Some(lead) = settle(resolver, site, &parts, binding) {
             return Some((name.unwrap_or_else(written), lead));
         }
@@ -96,7 +96,7 @@ fn settle(
         Binding::Unknown => Some(Resolution::Target(Target::Unknown)),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
-            Some(locator::lead(resolver, site.import(one), &one.path, &parts[1..]))
+            Some(locator::lead(resolver, site.import(one), one.bound(), &parts[1..]))
         }
         Binding::Globs(globs) => opened(resolver, site, &globs, parts),
         Binding::Inherited => inherited(resolver, site, &parts[0]),
@@ -134,7 +134,7 @@ fn open_in(
     parts: &[String],
 ) -> Option<Resolution> {
     let opened =
-        opens.iter().map(|open| locator::lead(resolver, site.import(open), &open.path, parts));
+        opens.iter().map(|open| locator::lead(resolver, site.import(open), open.bound(), parts));
     let (known, rest): (Vec<Resolution>, Vec<Resolution>) =
         opened.partition(|found| found.declaration().is_some());
     if !known.is_empty() {

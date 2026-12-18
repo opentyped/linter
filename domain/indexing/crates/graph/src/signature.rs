@@ -23,7 +23,7 @@ fn says(declaration: &Declaration) -> String {
     let Declaration { kind, name, signature, .. } = declaration;
     let callable = matches!(kind, Kind::Function | Kind::Method);
     let taken = if callable { taken(&signature.params) } else { String::new() };
-    let returns = signature.kind.as_ref().map(|kind| format!(": {}", one_line(kind)));
+    let returns = signature.returns.as_ref().map(|kind| format!(": {}", one_line(kind)));
     let is = signature.implements.iter().map(|name| one_line(name)).collect::<Vec<_>>();
     let is = if is.is_empty() { String::new() } else { format!(" is {}", is.join(", ")) };
     format!("{kind} {name}{taken}{}{is}", returns.unwrap_or_default())
@@ -31,13 +31,13 @@ fn says(declaration: &Declaration) -> String {
 
 /// The name of `declaration`, and its type when that is written.
 fn typed(declaration: &Declaration) -> String {
-    let (name, kind) = (&declaration.name, declaration.signature.kind.as_ref());
+    let (name, kind) = (&declaration.name, declaration.signature.returns.as_ref());
     kind.map_or_else(|| name.clone(), |kind| format!("{name}: {}", one_line(kind)))
 }
 
 fn taken(params: &[Param]) -> String {
-    let one = |param: &Param| match &param.kind {
-        Some(kind) => format!("{}: {}", one_line(&param.name), one_line(kind)),
+    let one = |param: &Param| match &param.written {
+        Some(kind) => format!("{}: {}", one_line(&param.name), one_line(&kind.text)),
         None => one_line(&param.name),
     };
     format!("({})", params.iter().map(one).collect::<Vec<_>>().join(", "))

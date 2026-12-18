@@ -51,7 +51,7 @@ impl Sent {
             let places = spec.layers().place(&locate(file)).into_iter();
             Told {
                 path: file.path.clone(),
-                lines: graph.nodes_of(file)[0].declaration.span.lines(),
+                lines: graph.nodes_of(file)[0].declaration.size(),
                 test: file.test,
                 places: places
                     .map(|place| (place.layer.to_string(), place.instance.into()))

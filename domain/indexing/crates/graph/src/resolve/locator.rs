@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use itertools::Itertools as _;
-use lang::{Binding as Import, Here, Kind, Path, Root};
+use lang::{Here, Import, Kind, Path, Root};
 use word::path::{parent, within};
 
 use super::{Export, Resolution, Resolver, Role, Site};
@@ -109,9 +109,9 @@ impl Trail {
             }
             let names = files.declared_as(*at, &place.rest);
             let to = |import: &Import, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, import.within.into()), language);
+                let site = Site::new(Declaration::of(files, import.declaration.into()), language);
                 let place =
-                    locate(&resolver.modules, &resolver.packages, site, &import.path, rest)?;
+                    locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
                 let whole = || files.root(place.files[0]);
                 let whole = place.rest.is_empty().then(whole);
                 let declared = || place.declared(files, &resolver.table.nested);
@@ -150,13 +150,13 @@ impl Trail {
                 continue;
             }
             let from = |import: &Import, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, import.within.into()), language);
+                let site = Site::new(Declaration::of(files, import.declaration.into()), language);
                 let (modules, packages) = (&resolver.modules, &resolver.packages);
-                match locate(modules, packages, site, &import.path, rest) {
+                match locate(modules, packages, site, import.bound(), rest) {
                     Some(place) => trail.passed(resolver, &place),
                     None => vec![Origin {
-                        name: Name::of(naming, &import.path, rest),
-                        target: Resolution::outside(packages, site, &import.path.text)
+                        name: Name::of(naming, import.bound(), rest),
+                        target: Resolution::outside(packages, site, &import.bound().text)
                             .split(files)
                             .0,
                     }],

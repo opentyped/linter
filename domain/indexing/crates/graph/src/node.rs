@@ -18,19 +18,14 @@ pub struct Node {
 }
 
 impl Node {
-    /// The node of `declaration`, whose id is its number across the project, in the file `file`;
-    /// all of it test code where `test` says so. Nothing is known of its types yet.
+    /// The node of `declaration`, numbered `id` across the project, in the file `file`; all of it
+    /// test code where `test` says so. Nothing is known of its types yet.
     #[must_use]
-    pub fn new(declaration: Declaration, file: u32, test: bool) -> Self {
+    pub fn new(declaration: Declaration, id: u32, file: u32, test: bool) -> Self {
         let params = vec![ParamType::Unknown; declaration.signature.params.len()];
-        let test = test || declaration.test;
-        Self {
-            id: declaration.id,
-            file,
-            test,
-            declaration,
-            types: Types { params, ..Types::default() },
-        }
+        let test = test || declaration.is_test();
+        let types = Types { params, ..Types::default() };
+        Self { id, file, test, declaration, types }
     }
 }
 

@@ -1,10 +1,13 @@
 //! Where a name is written, as far as looking it up goes.
 
 use crate::Node;
-use lang::{Binding as Import, Here, Kind, Language, Named, Path, Space, Stand};
+use lang::{Here, Import, Kind, Language, Path, Sought, Space, Start};
 use word::path::{join, parent};
 
-use crate::symbol::{ArityMap, Declaration, Id};
+use crate::{
+    named::Named,
+    symbol::{ArityMap, Declaration, Id},
+};
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -28,12 +31,12 @@ impl<'a> Site<'a> {
     }
 
     /// Where `named` is written in `from`, in `language`.
-    pub(crate) fn named(from: Declaration<'a>, language: &'a Language, named: &Named) -> Self {
+    pub(crate) fn named(from: Declaration<'a>, language: &'a Language, named: Named) -> Self {
         Self {
-            at: named.at,
-            role: Role::of(named.space),
-            outside: named.stand == Stand::Outside,
-            arity: named.arity,
+            at: named.point().byte,
+            role: Role::of(named.sought()),
+            outside: named.start() == Start::Outside,
+            arity: named.arity(),
             ..Self::new(from, language)
         }
     }
@@ -41,7 +44,7 @@ impl<'a> Site<'a> {
     /// The same, where `import` has what it names.
     pub(crate) fn of(self, import: &Import) -> Self {
         Self {
-            from: Declaration::of(self.from.files, import.within.into()),
+            from: Declaration::of(self.from.files, import.declaration.into()),
             outside: false,
             ..self
         }
@@ -49,7 +52,7 @@ impl<'a> Site<'a> {
 
     /// Where `import` itself is written.
     pub(crate) fn import(self, import: &Import) -> Self {
-        Self::new(Declaration::of(self.from.files, import.within.into()), self.language)
+        Self::new(Declaration::of(self.from.files, import.declaration.into()), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -100,7 +103,7 @@ impl<'a> Site<'a> {
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.definition.imports.separator.as_str();
         let space = self.module().join(separator);
-        let said = || self.from.names().namespace.clone().unwrap_or_default();
+        let said = || self.from.names().namespace().unwrap_or_default().to_owned();
         let space = if space.is_empty() { said() } else { space };
         space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }
@@ -148,25 +151,24 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// As what is named is said to be: without a space, a path.
-    pub(crate) const fn of(space: Option<Space>) -> Self {
-        match space {
+    /// As what is named is sought: where it is not, as a path.
+    pub(crate) const fn of(sought: Option<Sought>) -> Self {
+        match sought {
             None => Self::Path,
-            Some(Space::Value) => Self::Value,
-            Some(Space::Type) => Self::Type,
-            Some(Space::Member) => Self::Member,
-            Some(Space::Near) => Self::Near,
+            Some(Sought::Value) => Self::Value,
+            Some(Sought::Type) => Self::Type,
+            Some(Sought::Member) => Self::Member,
+            Some(Sought::Near) => Self::Near,
         }
     }
 
-    /// The space of the names it may be, when it is no path.
+    /// The space of the names it may be where a declaration may give them of its own: a value
+    /// or a type. A member or a path is none.
     pub(crate) const fn space(self) -> Option<Space> {
         match self {
-            Self::Path => None,
             Self::Value => Some(Space::Value),
             Self::Type => Some(Space::Type),
-            Self::Member => Some(Space::Member),
-            Self::Near => Some(Space::Near),
+            Self::Path | Self::Member | Self::Near => None,
         }
     }
 

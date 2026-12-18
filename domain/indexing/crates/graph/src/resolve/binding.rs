@@ -1,6 +1,6 @@
 //! What a scope answers for a name.
 
-use lang::Binding as Import;
+use lang::Import;
 
 use crate::symbol::Id;
 

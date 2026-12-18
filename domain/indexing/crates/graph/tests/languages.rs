@@ -72,14 +72,14 @@ fn declarations_are_the_same() -> Result<()> {
         let of = Some("Wallet").filter(|_| !plain);
         let kind = if plain { Kind::Function } else { Kind::Method };
         assert_eq!(
-            (save.declaration.kind, save.declaration.signature.of.as_deref()),
+            (save.declaration.kind, save.declaration.signature.owner.as_deref()),
             (kind, of),
             "{language}"
         );
         let params: Vec<&str> =
             save.declaration.signature.params.iter().map(|one| &*one.name).collect();
         assert_eq!(params, ["conn", "count"], "{language}");
-        assert_eq!(node(&graph, "total")?.declaration.signature.of.as_deref(), of, "{language}");
+        assert_eq!(node(&graph, "total")?.declaration.signature.owner.as_deref(), of, "{language}");
         assert_eq!(node(&graph, "Wallet")?.declaration.kind.is_type(), of.is_some(), "{language}");
         assert!(save.declaration.public, "{language}");
         let mut hide = graph
@@ -104,8 +104,8 @@ fn declarations_are_the_same() -> Result<()> {
 fn code_is_the_same() -> Result<()> {
     for (language, graph) in graphs()? {
         let save = node(&graph, "save")?;
-        let syntax = &graph.files[save.file as usize].syntax;
-        let inside = syntax.iter().filter(|one| one.node == save.id);
+        let pieces = &graph.files[save.file as usize].pieces;
+        let inside = pieces.iter().filter(|one| one.declaration == save.id);
         let plain = inside.filter(|one| !matches!(one.shape, Shape::Literal | Shape::Comment));
         let shapes: Vec<&str> = plain.map(|one| one.shape.into()).collect();
         let mut code: Vec<&str> = Vec::new();
@@ -122,8 +122,8 @@ fn code_is_the_same() -> Result<()> {
         let code = if lacks(&graph, save, "return") { code.replace("return ", "") } else { code };
         assert_eq!(shapes.join(" "), code, "{language}");
         // Both arms are right under the branch, however the language nests them.
-        let branch = syntax.iter().position(|one| one.shape == Shape::Branch);
-        let arms = syntax.iter().filter(|one| one.parent.map(|at| at as usize) == branch);
+        let branch = pieces.iter().position(|one| one.shape == Shape::Branch);
+        let arms = pieces.iter().filter(|one| one.parent.map(|at| at as usize) == branch);
         assert_eq!(arms.filter(|one| one.shape == Shape::Arm).count(), 2, "{language}");
     }
     Ok(())
@@ -193,7 +193,7 @@ fn a_type_is_one_thing() -> Result<()> {
         let place = |id: u32| {
             let node = &graph.nodes[id as usize];
             let file = graph.files[node.file as usize].path.rsplit('/').next();
-            format!("{}:{}", file.unwrap_or_default(), node.declaration.span.first)
+            format!("{}:{}", file.unwrap_or_default(), node.declaration.lines.first)
         };
         let found = dependencies(&graph, node(&graph, from)?);
         Ok(found

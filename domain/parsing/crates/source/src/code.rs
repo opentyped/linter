@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
-use lang::{Declaration, Extract, Kind, Language, Parser, Span};
+use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
 use manifest::{Package, Packages, Project};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
@@ -41,8 +41,8 @@ pub struct Parsed {
     pub language: Option<Arc<Language>>,
     /// Whether all of it is test code.
     pub test: bool,
-    /// What is in it.
-    pub extract: Extract,
+    /// What it says.
+    pub unit: Unit,
 }
 
 impl Code {
@@ -119,24 +119,19 @@ impl<'a> Scanner<'a> {
         let Some(language) = language else {
             // A manifest is a node too: its dependencies are named from it.
             let package = self.packages.iter().find(|package| package.path == *path);
-            let node = package.map(|package| {
-                Declaration::new(
-                    Kind::File,
-                    package.manifest.name.as_deref().unwrap_or_default(),
-                    Span::default(),
-                )
-            });
-            let extract = Extract { nodes: node.into_iter().collect(), ..Extract::default() };
-            return Ok(Parsed { extract, ..file });
+            let name = package.map(|package| package.manifest.name.as_deref().unwrap_or_default());
+            let node = name.map(|name| Declaration::bare(Kind::File, name, Lines::default()));
+            let unit = Unit { declarations: node.into_iter().collect(), ..Unit::default() };
+            return Ok(Parsed { unit, ..file });
         };
         if self.root.join(path).is_symlink() {
             // What it leads to is read where it is, or is not the repository's.
-            let extract = Extract { broken: Some(0), ..Extract::default() };
-            return Ok(Parsed { extract, ..file });
+            let unit = Unit { broken: Some(0), ..Unit::default() };
+            return Ok(Parsed { unit, ..file });
         }
         let bytes = fs::read(self.root.join(path)).with_context(|| path.clone())?;
         let text = String::from_utf8_lossy(&bytes);
-        let extract = self.parser.read(language, name, &text).with_context(|| path.clone())?;
-        Ok(Parsed { language: Some(Arc::clone(language)), extract, ..file })
+        let unit = self.parser.read(language, name, &text).with_context(|| path.clone())?;
+        Ok(Parsed { language: Some(Arc::clone(language)), unit, ..file })
     }
 }

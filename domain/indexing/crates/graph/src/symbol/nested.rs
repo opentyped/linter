@@ -21,7 +21,7 @@ impl<'a> NestedMap<'a> {
             .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
         {
             let mut names = files.names_of(node);
-            if let (1, Some(of)) = (names.len(), &node.declaration.signature.of) {
+            if let (1, Some(of)) = (names.len(), &node.declaration.signature.owner) {
                 names.insert(0, of);
             }
             declared.entry((node.file, names)).or_insert_with(|| Id::of(node));

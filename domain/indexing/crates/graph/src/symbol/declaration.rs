@@ -3,7 +3,7 @@
 use std::iter::successors;
 
 use crate::Node;
-use lang::{Binding as Import, Gives, Names, Space};
+use lang::{Given, Import, Names, Space};
 
 use super::Id;
 use crate::{File, file::Files};
@@ -49,10 +49,7 @@ impl<'a> Declaration<'a> {
         self.upward().any(|Self { node, .. }| {
             let mut params =
                 node.declaration.signature.params.iter().filter(|_| space == Space::Value);
-            params.any(|param| param.name == name)
-                || locals
-                    .get(&(node.id, space, name.to_owned()))
-                    .is_some_and(|known| known.iter().any(|bytes| bytes.contains(&at)))
+            params.any(|param| param.name == name) || locals.holds(node.id, space, name, at)
         })
     }
 
@@ -64,9 +61,10 @@ impl<'a> Declaration<'a> {
         let is = nameless.is_none_or(|nameless| nameless != name);
         let around: Vec<Id> = self.upward().map(Self::id).collect();
         let name = name.to_owned();
-        self.names().bindings.iter().filter(move |one| {
-            let opens = matches!(one.gives, Gives::All) && around.contains(&one.within.into());
-            opens && is && !one.but.contains(&name)
+        self.names().imports.iter().filter(move |one| {
+            let opens = matches!(one.gives, Given::Everything(_))
+                && around.contains(&one.declaration.into());
+            opens && is && !one.but().contains(&name)
         })
     }
 
@@ -81,6 +79,6 @@ impl<'a> Declaration<'a> {
     /// Its qualified name; of a file, that of its namespace.
     pub(crate) fn name(self) -> Vec<String> {
         let own = self.around().into_iter().map(str::to_owned);
-        self.names().namespace.clone().into_iter().chain(own).collect()
+        self.names().namespace().map(str::to_owned).into_iter().chain(own).collect()
     }
 }

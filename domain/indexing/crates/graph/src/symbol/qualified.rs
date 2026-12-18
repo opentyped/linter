@@ -36,7 +36,7 @@ impl<'a> QualifiedMap<'a> {
                 continue;
             }
             let mut names = files.names_of(node);
-            if let Some(space) = files.names[node.file as usize].namespace.as_deref() {
+            if let Some(space) = files.names[node.file as usize].namespace() {
                 names.insert(0, space);
             }
             let name =
