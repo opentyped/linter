@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 /// How large some files are: how many, and their lines.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Size {
     /// How many files.
     files: usize,

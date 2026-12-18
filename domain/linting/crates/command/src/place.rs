@@ -37,7 +37,7 @@ pub(crate) struct Enclosure {
 }
 
 /// Why rules leave a file out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Exemption {
     /// The spec ignores it.
     Ignored,

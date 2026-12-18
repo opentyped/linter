@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 /// The directory at the top of the repository that a file is in: the root itself, or one in it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Directory {
     /// The root itself.
     Root,

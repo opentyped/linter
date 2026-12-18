@@ -2,13 +2,13 @@
 //! What Git or the spec ignores is no part of it.
 
 mod counts;
-mod ending;
-mod files;
+mod extension;
 mod fold;
 mod hole;
 mod imports;
 mod layers;
 mod section;
+mod unread;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -35,10 +35,12 @@ impl Gaps {
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
         let places = Places::new(&spec, &graph);
-        let described = graph.files.iter().zip(&places);
-        let described: Vec<(&File, &Vec<Instance>)> =
+        let described = graph.files.iter().zip(places.iter().map(Vec::as_slice));
+        let described: Vec<(&File, &[Instance])> =
             described.filter(|(file, _)| !own.contains(&&*file.path)).collect();
-        let mut sections = Hole::sections(spec.layers(), &described);
+        // A directory stands for its files only where it holds nothing else, the spec's own files too.
+        let all: Vec<&str> = graph.files.iter().map(|file| file.path.as_str()).collect();
+        let mut sections = Hole::sections(spec.layers(), &described, &all);
         sections.extend([
             Section::new(
                 "layers that do not `describe` what they are, or how general",
@@ -48,7 +50,7 @@ impl Gaps {
             Section::new("layers where no file is", layers::vacancies(&spec, &places)),
             Section::new(
                 "in no language of arch.spec",
-                files::unread(described.iter().map(|(file, _)| *file)),
+                unread::extensions(described.iter().map(|(file, _)| *file)),
             ),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",
