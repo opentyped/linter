@@ -105,7 +105,7 @@ is listed in section 3.
 - **Origin**: what a name stands for. *Holds*: its text and its Target (`child_process.exec`, which leads to package
   `child_process`).
 - **Reference**: a name written, as the field calls it. *Holds*: its Line, text, where each part ends, whether it is
-  an import, its Symbol or none, its Target, and its Origins. *Alone*: being the project's own, and how it is said.
+  an import, the Path of the file that declares what it means or none, its Target, and its Origins. *Alone*: being the project's own, and how it is said.
   *Asked*: `prefixes` (`std`, `std::process`, then the whole), `is_own`, `packages`, `files`, `said`.
 - **References**: one file's references. *Asked*: `imports`.
 - **Pattern**: name globs joined by `|`, each trimmed, matched as words are, `*` standing for any text. *Alone*:
@@ -177,7 +177,7 @@ Rule ─ check, serve
 │   ├─ Code ─ Language ─ Kinds ─ Kind
 │   │   ├─ Declarations ─ Declaration ─ Kind, Span, Signature ─ Params ─ Param ─ Type ─ Kind, Symbol;  Return ─ Type
 │   │   ├─ Nodes ─ Node ─ Shape, Span
-│   │   └─ References ─ Reference ─ Line, Symbol, Target ─ Paths;  Origins ─ Origin ─ Target
+│   │   └─ References ─ Reference ─ Line, Path, Target ─ Paths;  Origins ─ Origin ─ Target
 │   ├─ Manifest ─ Dependencies ─ Dependency ─ Version, Need, Source, Line;  Offers ─ Offer ─ Dependency, Path
 │   ├─ Content
 │   └─ Languages ─ Language
@@ -212,7 +212,7 @@ at layer 4. Inside a module, each concept needs only those before it in this lis
 - `code`: Language → Kinds. Languages → Language, Kinds, Place, Refusal. Symbol → Path. Type → Kind, Symbol.
   Param → Type. Return → Type. Signature → Param, Return. Declaration → Kind, Path, Span, Signature, Type.
   Declarations → Declaration, Kinds. Shape → nothing. Node → Shape, Span. Nodes → Node. Target → Path, Paths.
-  Origin → Target. Reference → Line, Symbol, Target, Origin. References → Reference. Pattern → Reference.
+  Origin → Target. Reference → Line, Path, Target, Origin. References → Reference. Pattern → Reference.
   Code → Path, Language, Declarations, Nodes, References, Kinds, Refusal.
 - `manifest`: Version, Need → nothing. Source → Path. Dependency → Version, Need, Source, Line. Dependencies →
   Dependency. Offer → Dependency, Path. Offers → Offer. Manifest → Path, Dependencies, Offers.
@@ -380,7 +380,7 @@ formatted:
 ## Decided
 
 - A spec line is a **Directive**, and **Line** means a line number, so the one word has one meaning.
-- "What a written name means" is a **Symbol** (a file and a name). "What it stands for" is an **Origin**. "Where it
+- "What a written name means" is the file that declares it. "What it stands for" is an **Origin**. "Where it
   leads" is a **Target**.
 - The place's files are three **Listings**, each knowing its noun, so the path-filter wording never asks the rule
   what it filtered.

@@ -36,7 +36,7 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
   first and last line; the piece around it, by its place in the same list; the declaration it is in; whether it is
   inside an attribute (`#[doc = "…"]`).
 - **A name written**: its line; its text and where each part ends (`std::process::Command` at `std`,
-  `std::process`, and whole); whether it is an import; the file and name of what it means, when known; where it
+  `std::process`, and whole); whether it is an import; the file that declares what it means, when known; where it
   leads; and what it stands for, each with its own text and where it leads (`run`, imported as `exec as run` from
   `child_process`, stands for `child_process.exec`). It leads to a file of the project; to several, all of one
   namespace, one for each innermost instance; to a package from outside, by name; to the language's own library;
@@ -120,7 +120,7 @@ command that formats it as what to do. What a spec allows is said back as writte
 ## No requirements
 
 No rule asks for, so the design leaves out: the modules around a declaration; the type a member is of as text; the
-path a name is written in (the rule asked that file); the name code uses for a dependency, or whether it is renamed;
-which library a name leads into. Not here: findings sorted or told once, exceptions, the line's number, which
-programs a rule may run and in which directories, and telling of an allowed program never run: the linter does
-those.
+path a name is written in (the rule asked that file); the name of what a name means, beside its file; the name code
+uses for a dependency, or whether it is renamed; which library a name leads into. Not here: findings sorted or told
+once, exceptions, the line's number, which programs a rule may run and in which directories, and telling of an
+allowed program never run: the linter does those.
