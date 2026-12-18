@@ -1,3 +1,6 @@
+pub(crate) mod map;
+mod rejection;
+
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
@@ -8,10 +11,11 @@ use wasmtime::{
 };
 use wasmtime_wasi::p2::add_to_linker_sync;
 
-use super::{Guest, rejection::Rejection};
+use self::rejection::Rejection;
 use crate::{
     answer::Answer,
     bindings::{Request, Rule, RulePre},
+    guest::Guest,
     layout::Layout,
     repository::Repository,
 };

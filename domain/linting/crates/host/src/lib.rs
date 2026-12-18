@@ -9,14 +9,15 @@ mod bindings;
 mod guest;
 mod layout;
 mod lint;
+mod module;
 mod report;
 mod repository;
 mod request;
 mod trust;
 
-pub use guest::{module::describe, modules::ModuleMap};
 pub use layout::Layout;
 pub use lint::lint;
+pub use module::{describe, map::ModuleMap};
 pub use report::{Report, finding::Finding, line::Line};
 pub use repository::Repository;
 pub use trust::Trust;

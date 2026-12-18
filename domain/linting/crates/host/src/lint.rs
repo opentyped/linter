@@ -7,8 +7,8 @@ use spec::{Check, Rule};
 use crate::{
     answer::Answer,
     bindings::Request,
-    guest::modules::ModuleMap,
     layout::Layout,
+    module::map::ModuleMap,
     report::{Report, comments::Comments, excepts::Excepts, fault::Fault, finding::Finding},
     repository::Repository,
     trust::Trust,

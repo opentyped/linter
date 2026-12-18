@@ -1,14 +1,11 @@
-//! A rule's module, run as a guest for one check, and what answers it.
+//! A rule's module running for one check, and what answers it.
 
 mod code;
 mod files;
-pub(crate) mod module;
-pub(crate) mod modules;
 mod packages;
 mod process;
 mod program;
 mod refusal;
-mod rejection;
 
 use std::sync::Arc;
 
