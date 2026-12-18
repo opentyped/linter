@@ -109,32 +109,4 @@ impl Role {
             (_, Status::ToDo(_)) => "to do",
         }
     }
-
-    /// What the architect `name` does with what it finds of `subject`, and what its answer is.
-    pub(crate) fn ending(&self, name: &Name, subject: &Subject) -> String {
-        match self {
-            Self::Summarizer => "You change nothing, and note nothing. Your answer is the report: for whoever has not \
-                                 seen this code, short, and what you say is in the notes."
-                .to_owned(),
-            Self::Reviewer => format!(
-                "You change nothing. What you find you say with `note`, signed `by` \"{name}\", on the very thing it is \
-                 about: what is wrong, why that matters, and how to fix it, in two or three sentences. Whoever works on \
-                 that code next reads it there. Say only what you have looked at, and nothing twice: what you noted \
-                 here before is forgotten, as you look again.\n\nYour answer, when you are done: how many notes you \
-                 left, and the sentences your work ends with."
-            ),
-            Self::BlindAuthor { writes, .. } => format!(
-                "You write {}, and nothing else. Nobody answers questions while you work: where you would have \
-                 to ask, decide.\n\nYour answer, when you are done: what you wrote, in a few sentences.",
-                writes.render(subject)
-            ),
-            Self::Author { writes, .. } => format!(
-                "You may change {}, and nothing else. What else should change is a proposal, for the person. \
-                 Nobody answers questions while you work: where you would have to ask, take what is easiest to undo, \
-                 and say so.\n\nYour answer, when you are done: what you changed, line by line, what you would have \
-                 asked, and whether `check` is clean.",
-                writes.render(subject)
-            ),
-        }
-    }
 }
