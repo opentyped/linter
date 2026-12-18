@@ -6,10 +6,7 @@ use download::Cache;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::{
-    Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, repository::Repository,
-    spec::Spec,
-};
+use crate::{Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, spec::Spec};
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Subcommand)]
@@ -43,7 +40,7 @@ impl Question {
     pub fn answer(&self, directory: &path::Path, cache: &Cache) -> Result<String> {
         let spec = Spec::find(directory, cache)?;
         let spec = spec.as_ref();
-        let (team, repository) = (Team::of(spec)?, Repository::of(directory)?);
+        let (team, repository) = (Team::of(spec)?, source::Repository::open(directory)?);
         match self {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),

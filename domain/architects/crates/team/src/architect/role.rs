@@ -1,7 +1,8 @@
+use source::Repository;
+
 use crate::{
     Subject,
     architect::{After, Contradiction, Defect, Globs, Name, Phase, Sight},
-    repository::Repository,
     spec::Spec,
     work::{Conditions, Status},
 };

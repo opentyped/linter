@@ -1,4 +1,4 @@
-use crate::repository::Path;
+use relative_path::{RelativePath, RelativePathBuf};
 
 /// What stands for the subject in a text: what an architect changes, reads, must have there, and is to do.
 const SUBJECT: &str = "{subject}";
@@ -7,7 +7,7 @@ const SUBJECT: &str = "{subject}";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Subject {
     /// The code in a directory, from the root.
-    Directory(Path),
+    Directory(RelativePathBuf),
     /// All of the code.
     Whole,
 }
@@ -15,8 +15,8 @@ pub(crate) enum Subject {
 impl Subject {
     /// The directory `path` is, from the root; all of the code for none, and for the root.
     pub(crate) fn of(path: Option<&str>) -> Self {
-        match path.map(Path::from) {
-            Some(path) if !path.is_root() => Self::Directory(path),
+        match path.map(|path| RelativePath::new(path).normalize()) {
+            Some(path) if !path.as_str().is_empty() => Self::Directory(path),
             _ => Self::Whole,
         }
     }
@@ -25,7 +25,7 @@ impl Subject {
     /// alone the root.
     pub(crate) fn fill(&self, text: &str) -> String {
         match self {
-            Self::Directory(path) => text.replace(SUBJECT, &path.to_string()),
+            Self::Directory(path) => text.replace(SUBJECT, path.as_str()),
             Self::Whole => text.replace(&format!("{SUBJECT}/"), "").replace(SUBJECT, "."),
         }
     }

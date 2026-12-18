@@ -1,12 +1,15 @@
 //! How to have the architects judge a repository: which agents to start, in which order, and with what.
 
-mod step;
-
 use std::fmt;
 
-pub(crate) use step::Step;
+use source::Repository;
 
-use crate::{Architect, Subject, Team, architect::Phase, repository::Repository, spec::Spec};
+use crate::{
+    Architect, Subject, Team,
+    architect::{Globs, Phase},
+    spec::Spec,
+    work::Status,
+};
 
 /// The steps in which one's own agents do the team's work, each done before the next begins.
 pub(crate) struct Plan<'a>(Vec<Step<'a>>);
@@ -42,5 +45,43 @@ impl fmt::Display for Plan<'_> {
              only a directory, give it as `subject`. What they find they note here, by their names.\n\n{}",
             steps.join("\n")
         )
+    }
+}
+
+/// One step of a plan: one of the phases of the team's work.
+pub(crate) enum Step<'a> {
+    /// One that changes files, alone, whether its work holds, and the files it may change.
+    Writing(&'a Architect, Status, &'a Globs),
+    /// Those that note what is wrong, all at once.
+    Reviewing(Vec<&'a Architect>),
+    /// One that sums up, when all before are done.
+    Summing(&'a Architect),
+}
+
+/// Who is started in it, and how.
+impl fmt::Display for Step<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Writing(one, status, writes) => {
+                let (name, role) = (&one.name, one.role.phrase(status));
+                write!(
+                    f,
+                    "`{name}` ({role}): one agent, told by `architect` name=\"{name}\". It may change {writes}."
+                )
+            }
+            Self::Reviewing(all) => {
+                let all: Vec<String> = all
+                    .iter()
+                    .map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name))
+                    .collect();
+                write!(f, "All at once, one agent each:\n{}", all.join("\n"))
+            }
+            Self::Summing(one) => write!(
+                f,
+                "When all of those are done: one agent, told by `architect` name=\"{}\". Its answer is the \
+                 report: give it to the person as it is.",
+                one.name
+            ),
+        }
     }
 }

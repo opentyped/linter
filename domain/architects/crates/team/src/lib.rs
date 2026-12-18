@@ -9,7 +9,6 @@ mod codebase;
 mod plan;
 mod question;
 mod refusal;
-mod repository;
 mod roster;
 mod spec;
 mod subject;

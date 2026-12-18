@@ -1,9 +1,10 @@
 use std::{fmt, path};
 
+use source::Repository;
+
 use crate::{
     Architect, Refusal, Subject, Team,
     architect::{Name, Phase, Role, Sight},
-    repository::Repository,
     spec::Spec,
     work::Status,
 };
@@ -41,7 +42,7 @@ impl<'a> Brief<'a> {
                 return Err(Refusal::NotYet(before.name.clone(), lacks));
             }
         }
-        Ok(Self { architect: one, subject, status: status(one), root: repository.root() })
+        Ok(Self { architect: one, subject, status: status(one), root: repository.top() })
     }
 
     /// Who it is, what it is for, and what it is to do.

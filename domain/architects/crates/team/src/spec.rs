@@ -1,25 +1,21 @@
-mod rule;
-
 use std::sync::OnceLock;
 
 use anyhow::Result;
 use arch::{Accepted, Arch, Linter};
 use download::Cache;
 use host::Trust;
-
-pub(crate) use rule::Rule;
-
-use crate::repository::Path;
+use relative_path::{RelativePath, RelativePathBuf};
+use spec::Name;
 
 /// The arch.spec in force: the architects it names, the rules it checks with, and what `check` finds.
 pub(crate) struct Spec {
     arch: Arch,
     /// The files of the architects it names, from its root.
-    architects: Vec<Path>,
+    architects: Vec<RelativePathBuf>,
     /// The rules it checks with.
-    checks: Vec<Rule>,
+    checks: Vec<Name>,
     /// Those of its rules that run programs.
-    running: Vec<Rule>,
+    running: Vec<Name>,
     /// How many problems `check` finds, or why it cannot tell, once that was asked.
     problems: OnceLock<Result<usize, String>>,
 }
@@ -33,16 +29,16 @@ impl Spec {
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
         let spec = arch.text().parse::<spec::Spec>()?.finished()?;
-        let architects = spec.architects().iter().map(|it| Path::from(it.as_str()));
+        let architects = spec.architects().iter().map(|it| RelativePathBuf::from(it.as_str()));
         let architects = architects.collect();
-        let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
+        let checks = spec.checks().iter().map(|it| it.rule().clone()).collect();
         let running = spec.rules().iter().filter(|it| !it.permissions().is_empty());
-        let running = running.map(|it| Rule::from(it.name().as_str())).collect();
+        let running = running.map(|it| it.name().clone()).collect();
         Ok(Some(Self { arch, architects, checks, running, problems: OnceLock::new() }))
     }
 
     /// The files of the architects it names, from its root, as it names them.
-    pub(crate) fn architects(&self) -> &[Path] {
+    pub(crate) fn architects(&self) -> &[RelativePathBuf] {
         &self.architects
     }
 
@@ -51,8 +47,8 @@ impl Spec {
     /// # Errors
     ///
     /// When it cannot be read.
-    pub(crate) fn read(&self, path: &Path) -> Result<String> {
-        self.arch.root.text(&path.to_string())
+    pub(crate) fn read(&self, path: &RelativePath) -> Result<String> {
+        self.arch.root.text(path.as_str())
     }
 
     /// The text of the skill `name` of the architect whose file is at `path`: it is in `skills`, beside the
@@ -61,17 +57,20 @@ impl Spec {
     /// # Errors
     ///
     /// When it cannot be read.
-    pub(crate) fn skill(&self, path: &Path, name: &str) -> Result<String> {
-        self.read(&path.parent().parent().join("skills").join(&format!("{name}.md")))
+    pub(crate) fn skill(&self, path: &RelativePath, name: &str) -> Result<String> {
+        // Above the root is the root.
+        let above =
+            path.parent().and_then(RelativePath::parent).unwrap_or_else(|| RelativePath::new(""));
+        self.read(&above.join("skills").join(format!("{name}.md")))
     }
 
     /// Whether it checks with `rule`.
-    pub(crate) fn checks(&self, rule: &Rule) -> bool {
+    pub(crate) fn checks(&self, rule: &Name) -> bool {
         self.checks.contains(rule)
     }
 
     /// Those of its rules that run programs.
-    pub(crate) fn running(&self) -> &[Rule] {
+    pub(crate) fn running(&self) -> &[Name] {
         &self.running
     }
 

@@ -10,9 +10,9 @@ notes. Nothing here runs an agent.
 
 - **`architect::Name`**: what an architect is called. It alone says who is meant, in `after`, in a refusal and on a
   note.
-- **`repository::Path`**: a place in the repository, counted from its root, held without a trailing `/`; the root
-  is `.`. Asked: `parent()`, `join(text)`.
-- **`spec::Rule`**: the name of a rule of the spec.
+- **Path**: a place in the repository, counted from its root: the library's `RelativePathBuf`, normalized where a
+  person writes it; the root is the empty path. Asked: `parent()`, `join(text)`.
+- **Rule**: the name of a rule of the spec: the spec crate's `spec::Name`.
 - **`architect::Skill`**: a named text an architect is given whole. `Skill::read(name, text) -> Skill | NoSkill`.
 - **`Subject`**: what is judged: `Directory(Path)` or `Whole`. It alone answers what `{subject}` becomes:
   `fill(text)`, where `{subject}/` is `dir/` or nothing, and a lone `{subject}` is `dir` or `.`.
@@ -29,8 +29,8 @@ notes. Nothing here runs an agent.
 
 Three things this package asks and never makes, each in a file of its own, each over another crate.
 
-- **`Repository`**: the files of the repository. `Repository::of(directory)`, `root()`, `has(Path)`: whether
-  something is there.
+- **`Repository`**: the files of the repository: the source crate's `source::Repository`. `open(directory)`,
+  `top()`, from which a `Path` is found there or not.
 - **`Codebase`**: the code of the repository as the index knows it, with the notes kept on it.
   `Codebase::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
   directory with no files of a language that are no tests under it; `forget(Name, Subject)`: removes the notes that
@@ -113,7 +113,7 @@ holds: the module `work`, which knows no architect.
 
 - **`Roster`**: the team listed with whose work holds, the rules it does not ask about, the accepted count.
   `Roster::of(Team, Repository, Spec?)`.
-- **`Plan`** (list of `plan::Step`): the steps in which one's own agents do the team's work. A `Step` is named for
+- **`Plan`** (list of `Step`, in `plan.rs`): the steps in which one's own agents do the team's work. A `Step` is named for
   its phase: `Writing(Architect, Status, Globs)`, `Reviewing([Architect])` or `Summing(Architect)`; empty ones are
   left out; numbered when shown. `Plan::of(Team, Repository, Spec?)`.
 - **`Brief`**: all one architect is told: `{ architect, subject, status, root }`. `Brief::of(Team, Name, Subject,
@@ -178,24 +178,23 @@ What each needs:
 
 | Layer | Concepts                                                    | Module                                   |
 |-------|-------------------------------------------------------------|------------------------------------------|
-| 0     | Path, Rule, Name, Subject, Phase; Template                   | `repository/path`, `spec/rule`, `architect/name`, `subject`, `architect/phase`; `template` |
-| 1     | Repository, Spec                                            | `repository`, `spec`                     |
+| 0     | Name, Subject, Phase; Template                               | `architect/name`, `subject`, `architect/phase`; `template` |
+| 1     | Spec                                                        | `spec`                                   |
 | 2     | Lack, Status, Condition, Conditions                         | `work`, `work/…`                         |
 | 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Codebase | `architect/…`; `team/flaw`; `refusal`; `codebase` |
 | 4     | After, Sight, Role, File, Architect                         | `architect`, `architect/…`               |
 | 5     | builtin; Team                                               | `team/builtin`, `team`                   |
-| 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `plan/step`, `brief`   |
+| 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `brief`                |
 | 7     | Question                                                    | `question`                               |
 
 No circle: each needs only those below it, and so does each module, a file and the directory of its name counted as one.
 `architect/` holds all that is of one architect, so a path says it: `architect::Name`, `architect::Defect`; what is of
-the repository or of the spec is under them: `repository::Path`, `spec::Rule`; an architect's work, what it is held to
+the repository or of the spec is the crates' that know them: `RelativePathBuf`, `spec::Name`; an architect's work, what it is held to
 and whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`, which both read,
 is at the top beside `Subject`: under `architect/` it would make `architect` and `work` use each other. `Condition` asks
 `Spec` and `Repository`, never an architect. `Codebase` knows `Refusal` to refuse a subject with no code, and `Subject`
-and `Name` to forget what one noted there; `Subject` knows neither. So `Codebase` is a module of its own at the top, and
-not under `repository/`: there it would share a directory with `Path` and `Repository`, which `Refusal`, `Subject` and
-`architect` know, while it knows them, and the directory and those modules would use each other. `Refusal` is at the top
+and `Name` to forget what one noted there; `Subject` knows neither. So `Codebase` is a module of its own at the top.
+`Refusal` is at the top
 too, and not under `brief/`, though only a brief is refused with it: `Team::get` refuses a name nobody has with it, and
 `Brief` knows `Team`, so `brief` and `team` would use each other. `Status` is a value of lacks and judges nothing: the
 architect's role makes it, and the answers ask each architect; the team never judges. `Flaw` and `Refusal` name a
@@ -255,12 +254,12 @@ role.status(subject, repository, spec):
   Author, BlindAuthor: done.status(...): each c: c.lack(...), NoSpec kept once; Holds when none, else ToDo(lacks)
 
 condition.lack(subject, repository, spec):
-  Path(t):    p = Path(t.render(subject)); repository.has(p) ? none : NoPath(p)
+  Path(t):    p = Path(t.render(subject)); p is there, from repository.top() ? none : NoPath(p)
   Checked(r): no spec: NoSpec; spec.checks(r) ? none : Unchecked(r)
   Clean:      no spec: NoSpec; spec.problems(): 0: none; n: Problems(n); why: Error(why)
 
 Question::answer(directory, cache):
-  spec = Spec::find(directory, cache); team = Team::of(spec); repository = Repository::of(directory)
+  spec = Spec::find(directory, cache); team = Team::of(spec); repository = Repository::open(directory)
   Architects: Roster::of(team, repository, spec)
   Plan:       Plan::of(team, repository, spec)
   Architect { name, subject }:

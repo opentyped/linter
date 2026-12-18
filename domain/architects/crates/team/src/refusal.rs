@@ -1,12 +1,14 @@
 use std::{error::Error, fmt};
 
-use crate::{architect::Name, repository::Path, work::Lack};
+use relative_path::RelativePathBuf;
+
+use crate::{architect::Name, work::Lack};
 
 /// Why the brief of an architect is refused.
 #[derive(Debug)]
 pub(crate) enum Refusal {
     /// A subject has no code in it.
-    NoCode(Path),
+    NoCode(RelativePathBuf),
     /// No architect is called so.
     Nobody(Name),
     /// One that comes first does not hold yet, and what it lacks.

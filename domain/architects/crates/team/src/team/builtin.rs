@@ -3,7 +3,9 @@
 use anyhow::{Context as _, Result};
 use include_dir::{Dir, File, include_dir};
 
-use crate::{Architect, architect, repository::Path, team::Flaw};
+use relative_path::RelativePathBuf;
+
+use crate::{Architect, architect, team::Flaw};
 
 /// The files of its architects.
 static ARCHITECTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../team");
@@ -21,8 +23,9 @@ pub(crate) fn architects() -> Result<Vec<Architect>, Flaw> {
     let skill =
         |name: &str| text(SKILLS.get_file(format!("{name}.md")).context("it is not there")?);
     let read = |file: &File| {
-        let invalid =
-            |defect| Flaw::Invalid(Path::from(&*file.path().display().to_string()), defect);
+        let invalid = |defect| {
+            Flaw::Invalid(RelativePathBuf::from(file.path().display().to_string()), defect)
+        };
         let text = text(file).map_err(|error| invalid(architect::Defect::Unreadable(error)))?;
         Architect::read(&text, skill).map_err(invalid)
     };

@@ -3511,6 +3511,7 @@ dependencies = [
  "host",
  "include_dir",
  "index",
+ "relative-path",
  "schemars",
  "serde",
  "serde-saphyr",

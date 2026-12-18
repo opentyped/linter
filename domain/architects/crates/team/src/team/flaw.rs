@@ -1,15 +1,14 @@
 use std::{error::Error, fmt};
 
-use crate::{
-    architect::{self, Name},
-    repository::Path,
-};
+use relative_path::RelativePathBuf;
+
+use crate::architect::{self, Name};
 
 /// Why a team cannot be formed from the files of its architects.
 #[derive(Debug)]
 pub(crate) enum Flaw {
     /// The definition in a file is refused.
-    Invalid(Path, architect::Defect),
+    Invalid(RelativePathBuf, architect::Defect),
     /// One comes after another nobody is called.
     Unknown {
         /// Who comes after.

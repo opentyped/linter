@@ -1,9 +1,8 @@
-use crate::{
-    Subject, Template,
-    repository::{Path, Repository},
-    spec::{Rule, Spec},
-    work::Lack,
-};
+use relative_path::RelativePath;
+use source::Repository;
+use spec::Name;
+
+use crate::{Subject, Template, spec::Spec, work::Lack};
 
 /// One thing an architect says of being done.
 #[derive(Clone, Debug)]
@@ -11,7 +10,7 @@ pub(crate) enum Condition {
     /// Something is at a path: a file or a directory.
     Path(Template),
     /// The spec checks with a rule.
-    Checked(Rule),
+    Checked(Name),
     /// `check` finds nothing.
     Clean,
 }
@@ -26,8 +25,8 @@ impl Condition {
     ) -> Option<Lack> {
         match (self, spec) {
             (Self::Path(template), _) => {
-                let path = Path::from(&*template.render(subject));
-                (!repository.has(&path)).then_some(Lack::NoPath(path))
+                let path = RelativePath::new(&template.render(subject)).normalize();
+                (!path.to_path(repository.top()).exists()).then_some(Lack::NoPath(path))
             }
             (Self::Checked(_) | Self::Clean, None) => Some(Lack::NoSpec),
             (Self::Checked(rule), Some(spec)) => {

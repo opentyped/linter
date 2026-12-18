@@ -1,9 +1,10 @@
 use serde::Deserialize;
+use source::Repository;
+use spec::Name;
 
 use crate::{
     Subject, Template,
-    repository::Repository,
-    spec::{Rule, Spec},
+    spec::Spec,
     work::{Condition, Status},
 };
 
@@ -38,7 +39,7 @@ struct Section {
     #[serde(default)]
     files: Vec<Template>,
     #[serde(default)]
-    rules: Vec<Rule>,
+    rules: Vec<String>,
     #[serde(default)]
     clean: bool,
 }
@@ -46,7 +47,7 @@ struct Section {
 impl From<Section> for Conditions {
     fn from(Section { files, rules, clean }: Section) -> Self {
         let files = files.into_iter().map(Condition::Path);
-        let rules = rules.into_iter().map(Condition::Checked);
+        let rules = rules.iter().map(|rule| Condition::Checked(Name::from(rule.as_str())));
         Self(files.chain(rules).chain(clean.then_some(Condition::Clean)).collect())
     }
 }

@@ -2,14 +2,10 @@ use std::fmt;
 
 use anyhow::Result;
 use arch::Accepted;
-use spec::Stored as _;
+use source::Repository;
+use spec::{Name, Stored as _};
 
-use crate::{
-    Architect, Subject, Team,
-    repository::Repository,
-    spec::{Rule, Spec},
-    work::Status,
-};
+use crate::{Architect, Subject, Team, spec::Spec, work::Status};
 
 /// The team listed in its order, each with whether its work holds; then the rules of the spec it does not ask
 /// about, and how many problems are accepted.
@@ -17,7 +13,7 @@ pub(crate) struct Roster<'a> {
     /// Each, with whether its work holds of all of the code.
     rows: Vec<(&'a Architect, Status)>,
     /// The rules of the spec that run programs.
-    running: &'a [Rule],
+    running: &'a [Name],
     /// How many problems are accepted.
     accepted: usize,
 }

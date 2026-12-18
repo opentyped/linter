@@ -1,14 +1,15 @@
 use std::fmt;
 
-use crate::{repository::Path, spec::Rule};
+use relative_path::RelativePathBuf;
+use spec::Name;
 
 /// One thing still missing for an architect's work to hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Lack {
     /// What is to be at a path: a file or a directory.
-    NoPath(Path),
+    NoPath(RelativePathBuf),
     /// A rule the spec is to check with.
-    Unchecked(Rule),
+    Unchecked(Name),
     /// The problems `check` finds, where it is to find none: how many.
     Problems(usize),
     /// The spec, where something is to be judged by it.

@@ -2,7 +2,9 @@ use anyhow::{Result, ensure};
 use download::Cache;
 use store::Directory;
 
-use crate::{Refusal, Subject, architect::Name, repository::Path};
+use relative_path::RelativePath;
+
+use crate::{Refusal, Subject, architect::Name};
 
 /// The code of a repository, as its index knows it, with the notes kept on it.
 pub(crate) struct Codebase(index::Index);
@@ -18,7 +20,7 @@ impl Codebase {
     }
 
     /// The paths of its files at `path` or under it, tests aside.
-    fn files(&self, path: &Path) -> Result<Vec<String>> {
+    fn files(&self, path: &RelativePath) -> Result<Vec<String>> {
         let files = self.0.store().files().find_under(&Directory::from(path.to_string()))?;
         let code = files.iter().filter(|file| !file.test && file.language.is_some());
         Ok(code.map(|file| file.path.clone()).collect())
