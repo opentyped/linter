@@ -1,5 +1,6 @@
 //! What one file says, in words that are the same for every language: a compiler's unit.
 
+mod allow;
 pub mod declaration;
 mod exports;
 pub mod import;
@@ -11,9 +12,10 @@ pub mod piece;
 pub mod reference;
 
 pub use self::{
-    exports::ExportMap, include::Include, locals::LocalMap, names::Names, numbered::Numbered,
+    allow::Allow, exports::ExportMap, include::Include, locals::LocalMap, names::Names,
+    numbered::Numbered,
 };
-use crate::{Allow, Declaration, Piece};
+use crate::{Declaration, Piece};
 
 /// What one file says. A declaration, a piece of code and what is named are known by their
 /// place in its lists: the file is its first declaration, 0.
