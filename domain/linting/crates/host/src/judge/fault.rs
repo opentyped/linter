@@ -11,9 +11,9 @@ use spec::{
 };
 
 use crate::{
-    answer::Answer,
     layout::Layout,
     report::{finding::Finding, line::Line},
+    verdict::Verdict,
 };
 
 /// Something wrong that the host tells itself.
@@ -121,18 +121,18 @@ impl<'a> Fault<'a> {
         spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
-    /// The commands a rule may run, and none of its checks that `answered` asked for. A rule
+    /// The commands a rule may run, and none of its checks of `verdicts` asked for. A rule
     /// none of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, answered: &[(&Check, Answer)]) -> Vec<Self> {
+    pub(crate) fn unused_permissions(spec: &'a Spec, verdicts: &[(&Check, Verdict)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in spec.rules().iter() {
-            let of_rule = answered.iter().filter(|(check, _)| check.rule() == rule.name());
-            let answers: Vec<&Answer> = of_rule.map(|(_, answer)| answer).collect();
-            if answers.is_empty() {
+            let of_rule = verdicts.iter().filter(|(check, _)| check.rule() == rule.name());
+            let of_rule: Vec<&Verdict> = of_rule.map(|(_, verdict)| verdict).collect();
+            if of_rule.is_empty() {
                 continue;
             }
             let is_used = |permission: &&Permission| {
-                answers.iter().any(|answer| answer.used.contains(permission))
+                of_rule.iter().any(|verdict| verdict.used.contains(permission))
             };
             let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));

@@ -4,7 +4,6 @@
 //! itself: no writing, no network, no environment. A program it runs is the system's, run as
 //! the person would run it.
 
-mod answer;
 mod bindings;
 mod guest;
 mod judge;
@@ -15,6 +14,7 @@ mod report;
 mod repository;
 mod request;
 mod trust;
+mod verdict;
 
 pub use layout::Layout;
 pub use lint::lint;

@@ -10,19 +10,19 @@ use spec::Check;
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{
-    answer::Answer,
     layout::Layout,
     report::{Report, finding::Finding},
     repository::Repository,
+    verdict::Verdict,
 };
 
-/// What the checks that `answered` found, as `linter:allow` comments and the spec's excepts let
+/// What the checks of `verdicts` found, as `linter:allow` comments and the spec's excepts let
 /// it stand, and what the host finds itself of `repository`, laid out in `layout`; `unasked`
 /// are the rules that were not asked.
 pub(crate) fn judge(
     repository: &Repository,
     layout: &Layout,
-    answered: Vec<(&Check, Answer)>,
+    verdicts: Vec<(&Check, Verdict)>,
     unasked: Vec<String>,
 ) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
@@ -34,7 +34,7 @@ pub(crate) fn judge(
         Fault::unused_globs(spec, graph),
         Fault::unused_languages(spec, graph),
         Fault::unused_rules(spec),
-        Fault::unused_permissions(spec, &answered),
+        Fault::unused_permissions(spec, &verdicts),
         Fault::excepted_code_files(spec, graph),
     ];
     let mut faults = Vec::new();
@@ -47,9 +47,9 @@ pub(crate) fn judge(
             }
         }
     }
-    for (check, answer) in answered {
+    for (check, verdict) in verdicts {
         let mut excepts = Excepts::new(check);
-        for finding in answer.found.into_iter().map(|found| Finding::placed(found, check)) {
+        for finding in verdict.found.into_iter().map(|found| Finding::placed(found, check)) {
             // The comments first: an except that covers only what they let off covers nothing.
             if allows.let_off(&finding) || excepts.let_stand(&finding) {
                 report.excepted.push(finding);
