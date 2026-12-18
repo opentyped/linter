@@ -10,7 +10,6 @@ mod coupling;
 mod file;
 mod imported;
 mod index;
-mod language;
 mod memo;
 mod mention;
 mod module;

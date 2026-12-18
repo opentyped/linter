@@ -15,7 +15,7 @@ use crate::{
     file::{File, Files},
     imported::from,
     index::Index,
-    language::Naming,
+    module,
     scope::{Lead, Site},
     signature::Signatures,
     symbol::Declaration,
@@ -197,7 +197,7 @@ impl From<Code> for Graph {
 fn test(graph: &mut Graph, names: &[Names]) {
     let home = |(file, names): (&File, &Names)| {
         let language = file.language.as_ref()?;
-        Some(language.module_name(&file.path, names.namespace.as_deref()))
+        Some(module::name::of(language, &file.path, names.namespace.as_deref()))
     };
     let homes: Vec<Option<String>> = graph.files.iter().zip(names).map(home).collect();
     let mut tests = Vec::new();

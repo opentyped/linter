@@ -195,7 +195,7 @@ impl<'i> Imported<'i, '_> {
         let parts = imports.split(&path.text, &imports.separator);
         let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
         let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
-        let home = self.modules.home(site.from.node.file);
+        let home = self.modules.name(site.from.node.file);
         let here = site.start(home)?;
         if path.rooted {
             let found =

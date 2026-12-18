@@ -73,7 +73,7 @@ impl<'a> Scope<'a> {
     /// has no name.
     fn siblings(from: Declaration<'a>, modules: &'a Modules<'_>, parts: &[String]) -> Option<Self> {
         let language = from.file().language.as_ref()?;
-        let home = modules.home(from.node.file);
+        let home = modules.name(from.node.file);
         let files = modules.of(language)?.get(home);
         let nameless = language.imports().here == Here::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };

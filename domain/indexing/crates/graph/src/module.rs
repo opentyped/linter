@@ -1,15 +1,17 @@
-//! Where files are as modules: `src/models/wallet.rs` is the module `src/models/wallet`,
-//! and `src/models/mod.rs` is `src/models`. A namespace `App\Models` is `App/Models`.
+//! The modules of the project: by family of languages and name, and the one each file is.
 
-mod tree;
+mod map;
+pub(crate) mod name;
+mod place;
 
 use std::collections::{HashMap, HashSet};
 
 use lang::Language;
 
-use crate::{Package, file::Files, language::Naming};
+use crate::{Package, file::Files};
 
-pub(crate) use tree::{ModuleMap, Place};
+pub(crate) use map::ModuleMap;
+pub(crate) use place::Place;
 
 /// Every module, by family of languages, and the module each file is.
 pub(crate) struct Modules<'a> {
@@ -27,7 +29,7 @@ impl<'a> Modules<'a> {
         for (at, file) in files.all.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
                 let namespace = files.names[at].namespace.as_deref();
-                let home = language.module_name(&file.path, namespace);
+                let home = name::of(language, &file.path, namespace);
                 by_family.entry(language.family()).or_default().insert(home.clone(), at as u32);
                 home
             });
@@ -36,7 +38,7 @@ impl<'a> Modules<'a> {
         // A file that only says what is in another is its module, where that is not there.
         for (at, file) in files.all.iter().enumerate() {
             let Some(language) = &file.language else { continue };
-            let Some(home) = language.described(&file.path) else { continue };
+            let Some(home) = name::described(language, &file.path) else { continue };
             let tree = by_family.entry(language.family()).or_default();
             if tree.get(&home).is_empty() {
                 tree.insert(home, at as u32);
@@ -51,7 +53,7 @@ impl<'a> Modules<'a> {
     }
 
     /// The module `file` is.
-    pub(crate) fn home(&self, file: u32) -> &str {
+    pub(crate) fn name(&self, file: u32) -> &str {
         &self.homes[file as usize]
     }
 
@@ -82,7 +84,7 @@ impl<'a> Modules<'a> {
     pub(crate) fn at(&self, language: &Language, path: &str) -> Option<&[u32]> {
         let modules = self.of(language)?;
         if let Some(at) = self.files.get_by_path(path) {
-            let files = modules.get(self.home(at));
+            let files = modules.get(self.name(at));
             let at = files.iter().position(|one| *one == at)?;
             return Some(&files[at..=at]);
         }
