@@ -6,7 +6,6 @@
 mod architect;
 mod brief;
 mod builtin;
-mod code;
 mod done;
 mod plan;
 mod question;

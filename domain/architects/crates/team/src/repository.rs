@@ -1,7 +1,9 @@
+mod code;
 mod path;
 
 use anyhow::Result;
 
+pub(crate) use code::Code;
 pub(crate) use path::Path;
 
 /// The files of a repository.
