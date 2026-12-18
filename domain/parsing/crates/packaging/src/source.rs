@@ -1,7 +1,7 @@
 //! Where what a manifest takes is taken from.
 
 use anyhow::Result;
-use word::path::parent;
+use relative_path::RelativePath;
 
 use crate::pack::manifests::{self, Fit};
 use crate::{
@@ -53,9 +53,9 @@ fn named(
             together(it, said, &one.requirement, membership.linking(path), pack)?
         }
         (Source::Linked, [], _) => Source::Registry,
-        (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
-            Source::Local(parent(it).to_owned())
-        }
+        (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => Source::Local(
+            RelativePath::new(it).parent().map_or("", RelativePath::as_str).to_owned(),
+        ),
         _ => Source::Unknown,
     })
 }
@@ -81,7 +81,9 @@ fn together(
         Linking::Unknown => Fit::Unknown,
     };
     Ok(match pack.fits(own, requirement)?.and(linked) {
-        Fit::Yes => Source::Local(parent(found).to_owned()),
+        Fit::Yes => Source::Local(
+            RelativePath::new(found).parent().map_or("", RelativePath::as_str).to_owned(),
+        ),
         Fit::No => Source::Registry,
         Fit::Unknown => Source::Unknown,
     })

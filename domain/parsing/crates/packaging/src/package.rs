@@ -5,7 +5,7 @@ mod exports;
 use std::sync::Arc;
 
 use lang::Language;
-use word::path::{join, parent, within};
+use relative_path::RelativePath;
 
 use crate::manifest::{Ancestry, Membership};
 use crate::pack::manifests;
@@ -45,7 +45,10 @@ impl Package {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            exports: Exports::new(parent(path), &manifest.layout.entries),
+            exports: Exports::new(
+                RelativePath::new(path).parent().map_or("", RelativePath::as_str),
+                &manifest.layout.entries,
+            ),
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
@@ -56,7 +59,7 @@ impl Package {
     /// Where its manifest is.
     #[must_use]
     pub fn directory(&self) -> &str {
-        parent(&self.path)
+        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
     }
 
     /// Where the files may be that it has for others by `name`, after its own.
@@ -89,7 +92,7 @@ impl Package {
         self.manifest.layout.programs.iter().find_map(|programs| {
             let rest = path.strip_prefix(programs.as_str())?.strip_prefix('/')?;
             let name = rest.split(['/', '.']).next()?;
-            Some(join(programs, &[name.to_owned()]))
+            Some(RelativePath::new(programs).join(name).into_string())
         })
     }
 
@@ -108,6 +111,6 @@ impl Package {
     /// Whether the file at `path` is in its directory.
     #[must_use]
     pub fn holds(&self, path: &str) -> bool {
-        within(self.directory(), path)
+        RelativePath::new(path).starts_with(self.directory())
     }
 }

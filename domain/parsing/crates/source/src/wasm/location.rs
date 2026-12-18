@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use word::path::parent;
+use relative_path::RelativePath;
 
 use crate::Address;
 
@@ -21,7 +21,7 @@ impl Location {
     #[must_use]
     pub fn beside(&self, text: &str) -> Self {
         let written = self.to_string();
-        let directory = parent(&written);
+        let directory = RelativePath::new(&written).parent().map_or("", RelativePath::as_str);
         match Self::from(text) {
             Self::File(path) if !path.starts_with('/') && !directory.is_empty() => {
                 Self::from(format!("{directory}/{path}").as_str())

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use lang::Language;
-use word::path::parent;
+use relative_path::RelativePath;
 
 use crate::pack::manifests;
 use crate::{Linking, Offers, Pack, Reach, Replacement, Tree};
@@ -47,7 +47,7 @@ impl Workspace {
         said: manifests::Workspace,
     ) -> Result<Self> {
         let manifests::Workspace { members, linking, mut offers, mut replacements, reach } = said;
-        let directory = parent(path);
+        let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
         let members = Members::new(directory, &members).with_context(|| path.to_owned())?;
         let replaced = replacements.iter_mut().map(|one| &mut one.by);
         for one in offers.iter_mut().map(|one| &mut one.dependency).chain(replaced) {
@@ -58,11 +58,11 @@ impl Workspace {
     }
 
     pub(crate) fn directory(&self) -> &str {
-        parent(&self.path)
+        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
     }
 
     /// Whether its globs take the package whose manifest is at `path`.
     pub(crate) fn takes(&self, path: &str) -> bool {
-        self.members.takes(path, parent(path))
+        self.members.takes(path, RelativePath::new(path).parent().map_or("", RelativePath::as_str))
     }
 }

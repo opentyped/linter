@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use anyhow::{Context as _, Result};
 use lang::Language;
-use word::path::{along, parent};
+use relative_path::RelativePath;
 
 use crate::pack::manifests;
 use crate::{Pack, Parent, Place, Tree, Version, Workspace};
@@ -28,7 +28,7 @@ impl ManifestMap {
         let read =
             |path: &str, text: &str, above: &[String]| -> Result<(String, manifests::Package)> {
                 let mut manifest = pack.manifest(text, above).with_context(|| path.to_owned())?;
-                manifest.root(parent(path));
+                manifest.root(RelativePath::new(path).parent().map_or("", RelativePath::as_str));
                 Ok((path.to_owned(), manifest))
             };
         let alone = texts.iter().map(|(path, text)| read(path, text, &[]));
@@ -66,9 +66,12 @@ impl ManifestMap {
     /// The path of the one the manifest at `path` names as its parent at `place`: the manifest
     /// there, or of the same file name in the directory there, whose name and version agree.
     fn parent(&self, path: &str, place: &Place) -> Option<&str> {
-        let full = along(parent(path), &place.path);
+        let directory = |path: &str| {
+            RelativePath::new(path).parent().map(RelativePath::to_owned).unwrap_or_default()
+        };
+        let full = directory(path).join_normalized(&place.path);
         let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
-        let at = |one: &str| one == full || parent(one) == full && name(one) == name(path);
+        let at = |one: &str| one == full || directory(one) == full && name(one) == name(path);
         let called = |one: &manifests::Package| place.name.is_none() || one.name == place.name;
         let of = |one: &manifests::Package| match (&place.version, &one.version) {
             (Some(asked), Version::Said(version)) => asked == version,
@@ -96,7 +99,9 @@ impl ManifestMap {
         &'a self,
         directory: &'a str,
     ) -> impl Iterator<Item = (&'a String, &'a manifests::Package)> {
-        self.map.iter().filter(move |(path, _)| parent(path) == directory)
+        self.map.iter().filter(move |(path, _)| {
+            RelativePath::new(path).parent().map_or("", RelativePath::as_str) == directory
+        })
     }
 
     /// Those that `name` is what other manifests call.

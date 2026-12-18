@@ -5,7 +5,7 @@ use lang::{
     definition::modules::Home,
     unit::{declaration::Kind, locals::Space, reference::Start},
 };
-use word::path::{join, parent};
+use relative_path::{RelativePath, RelativePathBuf};
 
 use super::Occurrence;
 use crate::{Declaration, File, symbol::QualifiedMap, unit::Units};
@@ -84,9 +84,15 @@ impl<'a> Site<'a> {
                     self.units.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.syntax.name.clone()).collect();
                 names.reverse();
-                join(module, &names)
+                [module]
+                    .into_iter()
+                    .chain(names.iter().map(String::as_str))
+                    .collect::<RelativePathBuf>()
+                    .into_string()
             }
-            Home::Directory => parent(&self.file().path).to_owned(),
+            Home::Directory => RelativePath::new(&self.file().path)
+                .parent()
+                .map_or(String::new(), RelativePath::to_string),
             Home::Nothing => return None,
             Home::Namespace => module.to_owned(),
         })

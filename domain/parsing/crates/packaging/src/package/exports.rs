@@ -2,7 +2,7 @@
 
 use std::cmp::Reverse;
 
-use word::path::along;
+use relative_path::RelativePath;
 
 use crate::{
     Entry,
@@ -26,7 +26,9 @@ impl Exports {
         names.dedup();
         let alias = |name| {
             let paths = entries.iter().filter(|one| one.name == name && !one.path.is_empty());
-            Alias::new(name, paths.map(|one| along(directory, &one.path)).collect())
+            let from =
+                |one: &Entry| RelativePath::new(directory).join_normalized(&one.path).into_string();
+            Alias::new(name, paths.map(from).collect())
         };
         let closed = entries.iter().any(|one| one.path.is_empty());
         Self { aliases: names.into_iter().map(alias).collect(), closed }

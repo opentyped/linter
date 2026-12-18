@@ -1,7 +1,7 @@
 //! A manifest's record: what it says of its package, made whole here. A file writes paths from its
 //! own directory, and the crate has them from the root.
 
-use word::path::along;
+use relative_path::RelativePath;
 
 use crate::Dependency;
 use crate::pack::manifests;
@@ -13,7 +13,7 @@ impl manifests::Package {
     pub(crate) fn root(&mut self, directory: &str) {
         let layout = &mut self.layout;
         for one in layout.roots.iter_mut().chain(&mut layout.programs) {
-            *one = along(directory, one);
+            *one = RelativePath::new(directory).join_normalized(&*one).into_string();
         }
         self.stated().for_each(|one| one.root(directory));
     }

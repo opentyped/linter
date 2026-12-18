@@ -2,7 +2,7 @@
 
 use std::iter;
 
-use word::path::{parent, within};
+use relative_path::RelativePath;
 
 use crate::manifests::ManifestMap;
 use crate::pack::manifests;
@@ -97,7 +97,9 @@ impl Ancestry {
 fn nearest(manifests: &ManifestMap, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
     let around = |at: &WorkspaceId| {
         let one = &workspaces[*at];
-        one.path != path && manifests.is_of_family(one) && within(one.directory(), parent(path))
+        let directory =
+            RelativePath::new(RelativePath::new(path).parent().map_or("", RelativePath::as_str));
+        one.path != path && manifests.is_of_family(one) && directory.starts_with(one.directory())
     };
     let around: Vec<WorkspaceId> = workspaces.ids().filter(around).collect();
     let depth = |at: &WorkspaceId| workspaces[*at].directory().len();

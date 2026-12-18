@@ -13,13 +13,13 @@ anyhow.workspace = true
 graph.workspace = true
 packaging.workspace = true
 rayon.workspace = true
+relative-path.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 spec.workspace = true
 ts-rs.workspace = true
 wasmtime-wasi.workspace = true
 wasmtime.workspace = true
-word.workspace = true
 
 [dev-dependencies]
 wit-component.workspace = true

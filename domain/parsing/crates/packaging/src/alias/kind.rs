@@ -4,7 +4,7 @@
 use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::Result;
-use word::path::{above, parent};
+use relative_path::RelativePath;
 
 use super::File;
 use crate::{Pack, Packages, Tree, wildcard::Wildcard};
@@ -25,7 +25,11 @@ impl Kind {
         let mut all = HashMap::new();
         let paths = names.iter().flat_map(|name| tree.find_by_name(Wildcard::from(&**name)));
         for path in paths {
-            let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
+            let Entry::Vacant(first) = all.entry(
+                RelativePath::new(path).parent().map_or("", RelativePath::as_str).to_owned(),
+            ) else {
+                continue;
+            };
             first.insert(File::read(pack, tree, packages, path)?);
         }
         Ok(Self(all))
@@ -33,6 +37,9 @@ impl Kind {
 
     /// The one in the nearest directory above the file at `path` that has one, its own first.
     pub(crate) fn nearest(&self, path: &str) -> Option<&File> {
-        above(path).find_map(|directory| self.0.get(directory))
+        RelativePath::new(path)
+            .ancestors()
+            .skip(1)
+            .find_map(|directory| self.0.get(directory.as_str()))
     }
 }

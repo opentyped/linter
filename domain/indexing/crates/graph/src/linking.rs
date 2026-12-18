@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use lang::{DeclarationId, Include, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
-use word::path::{along, parent};
+use relative_path::RelativePath;
 
 use crate::{
     Name, Outside, Reference, Types,
@@ -121,7 +121,8 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     let at = units.beside(file, path);
     // One in no known language has no node.
     let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(units, at));
-    let name = along(parent(&file.path), path);
+    let directory = RelativePath::new(&file.path).parent().unwrap_or_else(|| RelativePath::new(""));
+    let name = directory.join_normalized(path).into_string();
     let (name, target) = (Name::imported(name), lead.target(units));
     let test = units.declaration(*declaration).test;
     Reference { from: *declaration, line: point.line, name, target, test, imported: true }

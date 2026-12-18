@@ -1,5 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
+use relative_path::RelativePath;
+
 /// A place in the repository from its root, its names apart by `/`; the empty path is the root.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Path(String);
@@ -20,7 +22,7 @@ impl Path {
     /// `path`, which is from here, from the root.
     #[must_use]
     pub(crate) fn join(&self, path: &Self) -> Self {
-        Self(word::path::join(&self.0, std::slice::from_ref(&path.0)))
+        Self(RelativePath::new(&self.0).join(&path.0).into_string())
     }
 
     /// It less the ending of its last name: `a/b.tar.gz` is `a/b.tar`, and `.gitignore` has none.

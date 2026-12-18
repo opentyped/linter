@@ -13,11 +13,11 @@ anyhow.workspace = true
 doc.workspace = true
 globset.workspace = true
 kdl.workspace = true
+relative-path.workspace = true
 serde.workspace = true
 setting.workspace = true
 strum.workspace = true
 toml.workspace = true
-word.workspace = true
 
 [lints]
 workspace = true

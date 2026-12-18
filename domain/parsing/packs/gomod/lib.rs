@@ -5,7 +5,7 @@ use pack::{
     Dependency, Fit, Layout, Line, Members, Pack, Package, Pattern, Purpose, Reach, Replacement,
     Requirement, Source, Text, Version, Visibility, Workspace,
 };
-use word::path::within;
+use relative_path::RelativePath;
 
 /// Go's modules, as `go.mod` and `go.work` say.
 struct Go;
@@ -35,7 +35,9 @@ impl Pack for Go {
         }
         for tool in &tools {
             // Of two modules that have it, it is of the longer: one may be in the other.
-            let all = dependencies.iter_mut().filter(|one| within(&one.package, tool));
+            let all = dependencies
+                .iter_mut()
+                .filter(|one| RelativePath::new(tool).starts_with(&one.package));
             if let Some(one) = all.max_by_key(|one| one.package.len()) {
                 one.purpose = one
                     .purpose

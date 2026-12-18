@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use lang::definition::{ModuleSystem, modules::Home};
-use word::path::join;
+use relative_path::RelativePathBuf;
 
 use super::Place;
 
@@ -27,7 +27,9 @@ impl ModuleMap {
     /// The module of the longest start of `parts` under `base`, at least `least` of them.
     pub(crate) fn longest(&self, base: &str, parts: &[String], least: usize) -> Option<Place<'_>> {
         (least..=parts.len()).rev().find_map(|used| {
-            let files = self.files.get(&join(base, &parts[..used]))?.as_slice();
+            let module: RelativePathBuf =
+                [base].into_iter().chain(parts[..used].iter().map(String::as_str)).collect();
+            let files = self.files.get(module.as_str())?.as_slice();
             Some(Place { files: files.into(), rest: parts[used..].to_vec() })
         })
     }
@@ -77,10 +79,13 @@ impl ModuleMap {
     /// stands for its directory. `../index` is the module `..`, when that is no file beside the
     /// directory too.
     fn indexed(&self, system: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[u32]> {
-        let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
+        let module = |parts: &[String]| -> RelativePathBuf {
+            [base].into_iter().chain(parts.iter().map(String::as_str)).collect()
+        };
+        let files = Some(self.get(module(parts).as_str())).filter(|it| !it.is_empty());
         files.or_else(|| {
             let (last, outer) = parts.split_last()?;
-            let inner = self.get(&join(base, outer));
+            let inner = self.get(module(outer).as_str());
             (system.index.contains(last) && inner.len() == 1).then_some(inner)
         })
     }

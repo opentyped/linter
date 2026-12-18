@@ -10,6 +10,8 @@
 
 use std::collections::BTreeSet;
 
+use relative_path::RelativePath;
+
 use sdk::{
     Declaration, Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
     declaration::Kind,
@@ -55,7 +57,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
 /// `path` and every directory it is in that is of the layer, whose `instances` these are: what is above is not called
 /// here.
 fn parts<'a>(instances: &'a [Path], path: &'a str) -> impl Iterator<Item = &'a str> {
-    let within = instances.iter().filter(|instance| word::path::within(instance.text(), path));
+    let within =
+        instances.iter().filter(|instance| RelativePath::new(path).starts_with(instance.text()));
     let start = within.map(|instance| instance.text().len()).max().unwrap_or_default();
     let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)

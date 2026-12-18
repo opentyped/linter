@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use word::path::{above, parent};
+use relative_path::RelativePath;
 
 use crate::Languages;
 
@@ -42,14 +42,19 @@ impl<'a> Suite<'a> {
         }
         let manifests = manifests.build()?;
         let packages = files.iter().filter(|path| manifests.is_match(path));
-        let packages = packages.map(|path| parent(path).to_owned()).collect();
+        let packages = packages
+            .map(|path| {
+                RelativePath::new(path).parent().map_or("", RelativePath::as_str).to_owned()
+            })
+            .collect();
         Ok(Self { named, globs: globs.build()?, packages })
     }
 
     /// Whether the file at `path` is test code.
     #[must_use]
     pub fn contains(&self, path: &str) -> bool {
-        let package = above(path).find(|directory| self.packages.contains(*directory));
+        let mut above = RelativePath::new(path).ancestors().skip(1).map(RelativePath::as_str);
+        let package = above.find(|directory| self.packages.contains(*directory));
         let own = package.map_or(path, |it| path[it.len()..].trim_start_matches('/'));
         (self.named)(path) || self.globs.is_match(own)
     }

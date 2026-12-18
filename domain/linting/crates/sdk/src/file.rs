@@ -7,6 +7,8 @@ mod package;
 
 use std::{fs, io::ErrorKind};
 
+use relative_path::RelativePath;
+
 pub use home::Home;
 pub use instance::Instance;
 pub use instances::Instances;
@@ -65,7 +67,8 @@ impl File {
         if unit == "." {
             return Vec::new();
         }
-        let mut above: Vec<&str> = word::path::above(&unit).filter(|it| !it.is_empty()).collect();
+        let above = RelativePath::new(&unit).ancestors().skip(1).map(RelativePath::as_str);
+        let mut above: Vec<&str> = above.filter(|it| !it.is_empty()).collect();
         above.reverse();
         let mut all: Vec<(Path, Path)> =
             above.into_iter().map(|directory| (directory.into(), directory.into())).collect();

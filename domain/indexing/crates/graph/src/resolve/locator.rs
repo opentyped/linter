@@ -9,7 +9,7 @@ use lang::{
     definition::modules::{Anchor, Home},
     unit::declaration::Kind,
 };
-use word::path::{parent, within};
+use relative_path::RelativePath;
 
 use super::{Environment, Export, Resolution, Role, Site, Want};
 use crate::{
@@ -322,7 +322,9 @@ pub(crate) fn locate<'a>(
     if !roots.is_empty() {
         let base = roots.iter().fold(here, |base, root| match root {
             Anchor::Home => base,
-            Anchor::Parent => parent(&base).to_owned(),
+            Anchor::Parent => {
+                RelativePath::new(&base).parent().map_or(String::new(), RelativePath::to_string)
+            }
             Anchor::Package => source(borders, site).unwrap_or(base),
         });
         return map.under(system, &base, &parts[roots.len()..], &rest);
@@ -388,6 +390,6 @@ fn packaged<'a>(
 fn source(borders: &Borders, site: Site) -> Option<String> {
     let path = &site.file().path;
     let package = borders.of_file(site.units.file_of(site.from))?;
-    let inside = |source: &&String| within(source, path);
+    let inside = |source: &&String| RelativePath::new(path).starts_with(source);
     package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
 }

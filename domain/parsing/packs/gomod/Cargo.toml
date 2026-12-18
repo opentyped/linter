@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 anyhow.workspace = true
 pack.workspace = true
-word.workspace = true
+relative-path.workspace = true
 
 [lints]
 workspace = true

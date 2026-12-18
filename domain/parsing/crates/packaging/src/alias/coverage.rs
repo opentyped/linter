@@ -1,6 +1,6 @@
 //! The files an alias file speaks for.
 
-use word::path::within;
+use relative_path::RelativePath;
 
 use crate::glob::Glob;
 
@@ -21,7 +21,7 @@ impl Coverage {
         }
         let included = match &self.include {
             Some(include) => include.iter().any(|glob| glob.matches(path)),
-            None => self.files.is_none() && within(directory, path),
+            None => self.files.is_none() && RelativePath::new(path).starts_with(directory),
         };
         let excluded = self.exclude.iter().flatten().any(|glob| glob.matches(path));
         included && !excluded

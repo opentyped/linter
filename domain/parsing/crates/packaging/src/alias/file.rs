@@ -3,7 +3,8 @@
 use std::iter;
 
 use anyhow::{Context as _, Result};
-use word::path::{along, parent, starts};
+use relative_path::RelativePath;
+use word::path::starts;
 
 use super::{Coverage, Path};
 use crate::pack::aliases;
@@ -52,7 +53,7 @@ impl File {
     /// What holds for the file at `path`, which says `own` and takes from `extended`: each
     /// thing from the first that says it.
     fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
-        let directory = parent(path);
+        let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
         let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
         let at = |(part, all): (&Part, &Vec<aliases::Location>)| -> Vec<String> {
             part.locate(all).iter().map(|one| one.at(directory)).collect()
@@ -111,7 +112,10 @@ impl File {
     /// Where `text` may be, the first that is there counts: where the name that fixes most of it
     /// leads, or else below `base`.
     pub(crate) fn paths(&self, text: &str) -> Vec<String> {
-        let below = || self.base.iter().map(|base| along(base, text)).collect();
+        let below = || {
+            let below = |base| RelativePath::new(base).join_normalized(text).into_string();
+            self.base.iter().map(below).collect()
+        };
         self.aliases.paths(text).unwrap_or_else(below)
     }
 }
@@ -150,7 +154,7 @@ impl Part {
     }
 
     fn directory(&self) -> &str {
-        parent(&self.path)
+        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
     }
 
     /// Where `locations`, written in this file, are.
@@ -172,12 +176,17 @@ fn first<'a, T>(
 fn meant(tree: Tree, packages: &Packages, path: &str, file: &aliases::File) -> Option<String> {
     let here = |path: &String| tree.has(path);
     match file {
-        aliases::File::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
+        aliases::File::Beside(paths) => {
+            let directory = RelativePath::new(
+                RelativePath::new(path).parent().map_or("", RelativePath::as_str),
+            );
+            paths.iter().map(|one| directory.join_normalized(one).into_string()).find(here)
+        }
         aliases::File::Package(names) => names.iter().find_map(|name| {
             let of = packages.iter().filter(|one| starts(name, one.called(), "/"));
             let of = of.max_by_key(|one| one.called().len())?;
             let rest = &name[of.called().len()..];
-            Some(along(of.directory(), rest)).filter(here)
+            Some(RelativePath::new(of.directory()).join_normalized(rest).into_string()).filter(here)
         }),
     }
 }

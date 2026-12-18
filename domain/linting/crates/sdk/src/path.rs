@@ -1,5 +1,7 @@
 use std::fmt;
 
+use relative_path::RelativePath;
+
 /// Where something is in the repository: its names from the root, `/` between them. The root is the empty
 /// path.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,7 +29,7 @@ impl Path {
     /// The directory it is in: the root, for what is in the root.
     #[must_use]
     pub fn parent(&self) -> Self {
-        Self(word::path::parent(&self.0).to_owned())
+        Self(RelativePath::new(&self.0).parent().map_or("", RelativePath::as_str).to_owned())
     }
 
     /// `path`, written from here, from the root: itself, when `path` is empty.
@@ -36,7 +38,7 @@ impl Path {
         if path.is_empty() {
             return self.clone();
         }
-        Self(word::path::join(&self.0, &[path.to_owned()]))
+        Self(RelativePath::new(&self.0).join(path).into_string())
     }
 
     /// Where it is from `directory`, when it is inside it: `src/lib.rs` in `app` of `app/src/lib.rs`.

@@ -10,7 +10,8 @@ use itertools::Itertools as _;
 use lang::Language;
 use packaging::{Dependency, Linking, Package, Source, Visibility, alias};
 use pathfinding::directed::dfs::dfs_reach;
-use word::path::{above, starts};
+use relative_path::RelativePath;
+use word::path::starts;
 
 use crate::{File, Outside};
 
@@ -78,7 +79,8 @@ impl<'a> Borders<'a> {
         }
         let bounds = files.iter().map(|file| {
             let family = file.language.as_ref()?.definition.family();
-            above(&file.path).find_map(|directory| known.get(&(family, directory)).copied())
+            let mut above = RelativePath::new(&file.path).ancestors().skip(1);
+            above.find_map(|directory| known.get(&(family, directory.as_str())).copied())
         });
         let reached = |one| dfs_reach(one, |at: &usize| direct[*at].iter().copied()).collect();
         (bounds.collect(), (0..direct.len()).map(reached).collect())

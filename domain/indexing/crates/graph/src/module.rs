@@ -4,13 +4,10 @@ mod map;
 mod name;
 mod place;
 
-use std::{
-    collections::{HashMap, HashSet},
-    slice,
-};
+use std::collections::{HashMap, HashSet};
 
 use lang::Language;
-use word::path::{join, within};
+use relative_path::RelativePath;
 
 use crate::{File, Package, unit::Units};
 
@@ -54,10 +51,12 @@ impl Modules {
     pub(crate) fn tests(&self, tests: &[Vec<String>]) -> impl Iterator<Item = u32> + '_ {
         let mut said = Vec::new();
         for (module, tests) in self.names.iter().zip(tests) {
-            let below = |name| Some(join(module.as_ref()?, slice::from_ref(name)));
+            let below = |name| Some(RelativePath::new(module.as_ref()?).join(name).into_string());
             said.extend(tests.iter().filter_map(below));
         }
-        let is_test = move |module: &String| said.iter().any(|test| within(test, module));
+        let is_test = move |module: &String| {
+            said.iter().any(|test| RelativePath::new(module).starts_with(test))
+        };
         let modules = (0..).zip(&self.names);
         modules.filter(move |(_, module)| module.as_ref().is_some_and(&is_test)).map(|(at, _)| at)
     }

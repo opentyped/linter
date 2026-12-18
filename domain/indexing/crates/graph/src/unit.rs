@@ -7,7 +7,7 @@ use lang::{
     DeclarationId,
     unit::{ExportMap, LocalMap, Names, locals::Space},
 };
-use word::path::{along, parent};
+use relative_path::RelativePath;
 
 /// What reading found in every file of the project, numbered: the files, their declarations, by
 /// file and then as written, and what each names, gives and is in.
@@ -35,7 +35,9 @@ impl<'a> Units<'a> {
 
     /// The file at `path` from the directory of `file`.
     pub(crate) fn beside(self, file: &File, path: &str) -> Option<u32> {
-        self.get_by_path(&along(parent(&file.path), path))
+        let directory =
+            RelativePath::new(&file.path).parent().unwrap_or_else(|| RelativePath::new(""));
+        self.get_by_path(directory.join_normalized(path).as_str())
     }
 
     /// The declaration `id`.

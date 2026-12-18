@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use word::path::within;
+use relative_path::RelativePath;
 
 use crate::{Languages, Root};
 
@@ -33,7 +33,10 @@ impl Installation {
         let mut found: Vec<Self> = Vec::new();
         for directory in directories.into_iter().filter(is) {
             if !found.iter().any(|outer| outer.holds(directory)) {
-                let count = paths.iter().filter(|path| within(directory, path)).count();
+                let count = paths
+                    .iter()
+                    .filter(|path| RelativePath::new(path).starts_with(directory))
+                    .count();
                 found.push(Self { directory: directory.to_owned(), count });
             }
         }
@@ -43,7 +46,7 @@ impl Installation {
     /// Whether the file at `path` is in it.
     #[must_use]
     pub fn holds(&self, path: &str) -> bool {
-        within(&self.directory, path)
+        RelativePath::new(path).starts_with(&self.directory)
     }
 }
 

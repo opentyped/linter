@@ -1,6 +1,6 @@
 //! A path an alias file writes, and what it is from.
 
-use word::path::along;
+use relative_path::RelativePath;
 
 use crate::pack::aliases;
 
@@ -26,16 +26,20 @@ impl Path {
     /// The path from the root, asked by a file in `asker`.
     pub(crate) fn at(&self, asker: &str) -> String {
         match self {
-            Self::Writer { directory, text } => along(directory, text),
-            Self::Asker(text) => along(asker, text),
+            Self::Writer { directory, text } => {
+                RelativePath::new(directory).join_normalized(text).into_string()
+            }
+            Self::Asker(text) => RelativePath::new(asker).join_normalized(text).into_string(),
         }
     }
 
     /// The same, where what the writer says is from `base` instead.
     pub(crate) fn rebased(&self, base: &str, asker: &str) -> String {
         match self {
-            Self::Writer { text, .. } => along(base, text),
-            Self::Asker(text) => along(asker, text),
+            Self::Writer { text, .. } => {
+                RelativePath::new(base).join_normalized(text).into_string()
+            }
+            Self::Asker(text) => RelativePath::new(asker).join_normalized(text).into_string(),
         }
     }
 }

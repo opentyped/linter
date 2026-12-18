@@ -1,7 +1,7 @@
 //! Names for paths, looked through together: `@/*` for `src/*`, `./icons/*` for
 //! `./dist/icons/*.js`.
 
-use word::path::along;
+use relative_path::RelativePath;
 
 use crate::wildcard::Wildcard;
 
@@ -39,7 +39,10 @@ impl Alias {
 
     /// Its paths, with `capture` for each `*`.
     fn paths(&self, capture: &str) -> Vec<String> {
-        self.paths.iter().map(|path| along("", &path.replace('*', capture))).collect()
+        self.paths
+            .iter()
+            .map(|path| RelativePath::new(&path.replace('*', capture)).normalize().into_string())
+            .collect()
     }
 }
 

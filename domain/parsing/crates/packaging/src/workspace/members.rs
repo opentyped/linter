@@ -1,7 +1,7 @@
 //! Which packages a workspace says are its.
 
 use anyhow::Result;
-use word::path::along;
+use relative_path::RelativePath;
 
 use crate::glob::Glob;
 use crate::pack::manifests;
@@ -23,12 +23,12 @@ impl Members {
         let root = members.root.then(|| manifests::Pattern::Include(".".to_owned()));
         let clause = |pattern: &manifests::Pattern| {
             Ok(match pattern {
-                manifests::Pattern::Include(glob) => {
-                    Clause::Include(along(directory, glob).parse()?)
-                }
-                manifests::Pattern::Exclude(glob) => {
-                    Clause::Exclude(along(directory, glob).parse()?)
-                }
+                manifests::Pattern::Include(glob) => Clause::Include(
+                    RelativePath::new(directory).join_normalized(glob).as_str().parse()?,
+                ),
+                manifests::Pattern::Exclude(glob) => Clause::Exclude(
+                    RelativePath::new(directory).join_normalized(glob).as_str().parse()?,
+                ),
             })
         };
         let all = root.iter().chain(&members.patterns);

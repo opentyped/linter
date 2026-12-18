@@ -1,7 +1,7 @@
+use relative_path::RelativePath;
 use serde::Serialize;
 use spec::Spec;
 use ts_rs::TS;
-use word::path::within;
 
 use crate::finding::Finding;
 
@@ -28,8 +28,10 @@ impl Report {
         }
         let asked: Vec<&str> = paths.iter().map(|path| relative(path)).collect();
         let about = |found: &Finding| {
-            let path = relative(&found.path);
-            let near = |asked: &&str| within(asked, path) || within(path, asked);
+            let path = RelativePath::new(relative(&found.path));
+            let near = |asked: &&str| {
+                path.starts_with(asked) || RelativePath::new(asked).starts_with(path)
+            };
             found.path == Spec::FILE || asked.iter().any(near)
         };
         for found in [&mut self.findings, &mut self.accepted, &mut self.excepted] {

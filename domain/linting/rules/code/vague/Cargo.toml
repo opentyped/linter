@@ -11,6 +11,7 @@ path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
+relative-path.workspace = true
 sdk.workspace = true
 word.workspace = true
 
