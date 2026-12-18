@@ -122,7 +122,7 @@ pub enum Question {
         text: String,
         /// Who says so.
         #[arg(long, default_value = "me")]
-        #[serde(default = "nobody")]
+        #[serde(default = "agent")]
         by: String,
     },
     /// List all that was noted, and what of it is of something that is there no more.
@@ -145,8 +145,7 @@ impl Question {
     pub fn answer(&self, index: &Index) -> Result<Answer> {
         let named = |name: &str| Subject::named(index, name);
         let places = |found: &[Declaration]| Answer::Places(Places::from(found));
-        let directory =
-            |path: &str| Ok::<_, anyhow::Error>(Directory::from(index.folder.existing(path)?));
+        let directory = |path: &str| index.folder.existing(path).map(Directory::from);
         let declarations = index.store.declarations();
         Ok(match self {
             Self::Explore { question, max } => {
@@ -200,7 +199,8 @@ const fn deep() -> u32 {
     3
 }
 
-fn nobody() -> String {
+/// Who notes by a tool.
+fn agent() -> String {
     "an agent".to_owned()
 }
 
