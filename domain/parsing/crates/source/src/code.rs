@@ -3,7 +3,6 @@
 
 mod file;
 mod installation;
-mod mark;
 mod selection;
 mod suite;
 
