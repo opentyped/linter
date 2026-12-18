@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use crate::{
-    Subject,
-    architect::{Condition, Status, Template},
+    Subject, Template,
+    architect::{Condition, Status},
     repository::Repository,
     spec::{Rule, Spec},
 };

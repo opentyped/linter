@@ -15,6 +15,7 @@ mod roster;
 mod spec;
 mod subject;
 mod team;
+mod template;
 
 pub use architect::{Architect, Name};
 pub(crate) use brief::Brief;
@@ -24,3 +25,4 @@ pub(crate) use refusal::Refusal;
 pub(crate) use roster::Roster;
 pub(crate) use subject::Subject;
 pub use team::Team;
+pub(crate) use template::Template;

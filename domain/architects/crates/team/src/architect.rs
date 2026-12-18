@@ -13,10 +13,11 @@ mod role;
 mod sight;
 mod skill;
 mod status;
-mod template;
 
 use anyhow::Result;
 use file::File;
+
+use crate::Template;
 
 pub(crate) use after::After;
 pub(crate) use clash::Clash;
@@ -32,7 +33,6 @@ pub(crate) use role::Role;
 pub(crate) use sight::Sight;
 pub(crate) use skill::Skill;
 pub(crate) use status::Status;
-pub(crate) use template::Template;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]

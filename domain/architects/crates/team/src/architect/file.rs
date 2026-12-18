@@ -2,7 +2,10 @@ use std::str::FromStr;
 
 use serde::Deserialize;
 
-use crate::architect::{Conditions, Defect, Name, Template};
+use crate::{
+    Template,
+    architect::{Conditions, Defect, Name},
+};
 
 /// An architect's file, as it is written.
 #[derive(Deserialize)]

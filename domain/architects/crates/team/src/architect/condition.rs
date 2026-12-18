@@ -1,6 +1,6 @@
 use crate::{
-    Subject,
-    architect::{Lack, Template},
+    Subject, Template,
+    architect::Lack,
     repository::{Path, Repository},
     spec::{Rule, Spec},
 };

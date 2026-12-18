@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{Subject, architect::Template};
+use crate::{Subject, Template};
 
 /// A pattern of paths: `{subject}` may stand in it, as one segment.
 #[derive(Clone, Debug)]
