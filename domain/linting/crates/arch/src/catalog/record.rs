@@ -1,22 +1,9 @@
-//! The catalog as a release writes it, before its entries are read: in JSON.
+//! An entry of the catalog as a release writes it, before it is read: in JSON.
 
 use serde::Deserialize;
 use spec::Digest;
 
 use super::example::Example;
-
-/// What is said of a text that is no catalog.
-pub(super) const REFUSAL: &str = "is no catalog";
-
-/// A release, as its catalog writes it: its version and what it has.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Release {
-    /// The release.
-    pub(super) version: String,
-    /// Its rules and languages.
-    pub(super) entries: Vec<Record>,
-}
 
 /// A rule or language, as the catalog of a release writes it: a language is of the subject `language`, and has its
 /// definition's text.
