@@ -19,10 +19,10 @@ page are made of.
   `lang::Declaration`), its number (`DeclarationId`, lang's), its file, whether it is test code, and its `Types`.
   Every function of this crate that passes a declaration passes a `DeclarationId`; a file is still a bare `u32`,
   its index in the graph's files.
-- `Types`, `ParamType` (`declaration/signature.rs`): what the types a declaration's signature writes were found to
+- `Types`, `ParamType` (`declaration.rs`): what the types a declaration's signature writes were found to
   be: what it makes, its owner, each parameter's type; the `Target` of the type it is written for (an `impl`'s name, the receiver of a method written outside its type)
   and, of an `impl`, that of
-  each it says it implements. Beside them `signature::line`, the whole signature in one
+  each it says it implements. Beside them `declaration::signature`, the whole signature in one
   line: `pub method save(conn: &Conn, count: u32): u32`.
 - `Occurrence` (`resolve/occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of
   the parser, in the order written. The parser's `Kind`, `Span` and `Name` (a path as written) are taken as they
@@ -52,10 +52,10 @@ page are made of.
   `MemberMap`, `NamespaceMap`, `Overloads`, `PartialMap` (a type written in parts), `ArityMap`.
 - `Table`: these nine, and `has(type, name)`: what a type has by a name in all its parts.
 
-**Packages**, `package.rs` and `package/borders.rs`:
+**Packages**, `package.rs`:
 
 - `Package`, `Packages`, `Dependency`, `Workspace`: `packaging`'s.
-- `Borders` (`package/borders.rs`): what the code of each file may reach of the project's packages: the package each file is in, found
+- `Borders` (`package.rs`): what the code of each file may reach of the project's packages: the package each file is in, found
   once by one rule (`package::holding`: its manifest's own, else the nearest of its language, which the `Graph`
   asks too), the package that bounds what its code sees, and what each such one sees; and the project's aliases
   for paths. Asked `of_file`, `get_by_path`, `of(language)`, `local(language, directory)` (the package of the
@@ -115,10 +115,10 @@ page are made of.
 
 - `Graph` (`graph.rs`): files, declarations, references, packages, languages, workspaces, ignored paths, and what is
   written for a type elsewhere. Asked `file`, `declarations_of`, `references_of`, `package`, `path`, `inside`,
-  `around`, `signature(declaration)`, which asks `declaration::signature::line`.
+  `around`, `signature(declaration)`, which asks `declaration::signature`.
 - `Reference` (`reference.rs`): a written name: the declaration it is in, line, `Name`, `Target`, test, imported.
-- `linking::link` (`linking.rs`): what each name every file writes is, on every core; `linking::signature::of`
-  (`linking/signature.rs`): the `Types` of each declaration of a file, in their order: its owner (from those before
+- `linking::link` (`linking.rs`): what each name every file writes is, on every core; and in it the
+  `Types` of each declaration of a file, in their order: its owner (from those before
   it), what it makes, each parameter's type, and where the names of the type it is written for and of what an `impl` implements lead.
 
 **What search and the page are made of**, `mention.rs`, `text.rs` and `tie.rs`:
@@ -147,14 +147,14 @@ Mention;  text;  tie ─ Tie, Ties
 
 | Layer | Files                                                                  | Uses        |
 |-------|------------------------------------------------------------------------|-------------|
-| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration/signature`, `declaration`, `file`, `unit`, `resolve/occurrence` | nothing |
+| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration`, `file`, `unit`, `resolve/occurrence` | nothing |
 | 1     | `symbol/*` (the maps, `Import`, `Table`)                               | 0           |
-| 1     | `package/borders`, then `package`, which names it                      | 0           |
+| 1     | `package`                                                              | 0           |
 | 2     | `module/*`                                                             | 0–1         |
 | 3     | `resolve/resolution`, `binding`, `site`, `role`, `environment`         | 0–2         |
 | 4     | `resolve/qualified`, `scope`, `supertypes`, `path`                     | 0–3         |
 | 5     | `resolve/global`, `resolve/modular`, then `resolve.rs`'s `look`        | 0–4         |
-| 6     | `linking/signature`, `linking`, `graph`                                | 0–5         |
+| 6     | `linking`, `graph`                                                     | 0–5         |
 | 7     | `text`, `mention`, `tie`                                               | 0–6         |
 
 No file uses one that uses it. Where two seemed to need each other:
@@ -282,12 +282,10 @@ Where the code is not as the first design was, and why:
 - A file under another is a part of it, which the other uses: the cycles rule counts `mod` as a use, so a child
   that used its parent would be in a circle with it. So what is made from a declaration or from the files is not
   below them: the files' text is `text.rs`, not `file/text.rs` (`file::read`, as a reviewer asked), for it reads
-  every `File`; and the `Types` are found in `linking/signature.rs`,
-  beside the pass that finds them, while the `Types` themselves are `declaration/signature.rs`, a part of the
-  `Declaration`: finding them looks names up in the `Environment`, which reads every `Declaration`.
-- For the same reason `holding`, the package a file is in, is in `package/borders.rs` with `Borders`, which finds
-  each file's package by it, and `package.rs` only names both: `package::holding` in `package.rs` would be the
-  parent a child uses.
+  every `File`; and the `Types` are found in `linking.rs`, by the pass that finds what names are, while the
+  `Types` themselves are in `declaration.rs`, a part of the `Declaration`: finding them looks names up in the
+  `Environment`, which reads every `Declaration`.
+- `holding`, the package a file is in, is in `package.rs` with `Borders`, which finds each file's package by it.
 - `Occurrence` is `resolve/occurrence.rs`, beside `Site` and `Want`, which are made from it: it is what a lookup
   looks up. In `linking/`, with the pass that looks it up, it made `linking` and `resolve` use each other.
 - The searchable text of a declaration (`Document`: its title, its name with the one around, and its lines) is the

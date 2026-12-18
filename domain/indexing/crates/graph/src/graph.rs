@@ -112,7 +112,7 @@ impl Graph {
         let nodes = self.declarations_of(&self.files[node.file as usize]).iter();
         let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
         let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
-        declaration::signature::line(&node.syntax, parts)
+        declaration::signature(&node.syntax, parts)
     }
 
     /// What `node` is in, innermost first.
