@@ -6,8 +6,7 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::Document;
-use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
+use graph::{Document, File, Graph, Kind, Mention, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
 use store::{Declaration, Directory, Encoder, Note, Reading, Store};
 
@@ -93,8 +92,13 @@ fn code_is_found_again() -> Result<()> {
         let found = store.declarations().find_called(name, 9)?;
         assert_eq!(found, std::slice::from_ref(&save), "{name}");
     }
-    let users = store.usages().find_of(&save)?;
-    assert_eq!((users.len(), users[0].by.name.as_str(), u32::from(users[0].line)), (1, "pay", 7));
+    let users: Vec<(String, u32)> = (store.usages().find_of(&save)?.into_iter())
+        .map(|it| (it.by.name, it.line.into()))
+        .collect();
+    assert_eq!(users, [("pay".to_owned(), 7)]);
+    // Nothing uses `pay`, nor writes its name.
+    let unused = store.declarations().find_unused(&Directory::default())?;
+    assert_eq!(unused.into_iter().map(|it| it.name).collect::<Vec<_>>(), ["pay"]);
     // A file uses what is used in it.
     let used = store.usages().find_by(&store.declarations().get_named("shop.x")?)?;
     assert_eq!(used[0].target, store::Target::Declaration(save));
@@ -158,5 +162,55 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
         Connection::open(place.join("a.db"))?.query_row(tables, [], |row| row.get::<_, i32>(0))?,
         0
     );
+    Ok(())
+}
+
+/// Each question has its answer, of the code as it was kept and of a copy of it.
+#[test]
+fn what_is_asked_is_answered() -> Result<()> {
+    let (place, store) = store("asked")?;
+    let (mut graph, texts) = code();
+    // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
+    graph.files[0].test = true;
+    let mentions = [Mention { from: 1, line: 2, name: "pay".to_owned(), called: true }];
+    let reading = Reading { stamp: "first", graph: &graph, documents: &texts, mentions: &mentions };
+    store.keep(&reading, None::<&Letters>)?;
+    let declarations = store.declarations();
+    let (save, pay) = (declarations.get_named("save")?, declarations.get_named("pay")?);
+    let names =
+        |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
+    assert_eq!(declarations.count()?, 4);
+    assert_eq!(names(declarations.find_in_file("shop.x")?), ["shop", "pay"]);
+    assert_eq!(declarations.find_outline("shop.x")?, std::slice::from_ref(&pay));
+    // `save` is in a file of tests, and the name of `pay` is written.
+    assert!(declarations.find_unused(&Directory::default())?.is_empty());
+    let paths = |directory: String| -> Result<Vec<String>> {
+        Ok(store
+            .files()
+            .find_under(&Directory::from(directory))?
+            .into_iter()
+            .map(|it| it.path)
+            .collect())
+    };
+    assert_eq!(paths(String::new())?, ["bank.x", "shop.x"]);
+    assert_eq!(paths("shop.x".to_owned())?, ["shop.x"]);
+    let maybe = store.mentions().find_of(&pay)?;
+    assert_eq!(
+        maybe.into_iter().map(|it| (it.by, it.line.into())).collect::<Vec<(Declaration, u32)>>(),
+        [(save.clone(), 2)]
+    );
+    let reached = store.reach().find_dependents(&save, 3)?;
+    assert_eq!(
+        reached.into_iter().map(|it| (it.declaration, it.depth)).collect::<Vec<_>>(),
+        [(pay, 1)]
+    );
+    // A file of tests is among its own tests; and who calls by name alone is only among those it may be.
+    let reach = store.reach();
+    assert_eq!(reach.find_tests(&["bank.x".to_owned()])?, ["bank.x"]);
+    assert!(reach.find_tests(&["shop.x".to_owned()])?.is_empty());
+    assert_eq!(reach.find_tests_calling(&["shop.x".to_owned()])?, ["bank.x"]);
+    let copy = place.join("b.db");
+    store.copy(&copy)?;
+    assert_eq!(Store::open(&copy)?.declarations().get_named("save")?, save);
     Ok(())
 }
