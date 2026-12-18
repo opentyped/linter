@@ -50,7 +50,7 @@ impl<'a> Suite<'a> {
     #[must_use]
     pub fn contains(&self, path: &str) -> bool {
         let package = above(path).find(|directory| self.packages.contains(*directory));
-        let own = package.filter(|it| !it.is_empty()).map_or(path, |it| &path[it.len() + 1..]);
+        let own = package.map_or(path, |it| path[it.len()..].trim_start_matches('/'));
         (self.named)(path) || self.globs.is_match(own)
     }
 }
