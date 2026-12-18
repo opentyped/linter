@@ -32,7 +32,7 @@ A refusal is a sentence for the person who wrote the spec, and names the line it
 
 **Arguments.** As values they are given as written, of any kind: `param 1`, `public #true`. As texts, each must be
 a text: `avoids 3` is refused, with what was found. One argument as a text is exactly one: `returns` with none,
-and `returns "A" "B"`, are both refused with "takes one name"; `returns "Result"` is `Result`.
+and `returns "A" "B"`, are both refused with "takes one argument"; `returns "Result"` is `Result`.
 
 **Properties.** A property is asked for by its key, and given as the kind the reader asks: a number, a text, yes
 or no. Three outcomes, kept apart:

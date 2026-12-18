@@ -200,7 +200,7 @@ Node.read(reader), Node.read_own(reader):
     read = reader(setting)                      -- asks setting: argument(), texts(), property(key); refuses with
                                                 -- node.refuse
     setting.unread() ? refuse(it, as setting says it) : read
-Address.read(node):     read: setting.argument()                        -- `language` takes one name, …
+Address.read(node):     read: setting.argument()                        -- `language` takes one argument, …
 Rule.read(node):        read_own: texts, exactly two (else usage); the first no keyword (else a rule named by a
                         word); then each line inside, at its own line (read_run): word `run` (else refuse), read:
                         texts, one or more, none blank (else no command), each a Permission

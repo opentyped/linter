@@ -119,6 +119,14 @@ mod tests {
     }
 
     #[test]
+    fn one_argument_is_exactly_one_text() {
+        let texts = ["fn", "x"].map(|text| Value::Text(text.into())).to_vec();
+        let each = Setting::new("each", texts, BTreeMap::new(), Vec::new());
+        let refusal = each.argument().map_err(|refusal| refusal.to_string());
+        assert_eq!(refusal, Err("`each` takes one argument".to_owned()));
+    }
+
+    #[test]
     fn a_property_left_out_is_none_or_asked_for() {
         let setting = Setting::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
         assert_eq!(setting.property::<Option<u32>>("max").ok(), Some(None));

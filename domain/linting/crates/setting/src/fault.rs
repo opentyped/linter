@@ -21,12 +21,12 @@ pub(crate) enum Fault {
     UnreadLine(String),
 }
 
-/// What is said of it after the line's name: `` takes one name``.
+/// What is said of it after the line's name: `` takes one argument``.
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::NotText(value) => write!(f, ": expected text, found {value}"),
-            Self::NotOneArgument => write!(f, " takes one name"),
+            Self::NotOneArgument => write!(f, " takes one argument"),
             Self::WrongKind { key, error } => write!(f, ": `{key}` is something else: {error}"),
             Self::MissingProperty(key) => write!(f, " takes `{key}=`"),
             Self::UnreadArgument(value) => write!(f, " takes no argument: {value}"),

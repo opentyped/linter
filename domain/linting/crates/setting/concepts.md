@@ -48,7 +48,7 @@ shown as what is said after the line's name. It needs `Value`, and serde's error
 | Fault | Holds | Told, of `` `x` `` |
 |---|---|---|
 | `NotText` | the value found | `` `x`: expected text, found 3 `` |
-| `NotOneArgument` | — | `` `x` takes one name `` |
+| `NotOneArgument` | — | `` `x` takes one argument `` |
 | `WrongKind` | the key, and serde's error | `` `x`: `max` is something else: invalid type: string "forty", expected u32 `` |
 | `MissingProperty` | the key | ``` `x` takes `max=` ``` |
 | `UnreadArgument` | the first argument | `` `x` takes no argument: 3 `` |
