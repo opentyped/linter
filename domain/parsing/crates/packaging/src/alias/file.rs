@@ -49,48 +49,41 @@ impl File {
     /// thing from the first that says it.
     fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
         let directory = parent(path);
-        let parts = || iter::once(own).chain(extended);
-        let first = |said: fn(&mappings::Mapping) -> Option<&Vec<mappings::Location>>| {
-            parts().find_map(|part| Some(part.locate(said(&part.said)?)))
+        let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
+        let at = |(part, all): (&Part, &Vec<mappings::Location>)| -> Vec<String> {
+            part.locate(all).iter().map(|one| one.at(directory)).collect()
         };
-        let at = |all: Vec<Location>| all.iter().map(|one| one.at(directory)).collect::<Vec<_>>();
-        let globs = |all| {
-            let globs = at(all).into_iter().map(|glob| glob.parse::<Glob>());
+        let globs = |found| {
+            let globs = at(found).into_iter().map(|glob| glob.parse::<Glob>());
             globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
-        let base = parts().find_map(|part| part.said.base.as_ref().map(|one| (part, one)));
+        let base = first(&parts, |said| said.base.as_ref());
         let base = base.map(|(part, one)| Location::new(part.directory(), one).at(directory));
         let coverage = Coverage {
-            files: first(|said| said.coverage.files.as_ref()).map(at),
-            include: first(|said| said.coverage.include.as_ref()).map(globs).transpose()?,
-            exclude: first(|said| said.coverage.exclude.as_ref()).map(globs).transpose()?,
+            files: first(&parts, |said| said.coverage.files.as_ref()).map(at),
+            include: first(&parts, |said| said.coverage.include.as_ref()).map(globs).transpose()?,
+            exclude: first(&parts, |said| said.coverage.exclude.as_ref()).map(globs).transpose()?,
         };
-        let aliases = Self::aliases(directory, base.as_deref(), parts());
-        Ok(Self {
-            directory: directory.to_owned(),
-            base,
-            aliases,
-            coverage,
-            references: Vec::new(),
-        })
+        let aliases = first(&parts, |said| said.aliases.as_ref());
+        let aliases = aliases.map(|found| Self::aliases(found, directory, base.as_deref()));
+        let (directory, references) = (directory.to_owned(), Vec::new());
+        Ok(Self { directory, base, aliases: aliases.unwrap_or_default(), coverage, references })
     }
 
-    /// The aliases of the first of `parts` that has them, asked from `directory`: what they lead
-    /// to is from `base`, when there is one.
-    fn aliases<'a>(
+    /// The aliases `part` writes, asked from `directory`: what they lead to is from `base`, when
+    /// there is one.
+    fn aliases(
+        (part, aliases): (&Part, &Vec<mappings::Alias>),
         directory: &str,
         base: Option<&str>,
-        mut parts: impl Iterator<Item = &'a Part>,
     ) -> Aliases {
-        let first = parts.find_map(|part| Some((part, part.said.aliases.as_ref()?)));
-        let Some((part, names)) = first else { return Aliases::default() };
         let path = |one: &Location| {
             base.map_or_else(|| one.at(directory), |base| one.from(base, directory))
         };
         let alias = |alias: &mappings::Alias| {
             Alias::new(&alias.name, part.locate(&alias.targets).iter().map(path).collect())
         };
-        names.iter().map(alias).collect()
+        aliases.iter().map(alias).collect()
     }
 
     /// Who speaks for the file at `path`. One that none covers may be part of any all the same: what
@@ -160,6 +153,14 @@ impl Part {
     fn locate(&self, locations: &[mappings::Location]) -> Vec<Location> {
         locations.iter().map(|one| Location::new(self.directory(), one)).collect()
     }
+}
+
+/// The first of `parts` that says what `said` finds in what it says, with that.
+fn first<'a, T>(
+    parts: &[&'a Part],
+    said: impl Fn(&'a mappings::Mapping) -> Option<&'a T>,
+) -> Option<(&'a Part, &'a T)> {
+    parts.iter().find_map(|part| Some((*part, said(&part.said)?)))
 }
 
 /// The file of `tree` that the alias file at `path` means by `file`. One of a package from

@@ -4,6 +4,7 @@
 use std::collections::{HashMap, hash_map::Entry};
 
 use anyhow::Result;
+use itertools::Itertools as _;
 use word::path::{above, parent};
 
 use super::File;
@@ -42,8 +43,7 @@ impl Files {
             let speakers = nearest.speakers(path).into_iter();
             let mut found =
                 speakers.filter_map(|one| one.paths(text).iter().find_map(|path| find(path)));
-            let first = found.next()?;
-            found.all(|other| other == first).then_some(first)
+            found.all_equal_value().ok()
         })
     }
 }
