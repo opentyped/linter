@@ -5,7 +5,7 @@
 //! struct Shelf;
 //!
 //! impl pack::Pack for Shelf {
-//!     fn manifest(text: &pack::Text, above: &[pack::Text]) -> anyhow::Result<pack::Package> {
+//!     fn manifest(text: &pack::Text, above: &[pack::Text]) -> anyhow::Result<pack::Manifest> {
 //!         …
 //!     }
 //! }
@@ -22,8 +22,8 @@ mod dependency;
 pub mod guest;
 pub mod json;
 mod key;
+mod manifest;
 mod pack;
-mod package;
 mod replacement;
 mod text;
 pub mod toml;
@@ -34,8 +34,8 @@ pub use dependency::{Dependency, Name, Purpose, Source};
 #[doc(hidden)]
 pub use guest::bindings::export;
 pub use key::Key;
+pub use manifest::{Entry, Layout, Manifest, Parent, Place, Visibility};
 pub use pack::Pack;
-pub use package::{Entry, Layout, Package, Parent, Place, Visibility};
 pub use replacement::Replacement;
 pub use text::{Line, Text};
 pub use version::{Fit, Requirement, Version};

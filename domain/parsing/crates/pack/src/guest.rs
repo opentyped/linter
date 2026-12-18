@@ -6,10 +6,10 @@ pub mod bindings;
 
 use bindings::Guest;
 
-use crate::{Fit, Pack, Package, Text, Workspace, alias::Settings};
+use crate::{Fit, Manifest, Pack, Text, Workspace, alias::Settings};
 
 impl<T: Pack> Guest for T {
-    fn manifest(text: String, above: Vec<String>) -> Result<Package, String> {
+    fn manifest(text: String, above: Vec<String>) -> Result<Manifest, String> {
         let above: Vec<Text> = above.iter().map(|one| Text::from(one.as_str())).collect();
         let package = <T as Pack>::manifest(&Text::from(text.as_str()), &above);
         package.map_err(|error| format!("{error:#}"))

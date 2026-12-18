@@ -3,7 +3,9 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{Dependency, Line, Name, Pack, Package, Requirement, Source, Text, Version, Visibility};
+use pack::{
+    Dependency, Line, Manifest, Name, Pack, Requirement, Source, Text, Version, Visibility,
+};
 use roxmltree::{Document, Node};
 
 /// .NET, as its projects say.
@@ -11,7 +13,7 @@ struct Dotnet;
 
 impl Pack for Dotnet {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = Document::parse(text.content())?;
         let root = document.root_element();
         let all = |name: &'static str| {
@@ -21,13 +23,13 @@ impl Pack for Dotnet {
         let packages = all("PackageReference").filter_map(package);
         let projects = all("ProjectReference").filter_map(project);
         let version = said(root, "Version").and_then(known);
-        Ok(Package {
+        Ok(Manifest {
             // Code names namespaces, whatever project they are in.
             called: None,
             version: Version::written(version).unwrap_or(Version::Unknown),
             dependencies: packages.chain(projects).collect(),
             visibility: Visibility::Transitive,
-            ..Package::named(None)
+            ..Manifest::named(None)
         })
     }
 }

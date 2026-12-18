@@ -9,7 +9,7 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use relative_path::RelativePath;
 
-use crate::pack::manifests;
+use crate::pack::contract;
 use crate::{Linking, Offers, Pack, Reach, Replacement, Tree};
 use members::Members;
 
@@ -44,9 +44,15 @@ impl Workspace {
     pub(crate) fn new(
         language: &Arc<Language>,
         path: &str,
-        said: manifests::Workspace,
+        said: contract::manifests::Workspace,
     ) -> Result<Self> {
-        let manifests::Workspace { members, linking, mut offers, mut replacements, reach } = said;
+        let contract::manifests::Workspace {
+            members,
+            linking,
+            mut offers,
+            mut replacements,
+            reach,
+        } = said;
         let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
         let members = Members::new(directory, &members).with_context(|| path.to_owned())?;
         let replaced = replacements.iter_mut().map(|one| &mut one.by);

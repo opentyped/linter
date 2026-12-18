@@ -7,7 +7,7 @@ mod pom;
 use anyhow::Result;
 use chain::{Chain, Managed};
 use pack::{
-    Dependency, Fit, Line, Members, Name, Pack, Package, Parent, Pattern, Place, Purpose,
+    Dependency, Fit, Line, Manifest, Members, Name, Pack, Parent, Pattern, Place, Purpose,
     Requirement, Source, Text, Version, Workspace,
 };
 use pom::Pom;
@@ -18,7 +18,7 @@ struct Maven;
 
 impl Pack for Maven {
     /// What the manifest that is `text`, and inherits from those `above`, says.
-    fn manifest(text: &Text, above: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, above: &[Text]) -> Result<Manifest> {
         let texts = std::iter::once(text).chain(above).map(Text::content);
         let documents: Vec<Document> = texts.map(Document::parse).collect::<Result<_, _>>()?;
         let chain = Chain::of(&documents);
@@ -34,14 +34,14 @@ impl Pack for Maven {
             modules.filter_map(|module| Some(Pattern::Include(module.said()?.to_owned())));
         let name = chain.own("groupId").zip(chain.own("artifactId"));
         let version = Version::written(chain.own("version").as_deref());
-        Ok(Package {
+        Ok(Manifest {
             // Code names packages of classes, whatever their artifact is called.
             called: None,
             version: version.unwrap_or(Version::Unknown),
             inherits: project.child("parent").map(parent),
             workspace: Some(Workspace::of(Members::of(modules))),
             dependencies: needed.map(|one| dependency(&chain, one)).collect(),
-            ..Package::named(name.map(|(group, name)| format!("{group}:{name}")))
+            ..Manifest::named(name.map(|(group, name)| format!("{group}:{name}")))
         })
     }
 

@@ -2,7 +2,7 @@
 
 use anyhow::{Context as _, Result};
 use pack::{
-    Dependency, Fit, Layout, Line, Members, Name, Pack, Package, Pattern, Purpose, Replacement,
+    Dependency, Fit, Layout, Line, Manifest, Members, Name, Pack, Pattern, Purpose, Replacement,
     Requirement, Source, Text, Version, Workspace,
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
@@ -16,7 +16,7 @@ struct Pub;
 
 impl Pack for Pub {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = MarkedYaml::load_from_str(text.content())?
             .into_iter()
             .next()
@@ -38,14 +38,14 @@ impl Pack for Pub {
         let together = together.into_iter().flatten().filter_map(|one| one.data.as_str());
         let together: Vec<Pattern> = together.map(|one| Pattern::Include(one.to_owned())).collect();
         let name = said(&document, "name");
-        Ok(Package {
+        Ok(Manifest {
             called: name.map(called),
             version: Version::written(said(&document, "version")).unwrap_or_default(),
             workspace: (!together.is_empty()).then(|| Workspace::of(Members::of(together))),
             layout: Layout { roots: vec!["lib".into()], ..Layout::default() },
             dependencies: TABLES.iter().flat_map(needs).collect(),
             replacements: listed("dependency_overrides").into_iter().map(Replacement::of).collect(),
-            ..Package::named(name.map(str::to_owned))
+            ..Manifest::named(name.map(str::to_owned))
         })
     }
 

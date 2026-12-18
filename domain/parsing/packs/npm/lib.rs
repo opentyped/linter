@@ -7,7 +7,7 @@ mod tsconfig;
 use anyhow::Result;
 use nodejs_semver as semver;
 use pack::{
-    Dependency, Fit, Key, Layout, Line, Linking, Members, Name, Offer, Offers, Pack, Package,
+    Dependency, Fit, Key, Layout, Line, Linking, Manifest, Members, Name, Offer, Offers, Pack,
     Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
     Workspace,
     alias::Settings,
@@ -28,7 +28,7 @@ struct Npm;
 
 impl Pack for Npm {
     /// What the manifest that is `text` says.
-    fn manifest(text: &Text, _: &[Text]) -> Result<Package> {
+    fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
         let document = Document::strict(text)?;
         let document = document.root();
         let listed = |table: &str| {
@@ -47,7 +47,7 @@ impl Pack for Npm {
         let packages = root.into_iter().chain(root.and_then(|root| root.at("packages")));
         let packages =
             packages.flat_map(Value::items).filter_map(Value::text).map(Pattern::written);
-        Ok(Package {
+        Ok(Manifest {
             layout: Layout {
                 roots: vec![String::new()],
                 entries: subpaths::entries(document),
@@ -65,7 +65,7 @@ impl Pack for Npm {
             // Node looks in every `node_modules` above.
             visibility: Visibility::Installed,
             replacements: instead(document),
-            ..Package::named(document.at("name").and_then(Value::text).map(str::to_owned))
+            ..Manifest::named(document.at("name").and_then(Value::text).map(str::to_owned))
         })
     }
 

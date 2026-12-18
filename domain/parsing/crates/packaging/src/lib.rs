@@ -4,8 +4,10 @@
 pub mod alias;
 mod aliases;
 mod glob;
+mod inheritance;
 mod manifest;
 mod manifests;
+mod membership;
 mod pack;
 mod package;
 mod packages;
@@ -19,7 +21,7 @@ mod workspaces;
 
 pub use pack::{
     Pack,
-    manifests::{
+    contract::manifests::{
         Dependency, Entry, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
         Replacement, Requirement, Source, Version, Visibility,
     },

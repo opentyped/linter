@@ -93,18 +93,18 @@ types to translate into: what a pack builds is what is sent, and what the linter
 
 ### Packages
 
-- **`Entry`** (`package/layout.rs`): a file code gets by a name in the package: the `name` after the package's (empty for the package
+- **`Entry`** (`manifest/layout.rs`): a file code gets by a name in the package: the `name` after the package's (empty for the package
   itself, `*` any text once) and the `path`, empty where nothing is offered by that name.
-- **`Layout`** (`package/layout.rs`): where a package's code is: `roots` (the directories its modules start in),
+- **`Layout`** (`manifest/layout.rs`): where a package's code is: `roots` (the directories its modules start in),
   `programs` (the directories where each file or directory is a program) and `entries`; all empty by default.
-- **`Visibility`** (`package.rs`, as `Parent` and `Place` are): what packages code of a package can name besides its own: `Declared` (those its manifest
+- **`Visibility`** (`manifest.rs`, as `Parent` and `Place` are): what packages code of a package can name besides its own: `Declared` (those its manifest
   needs, the default), `Transitive` (and what they need: .NET), `Workspace` (and those of its workspace: Go) or
   `Installed` (and those installed in directories above, as Node's `node_modules`).
 - **`Parent`**: what a package inherits from: `Nearest` (the nearest workspace around it), `At(Place)` (the
   package of another manifest, its workspace and what that inherits: Maven's `<parent>`, Cargo's `workspace =
   "../.."`) or `Elsewhere` (not in the project, so not known). A **`Place`** holds the manifest's `path`, or its
   directory's, and the `name` and `version?` the package there must have.
-- **`Package`** (`package.rs`): what a manifest says. Holds `name?`, `called?` (the name code of others calls it
+- **`Manifest`** (`manifest.rs`): what a manifest says. Holds `name?`, `called?` (the name code of others calls it
   by, when that is known: Cargo's `[lib] name`), `version`, `inherits?`, `workspace?` (the one it is the root
   of), `layout`, `dependencies` (in the order written), `visibility` and `replacements` (its own, in order). Made
   by `named(name?)`: called by its name, `Unsaid`, inheriting from nothing, the root of nothing, with an empty
@@ -160,7 +160,7 @@ library's.
 
   | Question                       | Answer                   | Given for a pack that does not answer              |
   |--------------------------------|--------------------------|----------------------------------------------------|
-  | `manifest(text, above)`        | `Package`, or an error   | "there is no manifest to read"                     |
+  | `manifest(text, above)`        | `Manifest`, or an error  | "there is no manifest to read"                     |
   | `workspace(text)`              | `Workspace`, or an error | "this manager has no such file"                    |
   | `alias_file(name, text)`       | `Settings`, or an error  | "nothing here has such names"                      |
   | `fits(version?, requirement)`  | `Fit`                    | `Unknown`                                          |
@@ -176,8 +176,8 @@ library's.
 ## 2. From the smaller to the larger
 
 ```
-guest ── Pack ──answers──▶ Package │ Workspace │ Settings │ Fit │ error
-Package
+guest ── Pack ──answers──▶ Manifest │ Workspace │ Settings │ Fit │ error
+Manifest
 ├── name?, called?, Version, inherits: Parent? ── Place, Visibility
 ├── Layout ── roots, programs, Entry*
 ├── Dependency* ── Name, line, Requirement, Purpose?, Source, inherited?
@@ -207,10 +207,10 @@ What each concept needs:
 | Replacement                                    | Dependency, Version                                    |
 | Pattern, Members                               | their records                                          |
 | Workspace                                      | Members, Linking, Offers, Reach                        |
-| Layout, Package                                | Layout, Version, Visibility                            |
+| Layout, Manifest                               | Layout, Version, Visibility                            |
 | Coverage, Settings                             | their records                                          |
 | json/toml readers                              | Text, Key, Line                                        |
-| Pack                                           | Text, Package, Workspace, Settings, Fit                |
+| Pack                                           | Text, Manifest, Workspace, Settings, Fit               |
 | guest                                          | Pack, Text, the records                                |
 
 The modules, each using only those in rows above it:
@@ -223,7 +223,7 @@ The modules, each using only those in rows above it:
 | 1     | `version`                     | Version, Requirement, Fit                        | bindings                |
 | 1     | `dependency`, `replacement`   | Dependency, Replacement                          | text, bindings          |
 | 1     | `workspace`                   | Pattern, Members, Workspace                      | bindings                |
-| 1     | `package`                     | Layout, Package                                  | bindings                |
+| 1     | `manifest`                    | Layout, Manifest                                 | bindings                |
 | 1     | `alias`                       | Location, File, Alias, Coverage, Settings        | bindings                |
 | 2     | `json`, `toml`                | Document, Value, Root, Item                      | text, key               |
 | 3     | `pack`                        | Pack                                             | text, bindings, alias   |
@@ -232,7 +232,7 @@ The modules, each using only those in rows above it:
 Every arrow points down a row; none points along one, and within a module none points back. The places a circle
 could hide:
 
-- `Package` holds a `Workspace`; a `Workspace` holds no package. Its members are patterns, not packages, so nothing
+- `Manifest` holds a `Workspace`; a `Workspace` holds no package. Its members are patterns, not packages, so nothing
   in it knows what uses it.
 - No record asks the `Pack` that compares versions: whether a dependency takes a member, and whether a replacement
   holds, the linter decides with the pack's `fits`, so `Pack` stays above and the records below.
@@ -261,7 +261,7 @@ A pack reads a TOML manifest (Cargo, in its concepts only):
 
 ```
 root     = toml.Root.read(text).item                  -- a fault: an error, causes outermost first
-package  = Package.named(root.at([package, name]).text)
+package  = Manifest.named(root.at([package, name]).text)
 package.version = Version.written(root.at([package, version]).text) or Unsaid
 for key, entry in root.at([dependencies]).entries:
     package.dependencies.add(dependency(key, entry))
@@ -357,7 +357,7 @@ value, and JSON looser than JSON with comments are not here, since nobody asks f
   the linter's question.
 - **Offers are by name**, as members ask for them (Cargo's `workspace = true`, npm's catalogs), and may be partial
   rather than not known: what is said here is still offered.
-- **A `Package`** inherits from a `Parent`, not a path: the nearest workspace, a manifest at a `Place` whose
+- **A `Manifest`** inherits from a `Parent`, not a path: the nearest workspace, a manifest at a `Place` whose
   package must be the one named, or something elsewhere. Its `Visibility` has four kinds, as Node, Go and .NET
   differ. The design's `replace` and `root_of`, which moved a root's replacements into its workspace, are gone
   with the requirement that asked for them: the linter already gives them to every member.

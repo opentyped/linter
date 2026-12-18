@@ -4,7 +4,7 @@ use anyhow::Result;
 use relative_path::RelativePath;
 
 use crate::glob::Glob;
-use crate::pack::manifests;
+use crate::pack::contract;
 
 /// The globs a workspace takes its packages by, in order: the last that matches one decides.
 #[derive(Clone, Debug)]
@@ -19,14 +19,14 @@ enum Clause {
 
 impl Members {
     /// What `members`, said in `directory`, are: its own directory first, when it is one.
-    pub(crate) fn new(directory: &str, members: &manifests::Members) -> Result<Self> {
-        let root = members.root.then(|| manifests::Pattern::Include(".".to_owned()));
-        let clause = |pattern: &manifests::Pattern| {
+    pub(crate) fn new(directory: &str, members: &contract::manifests::Members) -> Result<Self> {
+        let root = members.root.then(|| contract::manifests::Pattern::Include(".".to_owned()));
+        let clause = |pattern: &contract::manifests::Pattern| {
             Ok(match pattern {
-                manifests::Pattern::Include(glob) => Clause::Include(
+                contract::manifests::Pattern::Include(glob) => Clause::Include(
                     RelativePath::new(directory).join_normalized(glob).as_str().parse()?,
                 ),
-                manifests::Pattern::Exclude(glob) => Clause::Exclude(
+                contract::manifests::Pattern::Exclude(glob) => Clause::Exclude(
                     RelativePath::new(directory).join_normalized(glob).as_str().parse()?,
                 ),
             })
