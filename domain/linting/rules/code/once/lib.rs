@@ -12,10 +12,10 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     let length: usize = config.prop("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&Path, Line)>> = BTreeMap::new();
     for path in &place.code {
-        let literals = repository.code(path).nodes().into_iter().filter(|node| {
+        let literals = repository.code(path).pieces().into_iter().filter(|piece| {
             // An attribute takes a literal, and no name for one.
-            let is = node.shape == Shape::Literal && !node.attribute;
-            is && node.text.chars().count() >= length
+            let is = piece.shape == Shape::Literal && !piece.attribute;
+            is && piece.text.chars().count() >= length
         });
         for literal in literals {
             places.entry(literal.text).or_default().insert((path, literal.line));

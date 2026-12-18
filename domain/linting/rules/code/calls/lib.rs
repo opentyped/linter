@@ -16,8 +16,8 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     }
     let mut found = Vec::new();
     for path in &place.code {
-        let nodes = repository.code(path).nodes();
-        for call in nodes.iter().filter(|node| node.shape == Shape::Call) {
+        let pieces = repository.code(path).pieces();
+        for call in pieces.iter().filter(|piece| piece.shape == Shape::Call) {
             let Some(glob) = denied.find(call.text.as_str()) else {
                 continue;
             };

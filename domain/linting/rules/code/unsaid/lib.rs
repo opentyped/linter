@@ -43,8 +43,8 @@ fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Re
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let nodes = repository.code(path).nodes().into_iter();
-    let said = nodes.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
+    let pieces = repository.code(path).pieces().into_iter();
+    let said = pieces.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
     Ok(said.map(|it| (it.line, it.text)).collect())
 }
 

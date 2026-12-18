@@ -1,12 +1,12 @@
 //! What a file in a language declares, names and is made of.
 
 mod languages;
-mod node;
-mod nodes;
+mod piece;
+mod pieces;
 
 pub use languages::Languages;
-pub use node::Node;
-pub use nodes::Nodes;
+pub use piece::Piece;
+pub use pieces::Pieces;
 
 pub use crate::bindings::opentyped::linter::code::Shape;
 use crate::{
@@ -32,10 +32,10 @@ impl Code {
         code::declarations(self.path.text()).into_iter().map(Declaration::from).collect()
     }
 
-    /// Its code, in its order.
+    /// Its pieces of code, in their order.
     #[must_use]
-    pub fn nodes(&self) -> Nodes {
-        code::pieces(self.path.text()).into_iter().map(Node::from).collect()
+    pub fn pieces(&self) -> Pieces {
+        code::pieces(self.path.text()).into_iter().map(Piece::from).collect()
     }
 
     /// The names written in it.

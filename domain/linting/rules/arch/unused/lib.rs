@@ -59,8 +59,8 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
 fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<String> {
     let of =
         |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
-    let nodes = place.code.iter().filter(of).flat_map(|path| repository.code(path).nodes());
-    let literals = nodes.filter(|node| node.shape == Shape::Literal);
+    let pieces = place.code.iter().filter(of).flat_map(|path| repository.code(path).pieces());
+    let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }
 

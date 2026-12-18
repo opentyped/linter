@@ -1,12 +1,12 @@
 use crate::{
     Line,
-    bindings::opentyped::linter::code::{Piece, Shape},
+    bindings::opentyped::linter::code::{self, Shape},
     declaration::Id,
 };
 
 /// A piece of code inside a declaration: the same tree for the same code in every language.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Node {
+pub struct Piece {
     /// What it is.
     pub shape: Shape,
     /// What is called, or the literal or the comment, as written; nothing for the other shapes.
@@ -19,20 +19,20 @@ pub struct Node {
     pub last: Line,
     /// Whether an attribute says it: it is of a declaration, and not in its code.
     pub attribute: bool,
-    /// The node it is in, by where that is among its file's.
+    /// The piece it is in, by where that is among its file's.
     parent: Option<usize>,
 }
 
-impl Node {
-    /// Where the node it is in is among its file's.
+impl Piece {
+    /// Where the piece it is in is among its file's.
     pub(crate) const fn parent(&self) -> Option<usize> {
         self.parent
     }
 }
 
-impl From<Piece> for Node {
-    fn from(piece: Piece) -> Self {
-        let Piece { shape, parent, node, line, last, attribute, text } = piece;
+impl From<code::Piece> for Piece {
+    fn from(piece: code::Piece) -> Self {
+        let code::Piece { shape, parent, node, line, last, attribute, text } = piece;
         Self {
             shape,
             text,
