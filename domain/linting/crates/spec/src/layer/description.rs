@@ -1,4 +1,5 @@
-use crate::{level::Level, node::Node, refusal::Refusal};
+use super::level::Level;
+use crate::{node::Node, refusal::Refusal};
 
 /// What a layer says of itself: what it is for, and how general it is, when it says so.
 #[derive(Clone, Debug)]
