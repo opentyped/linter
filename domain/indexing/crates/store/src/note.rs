@@ -41,7 +41,7 @@ pub(crate) enum NoteColumn {
     /// The order they were noted in.
     Id,
     Path,
-    /// Called as it was before it was called so, for the notes of then to come along.
+    /// Its column keeps the name it had before, so that the notes kept then come along.
     #[iden = "symbol"]
     Qualified,
     Author,
