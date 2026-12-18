@@ -5,7 +5,6 @@
 
 mod architect;
 mod brief;
-mod builtin;
 mod plan;
 mod question;
 mod refusal;

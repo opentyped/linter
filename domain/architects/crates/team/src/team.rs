@@ -1,12 +1,16 @@
+mod builtin;
+mod flaw;
+
 use std::slice;
 
 use anyhow::Result;
 use source::Cache;
 
+pub(crate) use flaw::Flaw;
+
 use crate::{
     Architect, Refusal,
-    architect::{After, Defect, Name, Phase},
-    builtin,
+    architect::{self, After, Name, Phase},
     spec::Spec,
 };
 
@@ -30,7 +34,7 @@ impl Team {
     /// # Errors
     ///
     /// When one of them is refused, or their order.
-    pub(crate) fn of(spec: Option<&Spec>) -> Result<Self, Refusal> {
+    pub(crate) fn of(spec: Option<&Spec>) -> Result<Self, Flaw> {
         let named = spec.map_or(Ok(Vec::new()), Self::named)?;
         Self::assemble(named, builtin::architects()?)
     }
@@ -40,14 +44,15 @@ impl Team {
     /// # Errors
     ///
     /// When the file of one is refused, or two have one name.
-    fn named(spec: &Spec) -> Result<Vec<Architect>, Refusal> {
+    fn named(spec: &Spec) -> Result<Vec<Architect>, Flaw> {
         let mut named: Vec<Architect> = Vec::new();
         for path in spec.architects() {
-            let invalid = |defect| Refusal::Invalid(path.clone(), defect);
-            let text = spec.read(path).map_err(|error| invalid(Defect::Unreadable(error)))?;
+            let invalid = |defect| Flaw::Invalid(path.clone(), defect);
+            let text =
+                spec.read(path).map_err(|error| invalid(architect::Defect::Unreadable(error)))?;
             let one = Architect::read(&text, |name| spec.skill(path, name)).map_err(invalid)?;
             if named.iter().any(|other| other.name == one.name) {
-                return Err(invalid(Defect::Taken(one.name)));
+                return Err(invalid(architect::Defect::Taken(one.name)));
             }
             named.push(one);
         }
@@ -61,7 +66,7 @@ impl Team {
     /// # Errors
     ///
     /// When one comes after a name nobody has, or some wait for each other.
-    fn assemble(named: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
+    fn assemble(named: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Flaw> {
         let mut given = Self(named);
         let builtin: Vec<Architect> =
             builtin.into_iter().filter(|one| !given.names().any(|it| *it == one.name)).collect();
@@ -70,13 +75,13 @@ impl Team {
             let unknown =
                 one.after.names().iter().find(|after| !given.names().any(|it| it == *after));
             if let Some(after) = unknown {
-                return Err(Refusal::Unknown { who: one.name.clone(), after: after.clone() });
+                return Err(Flaw::Unknown { who: one.name.clone(), after: after.clone() });
             }
         }
         if let Some(edges) =
             given.0.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
         {
-            return Err(Refusal::Circle(edges));
+            return Err(Flaw::Circle(edges));
         }
         Ok(given.ordered())
     }
@@ -171,8 +176,8 @@ impl<'a> IntoIterator for &'a Team {
 
 #[cfg(test)]
 mod tests {
-    use super::Team;
-    use crate::{Architect, Refusal};
+    use super::{Flaw, Team};
+    use crate::Architect;
 
     fn one(name: &str, after: &str) -> anyhow::Result<Architect> {
         let text = format!(
@@ -186,7 +191,7 @@ mod tests {
         let all = Team::assemble(vec![one("c", "b")?, one("b", "a")?, one("a", "")?], Vec::new())?;
         assert_eq!(all.names().map(ToString::to_string).collect::<Vec<_>>(), ["a", "b", "c"]);
         assert_eq!(all.0.first().map(|one| one.skills[0].to_string()), Some("all of a".to_owned()));
-        let wrong = |own| Team::assemble(own, Vec::new()).err().as_ref().map(Refusal::to_string);
+        let wrong = |own| Team::assemble(own, Vec::new()).err().as_ref().map(Flaw::to_string);
         let circle = wrong(vec![one("a", "b")?, one("b", "a")?]);
         assert_eq!(circle.as_deref(), Some("`a` after `b`, and `b` after `a`"));
         assert!(
