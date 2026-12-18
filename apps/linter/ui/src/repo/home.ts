@@ -1,7 +1,21 @@
 // Where a file belongs: the package it is in, or one that has more to do with it.
 
-import { tally } from "./box";
+import { type Box, tally } from "./box";
 import type { File, Repo } from "./read";
+
+/**
+ * The box of the package `files` are in, as the map is grouped: the outermost that holds the first
+ * of them it can, and only files of that package. Grouped by cluster, it is the part of the package
+ * in that file's cluster.
+ */
+export function box(boxes: Box[], files: File[]): Box | null {
+  for (const file of files) {
+    const own = (box: Box) => box.files.every((other) => other.home === file.home);
+    const found = boxes.find((box) => box.files.includes(file) && own(box));
+    if (found) return found;
+  }
+  return null;
+}
 
 /** A file that another package uses more than its own has to do with it. */
 export type Stray = { file: File; by: string; count: number; own: number };

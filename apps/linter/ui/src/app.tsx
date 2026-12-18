@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import type { Grouping } from "./repo/box";
+import type { Grouping, Tie } from "./repo/box";
 import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
+import * as home from "./repo/home";
 import { hues, theme } from "./repo/theme";
 import { Header } from "./view/header";
 import type { Picked } from "./view/map/draw";
@@ -102,12 +103,17 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
     onSelect(file?.path ?? "");
   };
   const files = file ? [file] : (box?.files ?? null);
+  // A package has a box of its own, or one in each cluster its files are in.
+  const openPackage = (tie: Tie) => {
+    const found = home.box(layout.boxes, tie.files);
+    if (found) onSelect(found.key);
+  };
   return (
     <>
       {file ? (
         <About file={file} onSelect={open} />
       ) : box ? (
-        <Inside box={box} onSelect={open} onPackage={onSelect} />
+        <Inside box={box} onSelect={open} onTie={openPackage} />
       ) : by === "package" ? (
         <Layers {...{ layout, onSelect }} />
       ) : (
