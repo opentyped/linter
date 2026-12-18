@@ -30,17 +30,19 @@ the architects (the architects a spec names, the rules that run programs, how ma
 - A spec where it was before 0.1.4, `arch.spec` beside the code, is refused: `arch.spec is in arch/ since 0.1.4:
   \`linter upgrade\` moves it`. To upgrade, the nearest such directory without `arch/arch.spec` has `arch.spec`,
   `arch.lock` and `arch.view` moved to `arch/arch.spec`, `arch/arch.lock` and `arch/arch.accepted`, those that are
-  there; who asks is told whether anything moved.
+  there; who asks is told whether anything moved. A spec at `<root>/arch/arch.spec` is where it belongs, and is never
+  moved, wherever who asks is: in `arch/` too.
 - Writing one of its files makes `arch/` when it is not there. A file that is not there is none; one that cannot be
   read is an error that names it.
 
 ## Beginning
 
-- Where there is no spec (else: `there is an arch/arch.spec already`), a beginning names each language of the catalog
-  whose endings a file here has (`main.js` gives JavaScript), then the rules `cycles` and `versions` and their checks
-  (`cycles "files"`, `versions`), then comments saying that layers come next, after `linter add uses`, and that
-  what is wrong today may be accepted with `linter accept`, as a person decides. No file in a language of the
-  catalog is an error: `no file here is in a language of v0.1.4`; a rule not in the catalog too.
+- Where there is no spec, here or above as far as a repository is looked for (else: `there is an arch/arch.spec
+  already`, or of one above, `there is an arch/arch.spec above, in <root>`), a beginning names each language of the
+  catalog whose endings a file here has (`main.js` gives JavaScript), then the rules `cycles` and `versions` and
+  their checks (`cycles "files"`, `versions`), then comments saying that layers come next, after `linter add uses`,
+  and that what is wrong today may be accepted with `linter accept`, as a person decides. No file in a language of
+  the catalog is an error: `no file here is in a language of v0.1.4`; a rule not in the catalog too.
 - The beginning is written only when asked: when what it names cannot be fetched, nothing is left behind, not even
   `arch/`, and beginning again is possible.
 
@@ -63,8 +65,8 @@ The project is its root, its spec, its code read and its untracked files. Before
 - Code installed or built, not written here, stops it, unless the spec ignores it: a directory marked so by a
   language of the spec (`node_modules` for JavaScript, a directory with `pyvenv.cfg` for Python). The mark counts
   also where Git ignores it. Only the outermost of such directories is told, with how many files it has
-  (`node_modules: 2 files`), at most ten and then `and 3 more`, and how to mend it: have `.gitignore` leave it out,
-  or `ignore "<directory>/**" reason="<why>"`.
+  (`node_modules: 2 files`, `env: 1 file`), at most ten and then `and 3 more`, and how to mend it: have
+  `.gitignore` leave it out, or `ignore "<directory>/**" reason="<why>"`.
 - What the spec ignores is not read, and what it calls tests is read as tests.
 
 ## Checking
@@ -89,7 +91,8 @@ The project is its root, its spec, its code read and its untracked files. Before
 - To forget is to keep only what was accepted and is still found.
 - The file begins with a comment, and has one line for each problem in a `problems` block. Any text reads back as it
   was: quotes, backslashes, line breaks, tabs, other control characters. A `layers` block, kept up to 0.1.3, is
-  passed over; any other block, a line that names nothing, or a problem that says nothing, is an error.
+  passed over; any other block, a line that names nothing, a problem that says nothing, or one that says more than
+  its rule, its path and its message, is an error.
 
 ## Writing the spec
 
