@@ -46,6 +46,7 @@ relative-path = "2.1"
 # The loop of an agent, and every endpoint it may be had from.
 rmcp = { version = "3.15", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21"
+mime_guess = "2.0.5"
 model2vec-rs = { version = "0.6.1", default-features = false, features = ["fancy-regex"] }
 notify = "8.2"
 nodejs-semver = "8.0.1"

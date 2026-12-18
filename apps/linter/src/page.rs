@@ -59,19 +59,20 @@ fn is_own(request: &Request, port: u16) -> bool {
 }
 
 struct Answer {
-    kind: &'static str,
+    kind: String,
     status: u16,
     body: Vec<u8>,
 }
 
 impl Answer {
     fn text(status: u16, text: &str) -> Self {
-        Self { kind: "text/plain; charset=utf-8", status, body: text.as_bytes().to_vec() }
+        let kind = "text/plain; charset=utf-8".to_owned();
+        Self { kind, status, body: text.as_bytes().to_vec() }
     }
 
     fn json(value: Result<impl Serialize>) -> Self {
         match value.and_then(|value| Ok(serde_json::to_vec(&value)?)) {
-            Ok(body) => Self { kind: "application/json", status: 200, body },
+            Ok(body) => Self { kind: "application/json".to_owned(), status: 200, body },
             Err(error) => Self::text(500, &format!("{error:#}")),
         }
     }
@@ -80,14 +81,8 @@ impl Answer {
     fn page(url: &str) -> Self {
         let path = url.trim_start_matches('/');
         let path = if path.is_empty() { "index.html" } else { path };
-        let kind = match path.rsplit('.').next() {
-            Some("html") => "text/html; charset=utf-8",
-            Some("css") => "text/css; charset=utf-8",
-            Some("js") => "text/javascript; charset=utf-8",
-            _ => "application/octet-stream",
-        };
         match PAGE.get_file(path) {
-            Some(file) => Self { kind, status: 200, body: file.contents().to_vec() },
+            Some(file) => Self { kind: kind(path), status: 200, body: file.contents().to_vec() },
             None if path == "index.html" => {
                 Self::text(500, "the page is not built: run `npm run build` in apps/linter/page")
             }
@@ -96,9 +91,33 @@ impl Answer {
     }
 
     fn send(self, request: Request) -> Result<()> {
-        let header = Header::from_bytes("Content-Type", self.kind);
+        let header = Header::from_bytes("Content-Type", self.kind.as_bytes());
         let header = header.map_err(|()| anyhow!("{} is no header", self.kind))?;
         let response = Response::from_data(self.body).with_status_code(self.status);
         Ok(request.respond(response.with_header(header))?)
+    }
+}
+
+/// The media type of the file at `path`, as its extension says: of text, in UTF-8, as the page is written.
+fn kind(path: &str) -> String {
+    let kind = mime_guess::from_path(path).first_or_octet_stream();
+    if kind.type_() == mime_guess::mime::TEXT {
+        format!("{kind}; charset=utf-8")
+    } else {
+        kind.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kind;
+
+    #[test]
+    fn each_file_is_sent_as_what_it_is() {
+        assert_eq!(kind("index.html"), "text/html; charset=utf-8");
+        assert_eq!(kind("assets/index.js"), "text/javascript; charset=utf-8");
+        assert_eq!(kind("assets/icon.svg"), "image/svg+xml");
+        assert_eq!(kind("assets/font.woff2"), "font/woff2");
+        assert_eq!(kind("assets/unknown.zzz"), "application/octet-stream");
     }
 }
