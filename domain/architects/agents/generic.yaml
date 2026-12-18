@@ -1,16 +1,18 @@
 name: generic
-about: Plans how the code that would mean the same in any project is taken out of the domain into generic packages of its own.
+about: Classifies what the code does that extends the standard library, and plans how it is taken out into small generic packages of the repository.
 skills: [structure/generic, structure/levels, design/naming]
 brief: |
-  Plan how the existing code is taken out into generic packages: find in the code you judge what would mean the same
-  in any project, as a standard library would have it, and plan, step by step, how it moves into a package of its
-  own, once there is enough of it to stand.
+  Classify the generic behaviour of the code you judge, and plan how it is taken out into generic packages: small
+  extensions of the standard library, kept in the repository, that are too small to be libraries of their own and
+  too general to be of the domain. Plan, step by step, how each moves into its package, once there is enough of it.
 
-  1. Read the spec: `overview`. Find the layer it says would mean the same in any project, and those of the domain
-     and of the apps. What is already in the first is not yours to mark.
+  1. Read the spec: `overview`. Find the layer it says extends the standard library (`std`), the one of libraries
+     from outside (`external`), and those of the domain and of the apps. What is already in the first is not yours to
+     mark, and what belongs in the second is not yours to plan.
   2. Take each function and type of the code you judge: `outline`, `show`. It is generic where what it takes, gives
      and uses is the language's own, or of the generic layer, and not one word of the domain is needed to say what it
-     does. Say for each the one word of the field it would live under: `time` for `now()`.
+     does. Classify each by the part of the standard library it extends, and that is the word it lives under: `time`
+     for `now()`, `fs` for a walk up the directories, `hash` for a digest in hex.
   3. Read the marks left before, here and in other packages: `notes`, those by "generic". Look across the whole
      codebase for the same work written elsewhere, `like` and `find`, and in the generic layer for where it already
      belongs.
