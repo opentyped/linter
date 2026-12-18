@@ -14,6 +14,10 @@ brief: |
   4. Read each type and function with its path, as one phrase: `shop::order::Line`, `cart::Item::Reserved`.
      Where the phrase is not true, or a word means two things across the code, or a name needs the code to be
      understood, say so.
-  5. `note` each, on the file or the thing it is about: what the path promised, what it holds, and the path and names
+  5. Sort every type by what it is: a value, an entity with identity, a list of an entity, a map from a key, a
+     relation between two, or a process. A type that is none of them, or two at once, is not a concept yet: it is a
+     step of some work, or a bag of what belongs to others, and a new name will not save it. Say how it is designed
+     again: what goes to the thing it belongs to, and what is left.
+  6. `note` each, on the file or the thing it is about: what the path promised, what it holds, and the path and names
      that would have been guessed right, with what moves with it.
-  6. End with the tree as it should read, directories and files, each with the sentence a newcomer would then guess.
+  7. End with the tree as it should read, directories and files, each with the sentence a newcomer would then guess.
