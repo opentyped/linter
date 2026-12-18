@@ -1,13 +1,11 @@
 use std::path;
 
 use anyhow::{Result, ensure};
-use index::Index;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
-use store::{file, note};
 
-use crate::{Name, Path, Subject, Team};
+use crate::{Name, Subject, Team, outside::Index};
 
 /// What can be asked of the architects: by an agent, as a tool of its own each.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -49,20 +47,12 @@ impl Question {
             Self::Architect { name, subject } => {
                 let index = Index::open(directory, cache)?;
                 let subject = Subject::of(subject.as_deref());
-                let code = match &subject {
-                    Subject::Directory(path) => Some(code(&index, path)?),
-                    Subject::Whole => None,
-                };
+                if let Subject::Directory(path) = &subject {
+                    ensure!(index.has_code(path)?, "there is no code in `{path}`");
+                }
                 let one = team.ready(&Name::from(name.clone()), &subject)?;
                 // Who looks again says it again: what it said before, there, is forgotten.
-                let name = one.definition.name.as_ref();
-                let files = match code {
-                    Some(files) => files,
-                    None => {
-                        note::db::by(&index.store, name)?.iter().map(|it| it.path.clone()).collect()
-                    }
-                };
-                note::db::forget(&index.store, name, &files)?;
+                index.forget(&one.definition.name, &subject)?;
                 Ok(team.told(one, &subject))
             }
         }
@@ -78,17 +68,4 @@ impl Question {
 pub fn order(directory: &path::Path, cache: &Cache) -> Result<Vec<Name>> {
     let team = Team::of(directory, cache)?;
     Ok(team.all().iter().map(|one| one.definition.name.clone()).collect())
-}
-
-/// The paths of the files of code at `path` or under it, tests aside.
-///
-/// # Errors
-///
-/// When there are none.
-fn code(index: &Index, path: &Path) -> Result<Vec<String>> {
-    let files = file::db::under(&index.store, &path.to_string())?;
-    let code = files.iter().filter(|file| !file.test && file.language.is_some());
-    let files: Vec<String> = code.map(|file| file.path.clone()).collect();
-    ensure!(!files.is_empty(), "there is no code in `{path}`");
-    Ok(files)
 }

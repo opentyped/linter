@@ -18,7 +18,6 @@ schemars.workspace = true
 serde-saphyr.workspace = true
 serde.workspace = true
 source.workspace = true
-spec.workspace = true
 store.workspace = true
 
 [lints]

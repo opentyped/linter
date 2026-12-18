@@ -30,7 +30,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "source",
- "spec",
  "store",
 ]
 

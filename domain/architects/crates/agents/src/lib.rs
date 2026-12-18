@@ -5,6 +5,7 @@
 mod architect;
 mod name;
 mod order;
+mod outside;
 mod path;
 mod plan;
 mod question;

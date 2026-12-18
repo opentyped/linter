@@ -1,18 +1,20 @@
-use std::path::{self, PathBuf};
+use std::path;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
-use arch::{Accepted, Arch, Programs};
+use arch::Accepted;
 use include_dir::{Dir, include_dir};
-use source::{Cache, Files};
-use spec::Spoken;
+use source::Cache;
 
-use crate::{Architect, Definition, Done, Name, Path, Rule, Subject, Template, ordered};
+use crate::{
+    Architect, Definition, Done, Name, Path, Subject, Template, ordered,
+    outside::{Repository, Spec},
+};
 
 /// The architects of a repository, in the order they work.
 pub(crate) struct Team {
-    /// Where its repository is.
-    root: PathBuf,
-    arch: Option<Arch>,
+    /// The files of its repository.
+    repository: Repository,
+    spec: Option<Spec>,
     all: Vec<Architect>,
 }
 
@@ -20,11 +22,11 @@ pub(crate) struct Team {
 static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");
 static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
-/// The one the file at `path` of `arch` is: its skills are in `skills`, beside the directory it is in.
-fn own(arch: &Arch, path: &str) -> Result<Architect> {
-    let skills = Path::from(path).parent().parent().join("skills");
-    let skill = |name: &str| arch.folder.text(&skills.join(&format!("{name}.md")).to_string());
-    Architect::parse(&arch.folder.text(path)?, skill).with_context(|| path.to_owned())
+/// The one the file at `path` of `spec` is: its skills are in `skills`, beside the directory it is in.
+fn own(spec: &Spec, path: &Path) -> Result<Architect> {
+    let skills = path.parent().parent().join("skills");
+    let skill = |name: &str| spec.read(&skills.join(&format!("{name}.md")));
+    Architect::parse(&spec.read(path)?, skill).with_context(|| path.to_string())
 }
 
 impl Team {
@@ -35,17 +37,17 @@ impl Team {
     ///
     /// When one does not read.
     pub(crate) fn of(directory: &path::Path, cache: &Cache) -> Result<Self> {
-        let arch = Arch::find(directory, cache)?;
+        let spec = Spec::find(directory, cache)?;
         let mut all = Vec::new();
-        if let Some(arch) = &arch {
-            for Spoken { path, .. } in &arch.kept.spec()?.architects {
-                let one = own(arch, path)?;
-                let name = &one.definition.name;
-                let taken = all.iter().any(|other: &Architect| other.definition.name == *name);
-                let refused = || anyhow!("another architect of the spec is called `{name}`");
-                ensure!(!taken, refused().context(path.clone()));
-                all.push(one);
-            }
+        for (spec, path) in
+            spec.iter().flat_map(|spec| spec.architects().iter().map(move |path| (spec, path)))
+        {
+            let one = own(spec, path)?;
+            let name = &one.definition.name;
+            let taken = all.iter().any(|other: &Architect| other.definition.name == *name);
+            let refused = || anyhow!("another architect of the spec is called `{name}`");
+            ensure!(!taken, refused().context(path.to_string()));
+            all.push(one);
         }
         for file in AGENTS.files() {
             let one = Architect::known(file, &SKILLS)?;
@@ -54,7 +56,7 @@ impl Team {
             }
         }
         let all = ordered(all)?;
-        Ok(Self { root: Files::root(directory)?, arch, all })
+        Ok(Self { repository: Repository::of(directory)?, spec, all })
     }
 
     /// Each of them.
@@ -79,34 +81,24 @@ impl Team {
         if !done.is_held() {
             return Vec::new();
         }
-        let files = done.files.iter().map(|file| file.render(subject));
-        let files = files.filter(|file| !self.root.join(file).exists());
+        let files = done.files.iter().map(|file| Path::from(&*file.render(subject)));
+        let files = files.filter(|file| !self.repository.has(file));
         let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
         // What only has to be there needs no spec.
         if done.rules.is_empty() && !done.clean {
             return missing;
         }
-        let Some(arch) = &self.arch else {
+        let Some(spec) = &self.spec else {
             missing.push("there is no arch.spec".to_owned());
             return missing;
         };
-        match arch.kept.spec() {
-            Ok(spec) => {
-                let is_used = |rule: &Rule| {
-                    spec.checks.iter().any(|it| Rule::from(&*it.config.name) == *rule)
-                };
-                let rules = done.rules.iter().filter(|rule| !is_used(rule));
-                missing.extend(rules.map(|rule| format!("nothing is checked with `{rule}`")));
-            }
-            Err(error) => missing.push(format!("{error:#}")),
-        }
+        let rules = done.rules.iter().filter(|rule| !spec.checks(rule));
+        missing.extend(rules.map(|rule| format!("nothing is checked with `{rule}`")));
         if done.clean {
-            match arch.judge(Programs::Leave) {
-                Ok(found) if found.findings.findings.is_empty() => {}
-                Ok(found) => {
-                    missing.push(format!("`check` finds {}", found.findings.findings.len()));
-                }
-                Err(error) => missing.push(format!("{error:#}")),
+            match spec.problems() {
+                Ok(0) => {}
+                Ok(found) => missing.push(format!("`check` finds {found}")),
+                Err(why) => missing.push(why),
             }
         }
         missing
@@ -140,7 +132,7 @@ impl Team {
         let missing = self.missing(&one.done, subject);
         let brief = one.brief.render(subject);
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, brief.trim())];
-        let root = self.root.display();
+        let root = self.repository.root().display();
         parts.push(if one.reads.is_empty() {
             format!(
                 "The repository is at `{root}`: give that as `directory` to each tool. You work with the tools of \
@@ -198,15 +190,13 @@ impl Team {
             lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
             lines.extend(missing.iter().map(|missing| format!("  {missing}")));
         }
-        let Some(arch) = &self.arch else { return Ok(lines) };
-        let spec = arch.kept.spec().ok();
-        let runs = spec.iter().flat_map(|spec| &spec.rules).filter(|rule| !rule.run.is_empty());
-        let unasked = runs.map(|rule| &*rule.name).collect::<Vec<_>>().join(", ");
+        let Some(spec) = &self.spec else { return Ok(lines) };
+        let unasked = spec.running().iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
         if !unasked.is_empty() {
             lines.push(format!("not asked, as they run programs: {unasked}; `linter check` does"));
         }
         // It holds because somebody said that it may: who reads this is to know.
-        let known = arch.kept.accepted()?.map_or(0, |accepted| accepted.problems.len());
+        let known = spec.accepted()?;
         if known > 0 {
             lines.push(format!(
                 "{known} problems are accepted in {}, and still there",
