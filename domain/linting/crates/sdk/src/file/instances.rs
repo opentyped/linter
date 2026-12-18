@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use super::Instance;
-use crate::{Layer, contract::opentyped::linter::files};
+use crate::{Layer, contract::files};
 
 /// The instances of the layers a file is in, the outermost first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,7 +45,7 @@ impl From<Vec<files::Instance>> for Instances {
 #[cfg(test)]
 mod tests {
     use super::Instances;
-    use crate::{Layer, contract::opentyped::linter::files::Instance};
+    use crate::{Layer, contract::files::Instance};
 
     #[test]
     fn each_is_of_a_layer_inside_the_one_before() {

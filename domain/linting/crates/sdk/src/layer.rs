@@ -1,11 +1,9 @@
 //! A layer of the spec, and how general it is.
 
-mod level;
-
 use std::fmt;
 
 /// How general a layer is, the most general the least: `std`, `external`, `domain`, `entrypoint`.
-pub use crate::contract::opentyped::linter::files::Level;
+pub use crate::contract::files::Level;
 
 /// A layer of the spec, named by the names of the layers it is in and its own, the outermost first:
 /// `runtime/host`. The top of the spec has no name.

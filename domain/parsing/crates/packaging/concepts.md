@@ -15,7 +15,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### Values
 
-- **Fit** (the contract's, given `and` in `version/fit.rs`): whether a version is one a requirement takes,
+- **Fit** (the contract's, given `and` in `pack/contract.rs`): whether a version is one a requirement takes,
   `Yes | No | Unknown`, as a pack answers it; resolving asks the same of a replacement's version and of a
   `Linking`. Asked: `and(other)`, `No` when either is `No`, else `Unknown` when either is, else `Yes`. It carries
   no reason (see Decided).
@@ -63,14 +63,13 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### What one file says
 
-- The contract's records, made whole here: a **Manifest** (`manifest.rs`) makes its paths from the
+- The contract's records, made whole here, in `pack/contract.rs`, where they are declared: a **Manifest** makes its paths from the
   root (`root(directory)`: its source and program directories and the directories of what it takes; its entries
   and its parent stay as written, being followed where they are asked) and gives `stated()`, every Dependency it
-  states: what it needs and the `by` of what it takes instead. A **Dependency** (`manifest/dependency.rs`) makes
-  its own directory from the root; a **Name** (`manifest/name.rs`) gives its `text` where code calls the
-  dependency by one; a workspace's **Offers** (`workspace/offers.rs`) are iterated, known or partial, and say
-  whether they are whole. What the crate adds to the contract's records is under what it is of: Manifest in
-  `manifest.rs`, Dependency and Name under `manifest/`, Offers under `workspace/`, Fit under `version/`.
+  states: what it needs and the `by` of what it takes instead. A **Dependency** makes its own directory from the
+  root; a **Name** gives its `text` where code calls the dependency by one; a workspace's **Offers** are iterated,
+  known or partial, and say whether they are whole. What the crate adds to the contract's records is written
+  beside them, as Fit's `and` is: a type is read whole where it is declared, and the macro declares these there.
 - **Members** (`workspace/members.rs`): a workspace's globs in order, each including or excluding, its own directory first
   when it is one. Asked: `takes(manifest path, directory)`: the last glob that is the path written as it is, or
   matches the directory, decides; with none, no.
@@ -140,8 +139,8 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 |---|---|---|
 | 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `aliases`, `alias/coverage` |
 | 1 from outside | Tree | `tree` |
-| 2 packs | Pack, Wasi, the contract | `pack`, `pack/contract` |
-| 3 what a file says | Manifest's root and stated, Dependency, Name, Offers, Fit · alias::Path · Members, Workspace, Workspaces, Exports | `manifest`, `manifest/dependency`, `manifest/name`, `workspace/offers`, `version/fit`, `alias/path`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
+| 2 packs | Pack, Wasi, the contract, and Manifest's root and stated, Dependency, Name, Offers, Fit | `pack`, `pack/contract` |
+| 3 what a file says | alias::Path · Members, Workspace, Workspaces, Exports | `alias/path`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
 | 4 the project read | ManifestMap, Ancestry, Membership | `manifests`, `inheritance`, `membership` |
 | 5 sources | `resolve` | `source` |
 | 6 packages | Package, Packages | `package`, `packages` |
@@ -149,10 +148,9 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 | 8 the whole | Project | `project` |
 
 Each module uses only those of its own layer before it and of lower layers; there is no circle between files.
-`alias.rs` and `version.rs` only name what their directories hold: a parent file names its children, so what a
-child uses cannot be in it. `manifest.rs` holds the Manifest's own, which uses its children Dependency and Name and
-is used by none of them; all three are below ManifestMap, which reads them, while Ancestry and Membership, which
-relate manifests to workspaces, are above it at the crate's root. The circles the design names are broken as it says: Workspace knows nothing of manifests (Membership is above both); a
+`alias.rs` only names what its directory holds: a parent file names its children, so what a child uses cannot be
+in it. The Manifest's own, its Dependency's and Name's are in `pack/contract.rs`, below ManifestMap, which reads
+them, while Ancestry and Membership, which relate manifests to workspaces, are above it at the crate's root. The circles the design names are broken as it says: Workspace knows nothing of manifests (Membership is above both); a
 manifest is read twice, alone and then with its parents' texts; inheriting is Ancestry's; resolving asks the
 ManifestMap and the Membership, and a Package is made from their answers; a replacement's source by name is found
 without replacing; alias Files ask Packages, never the other way; the Tree knows only paths and names.
@@ -303,8 +301,8 @@ alias::Files::resolve(file, text, find):
   `Linking::Unknown` have none, and nobody reads one.
 - Workspaces are found by path as a list finds (`find_by_path`): two families could read one file, so a path is
   not known to name one workspace. A package is got by path, the first there, as its users asked before.
-- Paths: each part is a sub-concept of the one before it. Fit is a version's (`version/fit.rs`, as the pack
-  crate has it); Offers a workspace's; the manifests of a family are `manifests.rs`, beside `packages.rs` and
+- Paths: each part is a sub-concept of the one before it. The contract's records, Fit and Offers among them, are
+  where the macro declares them, `pack/contract.rs`, as the pack crate has its own; the manifests of a family are `manifests.rs`, beside `packages.rs` and
   `workspaces.rs`, and their type, which wraps a map by path, is ManifestMap. `pack/contract.rs` stays:
   contract is the word for a WIT agreement. `source.rs` stays: Cargo's word for where a dependency comes from.
   `pack.rs` stays until the word changes in every package at once.

@@ -1,7 +1,6 @@
 //! What a file declares.
 
 mod id;
-mod kind;
 mod kinds;
 mod lead;
 mod param;
@@ -17,8 +16,8 @@ pub use signature::Signature;
 pub use span::Span;
 pub use symbol::Symbol;
 
-pub use crate::contract::opentyped::linter::code::Kind;
-use crate::{Line, Path, contract::opentyped::linter::code};
+pub use crate::contract::code::Kind;
+use crate::{Line, Path, contract::code};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]

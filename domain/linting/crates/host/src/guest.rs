@@ -11,9 +11,7 @@ use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
 use self::{code::Code, files::Files, packages::Packages};
-use crate::{
-    contract::opentyped::linter, places::Places, process::Process, repository::Repository,
-};
+use crate::{contract, places::Places, process::Process, repository::Repository};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface
@@ -50,10 +48,10 @@ impl Guest {
 
     /// Links each interface of `rule.wit` to the part of it that answers it.
     pub(crate) fn link(linker: &mut Linker<Self>) -> wasmtime::Result<()> {
-        linter::files::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.files)?;
-        linter::code::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.code)?;
-        linter::packages::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.packages)?;
-        linter::process::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.process)
+        contract::files::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.files)?;
+        contract::code::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.code)?;
+        contract::packages::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.packages)?;
+        contract::process::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.process)
     }
 
     /// The permissions that let a command it asked for.

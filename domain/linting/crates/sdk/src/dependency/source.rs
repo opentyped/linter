@@ -1,4 +1,4 @@
-use crate::{Path, contract::opentyped::linter::packages};
+use crate::{Path, contract::packages};
 
 /// Where a dependency is taken from.
 #[derive(Clone, Debug, PartialEq, Eq)]

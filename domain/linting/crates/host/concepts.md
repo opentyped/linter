@@ -27,7 +27,7 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
   arch.spec put at the check's line, and the check's line as its spec line. A message and a hint are any text, as
   the sdk's `Finding` takes them. Sent with its spec line as a number, 0 for none: `Serialize` is written out, as a
   derive would need a function of `&Option<Line>`, which the lints refuse.
-- **Request** (`contract/request.rs`; the record is `rule.wit`'s, generated in `contract.rs`): what one check covers,
+- **Request** (`contract.rs`, the record of `rule.wit` generated there, and made there): what one check covers,
   given to its rule before it asks anything: the check's setting as JSON; the names of its layer and those around it,
   outermost first (none at the top); the layers beside it and inside each, and the layers inside it, at any depth, as
   paths (all of them at the top, for both); the instances of its layer that hold a file (`""`, the root, at the top);
@@ -306,7 +306,7 @@ Report.narrow(paths):
 - What a module says of itself is asked by `describe`, as the host describes a rule with it; `about` is the word of
   `rule.wit`'s export, a preposition, and stays there.
 - `Request` is a record of `rule.wit`, declared where it is generated; what one check covers is the host's own work,
-  and lies in `contract/request.rs`, beside the contract whose record it builds.
+  and is written in `contract.rs` all the same, where the macro declares the record: a type is read whole there.
 - The words are those of the field each part is of: what a rule gives back is its `Verdict`, as the sdk says; the
   types of `rule.wit` are the `contract`, as a pack's are in `pack/contract.rs`; where the files are in the layers are
   their `Places`; the process a rule runs commands through is a module of its own, with its program and refusal; a

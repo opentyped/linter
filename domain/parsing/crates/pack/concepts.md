@@ -5,10 +5,10 @@ the readers of JSON and TOML, the answers it gives and how they are made where i
 linter runs. Each pack is a kind of `Pack`, and says only what is its own manager's.
 
 The answers are the records of `domain/parsing/package.wit`, the contract between a pack and the linter, in the
-words of this crate: the bindings made from it (`guest/bindings.rs`) declare them, and this crate gives each the
-makers and defaults a pack builds it with, in a file named for it, which re-exports it: `Source` is found in
-`dependency.rs`, `Reach` in `workspace.rs`, and `lib.rs` re-exports them from there. There is no second set of
-types to translate into: what a pack builds is what is sent, and what the linter reads.
+words of this crate: the bindings made from it declare them in `contract.rs`, and the makers and defaults a pack
+builds each with are written there, beside them, where the macro makes them. A pack names them by their interface,
+`contract::manifests::Version` and `contract::aliases::Settings`, and `lib.rs` re-exports those of manifests. There
+is no second set of types to translate into: what a pack builds is what is sent, and what the linter reads.
 
 ## 1. The concepts
 
@@ -31,38 +31,37 @@ types to translate into: what a pack builds is what is sent, and what the linter
 
 ### Versions
 
-- **`Version`** (`version.rs`): a version a manifest says, the one its package is or the one a replacement
+- **`Version`** (`contract.rs`): a version a manifest says, the one its package is or the one a replacement
   replaces: `Unsaid` (the default: what the package inherits from may say it; a replacement replaces every one),
   `Unknown` (it depends on what is not in the texts given), or `Said(text)`. Made by `written(text?) ->
   Version?`: `" 1.2.0 "` is `Said("1.2.0")`; `""` or nothing is none, which the pack makes the default, or
   `Unknown` where its manager says that nothing written is not known (Maven, .NET). A reader never says
-  `Unknown`: only a pack does, as Cargo does of a version that is not text. `version.rs` re-exports
-  `Requirement` and `Fit` from the files below it.
-- **`Requirement`** (`version/requirement.rs`): the versions a dependency takes, as written (`^1.2`, `>=1, <2`):
+  `Unknown`: only a pack does, as Cargo does of a version that is not text.
+- **`Requirement`** (`contract.rs`): the versions a dependency takes, as written (`^1.2`, `>=1, <2`):
   `Unsaid` (the default: what the dependency inherits from may say them), `Unknown`, or `Said(text)`. Made as a
-  `Version` is, by the same rule written again: `written(text?) -> Requirement?`. Each trims its own text, so
-  that `version.rs`, which re-exports it, and `requirement.rs` do not need each other. This crate never compares a version with a requirement: that is
+  `Version` is, by the same rule written again: `written(text?) -> Requirement?`. Each trims its own text.
+  This crate never compares a version with a requirement: that is
   each pack's, by its manager's rules.
-- **`Fit`** (`version/fit.rs`): whether a version is one a requirement takes: `Yes`, `No` or `Unknown`, and from
+- **`Fit`** (`contract.rs`): whether a version is one a requirement takes: `Yes`, `No` or `Unknown`, and from
   a `bool`.
 
 ### Dependencies
 
-- **`Purpose`** (re-exported by `dependency.rs`): what a dependency is for: `Use`, `Build`, `Peer`, `Development` or `Indirect`.
-- **`Source`** (`dependency.rs`): where a dependency's package is taken from: `Registry` (the default); `Member`, the package of the
+- **`Purpose`** (`contract.rs`, as all records are): what a dependency is for: `Use`, `Build`, `Peer`, `Development` or `Indirect`.
+- **`Source`** (`contract.rs`): where a dependency's package is taken from: `Registry` (the default); `Member`, the package of the
   project that has its name, one of its workspace first, whatever its version; `Linked`, the one of its
   workspace that has its name where its version fits and the workspace links it, else the registry; `Local(path)`;
   `Address(text)`, a repository or a file elsewhere; `Inherited(name)`, where the workspace its package inherits
   from says, which calls it `name`; `Unknown`, which the linter says where it cannot tell.
-- **`Name`** (`dependency.rs`): the name code calls a dependency by: `Own(text)`, its package's own name as code writes it (Cargo's
+- **`Name`** (`contract.rs`): the name code calls a dependency by: `Own(text)`, its package's own name as code writes it (Cargo's
   `-` as `_`, pub's `package:`); `Given(text)`, a name its manifest gives it whatever its package's is (Cargo's
   `foo = { package = "bar" }`); or `Namespaced`, none, where code names what is in packages and not packages.
-- **`Dependency`** (`dependency.rs`): a package a manifest names as needed, at a line. Holds `package` (what
+- **`Dependency`** (`contract.rs`): a package a manifest names as needed, at a line. Holds `package` (what
   manifests call it), `called` (a `Name`), `line`, `requirement`, `purpose?` (none until the pack says),
   `optional`, `source`, and `inherited?`, what the workspace it was inherited from calls it, which only the
   linter says. Made by `on(package, line)` with every default: called by its own name, `Unsaid`, no purpose, not
   optional, `Registry`, inherited from nothing.
-- **`Replacement`** (`replacement.rs`): a package taken in place of another wherever that one is needed. Holds
+- **`Replacement`** (`contract.rs`): a package taken in place of another wherever that one is needed. Holds
   `version` (which version of the package it replaces), `when_fits` (whether it is taken only where its own
   version fits what is needed) and `by` (the `Dependency` taken in its place: the replaced package, from elsewhere
   or of another version; npm's `"foo": "1.0.0"` is `foo` at `1.0.0`; Go's `replace a => b v1.2.0` is `a` from
@@ -71,14 +70,14 @@ types to translate into: what a pack builds is what is sent, and what the linter
 
 ### Workspaces
 
-- **`Pattern`** (`workspace/pattern.rs`): a glob that takes directories in, `Include(glob)`, or leaves them out,
+- **`Pattern`** (`contract.rs`): a glob that takes directories in, `Include(glob)`, or leaves them out,
   `Exclude(glob)`. Made by `written(text)`, where a leading `!` leaves out.
-- **`Members`** (`workspace/members.rs`): which directories a workspace has as packages. Holds `root` (whether its
+- **`Members`** (`contract.rs`): which directories a workspace has as packages. Holds `root` (whether its
   own directory is one) and the `Pattern`s in order, a later one overruling an earlier. Made by `of(patterns)`:
   its own directory is one, before the patterns. A pack whose manager says otherwise asks `without_root()`
   (`go.work` has only what `use` names). Matching patterns to directories is the linter's: a pack never sees the
   disk.
-- **`Linking`** (re-exported by `workspace.rs`, as `Offer`, `Offers` and `Reach` are): when a workspace uses its own member for what another member needs: `WhenFits` (the default),
+- **`Linking`** (`contract.rs`, as `Offer`, `Offers` and `Reach` are): when a workspace uses its own member for what another member needs: `WhenFits` (the default),
   `Never`, or `Unknown` (pnpm's `linkWorkspacePackages`, where what it does depends on which pnpm it is).
 - **`Offer`**: what a workspace has for its members to inherit, by the `name` they ask for it with, and the
   `dependency` they then need. **`Offers`**: `Known(Offer*)`, all of them, or `Partial(Offer*)`, these and maybe
@@ -86,25 +85,25 @@ types to translate into: what a pack builds is what is sent, and what the linter
   pack says.
 - **`Reach`**: whom what a member of a workspace replaces is for: `Member` (that member alone, the default) or
   `Workspace` (every member, as in Go's workspace).
-- **`Workspace`** (`workspace.rs`): packages worked on together. Holds `members`, `linking`, `offers`,
+- **`Workspace`** (`contract.rs`): packages worked on together. Holds `members`, `linking`, `offers`,
   `replacements` (its own, in order, each for every member) and the `reach` of what its members replace. Made by
   `of(members)` with every default. One concept for both places it is said: a workspace file (`go.work`,
   `pnpm-workspace.yaml`) and a manifest that is a workspace's root.
 
 ### Packages
 
-- **`Entry`** (`manifest/layout.rs`): a file code gets by a name in the package: the `name` after the package's (empty for the package
+- **`Entry`** (`contract.rs`): a file code gets by a name in the package: the `name` after the package's (empty for the package
   itself, `*` any text once) and the `path`, empty where nothing is offered by that name.
-- **`Layout`** (`manifest/layout.rs`): where a package's code is: `roots` (the directories its modules start in),
+- **`Layout`** (`contract.rs`): where a package's code is: `roots` (the directories its modules start in),
   `programs` (the directories where each file or directory is a program) and `entries`; all empty by default.
-- **`Visibility`** (`manifest.rs`, as `Parent` and `Place` are): what packages code of a package can name besides its own: `Declared` (those its manifest
+- **`Visibility`** (`contract.rs`, as `Parent` and `Place` are): what packages code of a package can name besides its own: `Declared` (those its manifest
   needs, the default), `Transitive` (and what they need: .NET), `Workspace` (and those of its workspace: Go) or
   `Installed` (and those installed in directories above, as Node's `node_modules`).
 - **`Parent`**: what a package inherits from: `Nearest` (the nearest workspace around it), `At(Place)` (the
   package of another manifest, its workspace and what that inherits: Maven's `<parent>`, Cargo's `workspace =
   "../.."`) or `Elsewhere` (not in the project, so not known). A **`Place`** holds the manifest's `path`, or its
   directory's, and the `name` and `version?` the package there must have.
-- **`Manifest`** (`manifest.rs`): what a manifest says. Holds `name?`, `called?` (the name code of others calls it
+- **`Manifest`** (`contract.rs`): what a manifest says. Holds `name?`, `called?` (the name code of others calls it
   by, when that is known: Cargo's `[lib] name`), `version`, `inherits?`, `workspace?` (the one it is the root
   of), `layout`, `dependencies` (in the order written), `visibility` and `replacements` (its own, in order). Made
   by `named(name?)`: called by its name, `Unsaid`, inheriting from nothing, the root of nothing, with an empty
@@ -114,8 +113,8 @@ types to translate into: what a pack builds is what is sent, and what the linter
 ### Alias files
 
 An alias file is a file that gives names to paths: `tsconfig.json`, the `imports` of `package.json`,
-`foundry.toml`, `remappings.txt`. Its records are under `pack::alias`, so that a `Location` or a `File` is read as
-one of an alias file; `alias.rs` re-exports them, and `alias/coverage.rs` its own.
+`foundry.toml`, `remappings.txt`. Its records are under `pack::contract::aliases`, so that a `Location` or a `File`
+is read as one of an alias file.
 
 - **`Location`**: a path an alias file writes, with the directory it is from: `Writer(path)`, the file that writes
   it, or `Asker(path)`, the file that extends that one and asks (tsconfig's `${configDir}`).
@@ -124,9 +123,9 @@ one of an alias file; `alias.rs` re-exports them, and `alias/coverage.rs` its ow
   and the path in it.
 - **`Alias`**: a name a file gives to paths (`@app/*`, `@oz/`, `#util`), and its `targets`, `Location`s of which
   the first that is there counts; none where it is nothing of the project.
-- **`Coverage`** (`alias/coverage.rs`): which files an alias file is for: `files?`, `include?` and `exclude?`,
+- **`Coverage`** (`contract.rs`): which files an alias file is for: `files?`, `include?` and `exclude?`,
   each `Location`s. The default says none of them: all that is below the file.
-- **`Settings`** (`alias.rs`): what an alias file says of names for paths: the `File`s it `extends` (the last
+- **`Settings`** (`contract.rs`): what an alias file says of names for paths: the `File`s it `extends` (the last
   before the others), the `references` that speak for parts of what is below it, a `base?` `Location` that
   targets are from and where a name no alias is for is looked for, its `aliases?` in the order written, and its
   `coverage`. The default extends nothing, has no aliases and covers everything.
@@ -218,16 +217,11 @@ The modules, each using only those in rows above it:
 | Layer | Module                        | Concepts                                         | Uses                    |
 |-------|-------------------------------|--------------------------------------------------|-------------------------|
 | 0     | `text`                        | Text, Line                                       | nothing                 |
-| 0     | `guest::bindings`             | the records, made from `package.wit`             | nothing                 |
 | 1     | `key`                         | Key                                              | text                    |
-| 1     | `version`                     | Version, Requirement, Fit                        | bindings                |
-| 1     | `dependency`, `replacement`   | Dependency, Replacement                          | text, bindings          |
-| 1     | `workspace`                   | Pattern, Members, Workspace                      | bindings                |
-| 1     | `manifest`                    | Layout, Manifest                                 | bindings                |
-| 1     | `alias`                       | Location, File, Alias, Coverage, Settings        | bindings                |
+| 1     | `contract`                    | the records, made from `package.wit`, and their makers and defaults | text |
 | 2     | `json`, `toml`                | Document, Value, Root, Item                      | text, key               |
-| 3     | `pack`                        | Pack                                             | text, bindings, alias   |
-| 4     | `guest`                       | the guest                                        | pack, text, bindings    |
+| 3     | `pack`                        | Pack                                             | text, contract          |
+| 4     | `guest`                       | the guest                                        | pack, text, contract    |
 
 Every arrow points down a row; none points along one, and within a module none points back. The places a circle
 could hide:
@@ -239,9 +233,9 @@ could hide:
 - A `Replacement` is made of a `Dependency`, and no dependency knows its replacement.
 - The readers and the answers do not know each other: a pack (outside this crate) reads with one and builds the
   other. `Pack` itself uses no reader.
-- The bindings are made together, the records with the `Guest` trait they are sent through, and so live under
-  `guest`; but the records need nothing of this crate, and `guest.rs`, the one that implements `Guest`, is the
-  last row. Nothing below it knows it is run.
+- The bindings are made together, the records with the `Guest` trait they are sent through, in `contract`; the
+  records need nothing of this crate but a `Line`, and `guest.rs`, the one that implements `Guest`, is the last
+  row. Nothing below it knows it is run.
 
 All stay one crate: every pack needs every layer, and no part has a user of its own.
 
@@ -334,9 +328,8 @@ value, and JSON looser than JSON with comments are not here, since nobody asks f
 
 - **One vocabulary.** The design had the crate's own types, encoded by the module into the contract's. Every
   answer was then said twice, in words that crossed; the contract now takes the crate's words, so the records
-  are the types and the translation is gone. Their declarations are generated in `guest/bindings.rs`; each
-  record's makers and defaults are in the file named for it, which re-exports it, so that its path is the file
-  a reader opens.
+  are the types and the translation is gone. Their declarations are generated in `contract.rs`, and each record's
+  makers and defaults are written there too: a type is read whole where it is declared, and a macro declares these.
 - **No `Why`.** The design gave every "not known" a reason. The contract carries none, and nobody reads one: the
   linter's own unknowns have none either.
 - **No `File`, `Error` or `Refusal`.** A pack is given the `Text`, and for an alias file the file's name, which is all

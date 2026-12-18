@@ -16,7 +16,7 @@ pub use package::Package;
 
 use crate::{
     Path, Refusal,
-    contract::opentyped::linter::{files, packages},
+    contract::{files, packages},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.

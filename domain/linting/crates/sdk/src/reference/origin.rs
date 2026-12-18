@@ -1,5 +1,5 @@
 use super::Target;
-use crate::{Name, contract::opentyped::linter::code, name::Bearer};
+use crate::{Name, contract::code, name::Bearer};
 
 /// What a name of the project stands for, where a file of it only passes on what is outside, as `pub use
 /// std::process::Command` does.

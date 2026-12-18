@@ -4,7 +4,7 @@
 use anyhow::Result;
 use pack::{
     Pack, Text,
-    alias::{Alias, Location, Settings},
+    contract::aliases::{Alias, Location, Settings},
     toml::{Item, Root},
 };
 
@@ -54,7 +54,7 @@ pack::guest!(Foundry);
 mod tests {
     use pack::{
         Pack as _, Text,
-        alias::{Alias, Location},
+        contract::aliases::{Alias, Location},
     };
 
     use super::Foundry;

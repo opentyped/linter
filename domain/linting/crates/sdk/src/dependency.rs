@@ -6,7 +6,7 @@ mod source;
 pub use purpose::Purpose;
 pub use source::Source;
 
-use crate::{Line, contract::opentyped::linter::packages};
+use crate::{Line, contract::packages};
 
 /// A package a manifest says it needs.
 #[derive(Clone, Debug, PartialEq, Eq)]

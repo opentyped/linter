@@ -1,15 +1,17 @@
 //! The contract a rule is built for: the types of `rule.wit`, and how those of the graph, the
-//! spec and manifests become them.
+//! spec and manifests become them, and the request a check is asked with. A part names them by
+//! their interface: `contract::code::Kind`.
 
-mod request;
+use anyhow::Result;
+use graph::File;
+use spec::{Name, layer, layer::Chain, rule::Check};
 
-use spec::layer;
-
-use self::opentyped::linter::{
+use self::{
     code::{Kind, Shape},
     files::{Instance, Level},
     packages::{Dependency, Purpose, Source, Version},
 };
+use crate::{places::Places, repository::Repository};
 
 /// Made from `rule.wit`.
 mod wit {
@@ -21,7 +23,8 @@ mod wit {
     });
 }
 
-pub(crate) use wit::{Finding, Request, Rule, RulePre, opentyped};
+pub(crate) use wit::opentyped::linter::{code, files, packages, process};
+pub(crate) use wit::{Finding, Request, Rule, RulePre};
 
 /// An enum of `rule.wit` made from its twin read here, case for case; with `<=>`, each from the
 /// other.
@@ -95,6 +98,51 @@ impl From<&packaging::Dependency> for Dependency {
             source: (&one.source).into(),
             inherited: one.inherited.clone(),
             line: one.line,
+        }
+    }
+}
+
+/// What one check covers: the request its rule is asked with.
+impl Request {
+    /// What `check` covers in `repository`, its files placed by `places`: the files of its
+    /// layer, or all.
+    pub(crate) fn new(check: &Check, repository: &Repository, places: &Places) -> Result<Self> {
+        let chain = check.chain();
+        let (layers, depth) = (repository.spec.layers(), chain.names().len());
+        let outer = chain.around();
+        let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
+        let mut request = Self {
+            config: serde_json::to_string(check.setting())?,
+            layers: chain.names().iter().map(Name::to_string).collect(),
+            beside: named(layers.inside(&outer)),
+            within: named(layers.inside(chain)),
+            instances: Vec::new(),
+            files: Vec::new(),
+            sources: Vec::new(),
+            untracked: Vec::new(),
+        };
+        for (file, instances) in repository.graph.files.iter().zip(places) {
+            if instances.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
+                // At the top, the instance is the root.
+                let instance =
+                    depth.checked_sub(1).map_or("", |innermost| instances[innermost].path.as_str());
+                request.add(file, instance, repository);
+            }
+        }
+        Ok(request)
+    }
+
+    /// Adds `file` of `repository`, in `instance` of the check's layer.
+    fn add(&mut self, file: &File, instance: &str, repository: &Repository) {
+        if !self.instances.iter().any(|one| one == instance) {
+            self.instances.push(instance.to_owned());
+        }
+        self.files.push(file.path.clone());
+        if repository.untracked.contains(&file.path) {
+            self.untracked.push(file.path.clone());
+        }
+        if file.language.is_some() && !file.test {
+            self.sources.push(file.path.clone());
         }
     }
 }

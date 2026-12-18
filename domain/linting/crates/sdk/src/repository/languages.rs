@@ -1,6 +1,6 @@
 use crate::{
     Area, Refusal,
-    contract::opentyped::linter::code::{self, Kind},
+    contract::code::{self, Kind},
     declaration::Kinds,
 };
 

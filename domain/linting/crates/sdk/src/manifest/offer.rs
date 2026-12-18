@@ -1,4 +1,4 @@
-use crate::{Dependency, Path, contract::opentyped::linter::packages};
+use crate::{Dependency, Path, contract::packages};
 
 /// A dependency a workspace around a manifest has for it to inherit.
 #[derive(Clone, Debug, PartialEq, Eq)]

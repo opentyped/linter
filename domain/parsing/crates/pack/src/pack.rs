@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::{Fit, Manifest, Text, Workspace, alias::Settings};
+use crate::{Fit, Manifest, Text, Workspace, contract::aliases::Settings};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.

@@ -4,7 +4,7 @@ use std::{
 };
 
 use super::refusal::Refusal;
-use crate::contract::opentyped::linter::process::Output;
+use crate::contract::process::Output;
 
 /// What a command runs.
 pub(crate) enum Program {

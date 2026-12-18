@@ -9,7 +9,7 @@ use std::fmt;
 pub use bearer::Bearer;
 pub use pattern::Pattern;
 
-use crate::contract::opentyped::linter::code;
+use crate::contract::code;
 
 /// A name as it is written, in its parts: `std::process::Command` is `std`, then `std::process`, then all of
 /// it, however the language joins them.

@@ -74,7 +74,7 @@ macro_rules! rule {
             }
         }
 
-        $crate::contract::export!(Module with_types_in $crate::contract);
+        $crate::contract::export!(Module with_types_in $crate::contract::wit);
     };
 }
 

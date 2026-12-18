@@ -49,7 +49,7 @@ is listed in section 3.
   (the names from that depth on); read from `runtime/host`, and written so; the crate alone asks `join(name)`, the
   layer of that name inside it.
 - **Level** (the contract's, `files::Level`, given on as `layer::Level`): how general an instance is:
-  `std < external < domain < entrypoint`, written as the spec writes it (`layer/level.rs`).
+  `std < external < domain < entrypoint`, written as the spec writes it (in `contract.rs`).
 
 ### `name`: a name as written, and the globs of words that take it
 
@@ -360,7 +360,7 @@ rustfmt:
 - **Shared wordings** are constructors of Finding in one place. A rule never spells them itself. A new shared
   wording is one more constructor.
 - **Kinds** and **Shapes** are each a closed table, the contract's. A new kind is one more row there, and one more
-  word in `declaration/kind.rs`.
+  word in `contract.rs`.
 
 ## Decided
 
@@ -374,10 +374,10 @@ rustfmt:
 - The linter answers every question. The two answers that are the rule's to pass on are a text that cannot be read
   and a run that did not happen (the linter's why).
 - How general an instance is, is the contract's own **Level**: the spec's is not linked here, and the contract's
-  orders its cases as written, std first. Its word is written in `layer/level.rs`, one arm each: `contract.rs` is
-  what wit-bindgen makes of `rule.wit`, and nothing else.
+  orders its cases as written, std first. Its word is written in `contract.rs`, one arm each, beside where
+  wit-bindgen makes it of `rule.wit`: a type is read whole where it is declared, and the macro declares it there.
 - **Kind** and **Shape** are the contract's enums: a copy of the SDK's would be the same seventeen kinds and nine
-  shapes as the parsing crate's, twice. Their words are written in `declaration/kind.rs`, one arm each.
+  shapes as the parsing crate's, twice. Their words are written in `contract.rs`, one arm each.
 - A **Declaration** holds its **Symbol**, the kind, name and file other code names it by. Its **Signature** is one
   record, not a choice by kind: the linter gives the same fields of every kind, and which kinds have a type is the
   language's to say. The form of what a function makes (alone, optional, with an error) is not told, and no rule

@@ -1,5 +1,5 @@
 use super::Symbol;
-use crate::{contract::opentyped::linter::code, reference::Target};
+use crate::{contract::code, reference::Target};
 
 /// Where a name a declaration says of itself leads: the type an `impl` is for, a trait it implements.
 #[derive(Clone, Debug, PartialEq, Eq)]

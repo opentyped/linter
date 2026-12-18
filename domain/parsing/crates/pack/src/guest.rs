@@ -1,12 +1,10 @@
 //! The guest the linter runs in its sandbox: the only part that knows it is run, and how what it
 //! answers is sent.
 
-#[doc(hidden)]
-pub mod bindings;
-
-use bindings::Guest;
-
-use crate::{Fit, Manifest, Pack, Text, Workspace, alias::Settings};
+use crate::{
+    Fit, Manifest, Pack, Text, Workspace,
+    contract::{Guest, aliases::Settings},
+};
 
 impl<T: Pack> Guest for T {
     fn manifest(text: String, above: Vec<String>) -> Result<Manifest, String> {
@@ -34,6 +32,6 @@ impl<T: Pack> Guest for T {
 #[macro_export]
 macro_rules! guest {
     ($pack:ident) => {
-        $crate::export!($pack with_types_in $crate::guest::bindings);
+        $crate::export!($pack with_types_in $crate::contract::wit);
     };
 }

@@ -1,6 +1,6 @@
 use crate::{
     Layer, Path,
-    contract::opentyped::linter::files::{self, Level},
+    contract::files::{self, Level},
 };
 
 /// An instance of a layer that a file is in: the directory or file the layer's path matched.

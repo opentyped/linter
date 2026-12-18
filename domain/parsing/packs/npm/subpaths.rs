@@ -5,7 +5,7 @@
 use anyhow::Result;
 use pack::{
     Entry, Key, Text,
-    alias::{Alias, Location, Settings},
+    contract::aliases::{Alias, Location, Settings},
     json::{Document, Value},
 };
 

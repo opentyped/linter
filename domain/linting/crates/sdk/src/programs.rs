@@ -8,7 +8,7 @@ pub use command::Command;
 use root::Root;
 pub use run::Run;
 
-use crate::{Refusal, contract::opentyped::linter::process};
+use crate::{Refusal, contract::process};
 
 /// The programs the spec lets a rule run, which the linter runs for it.
 #[derive(Clone, Debug)]

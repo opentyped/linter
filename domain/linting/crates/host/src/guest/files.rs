@@ -3,7 +3,7 @@ use std::sync::Arc;
 use relative_path::RelativePath;
 
 use crate::{
-    contract::opentyped::linter::files::{Host, Instance},
+    contract::files::{Host, Instance},
     places::Places,
     repository::Repository,
 };

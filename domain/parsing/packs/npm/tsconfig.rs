@@ -4,7 +4,7 @@
 use anyhow::Result;
 use pack::{
     Text,
-    alias::{Alias, Coverage, File, Location, Settings},
+    contract::aliases::{Alias, Coverage, File, Location, Settings},
     json::{Document, Value},
 };
 
@@ -90,7 +90,7 @@ fn glob(path: &str) -> Location {
 mod tests {
     use pack::{
         Text,
-        alias::{File, Location},
+        contract::aliases::{File, Location},
     };
 
     use super::{glob, other, settings};

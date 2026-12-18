@@ -4,7 +4,7 @@ mod offer;
 
 pub use offer::Offer;
 
-use crate::{Dependency, Path, contract::opentyped::linter::packages};
+use crate::{Dependency, Path, contract::packages};
 
 /// A file that says what a package needs. A path that is no manifest needs nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]

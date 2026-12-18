@@ -1,6 +1,6 @@
 use crate::{
     Path,
-    contract::opentyped::linter::code::{Declared, Kind},
+    contract::code::{Declared, Kind},
 };
 
 /// A declaration of the project by what it is, its name and its file: the struct `Wallet` in `src/wallet.rs`.

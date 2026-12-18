@@ -10,7 +10,7 @@ pub use origin::Origin;
 pub use origins::Origins;
 pub use target::Target;
 
-use crate::{Line, Name, Path, contract::opentyped::linter::code, name::Bearer};
+use crate::{Line, Name, Path, contract::code, name::Bearer};
 
 /// A name written in a file, that means something declared elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]

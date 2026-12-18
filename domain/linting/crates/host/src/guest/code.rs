@@ -3,7 +3,7 @@ use std::{collections::HashSet, sync::Arc};
 use graph::{DeclarationId, Graph, ParamType};
 
 use crate::{
-    contract::opentyped::linter::code::{
+    contract::code::{
         Declaration, Declared, Host, Kind, Lead, Name, Origin, Param, Piece, Reference, Target,
     },
     places::Places,

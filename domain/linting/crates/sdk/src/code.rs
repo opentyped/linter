@@ -6,10 +6,10 @@ mod pieces;
 pub use piece::Piece;
 pub use pieces::Pieces;
 
-pub use crate::contract::opentyped::linter::code::Shape;
+pub use crate::contract::code::Shape;
 use crate::{
     Declaration, Path, Reference, Refusal,
-    contract::opentyped::linter::code::{self, Kind},
+    contract::code::{self, Kind},
 };
 
 /// One file as the linter reads its language, test code left out. A file in no language has nothing of it.

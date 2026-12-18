@@ -10,7 +10,7 @@ use pack::{
     Dependency, Fit, Key, Layout, Line, Linking, Manifest, Members, Name, Offer, Offers, Pack,
     Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
     Workspace,
-    alias::Settings,
+    contract::aliases::Settings,
     json::{Document, Value},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};

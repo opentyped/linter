@@ -6,7 +6,7 @@ use std::{cell::RefCell, collections::HashMap};
 
 pub use languages::Languages;
 
-use crate::{Code, Declaration, File, Manifest, Path, contract::opentyped::linter::code};
+use crate::{Code, Declaration, File, Manifest, Path, contract::code};
 
 /// The repository as a rule reads it, by path, for the whole run: what it has told of a file it tells again at
 /// no cost.

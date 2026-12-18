@@ -16,27 +16,21 @@
 //! What it does not answer is answered for it: `workspace`, `alias_file` and `fits` as much as
 //! `manifest`.
 
-pub mod alias;
-mod dependency;
-#[doc(hidden)]
-pub mod guest;
+pub mod contract;
+mod guest;
 pub mod json;
 mod key;
-mod manifest;
 mod pack;
-mod replacement;
 mod text;
 pub mod toml;
-mod version;
-mod workspace;
 
-pub use dependency::{Dependency, Name, Purpose, Source};
 #[doc(hidden)]
-pub use guest::bindings::export;
+pub use contract::export;
+pub use contract::manifests::{
+    Dependency, Entry, Fit, Layout, Linking, Manifest, Members, Name, Offer, Offers, Parent,
+    Pattern, Place, Purpose, Reach, Replacement, Requirement, Source, Version, Visibility,
+    Workspace,
+};
 pub use key::Key;
-pub use manifest::{Entry, Layout, Manifest, Parent, Place, Visibility};
 pub use pack::Pack;
-pub use replacement::Replacement;
 pub use text::{Line, Text};
-pub use version::{Fit, Requirement, Version};
-pub use workspace::{Linking, Members, Offer, Offers, Pattern, Reach, Workspace};
