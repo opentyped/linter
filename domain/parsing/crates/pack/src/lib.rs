@@ -26,7 +26,6 @@ pub mod module;
 mod pack;
 mod package;
 mod path;
-mod pattern;
 mod replacement;
 mod text;
 pub mod toml;
@@ -39,11 +38,10 @@ pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
 pub use module::bindings::export;
 pub use module::bindings::opentyped::packages::manifests::{
-    Dependency, Fit, Name, Purpose, Replacement, Requirement, Source, Version,
+    Dependency, Fit, Linking, Members, Name, Offer, Offers, Pattern, Purpose, Reach, Replacement,
+    Requirement, Source, Version, Visibility, Workspace,
 };
 pub use pack::Pack;
-pub use package::{Entry, Layout, Package, Parent, Visibility};
+pub use package::{Entry, Layout, Package, Parent};
 pub use path::Path;
-pub use pattern::Pattern;
 pub use text::Text;
-pub use workspace::{Linking, Members, Offer, Offers, Reach, Workspace};

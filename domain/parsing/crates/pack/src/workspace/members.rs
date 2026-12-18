@@ -1,13 +1,4 @@
-use crate::Pattern;
-
-/// Which directories a workspace has as packages.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Members {
-    /// Whether the directory it is said in is one.
-    pub root: bool,
-    /// Those that are, from there, in order: a later one overrules an earlier.
-    pub patterns: Vec<Pattern>,
-}
+use crate::{Members, Pattern};
 
 impl Members {
     /// Its own directory, and those `patterns` take.

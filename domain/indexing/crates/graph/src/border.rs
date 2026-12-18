@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use lang::Language;
-use manifest::{Package, Reach, Source};
+use manifest::{Package, Source, Visibility};
 use word::path::above;
 
 /// Of each file, the package it is in where a manifest bounds what its code sees, and of each such
@@ -23,7 +23,7 @@ impl Borders {
     ) -> Self {
         // Manifests in one directory share what is in it.
         let mut known: HashMap<(&str, &str), usize> = HashMap::new();
-        let bound = || all.iter().filter(|one| one.manifest.reach == Reach::Through);
+        let bound = || all.iter().filter(|one| one.manifest.visibility == Visibility::Transitive);
         for one in bound() {
             let next = known.len();
             known.entry((one.language.family(), one.directory())).or_insert(next);

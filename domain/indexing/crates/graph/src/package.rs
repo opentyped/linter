@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::Language;
-use manifest::{Dependency, Package, Reach, Settings, Source};
+use manifest::{Dependency, Package, Settings, Source, Visibility};
 use word::path::starts;
 
 use crate::File;
@@ -54,7 +54,7 @@ impl<'a> Packages<'a> {
     ) -> Option<&'a Dependency> {
         let separator = &language.imports().separator;
         let around = self.around(language, file);
-        let far = around.first()?.manifest.reach == Reach::Around;
+        let far = around.first()?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
             let needs =
@@ -79,9 +79,9 @@ impl<'a> Packages<'a> {
         }
         let near = self.around(language, file).into_iter().next();
         let reached = |one: &&Package| {
-            near.is_none_or(|near| match near.manifest.reach {
-                Reach::Needed | Reach::Through => near.path == one.path,
-                Reach::Together | Reach::Around => {
+            near.is_none_or(|near| match near.manifest.visibility {
+                Visibility::Declared | Visibility::Transitive => near.path == one.path,
+                Visibility::Workspace | Visibility::Installed => {
                     let linked = near.links == Some(true) && near.is_beside(one);
                     linked || near.path == one.path
                 }

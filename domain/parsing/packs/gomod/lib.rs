@@ -72,7 +72,7 @@ impl Pack for Go {
         }
         // Its own directory is one of them only when it says so.
         let members = Members::of(members).without_root();
-        Ok(Workspace { replacements: instead, reach: Reach::Shared, ..Workspace::of(members) })
+        Ok(Workspace { replacements: instead, reach: Reach::Workspace, ..Workspace::of(members) })
     }
 
     /// A module of the workspace is taken whatever version is asked for.

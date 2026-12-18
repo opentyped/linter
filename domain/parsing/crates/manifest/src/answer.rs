@@ -1,6 +1,6 @@
 //! Answers to what may not be known.
 
-use crate::Fit;
+use crate::{Fit, Linking};
 
 /// The answer to a question of yes or no, which may not be known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,12 +31,12 @@ impl From<Fit> for Answer {
     }
 }
 
-impl From<Option<bool>> for Answer {
-    fn from(known: Option<bool>) -> Self {
-        match known {
-            Some(true) => Self::Yes,
-            Some(false) => Self::No,
-            None => Self::Unknown,
+impl From<Linking> for Answer {
+    fn from(linking: Linking) -> Self {
+        match linking {
+            Linking::WhenFits => Self::Yes,
+            Linking::Never => Self::No,
+            Linking::Unknown => Self::Unknown,
         }
     }
 }

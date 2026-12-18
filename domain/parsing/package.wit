@@ -108,11 +108,20 @@ interface manifests {
         elsewhere,
     }
 
-    /// What a workspace has for its packages to inherit.
+    /// What a workspace has for its members to inherit, by the name they ask for it with.
     record offer {
-        /// What it is called there.
+        /// What members ask for it with.
         name: string,
-        what: dependency,
+        /// What they then need.
+        dependency: dependency,
+    }
+
+    /// All that a workspace has for its members to inherit, or what of it is said here.
+    variant offers {
+        /// These are all.
+        known(list<offer>),
+        /// These, and maybe more that are said elsewhere.
+        partial(list<offer>),
     }
 
     /// A package taken in place of another wherever that one is needed.
@@ -125,21 +134,53 @@ interface manifests {
         by: dependency,
     }
 
-    /// Packages that are worked on together.
+    /// A glob that takes directories in, or leaves them out: `*` is any name, `**` any number of
+    /// them.
+    variant pattern {
+        /// Those it takes are in.
+        %include(string),
+        /// Those it takes are out, though an earlier one took them.
+        exclude(string),
+    }
+
+    /// Which directories a workspace has as packages.
+    record members {
+        /// Whether the directory it is said in is one.
+        root: bool,
+        /// Those that are, from there, in order: a later one overrules an earlier.
+        patterns: list<pattern>,
+    }
+
+    /// When a workspace takes its own member for what another member needs.
+    enum linking {
+        /// Where its version fits what is needed.
+        when-fits,
+        /// Never: what is needed is taken from the registry.
+        never,
+        /// It depends on what is not in the texts given.
+        unknown,
+    }
+
+    /// Whom what a member of a workspace replaces is for.
+    enum reach {
+        /// That member alone.
+        member,
+        /// Every member of its workspace.
+        workspace,
+    }
+
+    /// Packages worked on together: said by a file of its own, or by a manifest that is its root.
     record workspace {
-        /// Where they are: directories from its own, or manifests. `*` is any name and `**` any
-        /// number of them; one after `!` is not, unless one after that says so again.
-        packages: list<string>,
-        /// Whether one is taken where a version that fits it is asked for; nothing when that is
-        /// not said.
-        links: option<bool>,
-        offers: list<offer>,
-        /// Whether that is all: some of it may be taken from elsewhere.
-        whole: bool,
-        /// For all of its packages.
-        instead: list<replacement>,
-        /// Whether what one of its packages takes instead is for all of them too.
-        joint: bool,
+        /// Its packages.
+        members: members,
+        /// When a member is taken for what another needs.
+        linking: linking,
+        /// What its members may inherit.
+        offers: offers,
+        /// What is taken instead, for every member.
+        replacements: list<replacement>,
+        /// Whom what a member replaces is for.
+        reach: reach,
     }
 
     /// A file code gets by a name in the package.
@@ -152,16 +193,16 @@ interface manifests {
         path: string,
     }
 
-    /// What packages code can name besides its own.
-    enum reach {
+    /// What packages code of a package can name besides its own.
+    enum visibility {
         /// Those its manifest needs.
-        needed,
+        declared,
         /// Those, and what they need: names do not say which package they are of.
-        through,
+        transitive,
         /// Those of its workspace too.
-        together,
-        /// Those that manifests above it need too.
-        around,
+        workspace,
+        /// Those that manifests above it need too, as they are installed in directories above.
+        installed,
     }
 
     /// Whether a version is one that a range takes.
@@ -188,7 +229,7 @@ interface manifests {
         programs: list<string>,
         entries: list<entry>,
         dependencies: list<dependency>,
-        reach: reach,
+        visibility: visibility,
         /// For itself, and what it needs.
         instead: list<replacement>,
     }

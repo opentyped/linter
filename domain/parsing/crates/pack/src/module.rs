@@ -21,8 +21,7 @@ impl<T: Pack> Guest for T {
     }
 
     fn gather(text: String) -> Result<manifests::Workspace, String> {
-        let workspace = T::workspace(&Text::from(text.as_str()));
-        workspace.map(Into::into).map_err(|error| format!("{error:#}"))
+        T::workspace(&Text::from(text.as_str())).map_err(|error| format!("{error:#}"))
     }
 
     fn aliases(name: String, text: String) -> Result<aliases::Aliasing, String> {

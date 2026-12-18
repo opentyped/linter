@@ -1,14 +1,12 @@
 mod entry;
 mod layout;
 mod parent;
-mod visibility;
 
 pub use entry::Entry;
 pub use layout::Layout;
 pub use parent::Parent;
-pub use visibility::Visibility;
 
-use crate::{Dependency, Replacement, Version, Workspace};
+use crate::{Dependency, Replacement, Version, Visibility, Workspace};
 
 /// What a manifest says of its package.
 #[derive(Clone, Debug, PartialEq, Eq)]

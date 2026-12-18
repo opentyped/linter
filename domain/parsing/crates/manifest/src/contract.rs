@@ -20,8 +20,8 @@ pub(crate) fn root(manifest: &mut Manifest, directory: &str) {
 
 /// Makes every path `workspace` writes, in `directory`, from the root.
 pub(crate) fn root_workspace(workspace: &mut Workspace, directory: &str) {
-    let replaced = workspace.instead.iter_mut().map(|one| &mut one.by);
-    for one in workspace.offers.iter_mut().map(|one| &mut one.what).chain(replaced) {
+    let replaced = workspace.replacements.iter_mut().map(|one| &mut one.by);
+    for one in workspace.offers.iter_mut().map(|one| &mut one.dependency).chain(replaced) {
         root_dependency(one, directory);
     }
 }

@@ -118,7 +118,7 @@ impl packages::Host for Codebase {
         let packages = graph.packages.iter().filter(|package| package.path == path);
         let workspaces = graph.workspaces.iter().filter(|workspace| workspace.path == path);
         let own = packages.flat_map(|package| &package.manifest.instead);
-        let all = own.chain(workspaces.flat_map(|workspace| &workspace.says.instead));
+        let all = own.chain(workspaces.flat_map(|workspace| &workspace.says.replacements));
         all.map(|one| Dependency::from(&one.by)).collect()
     }
 
@@ -129,7 +129,7 @@ impl packages::Host for Codebase {
         let workspaces = inherited.map(|at| &graph.workspaces[*at]);
         let offers = |workspace: &graph::Workspace| {
             let offer = |offer: &manifest::Offer| {
-                let what = Dependency::from(&offer.what);
+                let what = Dependency::from(&offer.dependency);
                 (workspace.path.clone(), Offer { name: offer.name.clone(), what })
             };
             workspace.says.offers.iter().map(offer).collect::<Vec<_>>()

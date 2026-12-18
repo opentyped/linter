@@ -39,7 +39,7 @@ impl Ancestry {
             Some(Parent::At(_) | Parent::Elsewhere) => false,
             Some(Parent::None) | None => true,
         };
-        whole &= found.iter().all(|at| workspaces[*at].says.whole);
+        whole &= found.iter().all(|at| workspaces[*at].says.offers.is_whole());
         Self { workspaces: found, whole }
     }
 
@@ -56,7 +56,8 @@ impl Ancestry {
         let inherited = matches!(one.source, Source::Inherited(_));
         let name = if let Source::Inherited(name) = &one.source { name } else { &one.package };
         let name = name.clone();
-        if let Some(Offer { what, .. }) = offers.iter().find(|offer| offer.name == name) {
+        if let Some(Offer { dependency: what, .. }) = offers.iter().find(|offer| offer.name == name)
+        {
             if inherited {
                 one.source = what.source.clone();
                 one.package.clone_from(&what.package);
