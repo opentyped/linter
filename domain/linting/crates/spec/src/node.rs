@@ -87,7 +87,7 @@ impl<'a> Node<'a> {
     pub(crate) fn reason(self) -> Result<String, Refusal> {
         let reason = self.kdl.get("reason").and_then(KdlValue::as_string);
         let reason = reason.filter(|reason| !reason.trim().is_empty()).map(str::to_owned);
-        reason.ok_or_else(|| self.refuse(Reason::NoReason(self.word().to_owned())))
+        reason.ok_or_else(|| self.refuse(Reason::Unexplained(self.word().to_owned())))
     }
 
     /// Nothing, when it has no property but of `keys`.

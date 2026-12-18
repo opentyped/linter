@@ -78,7 +78,6 @@ pub use pattern::Pattern;
 pub use patterns::Patterns;
 pub use place::Place;
 pub use quoted::Quoted;
-pub use reason::Reason;
 pub use refusal::Refusal;
 pub use rule::Rule;
 pub use rules::Rules;

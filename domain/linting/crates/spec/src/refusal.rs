@@ -14,21 +14,8 @@ pub struct Refusal {
 
 impl Refusal {
     /// That of `reason`, at `line`.
-    #[must_use]
-    pub fn new(line: Line, reason: Reason) -> Self {
+    pub(crate) fn new(line: Line, reason: Reason) -> Self {
         Self { line, reason }
-    }
-
-    /// The line it is about.
-    #[must_use]
-    pub fn line(&self) -> Line {
-        self.line
-    }
-
-    /// Why.
-    #[must_use]
-    pub fn reason(&self) -> &Reason {
-        &self.reason
     }
 }
 

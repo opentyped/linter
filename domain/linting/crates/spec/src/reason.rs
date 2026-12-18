@@ -2,7 +2,7 @@ use std::fmt::{self, Display, Formatter};
 
 /// What is wrong with a line of a spec, in the words and names of the line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Reason {
+pub(crate) enum Reason {
     /// It is no KDL: what the reader of KDL says.
     Kdl(String),
     /// `model`, which is not said since 0.1.4.
@@ -20,7 +20,7 @@ pub enum Reason {
     /// A line of paths without one: its word.
     NoPath(String),
     /// A line that lets something off without saying why, or with a blank reason: its word.
-    NoReason(String),
+    Unexplained(String),
     /// A path that is no pattern.
     Pattern(String),
     /// A `run` with no command, or a blank one.
@@ -68,7 +68,7 @@ impl Display for Reason {
             Self::Property(word, key) => write!(f, "`{word}` has no property `{key}`"),
             Self::Inside(word, inner) => write!(f, "`{word}` has nothing inside it, not `{inner}`"),
             Self::NoPath(word) => write!(f, "`{word}` names no path"),
-            Self::NoReason(word) => write!(f, "`{word}` needs a reason"),
+            Self::Unexplained(word) => write!(f, "`{word}` needs a reason"),
             Self::Pattern(path) => write!(f, "`{path}` is not a path pattern"),
             Self::NoCommand => f.write_str("`run` takes the commands the rule may run"),
             Self::NotRun(word) => write!(f, "a rule may only be allowed to `run`, not `{word}`"),
