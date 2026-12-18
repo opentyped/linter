@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, DigestMap, Unlocked};
+use arch::{Arch, DigestMap, NoLock};
 use git2::Repository;
 use source::Cache;
 
@@ -21,12 +21,12 @@ fn an_unreadable_lock_is_no_missing_one() -> Result<()> {
     Repository::init(&place)?;
     write(place.join("arch/arch.spec"), "")?;
     let arch = Arch::open(&place, &Cache::own()?)?;
-    assert_eq!(arch.locked()?.err(), Some(Unlocked::Missing));
+    assert_eq!(arch.locked()?.err(), Some(NoLock::Missing));
     arch.lock(&DigestMap::default())?;
     arch.locked()??;
     write(place.join("arch/arch.spec"), "// another\n")?;
     let arch = Arch::open(&place, &Cache::own()?)?;
-    assert_eq!(arch.locked()?.err(), Some(Unlocked::Changed));
+    assert_eq!(arch.locked()?.err(), Some(NoLock::Changed));
     // A directory where the lock would be is there, and cannot be read.
     remove_file(place.join("arch/arch.lock"))?;
     create_dir_all(place.join("arch/arch.lock"))?;

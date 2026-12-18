@@ -1,11 +1,17 @@
-use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    fmt::{self, Display, Formatter},
+    fs,
+    io::ErrorKind,
+    path::Path,
+};
 
 use anyhow::{Context as _, Result, ensure};
 use source::{Cache, Files, Folder, Modules, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
-    Unlocked,
     catalog::{Catalog, Entry, Kind},
     upgrade::OLD_SPEC,
 };
@@ -106,10 +112,10 @@ impl Arch {
     /// # Errors
     ///
     /// When `arch.lock` is there, and cannot be read.
-    pub fn locked(&self) -> Result<Result<Lock, Unlocked>> {
-        let Some(lock) = self.read::<Lock>()? else { return Ok(Err(Unlocked::Missing)) };
+    pub fn locked(&self) -> Result<Result<Lock, NoLock>> {
+        let Some(lock) = self.read::<Lock>()? else { return Ok(Err(NoLock::Missing)) };
         let same = lock.spec().to_string() == digest(self.text.as_bytes());
-        Ok(if same { Ok(lock) } else { Err(Unlocked::Changed) })
+        Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
     /// Locks its spec as it is: each URL it names as `known` has it, and only the others as they answer now.
@@ -201,6 +207,30 @@ impl Arch {
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
     }
 }
+
+/// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoLock {
+    /// There is no `arch/arch.lock`.
+    Missing,
+    /// The lock is of another text: the spec changed since.
+    Changed,
+}
+
+/// What who asks is told, with what to do.
+impl Display for NoLock {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Missing => "there is no arch.lock: run `linter lock`",
+            Self::Changed => {
+                "arch.spec changed since it was locked: run `linter lock` if it is meant"
+            }
+        })
+    }
+}
+
+/// It stops a check.
+impl Error for NoLock {}
 
 /// Writes `text` as the file `name` of the repository at `root`, making the directory it is in first.
 fn write(root: &Path, name: &str, text: &str) -> Result<()> {
