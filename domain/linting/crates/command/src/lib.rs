@@ -5,11 +5,12 @@ mod answer;
 mod catalog;
 mod command;
 mod describe;
+mod fmt;
 mod gaps;
 mod lock;
-mod offer;
 mod overview;
 mod place;
+mod upgrade;
 
 pub use answer::Answer;
 pub use command::{Command, FOR_PEOPLE};

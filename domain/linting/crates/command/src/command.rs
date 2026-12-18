@@ -9,7 +9,8 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, add::Addition, catalog, describe::Description, gaps, lock, offer, overview, place,
+    Answer, Max, add::Addition, catalog, describe::Description, fmt, gaps, lock, overview, place,
+    upgrade,
 };
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
@@ -96,7 +97,9 @@ impl Command {
     pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Answer> {
         let open = || Arch::open(directory, cache);
         Ok(match self {
-            Self::Init {} => Answer::Text(offer::init(directory, cache)?),
+            Self::Init {} => {
+                Answer::Text(arch::init(directory, &Catalog::released()?, cache)?.text().to_owned())
+            }
             Self::Overview {} => Answer::Text(overview::answer(&open()?)?),
             Self::Place { path } => Answer::Placed(place::answer(&open()?, path)?),
             Self::Check { paths, no_run } => {
@@ -136,8 +139,8 @@ impl Command {
                 arch.save(&left)?;
                 Answer::Text(format!("{} problems are still accepted", left.len()))
             }
-            Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Text(offer::format(&mut open()?)?),
+            Self::Upgrade {} => Answer::Text(upgrade::upgrade(directory, cache)?),
+            Self::Fmt {} => Answer::Text(fmt::fmt(&mut open()?)?),
         })
     }
 }

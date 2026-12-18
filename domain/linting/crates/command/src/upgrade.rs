@@ -1,0 +1,49 @@
+use std::{collections::BTreeSet, path::Path};
+
+use anyhow::Result;
+use arch::{Arch, Catalog};
+use source::Cache;
+use spec::{Module, Spec};
+
+use crate::lock;
+
+/// Has the spec of the repository `directory` is in name what it has of another release as it is in this one, and
+/// locks it; what it did, a line each. A spec kept beside the code, as before 0.1.4, is moved into `arch/` first.
+pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
+    let moved = arch::upgrade(directory)?;
+    let mut arch = Arch::open(directory, cache)?;
+    arch.locked()?;
+    let catalog = Catalog::released()?;
+    let (pairs, gone) = readdresses(&arch.spec()?, &catalog);
+    arch::readdress(&mut arch, &pairs)?;
+    lock::relock(&arch)?;
+    let mut says = vec![format!("{} of {} now, and locked", pairs.len(), catalog.version)];
+    says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
+    says.extend(gone);
+    Ok(says.join("\n"))
+}
+
+/// Each address `spec` names of another release of `catalog`'s, with what it is in this one; and what is said of
+/// each this one has no more.
+fn readdresses(spec: &Spec, catalog: &Catalog) -> (Vec<(String, String)>, BTreeSet<String>) {
+    let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
+    for url in spec.modules().map(Module::location) {
+        let Some((to, file)) = here(url, catalog) else { continue };
+        if catalog.entries.iter().any(|entry| entry.url == to) {
+            pairs.insert((url.to_owned(), to));
+        } else {
+            gone.insert(format!("{} has no {file}: {url} stays", catalog.version));
+        }
+    }
+    (pairs.into_iter().collect(), gone)
+}
+
+/// What `url`, `<releases>/<version>/<file>`, is in the release of `catalog`, and its file; nothing when it is of
+/// that release already, or of none that one is beside.
+fn here<'a>(url: &'a str, catalog: &Catalog) -> Option<(String, &'a str)> {
+    let (of, file) = url.rsplit_once('/')?;
+    let (releases, version) = of.rsplit_once('/')?;
+    let here = format!("{releases}/{}/", catalog.version);
+    let beside = catalog.entries.iter().any(|entry| entry.url.starts_with(&here));
+    (version != catalog.version && beside).then(|| (here + file, file))
+}
