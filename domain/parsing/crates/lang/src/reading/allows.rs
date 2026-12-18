@@ -3,34 +3,35 @@
 use tree_sitter::Node;
 
 use super::{Declarations, Matches, Text, siblings};
-use crate::{Allow, Lines, Point, Span, language::Capture, unit::piece::Shape};
+use crate::{Allow, Lines, Point, Span, language::Capture, spans::Spans, unit::piece::Shape};
 
 /// What the comments of `text` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement
 /// after it.
 pub(crate) fn allows(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
     let closing = text.language.definition.query.closing.as_deref().unwrap_or_default();
+    let attributes = matches.spans(Capture::Attribute);
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
         let line = Point::from(comment).line;
         let lines =
-            || about(text, comment, matches, declarations).unwrap_or_else(|| Lines::one(line));
+            || about(text, comment, &attributes, declarations).unwrap_or_else(|| Lines::one(line));
         Allow::read(text.text(comment), closing, line, lines)
     };
     comments.filter_map(read).collect()
 }
 
-/// The lines of what `comment` stands before, when it is on a line of its own.
+/// The lines of what `comment` stands before, when it is on a line of its own; `attributes` are
+/// those of the file.
 fn about(
     text: Text,
     comment: Node,
-    matches: &Matches,
+    attributes: &Spans,
     declarations: &Declarations,
 ) -> Option<Lines> {
     if !text.starts_line(comment) {
         return None;
     }
-    let attributes = matches.spans(Capture::Attribute);
     let is_attribute = |node: &Node| {
         let span = Span::from(node.byte_range());
         // What is declared has its attributes inside it in some languages.
