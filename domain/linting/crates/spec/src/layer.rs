@@ -110,6 +110,6 @@ impl Layer {
 
     /// The instance in which it holds `file`: the first of the file's that one of its globs matches.
     pub(crate) fn claim(&self, file: &File) -> Option<Claim> {
-        file.claims().into_iter().find(|claim| self.globs.holds(&claim.tried))
+        file.claim(|path| self.globs.holds(path))
     }
 }

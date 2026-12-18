@@ -19,9 +19,14 @@ impl File {
         }
     }
 
+    /// The first of what a layer may claim of it whose path to try `matches`.
+    pub(crate) fn claim(&self, matches: impl Fn(&Path) -> bool) -> Option<Claim> {
+        self.claims().into_iter().find(|claim| matches(&claim.tried))
+    }
+
     /// What a layer may claim of it, the shortest first: each directory it is in, then the directory of its stem
     /// when it is one with that, then itself. A file of no path has none.
-    pub(crate) fn claims(&self) -> Vec<Claim> {
+    fn claims(&self) -> Vec<Claim> {
         let path = self.path();
         if path.is_root() {
             return Vec::new();
