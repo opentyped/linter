@@ -20,7 +20,8 @@ impl<'a> Membership<'a> {
     pub(crate) fn of(manifests: &'a ManifestMap, workspaces: &'a [Workspace]) -> Self {
         let takes = |at: usize| {
             let paths = manifests.into_iter().map(|(path, _)| path.as_str());
-            paths.filter(move |path| manifests.has(&workspaces[at]) && workspaces[at].takes(path))
+            paths
+                .filter(move |path| manifests.speaks(&workspaces[at]) && workspaces[at].takes(path))
         };
         // The workspace a member is, by its manifest's path.
         let nested = |at: &usize| {

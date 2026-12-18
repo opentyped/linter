@@ -1,4 +1,4 @@
-//! Packages: a name, a directory, and what its manifest says it depends on.
+//! A package of the project: one manifest of one family of languages.
 
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ pub struct Package {
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<usize>,
     /// What it has for others, by the names after its own.
-    offers: Exports,
+    exports: Exports,
     /// The workspaces it is a member of.
     workspaces: Vec<usize>,
     /// Whether one of those is taken where it fits, when that is known.
@@ -41,7 +41,7 @@ impl Package {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            offers: Exports::new(parent(path), &manifest.entries),
+            exports: Exports::new(parent(path), &manifest.entries),
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
@@ -58,13 +58,13 @@ impl Package {
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
     pub fn offered(&self, name: &str) -> Vec<String> {
-        self.offers.lead(name).map(Lead::paths).unwrap_or_default()
+        self.exports.lead(name).map(Lead::paths).unwrap_or_default()
     }
 
     /// Whether it has nothing for others but what it says.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        self.offers.is_closed()
+        self.exports.is_closed()
     }
 
     /// What code of others calls it; nothing when that is not known.

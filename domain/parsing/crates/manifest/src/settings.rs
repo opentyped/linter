@@ -10,7 +10,6 @@ use crate::{Pack, Package, Project, config::Config, pattern::Pattern};
 
 /// The alias files of a project that one pack reads, for each kind of them in order, by the
 /// directory they are in: where a directory has several of a kind, the first name of the kind.
-#[derive(Default)]
 pub struct Settings(Vec<HashMap<String, Config>>);
 
 impl Settings {

@@ -13,7 +13,7 @@ use crate::{Manifest, Pack, Parent, Place, Project, Version, Workspace, contract
 #[derive(Clone, Debug)]
 pub(crate) struct ManifestMap {
     /// The first language of the family.
-    pub(crate) language: Arc<Language>,
+    language: Arc<Language>,
     map: BTreeMap<String, Manifest>,
 }
 
@@ -83,8 +83,8 @@ impl ManifestMap {
         roots.collect()
     }
 
-    /// Whether `workspace` is of this family.
-    pub(crate) fn has(&self, workspace: &Workspace) -> bool {
+    /// Whether `workspace` is of the same family.
+    pub(crate) fn speaks(&self, workspace: &Workspace) -> bool {
         workspace.language.family() == self.language.family()
     }
 

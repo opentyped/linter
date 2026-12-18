@@ -24,8 +24,8 @@ mod resolve;
 mod settings;
 mod workspace;
 
-pub use pack::Pack;
 pub use pack::{
+    Pack,
     aliaser::opentyped::packages::aliases::{Alias as Said, Aliasing, Covers, Other, Spot},
     opentyped::packages::manifests::{
         Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,

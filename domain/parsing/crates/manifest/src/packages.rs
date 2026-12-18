@@ -3,8 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use anyhow::{Context as _, Result};
-use word::path::parent;
+use anyhow::Result;
 
 use crate::{Manifest, Pack, Package, Project, Settings, Workspace};
 use crate::{
@@ -31,19 +30,15 @@ impl Packages {
     /// When one of them cannot be read, or is none.
     pub fn read(project: Project, packs: &[Arc<Pack>]) -> Result<Self> {
         let mut families = HashSet::new();
-        let packs: Vec<&Pack> = packs.iter().map(|one| &**one).collect();
-        let packs: Vec<&Pack> =
-            packs.into_iter().filter(|one| families.insert(one.language.family())).collect();
+        let packs: Vec<&Arc<Pack>> =
+            packs.iter().filter(|one| families.insert(one.language.family().to_owned())).collect();
         let (mut all, mut workspaces) = (Vec::new(), Vec::new());
         for pack in &packs {
             let manifests = ManifestMap::read(project, pack)?;
             workspaces.extend(manifests.workspaces()?);
             let files = pack.workspaces().into_iter().flat_map(|name| project.find_named(name));
             for path in files {
-                let mut says =
-                    pack.workspace(&project.text(path)?).with_context(|| path.clone())?;
-                contract::root_workspace(&mut says, parent(path));
-                workspaces.push(Workspace::new(&pack.language, path, says)?);
+                workspaces.push(Workspace::read(project, pack, path)?);
             }
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
