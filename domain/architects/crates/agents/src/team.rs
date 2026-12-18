@@ -103,9 +103,9 @@ impl Team {
         }
         if done.clean {
             match arch.judge(Programs::Leave) {
-                Ok(found) if found.findings.findings.is_empty() => {}
-                Ok(found) => {
-                    missing.push(format!("`check` finds {}", found.findings.findings.len()));
+                Ok(checked) if checked.report.to_fix.is_empty() => {}
+                Ok(checked) => {
+                    missing.push(format!("`check` finds {}", checked.report.to_fix.len()));
                 }
                 Err(error) => missing.push(format!("{error:#}")),
             }

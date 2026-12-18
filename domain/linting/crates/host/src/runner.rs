@@ -10,10 +10,14 @@ use wasmtime::{
 use wasmtime_wasi::{FsPerms, WasiCtxBuilder, p2::add_to_linker_sync};
 
 use crate::{
+    allows,
     bindings::{Request, Rule as Module, RulePre},
-    finding::Findings,
+    excepts,
+    fault::Fault,
+    finding::Finding,
     located::located,
     project::Project,
+    report::Report,
     state::State,
 };
 
@@ -95,19 +99,13 @@ impl Runner {
     /// # Errors
     ///
     /// When a check is configured wrong, its rule is not loaded, or fails.
-    pub fn check(&self, project: &Arc<Project>) -> Result<Findings> {
+    pub fn check(&self, project: &Arc<Project>) -> Result<Report> {
         let left = project.spec.rules.iter().filter(|rule| self.leaves(rule));
-        let mut findings = Findings {
-            unasked: left.map(|rule| rule.name.clone()).collect(),
-            ..Findings::default()
-        };
-        for file in &project.graph.files {
-            let Some(line) = file.broken else { continue };
-            findings.unread(&file.path, line);
-        }
+        let mut report =
+            Report { not_asked: left.map(|rule| rule.name.clone()).collect(), ..Report::default() };
         let (spec, graph) = (&project.spec, &project.graph);
-        findings.unsure(spec, graph);
-        findings.unused(spec, graph);
+        let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
+        report.to_fix.extend(faults.chain(Fault::unused(spec, graph)).map(Fault::finding));
         let mut ran: HashMap<&str, Vec<String>> = HashMap::new();
         let found = spec.checks.par_iter().map(|check| self.one(project, check));
         // All of them, and then the first that failed: the same one every time.
@@ -116,30 +114,26 @@ impl Runner {
             let Some(found) = found? else { continue };
             let (found, programs) = found?;
             ran.entry(&check.config.name).or_default().extend(programs);
-            findings.add(check, found);
+            let found = found.into_iter().map(|found| Finding::placed(found, check)).collect();
+            excepts::let_stand(check, found, &mut report);
         }
         for rule in &spec.rules {
             // One that did not get to run at all is told of elsewhere.
             let Some(ran) = ran.get(rule.name.as_str()) else { continue };
-            for program in rule.run.iter().filter(|program| !ran.contains(program)) {
-                let message = format!("lets `{}` run `{program}`, which it does not", rule.name);
-                findings.about_spec(rule.line, &message, "remove it");
-            }
+            let unused = rule.run.iter().filter(|permission| !ran.contains(permission));
+            let unused = unused.map(|permission| Fault::UnusedPermission { rule, permission });
+            report.to_fix.extend(unused.map(Fault::finding));
         }
         for file in &graph.files {
-            findings.allow(file, &spec.rules);
+            allows::let_off(file, &spec.rules, &mut report);
             let excepts = spec.checks.iter().flat_map(|check| &check.except);
-            for paths in excepts.filter(|paths| file.language.is_some() && paths.names(&file.path))
-            {
-                let message = format!("excepts {}, which can say so itself", file.path);
-                findings.about_spec(
-                    paths.line,
-                    &message,
-                    "a comment there: linter:allow <rule> -- <why>",
-                );
-            }
+            let named = excepts.filter(|paths| file.language.is_some() && paths.names(&file.path));
+            let named = named.map(|paths| Fault::ExceptNamesCodeFile { paths, file: &file.path });
+            report.to_fix.extend(named.map(Fault::finding));
         }
-        Ok(findings.sorted())
+        report.to_fix.sort();
+        report.to_fix.dedup();
+        Ok(report)
     }
 
     /// Whether `rule` is not asked.

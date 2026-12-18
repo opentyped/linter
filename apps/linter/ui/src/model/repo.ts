@@ -1,6 +1,6 @@
 // The repository as `linter-view` tells it.
 
-import type { Finding, Findings, Sent, Told } from "./sent";
+import type { Finding, Report, Sent, Told } from "./sent";
 
 /** Something wrong; `new` when it was not known before. */
 export type Problem = Finding & { new: boolean };
@@ -72,7 +72,7 @@ function centers(files: File[]): string[] {
 
 /** What is wrong with it: this runs every rule, and whatever tools the spec names. */
 export async function check(): Promise<Problem[]> {
-  const { findings, known } = (await read(PROBLEMS)) as Findings;
+  const { findings, known } = (await read(PROBLEMS)) as Report;
   const tell = (fresh: boolean) => (one: Finding) => ({ ...one, new: fresh });
   return [...findings.map(tell(true)), ...known.map(tell(false))];
 }

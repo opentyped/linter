@@ -23,8 +23,8 @@ fn examples_are_found_wrong() -> Result<()> {
         let found = arch
             .check(&arch.current(&Lock::default())?, Programs::Run)
             .with_context(|| rule.clone())?
-            .findings
-            .findings;
+            .report
+            .to_fix;
         let found = found.iter().map(|one| {
             let line = one.line.map(|line| format!(":{line}")).unwrap_or_default();
             format!("{}{line}: {}\n", one.path, one.message)
@@ -45,9 +45,9 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules/language"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
-        let found = arch.check(&arch.current(&Lock::default())?, Programs::Leave)?.findings;
+        let found = arch.check(&arch.current(&Lock::default())?, Programs::Leave)?.report;
         let name = rule.rsplit('/').next().unwrap_or_default();
-        assert_eq!(found.unasked, [name]);
+        assert_eq!(found.not_asked, [name]);
         assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");
     }
     Ok(())

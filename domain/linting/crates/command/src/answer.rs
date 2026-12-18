@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use arch::Example;
-use arch::{Finding, Findings};
+use arch::{Finding, Line, Report};
 use serde::Serialize;
 
 use crate::{
@@ -16,7 +16,7 @@ pub enum Answer {
     /// Something to be read.
     Text(String),
     /// What is wrong.
-    Checked(Findings),
+    Checked(Report),
     /// Where a file belongs.
     Placed(Placed),
     /// What a release has.
@@ -31,7 +31,7 @@ impl Answer {
     /// Whether nothing is wrong.
     #[must_use]
     pub const fn is_well(&self) -> bool {
-        !matches!(self, Self::Checked(found) if !found.findings.is_empty())
+        !matches!(self, Self::Checked(report) if !report.to_fix.is_empty())
     }
 }
 
@@ -50,18 +50,18 @@ impl Display for Answer {
     }
 }
 
-fn checked(f: &mut Formatter, found: &Findings) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec } in &found.findings {
+fn checked(f: &mut Formatter, found: &Report) -> fmt::Result {
+    for Finding { path, line, rule, message, hint, spec } in &found.to_fix {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
-        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{spec}]")?;
+        writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", Line::number(*spec))?;
         if let Some(hint) = hint {
             writeln!(f, "    {hint}")?;
         }
     }
-    let (new, known, excepted) = (found.findings.len(), found.known.len(), found.excepted.len());
+    let (new, known, excepted) = (found.to_fix.len(), found.accepted.len(), found.let_stand.len());
     writeln!(f, "{new} findings, {known} known, {excepted} excepted")?;
-    if !found.unasked.is_empty() {
-        writeln!(f, "not asked, as they run programs: {}", found.unasked.join(", "))?;
+    if !found.not_asked.is_empty() {
+        writeln!(f, "not asked, as they run programs: {}", found.not_asked.join(", "))?;
     }
     Ok(())
 }

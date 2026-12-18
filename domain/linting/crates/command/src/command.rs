@@ -106,9 +106,9 @@ impl Command {
                 let arch = open()?;
                 let within = paths.iter().map(|path| arch.folder.existing(path));
                 let within = within.collect::<Result<Vec<_>>>()?;
-                let mut found = arch.judge(programs)?.findings;
-                found.narrow(&within);
-                Answer::Checked(found)
+                let mut report = arch.judge(programs)?.report;
+                report.narrow(&within);
+                Answer::Checked(report)
             }
             Self::Gaps { max } => Answer::Text(gaps::answer(&open()?, *max)?),
             Self::Catalog {} => Answer::Listed(offer::list(&Catalog::released()?)),
@@ -132,7 +132,7 @@ impl Command {
             Self::Forget {} => {
                 let arch = open()?;
                 let mut checked = arch.judge(Programs::Run)?;
-                checked.findings.findings.clear();
+                checked.report.to_fix.clear();
                 let left = checked.accepted();
                 arch.kept.accept(&left)?;
                 Answer::Text(format!("{} problems are still accepted", left.problems.len()))

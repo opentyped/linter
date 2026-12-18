@@ -42,7 +42,7 @@ hint: string | null,
  */
 spec: number, };
 
-export type Findings = { 
+export type Report = { 
 /**
  * What has to be fixed, by path.
  */
@@ -52,7 +52,7 @@ findings: Array<Finding>,
  */
 known: Array<Finding>, 
 /**
- * What the spec lets stand.
+ * What the spec or a comment lets stand.
  */
 excepted: Array<Finding>, 
 /**

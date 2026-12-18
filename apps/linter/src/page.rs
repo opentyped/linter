@@ -34,7 +34,7 @@ pub(crate) fn serve(
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
             "/problems.json" => {
-                Answer::json(open().and_then(|arch| Ok(arch.judge(Programs::Run)?.findings)))
+                Answer::json(open().and_then(|arch| Ok(arch.judge(Programs::Run)?.report)))
             }
             path => Answer::page(path),
         };

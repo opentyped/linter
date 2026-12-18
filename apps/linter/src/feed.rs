@@ -85,7 +85,7 @@ fn names(layers: &[Layer], around: &str) -> Vec<String> {
 mod tests {
     use std::{fs, path::Path};
 
-    use arch::{Finding, Findings};
+    use arch::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
     use super::{Sent, Told};
@@ -97,7 +97,7 @@ mod tests {
             Told::decl(&config),
             Sent::decl(&config),
             Finding::decl(&config),
-            Findings::decl(&config),
+            Report::decl(&config),
         ];
         let types = types.map(|one| format!("\nexport {one}\n")).concat();
         let text = format!("// Written by the tests of `linter`, from its Rust types.\n{types}");

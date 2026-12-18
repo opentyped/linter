@@ -1,7 +1,7 @@
 use std::{fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Finding, Findings, Programs, Project, Runner};
+use host::{Finding, Programs, Project, Report, Runner};
 use source::{Cache, Files, Folder, Modules, engine};
 use spec::{Lock, Spec};
 
@@ -34,14 +34,14 @@ pub struct Checked {
     /// What was checked.
     pub project: Arc<Project>,
     /// What was found.
-    pub findings: Findings,
+    pub report: Report,
 }
 
 impl Checked {
     /// All that is wrong, accepted.
     #[must_use]
     pub fn accepted(&self) -> Accepted {
-        Accepted::new(&self.findings)
+        Accepted::new(&self.report)
     }
 }
 
@@ -146,8 +146,8 @@ impl Arch {
         for rule in &project.spec.rules {
             runner.load(rule, &modules.module(&rule.module)?)?;
         }
-        let findings = runner.check(&project)?;
-        Ok(Checked { project, findings })
+        let report = runner.check(&project)?;
+        Ok(Checked { project, report })
     }
 
     /// Runs every check as it is locked, and sets aside what was known to be wrong.
@@ -158,17 +158,12 @@ impl Arch {
     pub fn judge(&self, programs: Programs) -> Result<Checked> {
         let mut checked = self.check(&self.kept.locked()?, programs)?;
         if let Some(accepted) = self.kept.accepted()? {
-            accepted.know(&mut checked.findings);
+            accepted.know(&mut checked.report);
         }
         if !self.kept.is_formatted()? {
-            checked.findings.findings.push(Finding {
-                path: Spec::FILE.to_owned(),
-                line: None,
-                rule: "spec".to_owned(),
-                message: "is not written as `linter fmt` writes it".to_owned(),
-                hint: Some("linter fmt".to_owned()),
-                spec: 0,
-            });
+            let message = "is not written as `linter fmt` writes it".to_owned();
+            let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
+            checked.report.to_fix.push(finding);
         }
         Ok(checked)
     }

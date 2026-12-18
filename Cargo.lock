@@ -1321,6 +1321,7 @@ dependencies = [
  "ts-rs",
  "wasmtime",
  "wasmtime-wasi",
+ "word",
 ]
 
 [[package]]
