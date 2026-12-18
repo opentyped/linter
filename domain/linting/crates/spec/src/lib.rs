@@ -30,7 +30,6 @@ mod pattern;
 mod patterns;
 mod permission;
 mod place;
-mod point;
 mod quoted;
 mod refusal;
 mod rule;
