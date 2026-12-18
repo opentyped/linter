@@ -30,13 +30,13 @@ pub mod toml;
 mod version;
 mod workspace;
 
+pub use dependency::{Dependency, Name, Purpose, Source};
 #[doc(hidden)]
 pub use guest::bindings::export;
-pub use guest::bindings::opentyped::packages::manifests::{
-    Dependency, Entry, Fit, Layout, Linking, Members, Name, Offer, Offers, Package, Parent,
-    Pattern, Place, Purpose, Reach, Replacement, Requirement, Source, Version, Visibility,
-    Workspace,
-};
 pub use key::Key;
 pub use pack::Pack;
+pub use package::{Entry, Layout, Package, Parent, Place, Visibility};
+pub use replacement::Replacement;
 pub use text::{Line, Text};
+pub use version::{Fit, Requirement, Version};
+pub use workspace::{Linking, Members, Offer, Offers, Pattern, Reach, Workspace};

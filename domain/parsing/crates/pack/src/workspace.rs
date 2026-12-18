@@ -1,7 +1,11 @@
 mod members;
 mod pattern;
 
-use crate::{Linking, Members, Offers, Reach, Workspace};
+pub use crate::guest::bindings::opentyped::packages::manifests::{
+    Linking, Offer, Offers, Reach, Workspace,
+};
+pub use members::Members;
+pub use pattern::Pattern;
 
 impl Workspace {
     /// Of `members`, each used where its version fits; it offers nothing and replaces nothing,

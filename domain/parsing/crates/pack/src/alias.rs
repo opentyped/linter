@@ -2,10 +2,8 @@
 
 mod coverage;
 
-#[doc(inline)]
-pub use crate::guest::bindings::opentyped::packages::aliases::{
-    Alias, Coverage, File, Location, Settings,
-};
+pub use crate::guest::bindings::opentyped::packages::aliases::{Alias, File, Location, Settings};
+pub use coverage::Coverage;
 
 impl Default for Settings {
     /// What says nothing: it extends nothing, has no aliases, and is for all below it.
