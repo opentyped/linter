@@ -22,7 +22,7 @@ the architects, which read and forget notes and list the files of a directory.
     which line, and whether it is called there.
   - Texts: of each declaration, its text, and its words as often as each counts.
 - Optionally, a model of meaning: a name, and for texts a vector each.
-- Questions, as below; a question in words with, when there is a model, its vector by that model.
+- Questions, as below; a question in words, of which the model, when there is one, makes the vector.
 - Notes: of a file, the whole name in it (`Wallet.save`; none for the file itself), who wrote it, and the text.
 
 ## Keeping

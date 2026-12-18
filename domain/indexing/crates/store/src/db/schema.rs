@@ -12,7 +12,7 @@ const SQL: &str = include_str!("../schema.sql");
 
 /// The tables of what somebody said, or took time to work out: they outlast a form. What is in the others can
 /// be read again.
-const LASTING: [&str; 2] = ["meaning", "note"];
+const LASTING: [&str; 2] = ["embedding", "note"];
 
 /// Where `SQLite` keeps which form a file is in.
 const VERSION: &str = "user_version";

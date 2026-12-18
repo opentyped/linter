@@ -9,7 +9,7 @@ use anyhow::Result;
 use graph::Document;
 use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
-use store::{Code, Declaration, Encoder, Note, Store, about, note};
+use store::{Declaration, Encoder, Note, Reading, Store, note};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -65,6 +65,11 @@ fn code() -> (Graph, Vec<Document>) {
     (graph, texts)
 }
 
+/// What was read as `stamp`, of which nothing is mentioned.
+fn reading<'a>(stamp: &'a str, graph: &'a Graph, documents: &'a [Document]) -> Reading<'a> {
+    Reading { stamp, graph, documents, mentions: &[] }
+}
+
 fn store(name: &str) -> Result<(PathBuf, Store)> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     if place.exists() {
@@ -80,7 +85,7 @@ fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
     assert!(!store.is_of("first")?);
-    store.keep("first", &Code { graph: &graph, texts: &texts, mentions: &[] }, Some(&Letters))?;
+    store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
     assert!(store.is_of("first")? && !store.is_of("second")?);
     let save = store.declarations().get_named("save")?;
     assert_eq!((save.path.as_str(), save.lines.into()), ("bank.x", (2, 2)));
@@ -96,8 +101,8 @@ fn code_is_found_again() -> Result<()> {
     // By its words, whatever form they have, and by what it means.
     let names =
         |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };
-    assert_eq!(names(about(&store, "who is keeping what?", None, 9)?), ["save"]);
-    assert_eq!(names(about(&store, "", Some(&[0.0, 1.0]), 1)?), ["pay"]);
+    assert_eq!(names(store.about("who is keeping what?", None::<&Letters>, 9)?), ["save"]);
+    assert_eq!(names(store.about("b", Some(&Letters), 1)?), ["pay"]);
     // What was read before is gone, and what was said is not.
     let says = Note {
         path: "bank.x".into(),
@@ -106,14 +111,10 @@ fn code_is_found_again() -> Result<()> {
         text: "slow".into(),
     };
     note::db::add(&store, &says)?;
-    store.keep(
-        "second",
-        &Code { graph: &Graph::default(), texts: &[], mentions: &[] },
-        Some(&Letters),
-    )?;
+    store.keep(&reading("second", &Graph::default(), &[]), Some(&Letters))?;
     assert!(
         store.declarations().get_named("save").is_err()
-            && about(&store, "keeping", None, 9)?.is_empty()
+            && store.about("keeping", Some(&Letters), 9)?.is_empty()
     );
     assert_eq!(note::db::of(&store, "bank.x")?, [says]);
     // Who closes it last leaves one file.
@@ -128,7 +129,7 @@ fn code_is_found_again() -> Result<()> {
 fn what_was_said_outlives_the_tables() -> Result<()> {
     let (place, store) = store("outlived")?;
     let (graph, texts) = code();
-    store.keep("first", &Code { graph: &graph, texts: &texts, mentions: &[] }, Some(&Letters))?;
+    store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
     drop(store);
     let path = place.join("a.db");
     let before = Connection::open(&path)?;

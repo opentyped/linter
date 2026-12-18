@@ -9,25 +9,12 @@ use std::{
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder, Languages, digest};
-use store::{Declaration, Encoder, Store, about};
+use store::{Declaration, Reading, Store};
 
 use crate::{
     definition::{Definition, Part},
     model::Model,
 };
-
-/// A model, as the store has it.
-struct Meant<'a>(&'a Model);
-
-impl Encoder for Meant<'_> {
-    fn name(&self) -> &str {
-        &self.0.name
-    }
-
-    fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        self.0.vectors(texts)
-    }
-}
 
 /// Where a repository keeps it, beside what else is kept of one.
 const HOME: &str = "arch";
@@ -116,8 +103,9 @@ impl Index {
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
-        let code = store::Code { graph: &graph, texts: &texts, mentions: &mentions };
-        self.store.keep(&stamp, &code, self.model()?.map(Meant).as_ref())?;
+        let reading =
+            Reading { stamp: &stamp, graph: &graph, documents: &texts, mentions: &mentions };
+        self.store.keep(&reading, self.model()?)?;
         Ok(true)
     }
 
@@ -133,9 +121,7 @@ impl Index {
     ///
     /// When the store cannot be read.
     pub fn about(&self, question: &str, max: usize) -> Result<Vec<Declaration>> {
-        let model = self.model()?;
-        let vector = model.and_then(|model| model.vectors(&[question.to_owned()]).pop());
-        about(&self.store, question, vector.as_deref(), max)
+        self.store.about(question, self.model()?, max)
     }
 
     /// Whether it is searched by what a question means, beside its words.

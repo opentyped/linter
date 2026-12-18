@@ -24,7 +24,6 @@ problems {
     whole "domain/indexing/crates/index/src/says.rs" "an `impl` of `Tests` is written apart from it"
     whole "domain/indexing/crates/index/src/says.rs" "an `impl` of `Use` is written apart from it"
     whole "domain/indexing/crates/index/src/watch.rs" "an `impl` of `Index` is written apart from it"
-    whole "domain/indexing/crates/store/src/keep.rs" "an `impl` of `Store` is written apart from it"
     whole "domain/parsing/crates/lang/src/about.rs" "an `impl` of `Definition` is written apart from it"
     whole "domain/parsing/crates/lang/src/import.rs" "an `impl` of `Imports` is written apart from it"
     whole "domain/parsing/crates/lang/src/language.rs" "an `impl` of `Definition` is written apart from it"

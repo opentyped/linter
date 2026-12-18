@@ -57,12 +57,13 @@ create index if not exists mention_name on mention(name);
 -- What the code was read as, as who gave it says.
 create table if not exists stamp(text text not null) strict;
 
-create virtual table if not exists word using fts5(text, content='', tokenize='porter unicode61 tokenchars _');
+-- The words of each declaration, as often as each counts.
+create virtual table if not exists posting using fts5(words, content='', tokenize='porter unicode61 tokenchars _');
 
 -- What somebody said, or took time to work out: it stays.
 
-create table if not exists meaning(
-    text blob primary key,
+create table if not exists embedding(
+    digest blob primary key,
     model text not null,
     vector blob not null
 ) strict;

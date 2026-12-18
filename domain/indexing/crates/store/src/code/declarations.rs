@@ -1,17 +1,17 @@
 //! What is declared in the code, as last read.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use anyhow::{Result, bail};
 use graph::{Graph, Kind, Node};
 use rusqlite::Connection;
 use sea_query::{
-    Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
+    Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement, Value,
     extension::sqlite::SqliteBinOper,
 };
 
 use super::{
-    CONTAINERS, Declaration, DeclarationColumn, FileColumn, Files, MEMBERS, MentionColumn,
+    CONTAINERS, Declaration, DeclarationColumn, Digest, FileColumn, Files, MEMBERS, MentionColumn,
     UsageColumn,
 };
 use crate::db::{Database, clear, fill, rows};
@@ -142,16 +142,6 @@ impl Declarations<'_> {
         }
     }
 
-    /// The one known by `id`.
-    pub(crate) fn get_by_id(&self, id: super::Id) -> Result<Declaration> {
-        let mut query = query();
-        query.and_where(Expr::col((DeclarationColumn::Table, DeclarationColumn::Id)).eq(id));
-        match self.find(&query)?.pop() {
-            Some(one) => Ok(one),
-            None => bail!("the code was read again: ask once more"),
-        }
-    }
-
     /// What the file at `path` declares, as declared, to be shown of it: what is a part of something is
     /// shown with that.
     ///
@@ -253,7 +243,7 @@ impl Declarations<'_> {
     pub(crate) fn replace(
         on: &Connection,
         graph: &Graph,
-        digests: &HashMap<u32, Vec<u8>>,
+        digests: &BTreeMap<u32, Digest>,
     ) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &Node| {
@@ -274,7 +264,7 @@ impl Declarations<'_> {
                 node.span.last.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                digests.get(&node.id).cloned().into(),
+                digests.get(&node.id).map_or(Value::Bytes(None), |digest| (*digest).into()),
             ]
         };
         let columns = [

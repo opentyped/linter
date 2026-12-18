@@ -3,6 +3,7 @@
 
 use anyhow::Result;
 use model2vec_rs::model::StaticModel;
+use store::Encoder;
 
 use crate::definition::{Definition, Part};
 
@@ -12,7 +13,7 @@ const TOGETHER: usize = 64;
 /// A model, read.
 pub(crate) struct Model {
     /// What it is called.
-    pub(crate) name: String,
+    name: String,
     model: StaticModel,
 }
 
@@ -31,10 +32,14 @@ impl Model {
             StaticModel::from_bytes(fetch(words)?, fetch(weights)?, fetch(config)?, Some(true))?;
         Ok(Self { name: name.clone(), model })
     }
+}
 
-    /// What each of `texts` means, as a vector: the nearer two are, the more alike.
-    #[must_use]
-    pub(crate) fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
+impl Encoder for Model {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
         self.model.encode_with_args(texts, None, TOGETHER, None)
     }
 }
