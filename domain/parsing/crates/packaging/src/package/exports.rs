@@ -6,7 +6,7 @@ use word::path::along;
 
 use crate::{
     Entry,
-    alias::{Alias, Aliases},
+    aliases::{Alias, Aliases},
 };
 
 /// The names a package offers after its own, the package itself the empty one.

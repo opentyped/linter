@@ -5,9 +5,13 @@ use std::iter;
 use anyhow::{Context as _, Result};
 use word::path::{along, parent, starts};
 
-use super::{Alias, Aliases, Coverage, Path};
+use super::{Coverage, Path};
 use crate::pack::aliases;
-use crate::{Pack, Packages, Tree, glob::Glob};
+use crate::{
+    Pack, Packages, Tree,
+    aliases::{Alias, Aliases},
+    glob::Glob,
+};
 
 /// An alias file, with what it extends: what holds for the files below it. Paths are from the
 /// root.
@@ -181,7 +185,7 @@ fn meant(tree: Tree, packages: &Packages, path: &str, file: &aliases::File) -> O
 #[cfg(test)]
 mod tests {
     use super::File;
-    use crate::alias::{Alias, Coverage};
+    use crate::{alias::Coverage, aliases::Alias};
 
     fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> File {
         let own = |text: &&str| (*text).to_owned();
