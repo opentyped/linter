@@ -55,6 +55,8 @@ impl Index {
         Self::of(folder, location, cache, OnceLock::new())
     }
 
+    /// The one of the repository at `folder`, kept at `location`, as its code is now; `model` is the model, where
+    /// it was read already.
     fn of(
         folder: Folder,
         location: Location,
