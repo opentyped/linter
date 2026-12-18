@@ -114,16 +114,16 @@ fn table(of: SelectStatement, columns: &[ReachedColumn]) -> CommonTableExpressio
 }
 
 impl Reach<'_> {
-    /// What uses `one`, or something in it, by `depth` uses or fewer, the nearest first; only where that is
+    /// What uses `one`, or something in it, by `max` uses or fewer, the nearest first; only where that is
     /// certain.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_dependents(&self, one: &Declaration, depth: u32) -> Result<Vec<Dependent>> {
+    pub fn find_dependents(&self, one: &Declaration, max: u32) -> Result<Vec<Dependent>> {
         let start = declaration::Subtree::ids().expr(Expr::val(0)).take();
         let mut next = users().expr(ReachedColumn::Depth.expr().add(1)).take();
-        next.and_where(ReachedColumn::Depth.expr().lt(depth));
+        next.and_where(ReachedColumn::Depth.expr().lt(max));
         let mut reach = start;
         reach
             .union(UnionType::Distinct, next)
