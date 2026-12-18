@@ -36,8 +36,10 @@ fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Refer
     let (extended, receivers) =
         (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
     let reference = |(role, one, node): (Role, &Match, Node)| {
+        let (name, arity) = written(text, one, node);
         let start = start(role, one.bytes(node), &extended, &receivers);
-        Reference { start, ..reference(text, role, one, node, declarations) }
+        let (declaration, point) = (declarations.around(node), node.into());
+        Reference { declaration, point, name, role, start, arity }
     };
     let used = matches
         .references()
@@ -58,15 +60,9 @@ fn start(role: Role, bytes: Span, extended: &Spans, receivers: &Spans) -> Start 
     }
 }
 
-/// The name `one` captures as `node`, as `role`, in `text`: `Wallet.open()` names
-/// `Wallet.open`, `Wallet<T>` names `Wallet`.
-fn reference(
-    text: Text,
-    role: Role,
-    one: &Match,
-    node: Node,
-    declarations: &Declarations,
-) -> Reference {
+/// The name `one` captures as `node`, in `text`, and how many generic arguments it is written
+/// with: `Wallet.open()` names `Wallet.open`, `Wallet<T>` names `Wallet`.
+fn written(text: Text, one: &Match, node: Node) -> (Name, Option<usize>) {
     let written = match one.get(Capture::Arguments) {
         None if one.has(Capture::Rest) => {
             let bytes = one.bytes(node);
@@ -75,18 +71,9 @@ fn reference(
         arguments => text.called(node, arguments),
     };
     let modules = &text.language.definition.modules;
-    let arity = modules.arity(&written);
     let plain: String = modules.plain(&written).split_whitespace().collect();
     let (plain, rooted) = modules.unrooted(plain.trim_end_matches(modules.member()));
-    let name = Name { text: plain.to_owned(), member: None, rooted };
-    Reference {
-        declaration: declarations.around(node),
-        point: node.into(),
-        name,
-        role,
-        start: Start::Inside,
-        arity,
-    }
+    (Name { text: plain.to_owned(), member: None, rooted }, modules.arity(&written))
 }
 
 /// The paths right in `tokens`: names joined by what joins a name to what is in it, two or more.
