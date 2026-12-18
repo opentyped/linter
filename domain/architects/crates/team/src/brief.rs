@@ -1,25 +1,49 @@
 use std::{fmt, path};
 
 use crate::{
-    Architect, Subject,
-    architect::{Phase, Role, Sight},
+    Architect, Refusal, Subject, Team,
+    architect::{Name, Phase, Role, Sight},
     done::Status,
+    repository::Repository,
+    spec::Spec,
 };
 
 /// All that one architect is told, in the order it is told: who it is and what it is to do, how it sees the code,
 /// its subject, how it ends, what is still missing, and its skills.
 pub(crate) struct Brief<'a> {
     /// Who is told.
-    pub(crate) architect: &'a Architect,
+    architect: &'a Architect,
     /// What it judges.
-    pub(crate) subject: &'a Subject,
+    subject: &'a Subject,
     /// Whether its work holds, of its subject.
-    pub(crate) status: Status,
+    status: Status,
     /// Where the repository is.
-    pub(crate) root: &'a path::Path,
+    root: &'a path::Path,
 }
 
-impl Brief<'_> {
+impl<'a> Brief<'a> {
+    /// What the architect `name` of `team` is told of `subject`, in `repository` and by `spec`.
+    ///
+    /// # Errors
+    ///
+    /// When nobody is called so, or while one it comes after does not hold.
+    pub(crate) fn of(
+        team: &'a Team,
+        name: &Name,
+        subject: &'a Subject,
+        repository: &'a Repository,
+        spec: Option<&Spec>,
+    ) -> Result<Self, Refusal> {
+        let one = team.get(name)?;
+        let status = |one: &Architect| one.role.status(subject, repository, spec);
+        for before in team.find_before(one) {
+            if let Status::ToDo(lacks) = status(before) {
+                return Err(Refusal::NotYet(before.name.clone(), lacks));
+            }
+        }
+        Ok(Self { architect: one, subject, status: status(one), root: repository.root() })
+    }
+
     /// Who it is, what it is for, and what it is to do.
     fn heading(&self) -> String {
         let one = self.architect;
