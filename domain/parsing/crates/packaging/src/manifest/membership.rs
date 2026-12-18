@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pathfinding::prelude::dfs_reach;
 
 use super::Map;
-use crate::{Workspace, answer::Answer};
+use crate::{Linking, Workspace};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
 /// and those of a member that is a workspace itself, however deep.
@@ -51,11 +51,11 @@ impl<'a> Membership<'a> {
 
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
-    pub(crate) fn links(&self, path: &str) -> Answer {
+    pub(crate) fn links(&self, path: &str) -> Linking {
         let mut links = self.workspaces(path).map(|one| one.linking);
         match links.next() {
-            Some(first) if links.all(|one| one == first) => Answer::from(first),
-            _ => Answer::Unknown,
+            Some(first) if links.all(|one| one == first) => first,
+            _ => Linking::Unknown,
         }
     }
 

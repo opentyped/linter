@@ -50,7 +50,7 @@ fn named(
     let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
-            let links = membership.links(path);
+            let links = Answer::from(membership.links(path));
             together(it, said, &one.requirement, links, pack)?
         }
         (Source::Linked, [], _) => Source::Registry,

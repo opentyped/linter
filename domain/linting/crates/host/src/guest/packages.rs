@@ -20,7 +20,7 @@ impl Host for Packages {
     fn packaged(&mut self, path: String) -> Option<Package> {
         let graph = &self.0.graph;
         let package = graph.package(graph.file(&path)?)?;
-        Some(Package { manifest: package.path.clone(), called_so: package.calls_so() })
+        Some(Package { manifest: package.path.clone(), called_so: package.names_dependencies() })
     }
 
     fn dependencies(&mut self, manifest: String) -> Vec<Dependency> {

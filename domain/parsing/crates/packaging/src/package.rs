@@ -5,8 +5,8 @@ use std::sync::Arc;
 use lang::Language;
 use word::path::{join, parent, within};
 
-use crate::Name;
 use crate::pack::manifests;
+use crate::{Linking, Name};
 use crate::{
     exports::Exports,
     manifest::{Ancestry, Membership},
@@ -28,8 +28,8 @@ pub struct Package {
     exports: Exports,
     /// The workspaces it is a member of.
     workspaces: Vec<usize>,
-    /// Whether one of those is taken where it fits, when that is known.
-    pub links: Option<bool>,
+    /// When those take one of their members for what it needs.
+    pub links: Linking,
 }
 
 impl Package {
@@ -49,7 +49,7 @@ impl Package {
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
-            links: membership.links(path).into(),
+            links: membership.links(path),
         }
     }
 
@@ -77,9 +77,9 @@ impl Package {
         self.manifest.called.as_deref().unwrap_or_default()
     }
 
-    /// Whether code calls what it needs as its manifest does.
+    /// Whether its code names every package it needs by a name its manifest says.
     #[must_use]
-    pub fn calls_so(&self) -> bool {
+    pub fn names_dependencies(&self) -> bool {
         self.manifest.dependencies.iter().all(|one| one.called != Name::Namespaced)
     }
 
