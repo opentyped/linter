@@ -53,9 +53,7 @@ impl Sent {
                 path: file.path.clone(),
                 lines: graph.nodes_of(file)[0].declaration.size(),
                 test: file.test,
-                places: places
-                    .map(|place| (place.layer.to_string(), place.instance.into()))
-                    .collect(),
+                places: places.map(|place| (place.layer.to_string(), place.path.into())).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
@@ -75,10 +73,10 @@ impl Sent {
 
 /// The names of `layers` and those inside them, as the spec has them, each with those around it.
 fn names(layers: Layers) -> Vec<String> {
-    let name = |chain: &Chain| {
+    let name = |(chain, _): (Chain, _)| {
         chain.names().iter().map(ToString::to_string).collect::<Vec<_>>().join(" / ")
     };
-    layers.inside(&Chain::default()).iter().map(name).collect()
+    layers.all().into_iter().map(name).collect()
 }
 
 #[cfg(test)]

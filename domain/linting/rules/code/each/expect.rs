@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Place, Refusal, Repository, Value};
+use sdk::{Declaration, Place, Refusal, Repository, Setting, Value};
 use word::Case;
 
 use crate::{
@@ -34,28 +34,28 @@ pub(crate) enum Expect {
 
 impl Expect {
     pub(crate) fn read(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Ok(match config.name() {
-            "each" => Self::Each(Each::inner(config, place, repository)?),
-            "has" => Self::has(config, place, repository)?,
-            "name" => Self::name(config)?,
+        Ok(match setting.name() {
+            "each" => Self::Each(Each::inner(setting, place, repository)?),
+            "has" => Self::has(setting, place, repository)?,
+            "name" => Self::name(setting)?,
             "param" => {
-                let at = match config.values() {
-                    [Value::Whole(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
+                let at = match setting.arguments() {
+                    [Value::Integer(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
                     _ => None,
                 };
                 let at = at.ok_or("`param` takes its place: 1 is the first")?;
-                Self::Param { at, name: config.prop("name")?, kind: config.prop("type")? }
+                Self::Param { at, name: setting.property("name")?, kind: setting.property("type")? }
             }
-            "params" => Self::Params { max: config.prop("max")? },
-            "lines" => Self::Lines { max: config.prop("max")? },
-            "returns" => Self::Returns(config.text()?),
-            "avoids" => Self::Avoids(config.texts()?),
-            "attribute" => Self::Attribute(config.text()?),
-            "public" => match config.values() {
+            "params" => Self::Params { max: setting.property("max")? },
+            "lines" => Self::Lines { max: setting.property("max")? },
+            "returns" => Self::Returns(setting.argument()?),
+            "avoids" => Self::Avoids(setting.texts()?),
+            "attribute" => Self::Attribute(setting.argument()?),
+            "public" => match setting.arguments() {
                 [Value::Flag(public)] => Self::Public(*public),
                 _ => return Err("`public` takes #true or #false".into()),
             },
@@ -67,11 +67,11 @@ impl Expect {
         })
     }
 
-    fn name(config: &Config) -> Result<Self, Refusal> {
+    fn name(setting: &Setting) -> Result<Self, Refusal> {
         let (not, case): (Option<Pattern>, Option<Case>) =
-            (config.prop("not")?, config.prop("case")?);
-        let globs = config.texts()?;
-        let words: Option<usize> = config.prop("words")?;
+            (setting.property("not")?, setting.property("case")?);
+        let globs = setting.texts()?;
+        let words: Option<usize> = setting.property("words")?;
         if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
             return Err("`name` says nothing of what a name is to be".into());
         }
@@ -83,8 +83,8 @@ impl Expect {
         })
     }
 
-    fn has(config: &Config, place: &Place, repository: &Repository) -> Result<Self, Refusal> {
-        let (select, Asked { min, max, hint }) = Select::inner(config, place, repository)?;
+    fn has(setting: &Setting, place: &Place, repository: &Repository) -> Result<Self, Refusal> {
+        let (select, Asked { min, max, hint }) = Select::inner(setting, place, repository)?;
 
         Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })
     }

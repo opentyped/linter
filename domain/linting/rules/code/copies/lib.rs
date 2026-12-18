@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict, code::Shape,
+    Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict, code::Shape,
     declaration::Kind,
 };
 
@@ -33,8 +33,8 @@ impl Body {
 /// A body, and a place in it.
 type Start = (usize, usize);
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let least: usize = config.prop("lines")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let least: usize = setting.property("lines")?;
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }

@@ -11,7 +11,7 @@
 //! letter or a digit. What is around it is as it is in the file, and is looked for everywhere in
 //! it: a place that only starts the same is another one. A text that is nowhere is a finding too.
 
-use sdk::{Config, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict};
+use sdk::{Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict};
 
 /// What is said somewhere.
 struct Said {
@@ -20,10 +20,10 @@ struct Said {
     value: String,
 }
 
-fn check(config: &Config, _: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let hint = config.prop::<Option<String>>("hint")?;
+fn check(setting: &Setting, _: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let hint = setting.property::<Option<String>>("hint")?;
     let (mut all, mut found) = (Vec::new(), Vec::new());
-    for inner in config.inside() {
+    for inner in setting.inside() {
         let words = inner.texts()?;
         let (path, patterns) = match words.as_slice() {
             [path, patterns @ ..] if inner.name() == "in" && !patterns.is_empty() => {

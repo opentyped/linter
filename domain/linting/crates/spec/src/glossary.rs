@@ -58,8 +58,6 @@
 //! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
 //! `linter accept` was last run: later checks tell only what is new.
 
-use crate::point::Point;
-
 /// What the spec's own words mean, as points: what this file starts with.
 #[derive(Clone, Debug)]
 pub struct Glossary(String);
@@ -75,8 +73,10 @@ impl Glossary {
     /// no point does.
     #[must_use]
     pub fn about(&self, word: &str) -> Option<String> {
-        let points: Vec<Point> =
-            self.points().into_iter().filter(|point| point.speaks_of(word)).collect();
+        // A point speaks of it with it in backticks, alone or as it starts a line, as `` `except "<path>"` ``.
+        let spans = [format!("`{word}`"), format!("`{word} ")];
+        let speaks = |point: &String| spans.iter().any(|span| point.contains(span));
+        let points: Vec<String> = self.points().into_iter().filter(speaks).collect();
         (!points.is_empty()).then(|| {
             let head = format!("`{word}` is a word of arch.spec itself; `linter describe arch.spec` has all of them.\n");
             let points = points.iter().map(|point| format!("- {point}"));
@@ -85,7 +85,7 @@ impl Glossary {
     }
 
     /// Its points, in order: each line that starts with `- `, with those that go on from it.
-    fn points(&self) -> Vec<Point> {
+    fn points(&self) -> Vec<String> {
         let mut points: Vec<String> = Vec::new();
         for line in self.0.lines() {
             match (line.strip_prefix("- "), points.last_mut()) {
@@ -97,13 +97,13 @@ impl Glossary {
                 _ => {}
             }
         }
-        points.into_iter().map(Point::from).collect()
+        points
     }
 }
 
 /// The one there is, kept in this file.
 impl Default for Glossary {
     fn default() -> Self {
-        Self(config::doc(include_str!("glossary.rs")))
+        Self(setting::about(include_str!("glossary.rs")))
     }
 }

@@ -23,22 +23,21 @@ pub fn format(text: &str) -> Result<String, Refusal> {
     let first = nodes.first().copied().map(leading).unwrap_or_default();
     // What is above the first line, and apart from it, is about all of it: it stays at the top.
     let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
-    let mut form = Form::default();
-    form.comments(&format!("{header}\n\n"), 0);
     // What is no word of the spec's own is a check.
     let section =
         |node: &KdlNode| Word::of(node.name().value()).map_or(Section::Checks, Word::section);
-    let mut nodes: Vec<(usize, Section, &KdlNode)> =
-        nodes.into_iter().enumerate().map(|(at, node)| (at, section(node), node)).collect();
-    nodes.sort_by_key(|(_, section, _)| *section);
-    let mut last = None;
-    for (at, section, node) in nodes {
+    let mut nodes: Vec<(Section, &str, &KdlNode)> = (nodes.iter().enumerate())
+        .map(|(at, node)| (section(node), if at == 0 { own } else { leading(node) }, *node))
+        .collect();
+    nodes.sort_by_key(|(section, ..)| *section);
+    let mut form = Form::default();
+    form.comments(&format!("{header}\n\n"), 0);
+    for (at, (section, above, node)) in nodes.iter().enumerate() {
         // A section is apart from the one before it, and the comments above its first line go with that line.
-        if last.is_some_and(|last| last != section) {
+        if at > 0 && nodes[at - 1].0 != *section {
             form.gap();
         }
-        form.line(node, if at == 0 { own } else { leading(node) }, 0);
-        last = Some(section);
+        form.node(node, above, 0);
     }
     form.comments(document.footer(), 0);
     Ok(form.text())
@@ -46,19 +45,25 @@ pub fn format(text: &str) -> Result<String, Refusal> {
 
 /// A spec as it is written in its one form, so far.
 #[derive(Default)]
-struct Form(String);
+struct Form {
+    /// What is written.
+    text: String,
+    /// Whether a blank line is owed before the next line: one, and none at the start of all, right after `{`, before
+    /// `}` or at the end.
+    owed: bool,
+}
 
 impl Form {
     /// Adds `node`, `depth` blocks in, with what is `above` it.
-    fn line(&mut self, node: &KdlNode, above: &str, depth: usize) {
+    fn node(&mut self, node: &KdlNode, above: &str, depth: usize) {
         self.comments(above, depth);
         let line = words(node).join(" ");
         let indent = INDENT.repeat(depth);
-        self.0.push_str(&wrapped(&words(node), &indent));
+        self.start(&wrapped(&words(node), &indent));
         if let Some(children) = node.children() {
             match inline(children).filter(|it| indent.len() + line.len() + it.len() + 4 <= WIDE) {
-                Some(inner) => self.0.extend([" { ", &inner, " }"]),
-                None if children.nodes().is_empty() => self.0.push_str(" {}"),
+                Some(inner) => self.text.extend([" { ", &inner, " }"]),
+                None if children.nodes().is_empty() => self.text.push_str(" {}"),
                 None => self.block(children, depth),
             }
         }
@@ -66,62 +71,55 @@ impl Form {
         let end = node.format().map(|it| it.terminator.as_str()).unwrap_or_default();
         let after = end.split('\n').next().unwrap_or_default().trim();
         if after.starts_with("//") {
-            self.0.extend([" ", after]);
+            self.text.extend([" ", after]);
         }
-        self.0.push('\n');
+        self.text.push('\n');
     }
 
     /// Adds `children`, the lines inside a line `depth` blocks in, each on its own line, in braces.
     fn block(&mut self, children: &KdlDocument, depth: usize) {
-        self.0.push_str(" {\n");
+        self.text.push_str(" {\n");
         for child in children.nodes() {
-            self.line(child, leading(child), depth + 1);
+            self.node(child, leading(child), depth + 1);
         }
-        self.comments(
-            children.format().map(|it| it.trailing.as_str()).unwrap_or_default(),
-            depth + 1,
-        );
+        let trailing = children.format().map(|it| it.trailing.as_str()).unwrap_or_default();
+        self.comments(trailing, depth + 1);
         // A block ends where its last line is.
-        while self.0.ends_with("\n\n") {
-            self.0.pop();
-        }
-        self.0.extend([INDENT.repeat(depth).as_str(), "}"]);
+        self.owed = false;
+        self.text.extend([INDENT.repeat(depth).as_str(), "}"]);
     }
 
-    /// Adds the comments in `text`, which is between two lines, `depth` blocks in. A line between stays, as one,
-    /// but at the start of a block.
+    /// Adds the comments in `text`, which is between two lines, `depth` blocks in; a line between them is owed.
     fn comments(&mut self, text: &str, depth: usize) {
-        let indent = INDENT.repeat(depth);
         let mut lines: Vec<&str> = text.split('\n').map(str::trim).collect();
         // What is after the last line break is no line: the indentation of what comes next.
         lines.pop();
-        let mut blank = false;
         for line in lines {
             if line.is_empty() {
-                blank = true;
-                continue;
-            }
-            if blank {
                 self.gap();
+            } else {
+                self.start(&format!("{}{line}\n", INDENT.repeat(depth)));
             }
-            blank = false;
-            self.0.extend([indent.as_str(), line, "\n"]);
-        }
-        if blank {
-            self.gap();
         }
     }
 
-    /// A line between what is written and what comes next: one, and none at the start of all or of a block.
+    /// Owes a line between what is written and what comes next.
     fn gap(&mut self) {
-        if !self.0.is_empty() && !self.0.ends_with("\n\n") && !self.0.ends_with("{\n") {
-            self.0.push('\n');
-        }
+        self.owed = true;
     }
 
-    /// What is written, ending in one line break, and not in a line between.
+    /// Starts a line with `text`, after the line between that is owed, but at the start of all or of a block.
+    fn start(&mut self, text: &str) {
+        if self.owed && !self.text.is_empty() && !self.text.ends_with("{\n") {
+            self.text.push('\n');
+        }
+        self.owed = false;
+        self.text.push_str(text);
+    }
+
+    /// What is written, ending in one line break: what is owed at the end is not.
     fn text(self) -> String {
-        format!("{}\n", self.0.trim_end())
+        if self.text.is_empty() { "\n".to_owned() } else { self.text }
     }
 }
 

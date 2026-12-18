@@ -1,15 +1,14 @@
 use crate::{
-    command::Command, line::Line, location::Location, module::Module, name::Name, node::Node,
-    reason::Reason, refusal::Refusal, word::Word,
+    line::Line, module::Module, name::Name, node::Node, permission::Permission, refusal::Refusal,
+    source::Source, word::Word,
 };
 
-/// What judges checks: the name they call it by, where its module is, and the commands it may run.
+/// What judges checks: the name they call it by, where its module is, and what it may run.
 #[derive(Clone, Debug)]
 pub struct Rule {
     name: Name,
-    location: Location,
-    commands: Vec<Command>,
-    line: Line,
+    source: Source,
+    permissions: Vec<Permission>,
 }
 
 impl Rule {
@@ -19,28 +18,38 @@ impl Rule {
     ///
     /// When it is not two texts, the first a word of the spec, or has a property or a line inside but `run`.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let texts = node.texts()?.try_into().ok();
-        let [name, location]: [&str; 2] =
-            texts.ok_or_else(|| node.refuse(Reason::Usage("rule \"<name>\" \"<url>\"")))?;
-        if Word::of(name).is_some() {
-            return Err(node.refuse(Reason::OwnWord(name.to_owned())));
-        }
-        node.properties_only(&[])?;
-        let commands = node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
-        let (name, location) = (Name::from(name), Location::from(location));
-        Ok(Self { name, location, commands: commands.concat(), line: node.line() })
+        // The lines inside are its `run`s, each read at its own line.
+        let [name, source] = node.read(&|_| false, |setting| {
+            let texts = setting.texts().map_err(|it| node.refuse(it))?;
+            let Ok(texts) = <[String; 2]>::try_from(texts) else {
+                return Err(node.refuse("rule \"<name>\" \"<url>\""));
+            };
+            match Word::of(&texts[0]) {
+                Some(word) => {
+                    Err(node.refuse(format!("`{}` is the spec's own word", word.as_str())))
+                }
+                None => Ok(texts),
+            }
+        })?;
+        let permissions =
+            node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
+        let (name, source) = (Name::from(name.as_str()), Source::new(source, node.line()));
+        Ok(Self { name, source, permissions: permissions.concat() })
     }
 
-    /// The commands of `node`, a `run` line inside a rule.
-    fn run(node: Node) -> Result<Vec<Command>, Refusal> {
+    /// The permissions of `node`, a `run` line inside a rule.
+    fn run(node: Node) -> Result<Vec<Permission>, Refusal> {
         if node.word() != "run" {
-            return Err(node.refuse(Reason::NotRun(node.word().to_owned())));
+            return Err(
+                node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))
+            );
         }
-        let commands = node.texts()?.into_iter().map(Command::read).collect::<Option<Vec<_>>>();
-        let commands = commands.filter(|commands| !commands.is_empty());
-        let commands = commands.ok_or_else(|| node.refuse(Reason::NoCommand))?;
-        node.only(&[])?;
-        Ok(commands)
+        node.read(&|_| true, |setting| {
+            let texts = setting.texts().map_err(|it| node.refuse(it))?;
+            let permissions = texts.iter().map(|text| Permission::read(text));
+            let permissions = permissions.collect::<Option<Vec<_>>>().filter(|all| !all.is_empty());
+            permissions.ok_or_else(|| node.refuse("`run` takes the commands the rule may run"))
+        })
     }
 
     /// What checks call it.
@@ -51,25 +60,25 @@ impl Rule {
 
     /// Where its module is.
     #[must_use]
-    pub fn location(&self) -> &Location {
-        &self.location
+    pub fn source(&self) -> &Source {
+        &self.source
     }
 
-    /// The commands it may run.
+    /// What it may run.
     #[must_use]
-    pub fn commands(&self) -> &[Command] {
-        &self.commands
+    pub fn permissions(&self) -> &[Permission] {
+        &self.permissions
     }
 
     /// It as a module the spec names.
     #[must_use]
     pub fn module(&self) -> Module<'_> {
-        Module::Rule(self.name.as_str(), self.location.as_str())
+        Module::Rule(self.name.as_str(), self.source.as_str())
     }
 
-    /// Its line in the spec.
+    /// Its line in the spec, where its source is written.
     #[must_use]
     pub fn line(&self) -> Line {
-        self.line
+        self.source.line()
     }
 }

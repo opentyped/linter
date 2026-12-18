@@ -138,7 +138,7 @@ impl Arch {
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let modules = self.modules(Some(&self.locked()?));
         let project = Arc::new(read(self.spec()?, &modules)?);
-        let read = |rule: &Rule| modules.module(rule.location().as_str());
+        let read = |rule: &Rule| modules.module(rule.source().as_str());
         let rules = ModuleMap::load(&engine()?, project.spec.rules(), read)?;
         host::lint(&project, &rules, trust)
     }

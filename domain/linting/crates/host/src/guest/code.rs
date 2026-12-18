@@ -139,7 +139,7 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
         graph::Target::File(file) => Target::File(path(file)),
         graph::Target::Several(files) => {
             let mut seen = HashSet::new();
-            let innermost = |file: &u32| layout.of(*file).last().map(|place| &place.instance);
+            let innermost = |file: &u32| layout.of(*file).last().map(|instance| &instance.path);
             let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
             Target::Several(one_each.map(path).collect())
         }

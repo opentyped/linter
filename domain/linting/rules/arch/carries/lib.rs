@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Line, Path, Place, Programs, Repository, Verdict,
+    Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
     dependency::{Purpose, Source},
     reference::Pattern,
 };
@@ -21,8 +21,8 @@ struct Way {
     through: Vec<String>,
 }
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.texts()?);
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let allowed = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
     for path in &place.files {

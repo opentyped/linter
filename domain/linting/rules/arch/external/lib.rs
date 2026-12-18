@@ -8,10 +8,10 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, reference::Pattern};
+use sdk::{Finding, Line, Path, Place, Programs, Repository, Setting, Verdict, reference::Pattern};
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.texts()?);
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let allowed = Pattern::from(setting.texts()?);
     let lost = place.code.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {
         return Err(format!("no manifest says what `{lost}` has from outside").into());

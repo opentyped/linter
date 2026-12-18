@@ -27,7 +27,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 /// that one has no more, that it stays.
 fn readdresses(spec: &Spec, catalog: &Catalog) -> (Vec<(String, String)>, BTreeSet<String>) {
     let (mut pairs, mut gone) = (BTreeSet::new(), BTreeSet::new());
-    for url in spec.modules().map(Module::location) {
+    for url in spec.modules().map(Module::source) {
         let Some((to, file)) = counterpart(url, catalog) else { continue };
         if catalog.entries.iter().any(|entry| entry.url == to) {
             pairs.insert((url.to_owned(), to));

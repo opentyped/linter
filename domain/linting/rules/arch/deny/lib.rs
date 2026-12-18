@@ -6,11 +6,11 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Place, Programs, Repository, Verdict, reference::Pattern};
+use sdk::{Finding, Place, Programs, Repository, Setting, Verdict, reference::Pattern};
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let denied = Pattern::from(config.texts()?);
-    let hint: Option<String> = config.prop("hint")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let denied = Pattern::from(setting.texts()?);
+    let hint: Option<String> = setting.property("hint")?;
     if denied.is_empty() {
         return Err("`deny` denies nothing".into());
     }

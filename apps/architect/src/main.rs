@@ -50,7 +50,7 @@ fn main() -> Result<ExitCode> {
             let asked =
                 team.names().filter(|name| names.is_empty() || names.contains(&name.to_string()));
             for name in asked {
-                for note in &index.store.notes().find_by_author(name.as_ref())? {
+                for note in &index.store().notes().find_by_author(name.as_ref())? {
                     line(&noted(note));
                 }
             }

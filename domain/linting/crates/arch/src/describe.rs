@@ -14,7 +14,7 @@ pub fn describe(arch: &Arch, name: &str) -> Result<Option<String>> {
     let spec = arch.spec()?;
     let modules = arch.modules(arch.read::<Lock>()?.as_ref());
     if let Some(rule) = spec.rules().get(&Name::from(name)) {
-        let wasm = modules.module(rule.location().as_str())?;
+        let wasm = modules.module(rule.source().as_str())?;
         return host::describe(&engine()?, &wasm).map(Some);
     }
     for found in definitions(spec.languages(), &modules) {

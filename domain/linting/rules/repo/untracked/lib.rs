@@ -5,13 +5,13 @@
 //! untracked max=20
 //! ```
 
-use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
+use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
 
 /// How many files are told by name: enough to know what they are.
 const TOLD: usize = 5;
 
-fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
-    let max: usize = config.prop("max")?;
+fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verdict {
+    let max: usize = setting.property("max")?;
     let files = &place.untracked;
     if files.len() <= max {
         return Ok(Vec::new());

@@ -63,7 +63,7 @@ impl Word {
         match self {
             Self::Language => Section::Languages,
             Self::Rule | Self::Architect => Section::Rules,
-            Self::Tests | Self::Ignore => Section::Paths,
+            Self::Tests | Self::Ignore => Section::Scopes,
             Self::Layer => Section::Layers,
             Self::Describe | Self::Model => Section::Checks,
         }

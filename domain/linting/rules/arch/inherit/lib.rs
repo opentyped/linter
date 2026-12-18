@@ -10,12 +10,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Dependency, Finding, Place, Programs, Repository, Verdict,
+    Dependency, Finding, Place, Programs, Repository, Setting, Verdict,
     dependency::{Purpose, Source},
     manifest::Offer,
 };
 
-fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
     let mut taken = BTreeSet::new();
     for path in &place.files {

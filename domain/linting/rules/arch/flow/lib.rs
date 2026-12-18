@@ -18,9 +18,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Layer, Place, Programs, Repository, Verdict};
+use sdk::{Finding, Layer, Place, Programs, Repository, Setting, Verdict};
 
-fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
     for path in &place.files {
         let instances = repository.file(path).instances;

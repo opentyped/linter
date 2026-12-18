@@ -9,9 +9,9 @@ description = "What a rule is written with"
 doctest = false
 
 [dependencies]
-config.workspace = true
 globset.workspace = true
 serde_json.workspace = true
+setting.workspace = true
 wit-bindgen.workspace = true
 word.workspace = true
 

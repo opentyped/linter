@@ -6,9 +6,9 @@
 //! layer "sdk" "sdk/*" { owned }
 //! ```
 
-use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
+use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
 
-fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let depth = place.layer.depth();
     let lost = place.code.iter().filter(|path| repository.file(path).instances.len() <= depth);
     let tell = |path: &Path| {

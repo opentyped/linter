@@ -17,7 +17,7 @@ impl<'a> Excepts<'a> {
     /// Lets `finding` stand when one of the globs matches its path.
     pub(crate) fn let_stand(&mut self, finding: &Finding) -> bool {
         let path = Path::from(&*finding.path);
-        let held = self.check.excepts().iter().any(|except| except.patterns().holds(&path));
+        let held = self.check.excepts().iter().any(|except| except.globs().holds(&path));
         if held {
             self.covered.push(path);
         }
@@ -28,7 +28,7 @@ impl<'a> Excepts<'a> {
     pub(crate) fn faults(self) -> Vec<Fault<'a>> {
         let excepts = self.check.excepts().iter();
         let faults =
-            excepts.map(|except| Fault::unmatched(except.patterns(), except.line(), &self.covered));
+            excepts.map(|except| Fault::unmatched(except.globs(), except.line(), &self.covered));
         faults.flatten().collect()
     }
 }
