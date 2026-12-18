@@ -22,7 +22,7 @@ pub struct File {
     /// Whether the repository has it: one that Git ignores too.
     pub exists: bool,
     /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
-    pub code: bool,
+    pub is_code: bool,
     /// The instances of the layers it is in, the outermost first.
     pub instances: Instances,
     /// The package it is in, when a manifest above it says.
@@ -36,7 +36,7 @@ impl File {
         Self {
             path: path.clone(),
             exists: files::exists(text),
-            code: files::is_known(text),
+            is_code: files::is_known(text),
             instances: files::places(text).into_iter().map(Instance::from).collect(),
             package: packages::packaged(text).map(Package::from),
         }

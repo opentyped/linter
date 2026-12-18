@@ -39,7 +39,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
 /// code left out; every line of what is no code.
 fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Refusal> {
     let file = repository.file(path);
-    if !file.code {
+    if !file.is_code {
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
