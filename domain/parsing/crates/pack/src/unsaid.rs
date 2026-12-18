@@ -1,4 +1,4 @@
-use crate::bindings::opentyped::packages::{
+use crate::module::bindings::opentyped::packages::{
     aliases::Aliasing,
     manifests::{Manifest, Workspace},
 };

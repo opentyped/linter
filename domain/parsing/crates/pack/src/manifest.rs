@@ -1,4 +1,4 @@
-use crate::bindings::opentyped::packages::manifests::{
+use crate::module::bindings::opentyped::packages::manifests::{
     Dependency, Manifest, Parent, Purpose, Reach, Replacement, Source, Version, Workspace,
 };
 
