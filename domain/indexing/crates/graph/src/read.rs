@@ -1,4 +1,4 @@
-//! The text of the files of a project, read for what search is made of.
+//! The text of the files of a project, read for what search and mentions are made of.
 
 use std::{fs, path::Path};
 

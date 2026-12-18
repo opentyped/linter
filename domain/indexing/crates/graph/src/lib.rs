@@ -9,9 +9,11 @@ mod declaration;
 mod file;
 mod graph;
 mod link;
+mod mention;
 mod module;
 mod occurrence;
 mod package;
+mod read;
 mod reference;
 mod resolve;
 mod search;
@@ -30,6 +32,7 @@ pub use lang::{
         piece::Shape,
     },
 };
+pub use mention::Mention;
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};
-pub use search::{Document, Mention, Terms};
+pub use search::{Document, Terms};

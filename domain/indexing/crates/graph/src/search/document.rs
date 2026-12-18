@@ -10,8 +10,8 @@ use lang::{
     unit::{declaration::Kind, piece::Shape},
 };
 
-use super::{Terms, read::read};
-use crate::{File, Graph};
+use super::Terms;
+use crate::{File, Graph, read::read};
 
 /// How often the name of something counts as said in it.
 const NAMED: usize = 3;
