@@ -8,8 +8,9 @@ use wasmtime::{
 };
 use wasmtime_wasi::p2::add_to_linker_sync;
 
-use super::{Guest, rejection::Rejection, run::Run};
+use super::{Guest, rejection::Rejection};
 use crate::{
+    answer::Answer,
     bindings::{Request, Rule, RulePre},
     layout::Layout,
     repository::Repository,
@@ -43,21 +44,21 @@ impl Module {
         Ok(Self { ready, permissions: rule.permissions().to_vec() })
     }
 
-    /// Runs it as a guest in `repository`, laid out in `layout`, on `request`, where its
-    /// permissions let it run commands: what it found, and the permissions it used.
+    /// Runs it as a guest in `repository`, laid out in `layout`, where its permissions let it
+    /// run commands, and asks it `request`: what it found, and the permissions it used.
     pub(crate) fn check(
         &self,
         repository: &Arc<Repository>,
         layout: &Arc<Layout>,
         request: &Request,
-    ) -> Result<Run> {
-        let run = || -> wasmtime::Result<_> {
+    ) -> Result<Answer> {
+        let ask = || -> wasmtime::Result<_> {
             let guest = Guest::new(repository, layout, &self.permissions)?;
             let mut store = Store::new(self.ready.engine(), guest);
             let found = self.ready.instantiate(&mut store)?.call_check(&mut store, request)?;
-            Ok(found.map(|found| Run { found, used: store.into_data().used() }))
+            Ok(found.map(|found| Answer { found, used: store.into_data().used() }))
         };
-        run().map_err(|error| told(&error))?.map_err(|error| anyhow!(error))
+        ask().map_err(|error| told(&error))?.map_err(|error| anyhow!(error))
     }
 }
 

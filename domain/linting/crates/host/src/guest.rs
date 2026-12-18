@@ -9,7 +9,6 @@ mod process;
 mod program;
 mod refusal;
 mod rejection;
-pub(crate) mod run;
 
 use std::sync::Arc;
 

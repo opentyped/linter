@@ -7,7 +7,7 @@ use graph::{File, Graph, Suppression};
 use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
 
 use super::{finding::Finding, line::Line};
-use crate::{guest::run::Run, layout::Layout};
+use crate::{answer::Answer, layout::Layout};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -115,18 +115,19 @@ impl<'a> Fault<'a> {
         spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
-    /// The commands a rule may run, and none of its checks that `ran` asked for. A rule none
-    /// of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Run)]) -> Vec<Self> {
+    /// The commands a rule may run, and none of its checks that `answered` asked for. A rule
+    /// none of whose checks ran is not judged so.
+    pub(crate) fn unused_permissions(spec: &'a Spec, answered: &[(&Check, Answer)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in spec.rules().iter() {
-            let of_rule = ran.iter().filter(|(check, _)| check.rule() == rule.name());
-            let runs: Vec<&Run> = of_rule.map(|(_, run)| run).collect();
-            if runs.is_empty() {
+            let of_rule = answered.iter().filter(|(check, _)| check.rule() == rule.name());
+            let answers: Vec<&Answer> = of_rule.map(|(_, answer)| answer).collect();
+            if answers.is_empty() {
                 continue;
             }
-            let is_used =
-                |permission: &&Permission| runs.iter().any(|run| run.used.contains(permission));
+            let is_used = |permission: &&Permission| {
+                answers.iter().any(|answer| answer.used.contains(permission))
+            };
             let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
         }

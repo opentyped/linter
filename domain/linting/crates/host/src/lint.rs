@@ -5,8 +5,9 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule};
 
 use crate::{
+    answer::Answer,
     bindings::Request,
-    guest::{modules::ModuleMap, run::Run},
+    guest::modules::ModuleMap,
     layout::Layout,
     report::{Report, comments::Comments, excepts::Excepts, fault::Fault, finding::Finding},
     repository::Repository,
@@ -25,24 +26,25 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
     let (asked, unasked): (Vec<&Rule>, _) = spec.rules().iter().partition(|rule| trust.lets(rule));
     let is_asked = |check: &&Check| asked.iter().any(|rule| rule.name() == check.rule());
     let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();
-    let run = |check: &&Check| run(check, repository, &layout, modules);
-    let runs: Vec<Result<Option<Run>>> = checks.par_iter().map(run).collect();
+    let ask = |check: &&Check| ask(check, repository, &layout, modules);
+    let answers: Vec<Result<Option<Answer>>> = checks.par_iter().map(ask).collect();
     // All are collected first, so that the failure told is the first in the spec's order.
-    let runs: Vec<Option<Run>> = runs.into_iter().collect::<Result<_>>()?;
-    let ran = checks.into_iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
+    let answers: Vec<Option<Answer>> = answers.into_iter().collect::<Result<_>>()?;
+    let answered = checks.into_iter().zip(answers);
+    let answered = answered.filter_map(|(check, answer)| Some((check, answer?)));
     let unasked = unasked.iter().map(|rule| rule.name().to_string()).collect();
-    Ok(judge(repository, &layout, ran.collect(), unasked))
+    Ok(judge(repository, &layout, answered.collect(), unasked))
 }
 
-/// What the rule of `check` found and used, run as a guest in `repository`, laid out in
-/// `layout`; nothing when its layer has no file. One that fails stops no other.
-fn run(
+/// What the rule of `check` answers, run as a guest in `repository`, laid out in `layout`;
+/// nothing when its layer has no file. One that fails stops no other.
+fn ask(
     check: &Check,
     repository: &Arc<Repository>,
     layout: &Arc<Layout>,
     modules: &ModuleMap,
-) -> Result<Option<Run>> {
-    let ran = || -> Result<Option<Run>> {
+) -> Result<Option<Answer>> {
+    let answer = || -> Result<Option<Answer>> {
         let module = modules.get(check.rule()).context("its module is not loaded")?;
         let request = Request::new(check, repository, layout)?;
         if request.files.is_empty() {
@@ -50,25 +52,25 @@ fn run(
         }
         module.check(repository, layout, &request).map(Some)
     };
-    ran().with_context(|| format!("{}: {}", check.line(), check.rule()))
+    answer().with_context(|| format!("{}: {}", check.line(), check.rule()))
 }
 
-/// What the checks that `ran` found, as comments and the spec's excepts let it stand, and what
-/// the host finds itself of `repository`, laid out in `layout`; `unasked` are the rules that
-/// were not asked.
+/// What the checks that `answered` found, as comments and the spec's excepts let it stand, and
+/// what the host finds itself of `repository`, laid out in `layout`; `unasked` are the rules
+/// that were not asked.
 fn judge(
     repository: &Repository,
     layout: &Layout,
-    ran: Vec<(&Check, Run)>,
+    answered: Vec<(&Check, Answer)>,
     unasked: Vec<String>,
 ) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
-    let mut faults = Fault::unused_permissions(spec, &ran);
+    let mut faults = Fault::unused_permissions(spec, &answered);
     let mut comments = Comments::new(&graph.files, spec.rules());
-    for (check, run) in ran {
+    for (check, answer) in answered {
         let mut excepts = Excepts::new(check);
-        for finding in run.found.into_iter().map(|found| Finding::placed(found, check)) {
+        for finding in answer.found.into_iter().map(|found| Finding::placed(found, check)) {
             // Comments first: an except that covers only what they let off covers nothing.
             if comments.let_off(&finding) || excepts.let_stand(&finding) {
                 report.excepted.push(finding);
