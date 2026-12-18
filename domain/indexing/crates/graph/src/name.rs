@@ -1,9 +1,11 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
+mod role;
 mod terms;
 
 use lang::{Imports, Language, Path};
 
+pub(crate) use role::Role;
 pub use terms::Terms;
 pub(crate) use terms::is_letter;
 

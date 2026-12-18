@@ -2,14 +2,15 @@
 
 use std::{collections::HashMap, ops::Range};
 
-use lang::{Kind, Named, Node, Part, Path, Space, Types};
+use lang::{Kind, Named, Node, Part, Path, Types};
 
 use crate::{
     Graph, Name, Target,
     index::Index,
     meaning::Meaning,
+    name::Role,
     name::is_letter,
-    scope::{Scope, Site, Wanted},
+    scope::{Scope, Site},
 };
 
 /// The types of a file's declarations, looked up.
@@ -77,7 +78,7 @@ fn owners(index: &Index, at: u32) -> Vec<(u32, u32)> {
 fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
     let file = &index.code.graph.files[index.code.file(node) as usize];
     let site = Site {
-        wanted: Wanted::Name(Space::Type),
+        role: Role::Type,
         ..Site::new(Scope::of(&index.code, node), file.language.as_ref()?)
     };
     let (name, rooted) = site.language.imports().unrooted(name);

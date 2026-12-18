@@ -2,12 +2,13 @@
 
 use std::collections::HashSet;
 
-use lang::{Inherited, Kind, Path, Space};
+use lang::{Inherited, Kind, Path};
 
 use crate::{
     Target,
     code::Code,
-    scope::{Scope, Site, Wanted},
+    name::Role,
+    scope::{Scope, Site},
     whole::Whole,
 };
 
@@ -59,7 +60,7 @@ impl Ancestry<'_, '_> {
             let path = Path { text: text.to_owned(), member: None, rooted };
             // What it extends is said outside it.
             let site = Site {
-                wanted: Wanted::Name(Space::Type),
+                role: Role::Type,
                 arity,
                 ..Site::new(Scope::of(self.code, parent), language)
             };

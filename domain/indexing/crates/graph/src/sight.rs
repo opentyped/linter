@@ -1,11 +1,12 @@
 //! What is declared by its whole name, as far as it can be seen from where a name is written.
 
-use lang::{Around, Space};
+use lang::Around;
 
 use crate::{
     borders::Borders,
     declarations::{Declarations, Namespace},
-    scope::{Scope, Site, Wanted},
+    name::Role,
+    scope::{Scope, Site},
     whole::Whole,
 };
 
@@ -123,7 +124,7 @@ impl<'i> Sight<'i> {
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
         let flat = site.language.imports().scope.around == Around::Nothing;
-        let value = site.wanted == Wanted::Name(Space::Value);
+        let value = site.role == Role::Value;
         let least = if flat { parts.len() - usize::from(value && parts.len() > 1) } else { 1 };
         (least..=parts.len()).rev().find_map(|used| {
             let name = [base, &parts[..used]].concat();
@@ -142,7 +143,7 @@ impl<'i> Sight<'i> {
             }
             let node = site.pick(&nodes, left)?;
             let found = Whole::named([base, parts].concat());
-            let known = !left || site.wanted != Wanted::Name(Space::Type);
+            let known = !left || site.role != Role::Type;
             let Whole { target, to, .. } =
                 site.scope.code.parts.found(site.scope.code.graph, &[node]);
             Some(if known { Whole { target, to, ..found } } else { found })

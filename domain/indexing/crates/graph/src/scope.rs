@@ -4,7 +4,7 @@ use std::iter::{once, successors};
 
 use lang::{Binding, Gives, Kind, Language, Names, Node, Space};
 
-use crate::{File, code::Code, whole::Whole};
+use crate::{File, code::Code, name::Role, whole::Whole};
 
 /// A place in the code, with names of its own.
 #[derive(Clone, Copy)]
@@ -104,22 +104,6 @@ impl<'a> Scope<'a> {
     }
 }
 
-/// What a name is wanted as, where it is written.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Wanted {
-    /// A path to something that has members, as an import names one.
-    Path,
-    /// Something of a space: a type, a value, a member.
-    Name(Space),
-}
-
-impl Wanted {
-    /// As what is named is said to be: without a space, a path.
-    pub(crate) fn of(space: Option<Space>) -> Self {
-        space.map_or(Self::Path, Self::Name)
-    }
-}
-
 /// Where a name is written.
 #[derive(Clone, Copy)]
 pub(crate) struct Site<'a> {
@@ -128,7 +112,7 @@ pub(crate) struct Site<'a> {
     /// Its first byte; 0 is before everything that is known only after something else.
     pub(crate) at: usize,
     /// What it is the name of.
-    pub(crate) wanted: Wanted,
+    pub(crate) role: Role,
     /// Whether it is meant as outside of its scope.
     pub(crate) outside: bool,
     /// Of how many others what is named is, when that is known and counts.
@@ -138,7 +122,7 @@ pub(crate) struct Site<'a> {
 impl<'a> Site<'a> {
     /// Where something is imported in `scope`.
     pub(crate) const fn new(scope: Scope<'a>, language: &'a Language) -> Self {
-        Self { scope, language, at: 0, wanted: Wanted::Path, outside: false, arity: None }
+        Self { scope, language, at: 0, role: Role::Path, outside: false, arity: None }
     }
 
     /// The same, where `binding` has what it names.
@@ -158,24 +142,22 @@ impl<'a> Site<'a> {
 
     /// The same name, as one that has what is named inside it.
     pub(crate) fn around(self) -> Self {
-        Self { wanted: Wanted::Path, arity: self.arity.map(|_| 0), ..self }
+        Self { role: Role::Path, arity: self.arity.map(|_| 0), ..self }
     }
 
     /// Whether what is named here can be `one`: where a type is meant, a type of as many others. A
     /// language without classes means its modules.
     pub(crate) fn fits(self, one: Scope) -> bool {
         let kind = one.node.kind;
-        let is_type = kind.is_type() || kind == Kind::TypeAlias;
-        let module = kind == Kind::Module && self.language.lacks("class");
-        let counts = self.arity.filter(|_| is_type);
-        (self.wanted != Wanted::Name(Space::Type) || is_type || module)
+        let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
+        self.role.fits(kind, self.language)
             && counts.is_none_or(|arity| one.code.arity.of(one.node.id) == arity)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
     /// thing that is called so and has members of its own.
     pub(crate) fn pick(self, nodes: &[u32], left: bool) -> Option<u32> {
-        if self.wanted == Wanted::Name(Space::Type) && !left {
+        if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
         let graph = self.scope.code.graph;
