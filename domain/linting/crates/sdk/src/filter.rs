@@ -7,7 +7,7 @@ use glob::Glob;
 use crate::{Finding, Path};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
-/// takes nothing, and is what is wrong with the spec.
+/// takes nothing, and is a fault of the spec.
 #[derive(Clone, Debug, Default)]
 pub struct Filter(Option<Vec<Result<Glob, Finding>>>);
 
@@ -37,7 +37,7 @@ impl Filter {
     }
 }
 
-/// That `glob` takes none of `paths`, when it does not: where it would in every directory, that is what was
+/// That `glob` takes none of `paths`, when so: where it would take some in every directory, that is what was
 /// meant.
 fn unmatched(glob: &Glob, paths: &[Path]) -> Option<Finding> {
     if paths.iter().any(|path| glob.matches(path)) {
