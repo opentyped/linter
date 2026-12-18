@@ -2,13 +2,13 @@ use host::Finding;
 
 /// A finding without its line: the same one after the code around it moved.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Problem {
+pub(crate) struct Problem {
     /// The rule that says so.
-    pub rule: String,
+    pub(crate) rule: String,
     /// Where.
-    pub path: String,
+    pub(crate) path: String,
     /// What is wrong.
-    pub message: String,
+    pub(crate) message: String,
 }
 
 impl From<&Finding> for Problem {

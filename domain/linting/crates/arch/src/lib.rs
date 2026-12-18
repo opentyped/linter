@@ -26,7 +26,6 @@ pub use host::{Finding, Line, Report, Repository, Trust, locate};
 pub use init::init;
 pub use lock::lock;
 pub use place::place;
-pub use problem::Problem;
 pub use readdress::readdress;
 pub use spec::{DigestMap, Lock, Stored};
 pub use upgrade::upgrade;
