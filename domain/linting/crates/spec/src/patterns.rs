@@ -11,9 +11,10 @@ impl Patterns {
     ///
     /// # Errors
     ///
-    /// With the first that is no pattern.
-    pub fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<Self, &'a str> {
-        let read = |text| Pattern::read(text).ok_or(text);
+    /// That the first that is no pattern is none.
+    pub fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+        let read =
+            |text| Pattern::read(text).ok_or_else(|| format!("`{text}` is not a path pattern"));
         texts.into_iter().map(read).collect::<Result<_, _>>().map(Self)
     }
 

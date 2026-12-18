@@ -1,6 +1,6 @@
 use kdl::KdlDocument;
 
-use crate::{line::Line, node::Node, reason::Reason, refusal::Refusal, word::Word};
+use crate::{line::Line, node::Node, refusal::Refusal, word::Word};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]
@@ -20,7 +20,7 @@ impl<'a> Document<'a> {
             let problem = error.diagnostics.first();
             let line = Line::at(text, problem.map_or(0, |problem| problem.span.offset()));
             let said = problem.map_or_else(|| error.to_string(), ToString::to_string);
-            Refusal::new(line, Reason::Kdl(said))
+            Refusal::new(line, said)
         })?;
         Ok(Self { kdl, text })
     }

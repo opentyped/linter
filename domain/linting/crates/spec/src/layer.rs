@@ -2,7 +2,7 @@ use config::Level;
 
 use crate::{
     description::Description, file::File, instance::Instance, line::Line, name::Name, node::Node,
-    patterns::Patterns, reason::Reason, refusal::Refusal,
+    patterns::Patterns, refusal::Refusal,
 };
 
 /// A part of the repository, named, and the layers inside it.
@@ -26,15 +26,15 @@ impl Layer {
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
         let texts = node.texts()?;
         let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty()) else {
-            return Err(node.refuse(Reason::Usage("layer \"<name>\" \"<path>\"…")));
+            return Err(node.refuse("layer \"<name>\" \"<path>\"…"));
         };
         node.properties_only(&[])?;
         let patterns = Patterns::read(paths.iter().copied());
-        let patterns = patterns.map_err(|path| node.refuse(Reason::Pattern(path.to_owned())))?;
+        let patterns = patterns.map_err(|it| node.refuse(it))?;
         let describes: Vec<Node> =
             node.inside().into_iter().filter(|inner| inner.word() == "describe").collect();
         if let [_, second, ..] = describes[..] {
-            return Err(second.refuse(Reason::TwiceDescribed((*name).to_owned())));
+            return Err(second.refuse(format!("`{name}` is described twice")));
         }
         let description =
             describes.first().map(|describe| Description::read(*describe)).transpose()?;

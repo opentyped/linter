@@ -1,4 +1,4 @@
-use crate::{line::Line, location::Location, node::Node, reason::Reason, refusal::Refusal};
+use crate::{line::Line, location::Location, node::Node, refusal::Refusal};
 
 /// An architect of the repository's own: where its file is.
 #[derive(Clone, Debug)]
@@ -15,7 +15,7 @@ impl Architect {
     /// When it is not one text, and nothing else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         let [location] = node.texts()?[..] else {
-            return Err(node.refuse(Reason::Usage("`architect` takes one name")));
+            return Err(node.refuse("`architect` takes one name"));
         };
         node.only(&[])?;
         Ok(Self { location: Location::from(location), line: node.line() })

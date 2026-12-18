@@ -1,4 +1,4 @@
-use crate::{line::Line, node::Node, patterns::Patterns, reason::Reason, refusal::Refusal};
+use crate::{line::Line, node::Node, patterns::Patterns, refusal::Refusal};
 
 /// A `tests` line: paths, from the root, that are test code beside what a language says is.
 #[derive(Clone, Debug)]
@@ -14,8 +14,7 @@ impl Tests {
     ///
     /// When a path is no pattern, or it has a property or a line inside.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let patterns = Patterns::read(node.texts()?)
-            .map_err(|path| node.refuse(Reason::Pattern(path.to_owned())))?;
+        let patterns = Patterns::read(node.texts()?).map_err(|it| node.refuse(it))?;
         node.only(&[])?;
         Ok(Self { patterns, line: node.line() })
     }

@@ -1,6 +1,4 @@
-use crate::{
-    line::Line, location::Location, module::Module, node::Node, reason::Reason, refusal::Refusal,
-};
+use crate::{line::Line, location::Location, module::Module, node::Node, refusal::Refusal};
 
 /// A language files are read in: where its file is.
 #[derive(Clone, Debug)]
@@ -17,7 +15,7 @@ impl Language {
     /// When it is not one text, and nothing else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         let [location] = node.texts()?[..] else {
-            return Err(node.refuse(Reason::Usage("`language` takes one name")));
+            return Err(node.refuse("`language` takes one name"));
         };
         node.only(&[])?;
         Ok(Self { location: Location::from(location), line: node.line() })

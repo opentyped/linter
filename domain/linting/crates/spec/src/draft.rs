@@ -5,8 +5,8 @@ use config::Level;
 use crate::{
     architect::Architect, chain::Chain, check::Check, checks::Checks, document::Document,
     ignore::Ignore, language::Language, layer::Layer, layers::Layers, location::Location,
-    module::Module, node::Node, reason::Reason, refusal::Refusal, rule::Rule, rules::Rules,
-    tests::Tests, word::Word,
+    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, tests::Tests,
+    word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
@@ -87,7 +87,7 @@ impl Draft {
         for node in nodes {
             let Some(layer) = self.read_line(*node, around, level)? else { continue };
             if layers.iter().any(|known| known.name() == layer.name()) {
-                return Err(node.refuse(Reason::TwiceLayer(layer.name().to_string())));
+                return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
             }
             layers.push(layer);
         }
@@ -103,9 +103,13 @@ impl Draft {
     ) -> Result<Option<Layer>, Refusal> {
         let word = Word::of(node.word());
         match word {
-            Some(Word::Model) => return Err(node.refuse(Reason::Model)),
+            Some(Word::Model) => {
+                return Err(node.refuse(
+                    "`model` is not said here since 0.1.4, as `search` has its own: remove it",
+                ));
+            }
             Some(word) if !around.names().is_empty() && !word.said_inside() => {
-                return Err(node.refuse(Reason::Outside(word.as_str().to_owned())));
+                return Err(node.refuse(format!("`{}` belongs outside every layer", word.as_str())));
             }
             Some(Word::Layer) => {
                 let layer = Layer::read(node, level)?;
@@ -139,9 +143,7 @@ fn add_new<T>(
     node: Node,
 ) -> Result<(), Refusal> {
     if all.iter().any(|known| location(known) == location(&one)) {
-        return Err(
-            node.refuse(Reason::TwiceNamed(node.word().to_owned(), location(&one).to_string()))
-        );
+        return Err(node.refuse(format!("{} `{}` is given twice", node.word(), location(&one))));
     }
     all.push(one);
     Ok(())

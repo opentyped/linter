@@ -1,6 +1,6 @@
 use std::{ops::Deref, str::FromStr};
 
-use crate::{draft::Draft, reason::Reason, refusal::Refusal};
+use crate::{draft::Draft, refusal::Refusal};
 
 /// What `arch.spec` says: a draft whose every check calls a rule it declares.
 #[derive(Clone, Debug)]
@@ -18,8 +18,12 @@ impl TryFrom<Draft> for Spec {
     /// `draft`, when it declares every rule its checks call.
     fn try_from(draft: Draft) -> Result<Self, Self::Error> {
         let undeclared = draft.undeclared().next();
-        let refusal = undeclared
-            .map(|check| Refusal::new(check.line(), Reason::Undeclared(check.rule().to_string())));
+        let refusal = undeclared.map(|check| {
+            Refusal::new(
+                check.line(),
+                format!("no `rule \"{0}\" \"<url>\"` is declared: linter add {0}", check.rule()),
+            )
+        });
         refusal.map_or(Ok(Self(draft)), Err)
     }
 }

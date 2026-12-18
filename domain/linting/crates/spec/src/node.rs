@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use config::Config;
 use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
 
-use crate::{line::Line, reason::Reason, refusal::Refusal, value};
+use std::fmt::Display;
+
+use crate::{line::Line, refusal::Refusal, value};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -46,8 +48,8 @@ impl<'a> Node<'a> {
     }
 
     /// That it is wrong so, at its line.
-    pub(crate) fn refuse(self, reason: Reason) -> Refusal {
-        Refusal::new(self.line(), reason)
+    pub(crate) fn refuse(self, message: impl Display) -> Refusal {
+        Refusal::new(self.line(), message)
     }
 
     /// Its arguments, all of them texts.
@@ -59,10 +61,9 @@ impl<'a> Node<'a> {
         let arguments = self.kdl.entries().iter().filter(|entry| entry.name().is_none());
         let text = |entry: &'a KdlEntry| {
             let value = entry.value().to_string();
-            entry
-                .value()
-                .as_string()
-                .ok_or_else(|| self.refuse(Reason::NotText(self.word().to_owned(), value)))
+            entry.value().as_string().ok_or_else(|| {
+                self.refuse(format!("`{}`: expected text, found {value}", self.word()))
+            })
         };
         arguments.map(text).collect()
     }
@@ -75,7 +76,7 @@ impl<'a> Node<'a> {
     pub(crate) fn paths(self) -> Result<Vec<&'a str>, Refusal> {
         let texts = self.texts()?;
         if texts.is_empty() {
-            return Err(self.refuse(Reason::NoPath(self.word().to_owned())));
+            return Err(self.refuse(format!("`{}` names no path", self.word())));
         }
         Ok(texts)
     }
@@ -88,7 +89,7 @@ impl<'a> Node<'a> {
     pub(crate) fn reason(self) -> Result<String, Refusal> {
         let reason = self.kdl.get("reason").and_then(KdlValue::as_string);
         let reason = reason.filter(|reason| !reason.trim().is_empty()).map(str::to_owned);
-        reason.ok_or_else(|| self.refuse(Reason::Unexplained(self.word().to_owned())))
+        reason.ok_or_else(|| self.refuse(format!("`{}` needs a reason", self.word())))
     }
 
     /// Nothing, when it has no property but of `keys`.
@@ -100,7 +101,7 @@ impl<'a> Node<'a> {
         let mut named = self.kdl.entries().iter().filter_map(KdlEntry::name);
         let other = named.find(|key| !keys.contains(&key.value()));
         let refuse = |key: &KdlIdentifier| {
-            self.refuse(Reason::Property(self.word().to_owned(), key.value().to_owned()))
+            self.refuse(format!("`{}` has no property `{}`", self.word(), key.value()))
         };
         other.map_or(Ok(()), |key| Err(refuse(key)))
     }
@@ -113,8 +114,9 @@ impl<'a> Node<'a> {
     pub(crate) fn only(self, keys: &[&str]) -> Result<(), Refusal> {
         self.properties_only(keys)?;
         let inner = self.kdl.iter_children().next().map(|inner| inner.name().value().to_owned());
-        inner
-            .map_or(Ok(()), |inner| Err(self.refuse(Reason::Inside(self.word().to_owned(), inner))))
+        inner.map_or(Ok(()), |inner| {
+            Err(self.refuse(format!("`{}` has nothing inside it, not `{inner}`", self.word())))
+        })
     }
 
     /// It as a rule reads it, with the lines inside it that `keep` keeps, and all inside those.
@@ -131,9 +133,10 @@ impl<'a> Node<'a> {
                 continue;
             };
             if properties.insert(key.value().to_owned(), value).is_some() {
-                return Err(self.refuse(Reason::TwiceProperty(
-                    self.word().to_owned(),
-                    key.value().to_owned(),
+                return Err(self.refuse(format!(
+                    "`{}` says `{}=` twice",
+                    self.word(),
+                    key.value()
                 )));
             }
         }

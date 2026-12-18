@@ -1,6 +1,6 @@
 use crate::{
     command::Command, line::Line, location::Location, module::Module, name::Name, node::Node,
-    reason::Reason, refusal::Refusal, word::Word,
+    refusal::Refusal, word::Word,
 };
 
 /// What judges checks: the name they call it by, where its module is, and the commands it may run.
@@ -21,9 +21,9 @@ impl Rule {
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         let texts = node.texts()?.try_into().ok();
         let [name, location]: [&str; 2] =
-            texts.ok_or_else(|| node.refuse(Reason::Usage("rule \"<name>\" \"<url>\"")))?;
+            texts.ok_or_else(|| node.refuse("rule \"<name>\" \"<url>\""))?;
         if Word::of(name).is_some() {
-            return Err(node.refuse(Reason::OwnWord(name.to_owned())));
+            return Err(node.refuse(format!("`{name}` is the spec's own word")));
         }
         node.properties_only(&[])?;
         let commands = node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
@@ -34,11 +34,14 @@ impl Rule {
     /// The commands of `node`, a `run` line inside a rule.
     fn run(node: Node) -> Result<Vec<Command>, Refusal> {
         if node.word() != "run" {
-            return Err(node.refuse(Reason::NotRun(node.word().to_owned())));
+            return Err(
+                node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))
+            );
         }
         let commands = node.texts()?.into_iter().map(Command::read).collect::<Option<Vec<_>>>();
         let commands = commands.filter(|commands| !commands.is_empty());
-        let commands = commands.ok_or_else(|| node.refuse(Reason::NoCommand))?;
+        let commands =
+            commands.ok_or_else(|| node.refuse("`run` takes the commands the rule may run"))?;
         node.only(&[])?;
         Ok(commands)
     }

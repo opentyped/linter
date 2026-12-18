@@ -1,4 +1,4 @@
-use crate::{document::Document, module::Module, node::Node, reason::Reason, refusal::Refusal};
+use crate::{document::Document, module::Module, node::Node, refusal::Refusal};
 
 /// What becomes of a spec a module is named in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,7 +28,10 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let (more, line) = document.with_line(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),
-        _ => Err(Refusal::new(line, Reason::NoPlace(module.to_string()))),
+        _ => Err(Refusal::new(
+            line,
+            format!("no place for `{module}`: write it where modules are named"),
+        )),
     }
 }
 
