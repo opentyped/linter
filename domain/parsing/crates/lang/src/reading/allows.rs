@@ -38,5 +38,5 @@ fn about(
         attributes.inside(span) && declarations.around(*node) == declarations.around(comment)
     };
     let next = siblings(comment).find(|next| !is_attribute(next))?;
-    Some(Lines { first: Point::from(comment).line, last: next.end_position().row as u32 + 1 })
+    Some(Lines::of(comment, next))
 }
