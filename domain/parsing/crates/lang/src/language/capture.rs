@@ -100,76 +100,59 @@ impl Capture {
     pub(crate) const fn marks(self) -> bool {
         matches!(self, Self::Attribute | Self::Derives | Self::Test)
     }
-
-    /// The one its word names, of those said of a declaration or a name.
-    fn said(word: &str) -> Option<Self> {
-        Some(match word {
-            "name" => Self::Name,
-            "alias" => Self::Alias,
-            "public" => Self::Public,
-            "private" => Self::Private,
-            "of" => Self::Of,
-            "owner" => Self::Owner,
-            "attribute" => Self::Attribute,
-            "returns" => Self::Returns,
-            "returns.of" => Self::ReturnsOf,
-            "implements" => Self::Implements,
-            "derives" => Self::Derives,
-            "param" => Self::Param,
-            "param.of" => Self::ParamOf,
-            "type" => Self::Type,
-            "test" => Self::Test,
-            "rest" => Self::Rest,
-            "not" => Self::Not,
-            "broken" => Self::Broken,
-            _ => return Self::named(word),
-        })
-    }
-
-    /// The one its word names, of those said of names and imports.
-    fn named(word: &str) -> Option<Self> {
-        Some(match word {
-            "local" => Self::Local(Space::Value),
-            "local.type" => Self::Local(Space::Type),
-            "locals" => Self::Locals,
-            "locals.since" => Self::Since,
-            "locals.until" => Self::Until,
-            "given" => Self::Receiver,
-            "namespace" => Self::Namespace,
-            "arguments" => Self::Arguments,
-            "reference" => Self::Reference(Role::Value),
-            "reference.member" => Self::Reference(Role::Member),
-            "reference.near" => Self::Reference(Role::Near),
-            "reference.type" => Self::Reference(Role::Type),
-            "tokens" => Self::Tokens,
-            _ => return Self::imported(word),
-        })
-    }
-
-    /// The one its word names, of those said of imports and exports.
-    fn imported(word: &str) -> Option<Self> {
-        Some(match word {
-            "import" => Self::Import,
-            "open" => Self::Open,
-            "shared" => Self::Shared,
-            "but" => Self::But,
-            "passed" => Self::Passed,
-            "export" => Self::Export,
-            "nameless" => Self::Nameless,
-            "import.file" => Self::Include,
-            "test.module" => Self::TestModule,
-            _ => return None,
-        })
-    }
 }
+
+/// The words of the captures that are neither a kind nor a shape, each with what it says.
+const WORDS: [(&str, Capture); 40] = [
+    ("name", Capture::Name),
+    ("alias", Capture::Alias),
+    ("public", Capture::Public),
+    ("private", Capture::Private),
+    ("of", Capture::Of),
+    ("owner", Capture::Owner),
+    ("attribute", Capture::Attribute),
+    ("returns", Capture::Returns),
+    ("returns.of", Capture::ReturnsOf),
+    ("implements", Capture::Implements),
+    ("derives", Capture::Derives),
+    ("param", Capture::Param),
+    ("param.of", Capture::ParamOf),
+    ("type", Capture::Type),
+    ("test", Capture::Test),
+    ("rest", Capture::Rest),
+    ("not", Capture::Not),
+    ("broken", Capture::Broken),
+    ("local", Capture::Local(Space::Value)),
+    ("local.type", Capture::Local(Space::Type)),
+    ("locals", Capture::Locals),
+    ("locals.since", Capture::Since),
+    ("locals.until", Capture::Until),
+    ("given", Capture::Receiver),
+    ("namespace", Capture::Namespace),
+    ("arguments", Capture::Arguments),
+    ("reference", Capture::Reference(Role::Value)),
+    ("reference.member", Capture::Reference(Role::Member)),
+    ("reference.near", Capture::Reference(Role::Near)),
+    ("reference.type", Capture::Reference(Role::Type)),
+    ("tokens", Capture::Tokens),
+    ("import", Capture::Import),
+    ("open", Capture::Open),
+    ("shared", Capture::Shared),
+    ("but", Capture::But),
+    ("passed", Capture::Passed),
+    ("export", Capture::Export),
+    ("nameless", Capture::Nameless),
+    ("import.file", Capture::Include),
+    ("test.module", Capture::TestModule),
+];
 
 impl FromStr for Capture {
     type Err = anyhow::Error;
 
     /// What the capture `word` says: a word above, a kind, a shape, or one of the query's own.
     fn from_str(word: &str) -> anyhow::Result<Self> {
-        if let Some(said) = Self::said(word) {
-            return Ok(said);
+        if let Some((_, capture)) = WORDS.iter().find(|(known, _)| *known == word) {
+            return Ok(*capture);
         }
         Ok(match (word.parse(), word.parse()) {
             _ if word.starts_with('_') => Self::Own,
