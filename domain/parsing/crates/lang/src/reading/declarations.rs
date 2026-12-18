@@ -18,8 +18,8 @@ use crate::{
 /// each is read.
 pub(crate) struct Declarations {
     all: Vec<Declared>,
-    /// The syntax that declares each, by its id: what a mark is written on may be one.
-    nodes: HashSet<usize>,
+    /// The declaration each node declares, by the node's id: what a mark is written on may be one.
+    by_node: HashMap<usize, DeclarationId>,
 }
 
 impl Declarations {
@@ -34,8 +34,8 @@ impl Declarations {
             Capture::Kind(kind) => Some(kind),
             _ => None,
         });
-        let (mut declarations, map) = Self::declare(text, stem, &regions);
-        declarations.describe(text, matches, &map);
+        let mut declarations = Self::declare(text, stem, &regions);
+        declarations.describe(text, matches);
         if text.language.definition.query.clauses {
             declarations.join_clauses();
         }
@@ -47,15 +47,11 @@ impl Declarations {
     }
 
     /// The file `text`, called `stem`, and each declaration of `regions`, with its name, its lines
-    /// and its type; with the declaration each node declares, by the node's id.
-    fn declare(
-        text: Text,
-        stem: &str,
-        regions: &[Region<Kind>],
-    ) -> (Self, HashMap<usize, DeclarationId>) {
+    /// and its type.
+    fn declare(text: Text, stem: &str, regions: &[Region<Kind>]) -> Self {
         let file = Declaration::bare(Kind::File, stem, text.lines());
         let mut all = vec![Declared { declaration: file, span: Span::ALL }];
-        let mut map = HashMap::new();
+        let mut by_node = HashMap::new();
         for (at, one) in regions.iter().enumerate() {
             let lines = Lines::of(one.node, one.last);
             let bare = Declaration::bare(one.meaning, &name(text, regions, at), lines);
@@ -64,16 +60,15 @@ impl Declarations {
             declaration.signature.returns =
                 one.found.get(Capture::Type).map(|kind| text.flat(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
-            map.insert(one.node.id(), (at as u32 + 1).into());
+            by_node.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
         }
-        let nodes = map.keys().copied().collect();
-        (Self { all, nodes }, map)
+        Self { all, by_node }
     }
 
     /// Whether `node` declares one of them.
     pub(crate) fn declares(&self, node: Node) -> bool {
-        self.nodes.contains(&node.id())
+        self.by_node.contains_key(&node.id())
     }
 
     /// The innermost declaration `node` declares or is in. By position, for a tree is slow to
@@ -88,17 +83,16 @@ impl Declarations {
         outer.find(|id| bytes.end <= self.all[id.index()].span.end).unwrap_or(DeclarationId::FILE)
     }
 
-    /// Says of each declaration what `matches` say of it, in `text`, `map` giving the declaration
-    /// each node declares: its attributes, what it is, what it takes and returns, whether it is
-    /// public, and test code.
-    fn describe(&mut self, text: Text, matches: &Matches, map: &HashMap<usize, DeclarationId>) {
+    /// Says of each declaration what `matches` say of it, in `text`: its attributes, what it is,
+    /// what it takes and returns, whether it is public, and test code.
+    fn describe(&mut self, text: Text, matches: &Matches) {
         let types = ParamTypes::of(text, matches);
         // Several patterns may say the same: it is said once.
         let mut once = HashSet::new();
         for (one, capture, node) in matches.said() {
             // `a, b int` are two parameters in one syntax.
             let what = if capture == Capture::Param { one.get(Capture::Name) } else { None };
-            let at = self.said_of(one, capture, node, map);
+            let at = self.said_of(one, capture, node);
             let Some(at) = at.filter(|at| once.insert((*at, what.unwrap_or(node).id(), capture)))
             else {
                 continue;
@@ -113,19 +107,11 @@ impl Declarations {
 
     /// The declaration `node`, captured as `capture` by `one`, says something of: the one the
     /// match says it is `@of`, the one a mark stands before, or the one it is in.
-    fn said_of(
-        &self,
-        one: &Match,
-        capture: Capture,
-        node: Node,
-        map: &HashMap<usize, DeclarationId>,
-    ) -> Option<DeclarationId> {
+    fn said_of(&self, one: &Match, capture: Capture, node: Node) -> Option<DeclarationId> {
+        let declared = |node: Node| self.by_node.get(&node.id()).copied();
         match one.get(Capture::Of) {
-            Some(of) => map.get(&of.id()).copied(),
-            None if capture.marks() => {
-                let marked = marked(node, |node| map.contains_key(&node.id()));
-                marked.and_then(|node| map.get(&node.id()).copied())
-            }
+            Some(of) => declared(of),
+            None if capture.marks() => marked(node, |node| self.declares(node)).and_then(declared),
             None => Some(self.around(node)),
         }
     }
@@ -156,6 +142,9 @@ impl Declarations {
             into.push(id);
         }
         self.all = joined;
+        // A later clause's syntax declares the one it is part of now.
+        let by_node = std::mem::take(&mut self.by_node).into_iter();
+        self.by_node = by_node.map(|(node, id)| (node, into[id.index()])).collect();
     }
 
     /// Starts each declaration where the comments right above it start: each on lines of its own,
