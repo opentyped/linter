@@ -1,6 +1,6 @@
 /target
-/apps/linter/ui/node_modules
-/apps/linter/ui/dist
+/apps/linter/page/node_modules
+/apps/linter/page/dist
 .direnv
 .DS_Store
 /result

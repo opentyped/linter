@@ -1,4 +1,4 @@
-//! The map of a repository, which the page reads once a load. `ui/src/repo/map.ts` is written
+//! The map of a repository, which the page reads once a load. `page/src/repo/map.ts` is written
 //! from its types.
 
 use std::collections::HashMap;
@@ -116,7 +116,7 @@ mod tests {
             "// Written by the tests of `linter`, from its Rust types.\n{}",
             types.concat()
         );
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("ui/src/repo/{name}.ts"));
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("page/src/repo/{name}.ts"));
         let before = fs::read_to_string(&path).unwrap_or_default();
         fs::write(&path, &text)?;
         Ok(before == text)

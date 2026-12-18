@@ -113,7 +113,7 @@ What is *shown* may be ranked, and says that it is. What is *judged* by a rule i
 ```sh
 nix develop                                        # or: cmake, node, the toolchain in rust-toolchain.toml
 cargo modules                                      # rules and packs, as WASM
-npm --prefix apps/linter/ui install && npm --prefix apps/linter/ui run build
+npm --prefix apps/linter/page install && npm --prefix apps/linter/page run build
 cargo build --release
 linter lock && linter check                        # hold a repository to its arch.spec
 linter place <path>                                # what a file is held to, before it is written

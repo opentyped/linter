@@ -29,7 +29,6 @@ export type Repo = Omit<map.Map, "files" | "links"> & {
 
 /** Where the server tells it. */
 export const MAP = "/map.json";
-// linter:allow once -- the page and its server each name the address between them
 export const PROBLEMS = "/problems.json";
 
 const NONE = "no layer";

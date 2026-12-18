@@ -62,7 +62,7 @@
             '';
             preBuild = ''
               ${remap}
-              cp -r ${page} apps/linter/ui/dist
+              cp -r ${page} apps/linter/page/dist
             '';
             meta.mainProgram = "linter";
           };
@@ -71,8 +71,8 @@
           page = pkgs.buildNpmPackage {
             pname = "page";
             inherit version;
-            src = ./apps/linter/ui;
-            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/ui; };
+            src = ./apps/linter/page;
+            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/page; };
             npmConfigHook = pkgs.importNpmLock.npmConfigHook;
             installPhase = "cp -r dist $out";
           };

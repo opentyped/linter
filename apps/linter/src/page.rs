@@ -15,8 +15,8 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 use map::Map;
 
-/// The page, as `npm run build` in `ui` made it.
-static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
+/// The page, as `npm run build` in `page` made it.
+static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/page/dist");
 
 /// Serves it on `port`, of the repository `directory` is in, until the program ends; `say` tells where.
 pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -> Result<()> {
@@ -31,6 +31,7 @@ pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
             "/map.json" => Answer::json(open().and_then(|arch| Map::of(&arch))),
+            // linter:allow once -- the page and its server each name the address between them
             "/problems.json" => {
                 Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Programs)))
             }
@@ -82,7 +83,7 @@ impl Answer {
         match PAGE.get_file(path) {
             Some(file) => Self { kind, status: 200, body: file.contents().to_vec() },
             None if path == "index.html" => {
-                Self::text(500, "the page is not built: run `npm run build` in apps/linter/ui")
+                Self::text(500, "the page is not built: run `npm run build` in apps/linter/page")
             }
             None => Self::text(404, "not here"),
         }

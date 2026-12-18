@@ -273,7 +273,7 @@ layer "apps" "apps/*" {
         describe "the program, which knows nothing of how its page is made"
         uses
     }
-    layer "page" "ui" {
+    layer "page" "page" {
         describe "the page, which knows nothing of how it is served"
         uses
         owned
