@@ -55,7 +55,7 @@ pub use code::Code;
 pub use config::{Config, Level, Value};
 pub use declaration::{Declaration, Id, Param, Signature};
 pub use dependency::Dependency;
-pub use file::{File, Package, Unit};
+pub use file::{File, Package};
 pub use filter::Filter;
 pub use finding::Finding;
 pub use kinds::Kinds;

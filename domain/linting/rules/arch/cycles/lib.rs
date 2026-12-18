@@ -29,7 +29,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
         let file = repository.file(path);
         let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
         let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
-        instance.unwrap_or_else(|| file.unit().to_string())
+        instance.unwrap_or_else(|| file.unit())
     };
     let mut uses = Uses::new();
     for path in &place.code {

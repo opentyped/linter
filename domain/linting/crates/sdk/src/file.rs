@@ -1,10 +1,8 @@
 mod package;
-mod unit;
 
 use std::{fs, io::ErrorKind};
 
 pub use package::Package;
-pub use unit::Unit;
 
 use crate::{
     Path, Refusal,
@@ -40,11 +38,11 @@ impl File {
         }
     }
 
-    /// What it is one module with: its directory, where its language has all files of one be that; itself
-    /// otherwise.
+    /// The path of what its language compiles it as one with: its directory, where the files of one are one
+    /// namespace, `.` for the root; itself otherwise.
     #[must_use]
-    pub fn unit(&self) -> Unit {
-        Unit::from(files::unit(self.path.text()))
+    pub fn unit(&self) -> String {
+        files::unit(self.path.text())
     }
 
     /// Whether what it declares could be in `other`: they are in the same innermost instance and of the same
