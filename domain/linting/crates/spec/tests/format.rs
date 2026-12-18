@@ -50,7 +50,7 @@ fn a_spec_has_one_form() -> Result<()> {
     // It says what it said.
     let (before, after) = (Spec::draft(WRITTEN)?, Spec::draft(&formatted)?);
     assert_eq!(before.checks.len(), after.checks.len());
-    assert_eq!(before.layers.len(), after.layers.len());
+    assert_eq!(before.layers().into_iter().count(), after.layers().into_iter().count());
     Ok(())
 }
 

@@ -1,7 +1,6 @@
 use config::Config;
-use globset::GlobMatcher;
 
-use crate::{layer::Layer, text::Line};
+use crate::{layer::Layer, layers::Layers, line::Line, patterns::Patterns};
 
 /// What `arch.spec` says.
 #[derive(Default)]
@@ -13,7 +12,7 @@ pub struct Spec {
     /// The rules, by the name checks use.
     pub rules: Vec<Rule>,
     /// The outermost layers.
-    pub layers: Vec<Layer>,
+    pub(crate) layers: Vec<Layer>,
     /// Every check, in order.
     pub checks: Vec<Check>,
     /// What is not looked at, beside what Git ignores.
@@ -59,36 +58,22 @@ pub struct Spoken {
 
 /// Paths the spec says something of.
 pub struct Paths {
-    /// Globs, from the root.
-    pub globs: Vec<GlobMatcher>,
+    /// Its paths, from the root.
+    pub patterns: Patterns,
     /// Its line in the spec.
     pub line: Line,
-}
-
-impl Paths {
-    /// Whether `path` is one of them.
-    #[must_use]
-    pub fn has(&self, path: &str) -> bool {
-        self.globs.iter().any(|glob| glob.is_match(path))
-    }
-
-    /// Whether `path` is written there itself, and not only like one of them.
-    #[must_use]
-    pub fn names(&self, path: &str) -> bool {
-        self.globs.iter().any(|glob| glob.glob().glob() == path)
-    }
-
-    /// The globs that are none of `paths`: they say something of nothing.
-    pub fn idle<'a>(&self, paths: &(impl Iterator<Item = &'a str> + Clone)) -> Vec<&str> {
-        let idle = |glob: &&GlobMatcher| !paths.clone().any(|path| glob.is_match(path));
-        self.globs.iter().filter(idle).map(|glob| glob.glob().glob()).collect()
-    }
 }
 
 impl Spec {
     /// Its file's name.
     // linter:allow once -- a rule is compiled apart, and knows nothing of this
     pub const FILE: &str = "arch/arch.spec";
+
+    /// The outermost layers.
+    #[must_use]
+    pub fn layers(&self) -> Layers<'_> {
+        Layers::from(&self.layers[..])
+    }
 
     /// Every module it names: paths and URLs.
     pub fn modules(&self) -> impl Iterator<Item = &str> {

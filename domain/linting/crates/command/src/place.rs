@@ -5,7 +5,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::Arch;
 use serde::Serialize;
-use spec::{Check, place};
+use spec::{Check, Path};
 
 use crate::overview::shown;
 
@@ -37,18 +37,21 @@ pub struct Held {
 /// The layers of what is at `path`, or would be, and the checks of each.
 pub(crate) fn answer(arch: &Arch, path: &str) -> Result<Placed> {
     let (spec, path) = (arch.kept.spec()?, arch.folder.path(path)?);
-    let places = place(&spec.layers, arch.equipment(&arch.kept.last()?)?.located(&path)?);
-    let names: Vec<&String> = places.iter().map(|place| &place.layer).collect();
+    let places = spec.layers().place(&arch.equipment(&arch.kept.last()?)?.file(&path)?);
+    let names: Vec<&str> = places.iter().map(|place| place.layer.as_str()).collect();
     let checks = |depth: usize| -> Vec<String> {
-        let here = |check: &&Check| check.layers.iter().eq(names[..depth].iter().copied());
+        let here = |check: &&Check| {
+            check.layers.iter().map(String::as_str).eq(names[..depth].iter().copied())
+        };
         spec.checks.iter().filter(here).map(|check| check.text.clone()).collect()
     };
     let layers = places.iter().zip(1..).map(|(place, depth)| Held {
         layer: format!("{}{}", place.layer, shown(place.level)),
-        within: place.instance.clone(),
+        within: place.instance.to_string(),
         to: checks(depth),
     });
-    let one_of = |paths: &[spec::Paths]| paths.iter().any(|one| one.has(&path));
+    let one_of =
+        |paths: &[spec::Paths]| paths.iter().any(|one| one.patterns.holds(&Path::from(&*path)));
     let note = if one_of(&spec.ignore) {
         Some("no rule looks at it")
     } else {

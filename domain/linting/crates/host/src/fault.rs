@@ -7,7 +7,7 @@ use std::{
 };
 
 use graph::{Allow, File, Graph};
-use spec::{Check, Layer, Paths, Rule, Spec, Spoken, empty, overlap};
+use spec::{Check, Files, Layer, Path, Paths, Rule, Spec, Spoken};
 
 use crate::{finding::Finding, layout::locate, line::Line, outcome::Run, permission::Permission};
 
@@ -16,7 +16,7 @@ pub(crate) enum Fault<'a> {
     /// A file does not parse from a line on.
     ParseStop(&'a File),
     /// Two layers beside each other both have `file`, and `more` files beside it.
-    Overlap { first: &'a Layer, later: &'a Layer, file: &'a str, more: usize },
+    Overlap { first: &'a Layer, later: &'a Layer, file: Path, more: usize },
     /// A path of a layer where no file is.
     EmptyLayerPath { layer: &'a Layer, path: &'a str },
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
@@ -48,33 +48,35 @@ impl<'a> Fault<'a> {
     /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
     /// one mistake, with the first of those files.
     pub(crate) fn overlaps(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+        let layers = spec.layers();
+        let files: Files = graph.files.iter().map(locate).collect();
         let mut both = BTreeMap::new();
-        for file in &graph.files {
-            let Some((first, later)) = overlap(&spec.layers, locate(file)) else { continue };
-            let pair =
-                both.entry((first.line, later.line)).or_insert((first, later, &file.path, 0));
-            pair.3 += 1;
+        for overlap in layers.overlaps(&files) {
+            let pair = (overlap.first.clone(), overlap.second.clone());
+            both.entry(pair).or_insert((overlap, 0)).1 += 1;
         }
-        let fault = |(first, later, file, files): (_, _, &'a String, usize)| Self::Overlap {
-            first,
-            later,
-            file,
-            more: files - 1,
+        let fault = |(overlap, files): (spec::Overlap, usize)| {
+            let (first, later) = (layers.get(&overlap.first)?, layers.get(&overlap.second)?);
+            Some(Self::Overlap { first, later, file: overlap.file, more: files - 1 })
         };
-        both.into_values().map(fault).collect()
+        both.into_values().filter_map(fault).collect()
     }
 
     /// What `spec` says of nothing in `graph`: globs, layer paths, languages and rules.
     pub(crate) fn unused(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let files = graph.files.iter().map(|file| file.path.as_str());
-        let ignored = graph.ignored.iter().map(String::as_str);
+        let files: Vec<Path> = graph.files.iter().map(|file| Path::from(&*file.path)).collect();
+        let ignored: Vec<Path> = graph.ignored.iter().map(|path| Path::from(&**path)).collect();
         let unused = |paths| Self::unused_globs(paths, &ignored);
         let mut faults: Vec<Self> = spec.ignore.iter().flat_map(unused).collect();
         let unused = |paths| Self::unused_globs(paths, &files);
         faults.extend(spec.tests.iter().flat_map(unused));
-        let all: Vec<_> = graph.files.iter().map(locate).collect();
-        let empty = empty(&spec.layers, &all).into_iter();
-        faults.extend(empty.map(|(layer, path)| Self::EmptyLayerPath { layer, path }));
+        let layers = spec.layers();
+        let all: Files = graph.files.iter().map(locate).collect();
+        let empty = layers.unmatched(&all).into_iter().filter_map(|unmatched| {
+            let layer = layers.get(&unmatched.layer)?;
+            Some(Self::EmptyLayerPath { layer, path: unmatched.pattern.as_str() })
+        });
+        faults.extend(empty);
         faults.extend(Self::unused_languages(spec, graph));
         let is_used = |rule: &&Rule| spec.checks.iter().any(|one| one.config.name == rule.name);
         faults.extend(spec.rules.iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule));
@@ -102,11 +104,9 @@ impl<'a> Fault<'a> {
     }
 
     /// The globs of `paths` that are none of `all`.
-    pub(crate) fn unused_globs(
-        paths: &'a Paths,
-        all: &(impl Iterator<Item = &'a str> + Clone),
-    ) -> Vec<Self> {
-        paths.idle(all).into_iter().map(|glob| Self::UnusedGlob { paths, glob }).collect()
+    pub(crate) fn unused_globs(paths: &'a Paths, all: &[Path]) -> Vec<Self> {
+        let unused = paths.patterns.unmatched(all).into_iter();
+        unused.map(|glob| Self::UnusedGlob { paths, glob: glob.as_str() }).collect()
     }
 
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
@@ -140,7 +140,7 @@ impl<'a> Fault<'a> {
                 Finding::new("allow", &file.path, Some(Line::from(allow.line)), message)
             }
             Self::Overlap { later: layer, .. } | Self::EmptyLayerPath { layer, .. } => {
-                Finding::of_spec(Line::from(layer.line), message)
+                Finding::of_spec(Line::from(layer.line()), message)
             }
             Self::UnusedGlob { paths, .. } | Self::ExceptNamesCodeFile { paths, .. } => {
                 Finding::of_spec(Line::from(paths.line), message)
@@ -179,14 +179,14 @@ impl Display for Fault<'_> {
         match self {
             Self::ParseStop(_) => write!(f, "does not parse from here: that part is not checked"),
             Self::Overlap { first, later, file, more } => {
-                write!(f, "`{}` and `{}` both have {file}", first.name, later.name)?;
+                write!(f, "`{}` and `{}` both have {file}", first.name(), later.name())?;
                 if *more > 0 {
                     write!(f, " and {more} more")?;
                 }
                 Ok(())
             }
             Self::EmptyLayerPath { layer, path } => {
-                write!(f, "nothing of `{}` is at `{path}`", layer.name)
+                write!(f, "nothing of `{}` is at `{path}`", layer.name())
             }
             Self::UnusedGlob { glob, .. } => write!(f, "`{glob}` covers nothing"),
             Self::UnusedLanguage { name, .. } => write!(f, "no file is in `{name}`"),

@@ -3,7 +3,7 @@ use std::fmt;
 use anyhow::{Result, ensure};
 use kdl::KdlNode;
 
-use crate::{kdl::Quoted, parse::document};
+use crate::{parse::document, quoted::Quoted};
 
 /// A module, as a spec names it.
 #[derive(Clone, Copy, Debug)]

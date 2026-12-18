@@ -1,7 +1,7 @@
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use source::{Code, Installed, Languages, Modules, Paths, engine};
-use spec::{Located, Spec, Spoken};
+use spec::{File, Path, Spec, Spoken};
 
 /// How many directories are told: a vendored dependency may be one each.
 const TOLD: usize = 10;
@@ -16,7 +16,9 @@ impl Equipment {
     /// The graph of `all` its files, in the languages the spec names.
     pub(crate) fn read(&self, all: Vec<String>) -> Result<Graph> {
         let Self { spec, modules } = self;
-        let one_of = |paths: &[spec::Paths], path: &str| paths.iter().any(|one| one.has(path));
+        let one_of = |paths: &[spec::Paths], path: &str| {
+            paths.iter().any(|one| one.patterns.holds(&Path::from(path)))
+        };
         let ignore = |path: &str| one_of(&spec.ignore, path);
         let tests = |path: &str| one_of(&spec.tests, path);
         if let Some(inner) = all.iter().find(|path| path.ends_with('/') && !ignore(path)) {
@@ -34,19 +36,22 @@ impl Equipment {
         Ok(Code::read(&modules.root, &languages, paths)?.into())
     }
 
-    /// `path`, from the root, as layers would see a file there.
+    /// The file at `path`, from the root, as layers would see it.
     ///
     /// # Errors
     ///
     /// When a language does not read.
-    pub fn located<'a>(&self, path: &'a str) -> Result<Located<'a>> {
+    pub fn file(&self, path: &str) -> Result<File> {
         for Spoken { path: language, .. } in &self.spec.languages {
             let language = self.modules.definition(language)?;
+            if language.reads(path) && language.joins() {
+                return Ok(File::Stem(Path::from(path)));
+            }
             if language.reads(path) {
-                return Ok(Located { path, joined: language.joins() });
+                return Ok(File::Plain(Path::from(path)));
             }
         }
-        Ok(Located { path, joined: false })
+        Ok(File::Plain(Path::from(path)))
     }
 
     /// What the rule or language the spec calls `name` says of itself; nothing when it has

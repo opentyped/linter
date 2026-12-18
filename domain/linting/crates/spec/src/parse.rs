@@ -1,13 +1,15 @@
 use anyhow::{Context as _, Error, Result, bail, ensure};
 use config::{Config, Level};
-use globset::{GlobBuilder, GlobMatcher};
 use kdl::{KdlDocument, KdlNode};
 
 use crate::{
+    description::Description,
     layer::Layer,
+    line::Line,
+    name::Name,
     node,
+    patterns::Patterns,
     spec::{Check, Paths, Rule, Spec, Spoken},
-    text::Line,
 };
 
 /// The spec's own nodes that are not about a layer.
@@ -40,7 +42,7 @@ impl Spec {
     /// As [`Self::parse`] otherwise.
     pub fn draft(text: &str) -> Result<Self> {
         let document = document(text)?;
-        let mut reader = Reader { text, spec: Self::default(), around: Vec::new() };
+        let mut reader = Reader { text, spec: Self::default(), around: Vec::new(), level: None };
         reader.spec.layers = reader.nodes(document.nodes())?;
         Ok(reader.spec)
     }
@@ -67,6 +69,8 @@ struct Reader<'a> {
     spec: Spec,
     /// The layers being read, outermost first.
     around: Vec<String>,
+    /// How general the innermost of them that says so is.
+    level: Option<Level>,
 }
 
 impl Reader<'_> {
@@ -77,8 +81,8 @@ impl Reader<'_> {
             let at = Line::at(self.text, node.span().offset());
             let layer = self.node(node, at).with_context(|| format!("arch.spec:{at}"))?;
             let Some(layer) = layer else { continue };
-            let twice = layers.iter().any(|known| known.name == layer.name);
-            ensure!(!twice, "arch.spec:{at}: layer `{}` is defined twice", layer.name);
+            let twice = layers.iter().any(|known| known.name() == layer.name());
+            ensure!(!twice, "arch.spec:{at}: layer `{}` is defined twice", layer.name());
             layers.push(layer);
         }
         Ok(layers)
@@ -113,8 +117,8 @@ impl Reader<'_> {
             }
             "ignore" => self.spec.ignore.push(excused(&config, line)?),
             "tests" => {
-                let globs = globs(&config.words().map_err(Error::msg)?)?;
-                self.spec.tests.push(Paths { globs, line });
+                let patterns = Patterns::read_all(&config.words().map_err(Error::msg)?)?;
+                self.spec.tests.push(Paths { patterns, line });
             }
             _ => {
                 let check = self.check(node, config, line)?;
@@ -161,32 +165,22 @@ impl Reader<'_> {
         let (said, inside): (Vec<KdlNode>, Vec<KdlNode>) =
             inside.iter().cloned().partition(|node| node.name().value() == DESCRIBE);
         ensure!(said.len() < 2, "`{name}` is described twice");
-        let (level, description) = said.first().map(described).transpose()?.unzip();
-        self.around.push(name.clone());
+        let description = said.first().map(Description::read).transpose()?;
+        let line = Line::at(self.text, node.span().offset());
+        let layer = Layer::new(
+            Name::from(&*name),
+            description,
+            self.level,
+            Patterns::read_all(&names)?,
+            line,
+        );
+        let around = std::mem::replace(&mut self.level, layer.level());
+        self.around.push(name);
         let layers = self.nodes(&inside);
         self.around.pop();
-        let line = Line::at(self.text, node.span().offset());
-        Ok(Layer {
-            name,
-            description,
-            level: level.flatten(),
-            paths: globs(&names)?,
-            layers: layers?,
-            line,
-        })
+        self.level = around;
+        Ok(layer.holding(layers?))
     }
-}
-
-/// How general `node` says a layer is, when it does, and what it is for.
-fn described(node: &KdlNode) -> Result<(Option<Level>, String)> {
-    let config = node::config(node, &|_| true)?;
-    let mut words = config.words().map_err(Error::msg)?;
-    config.spent().map_err(Error::msg)?;
-    let said = words.pop().filter(|said| !said.trim().is_empty() && said.parse::<Level>().is_err());
-    let said = said.with_context(|| format!("{DESCRIBE} <level> \"<what it is for>\""))?;
-    ensure!(words.len() < 2, "`{DESCRIBE}` takes a level, and what it is for");
-    let level = words.pop().map(|level| level.parse().map_err(Error::msg)).transpose()?;
-    Ok((level, said))
 }
 
 fn rule(config: &Config, line: Line) -> config::Result<Rule> {
@@ -217,20 +211,12 @@ fn excused(config: &Config, line: Line) -> Result<Paths> {
     ensure!(!reason.trim().is_empty(), "`{}` needs a reason", config.name);
     ensure!(!words.is_empty(), "`{}` names no path", config.name);
     config.spent().map_err(Error::msg)?;
-    Ok(Paths { globs: globs(&words)?, line })
-}
-
-fn globs(paths: &[String]) -> Result<Vec<GlobMatcher>> {
-    let build = |path: &String| {
-        let glob = GlobBuilder::new(path).literal_separator(true).build();
-        Ok(glob.with_context(|| format!("`{path}` is not a path pattern"))?.compile_matcher())
-    };
-    paths.iter().map(build).collect()
+    Ok(Paths { patterns: Patterns::read_all(&words)?, line })
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{Level, Spec};
+    use crate::{Description, Layer, Level, Spec};
 
     fn error(text: &str) -> String {
         format!("{:#}", Spec::parse(text).err().unwrap_or_else(|| anyhow::anyhow!("accepted")))
@@ -265,9 +251,12 @@ mod tests {
         assert!(error(&described("describe core \"a\"")).contains("std, external, domain"));
         assert!(error(&described("describe \"a\"; describe \"b\"")).contains("twice"));
         let spec = Spec::parse(&described("describe domain \"what it is about\""))?;
-        let layer = &spec.layers[0];
-        assert_eq!(layer.description.as_deref(), Some("what it is about"));
-        assert_eq!(layer.level, Some(Level::Domain));
+        let layer = spec.layers().into_iter().next();
+        assert_eq!(
+            layer.and_then(Layer::description).map(Description::what),
+            Some("what it is about")
+        );
+        assert_eq!(layer.and_then(Layer::level), Some(Level::Domain));
         Ok(())
     }
 }
