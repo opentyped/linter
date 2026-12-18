@@ -8,9 +8,10 @@ mod draft;
 mod entry;
 mod equipment;
 mod kept;
+mod problem;
 mod start;
 
-pub use accepted::{Accepted, Problem};
+pub use accepted::Accepted;
 pub use arch::{Arch, Checked, settle};
 pub use catalog::Catalog;
 pub use draft::Draft;
@@ -18,5 +19,6 @@ pub use entry::{Entry, Example, Kind, Subject};
 pub use equipment::Equipment;
 pub use host::{Finding, Line, Report, Repository, Trust, locate};
 pub use kept::Kept;
+pub use problem::Problem;
 pub use spec::{DigestMap, Lock, Stored};
 pub use start::start;

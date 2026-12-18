@@ -41,7 +41,7 @@ impl Checked {
     /// All that is wrong, accepted.
     #[must_use]
     pub fn accepted(&self) -> Accepted {
-        Accepted::new(&self.report)
+        self.report.all().collect()
     }
 }
 

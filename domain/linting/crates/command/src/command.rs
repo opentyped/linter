@@ -128,7 +128,7 @@ impl Command {
                 let accepted =
                     arch.check(arch.kept.locked()?.digests(), Trust::Programs)?.accepted();
                 arch.kept.save(&accepted)?;
-                Answer::Text(format!("{} problems are accepted", accepted.problems.len()))
+                Answer::Text(format!("{} problems are accepted", accepted.len()))
             }
             Self::Forget {} => {
                 let arch = open()?;
@@ -136,7 +136,7 @@ impl Command {
                 checked.report.findings.clear();
                 let left = checked.accepted();
                 arch.kept.save(&left)?;
-                Answer::Text(format!("{} problems are still accepted", left.problems.len()))
+                Answer::Text(format!("{} problems are still accepted", left.len()))
             }
             Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),
             Self::Fmt {} => Answer::Text(offer::format(&mut open()?)?),
