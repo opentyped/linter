@@ -6,7 +6,7 @@ name = "potion"
 url = "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/model.safetensors"
 sha256 = "ca6159081a6e96cebe4ad878e5e8437bfccc761e8db16223370149cd2faa6c0b"
 
-[words]
+[tokenizer]
 url = "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/tokenizer.json"
 sha256 = "8e84217af15e70e8127c855435fc3d8a4cd91d7bbe686f72e75f188118ec78ae"
 

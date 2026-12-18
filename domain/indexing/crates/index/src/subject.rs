@@ -1,10 +1,10 @@
 use anyhow::{Result, ensure};
 use graph::Kind;
-use store::{Declaration, Note};
+use store::Declaration;
 
 use crate::{
     Index,
-    answer::{Callee, Caller, Detail, Impact, Place, Remark, Split, Step},
+    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Step},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -49,12 +49,12 @@ impl<'a> Subject<'a> {
     /// # Errors
     ///
     /// When the index cannot be read.
-    pub(crate) fn notes(&self) -> Result<Vec<Remark>> {
-        let one = &self.declaration;
-        let all = self.index.store.notes().find_in_file(&one.path)?;
-        let of =
-            all.iter().filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
-        Ok(of.map(Remark::from).collect())
+    pub(crate) fn notes(&self) -> Result<Vec<Note>> {
+        let (one, store) = (&self.declaration, &self.index.store);
+        let declared = store.declarations().find_in_file(&one.path)?;
+        let all = store.notes().find_in_file(&one.path)?.into_iter();
+        let of = all.filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
+        Ok(of.map(|note| Note::new(note, &declared)).collect())
     }
 
     /// What uses it: where that is certain, and what may, by its name alone.
@@ -62,11 +62,11 @@ impl<'a> Subject<'a> {
     /// # Errors
     ///
     /// When the index cannot be read.
-    pub(crate) fn callers(&self) -> Result<Split<Caller>> {
+    pub(crate) fn callers(&self) -> Result<Users<Caller>> {
         let store = &self.index.store;
         let certain = store.usages().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         let maybe = store.mentions().find_of(&self.declaration)?.iter().map(Caller::from).collect();
-        Ok(Split::new(certain, maybe))
+        Ok(Users::new(certain, maybe))
     }
 
     /// What it uses, where that is known.
@@ -120,9 +120,9 @@ impl<'a> Subject<'a> {
     /// When the index or its file cannot be read.
     pub(crate) fn detail(&self) -> Result<Detail> {
         Ok(Detail {
-            place: Place::from(&self.declaration),
+            declaration: answer::Declaration::from(&self.declaration),
             notes: self.notes()?,
-            used_by: self.callers()?,
+            users: self.callers()?,
             uses: self.callees()?,
             code: self.code()?,
         })
@@ -148,6 +148,6 @@ impl<'a> Subject<'a> {
         ensure!(!text.trim().is_empty(), "there is nothing to note");
         let Declaration { path, qualified, .. } = self.declaration.clone();
         let (author, text) = (author.to_owned(), text.to_owned());
-        self.index.store.notes().add(&Note { path, qualified, author, text })
+        self.index.store.notes().add(&store::Note { path, qualified, author, text })
     }
 }

@@ -1,22 +1,27 @@
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use store::{Declaration, Usage};
+use store::Declaration;
 
-use super::budget::Budget;
 use crate::{
     Index,
-    answer::{Code, Excerpt, Exploration, Link, Piece, Place},
+    answer::{
+        self,
+        exploration::{Code, Exploration, File, Piece, Usage},
+    },
     subject::Subject,
 };
 
-/// Up to how many lines apart its first and last are, something that holds others found is given whole.
+/// Under how many lines something that holds others found is given whole.
 const LINES: u32 = 60;
+
+/// How many characters of code an exploration gives at most: more at once is not read.
+const ROOM: usize = 24_000;
 
 /// `found`, with its code as far as there is room for it, by file, the files by the first found in each and
 /// each file in its order; and how it hangs together.
 pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration> {
-    let mut budget = Budget::EXPLORE;
+    let mut budget = Budget { left: ROOM };
     let sized: Vec<(&Declaration, bool)> =
         found.iter().map(|one| (one, is_whole(one, found))).collect();
     // What is in something given whole is given with it.
@@ -32,27 +37,27 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
     let given: Vec<&str> = pieces.iter().map(|(one, _)| one.path.as_str()).collect();
     let rank = |path: &str| given.iter().position(|it| *it == path);
     pieces.sort_by_key(|(one, _)| (rank(&one.path), one.id));
-    let mut files: Vec<Excerpt> = Vec::new();
+    let mut files: Vec<File> = Vec::new();
     for (one, piece) in pieces {
         match files.last_mut().filter(|file| file.path == one.path) {
             Some(file) => file.pieces.push(piece),
-            None => files.push(Excerpt { path: one.path.clone(), pieces: vec![piece] }),
+            None => files.push(File { path: one.path.clone(), pieces: vec![piece] }),
         }
     }
-    Ok(Exploration { files, links: links(index, found)? })
+    Ok(Exploration { files, usages: usages(index, found)? })
 }
 
 /// Whether all of `one` is given: what is long is told by what in it was found.
 fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
     let (first, last) = one.lines.into();
-    last - first < LINES || !found.iter().any(|other| one.holds(other))
+    last - first + 1 < LINES || !found.iter().any(|other| one.holds(other))
 }
 
 /// `subject`, with what is given of its `code`.
 fn piece(subject: &Subject, code: Code) -> Result<Piece> {
     let callers = subject.callers()?;
     Ok(Piece {
-        place: Place::from(subject.declaration()),
+        declaration: answer::Declaration::from(subject.declaration()),
         notes: subject.notes()?,
         users: callers.certain().len(),
         maybe: callers.maybe().len(),
@@ -61,19 +66,42 @@ fn piece(subject: &Subject, code: Code) -> Result<Piece> {
 }
 
 /// Which of `found` uses which, and where.
-fn links(index: &Index, found: &[Declaration]) -> Result<Vec<Link>> {
-    let mut links = BTreeSet::new();
+fn usages(index: &Index, found: &[Declaration]) -> Result<Vec<Usage>> {
+    let mut all = BTreeSet::new();
     for to in found {
         let usages = index.store.usages().find_of(to)?;
-        links.extend(usages.iter().filter_map(|usage| link(found, to, usage)));
+        all.extend(usages.iter().filter_map(|usage| tell(found, to, usage)));
     }
-    Ok(links.into_iter().collect())
+    Ok(all.into_iter().collect())
 }
 
-/// How `usage` of `to` is told: by the first of `found` that is its user or holds it, and does not hold `to`.
-fn link(found: &[Declaration], to: &Declaration, usage: &Usage) -> Option<Link> {
-    let Usage { by, line, .. } = usage;
+/// Tells `usage` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
+fn tell(found: &[Declaration], to: &Declaration, usage: &store::Usage) -> Option<Usage> {
+    let store::Usage { by, line, .. } = usage;
     let is_user = |from: &&Declaration| from.id == by.id || from.holds(by);
     let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;
-    Some(Link { user: from.name.clone(), used: to.name.clone(), at: format!("{}:{line}", by.path) })
+    Some(Usage {
+        user: from.name.clone(),
+        used: to.name.clone(),
+        at: format!("{}:{line}", by.path),
+    })
+}
+
+/// The room left for code in an exploration.
+struct Budget {
+    /// How many characters.
+    left: usize,
+}
+
+impl Budget {
+    /// `text`, where there is room left for it, which it then takes; else that there is none.
+    fn take(&mut self, text: String) -> Code {
+        match self.left.checked_sub(text.chars().count()) {
+            Some(left) => {
+                self.left = left;
+                Code::Whole(text)
+            }
+            None => Code::NoRoom,
+        }
+    }
 }
