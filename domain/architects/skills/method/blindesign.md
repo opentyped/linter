@@ -16,5 +16,7 @@ the code should have been. So the design is made from the requirements alone, by
 - What differs between cases is a kind of one thing, chosen once: each kind in a place of its own, and what they
   share written once.
 - Where a process is a fixpoint, say so, and why it ends.
+- Nothing more than is asked: a kind, a case, a check or a concept that no requirement needs is not designed. The
+  design is as small as what the package must do; more concepts are right only where they make that plainer.
 - Be concrete and decided: a design that cannot be written as pseudocode, or that leaves a question open, is not one
   yet.

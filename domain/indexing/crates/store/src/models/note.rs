@@ -58,17 +58,26 @@ pub mod db {
         }
     }
 
-    /// Keeps `note`, beside what others said there.
+    /// Keeps `note`, beside what others said there: what its author said there before, it says again.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
     pub fn add(store: &Store, note: &Note) -> Result<()> {
         let Note { path, symbol, author, text } = note;
+        let mut before = Query::delete();
+        before
+            .from_table(Column::Table)
+            .and_where(Expr::col(Column::Path).eq(path.as_str()))
+            .and_where(Expr::col(Column::Symbol).eq(symbol.as_str()))
+            .and_where(Expr::col(Column::Author).eq(author.as_str()));
         let mut add = Query::insert();
         add.into_table(Column::Table).columns(ALL);
         add.values([path, symbol, author, text].map(|it| it.as_str().into()))?;
-        store.write(|on| run(on, &add))
+        store.write(|on| {
+            run(on, &before)?;
+            run(on, &add)
+        })
     }
 
     /// Those that are so, by where they are of, the oldest first.

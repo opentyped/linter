@@ -53,4 +53,4 @@ pub fn one(a: u8) -> u8 {
     a + 1
 }
 -- findings --
-Cargo.toml: 2 of its 4 functions are slim, fewer than 60 in a hundred
+Cargo.toml: fewer than 60 in a hundred of its functions are slim
