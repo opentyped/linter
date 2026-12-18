@@ -9,7 +9,7 @@ use anyhow::Result;
 use graph::Document;
 use graph::{File, Graph, Kind, Name, Node, Reference, Span, Target};
 use rusqlite::Connection;
-use store::{Declaration, Encoder, Note, Reading, Store};
+use store::{Declaration, Directory, Encoder, Note, Reading, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -116,7 +116,7 @@ fn code_is_found_again() -> Result<()> {
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&Letters), 9)?.is_empty()
     );
-    assert_eq!(store.notes().find_of("bank.x")?, [says]);
+    assert_eq!(store.notes().find_in_file("bank.x")?, [says]);
     // Who closes it last leaves one file.
     drop(Store::open(&place.join("a.db"))?);
     drop(store);
@@ -144,10 +144,13 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     drop(before);
     let store = Store::open(&path)?;
     let [path, qualified, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
-    assert_eq!(store.notes().find_all()?, [Note { path, qualified, author, text }]);
+    assert_eq!(
+        store.notes().find_under(&Directory::default())?,
+        [Note { path, qualified, author, text }]
+    );
     // Who looks again says it again.
     store.notes().forget("me", &["bank.x".to_owned()])?;
-    assert!(store.notes().find_all()?.is_empty());
+    assert!(store.notes().find_under(&Directory::default())?.is_empty());
     // The code is read again, and a table of the form before is no more.
     assert!(!store.is_of("first")? && store.declarations().get_named("save").is_err());
     let tables = "select count(*) from sqlite_schema where name = 'gone'";

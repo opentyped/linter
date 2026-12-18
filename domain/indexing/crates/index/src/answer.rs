@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Index;
 use anyhow::{Result, ensure};
-use store::{Declaration, Dependent, Note};
+use store::{Declaration, Dependent, Directory, Note};
 
 use crate::{
     Found, Query,
@@ -35,7 +35,7 @@ impl Query {
             }
             Self::Files { within } => {
                 let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
-                let found = store.files().find_under(&within)?;
+                let found = store.files().find_under(&Directory::from(within))?;
                 Found::Files(found.iter().map(|file| file.path.clone()).collect())
             }
             Self::Callers { name } => Found::Around(reader.users(&reader.one(name)?)?),
@@ -54,11 +54,11 @@ impl Query {
             Self::Affected { files } => Found::Tests(tests(index, files)?),
             Self::Unused { within } => {
                 let within = index.folder.existing(within.as_deref().unwrap_or("."))?;
-                places(&store.declarations().find_unused(&within)?)
+                places(&store.declarations().find_unused(&Directory::from(within))?)
             }
-            Self::Notes { within } => Found::Notes(
-                reader.every_note(&index.folder.path(within.as_deref().unwrap_or("."))?)?,
-            ),
+            Self::Notes { within } => Found::Notes(reader.every_note(&Directory::from(
+                index.folder.path(within.as_deref().unwrap_or("."))?,
+            ))?),
             Self::Note { name, text, by } => noted(reader, &reader.one(name)?, text, by)?,
             Self::Status {} => Found::Status(index.status()?),
         })
@@ -112,7 +112,7 @@ fn tests(index: &Index, files: &[String]) -> Result<Tests> {
 impl Index {
     /// What is indexed.
     fn status(&self) -> Result<Status> {
-        let files = self.store.files().find_under("")?;
+        let files = self.store.files().find_under(&Directory::default())?;
         let mut languages = BTreeMap::new();
         for language in files.iter().filter_map(|file| file.language.clone()) {
             *languages.entry(language).or_default() += 1;

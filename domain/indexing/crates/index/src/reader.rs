@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::Index;
 use anyhow::{Result, ensure};
 use graph::Kind;
-use store::{Declaration, Note};
+use store::{Declaration, Directory, Note};
 
 use crate::found::{Around, Noted, Use};
 
@@ -62,7 +62,7 @@ impl Reader<'_> {
 
     /// What was noted on `one`: of a file, also on what is in it.
     pub(crate) fn notes(self, one: &Declaration) -> Result<Vec<String>> {
-        let all = self.0.store.notes().find_of(&one.path)?;
+        let all = self.0.store.notes().find_in_file(&one.path)?;
         let of =
             all.iter().filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
         let says = |Note { qualified, author, text, .. }: &Note| match qualified.as_str() {
@@ -72,17 +72,12 @@ impl Reader<'_> {
         Ok(of.map(says).collect())
     }
 
-    /// All that was noted of what is in `within`, a path from the root: of all where it is empty.
-    pub(crate) fn every_note(self, within: &str) -> Result<Vec<Noted>> {
+    /// All that was noted of what is in `within`.
+    pub(crate) fn every_note(self, within: &Directory) -> Result<Vec<Noted>> {
         let store = &self.0.store;
         let mut places = BTreeMap::new();
         let mut noted = Vec::new();
-        let inside = |path: &str| {
-            within.is_empty()
-                || path == within
-                || path.strip_prefix(within).is_some_and(|rest| rest.starts_with('/'))
-        };
-        for note in store.notes().find_all()?.into_iter().filter(|note| inside(&note.path)) {
+        for note in store.notes().find_under(within)? {
             if !places.contains_key(&note.path) {
                 let there = store.declarations().find_in_file(&note.path)?;
                 let names = there.into_iter().map(|one| one.qualified);

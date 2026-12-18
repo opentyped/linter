@@ -4,7 +4,7 @@ use anyhow::Result;
 use sea_query::{Expr, ExprTrait as _, Order, Query};
 
 use crate::{
-    Note,
+    Directory, Note,
     db::{Database, rows, run},
     note::NoteColumn,
 };
@@ -55,13 +55,13 @@ impl Notes<'_> {
         self.database.read(|on| rows(on, &query, Note::read))
     }
 
-    /// All that was said, by the path it is of, then as noted.
+    /// All that was said of what is in `directory`, by the path it is of, then as noted.
     ///
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn find_all(&self) -> Result<Vec<Note>> {
-        self.find(Expr::val(true))
+    pub fn find_under(&self, directory: &Directory) -> Result<Vec<Note>> {
+        self.find(directory.has(NoteColumn::Path))
     }
 
     /// All that `author` said, by the path it is of, then as noted.
@@ -69,7 +69,7 @@ impl Notes<'_> {
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn find_by(&self, author: &str) -> Result<Vec<Note>> {
+    pub fn find_by_author(&self, author: &str) -> Result<Vec<Note>> {
         self.find(Expr::col(NoteColumn::Author).eq(author))
     }
 
@@ -78,7 +78,7 @@ impl Notes<'_> {
     /// # Errors
     ///
     /// When they cannot be read.
-    pub fn find_of(&self, path: &str) -> Result<Vec<Note>> {
+    pub fn find_in_file(&self, path: &str) -> Result<Vec<Note>> {
         self.find(Expr::col(NoteColumn::Path).eq(path))
     }
 

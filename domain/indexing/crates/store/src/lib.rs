@@ -12,8 +12,8 @@ mod search;
 mod store;
 
 pub use code::{
-    Declaration, Declarations, Dependent, File, Files, Id, Line, Mention, Mentions, Reach, Span,
-    Target, Usage, Usages,
+    Declaration, Declarations, Dependent, Directory, File, Files, Id, Line, Mention, Mentions,
+    Reach, Span, Target, Usage, Usages,
 };
 pub use note::Note;
 pub use notes::Notes;

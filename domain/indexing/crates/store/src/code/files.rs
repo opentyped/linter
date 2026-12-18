@@ -2,12 +2,12 @@
 
 use anyhow::Result;
 use rusqlite::Connection;
-use sea_query::{Expr, ExprTrait as _, Order, Query, extension::sqlite::SqliteBinOper};
+use sea_query::{Order, Query};
 
-use super::{File, FileColumn};
+use super::{Directory, File, FileColumn};
 use crate::db::{Database, clear, fill, rows};
 
-/// All of them.
+/// The files of the code, as last read.
 pub struct Files<'a> {
     database: &'a Database,
 }
@@ -19,24 +19,16 @@ impl<'a> From<&'a Database> for Files<'a> {
 }
 
 impl Files<'_> {
-    /// Whether a file is in `directory`, a path from the root, or is that: any is where it is empty.
-    pub(crate) fn inside(directory: &str) -> Expr {
-        let plain = directory.replace('[', "[[]").replace('*', "[*]").replace('?', "[?]");
-        let below = if directory.is_empty() { "*".to_owned() } else { format!("{plain}/*") };
-        let path = || Expr::col((FileColumn::Table, FileColumn::Path));
-        path().binary(SqliteBinOper::Glob, below).or(path().eq(directory))
-    }
-
-    /// Those in `directory`, a path from the root, by path: all of them where it is empty.
+    /// Those in `directory`, by path.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_under(&self, directory: &str) -> Result<Vec<File>> {
+    pub fn find_under(&self, directory: &Directory) -> Result<Vec<File>> {
         let query = Query::select()
             .columns(File::COLUMNS)
             .from(FileColumn::Table)
-            .and_where(Self::inside(directory))
+            .and_where(directory.has((FileColumn::Table, FileColumn::Path)))
             .order_by(FileColumn::Path, Order::Asc)
             .take();
         self.database.read(|on| rows(on, &query, File::read))

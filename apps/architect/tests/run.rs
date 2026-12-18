@@ -90,7 +90,13 @@ fn who_looks_again_says_it_again() -> Result<()> {
     let (code, told) = run(&place, &["architect", "slop", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     let left = |author: &str| -> Result<Vec<String>> {
-        Ok(index.store.notes().find_by(author)?.iter().map(|note| note.path.clone()).collect())
+        Ok(index
+            .store
+            .notes()
+            .find_by_author(author)?
+            .iter()
+            .map(|note| note.path.clone())
+            .collect())
     };
     assert_eq!(left("slop")?, ["shop/b.py"]);
     assert_eq!(left("weak")?, ["bank/a.py"]);

@@ -11,8 +11,8 @@ use sea_query::{
 };
 
 use super::{
-    CONTAINERS, Declaration, DeclarationColumn, Digest, FileColumn, Files, MEMBERS, MentionColumn,
-    UsageColumn,
+    CONTAINERS, Declaration, DeclarationColumn, Digest, Directory, FileColumn, MEMBERS,
+    MentionColumn, UsageColumn,
 };
 use crate::db::{Database, clear, fill, rows};
 
@@ -176,7 +176,7 @@ impl Declarations<'_> {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_unused(&self, directory: &str) -> Result<Vec<Declaration>> {
+    pub fn find_unused(&self, directory: &Directory) -> Result<Vec<Declaration>> {
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
         // Of two that are called the same, which is meant may be for a system or a setting to say.
         let namesake = Alias::new("namesake").into_iden();
@@ -212,7 +212,7 @@ impl Declarations<'_> {
         let is = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column)).eq(true);
         let mut query = query();
         query
-            .and_where(Files::inside(directory))
+            .and_where(directory.has((FileColumn::Table, FileColumn::Path)))
             .and_where(is_one_of(&parts).not())
             .and_where(is(DeclarationColumn::Test).not())
             .and_where(Expr::col((FileColumn::Table, FileColumn::Test)).eq(false))
