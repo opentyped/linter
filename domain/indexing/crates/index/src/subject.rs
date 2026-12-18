@@ -106,7 +106,8 @@ impl<'a> Subject<'a> {
     pub(crate) fn like(&self, max: usize) -> Result<Vec<Declaration>> {
         let one = &self.declaration;
         let text = self.index.folder.lines(&one.path, one.lines.into())?;
-        let found = self.index.about(&text, max.saturating_mul(4))?.into_iter();
+        // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
+        let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {
             let same = other.kind == one.kind || one.is_callable() && other.is_callable();
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
