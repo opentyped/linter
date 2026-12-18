@@ -2,11 +2,9 @@ mod description;
 
 pub use description::Description;
 
-use config::Level;
-
 use crate::{
-    claim::Claim, file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal,
-    word::Word,
+    claim::Claim, file::File, globs::Globs, level::Level, line::Line, name::Name, node::Node,
+    refusal::Refusal, word::Word,
 };
 
 /// A part of the repository, named, and the layers inside it.
@@ -29,8 +27,8 @@ impl Layer {
     /// When it has no name and paths, a path that is no glob, a property, or does not describe itself well.
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
         // The lines inside are read apart: its `describe` here, and the rest by the draft.
-        let (name, globs) = node.read(&|_| false, |config| {
-            let texts = config.texts().map_err(|it| node.refuse(it))?;
+        let (name, globs) = node.read(&|_| false, |setting| {
+            let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty())
             else {
                 return Err(node.refuse("layer \"<name>\" \"<path>\"…"));

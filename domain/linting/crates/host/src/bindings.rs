@@ -109,7 +109,7 @@ impl Request {
         let outer: Chain = chain.names().iter().take(depth.saturating_sub(1)).cloned().collect();
         let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
         let mut request = Self {
-            config: serde_json::to_string(check.config())?,
+            config: serde_json::to_string(check.setting())?,
             layers: chain.names().iter().map(Name::to_string).collect(),
             beside: named(layers.inside(&outer)),
             within: named(layers.inside(chain)),

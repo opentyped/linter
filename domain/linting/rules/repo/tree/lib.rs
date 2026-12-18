@@ -22,7 +22,7 @@ mod entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use entry::{Contents, Entry};
-use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
+use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -31,9 +31,9 @@ struct Scope<'a> {
     outer: Option<&'a Self>,
 }
 
-fn check(config: &Config, place: &Place, _: &Repository, _: &Programs) -> Verdict {
-    let words = config.texts()?;
-    let contents = Contents::read(config)?;
+fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verdict {
+    let words = setting.texts()?;
+    let contents = Contents::read(setting)?;
     if contents.again {
         return Err("there is nothing around a `tree` for it to be again".into());
     }

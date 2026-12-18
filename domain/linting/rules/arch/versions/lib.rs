@@ -9,9 +9,9 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Path, Place, Programs, Repository, Verdict};
+use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
 
-fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     // A name is of one registry: manifests called the same share theirs.
     let mut first: BTreeMap<(&str, String), (String, &Path)> = BTreeMap::new();
     let mut found = Vec::new();

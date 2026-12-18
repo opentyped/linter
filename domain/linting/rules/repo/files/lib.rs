@@ -13,7 +13,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Finding, Path, Place, Programs, Refusal, Repository, Verdict, reference::Pattern,
+    Finding, Path, Place, Programs, Refusal, Repository, Setting, Verdict, reference::Pattern,
 };
 
 struct Files {
@@ -22,10 +22,10 @@ struct Files {
 }
 
 impl Files {
-    fn read(config: &Config) -> Result<Self, Refusal> {
+    fn read(setting: &Setting) -> Result<Self, Refusal> {
         let mut files = Self { require: Vec::new(), only: None };
         let mut only: Option<Vec<String>> = None;
-        for inner in config.inside() {
+        for inner in setting.inside() {
             match inner.name() {
                 "require" => files.require.extend(inner.texts()?),
                 "only" => only.get_or_insert_default().extend(inner.texts()?),
@@ -64,8 +64,8 @@ impl Files {
     }
 }
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let (mut files, mut found) = (Files::read(config)?, Vec::new());
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let (mut files, mut found) = (Files::read(setting)?, Vec::new());
     for directory in &place.instances {
         // What the layer's path matches may be a file.
         if repository.file(directory).exists {

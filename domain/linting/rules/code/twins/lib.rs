@@ -9,13 +9,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Declaration, Finding, Place, Programs, Repository, Verdict,
+    Declaration, Finding, Place, Programs, Repository, Setting, Verdict,
     declaration::{Id, Kind},
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let fields: Option<usize> = config.prop("fields")?;
-    let members: Option<usize> = config.prop("members")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let fields: Option<usize> = setting.property("fields")?;
+    let members: Option<usize> = setting.property("members")?;
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".into());
     }

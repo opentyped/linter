@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Place, Refusal, Repository, declaration::Kind};
+use sdk::{Declaration, Finding, Place, Refusal, Repository, Setting, declaration::Kind};
 
 use crate::{
     expect::Expect,
@@ -16,24 +16,24 @@ pub(crate) struct Each {
 
 impl Each {
     pub(crate) fn read(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Self::of(config, place, repository, Select::read(config, place, repository)?)
+        Self::of(setting, place, repository, Select::read(setting, place, repository)?)
     }
 
     /// The same, inside another.
     pub(crate) fn inner(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Self::of(config, place, repository, Select::inner(config, place, repository)?)
+        Self::of(setting, place, repository, Select::inner(setting, place, repository)?)
     }
 
     fn of(
-        config: &Config,
+        setting: &Setting,
         place: &Place,
         repository: &Repository,
         (select, asked): (Select, Asked),
@@ -42,13 +42,13 @@ impl Each {
         if min.or(max).is_some() {
             return Err("`each` looks at every one; `has` counts them".into());
         }
-        let expects = config
+        let expects = setting
             .inside()
             .iter()
             .map(|one| Expect::read(one, place, repository))
             .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
-            return Err(format!("`{}` expects nothing of what it finds", config.name()).into());
+            return Err(format!("`{}` expects nothing of what it finds", setting.name()).into());
         }
         Ok(Self { select, expects, hint })
     }

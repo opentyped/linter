@@ -10,12 +10,12 @@
 //! What is not is a mistake, generated code, or a package nobody declared.
 
 use sdk::{
-    Config, Finding, Path, Place, Programs, Reference, Repository, Verdict,
+    Finding, Path, Place, Programs, Reference, Repository, Setting, Verdict,
     reference::{Pattern, Target},
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let own = Pattern::from(config.texts()?);
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let own = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     for path in &place.code {
         let lost = lost(repository, path).filter(|named| !is(&own, named));

@@ -12,13 +12,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
 use sdk::{
-    Config, Finding, Path, Place, Programs, Reference, Repository, Verdict, reference::Target,
+    Finding, Path, Place, Programs, Reference, Repository, Setting, Verdict, reference::Target,
 };
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let instances = match config.text()?.as_str() {
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let instances = match setting.argument()?.as_str() {
         "files" => false,
         "instances" if (place.layer.depth() == 0) => {
             return Err("only a layer has instances".into());

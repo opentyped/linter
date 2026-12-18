@@ -292,7 +292,7 @@ world rule {
     import process;
 
     record request {
-        /// The rule's node in the spec as JSON: `{name, args, props, children}`.
+        /// The rule's line in the spec as JSON: `{name, arguments, properties, inside}`.
         config: string,
         /// The layers around it, outermost first; empty at the top of the spec.
         layers: list<string>,

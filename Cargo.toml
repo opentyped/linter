@@ -10,7 +10,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 arch = { path = "domain/linting/crates/arch" }
-config = { path = "domain/linting/crates/config" }
+setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
 word = { path = "packages/word" }
 manifest = { path = "domain/parsing/crates/manifest" }

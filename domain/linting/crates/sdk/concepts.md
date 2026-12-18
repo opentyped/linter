@@ -21,7 +21,7 @@ is listed in section 3.
   `inside(directory)` (where it is from there, when it is inside it).
 - **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
-  line's number. Made from any text, as the refusals of `config` are.
+  line's number. Made from any text, as the refusals of `setting` are.
 - **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, and a hint or none. *Alone*: the
   wordings every rule shares, as constructors: `unmatched(glob)` ("no code is in", of the spec),
   `stray(path, allowed)` ("does not belong here", hint "what may be here: " and what is allowed), and
@@ -30,9 +30,10 @@ is listed in section 3.
   - **Location** (`finding/`, the crate's own): where a finding is, one of `Spec` (the linter gives it the line
     that asked) or `At(path, line or none)`.
 - **Verdict**: what a rule answers for one line on one place: its Findings, or a Refusal.
-- **Config** (the `config` crate's): one line of the spec, its name, arguments, properties and the lines inside,
+- **Setting** (the `setting` crate's): one line of the spec, its name, arguments, properties and the lines inside,
   and which of them were read. It is the same type for who reads the spec and for the rule.
-- **Level** (the `config` crate's): how general an instance is: `std < external < domain < entrypoint`.
+- **Level** (the contract's, `files::Level`, given on as `layer::Level`): how general an instance is:
+  `std < external < domain < entrypoint`, shown as its word.
 - **Place**: the part of the spec where the line is. *Holds*: its `layer`; `beside`, the layers beside it, itself
   among them, each followed by those inside it, in spec order; `inside`, the layers inside it the same way (all at
   the top); its `instances`; and the Paths of its `files` (Git ignoring none), `code` (in a language the linter
@@ -160,7 +161,7 @@ is listed in section 3.
 ## 2. How the smaller make the larger
 
 ```
-rule! ─ doc, serve ─ Config;  Place ─ Layer, Path;  Repository;  Programs;  Verdict
+rule! ─ about, serve ─ Setting;  Place ─ Layer, Path;  Repository;  Programs;  Verdict
 Repository
 ├─ File ─ Path, Instances ─ Instance ─ Path, Level;  Package ─ Path;  Home ─ Path
 ├─ Code
@@ -179,7 +180,7 @@ Layer ─ Instances
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | the contract's bindings (`bindings.rs`, from `rule.wit`): Kind, Shape, what the linter sends; Config, Level | — |
+| 0 | the contract's bindings (`bindings.rs`, from `rule.wit`): Kind, Shape, what the linter sends; Setting, Level | — |
 | 1 | Path, Line | 0 |
 | 2 | Refusal, Finding, Location, Verdict | 0, 1 |
 | 3 | Layer, Instance, Instances; Filter, Glob, Selection; Programs, Command, Run, Root | 0–2 |
@@ -207,7 +208,7 @@ Where a circle would have come in, and how each is avoided:
 - A File is kept by the Repository, which is above it: File is a value the Repository makes and keeps, and knows
   nothing of it.
 
-No flow is a fixpoint. The only recursion is `Config::unread`, which walks the lines inside a line; it ends because
+No flow is a fixpoint. The only recursion is `Setting::unread`, which walks the lines inside a line; it ends because
 lines nest only finitely deep.
 
 ## 4. Main flows
@@ -216,16 +217,16 @@ lines nest only finitely deep.
 rule!(check) → the contract's two exports:
 
 about: doc(the source of lib.rs): the lines it begins with that start with `//!`, each without it and one space,
-  joined by new lines; nothing when there are none            -- config::doc
+  joined by new lines; nothing when there are none            -- setting::about
 
 check(request): serve(check, request)                         -- one call, one request
-  config ← the line, read from JSON
-  verdict ← check(config, Place(request), Repository(), Programs(the root the linter tells))
+  setting ← the line, read from JSON
+  verdict ← check(setting, Place(request), Repository(), Programs(the root the linter tells))
   if verdict is a Refusal          → it, as it is
-  else if config.unread() is r     → r                       -- `cycles` has no property `max`
+  else if setting.unread() is r    → r                       -- `cycles` has no property `max`
   else                             → the Findings, each told the linter as a path and a line
 
-config.unread():                                              -- the first unread part, in this order
+setting.unread():                                             -- the first unread part, in this order
   arguments not read     → "`<name>` takes no argument: <the first>"
   a property not read    → "`<name>` has no property `<key>`"
   lines inside not read  → "`<name>` has nothing inside it, not `<the first>`"
@@ -289,8 +290,8 @@ Three rules, to show each step asks the thing that knows:
 
 ```
 count declarations (each):
-  kinds ← "*" is Kinds::any(), or else config.text().parse() and repository.languages().admit(kinds, place)
-  selection ← Filter::from(config.prop("path")).select(place.code);  findings add selection.findings
+  kinds ← "*" is Kinds::any(), or else setting.argument().parse() and repository.languages().admit(kinds, place)
+  selection ← Filter::from(setting.property("path")).select(place.code);  findings add selection.findings
   for path in selection.paths: code.says_each(each kind that is counted)?; for d in code.declarations(): …
 
 uses (asks outside its place):
@@ -328,7 +329,7 @@ rustfmt:
 
 ## Decided
 
-- A spec line is a **Config**, as the `config` crate has it for both ends; **Line** means a line number.
+- A spec line is a **Setting**, as the `setting` crate has it for both ends; **Line** means a line number.
 - "What a written name means" is the file that declares it: the linter tells no more, and no rule asks more.
   "What it stands for" is an **Origin**, "where it leads" a **Target**.
 - The linter is reached through the contract `rule.wit`, a component the linter calls: no JSON lines on standard
@@ -337,8 +338,8 @@ rustfmt:
   check. A `Rule` that only carried them to two methods would be a name more to read.
 - The linter answers every question. The two answers that are the rule's to pass on are a text that cannot be read
   and a run that did not happen (the linter's why).
-- How general an instance is, is the spec's own **Level**, the `config` crate's, converted from the contract by
-  name.
+- How general an instance is, is the contract's own **Level**: the spec's is not linked here, and the contract's
+  orders its cases as written, std first. Its word is written in `bindings.rs`, one arm each.
 - **Kind** and **Shape** are the contract's enums: a copy of the SDK's would be the same seventeen kinds and nine
   shapes as the parsing crate's, twice. Their words are written in `declaration/kind.rs`, one arm each.
 - A **Declaration** holds its **Symbol**, the kind, name and file other code names it by. Its **Signature** is one
@@ -358,7 +359,7 @@ rustfmt:
 - A file's unit is the linter's text, `.` at the root: its one reader writes it out, and a type that turned `.` into
   the empty path and back would answer nothing.
 - Two files are together when they have one **Home**, a value, and not a predicate of a pair.
-- What is left unread is refused by `config`, naming the first unread part; its wordings are config's.
+- What is left unread is refused by `setting`, naming the first unread part; its wordings are setting's.
 - Kinds refuse the first word that is no kind, before any is admitted; `admit` refuses the first kind, in written
   order, no language has; `says_each` the first kind the rule counts that the file's language does not say each of.
 - Name patterns are not split on `|` by the SDK: each glob a spec writes is matched whole, `|` inside it too. An

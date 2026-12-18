@@ -5,10 +5,10 @@
 //! opens "react"
 //! ```
 
-use sdk::{Config, Finding, Place, Programs, Repository, Verdict, reference::Pattern};
+use sdk::{Finding, Place, Programs, Repository, Setting, Verdict, reference::Pattern};
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.texts()?);
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let allowed = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     for path in &place.code {
         let all = repository.code(path).references().into_iter().filter(|one| one.imported);

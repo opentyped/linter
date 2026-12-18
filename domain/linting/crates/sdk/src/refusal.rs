@@ -17,8 +17,8 @@ impl From<String> for Refusal {
     }
 }
 
-impl From<config::Refusal> for Refusal {
-    fn from(refusal: config::Refusal) -> Self {
+impl From<setting::Refusal> for Refusal {
+    fn from(refusal: setting::Refusal) -> Self {
         Self(refusal.to_string())
     }
 }

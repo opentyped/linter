@@ -8,6 +8,9 @@ use std::fmt;
 pub use instance::Instance;
 pub use instances::Instances;
 
+/// How general a layer is, the most general least: `std`, `external`, `domain`, `entrypoint`.
+pub use crate::bindings::opentyped::linter::files::Level;
+
 /// A layer of the spec, named by the names of the layers it is in and its own, the outermost first:
 /// `runtime/host`. The top of the spec has no name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

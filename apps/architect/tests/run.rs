@@ -85,13 +85,13 @@ fn who_looks_again_says_it_again() -> Result<()> {
             author: author.to_owned(),
             text: "old".to_owned(),
         };
-        index.store.notes().add(&note)?;
+        index.store().notes().add(&note)?;
     }
     let (code, told) = run(&place, &["architect", "slop", "--subject", "bank"])?;
     assert_eq!(code, Some(0), "{told}");
     let left = |author: &str| -> Result<Vec<String>> {
         Ok(index
-            .store
+            .store()
             .notes()
             .find_by_author(author)?
             .iter()

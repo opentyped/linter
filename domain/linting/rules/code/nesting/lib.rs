@@ -5,12 +5,12 @@
 //! ```
 
 use sdk::{
-    Config, Finding, Place, Programs, Repository, Verdict,
+    Finding, Place, Programs, Repository, Setting, Verdict,
     code::{Piece, Pieces, Shape},
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let max: usize = config.prop("max")?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let max: usize = setting.property("max")?;
     let mut found = Vec::new();
     for path in &place.code {
         let pieces = repository.code(path).pieces();

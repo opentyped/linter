@@ -16,11 +16,11 @@ mod select;
 
 use each::Each;
 use sdk::{
-    Config, Filter, Place, Programs, Repository, Verdict, declaration::Kind, filter::Selection,
+    Filter, Place, Programs, Repository, Setting, Verdict, declaration::Kind, filter::Selection,
 };
 
-fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let each = Each::read(config, place, repository)?;
+fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+    let each = Each::read(setting, place, repository)?;
     let Selection { paths, findings: mut found } =
         Filter::from(each.select.path.clone()).select(&place.code);
     for path in &paths {
