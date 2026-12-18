@@ -30,7 +30,7 @@ pub(crate) fn link(
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
     let env = environment(units, modules, all, aliases);
     let each = |file: u32| {
-        let occurrences = Occurrence::all(&env.units.names[file as usize]);
+        let occurrences = Occurrence::all(&env.units.links[file as usize]);
         let found = found(&env, file, &occurrences);
         let types = signature::of(&env, file, &occurrences, &found);
         (references(&env, file, found), types)
@@ -98,7 +98,7 @@ fn references(env: &Environment, at: u32, found: Vec<Option<Reference>>) -> Vec<
     if file.language.is_none() {
         return dependencies(env, file);
     }
-    let includes = env.units.names[at as usize].includes.iter();
+    let includes = env.units.links[at as usize].includes.iter();
     let files = includes.map(|one| beside_file(env, file, one));
     found.into_iter().flatten().chain(files).collect()
 }

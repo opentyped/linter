@@ -1,12 +1,13 @@
 // What the GPU draws, back to front: for each depth its arrows, then its boxes over them,
 // then the files, what is looked at, and the names there is room for.
 
+import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import type { Box, Flow } from "../../model/box";
-import { type Cell, type Layout, TITLE } from "../../model/layout";
-import type { File, Link } from "../../model/repo";
-import type { Color, Theme } from "../../model/theme";
+import type { Box, Flow } from "../../repo/box";
+import { type Cell, type Layout, type Rect, TITLE } from "../../repo/layout";
+import type { File, Link } from "../../repo/read";
+import type { Color, Theme } from "../../repo/theme";
 import { curve, type Point } from "./curve";
 
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */
@@ -15,7 +16,8 @@ const NAMES = 6000;
 /** The smallest letters that can be read. */
 const SMALLEST = 6;
 
-export type Look = {
+/** What is drawn: the map, its colors, and what is looked at. */
+export type Scene = {
   layout: Layout;
   theme: Theme;
   /** The files something is wrong with. */
@@ -27,15 +29,32 @@ export type Look = {
   scale: number;
 };
 
-export function draw(look: Look) {
-  const { layout, file, box } = look;
+/** What is looked at: a file, a box, or all. */
+export type Picked = { file: File | null; box: Box | null };
+
+export function draw(scene: Scene) {
+  const { layout, file, box } = scene;
   const near = box && !file ? beside(layout, box) : null;
   const depths = Math.max(0, ...layout.boxes.map((box) => box.depth));
   const back = Array.from({ length: depths }, (_, at) => [
-    ...arrows(look, at + 1),
-    boxes(look, at + 1, near),
+    ...arrows(scene, at + 1),
+    ...boxes(scene, at + 1, near),
   ]);
-  return [...back.flat(), ...cells(look, near), ...(file ? links(look, file) : []), ...names(look)];
+  return [
+    ...back.flat(),
+    ...cells(scene, near),
+    ...(file ? links(scene, file) : []),
+    ...names(scene),
+  ];
+}
+
+/** The file at the point of `info` and the innermost box around it, or the box there. */
+export function pick({ layer, object }: PickingInfo, layout: Layout): Picked {
+  if (layer?.id === "cells" && object) {
+    const { file } = object as Cell;
+    return { file, box: layout.boxes.findLast((box) => box.files.includes(file)) ?? null };
+  }
+  return { file: null, box: layer?.id.startsWith("fill") && object ? (object as Box) : null };
 }
 
 /** `box`, what is in it and around it, and what it uses or is used by. */
@@ -44,8 +63,6 @@ function beside({ flows, boxes }: Layout, box: Box): ReadonlySet<File> {
   return new Set([box, ...ends.filter((end) => boxes.includes(end))].flatMap((box) => box.files));
 }
 
-type Rect = { x: number; y: number; w: number; h: number };
-
 const corners = ({ x, y, w, h }: Rect): Point[] => [
   [x, y],
   [x + w, y],
@@ -53,31 +70,38 @@ const corners = ({ x, y, w, h }: Rect): Point[] => [
   [x, y + h],
 ];
 
-const faint = (look: Look, files: File[], near: ReadonlySet<File> | null) =>
-  look.file !== null || (near !== null && !files.some((file) => near.has(file)));
+const faint = (scene: Scene, files: File[], near: ReadonlySet<File> | null) =>
+  scene.file !== null || (near !== null && !files.some((file) => near.has(file)));
 
-function boxes(look: Look, depth: number, near: ReadonlySet<File> | null) {
-  const { layout, theme } = look;
+function boxes(scene: Scene, depth: number, near: ReadonlySet<File> | null) {
+  const { layout, theme } = scene;
   const hue = (box: Box) =>
     box.layer === null ? theme.edge : (theme.layers.get(box.layer) ?? theme.edge);
-  const updateTriggers = { getFillColor: [theme, depth], getLineColor: [theme, near, look.file] };
-  return new PathLayer<Box>({
-    id: `boxes ${depth}`,
-    data: layout.boxes.filter((box) => box.depth === depth),
-    getPath: (box) => [...corners(box), [box.x, box.y]],
-    getColor: (box) => [...hue(box), faint(look, box.files, near) ? 60 : 255],
-    getWidth: look.box && !look.file ? (box: Box) => (box === look.box ? 3 : 1.3) : 1.3,
-    widthUnits: "pixels",
-    updateTriggers: {
-      ...updateTriggers,
-      getColor: updateTriggers.getLineColor,
-      getWidth: look.box,
-    },
-  });
+  const data = layout.boxes.filter((box) => box.depth === depth);
+  return [
+    // What is behind is told by this fill, so that the arrows of this depth pass under boxes.
+    new SolidPolygonLayer<Box>({
+      id: `fill ${depth}`,
+      data,
+      getPolygon: corners,
+      getFillColor: theme.surface,
+      pickable: true,
+      updateTriggers: { getFillColor: theme },
+    }),
+    new PathLayer<Box>({
+      id: `boxes ${depth}`,
+      data,
+      getPath: (box) => [...corners(box), [box.x, box.y]],
+      getColor: (box) => [...hue(box), faint(scene, box.files, near) ? 60 : 255],
+      getWidth: scene.box && !scene.file ? (box: Box) => (box === scene.box ? 3 : 1.3) : 1.3,
+      widthUnits: "pixels",
+      updateTriggers: { getColor: [theme, near, scene.file], getWidth: scene.box },
+    }),
+  ];
 }
 
-function arrows(look: Look, depth: number) {
-  const { layout, theme, box, file } = look;
+function arrows(scene: Scene, depth: number) {
+  const { layout, theme, box, file } = scene;
   const mine = ({ from, to }: Flow) => from === box || to === box;
   const data = layout.flows
     .filter((flow) => flow.from.depth === depth)
@@ -95,7 +119,6 @@ function arrows(look: Look, depth: number) {
   };
   const updateTriggers = { getColor: [theme, box, file], getFillColor: [theme, box, file] };
   return [
-    // What is behind is told by this depth's fill, so that arrows pass under boxes.
     new PathLayer<One>({
       id: `arrows ${depth}`,
       data,
@@ -112,19 +135,11 @@ function arrows(look: Look, depth: number) {
       getFillColor: color,
       updateTriggers,
     }),
-    new SolidPolygonLayer<Box>({
-      id: `fill ${depth}`,
-      data: layout.boxes.filter((box) => box.depth === depth),
-      getPolygon: corners,
-      getFillColor: theme.surface,
-      pickable: true,
-      updateTriggers: { getFillColor: theme },
-    }),
   ];
 }
 
-function cells(look: Look, near: ReadonlySet<File> | null) {
-  const { layout, theme, wrong, file } = look;
+function cells(scene: Scene, near: ReadonlySet<File> | null) {
+  const { layout, theme, wrong, file } = scene;
   const data = [...layout.cells.values()];
   const tied = new Set(file && [file, ...[...file.uses, ...file.usedBy].map((link) => link.file)]);
   const shown = (cell: Cell) => (file ? tied.has(cell.file) : !near || near.has(cell.file));
@@ -153,7 +168,7 @@ function cells(look: Look, near: ReadonlySet<File> | null) {
 }
 
 /** Lines from `file` to what it uses, and to it from what uses it. */
-function links({ layout, theme }: Look, file: File) {
+function links({ layout, theme }: Scene, file: File) {
   const self = layout.cells.get(file);
   if (!self) return [];
   const middle = ({ x, y, w, h }: Rect): Point => [x + w / 2, y + h / 2];
@@ -187,7 +202,7 @@ function links({ layout, theme }: Look, file: File) {
 type Name = { text: string; x: number; y: number; size: number; strong: boolean };
 
 /** The names of boxes there is room for: in a line of their own, or written over what is inside. */
-function titles({ layout, scale }: Look): { inside: Name[]; over: Name[] } {
+function titles({ layout, scale }: Scene): { inside: Name[]; over: Name[] } {
   const named = layout.boxes.flatMap((box) => {
     const strong = box.depth === 1;
     const full = strong ? 13 : 11;
@@ -213,7 +228,7 @@ function titles({ layout, scale }: Look): { inside: Name[]; over: Name[] } {
 }
 
 /** The names of files that fit in their cells. */
-function files({ layout, scale }: Look): Name[] {
+function files({ layout, scale }: Scene): Name[] {
   const named = [...layout.cells.values()].flatMap(({ file, x, y, w, h }) => {
     const name = file.path.split("/").at(-1) ?? "";
     const fit = (text: string) => h * scale >= 14 && text.length * 6.2 + 8 <= w * scale;
@@ -223,9 +238,9 @@ function files({ layout, scale }: Look): Name[] {
   return named.slice(0, NAMES);
 }
 
-function names(look: Look) {
-  const { theme } = look;
-  const { inside, over } = titles(look);
+function names(scene: Scene) {
+  const { theme } = scene;
+  const { inside, over } = titles(scene);
   const layer = (id: string, data: Name[], centered: boolean) =>
     new TextLayer<Name>({
       id,
@@ -245,7 +260,7 @@ function names(look: Look) {
       updateTriggers: { getColor: theme, getBackgroundColor: theme },
     });
   return [
-    layer("names", over.length ? [] : [...inside, ...files(look)], false),
+    layer("names", over.length ? [] : [...inside, ...files(scene)], false),
     layer("names over", over, true),
   ];
 }

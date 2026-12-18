@@ -1,9 +1,11 @@
 //! A page on this machine that shows a codebase: its files, how they depend and cluster, and what is
 //! wrong with them. Each load looks at the code anew.
 
+mod map;
+
 use std::{net::Ipv4Addr, path::Path};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
 use host::Trust;
 use include_dir::{Dir, include_dir};
@@ -11,29 +13,24 @@ use serde::Serialize;
 use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use crate::feed::Sent;
+use map::Map;
 
 /// The page, as `npm run build` in `ui` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
 
-/// Serves it on `port`, of the repository `directory` is in, until the program ends; `told` is where.
-pub(crate) fn serve(
-    directory: &Path,
-    cache: &Cache,
-    port: u16,
-    told: fn(&str) -> bool,
-) -> Result<()> {
+/// Serves it on `port`, of the repository `directory` is in, until the program ends; `say` tells where.
+pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -> Result<()> {
     Arch::open(directory, cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     // Port 0 is any that is free.
-    let port = server.server_addr().to_ip().map_or(port, |address| address.port());
-    told(&format!("http://localhost:{port}"));
+    let port = server.server_addr().to_ip().context("it has no IP address")?.port();
+    say(&format!("http://localhost:{port}"));
     for request in server.incoming_requests() {
         let open = || Arch::open(directory, cache);
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
-            "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
+            "/map.json" => Answer::json(open().and_then(|arch| Map::of(&arch))),
             "/problems.json" => {
                 Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Programs)))
             }

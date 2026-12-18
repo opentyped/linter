@@ -1,5 +1,5 @@
 {
-  "name": "linter-view",
+  "name": "linter-ui",
   "private": true,
   "type": "module",
   "scripts": {

@@ -24,7 +24,7 @@ pub(crate) fn lead(
     env: &Environment,
     site: Site,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
     more: &[String],
 ) -> Resolution {
     let (modules, borders) = (&env.modules, &env.borders);
@@ -60,7 +60,7 @@ pub(crate) fn lead(
 /// Where `path`, at `site`, leads where it is of no module here: which package of the project
 /// it is of is certain, where what it names there is not, for what that package offers may be
 /// there only once it is built; else what is outside.
-fn unplaced(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
+fn unplaced(env: &Environment, site: Site, path: &lang::unit::Name) -> Resolution {
     let (borders, file) = (&env.borders, site.units.file_of(site.from));
     let Some((own, _)) = borders.longest(site.language, file, &path.text) else {
         return Resolution::Outside(borders.outside(site.language, file, &path.text));
@@ -87,7 +87,7 @@ fn passed_on(env: &Environment, own: u32, place: &Place) -> Resolution {
 
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
-pub(crate) fn file(env: &Environment, site: Site, path: &lang::Name) -> Option<u32> {
+pub(crate) fn file(env: &Environment, site: Site, path: &lang::unit::Name) -> Option<u32> {
     let system = &site.language.definition.modules;
     let first = system.split(&path.text, &system.separator).into_iter().next()?;
     if system.home == Home::Directory && system.roots.contains_key(&first) {
@@ -285,7 +285,7 @@ fn deepest<'r>(
 fn in_namespace<'a>(
     modules: &'a Modules,
     site: Site,
-    path: &lang::Name,
+    path: &lang::unit::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
     let system = &site.language.definition.modules;
@@ -304,7 +304,7 @@ pub(crate) fn locate<'a>(
     modules: &'a Modules,
     borders: &Borders,
     site: Site,
-    path: &lang::Name,
+    path: &lang::unit::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
     let system = &site.language.definition.modules;

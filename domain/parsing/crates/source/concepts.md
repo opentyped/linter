@@ -5,7 +5,7 @@ Designed from `requirements.md`, then built; this says the code as it is. Each n
 at the crate's root (`source::Root`), but those of `wasm`, which callers name with it (`source::wasm::PinMap`), as a
 `Location` or a `runtime` alone would be guessed as something of the code read. Where the code departs from the
 first design, the entry says so and why. What the first design put in `path`, `syntax`, `package` and `language` is
-not here: a path is the text `/` joins (`word::path` reads it), a tree is `lang::Unit`, a package and its reader are
+not here: a path is the text `/` joins (relative-path reads it), a tree is `lang::Unit`, a package and its reader are
 `packaging`'s, and a definition, its grammars, its globs and its parser are `lang`'s.
 
 ## 1. The concepts
@@ -219,7 +219,7 @@ Requirement 4 is `Installation::find` with the asker's languages; requirement 6 
   languages are TOML, and a spec names them, and is locked to them, as it does those modules: their `Location` and
   `Pin` are the same, so they are in `wasm` too.
 - A said path that is absolute is taken as it is, and must be inside the root. `..` is followed back a part even
-  where that climbs out and back in: `a/../../<root's name>/x` is `x`. `word::path::along` would refuse it.
+  where that climbs out and back in: `a/../../<root's name>/x` is `x`. relative-path's `join_normalized` would keep its `..`.
 - In the built-in way, a repository inside is dropped before reading, and is not among what was left out.
 - A symbolic link in a language is broken at line 0 and has no language; one in none is like any file of none.
 - A SHA-256 is read in either case of hex: a file pinned in capitals is the same as in small letters.

@@ -24,7 +24,7 @@ pub(crate) struct Import<'a> {
 impl<'a> Import<'a> {
     /// Those written in the file `file` of `units`, in their order.
     pub(crate) fn of(units: Units<'a>, file: u32) -> impl Iterator<Item = Self> {
-        let all = units.names[file as usize].imports.iter().enumerate();
+        let all = units.links[file as usize].imports.iter().enumerate();
         all.map(move |(at, syntax)| Self { file, at, syntax })
     }
 

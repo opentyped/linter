@@ -1,5 +1,5 @@
-import type { Box } from "../../model/box";
-import type { Layout } from "../../model/layout";
+import type { Box } from "../../repo/box";
+import type { Layout } from "../../repo/layout";
 
 type Props = { layout: Layout; onSelect: (key: string) => void };
 
@@ -35,7 +35,7 @@ export function Layers({ layout, onSelect }: Props) {
                   onSelect(box.key);
                 }}
               >
-                <b>{box.name}</b> {inside(box)}
+                <b>{box.name}</b> {contents(box)}
                 <p>
                   {uses.length
                     ? `uses ${uses.map((flow) => flow.to.name).join(", ")}`
@@ -50,5 +50,5 @@ export function Layers({ layout, onSelect }: Props) {
   );
 }
 
-const inside = ({ boxes, files }: Box) =>
+const contents = ({ boxes, files }: Box) =>
   boxes.length ? `${boxes.length} parts, ${files.length} files` : `${files.length} files`;

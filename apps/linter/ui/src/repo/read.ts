@@ -1,26 +1,26 @@
-// The repository as `linter-view` tells it.
+// The repository as the server tells it: its map, and what is wrong with it.
 
-import type { Finding, Report, Sent, Told } from "./sent";
+import type * as map from "./map";
+import type { Finding, Report } from "./report";
 
-/** Something wrong; `new` when it was not known before. */
-export type Problem = Finding & { new: boolean };
+/** Something wrong; `known` when it was accepted before, and is not new. */
+export type Problem = Finding & { known: boolean };
 
 /** `sure`: it is that file, and not just something in its package. */
 export type Link = { file: File; count: number; sure: boolean };
 
-/** A layer, and the directory of it a file is in. */
-export type Place = { layer: string; instance: string };
-
-export type File = Omit<Told, "places"> & {
+export type File = Omit<map.File, "places"> & {
   /** Outermost first: the package, then what is inside it. */
-  places: [Place, ...Place[]];
+  places: [map.Place, ...map.Place[]];
   /** The innermost layer, with those around it. */
   layer: string;
+  /** The package it is in. */
+  home: string;
   uses: Link[];
   usedBy: Link[];
 };
 
-export type Repo = Omit<Sent, "files" | "links"> & {
+export type Repo = Omit<map.Map, "files" | "links"> & {
   /** The package each is around: the one whose files the others name most. */
   clusters: string[];
   files: File[];
@@ -36,20 +36,21 @@ const NONE = "no layer";
 
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
-  const { links, files: told, layers, ...rest } = (await read(MAP)) as Sent;
-  const files = told.map(({ places: pairs, ...file }): File => {
-    let around = "";
-    const places = pairs.map(([name, instance]) => {
-      around = around ? `${around} / ${name}` : name;
-      return { layer: around, instance };
-    });
+  const { links, files: told, layers, ...rest } = (await read(MAP)) as map.Map;
+  const files = told.map(({ places, ...file }): File => {
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
-    const layer = around || NONE;
-    return { ...file, layer, places: [first, ...inner], uses: [], usedBy: [] };
+    const layer = places.at(-1)?.layer ?? NONE;
+    return {
+      ...file,
+      layer,
+      home: first.instance,
+      places: [first, ...inner],
+      uses: [],
+      usedBy: [],
+    };
   });
-  for (let at = 0; at < links.length; at += 4) {
-    const [from, to] = [files[links[at] ?? -1], files[links[at + 1] ?? -1]];
-    const [count, sure] = [links[at + 2] ?? 0, links[at + 3] === 1];
+  for (const [one, other, count, sure] of links) {
+    const [from, to] = [files[one], files[other]];
     if (!from || !to) continue;
     from.uses.push({ file: to, count, sure });
     to.usedBy.push({ file: from, count, sure });
@@ -60,11 +61,11 @@ export async function load(): Promise<Repo> {
 
 function centers(files: File[]): string[] {
   const named: Map<string, number>[] = [];
-  for (const { cluster, places, usedBy } of files) {
+  for (const { cluster, home, usedBy } of files) {
     if (cluster === null) continue;
     const packages = (named[cluster] ??= new Map<string, number>());
     const count = usedBy.reduce((sum, link) => sum + link.count, 0);
-    packages.set(places[0].instance, (packages.get(places[0].instance) ?? 0) + count);
+    packages.set(home, (packages.get(home) ?? 0) + count);
   }
   const most = (packages: Map<string, number>) => [...packages].sort(([, a], [, b]) => b - a)[0];
   return named.map((packages) => most(packages)?.[0] ?? "");
@@ -73,8 +74,8 @@ function centers(files: File[]): string[] {
 /** What is wrong with it: this runs every rule, and whatever tools the spec names. */
 export async function check(): Promise<Problem[]> {
   const { findings, known } = (await read(PROBLEMS)) as Report;
-  const tell = (fresh: boolean) => (one: Finding) => ({ ...one, new: fresh });
-  return [...findings.map(tell(true)), ...known.map(tell(false))];
+  const tell = (accepted: boolean) => (one: Finding) => ({ ...one, known: accepted });
+  return [...findings.map(tell(false)), ...known.map(tell(true))];
 }
 
 async function read(path: string): Promise<unknown> {

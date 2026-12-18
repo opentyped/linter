@@ -1,6 +1,5 @@
-import type { Box } from "../../model/box";
-import type { File } from "../../model/repo";
-import { type Tie, ties } from "../../model/tie";
+import { type Box, type Tie, ties } from "../../repo/box";
+import type { File } from "../../repo/read";
 import { Files } from "./file";
 import { Head } from "./head";
 import { Swatch } from "./swatch";
@@ -8,12 +7,12 @@ import { Swatch } from "./swatch";
 type Props = {
   box: Box;
   onSelect: (file: File | null) => void;
-  /** Looks at the package of this name. */
-  onPackage: (name: string) => void;
+  /** Looks at the package of this tie. */
+  onTie: (tie: Tie) => void;
 };
 
 /** One package or cluster: what it uses, what uses it, and what is in it. */
-export function Inside({ box, onSelect, onPackage }: Props) {
+export function Inside({ box, onSelect, onTie }: Props) {
   const lines = box.files.reduce((sum, file) => sum + file.lines, 0);
   return (
     <section>
@@ -27,8 +26,8 @@ export function Inside({ box, onSelect, onPackage }: Props) {
         {box.layer === null ? "" : `${box.layer}, `}
         {box.files.length.toLocaleString()} files, {lines.toLocaleString()} lines
       </p>
-      <Ties title="Uses" hue="--ink" ties={ties(box, "uses")} onPackage={onPackage} />
-      <Ties title="Used by" hue="--focus" ties={ties(box, "usedBy")} onPackage={onPackage} />
+      <Ties title="Uses" hue="--ink" ties={ties(box, "uses")} onTie={onTie} />
+      <Ties title="Used by" hue="--focus" ties={ties(box, "usedBy")} onTie={onTie} />
       <div className="links">
         <h3>Files {box.files.length}</h3>
         <Files files={box.files.toSorted((a, b) => b.lines - a.lines)} onSelect={onSelect} />
@@ -37,9 +36,9 @@ export function Inside({ box, onSelect, onPackage }: Props) {
   );
 }
 
-type TiesProps = { title: string; hue: string; ties: Tie[] } & Pick<Props, "onPackage">;
+type TiesProps = { title: string; hue: string; ties: Tie[] } & Pick<Props, "onTie">;
 
-function Ties({ title, hue, ties, onPackage }: TiesProps) {
+function Ties({ title, hue, ties, onTie }: TiesProps) {
   const name = (file: File) => file.path.split("/").at(-1) ?? "";
   return (
     <div className="links">
@@ -52,7 +51,7 @@ function Ties({ title, hue, ties, onPackage }: TiesProps) {
           <li key={tie.name}>
             <button
               onClick={() => {
-                onPackage(tie.name);
+                onTie(tie);
               }}
             >
               <b>{tie.name}</b> {tie.count}×<p>{tie.files.slice(0, 4).map(name).join(", ")}</p>

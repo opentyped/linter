@@ -6,7 +6,7 @@ the guests found into one report.
 ## 1. The concepts
 
 **From outside**, used as given and never changed: the `Graph` (its files sorted by path, each with its language,
-whether it is a test, its parse stop and its `linter:allow` comments, each a `graph::Allow`; the declarations, syntax
+whether it is a test, its parse stop and its comments, each a `graph::Comment` with the lines it is about; the declarations, syntax
 and names of the code, each declaration saying whether it is a test; packages, manifests and workspaces; the files
 arch.spec ignores; its languages, those of the spec in the spec's order), the `Spec` (`Layer`s, asked through `Layers`:
 `place`, `overlaps`, `vacancies`, `inside`; `Rule`, with the `rule::Permission`s it has to run commands; `Check`, with
@@ -62,8 +62,9 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 - **Module** (`module.rs`): a rule's module, as the lock has it, linked and ready, with what the rule's line of
   arch.spec lets it run. *Asked*: `check(repository, places, request) -> Verdict`.
 - **ModuleMap** (`modules.rs`): the module of each rule, by the rule's name; loaded by who calls the host.
-- **Allow** (`judge/allow.rs`): a `linter:allow` comment of a file, as it lets findings off, with the rules it names
-  that have let one off. Made by `new(file, comment, rules)`, or what is wrong with its form. *Asked*:
+- **Allow** (`judge/allow.rs`): a `linter:allow` comment of a file, as it lets findings off: the rules it names, why,
+  its **Reach** (`File`, or the `Lines` the comment is about), and the rules that have let one off. Read by
+  `read(file, comment)` where the comment is one. *Asked*: `fault(rules) -> Fault?` (what is wrong with its form),
   `let_off(finding)`, `idle(unasked) -> Fault?`.
 - **Allows** (`judge/allows.rs`): those of the graph's files that are well formed, in the order of their files and
   lines. *Asked*: `let_off(finding)`, by the first that does; `idle(unasked)`.
@@ -155,7 +156,7 @@ ask(check):
 judge(repository, places, verdicts, unasked):
   own = parse_stops, overlaps, empty_layer_paths, unused_globs, unused_languages, unused_rules,
         unused_permissions(verdicts), excepted_code_files              -- of the spec, the graph and the verdicts
-  for each linter:allow comment of each file: Allow(file, comment, spec.rules) into allows, else its fault
+  for each comment of each file that Allow.read reads: its fault(spec.rules) into faults, else it into allows
   for each (check, verdict) of verdicts, in spec order:
     excepts = Excepts(check)
     for each found of verdict: finding = Finding.placed(found, check)
@@ -217,9 +218,13 @@ Module.load(engine, rule, wasm):
 describe(engine, wasm):
   instantiate wasm with every import a trap, and ask `about`   else fail: "is not a rule: {cause}"
 
-Allow(file, comment, rules):
+Allow.read(file, comment):
+  after its marks, the comment's first line starts `linter:allow`, its word ending there (`-file`, a comma, a space,
+  `--` or nothing follows); then rules parted by commas or spaces, then `--` and why; with `-file` its reach is the
+  File, else the lines the comment is about
+Allow.fault(rules):
   naming no rule: AllowWithoutRule; else naming one rules has not: AllowUnknownRule (the first);
-  else saying no why: AllowWithoutReason; else an Allow
+  else saying no why: AllowWithoutReason; else none
 Allow.let_off(finding):
   when finding is in its file, on its lines (with -file, every line and none), of a rule it names: that rule is
   marked as reached, and the finding is let off

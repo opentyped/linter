@@ -1,11 +1,24 @@
-import type { File } from "../../model/repo";
-import type { Stray } from "../../model/tie";
+import { useMemo } from "react";
+
+import * as home from "../../repo/home";
+import type { File, Repo } from "../../repo/read";
 import { List } from "./list";
 
-type Props = { strays: Stray[]; onSelect: (file: File) => void };
+type Props = {
+  repo: Repo;
+  /** Those of what is looked at; `null` for all. */
+  files: File[] | null;
+  onSelect: (file: File) => void;
+};
 
-/** Files that another package uses more than their own has to do with them. */
-export function Strays({ strays, onSelect }: Props) {
+/**
+ * Files that another package uses more than their own has to do with them: in all, or in what is
+ * looked at.
+ */
+export function Strays({ repo, files, onSelect }: Props) {
+  const all = useMemo(() => home.strays(repo), [repo]);
+  const here = files && new Set(files);
+  const strays = here ? all.filter((stray) => here.has(stray.file)) : all;
   if (!strays.length) return null;
   return (
     <section className="links">

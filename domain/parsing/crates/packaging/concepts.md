@@ -19,8 +19,8 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   `Yes | No | Unknown`, as a pack answers it; resolving asks the same of a replacement's version and of a
   `Linking`. Asked: `and(other)`, `No` when either is `No`, else `Unknown` when either is, else `Yes`. It carries
   no reason (see Decided).
-- **Path**: a text from the project's root, with `.` and `..` followed by `word::path` (`along`, `parent`,
-  `within`, `above`, `join`). There is no type of its own.
+- **Path**: a text from the project's root, with `.` and `..` followed by relative-path (`join_normalized`,
+  `parent`, `starts_with`, `ancestors`, `join`). There is no type of its own.
 - **Glob** (`glob.rs`): a pattern over paths, `*` within one directory and `**` any number of them. Read from its
   text (`FromStr`), which refuses what is no glob. Asked: `matches(path)`, `text()`.
 - **Wildcard** (`wildcard.rs`): a name with at most one `*`. Asked: `fit(text)` gives a **Match**: how much of the

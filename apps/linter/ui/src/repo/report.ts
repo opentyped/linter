@@ -1,21 +1,5 @@
 // Written by the tests of `linter`, from its Rust types.
 
-export type Told = { path: string, lines: number, test: boolean, 
-/**
- * Each layer it is in, outermost first, and which of its directories.
- */
-places: Array<[string, string]>, cluster: number | null, };
-
-export type Sent = { name: string, 
-/**
- * As the spec has them, the most generic first.
- */
-layers: Array<string>, files: Array<Told>, 
-/**
- * From, to, how often, whether it is that very file: flat, for there are many.
- */
-links: Array<number>, };
-
 export type Finding = { 
 /**
  * Where: a file or directory, from the root.

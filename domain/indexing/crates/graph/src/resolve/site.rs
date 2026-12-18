@@ -1,9 +1,9 @@
 //! Where a name is written, as far as looking it up goes.
 
 use lang::{
-    DeclarationId, Import, Language, Name,
+    DeclarationId, Import, Language,
     definition::modules::Home,
-    unit::{declaration::Kind, locals::Space, reference::Start},
+    unit::{Name, declaration::Kind, locals::Space, reference::Start},
 };
 use relative_path::{RelativePath, RelativePathBuf};
 

@@ -5,7 +5,7 @@ use std::iter::successors;
 use crate::{Declaration, File};
 use lang::{
     DeclarationId,
-    unit::{ExportMap, LocalMap, Names, locals::Space},
+    unit::{ExportMap, Links, LocalMap, locals::Space},
 };
 use relative_path::RelativePath;
 
@@ -16,8 +16,8 @@ pub(crate) struct Units<'a> {
     /// Sorted by path.
     pub(crate) files: &'a [File],
     pub(crate) declarations: &'a [Declaration],
-    /// What each names, by file.
-    pub(crate) names: &'a [Names],
+    /// What each links to, by file.
+    pub(crate) links: &'a [Links],
     /// The names the declarations of each give of their own, by file.
     pub(crate) locals: &'a [LocalMap],
     /// What each exports by another name, by file.

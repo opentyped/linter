@@ -1,11 +1,16 @@
-import type { Problem } from "../../model/repo";
+import type { File, Problem } from "../../repo/read";
 import { List } from "./list";
 
-/** `null` while the rules run. */
-type Props = { title: string; problems: Problem[] | null; onSelect: (path: string) => void };
+type Props = {
+  /** `null` while the rules run. */
+  problems: Problem[] | null;
+  /** Those of what is looked at; `null` for all. */
+  files: File[] | null;
+  onSelect: (path: string) => void;
+};
 
-/** Problems, the new ones first. */
-export function Problems({ title, problems, onSelect }: Props) {
+/** What is wrong, the new first: in all, or in what is looked at. */
+export function Problems({ problems, files, onSelect }: Props) {
   if (!problems) {
     return (
       <section>
@@ -13,14 +18,14 @@ export function Problems({ title, problems, onSelect }: Props) {
       </section>
     );
   }
-  const sorted = problems.toSorted((a, b) => Number(b.new) - Number(a.new));
+  const here = files && new Set(files.map((file) => file.path));
+  const shown = problems.filter((problem) => !here || here.has(problem.path));
+  const title = here ? "problems here" : "problems";
   return (
     <section className="fill">
-      <h2>
-        {problems.length ? `${problems.length.toLocaleString()} ${title}` : "Nothing is wrong"}
-      </h2>
-      <List items={sorted} size={84}>
-        {({ path, line, rule, message, hint, new: fresh }) => (
+      <h2>{shown.length ? `${shown.length.toLocaleString()} ${title}` : "Nothing is wrong"}</h2>
+      <List items={shown.toSorted((a, b) => Number(a.known) - Number(b.known))} size={84}>
+        {({ path, line, rule, message, hint, known }) => (
           <div className="problem">
             <button
               onClick={() => {
@@ -29,7 +34,7 @@ export function Problems({ title, problems, onSelect }: Props) {
             >
               {line === null ? path : `${path}:${line}`}
             </button>
-            <div className={fresh ? "new" : undefined}>{message}</div>
+            <div className={known ? undefined : "new"}>{message}</div>
             <p>{hint === null ? rule : `${rule}: ${hint}`}</p>
           </div>
         )}

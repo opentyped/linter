@@ -1,6 +1,5 @@
 //! `linter`: holds a codebase to its `arch.spec`, and shows it.
 
-mod feed;
 mod page;
 
 use std::{
@@ -61,7 +60,7 @@ fn run() -> Result<ExitCode> {
     Ok(ExitCode::from(u8::from(answer.has_findings())))
 }
 
-/// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
-fn line(text: &str) -> bool {
-    writeln!(stdout(), "{}", text.trim_end()).is_ok()
+/// Says `text`. That nobody reads it any more (`| head`) is no error.
+fn line(text: &str) {
+    drop(writeln!(stdout(), "{}", text.trim_end()));
 }

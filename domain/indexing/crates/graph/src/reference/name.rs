@@ -39,7 +39,7 @@ impl Name {
     }
 
     /// `path`, as an import has it, and `more` inside it.
-    pub(crate) fn of(system: &ModuleSystem, path: &lang::Name, more: &[String]) -> Self {
+    pub(crate) fn of(system: &ModuleSystem, path: &lang::unit::Name, more: &[String]) -> Self {
         let names = path.member.iter().chain(more);
         let text = names.fold(path.text.clone(), |text, name| text + system.member() + name);
         Self { text, module_end: path.text.len() }

@@ -9,10 +9,10 @@ that differs between languages is in the definition, as data. No language is cod
 Lines are counted from 1, bytes from 0. "Gives" means "returns", "or none" means an `Option`, and every list keeps
 source order.
 
-### A file's text (module `text`, layer 0) and a name (`name`, layer 0)
+### A file's text (module `text`, layer 0)
 
 The places in a file's text are of no language: `text.rs` holds `Text`, and `text/` one file for each place in it.
-They are read as `lang::text::Lines`; `Name` is the crate root's.
+They are read as `lang::text::Lines`.
 
 | Name | What it is | Holds | Asked |
 |---|---|---|---|
@@ -21,19 +21,18 @@ They are read as `lang::text::Lines`; `Name` is the crate root's.
 | `Span` | a run of bytes | start, end | `holds(byte)`; `ALL` |
 | `Spans` | runs of bytes, in the order they start (the crate's own) | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is in it |
 | `Lines` | a run of whole lines | first, last | `one(line)`, `count()`, `holds(line)`; of a node to the end of another: what ends with a line's break ends on that line |
-| `Name` | a name as code writes it, of one part or more (`a::b`) | its text, what an import picks out of where it leads (or none), whether it is from the root | — |
 
-A node's line is its `Point`'s. A name of a declaration, an extension, a glob, a rule, a module's address and its
-digest are text: nothing is asked of them here but their text.
+A node's line is its `Point`'s. A name of a declaration, an extension, a glob, a module's address and its digest are
+text: nothing is asked of them here but their text.
 
 ### The unit (module `unit`, layer 1)
 
 A declaration is known by its **`DeclarationId`**: its place among its file's, the file `FILE`, 0. Nothing here
 knows a language. The crate's root gives the unit's entities (`Unit`, `Declaration` and its id, `Piece`,
-`Reference`, `Import`, `Include`, `Allow`); each part is read through the module of what holds it, in that one's
+`Reference`, `Import`, `Include`, `Comment`); each part is read through the module of what holds it, in that one's
 file: `unit::declaration::{Kind, Test, Signature, Param, WrittenType}`, `unit::piece::Shape`,
 `unit::reference::{Role, Start}`, `unit::import::Binding`, `unit::locals::Space`, and the unit's own
-`unit::{Names, LocalMap, ExportMap, Renumber}`.
+`unit::{Name, Links, LocalMap, ExportMap, Renumber}`.
 
 - **`Kind`** — what a declaration is: `File`, `Module`, `Class`, `Struct`, `Union`, `Interface`, `Trait`, `Impl`,
   `Enum`, `EnumMember`, `TypeAlias`, `Function`, `Method`, `Field`, `Constant`, `Variable`, `Macro`. Its word
@@ -54,6 +53,8 @@ file: `unit::declaration::{Kind, Test, Signature, Param, WrittenType}`, `unit::p
   `&Wallet`, `Wallet`; of `Vec<Wallet>`, none).
 - **`Piece`** — one piece of code: `Shape`, the piece around it (by its place among its file's), the declaration it
   is in, `Lines`, whether an attribute holds it, its text (empty but of a call, a literal or a comment).
+- **`Name`** — a name as code writes it, of one part or more (`a::b`), in `unit/name.rs`: its text, what an import
+  picks out of where it leads (or none), whether it is from the root.
 - **`Reference`** — a name code uses: its declaration, `Point`, `Name`, **`Role`** (what it stands for where it is
   written: `Value`, `Type`, `Member`, `MemberOrValue`: a member, else a value; in that order, where one syntax is
   captured as two, the first counts), where looking it up **`Start`**s
@@ -65,23 +66,23 @@ file: `unit::declaration::{Kind, Test, Signature, Param, WrittenType}`, `unit::p
   (`passed`), whether every file of the package has it (`shared`). Asked `bound()`: what the name it binds names.
   Its binding is asked `name()` and `but()`.
 - **`Include`** — a file named by its path: the declaration, its `Point`, the path as written.
-- **`Names`** — what a file names: its `Reference`s, its `Import`s (as the query captures them), its `Include`s.
+- **`Links`** — what a file links to before it is looked up: its `Reference`s, its `Import`s (as the query captures
+  them), its `Include`s.
 - **`LocalMap`** — the names declarations give of their own (by declaration, **`Space`** `Value` or `Type`, and
   name), each with the `Span`s where it holds. Asked `holds(declaration, space, name, byte)`, `names()`.
 - **`ExportMap`** — what a file calls itself what it exports as another name, or as none. Asked `get(name)`.
-- **`Allow`** — a `linter:allow` comment, which lets findings off: a part of what a file says, in `unit/allow.rs`.
-  Holds the line it is on, its rules, why (the text after `--`, empty where none) and a **`Reach`**, the crate's
-  own: `File` or `Lines(lines)`. `Allow::read(comment, closing, line, lines)` or none: after its comment's marks the
-  first line starts `linter:allow` (it reaches what `lines` gives, asked only once it is one) or
-  `linter:allow-file` (it reaches `File`), its word ending there (a comma, a space, `--` or nothing follows:
-  `linter:allowed` is none), then rules parted by commas or spaces; the closing is no part of it. Asked
-  `reaches(line)`: its reach is `File`, or holds the line; what is on no line is the file's.
-- **`Unit`** — what one file says: its `Declaration`s, its `Piece`s, its `Names`, its `LocalMap`, its `ExportMap`,
-  the namespaces it is in (each whole, outermost first), its test modules by name, its `Allow`s, and the first line
-  that did not parse, or none.
+- **`Comment`** — a comment of a file, in `unit/comment.rs`: the line it starts on, its text without what closes it
+  (`*/`: the definition says it; what opens a comment it does not, so that is kept), and the `Lines` it is about:
+  its own where code is before it on its line or nothing follows it, else from it to the end of what follows it,
+  the attributes of what that is left out. What a comment says to a linter (`linter:allow`) is the linter's: the
+  host's judge reads it.
+- **`Unit`** — what one file says: its `Declaration`s, its `Piece`s, its `Links`, its `LocalMap`, its `ExportMap`,
+  the namespaces it is in (each whole, outermost first), its test modules by name, its `Comment`s, and the line of
+  its first `error`, the first part that did not parse, or none.
 - **`Renumber`** — renumbering what holds numbers of a file's declarations (`unit/renumber.rs`): `after(first)` gives
   the same, each moved by `first`, how many declarations come before the file's. A `DeclarationId`, each kind that
-  holds one, `Option`s and `Vec`s of them, `Names`, `LocalMap` and the `Unit` are renumbered. A piece's parent is no
+  holds one, `Option`s and `Vec`s of them, `Links`, `LocalMap` and the `Unit` are renumbered; a `Comment` holds
+  none. A piece's parent is no
   declaration, and stays.
 
 ### The definition (module `definition`, layer 2)
@@ -164,23 +165,24 @@ and the field reads the file's word (`#[serde(rename)]`): published languages ar
 - **`Region`** — a stretch of syntax the query gives one meaning (a kind, or a shape), from the node to what it ends
   with, each under the innermost that holds it, keeping the match that found it: of one node to one end, the last
   pattern's claim.
-- `test::written_on(annotation, declares)` — what an annotation (an attribute, a derive, a test annotation) is
-  written on: the declaration it stands before or is the first part of, else other syntax it stands before; where
-  nothing follows it, what what holds it is written on. `test::test_code(matches, declares)` — the `Spans` of what
-  test annotations are said `@of`, else written on; `test::test_modules`, those of the file's modules in files of
-  their own; `test::siblings(node)`, the named siblings after a node but extras, which an annotation or a comment
-  stands before.
+- `annotation::written_on(annotation, declares)` — what an annotation (an attribute, a derive, a test annotation)
+  is written on: the declaration it stands before or is the first part of, else other syntax it stands before;
+  where nothing follows it, what what holds it is written on. `annotation::siblings(node)`, the named siblings after
+  a node but extras, which an annotation or a comment stands before.
+- `test::test_code(matches, declares)` — the `Spans` of what test annotations are said `@of`, else written on;
+  `test::test_modules`, those of the file's modules in files of their own.
 - **`Declarations`** — the declarations while they are read, each with the `Span` it is on (a `Declared`, in the
   same file), and the one map from a node to the declaration it declares (`by_node`), renumbered where clauses are
   joined, so it stays true. Made by `Declarations::read(definition, text, matches, stem)`, which runs its
   steps in their order and says why once; asked `around(node)`: the innermost that holds it, by position;
   `declares(node)`.
 - **`ParamTypes`** — the one type each parameter is of, by its name, and the literals that may be types in words.
-- **`Specifier`** — one path an import's text names, groups spread: its path, whether it is rooted, whether it is of
-  everything, and the alias the text gives it. `Specifier::read(text, modules)`: the keyword dropped; `a, b` two;
-  groups spread by one recursion with their prefix; `a::{self}` is `a`; `a::*` is all of `a`.
-- **`Selection`** — what an import selects beside its paths, as its match says: what it picks out, its alias,
-  whether it opens everything, what it leaves out.
+- **`Specifier`** — one path an import's text names, groups spread, in `reading/imports.rs` and private to it: its
+  path, whether it is rooted, whether it is of everything, and the alias the text gives it.
+  `Specifier::read(text, modules)`: the keyword dropped; `a, b` two; groups spread by one recursion with their
+  prefix; `a::{self}` is `a`; `a::*` is all of `a`.
+- **`Selection`** — what an import selects beside its paths, as its match says, beside `Specifier`: what it picks
+  out, its alias, whether it opens everything, what it leaves out.
 
 ## 2. How the smaller make the larger
 
@@ -196,12 +198,12 @@ Language
 Unit
 ├── Declaration ── DeclarationId, Kind, Lines, Test, Signature ── Param ── WrittenType ── Span
 ├── Piece ── Shape, Lines
-├── Names
+├── Links
 │   ├── Reference ── Point, Name, Role, Start
 │   ├── Import ── Point, Name, Binding ── Name
 │   └── Include ── Point
 ├── LocalMap ── Space, Span;  ExportMap
-└── Allow ── Reach ── Lines
+└── Comment ── Lines
 ```
 
 ## 3. The order
@@ -213,7 +215,7 @@ Unit
 | 3 | `language` | definition, unit |
 | 2 | `definition` | unit (`Kind`, `Shape`, `Role`, `Space`) |
 | 1 | `unit` | 0 |
-| 0 | `text` and `name` | nothing (but tree-sitter's node, which `Text`, `Point` and `Lines` read) |
+| 0 | `text` | nothing (but tree-sitter's node, which `Text`, `Point` and `Lines` read) |
 
 There is no circle. The unit holds no language, so a unit can be made, numbered and asked with no grammar; the
 definition names the unit's kinds (what it cannot count, what a type inherits by), and the unit knows nothing of
@@ -261,7 +263,7 @@ reading::read:
     pieces: Region::all(matches, Shape); an arm is right under its branch; the declaration around each; text
         of a call (what is called, before its arguments, unrooted, spaces only between words), a literal or a
         comment (trimmed); whether an attribute holds it
-    names:
+    links:
         references: the paths in each @tokens (runs of names the member joint joins, two or more: types), and
             matches.references() (the widest of each syntax, no part of a wider one) but names being given and
             what is in an import; each starts Outside inside an @implements, else at the Receiver inside an @given
@@ -276,9 +278,9 @@ reading::read:
         says (from the end of @locals.since to the end of @locals.until), else everywhere
     exports; namespaces (each in the one before where Home is Nothing, else only the first; `reading::namespaces`);
         test modules (those test_code holds)
-    allows: each `linter:allow` comment; beside code it reaches its line, else from it to the end of the next
-        sibling that is no attribute of the same declaration (`Lines::of`), else its own line
-    broken: the line of the first and innermost node that did not parse; where all did, of the first @broken
+    comments: each @comment, trimmed, without the closing; beside code it is about its line, else from it to the
+        end of the next sibling that is no attribute of the same declaration (`Lines::of`), else its own line
+    error: the line of the first and innermost node that did not parse; where all did, of the first @broken
         that no @_x knows
 
 Graph::from(code):  unit.after(nodes so far) for each file (Renumber), and its declarations are the next nodes
@@ -295,15 +297,14 @@ Declaration::size:  its lines but its test lines
   every definition must then capture it or say it lacks it: that is the price of exact.
 - **Captures** are cases of `Capture`, read from one table; one more is one case, one line of `WORDS`, and what it
   fills in `reading`.
-- **Anchor, Home, Inheritance, Nesting, Naming, Binding, Role, Start, Space, Reach, Test** are closed sums: each case
+- **Anchor, Home, Inheritance, Nesting, Naming, Binding, Role, Start, Space, Test** are closed sums: each case
   holds what it needs. One more is one case where its word is read.
 
 Decided where the requirements leave it: the definition is TOML; a declaration not said public is not, and of
 `@public` and `@private` the last counts; `@of` names the declaration a match's captures are said of; `@rest`
 carries a declaration's lines to its end; `@type` is a field's type as `@returns` is a function's; `@alias`, `@open`
 and `@but` give an import what its text does not; `@arguments` counts a reference's arity; `@passed` is re-exported
-(who imports the file has it too), `@shared` is package-wide (every file of the package has it); a whole-file
-`linter:allow` holds for every finding of its rules; every branch of `#if … #endif` is read because the grammar
+(who imports the file has it too), `@shared` is package-wide (every file of the package has it); every branch of `#if … #endif` is read because the grammar
 keeps them all, which is why a grammar update is judged by it; the programs are checked by graph's tests, which load
 their grammars as a user does; one syntax captured as two roles, as wide, is one reference of the first `Role` (a
 value before a type), as the code always answered.
@@ -317,7 +318,7 @@ Where the code departs from what was designed first, and why:
 - The definition's types are its file's tables (`ModuleSystem` holds what a `PathSyntax` would, `Spelling` an
   `ImportSyntax`, `Query` a `Coverage`; the layout is the definition's own fields), for that file's form is its
   writers'. The file's `imports` is the field `modules`, for `imports` are a file's own imports here; its `names`
-  is `Spelling`, for `Names` is what a file names; `here`, `anywhere`, `around`, `inherited` and `inside` are no
+  is `Spelling`, for `Links` holds what a file names; `here`, `anywhere`, `around`, `inherited` and `inside` are no
   nouns, and are `home`, `Home::Nothing`, `nesting`, `inheritance` and `Naming::Declared`. `Typing` keeps its name:
   `Types` would read as a list of types. `roots` and `default` are the file's nouns, and the code's.
 - `Kind` and `Shape` are the unit's, beside what has them, so the definition, which names kinds, stands on the unit.
@@ -332,8 +333,9 @@ Where the code departs from what was designed first, and why:
   a name more to look up. What an import picks out is its name's `member`, as the `Name` above says: graph takes
   an import's name and its root alike, member and all; everything is a case of `Binding`. Its `passed` and `shared`
   are the query's words.
-- `Names` keeps its name, what a file names, as the requirements say it: `Mentions` would be graph's `Mention`, a
-  name whose target is not known. `Signature::makes` keeps its name too: graph, host and the rules' interface call
+- What a file names, imports and includes is its `Links`, what it links to before it is looked up, which graph's
+  linking resolves: `Names` read as a list of `Name`s, and `Mentions` would be graph's `Mention`, a name whose
+  target is not known. `Name` is the unit's (`lang::unit::Name`): at the root it read as a language's name. `Signature::makes` keeps its name too: graph, host and the rules' interface call
   the type a function makes so, and `Typing::makes` asks whether a method named as its type makes it, the same verb.
 - A name in code with a receiver has `Start::Receiver`, not "a member, else a value": graph takes what it names for
   unknown, as it did.
@@ -347,14 +349,15 @@ Where the code departs from what was designed first, and why:
   `Text` is a file's text alone, with no language, for the module would otherwise stand on the language, which
   stands on the unit, which stands on `text`: reading hands the steps the definition beside it, and the marks a name
   is written between are taken off by the `Query` that says them.
-- `Allow` is a part of the unit, in `unit/allow.rs`, given at the root with the unit's other entities; `Capture` is
-  the query's, in `definition/capture.rs`, and the language's `Dialect` reads its words.
+- A `Comment` is a part of the unit, given at the root with the unit's other entities; the `linter:allow` syntax is
+  the host's judge's, which alone lets findings off. `Capture` is the query's, in `definition/capture.rs`, and the
+  language's `Dialect` reads its words.
 - `Test` has two cases, all of it and so many lines: nothing tells an annotated declaration from one in test code.
 - What a declaration extends and what an attribute derives are one list, `implements`, in the order written: the
   first is what a class inherits from.
 - A `Signature` holds what a declaration says beside its name, for a struct holds nine fields at most; its attributes
   are the declaration's.
 - `Kind::is_type` is a type that can have members, which an `impl` is not: an `impl` is of a type.
-- `Unit` holds what its file names (`Names`), what it gives (`LocalMap`, `ExportMap`), where it is and its test
+- `Unit` holds what its file links to (`Links`), what it gives (`LocalMap`, `ExportMap`), where it is and its test
   modules, apart; graph keeps each by file: there are no `Units`. A program is no type: the programs are files, and
   graph's tests read them, for loading a grammar is the loader's, above lang.

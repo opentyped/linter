@@ -282,7 +282,7 @@ layer "apps" "apps/*" {
         prettier "src"
         // The server is asked in one place.
         confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
-        layer "model" "src/model" {
+        layer "model" "src/repo" {
             describe "what is shown, and asking the server for it"
             uses
         }

@@ -1,6 +1,7 @@
 // The way an arrow takes from one box to another: out of the bottom, into the top.
 
-import type { Flow } from "../../model/box";
+import type { Flow } from "../../repo/box";
+import type { Rect } from "../../repo/layout";
 
 export type Point = [number, number];
 
@@ -25,8 +26,6 @@ export function curve({ from, to, count }: Flow): { path: Point[]; head: Point[]
   const side = long / 2;
   return { path, wide, head: [b, [tip[0] - side, tip[1]], [tip[0] + side, tip[1]]] };
 }
-
-type Rect = { x: number; y: number; w: number; h: number };
 
 /** Points on facing edges, toward each other, so that arrows to many do not start as one. */
 function ends(from: Rect, to: Rect, down: boolean): [Point, Point] {

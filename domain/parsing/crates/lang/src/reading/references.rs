@@ -6,10 +6,13 @@ use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches};
 use crate::{
-    Name, Reference,
+    Reference,
     definition::{Capture, ModuleSystem},
     text::{Span, Spans, Text},
-    unit::reference::{Role, Start},
+    unit::{
+        Name,
+        reference::{Role, Start},
+    },
 };
 
 /// What the code of `text` that `matches` capture names, imports left out, and the paths in the

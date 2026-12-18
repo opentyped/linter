@@ -1,4 +1,4 @@
-import { Swatch } from "./swatch";
+import { paint } from "../../repo/theme";
 
 type Props = {
   /** The name of each layer's color. */
@@ -7,6 +7,7 @@ type Props = {
   onHidden: (hidden: ReadonlySet<string>) => void;
 };
 
+/** The layers of the map by their colors: each hides or shows its files. */
 export function Legend({ hues, hidden, onHidden }: Props) {
   return (
     <ul className="legend" aria-label="Layers">
@@ -18,7 +19,7 @@ export function Legend({ hues, hidden, onHidden }: Props) {
               onHidden(hidden.symmetricDifference(new Set([layer])));
             }}
           >
-            <Swatch hue={hue} />
+            <i className="swatch" style={{ background: paint(hue) }} />
             {layer}
           </button>
         </li>

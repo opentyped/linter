@@ -1,5 +1,5 @@
-import type { Grouping } from "../../model/box";
-import type { Problem, Repo } from "../../model/repo";
+import type { Grouping } from "../repo/box";
+import type { Problem, Repo } from "../repo/read";
 
 type Props = {
   repo: Repo;
@@ -17,8 +17,10 @@ const GROUPINGS: [Grouping, string][] = [
 ];
 
 export function Header({ repo, problems, by, onBy, query, onQuery, onReload }: Props) {
-  const fresh = problems?.filter((problem) => problem.new).length ?? 0;
-  const packages = new Set(repo.files.map((file) => file.places[0].instance));
+  const fresh = problems?.filter((problem) => !problem.known).length ?? 0;
+  // Tests are left out, as the map leaves them out.
+  const code = repo.files.filter((file) => !file.test);
+  const packages = new Set(code.map((file) => file.home));
   return (
     <header>
       <h1>{repo.name}</h1>
@@ -26,7 +28,7 @@ export function Header({ repo, problems, by, onBy, query, onQuery, onReload }: P
         {problems && <Count label="new problems" value={fresh} bad={fresh > 0} />}
         {problems && <Count label="known" value={problems.length - fresh} />}
         <Count label="packages" value={packages.size} />
-        <Count label="files" value={repo.files.filter((file) => !file.test).length} />
+        <Count label="files, tests aside" value={code.length} />
         <Count label="clusters" value={repo.clusters.length} />
       </dl>
       <div className="tools">
