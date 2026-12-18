@@ -16,7 +16,7 @@ use crate::wildcard::Wildcard;
 use contract::{
     PACKAGER,
     aliaser::{Aliaser, AliaserPre},
-    aliases::{Coverage, Settings},
+    aliases::Settings,
     manifests::{Fit, Manifest},
     packager::{Packager, PackagerPre},
 };
@@ -167,7 +167,7 @@ fn told(error: &wasmtime::Error) -> anyhow::Error {
 
 /// What an alias file says that says nothing.
 const fn nothing() -> Settings {
-    let coverage = Coverage { files: None, include: None, exclude: None };
+    let coverage = contract::aliases::Coverage { files: None, include: None, exclude: None };
     Settings { extends: Vec::new(), references: Vec::new(), base: None, aliases: None, coverage }
 }
 
