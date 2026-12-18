@@ -32,10 +32,10 @@ impl Root {
     pub fn find(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
         let here = here.canonicalize().with_context(|| here.display().to_string())?;
         // What is in no repository has no edge.
-        let top = Repository::open(&here).ok();
+        let top = Repository::open(&here).ok().map(|repository| repository.top().to_owned());
         let mut inside = here
             .ancestors()
-            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top.top())));
+            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top)));
         let directory = inside.find(|above| is(above)).map(Path::to_owned);
         Ok(directory.map(|directory| Self { directory, here }))
     }

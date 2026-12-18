@@ -7,10 +7,9 @@ use std::{slice, sync::Arc};
 use anyhow::{Context as _, Result, ensure};
 use lang::{Definition, Language, Packaging};
 use packaging::Pack;
-use wasmtime::Engine;
 
 pub use self::builtins::Builtins;
-use crate::{Cache, Location, Pin, Root};
+use crate::{Cache, Location, Pin, Root, runtime::Engine};
 
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Clone)]

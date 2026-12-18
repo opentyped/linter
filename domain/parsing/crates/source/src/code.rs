@@ -22,7 +22,7 @@ use crate::{Builtins, Cache, Entry, Languages, Root, runtime::Engine};
 /// together.
 #[derive(Default)]
 pub struct Code {
-    /// Sorted by path.
+    /// Each file read, in the order given.
     pub files: Vec<File>,
     /// What its manifests, workspace files and alias files say.
     pub project: Project,
@@ -33,8 +33,9 @@ pub struct Code {
 }
 
 impl Code {
-    /// All of the files of `entries` under `root` that was written there, in the languages a program was built
-    /// with, loaded in `runtime`: what those are read with is had from `cache`.
+    /// What of `entries` under `root` was written there, read in the languages a program was built
+    /// with, loaded in `runtime`: what those are read with is had from `cache`. Installed code is
+    /// left out, and a repository inside is no part of it.
     ///
     /// # Errors
     ///
@@ -45,12 +46,13 @@ impl Code {
         cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
-        // A repository in this one is another.
         entries.retain(|entry| entry.file().is_some());
         let files: Vec<String> = entries.iter().map(ToString::to_string).collect();
         let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
         let installed = Installation::find(root, &files, &languages);
-        let leaves = |entry: &Entry| installed.iter().any(|one| one.holds(&entry.to_string()));
+        let leaves = |entry: &Entry| {
+            entry.file().is_some_and(|path| installed.iter().any(|one| one.holds(path)))
+        };
         let selection = Selection::split(entries, leaves);
         Self::read(root, &languages, selection, &|_| false)
     }
