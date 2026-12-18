@@ -285,7 +285,8 @@ const NEXT: &str = "\
 
 /// The text of a spec to begin with, where Git lists `files`: the languages of `catalog` they are in, the rules that
 /// hold in any repository with their checks, and what a person does next.
-fn beginning(files: &[String], catalog: &Catalog) -> Result<String> {
+fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
+    let files: Vec<&str> = files.iter().filter_map(source::Entry::file).collect();
     let spoken = |entry: &&Entry| match &entry.kind {
         Kind::Language(definition) => files.iter().any(|file| definition.reads(file)),
         Kind::Rule { .. } => false,

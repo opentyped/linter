@@ -119,7 +119,8 @@ impl From<Code> for Graph {
     fn from(code: Code) -> Self {
         let Code { files, project, languages, left_out } = code;
         let Project { packages, workspaces, aliases } = project;
-        let mut graph = Self { languages, ignored: left_out, ..Self::default() };
+        let ignored = left_out.iter().map(ToString::to_string).collect();
+        let mut graph = Self { languages, ignored, ..Self::default() };
         let (mut names, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
         let (mut namespaces, mut test_modules) = (Vec::new(), Vec::new());
         for source::File { path, language, test, unit } in files {

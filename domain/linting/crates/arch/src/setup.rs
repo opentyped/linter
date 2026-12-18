@@ -5,7 +5,7 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{
-    Code, Files, Installation, Languages, Location, PinMap, Selection,
+    Code, Entry, Files, Installation, Languages, Location, PinMap, Selection,
     runtime::{self, Engine},
 };
 use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
@@ -70,7 +70,8 @@ impl<'a> Setup<'a> {
         let root = &self.arch.root.directory;
         let Files { all, untracked } = source::Repository::open(root)?.files(root)?;
         let graph = self.graph(all)?;
-        let (root, untracked) = (root.clone(), untracked.into_iter().collect());
+        let untracked = untracked.iter().map(ToString::to_string).collect();
+        let root = root.clone();
         Ok(Repository { root, spec: self.spec.clone(), graph, untracked })
     }
 
@@ -156,14 +157,15 @@ impl<'a> Setup<'a> {
     }
 
     /// The graph of `all` the files of the repository, in the languages its spec names.
-    fn graph(&self, all: Vec<String>) -> Result<Graph> {
+    fn graph(&self, all: Vec<Entry>) -> Result<Graph> {
         let holds = |scopes: &[Scope], path: &str| {
             scopes.iter().any(|scope| scope.globs().holds(&Path::from(path)))
         };
-        let ignore = |path: &str| holds(self.spec.ignores(), path);
+        let ignore = |entry: &Entry| holds(self.spec.ignores(), &entry.to_string());
         let tests = |path: &str| holds(self.spec.tests(), path);
         // A repository inside stops it before the languages are read: none of its files would be.
-        if let Some(inner) = all.iter().find(|path| path.ends_with('/') && !ignore(path)) {
+        let inner = |entry: &&Entry| matches!(entry, Entry::Repository(_)) && !ignore(entry);
+        if let Some(inner) = all.iter().find(inner) {
             bail!(
                 "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \
                  leave it out, make it a submodule, or ignore it in arch.spec with a reason"
@@ -175,7 +177,8 @@ impl<'a> Setup<'a> {
         let languages =
             Languages::load(definitions, root, cache, &self.runtime).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
-        let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
+        let seen: Vec<String> =
+            all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
         refuse(&Installation::find(root, &seen, &languages))?;
         Ok(Code::read(root, &languages, Selection::split(all, ignore), &tests)?.into())
     }

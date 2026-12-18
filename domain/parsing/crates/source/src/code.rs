@@ -16,7 +16,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 
 pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
-use crate::{Builtins, Cache, Languages, Root, runtime::Engine};
+use crate::{Builtins, Cache, Entry, Languages, Root, runtime::Engine};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.
@@ -28,12 +28,12 @@ pub struct Code {
     pub project: Project,
     /// What it was read in.
     pub languages: Vec<Arc<Language>>,
-    /// The paths that were left out of it.
-    pub left_out: Vec<String>,
+    /// What was left out of it.
+    pub left_out: Vec<Entry>,
 }
 
 impl Code {
-    /// All of `files` under `root` that was written there, in the languages a program was built
+    /// All of the files of `entries` under `root` that was written there, in the languages a program was built
     /// with, loaded in `runtime`: what those are read with is had from `cache`.
     ///
     /// # Errors
@@ -41,15 +41,17 @@ impl Code {
     /// When a file cannot be read, or a manifest is none.
     pub fn builtin(
         root: &Root,
-        mut files: Vec<String>,
+        mut entries: Vec<Entry>,
         cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
         // A repository in this one is another.
-        files.retain(|path| !path.ends_with('/'));
+        entries.retain(|entry| entry.file().is_some());
+        let files: Vec<String> = entries.iter().map(ToString::to_string).collect();
         let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
         let installed = Installation::find(root, &files, &languages);
-        let selection = Selection::split(files, |path| installed.iter().any(|one| one.holds(path)));
+        let leaves = |entry: &Entry| installed.iter().any(|one| one.holds(&entry.to_string()));
+        let selection = Selection::split(entries, leaves);
         Self::read(root, &languages, selection, &|_| false)
     }
 

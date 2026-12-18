@@ -90,7 +90,7 @@ impl Index {
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.root.directory;
         let mut files = Repository::open(root)?.files(root)?.all;
-        files.retain(|path| !self.location.holds(path));
+        files.retain(|entry| !self.location.holds(&entry.to_string()));
         let fingerprint = Fingerprint::of(root, &files, self.has_model())?;
         let stamp = Stamp::from(fingerprint.as_ref());
         if self.store.is_of(stamp)? {

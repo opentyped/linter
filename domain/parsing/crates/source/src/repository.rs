@@ -1,5 +1,6 @@
 //! A Git working tree: where its top is, and which files it has.
 
+mod entry;
 mod files;
 
 use std::path::{Path, PathBuf};
@@ -7,7 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result};
 use git2::{Status, StatusOptions};
 
-pub use self::files::Files;
+pub use self::{entry::Entry, files::Files};
 
 /// A Git working tree.
 pub struct Repository {
@@ -51,8 +52,8 @@ impl Repository {
         let below = directory.strip_prefix(&self.top)?;
         let mut files = Files::default();
         for entry in &statuses {
-            let Some(path) = Files::path(directory, below, entry.path_bytes()) else { continue };
-            files.add(path, entry.status().contains(Status::WT_NEW));
+            let Some(one) = Files::entry(directory, below, entry.path_bytes()) else { continue };
+            files.add(one, entry.status().contains(Status::WT_NEW));
         }
         files.sort();
         Ok(files)
