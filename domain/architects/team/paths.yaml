@@ -1,0 +1,13 @@
+name: paths
+about: Flags each file whose path promises something other than what the file holds.
+skills: [review/glance]
+brief: |
+  Find the files of the code you judge whose path says something other than what is in them.
+
+  1. `files` of the code you judge. For each file, from its path alone and with nothing opened, write one sentence
+     of what it probably holds, as one who knows the field would guess it. Write them all before you open any.
+  2. Then open each: `outline`, and `show` what you need. Write one sentence of what it really holds.
+  3. Where the two sentences differ, the path misleads: the file holds something its path does not say, or does not
+     hold what its path says. `note` it on the file: what the path promises, what the file holds, and the path that
+     would say it truly, asked of `place` first.
+  4. End with the files you flagged, each with its two sentences and the path you propose.
