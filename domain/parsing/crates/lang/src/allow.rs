@@ -1,17 +1,17 @@
-//! A comment that lets findings off: `linter:allow nesting -- why`.
+//! A `linter:allow` comment, which lets findings off: `linter:allow nesting -- why`.
 
 use crate::Lines;
 
-/// What a let-off starts with, after its comment's marks.
+/// What one starts with, after its comment's marks.
 const ALLOW: &str = "linter:allow";
 /// What follows that where it lets off in the whole file.
 const FILE: &str = "-file";
 /// What comes between its rules and why.
 const WHY: &str = "--";
 
-/// A comment that lets some rules off in a place.
+/// A `linter:allow` comment: it lets some rules off in a place.
 #[derive(Clone, Debug)]
-pub struct Suppression {
+pub struct Allow {
     /// The line it is on.
     pub line: u32,
     /// The rules, by the names the spec gives them.
@@ -22,7 +22,7 @@ pub struct Suppression {
     pub reach: Reach,
 }
 
-/// Where a let-off holds.
+/// Where a `linter:allow` comment holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     /// In the whole file.
@@ -31,8 +31,8 @@ pub enum Reach {
     Lines(Lines),
 }
 
-impl Suppression {
-    /// The let-off `comment` is, on `line`, when it is one; `closing` ends a comment that has an
+impl Allow {
+    /// The `linter:allow` comment `comment` is, on `line`, when it is one; `closing` ends a comment that has an
     /// end of its own, and `lines` gives where it holds when that is not the whole file.
     pub(crate) fn read(
         comment: &str,

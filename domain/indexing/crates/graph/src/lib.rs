@@ -25,7 +25,7 @@ pub use coupling::{Link, Links};
 pub use declaration::{Declaration, ParamType, Types};
 pub use file::File;
 pub use graph::Graph;
-pub use lang::{DeclarationId, Kind, Lines, Param, Piece, Shape, Suppression};
+pub use lang::{Allow, DeclarationId, Kind, Lines, Param, Piece, Shape};
 pub use name::Name;
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::Reference;

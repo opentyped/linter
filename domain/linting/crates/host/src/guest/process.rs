@@ -1,22 +1,20 @@
-mod program;
-mod refusal;
-
 use std::path::{Component, Path, PathBuf};
 
 use spec::Permission;
 
-use self::{program::Program, refusal::Refusal};
+use super::{program::Program, refusal::Refusal};
 use crate::bindings::opentyped::linter::process::{Host, Output};
 
-/// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
-pub(crate) struct Shell {
+/// What a rule may ask of the system's processes, for one check: to run a command in the
+/// repository, as far as arch.spec lets it.
+pub(crate) struct Process {
     root: PathBuf,
     permissions: Vec<Permission>,
     /// Those that let a command the rule asked for, run or not.
     used: Vec<Permission>,
 }
 
-impl Shell {
+impl Process {
     /// That of a rule that `permissions` let run commands in the repository at `root`.
     pub(crate) fn new(root: PathBuf, permissions: &[Permission]) -> Self {
         Self { root, permissions: permissions.to_vec(), used: Vec::new() }
@@ -38,7 +36,7 @@ impl Shell {
     }
 }
 
-impl Host for Shell {
+impl Host for Process {
     fn root(&mut self) -> String {
         self.root.display().to_string()
     }
@@ -52,10 +50,12 @@ impl Host for Shell {
         let ran = self.permit(&program, &args).and_then(|()| {
             let directory = self.root.join(inside(&directory)?);
             // A program with a `/` is a file of the repository.
-            if program.contains('/') {
-                inside(&program)?;
-            }
-            Program::find(&program, &directory, &self.root)?.run(&args, &directory)
+            let program = if program.contains('/') {
+                Program::find(inside(&program)?, &directory, &self.root)?
+            } else {
+                Program::System(program)
+            };
+            program.run(&args, &directory)
         });
         ran.map_err(|refusal| refusal.to_string())
     }

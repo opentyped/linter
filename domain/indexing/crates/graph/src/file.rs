@@ -3,7 +3,7 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Declaration;
-use lang::{DeclarationId, Language, Names, Piece, Space, Suppression};
+use lang::{Allow, DeclarationId, Language, Names, Piece, Space};
 use word::path::{along, parent};
 
 /// A file of the project.
@@ -21,8 +21,8 @@ pub struct File {
     pub declarations: Range<u32>,
     /// Its code, in source order.
     pub pieces: Vec<Piece>,
-    /// What its comments let off.
-    pub suppressions: Vec<Suppression>,
+    /// Its `linter:allow` comments.
+    pub allows: Vec<Allow>,
     /// Its references; a package's manifest has its dependencies.
     pub references: Range<u32>,
 }

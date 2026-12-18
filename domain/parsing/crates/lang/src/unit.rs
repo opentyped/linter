@@ -25,7 +25,7 @@ pub use self::{
     piece::Piece, reference::Reference, signature::Signature, sought::Sought, space::Space,
     start::Start, test::Test, written::WrittenType,
 };
-use crate::Suppression;
+use crate::Allow;
 
 /// What one file says. A declaration, a piece of code and what is named are known by their
 /// place in its lists: the file is its first declaration, 0.
@@ -37,8 +37,8 @@ pub struct Unit {
     pub pieces: Vec<Piece>,
     /// What it names, and the names it gives.
     pub names: Names,
-    /// What its comments let off.
-    pub suppressions: Vec<Suppression>,
+    /// Its `linter:allow` comments.
+    pub allows: Vec<Allow>,
     /// The line of the first part of it that did not parse.
     pub broken: Option<u32>,
 }

@@ -1,15 +1,16 @@
 //! What the host itself finds wrong, and no rule: in the spec, and in how the repository says
 //! what is checked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{File, Graph, Suppression};
-use spec::{
-    Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy,
+use graph::{File, Graph};
+use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
+
+use crate::{
+    answer::Answer,
+    layout::Layout,
+    report::{finding::Finding, line::Line},
 };
-
-use super::{finding::Finding, line::Line};
-use crate::{guest::run::Run, layout::locate};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -30,13 +31,13 @@ pub(crate) enum Fault<'a> {
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
     /// A `linter:allow` comment that names no rule.
-    CommentWithoutRule(&'a File, &'a Suppression),
+    AllowWithoutRule(&'a File, &'a graph::Allow),
     /// A `linter:allow` comment that names a rule arch.spec has not.
-    CommentUnknownRule(&'a File, &'a Suppression, &'a str),
+    AllowUnknownRule(&'a File, &'a graph::Allow, &'a str),
     /// A `linter:allow` comment that does not say why.
-    CommentWithoutReason(&'a File, &'a Suppression),
+    AllowWithoutReason(&'a File, &'a graph::Allow),
     /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    CommentLetsOffNothing(&'a File, &'a Suppression, &'a str),
+    AllowLetsOffNothing(&'a File, &'a graph::Allow, &'a str),
 }
 
 impl<'a> Fault<'a> {
@@ -50,13 +51,12 @@ impl<'a> Fault<'a> {
         graph.files.iter().filter_map(stop).collect()
     }
 
-    /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
+    /// The layers of `spec` that have the same files of `layout`: once for any two, as that is
     /// one mistake, with the first of those files and how many more.
-    pub(crate) fn overlaps(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
+    pub(crate) fn overlaps(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
         let layers = spec.layers();
-        let files: Files = graph.files.iter().map(locate).collect();
         let mut pairs: BTreeMap<(Chain, Chain), (Path, usize)> = BTreeMap::new();
-        for overlap in layers.overlaps(&files) {
+        for overlap in layers.overlaps(layout.files()) {
             let pair = pairs.entry((overlap.first, overlap.second));
             pair.and_modify(|(_, more)| *more += 1).or_insert((overlap.file, 0));
         }
@@ -71,10 +71,9 @@ impl<'a> Fault<'a> {
         pairs.into_iter().filter_map(fault).collect()
     }
 
-    /// The paths of the layers of `spec` where no file of `graph` is.
-    pub(crate) fn empty_layer_paths(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let files: Files = graph.files.iter().map(locate).collect();
-        let vacancies = spec.layers().vacancies(&files).into_iter();
+    /// The paths of the layers of `spec` where no file of `layout` is.
+    pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
+        let vacancies = spec.layers().vacancies(layout.files()).into_iter();
         vacancies
             .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
             .collect()
@@ -102,14 +101,12 @@ impl<'a> Fault<'a> {
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
     /// only manifests, they are what it is there for.
     pub(crate) fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let is_used = |name: &str| {
-            let files = graph.files.iter().filter_map(|file| file.language.as_deref());
-            let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
-            all.any(|one| one.definition.name == name)
-        };
+        let files = graph.files.iter().filter_map(|file| file.language.as_deref());
+        let all = files.chain(graph.packages.iter().map(|package| &*package.language));
+        let used: BTreeSet<&str> = all.map(|one| one.definition.name.as_str()).collect();
         // The graph has the spec's languages, in its order.
         let names = graph.languages.iter().map(|language| language.definition.name.as_str());
-        let unused = spec.languages().iter().zip(names).filter(|(_, name)| !is_used(name));
+        let unused = spec.languages().iter().zip(names).filter(|(_, name)| !used.contains(name));
         unused.map(|(language, name)| Self::UnusedLanguage { name, language }).collect()
     }
 
@@ -119,18 +116,19 @@ impl<'a> Fault<'a> {
         spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
-    /// The commands a rule may run, and none of its checks that `ran` asked for. A rule none
-    /// of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Run)]) -> Vec<Self> {
+    /// The commands a rule may run, and none of its checks that `answered` asked for. A rule
+    /// none of whose checks ran is not judged so.
+    pub(crate) fn unused_permissions(spec: &'a Spec, answered: &[(&Check, Answer)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in spec.rules().iter() {
-            let of_rule = ran.iter().filter(|(check, _)| check.rule() == rule.name());
-            let runs: Vec<&Run> = of_rule.map(|(_, run)| run).collect();
-            if runs.is_empty() {
+            let of_rule = answered.iter().filter(|(check, _)| check.rule() == rule.name());
+            let answers: Vec<&Answer> = of_rule.map(|(_, answer)| answer).collect();
+            if answers.is_empty() {
                 continue;
             }
-            let is_used =
-                |permission: &&Permission| runs.iter().any(|run| run.used.contains(permission));
+            let is_used = |permission: &&Permission| {
+                answers.iter().any(|answer| answer.used.contains(permission))
+            };
             let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
         }
@@ -189,21 +187,21 @@ impl<'a> Fault<'a> {
                 Finding::of_spec(except.line(), message)
                     .hint("a comment there: linter:allow <rule> -- <why>")
             }
-            Self::CommentWithoutRule(file, allow) => comment(file, allow, "names no rule"),
-            Self::CommentUnknownRule(file, allow, rule) => {
-                comment(file, allow, format!("names `{rule}`, which is no rule of arch.spec"))
+            Self::AllowWithoutRule(file, comment) => wrong(file, comment, "names no rule"),
+            Self::AllowUnknownRule(file, comment, rule) => {
+                wrong(file, comment, format!("names `{rule}`, which is no rule of arch.spec"))
             }
-            Self::CommentWithoutReason(file, allow) => comment(file, allow, "does not say why"),
-            Self::CommentLetsOffNothing(file, allow, rule) => {
-                comment(file, allow, format!("lets `{rule}` off, which finds nothing here"))
+            Self::AllowWithoutReason(file, comment) => wrong(file, comment, "does not say why"),
+            Self::AllowLetsOffNothing(file, comment, rule) => {
+                wrong(file, comment, format!("lets `{rule}` off, which finds nothing here"))
             }
         }
     }
 }
 
-/// That `message` is wrong with `allow`, a comment of `file`.
-fn comment(file: &File, allow: &Suppression, message: impl Into<String>) -> Finding {
-    let line = Some(Line::from(allow.line));
+/// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
+fn wrong(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
+    let line = Some(Line::from(comment.line));
     Finding::new("allow", &file.path, line, message.into())
         .hint("linter:allow <rule> -- <why>, or remove it")
 }

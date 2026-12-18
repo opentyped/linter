@@ -5,7 +5,6 @@ use std::{
 };
 
 use graph::File;
-use host::locate;
 use spec::{Chain, Instance, Layers};
 
 use super::{entry::Entry, section::Section};
@@ -21,24 +20,23 @@ pub(super) enum Hole {
 }
 
 impl Hole {
-    /// Where `layers` have no place for `file`; nothing when they have one.
-    fn of(layers: Layers, file: &File) -> Option<Self> {
-        let places = layers.place(&locate(file));
+    /// Where `layers` have no place for a file in `places`; nothing when they have one.
+    fn of(layers: Layers, places: &[Instance]) -> Option<Self> {
         let Some(chain) = places.last().map(Instance::chain) else { return Some(Self::Top) };
         let layer = layers.get(&chain)?;
         (!layer.inner().is_empty()).then_some(Self::Inside(chain))
     }
 
-    /// A section for each hole in `layers` that some of `files` are in, the top first: those files, a directory
-    /// standing for its files where all of them are in that hole.
-    pub(super) fn sections(layers: Layers, files: &[&File]) -> Vec<Section> {
+    /// A section for each hole in `layers` that some of `files` are in, each with its places, the top first: those
+    /// files, a directory standing for its files where all of them are in that hole.
+    pub(super) fn sections(layers: Layers, files: &[(&File, &Vec<Instance>)]) -> Vec<Section> {
         let mut holes: BTreeMap<Self, Vec<&str>> = BTreeMap::new();
-        for file in files {
-            if let Some(hole) = Self::of(layers, file) {
+        for (file, places) in files {
+            if let Some(hole) = Self::of(layers, places) {
                 holes.entry(hole).or_default().push(&file.path);
             }
         }
-        let all: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+        let all: Vec<&str> = files.iter().map(|(file, _)| file.path.as_str()).collect();
         holes
             .into_iter()
             .map(|(hole, chosen)| Section::new(hole.to_string(), Entry::fold(&chosen, &all)))

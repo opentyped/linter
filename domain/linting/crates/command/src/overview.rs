@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Setup};
 use graph::{DeclarationId, File, Graph, Reference, Target};
-use host::{Repository, locate};
+use host::{Layout, Repository};
 use spec::{Chain, Description, Glob, Instance, Layer, Spec};
 
 use self::{extent::Extent, size::Size, top::Top};
@@ -41,8 +41,7 @@ impl Overview {
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
-        let places: Vec<Vec<Instance>> =
-            graph.files.iter().map(|file| spec.layers().place(&locate(file))).collect();
+        let layout = Layout::new(&spec, &graph);
         let mut overview = Self {
             spec,
             extents: BTreeMap::new(),
@@ -50,10 +49,10 @@ impl Overview {
             tops: BTreeMap::new(),
             ignored: graph.ignored.len(),
         };
-        for (file, places) in graph.files.iter().zip(&places) {
+        for (file, places) in graph.files.iter().zip(&layout) {
             overview.add(&file.path, places, lines(&graph, file));
         }
-        for (from, to) in uses(&graph, &places) {
+        for (from, to) in uses(&graph, &layout) {
             if let Some((from, to)) = parting(from, to) {
                 overview.uses.entry(from).or_default().insert(to);
             }
@@ -116,12 +115,11 @@ fn lines(graph: &Graph, file: &File) -> usize {
     graph.declarations_of(file).first().map_or(0, |node| node.syntax.lines.last as usize)
 }
 
-/// The layers of each file and of each it names, test code left out, of those `places` has by file: as the rule
-/// `uses` sees it, also where only the package that is named is known. Of what is in several files, any may be
-/// meant.
+/// The layers of each file and of each it names, test code left out, as `layout` has them: as the rule `uses` sees
+/// it, also where only the package that is named is known. Of what is in several files, any may be meant.
 fn uses<'a>(
     graph: &'a Graph,
-    places: &'a [Vec<Instance>],
+    layout: &'a Layout,
 ) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
     let file = |node: DeclarationId| graph.declarations[node.index()].file;
     let named = move |reference: &Reference| {
@@ -130,7 +128,7 @@ fn uses<'a>(
             (None, Target::File(to)) => *to,
             _ => return None,
         };
-        Some((places[file(reference.from) as usize].as_slice(), places[to as usize].as_slice()))
+        Some((layout.of(file(reference.from)), layout.of(to)))
     };
     graph.references.iter().filter(|reference| !reference.test).filter_map(named)
 }
