@@ -1,13 +1,13 @@
 //! A place that names something, and where that leads.
 
 mod name;
-mod origin;
+mod outside;
 mod target;
 
 use lang::DeclarationId;
 
 pub use name::Name;
-pub use origin::{Origin, Outside};
+pub use outside::{Origin, Outside};
 pub use target::Target;
 
 /// One place naming something.
