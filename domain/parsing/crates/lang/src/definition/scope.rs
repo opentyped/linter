@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::{Inheritance, Outer, Typing};
+use super::{Inheritance, Nesting, Typing};
 
 /// What a name in code may be besides what is imported by it.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -13,7 +13,7 @@ pub struct Scope {
     pub inherited: Inheritance,
     /// What a module called `a.b` has of `a`.
     #[serde(default)]
-    pub around: Outer,
+    pub around: Nesting,
     /// Whether what is imported with everything of something hides what is beside the file.
     #[serde(default)]
     pub hides: bool,

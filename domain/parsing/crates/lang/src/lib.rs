@@ -4,32 +4,29 @@
 
 mod allow;
 mod definition;
-mod kind;
 mod language;
 mod lines;
+mod name;
 mod parser;
-mod path;
 mod point;
 mod reading;
-mod shape;
 mod span;
-mod specifier;
+mod spans;
 mod unit;
 
 pub use allow::{Allow, Reach};
 pub use definition::{
-    Bare, Definition, Grammar, Here, Inheritance, ModuleSystem, Naming, Outer, Packaging, Root,
-    Scope, Typing,
+    Anchor, Definition, Grammar, Home, Inheritance, ModuleSystem, Naming, Nesting, Packaging,
+    Scope, Spelling, Typing,
 };
-pub use kind::Kind;
 pub use language::Language;
 pub use lines::Lines;
+pub use name::Name;
 pub use parser::Parser;
-pub use path::Path;
 pub use point::Point;
-pub use shape::Shape;
 pub use span::Span;
 pub use unit::{
-    Declaration, DeclarationId, ExportMap, Given, Import, Include, LocalMap, Names, Numbered,
-    Param, Piece, Reference, Signature, Sought, Space, Start, Test, Unit, WrittenType,
+    Binding, Declaration, DeclarationId, ExportMap, Import, Include, Kind, LocalMap, Names,
+    Numbered, Param, Piece, Reference, Role, Shape, Signature, Space, Start, Test, Unit,
+    WrittenType,
 };

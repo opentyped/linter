@@ -1,11 +1,12 @@
-//! What an import's path starts from, when it starts with no root.
+//! The module a file's code is in, where a path that starts with nothing of its own starts.
 
 use serde::Deserialize;
 
-/// What an import's path starts from, when it starts with no root.
+/// The module a file's code is in: where a path that starts with no root and no
+/// [`Anchor`](super::Anchor) starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Here {
+pub enum Home {
     /// The namespace it declares, `@namespace`, wherever it is.
     Namespace,
     /// The file's own module, which has what is in the directory of its name.

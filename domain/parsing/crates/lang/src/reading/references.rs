@@ -4,102 +4,89 @@ use std::collections::HashSet;
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source};
-use crate::{
-    Path, Reference, Sought, Span, Start,
-    language::{Capture, Match, Matches},
-};
+use super::{Declarations, Match, Matches, Text};
+use crate::{Name, Reference, Role, Span, Start, language::Capture, spans::Spans};
 
-/// What the code of `source` that `matches` capture names, imports left out, and the paths in the
+/// What the code of `text` that `matches` capture names, imports left out, and the paths in the
 /// tokens of macros, in the order they are written.
 pub(crate) fn references(
-    source: Source,
+    text: Text,
     matches: &Matches,
     declarations: &Declarations,
 ) -> Vec<Reference> {
     let mut references: Vec<Reference> = matches
         .captured(Capture::Tokens)
-        .flat_map(|(_, tokens)| paths(source, tokens, declarations))
+        .flat_map(|(_, tokens)| paths(text, tokens, declarations))
         .collect();
-    references.extend(used(source, matches, declarations));
+    references.extend(used(text, matches, declarations));
     references.sort_by_key(|reference| reference.point.byte);
     references
 }
 
-/// What code names, imports and names being given left out.
-fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Reference> {
-    let mut references = matches.references();
+/// What code names: not a name being given, a part of a wider name, or what is in an import.
+fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Reference> {
+    let references = matches.references();
     let captured: HashSet<usize> = references.iter().map(|(.., node)| node.id()).collect();
-    // Where a name is given, nothing is named by it.
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
-    references.retain(|(.., node)| !given.contains(&node.id()));
-    let within = Within {
-        imports: matches.spans(Capture::Import),
-        given: matches.spans(Capture::Given),
-        extended: matches.spans(Capture::Implements),
-    };
+    let imports = matches.spans(Capture::Import);
+    // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking up is slow,
+    // so only from inside another.
     let mut end = 0;
-    let mut used = Vec::new();
-    for (sought, one, node) in references {
-        let bytes = one.bytes(node);
-        // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking
-        // up is slow, so only from inside another.
+    let mut is_part = |node: Node, bytes: Span| {
         let inside = bytes.end <= end;
         end = end.max(bytes.end);
-        let part = || node.parent().is_some_and(|outer| captured.contains(&outer.id()));
-        if (inside && part()) || within.imports.iter().any(|import| import.contains(bytes)) {
-            continue;
-        }
-        let start = within.start(sought, bytes);
-        used.push(Reference { start, ..reference(source, sought, one, node, declarations) });
-    }
-    used
+        inside && node.parent().is_some_and(|outer| captured.contains(&outer.id()))
+    };
+    let used = references.into_iter().filter(|(_, one, node)| {
+        let bytes = one.bytes(*node);
+        !given.contains(&node.id()) && !is_part(*node, bytes) && !imports.hold(bytes)
+    });
+    let (extended, receivers) =
+        (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
+    let reference = |(role, one, node): (Role, &Match, Node)| {
+        let start = start(role, one.bytes(node), &extended, &receivers);
+        Reference { start, ..reference(text, role, one, node, declarations) }
+    };
+    used.map(reference).collect()
 }
 
-/// What a name may be written in that says where looking it up starts.
-struct Within {
-    imports: Vec<Span>,
-    given: Vec<Span>,
-    extended: Vec<Span>,
-}
-
-impl Within {
-    /// Where looking up what is `sought` on `bytes` starts.
-    fn start(&self, sought: Sought, bytes: Span) -> Start {
-        let any = |all: &[Span]| all.iter().any(|one| one.contains(bytes));
-        match sought {
-            _ if any(&self.extended) => Start::Outside,
-            Sought::Type => Start::Inside,
-            _ if any(&self.given) => Start::Given,
-            _ => Start::Inside,
-        }
+/// Where looking up what stands as `role` on `bytes` starts: outside its declaration where it is
+/// in what that extends, one of `extended`; in the receiver where it is no type and is in code
+/// with one, one of `receivers`; else in its declaration.
+fn start(role: Role, bytes: Span, extended: &Spans, receivers: &Spans) -> Start {
+    if extended.hold(bytes) {
+        Start::Outside
+    } else if role != Role::Type && receivers.hold(bytes) {
+        Start::Receiver
+    } else {
+        Start::Inside
     }
 }
 
-/// The name `one` captures as `node`, `sought` so, in `source`: `Wallet.open()` names
+/// The name `one` captures as `node`, as `role`, in `text`: `Wallet.open()` names
 /// `Wallet.open`, `Wallet<T>` names `Wallet`.
 fn reference(
-    source: Source,
-    sought: Sought,
+    text: Text,
+    role: Role,
     one: &Match,
     node: Node,
     declarations: &Declarations,
 ) -> Reference {
-    let text = match one.get(Capture::Arguments) {
-        None if one.has(Capture::Rest) => source.text[one.bytes(node).range()].to_owned(),
-        arguments => source.called(node, arguments),
+    let written = match one.get(Capture::Arguments) {
+        None if one.has(Capture::Rest) => text.span(one.bytes(node)).to_owned(),
+        arguments => text.called(node, arguments),
     };
-    let imports = &source.language.definition.imports;
-    let arity = imports.arity(&text);
-    let text: String = imports.plain(&text).split_whitespace().collect();
-    let (text, rooted) = imports.unrooted(text.trim_end_matches(imports.member()));
-    let path = Path { text: text.to_owned(), member: None, rooted };
+    let imports = &text.language.definition.imports;
+    let arity = imports.arity(&written);
+    let plain: String = imports.plain(&written).split_whitespace().collect();
+    let (plain, rooted) = imports.unrooted(plain.trim_end_matches(imports.member()));
+    let name = Name { text: plain.to_owned(), member: None, rooted };
     Reference {
         declaration: declarations.around(node),
         point: node.into(),
-        path,
-        sought,
+        name,
+        role,
         start: Start::Inside,
         arity,
     }
@@ -107,38 +94,38 @@ fn reference(
 
 /// The paths right in `tokens`: names joined by what joins a name to what is in it, two or more.
 /// Each is of a type.
-fn paths(source: Source, tokens: Node, declarations: &Declarations) -> Vec<Reference> {
-    let joint = source.language.definition.imports.member();
+fn paths(text: Text, tokens: Node, declarations: &Declarations) -> Vec<Reference> {
+    let joint = text.language.definition.imports.member();
     let reference = |path: Vec<Node>| {
-        let text = path.iter().map(|part| source.text(*part)).collect::<Vec<_>>().join(joint);
+        let text = path.iter().map(|part| text.text(*part)).collect::<Vec<_>>().join(joint);
         Reference {
             declaration: declarations.around(path[0]),
             point: path[0].into(),
-            path: Path { text, member: None, rooted: false },
-            sought: Sought::Type,
+            name: Name { text, member: None, rooted: false },
+            role: Role::Type,
             start: Start::Inside,
             arity: None,
         }
     };
-    let runs = runs(source, tokens, joint).into_iter();
+    let runs = runs(text, tokens, joint).into_iter();
     runs.filter(|path| path.len() > 1).map(reference).collect()
 }
 
 /// The names right in `tokens`, in runs that `joint` joins: what is between them, and what is no
 /// name, parts them.
-fn runs<'t>(source: Source, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
+fn runs<'t>(text: Text, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
     let (mut runs, mut run): (Vec<Vec<Node>>, Vec<Node>) = (Vec::new(), Vec::new());
     let mut joined = false;
     for token in tokens.children(&mut tokens.walk()) {
-        let text = source.text(token);
-        if text == joint && !run.is_empty() {
+        let word = text.text(token);
+        if word == joint && !run.is_empty() {
             joined = true;
             continue;
         }
         if !joined {
             runs.push(std::mem::take(&mut run));
         }
-        let name = text.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
+        let name = word.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
         run.extend(Some(token).filter(|token| name && token.child_count() == 0));
         joined = false;
     }

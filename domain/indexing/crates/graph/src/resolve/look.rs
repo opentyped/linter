@@ -2,7 +2,7 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here, Path};
+use lang::{DeclarationId, Home};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
 use crate::{Name, symbol::Import};
@@ -12,10 +12,10 @@ pub(crate) fn look(
     resolver: &Resolver,
     site: Site,
     want: Want,
-    path: &Path,
+    path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.imports;
-    if imports.here == Here::Nothing {
+    if imports.here == Home::Nothing {
         return global::look(resolver, site, want, path);
     }
     let written = || Name::new(&path.text);
@@ -34,7 +34,7 @@ pub(crate) fn look(
 /// Where the import of `path` at `site` leads: a module; else what it is of when it is of no
 /// module, something in the file itself, as in `use Role::Name`, or a file that is no code, as
 /// in `import "./style.css"`.
-fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
+fn import(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
     let found = locator::lead(resolver, site, Want::PATH, path, &[]);
     if !found.is_unknown() {
         return found;
@@ -52,7 +52,7 @@ fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
 /// The member of the type around `site` that `path`, wanted as `want`, is, or starts with where it
 /// may be a value too, when nothing local is. Where what a type inherits is its own, and is not
 /// known, that is unknown.
-fn member(resolver: &Resolver, site: Site, want: Want, path: &Path) -> Option<Resolution> {
+fn member(resolver: &Resolver, site: Site, want: Want, path: &lang::Name) -> Option<Resolution> {
     let near = want.role == Role::Near;
     let parts = [if near { site.near(path)? } else { path.text.clone() }];
     let scopes = Scope::members(site.from, near);
@@ -62,7 +62,12 @@ fn member(resolver: &Resolver, site: Site, want: Want, path: &Path) -> Option<Re
 
 /// What `path`, neither a member nor from the root, wanted as `want`, is at `site`, and its name in
 /// full: what the scopes around say, else unknown, or where a path of several parts leads.
-fn named(resolver: &Resolver, site: Site, want: Want, path: &Path) -> Option<(Name, Resolution)> {
+fn named(
+    resolver: &Resolver,
+    site: Site,
+    want: Want,
+    path: &lang::Name,
+) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
@@ -110,8 +115,9 @@ fn settle(
 /// What `name`, wanted as `want`, is of what the types around `site` inherit, the innermost first.
 /// It is not known when something they extend is not here, and may have it.
 fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<Resolution> {
-    let look =
-        |site: Site, want: Want, path: &Path| look(resolver, site, want, path)?.1.declaration();
+    let look = |site: Site, want: Want, path: &lang::Name| {
+        look(resolver, site, want, path)?.1.declaration()
+    };
     let types = site.files.upward(site.from).filter(|one| one.syntax.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));

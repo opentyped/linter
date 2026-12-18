@@ -1,8 +1,8 @@
-//! A path as a file writes it.
+//! A name as code writes it: `a::b`.
 
-/// A path as written, and what it picks out of the file the path leads to.
+/// A name as written, maybe of several parts, and what an import picks out of what it leads to.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Path {
+pub struct Name {
     /// As written.
     pub text: String,
     /// What an import picks out of what that leads to.

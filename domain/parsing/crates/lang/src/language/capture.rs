@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use anyhow::bail;
 
-use crate::{Kind, Shape, Sought, Space};
+use crate::{Kind, Role, Shape, Space};
 
 // linter:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.
@@ -33,9 +33,9 @@ pub(crate) enum Capture {
     Locals,
     Since,
     Until,
-    /// Code that is given something whose members it names as its own, before all that is around
-    /// it: a lambda or a function with a receiver. What a name is there, its syntax does not say.
-    Given,
+    /// Code with a receiver, whose members it names as its own before all that is around it: a
+    /// lambda or a function with a receiver. What a name is there, its syntax does not say.
+    Receiver,
     /// What the grammar takes for something it is not, and says nothing of. Where another pattern
     /// has a `@_name` for it, that knows what it is.
     Broken,
@@ -77,7 +77,7 @@ pub(crate) enum Capture {
     /// Beside an import: who imports the file has it too.
     Passed,
     /// A name used, and what it is looked for as.
-    Reference(Sought),
+    Reference(Role),
     /// Tokens with no syntax of their own, a macro's arguments: paths in them are read.
     Tokens,
     /// Only there for the query's own predicates: `@_x`.
@@ -96,80 +96,68 @@ impl Capture {
         )
     }
 
+    /// Whether it says what syntax is, or something of it, which a later `@not` takes back.
+    pub(crate) const fn claims(self) -> bool {
+        matches!(self, Self::Kind(_) | Self::Shape(_)) || self.says()
+    }
+
     /// Whether it marks the declaration it stands before: an attribute, a derive, a test mark.
     pub(crate) const fn marks(self) -> bool {
         matches!(self, Self::Attribute | Self::Derives | Self::Test)
     }
-
-    /// The one its word names, of those said of a declaration or a name.
-    fn said(word: &str) -> Option<Self> {
-        Some(match word {
-            "name" => Self::Name,
-            "alias" => Self::Alias,
-            "public" => Self::Public,
-            "private" => Self::Private,
-            "of" => Self::Of,
-            "owner" => Self::Owner,
-            "attribute" => Self::Attribute,
-            "returns" => Self::Returns,
-            "returns.of" => Self::ReturnsOf,
-            "implements" => Self::Implements,
-            "derives" => Self::Derives,
-            "param" => Self::Param,
-            "param.of" => Self::ParamOf,
-            "type" => Self::Type,
-            "test" => Self::Test,
-            "rest" => Self::Rest,
-            "not" => Self::Not,
-            "broken" => Self::Broken,
-            _ => return Self::named(word),
-        })
-    }
-
-    /// The one its word names, of those said of names and imports.
-    fn named(word: &str) -> Option<Self> {
-        Some(match word {
-            "local" => Self::Local(Space::Value),
-            "local.type" => Self::Local(Space::Type),
-            "locals" => Self::Locals,
-            "locals.since" => Self::Since,
-            "locals.until" => Self::Until,
-            "given" => Self::Given,
-            "namespace" => Self::Namespace,
-            "arguments" => Self::Arguments,
-            "reference" => Self::Reference(Sought::Value),
-            "reference.member" => Self::Reference(Sought::Member),
-            "reference.near" => Self::Reference(Sought::Near),
-            "reference.type" => Self::Reference(Sought::Type),
-            "tokens" => Self::Tokens,
-            _ => return Self::imported(word),
-        })
-    }
-
-    /// The one its word names, of those said of imports and exports.
-    fn imported(word: &str) -> Option<Self> {
-        Some(match word {
-            "import" => Self::Import,
-            "open" => Self::Open,
-            "shared" => Self::Shared,
-            "but" => Self::But,
-            "passed" => Self::Passed,
-            "export" => Self::Export,
-            "nameless" => Self::Nameless,
-            "import.file" => Self::Include,
-            "test.module" => Self::TestModule,
-            _ => return None,
-        })
-    }
 }
+
+/// The words of the captures that are neither a kind nor a shape, each with what it says.
+const WORDS: [(&str, Capture); 40] = [
+    ("name", Capture::Name),
+    ("alias", Capture::Alias),
+    ("public", Capture::Public),
+    ("private", Capture::Private),
+    ("of", Capture::Of),
+    ("owner", Capture::Owner),
+    ("attribute", Capture::Attribute),
+    ("returns", Capture::Returns),
+    ("returns.of", Capture::ReturnsOf),
+    ("implements", Capture::Implements),
+    ("derives", Capture::Derives),
+    ("param", Capture::Param),
+    ("param.of", Capture::ParamOf),
+    ("type", Capture::Type),
+    ("test", Capture::Test),
+    ("rest", Capture::Rest),
+    ("not", Capture::Not),
+    ("broken", Capture::Broken),
+    ("local", Capture::Local(Space::Value)),
+    ("local.type", Capture::Local(Space::Type)),
+    ("locals", Capture::Locals),
+    ("locals.since", Capture::Since),
+    ("locals.until", Capture::Until),
+    ("given", Capture::Receiver),
+    ("namespace", Capture::Namespace),
+    ("arguments", Capture::Arguments),
+    ("reference", Capture::Reference(Role::Value)),
+    ("reference.member", Capture::Reference(Role::Member)),
+    ("reference.near", Capture::Reference(Role::Near)),
+    ("reference.type", Capture::Reference(Role::Type)),
+    ("tokens", Capture::Tokens),
+    ("import", Capture::Import),
+    ("open", Capture::Open),
+    ("shared", Capture::Shared),
+    ("but", Capture::But),
+    ("passed", Capture::Passed),
+    ("export", Capture::Export),
+    ("nameless", Capture::Nameless),
+    ("import.file", Capture::Include),
+    ("test.module", Capture::TestModule),
+];
 
 impl FromStr for Capture {
     type Err = anyhow::Error;
 
     /// What the capture `word` says: a word above, a kind, a shape, or one of the query's own.
     fn from_str(word: &str) -> anyhow::Result<Self> {
-        if let Some(said) = Self::said(word) {
-            return Ok(said);
+        if let Some((_, capture)) = WORDS.iter().find(|(known, _)| *known == word) {
+            return Ok(*capture);
         }
         Ok(match (word.parse(), word.parse()) {
             _ if word.starts_with('_') => Self::Own,

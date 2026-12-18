@@ -34,7 +34,7 @@ impl Host for Files {
         let file = self.repository.graph.file(&path);
         if !file
             .and_then(|file| file.language.as_ref())
-            .is_some_and(|language| language.definition.shares())
+            .is_some_and(|language| language.definition.imports.has_directory_modules())
         {
             return path;
         }

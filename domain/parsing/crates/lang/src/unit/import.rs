@@ -1,7 +1,7 @@
 //! One thing a file imports.
 
-use super::{DeclarationId, Given, Numbered};
-use crate::{Path, Point};
+use super::{Binding, DeclarationId, Numbered};
+use crate::{Name, Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]
@@ -11,9 +11,9 @@ pub struct Import {
     /// Where the import starts.
     pub point: Point,
     /// What it imports, as written.
-    pub path: Path,
+    pub name: Name,
     /// What that makes known, and by which name.
-    pub gives: Given,
+    pub binds: Binding,
     /// Whether it is test code, though what it is in is not.
     pub test: bool,
     /// Whether who imports the file has it too.
@@ -23,31 +23,12 @@ pub struct Import {
 }
 
 impl Import {
-    /// The name it gives, where it gives one of its own.
+    /// What the name it binds names: what it imports, or the module that starts with.
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
-        match &self.gives {
-            Given::Name(name) => Some(name),
-            Given::Root(path) => Some(&path.text),
-            Given::Declared | Given::Everything(_) => None,
-        }
-    }
-
-    /// What the name it gives names: what it imports, or the module that starts with.
-    #[must_use]
-    pub fn bound(&self) -> &Path {
-        match &self.gives {
-            Given::Root(path) => path,
-            Given::Name(_) | Given::Declared | Given::Everything(_) => &self.path,
-        }
-    }
-
-    /// What it leaves out of everything it imports.
-    #[must_use]
-    pub fn but(&self) -> &[String] {
-        match &self.gives {
-            Given::Everything(but) => but,
-            Given::Name(_) | Given::Root(_) | Given::Declared => &[],
+    pub fn bound(&self) -> &Name {
+        match &self.binds {
+            Binding::Root(root) => root,
+            Binding::Name(_) | Binding::Declared | Binding::Everything(_) => &self.name,
         }
     }
 }

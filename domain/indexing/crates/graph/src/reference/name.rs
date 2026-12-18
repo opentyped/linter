@@ -1,7 +1,7 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
 use itertools::Itertools as _;
-use lang::{Language, ModuleSystem, Path};
+use lang::{Language, ModuleSystem};
 
 /// A name in full.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +32,7 @@ impl Name {
     }
 
     /// `path`, as an import has it, and `more` inside it.
-    pub(crate) fn of(imports: &ModuleSystem, path: &Path, more: &[String]) -> Self {
+    pub(crate) fn of(imports: &ModuleSystem, path: &lang::Name, more: &[String]) -> Self {
         let names = path.member.iter().chain(more);
         let text = names.fold(path.text.clone(), |text, name| text + imports.member() + name);
         Self { text, module_end: path.text.len() }

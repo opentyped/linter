@@ -2,13 +2,13 @@
 
 use std::collections::HashSet;
 
-use lang::{DeclarationId, Inheritance, Kind, Language, Path};
+use lang::{DeclarationId, Inheritance, Kind, Language, Name};
 
 use super::{Qualified, Resolver, Role, Site, Want};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
-pub(crate) type Look<'l, 'a> = dyn Fn(Site<'a>, Want, &Path) -> Option<DeclarationId> + 'l;
+pub(crate) type Look<'l, 'a> = dyn Fn(Site<'a>, Want, &Name) -> Option<DeclarationId> + 'l;
 
 /// One of the types a type extends, or theirs.
 pub(crate) enum Supertype {
@@ -94,7 +94,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let arity = language.definition.imports.arity(above);
         let above = language.definition.imports.plain(above);
         let (text, rooted) = language.definition.imports.unrooted(above.trim());
-        let path = Path { text: text.to_owned(), member: None, rooted };
+        let path = Name { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
         let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });
         let kind = |id: DeclarationId| files.declaration(id).syntax.kind;
