@@ -2,12 +2,10 @@
 
 mod ancestry;
 mod dependency;
-mod map;
 mod membership;
 mod name;
 mod offers;
 mod package;
 
 pub(crate) use ancestry::Ancestry;
-pub(crate) use map::Map;
 pub(crate) use membership::Membership;

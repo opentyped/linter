@@ -6,7 +6,7 @@ use word::path::parent;
 use crate::pack::manifests::{self, Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    manifest::{Map, Membership},
+    manifest::Membership, manifests::ManifestMap,
 };
 
 /// Has `one`, which the manifest at `path` of `manifests` states, be from where it is taken: a
@@ -16,7 +16,7 @@ use crate::{
 pub(crate) fn resolve(
     one: &mut Dependency,
     path: &str,
-    manifests: &Map,
+    manifests: &ManifestMap,
     membership: &Membership,
     pack: &Pack,
 ) -> Result<()> {
@@ -41,7 +41,7 @@ pub(crate) fn resolve(
 fn named(
     one: &Dependency,
     path: &str,
-    manifests: &Map,
+    manifests: &ManifestMap,
     membership: &Membership,
     pack: &Pack,
 ) -> Result<Source> {
@@ -92,7 +92,7 @@ fn together(
 fn replaced(
     one: &Dependency,
     path: &str,
-    manifests: &Map,
+    manifests: &ManifestMap,
     membership: &Membership,
     pack: &Pack,
 ) -> Result<Option<Source>> {
@@ -128,7 +128,7 @@ fn replaced(
 /// workspace with it. Its own, where it is in none.
 fn replacements<'a>(
     path: &str,
-    manifests: &'a Map,
+    manifests: &'a ManifestMap,
     membership: &Membership<'a>,
 ) -> Vec<&'a Replacement> {
     let around: Vec<&Workspace> = membership.workspaces(path).collect();
@@ -147,7 +147,12 @@ fn replacements<'a>(
 
 /// Whether the package of `manifests` in the directory `by` is taken from is one that
 /// `requirement` takes.
-fn fits(by: &Dependency, requirement: &Requirement, manifests: &Map, pack: &Pack) -> Result<Fit> {
+fn fits(
+    by: &Dependency,
+    requirement: &Requirement,
+    manifests: &ManifestMap,
+    pack: &Pack,
+) -> Result<Fit> {
     let Source::Local(directory) = &by.source else { return Ok(Fit::Unknown) };
     let mut there = manifests.in_directory(directory);
     match (there.next().map(|(_, it)| &it.version), requirement) {

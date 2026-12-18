@@ -4,6 +4,7 @@
 pub mod alias;
 mod glob;
 mod manifest;
+mod manifests;
 mod pack;
 mod package;
 mod packages;

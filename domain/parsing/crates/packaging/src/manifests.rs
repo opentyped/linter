@@ -12,13 +12,13 @@ use crate::{Pack, Parent, Place, Tree, Version, Workspace};
 /// What each manifest of a family of languages says, by its path, in the order of the files. Paths
 /// are from the root.
 #[derive(Clone, Debug)]
-pub(crate) struct Map {
+pub(crate) struct ManifestMap {
     /// The first language of the family.
     language: Arc<Language>,
     map: BTreeMap<String, manifests::Package>,
 }
 
-impl Map {
+impl ManifestMap {
     /// What those `pack` reads in `tree` say. One that inherits from others by their place is
     /// read again with their texts: where they are is only known from what each says alone.
     pub(crate) fn read(tree: Tree, pack: &Pack) -> Result<Self> {
@@ -117,7 +117,7 @@ impl Map {
     }
 }
 
-impl<'a> IntoIterator for &'a Map {
+impl<'a> IntoIterator for &'a ManifestMap {
     type Item = (&'a String, &'a manifests::Package);
     type IntoIter = std::collections::btree_map::Iter<'a, String, manifests::Package>;
 

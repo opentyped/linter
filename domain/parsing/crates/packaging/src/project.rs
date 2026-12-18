@@ -10,7 +10,8 @@ use anyhow::Result;
 use crate::pack::manifests;
 use crate::{
     Pack, Package, Packages, Tree, Workspace, Workspaces, alias,
-    manifest::{self, Ancestry, Membership},
+    manifest::{Ancestry, Membership},
+    manifests::ManifestMap,
     source::resolve,
 };
 
@@ -37,7 +38,7 @@ impl Project {
         let packs = firsts(packs);
         let (mut all, mut workspaces) = (Vec::new(), Workspaces::default());
         for pack in &packs {
-            let manifests = manifest::Map::read(tree, pack)?;
+            let manifests = ManifestMap::read(tree, pack)?;
             workspaces.extend(manifests.workspaces()?);
             let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
             for path in files {
@@ -64,11 +65,7 @@ fn firsts(packs: &[Arc<Pack>]) -> Vec<&Arc<Pack>> {
 
 /// The packages `manifests` are, with what they inherit from `workspaces` and are members of,
 /// and where what each takes is taken from, `pack` telling which versions fit.
-fn packages(
-    manifests: &manifest::Map,
-    workspaces: &Workspaces,
-    pack: &Pack,
-) -> Result<Vec<Package>> {
+fn packages(manifests: &ManifestMap, workspaces: &Workspaces, pack: &Pack) -> Result<Vec<Package>> {
     // Where a manifest's parents are does not change with what it inherits: it is walked again.
     let ancestry = |path: &str| Ancestry::of(path, manifests, workspaces);
     let inherited = manifests.map(|path, manifest| ancestry(path).inherit(manifest, workspaces));
