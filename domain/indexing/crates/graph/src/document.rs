@@ -9,7 +9,7 @@ use lang::{
     unit::{declaration::Kind, piece::Shape},
 };
 
-use crate::{Declaration, File, Graph, read::read};
+use crate::{Declaration, File, Graph, text};
 
 /// What is written of one declaration.
 #[derive(Debug)]
@@ -31,7 +31,7 @@ impl Document {
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         let wanted = |file: &File| !file.test && !file.declarations.is_empty();
-        read(graph, root, wanted, |file, text| documents(graph, file, text))
+        text::read(graph, root, wanted, |file, text| documents(graph, file, text))
     }
 }
 

@@ -12,7 +12,7 @@ use lang::{DeclarationId, unit::piece::Shape};
 
 use word::is_letter;
 
-use crate::{File, Graph, read::read};
+use crate::{File, Graph, text};
 
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +38,7 @@ impl Mention {
         let names = graph.declarations.iter().filter(|node| node.syntax.parent.is_some());
         let names: HashSet<&str> = names.map(|node| node.syntax.name.as_str()).collect();
         let wanted = |file: &File| file.language.is_some() && !file.declarations.is_empty();
-        read(graph, root, wanted, |file, text| within(graph, file, text, &names))
+        text::read(graph, root, wanted, |file, text| within(graph, file, text, &names))
     }
 }
 

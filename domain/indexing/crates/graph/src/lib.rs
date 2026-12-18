@@ -14,11 +14,11 @@ mod mention;
 mod module;
 mod occurrence;
 mod package;
-mod read;
 mod reference;
 mod resolve;
 mod signature;
 mod symbol;
+mod text;
 mod unit;
 
 pub use coupling::{Tie, Ties};
