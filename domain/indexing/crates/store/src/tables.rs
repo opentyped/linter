@@ -50,6 +50,7 @@ pub(crate) enum UsedColumn {
     Symbol,
     File,
     Package,
+    Library,
 }
 
 #[derive(Clone, Copy, Iden)]

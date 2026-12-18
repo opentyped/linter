@@ -297,6 +297,10 @@ pub struct Packaging {
     pub module: String,
     /// What that is, in hex: needed when it is not here.
     pub sha256: Option<String>,
+    /// The packages that come with the language, which no manifest names and no code but their own may be:
+    /// what a path starting with one is of. `std`.
+    #[serde(default)]
+    pub library: Vec<String>,
 }
 
 /// What its syntax means.
@@ -352,6 +356,14 @@ impl Definition {
             }
             _ => "Nothing says what its packages are: what is from outside is unknown.".to_owned(),
         });
+        let library = self.package.iter().flat_map(|package| &package.library);
+        let library: Vec<String> = library.map(|name| format!("`{name}`")).collect();
+        if !library.is_empty() {
+            lines.push(format!(
+                "It has {} itself: what is of it is no project's.",
+                library.join(", ")
+            ));
+        }
         if !self.query.without.is_empty() {
             let without = self.query.without.join(", ");
             lines.push(format!("It has no {without}: a rule that asks for one is refused."));

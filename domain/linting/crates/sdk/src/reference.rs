@@ -48,7 +48,7 @@ impl Target {
         match self {
             Self::File(file) => std::slice::from_ref(file),
             Self::Several(files) => files,
-            Self::External(_) | Self::Unknown => &[],
+            Self::External(_) | Self::Library(_) | Self::Unknown => &[],
         }
     }
 

@@ -34,6 +34,8 @@ itself = "self"
 
 [package]
 manifest = "Cargo.toml"
+# The crates that come with the compiler.
+library = ["std", "core", "alloc", "proc_macro", "test"]
 module = "../../../target/wasm32-wasip2/release/cargo.wasm"
 
 # Every kind and shape of `rule.wit` is captured here, or in `without`. A node's name is

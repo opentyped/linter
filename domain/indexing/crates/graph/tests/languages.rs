@@ -278,6 +278,25 @@ fn every_branch_is_read() -> Result<()> {
     Ok(())
 }
 
+/// What comes with the language is its own, whatever the manifest has; what only starts as it does is not.
+#[test]
+fn the_language_has_its_own() -> Result<()> {
+    let rust = "use std::fs;\nuse core::fmt;\nuse stdx::Thing;\n\nfn main() {}\n";
+    let java = "import java.util.List;\nimport javax.swing.JFrame;\n\nclass Shop {}\n";
+    let graph = graph("library", &[("main.rs", rust), ("Shop.java", java)])?;
+    let target = |name: &str| -> Result<&Target> {
+        let mut all = graph.references.iter().filter(|one| one.name.text == name);
+        Ok(&all.next().with_context(|| format!("nothing names {name}"))?.target)
+    };
+    let library = |root: &str| Target::Library(root.to_owned());
+    assert_eq!(target("std::fs")?, &library("std"));
+    assert_eq!(target("core::fmt")?, &library("core"));
+    assert_eq!(target("stdx::Thing")?, &Target::Unknown);
+    assert_eq!(target("java.util.List")?, &library("java"));
+    assert_eq!(target("javax.swing.JFrame")?, &Target::Unknown);
+    Ok(())
+}
+
 /// A namespace is open: what nobody here declares in it is another's, however many files are in it.
 #[test]
 fn a_namespace_may_have_more() -> Result<()> {

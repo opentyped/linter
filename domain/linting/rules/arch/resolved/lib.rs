@@ -1,8 +1,8 @@
-//! `resolved`: every import is of a file of the project, of a package its manifest names, or
-//! of one of these: what the language itself has.
+//! `resolved`: every import is of a file of the project, of a package its manifest names, of what the
+//! language has itself as its definition says, or of one of these: what runs it has too.
 //!
 //! ```kdl
-//! resolved "std::*" "core::*"
+//! resolved "fs" "path" "node:*"
 //! ```
 //!
 //! One that is a module is all that is taken from it too: `"fs"` is `import { read } from "fs"`.

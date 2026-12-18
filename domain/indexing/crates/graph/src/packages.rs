@@ -26,11 +26,19 @@ impl<'a> Packages<'a> {
         around
     }
 
-    /// The package from outside that `path` is in, when a manifest around `site` names it.
+    /// The package from outside that `path` is in, when a manifest around `site` names it; or what of the
+    /// language itself it is, when no manifest does.
     pub(crate) fn external(self, site: Site, path: &Path) -> Target {
-        let one = self.needed(site, &path.text).map(|(_, one)| one);
-        let outside = one.filter(|one| !matches!(one.source, Source::Directory(_)));
-        outside.map_or(Target::Unknown, |one| Target::External(one.package.clone()))
+        if let Some((_, one)) = self.needed(site, &path.text) {
+            return match one.source {
+                Source::Directory(_) => Target::Unknown,
+                _ => Target::External(one.package.clone()),
+            };
+        }
+        let separator = &site.language.imports().separator;
+        let library = site.language.definition.package.iter().flat_map(|package| &package.library);
+        let mut library = library.filter(|root| starts(&path.text, root, separator));
+        library.next().map_or(Target::Unknown, |root| Target::Library(root.clone()))
     }
 
     /// What a manifest around `site` needs and `text` starts with, and what that is called.

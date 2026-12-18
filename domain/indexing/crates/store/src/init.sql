@@ -34,7 +34,8 @@ create table if not exists used(
     name text not null,
     symbol integer,
     file integer,
-    package text
+    package text,
+    library text
 ) strict;
 
 create index if not exists used_by on used(by);

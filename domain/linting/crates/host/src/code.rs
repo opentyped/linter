@@ -97,6 +97,7 @@ impl Host for Code {
             Place::File(file) => Target::File(graph.files[*file as usize].path.clone()),
             Place::Several(files) => Target::Several(self.several(files)),
             Place::External(name) => Target::External(name.clone()),
+            Place::Library(name) => Target::Library(name.clone()),
             Place::Unknown => Target::Unknown,
         };
         let refer = |reference: &graph::Reference| Reference {

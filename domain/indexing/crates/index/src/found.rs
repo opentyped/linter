@@ -200,14 +200,11 @@ impl Use {
 
     /// The one that is used, when that is known.
     pub(crate) fn to(one: &Usage) -> Option<Self> {
-        match (&one.of, &one.package) {
-            (Some(of), _) => {
-                Some(Self { at: of.place(), what: format!("{} {}", of.kind, one.name) })
-            }
-            (None, Some(package)) => {
-                Some(Self { at: format!("package {package}"), what: one.name.clone() })
-            }
-            (None, None) => None,
+        if let Some(of) = &one.of {
+            return Some(Self { at: of.place(), what: format!("{} {}", of.kind, one.name) });
         }
+        let package = one.package.as_ref().map(|package| format!("package {package}"));
+        let library = one.library.as_ref().map(|library| format!("the language's own {library}"));
+        Some(Self { at: package.or(library)?, what: one.name.clone() })
     }
 }

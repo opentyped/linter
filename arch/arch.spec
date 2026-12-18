@@ -71,7 +71,7 @@ confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "dom
 flow
 untracked max=20
 unused
-resolved "std::*"
+resolved
 cycles "files"
 siblings max=2
 documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" \

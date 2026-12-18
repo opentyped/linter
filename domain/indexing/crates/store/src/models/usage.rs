@@ -17,6 +17,8 @@ pub struct Usage {
     pub of: Option<Symbol>,
     /// The package from outside it is of, when it is of one.
     pub package: Option<String>,
+    /// What of the language itself it is of, when it is: `std`.
+    pub library: Option<String>,
 }
 
 /// Several, as they are written.
@@ -55,13 +57,14 @@ pub mod db {
 
     impl Usage {
         fn read(row: &Row) -> rusqlite::Result<Self> {
-            let is_known = row.get::<_, Option<u32>>(11)?.is_some();
+            let is_known = row.get::<_, Option<u32>>(12)?.is_some();
             Ok(Self {
                 by: Symbol::read(row, 0)?,
                 line: row.get(8)?,
                 name: row.get(9)?,
                 package: row.get(10)?,
-                of: is_known.then(|| Symbol::read(row, 11)).transpose()?,
+                library: row.get(11)?,
+                of: is_known.then(|| Symbol::read(row, 12)).transpose()?,
             })
         }
     }
@@ -75,7 +78,10 @@ pub mod db {
         let own = Symbols::Table.into_iden();
         Query::select()
             .columns(parts(&own, &File::Table.into_iden()))
-            .columns([Column::Line, Column::Name, Column::Package].map(|it| (Column::Table, it)))
+            .columns(
+                [Column::Line, Column::Name, Column::Package, Column::Library]
+                    .map(|it| (Column::Table, it)),
+            )
             .columns(parts(&symbol, &file))
             .from(Column::Table)
             .inner_join(Symbols::Table, is(&own, Symbols::Id).equals((Column::Table, Column::By)))
@@ -157,10 +163,11 @@ pub mod db {
     /// Keeps what uses what in `graph`.
     pub(crate) fn add(on: &Connection, graph: &Graph) -> Result<()> {
         let row = |one: &Reference| {
-            let (file, package) = match &one.target {
-                Target::File(file) => (Some(*file), None),
-                Target::External(name) => (None, Some(name.as_str())),
-                Target::Several(_) | Target::Unknown => (None, None),
+            let (file, package, library) = match &one.target {
+                Target::File(file) => (Some(*file), None, None),
+                Target::External(name) => (None, Some(name.as_str()), None),
+                Target::Library(name) => (None, None, Some(name.as_str())),
+                Target::Several(_) | Target::Unknown => (None, None, None),
             };
             let name = one.name.text.as_str();
             [
@@ -170,10 +177,18 @@ pub mod db {
                 one.to.into(),
                 file.into(),
                 package.into(),
+                library.into(),
             ]
         };
-        let columns =
-            [Column::By, Column::Line, Column::Name, Column::Symbol, Column::File, Column::Package];
+        let columns = [
+            Column::By,
+            Column::Line,
+            Column::Name,
+            Column::Symbol,
+            Column::File,
+            Column::Package,
+            Column::Library,
+        ];
         fill(on, Column::Table, columns, graph.references.iter().map(row))
     }
 }

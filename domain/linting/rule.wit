@@ -156,6 +156,8 @@ interface code {
         several(list<string>),
         /// A package from outside it that its manifest names.
         external(string),
+        /// Of what the language has itself: the root of it that is named, as `std`.
+        library(string),
         /// Not resolved: nothing is known, so nothing should be concluded.
         unknown,
     }

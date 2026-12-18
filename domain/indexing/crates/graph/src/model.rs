@@ -52,7 +52,9 @@ pub enum Target {
     Several(Vec<u32>),
     /// In a package from outside the project that its manifest names.
     External(String),
-    /// Not known: the language's own library, code that is generated, a mistake.
+    /// Of what the language has itself: the root of it that is named, as `std`.
+    Library(String),
+    /// Not known: code that is generated, a mistake.
     Unknown,
 }
 
