@@ -31,12 +31,12 @@ fn query() -> SelectStatement {
     let by = DeclarationColumn::Table.into_iden();
     let usage = |column: UsageColumn| (UsageColumn::Table, column);
     Query::select()
-        .columns(Declaration::columns(&by, &FileColumn::Table.into_iden()))
+        .columns(Declaration::columns(by.clone(), FileColumn::Table))
         .columns(
             [UsageColumn::Line, UsageColumn::Name, UsageColumn::Package, UsageColumn::Library]
                 .map(usage),
         )
-        .columns(Declaration::columns(&target, &file))
+        .columns(Declaration::columns(target.clone(), file.clone()))
         .from(UsageColumn::Table)
         .inner_join(
             DeclarationColumn::Table,

@@ -29,12 +29,10 @@ impl<'a> From<&'a Database> for Declarations<'a> {
 
 /// Every one, with the path of its file.
 fn query() -> SelectStatement {
-    let (declaration, file) = (DeclarationColumn::Table, FileColumn::Table);
-    let of_file = Expr::col((file, FileColumn::Id)).equals((declaration, DeclarationColumn::File));
     Query::select()
-        .columns(Declaration::columns(&declaration.into_iden(), &file.into_iden()))
-        .from(declaration)
-        .inner_join(file, of_file)
+        .columns(Declaration::columns(DeclarationColumn::Table, FileColumn::Table))
+        .from(DeclarationColumn::Table)
+        .inner_join(FileColumn::Table, DeclarationColumn::in_file())
         .take()
 }
 

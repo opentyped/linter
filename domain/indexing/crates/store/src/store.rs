@@ -109,11 +109,11 @@ impl Store {
     ) -> Result<Vec<Declaration>> {
         let mut fusion = Fusion::default();
         fusion.add(Postings::from(&self.database).rank(question, Fusion::DEPTH)?);
-        let meant =
-            encoder.and_then(|it| Some((it.name(), it.vectors(&[question.to_owned()]).pop()?)));
-        if let Some((model, vector)) = meant {
+        if let Some(encoder) = encoder
+            && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
+        {
             let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.find_nearest(model, &vector, Fusion::DEPTH)?);
+            fusion.add(embeddings.find_nearest(encoder.name(), &vector, Fusion::DEPTH)?);
         }
         let found = fusion.ranked().into_iter().filter(|it| !CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())

@@ -2,7 +2,7 @@
 
 use graph::Kind;
 use rusqlite::{Row, types::Type};
-use sea_query::{Alias, DynIden, Iden, IntoIden as _};
+use sea_query::{Alias, DynIden, Expr, ExprTrait as _, Iden, IntoIden};
 
 use super::{FileColumn, Id, Span};
 
@@ -47,13 +47,14 @@ impl Declaration {
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
     /// [`Declaration::read`] takes them.
     pub(crate) fn columns(
-        declaration: &DynIden,
-        file: &DynIden,
+        declaration: impl IntoIden,
+        file: impl IntoIden,
     ) -> [(DynIden, DynIden); Self::PARTS] {
+        let declaration = declaration.into_iden();
         let of = |column: DeclarationColumn| (declaration.clone(), column.into_iden());
         [
             of(DeclarationColumn::Id),
-            (file.clone(), FileColumn::Path.into_iden()),
+            (file.into_iden(), FileColumn::Path.into_iden()),
             of(DeclarationColumn::Kind),
             of(DeclarationColumn::Name),
             of(DeclarationColumn::Qualified),
@@ -107,6 +108,11 @@ pub(crate) enum DeclarationColumn {
 }
 
 impl DeclarationColumn {
+    /// Whether a declaration is in the file it is joined with.
+    pub(crate) fn in_file() -> Expr {
+        Expr::col((FileColumn::Table, FileColumn::Id)).equals((Self::Table, Self::File))
+    }
+
     /// What a second declaration is called in a query that has one already, and its file.
     pub(crate) fn second() -> (DynIden, DynIden) {
         (Alias::new("second_declaration").into_iden(), Alias::new("second_file").into_iden())

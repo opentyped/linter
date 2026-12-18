@@ -94,12 +94,6 @@ fn table(of: SelectStatement, columns: &[&'static str]) -> CommonTableExpression
     table
 }
 
-/// Whether a declaration is in the file it is joined with.
-fn of_file() -> Expr {
-    Expr::col((FileColumn::Table, FileColumn::Id))
-        .equals((DeclarationColumn::Table, DeclarationColumn::File))
-}
-
 impl Reach<'_> {
     /// What uses `one`, or something in it, by `most` uses or fewer, the nearest first; only where that is
     /// certain.
@@ -117,14 +111,11 @@ impl Reach<'_> {
             .union(UnionType::Distinct, around().expr(reached(DEPTH)).take());
         let least = || Func::min(reached(DEPTH));
         let found = Query::select()
-            .columns(Declaration::columns(
-                &DeclarationColumn::Table.into_iden(),
-                &FileColumn::Table.into_iden(),
-            ))
+            .columns(Declaration::columns(DeclarationColumn::Table, FileColumn::Table))
             .expr(least())
             .from(REACHED)
             .inner_join(DeclarationColumn::Table, is_reached())
-            .inner_join(FileColumn::Table, of_file())
+            .inner_join(FileColumn::Table, DeclarationColumn::in_file())
             .and_where(Extent::has((Alias::new(REACHED), Alias::new(ID))).not())
             .group_by_col((DeclarationColumn::Table, DeclarationColumn::Id))
             .order_by_expr(least().into(), Order::Asc)
@@ -175,7 +166,7 @@ impl Reach<'_> {
         let mut start = Query::select()
             .column((DeclarationColumn::Table, DeclarationColumn::Id))
             .from(DeclarationColumn::Table)
-            .inner_join(FileColumn::Table, of_file())
+            .inner_join(FileColumn::Table, DeclarationColumn::in_file())
             .and_where(these())
             .take();
         // Who names a file, and not what in it.
@@ -203,7 +194,7 @@ impl Reach<'_> {
             .column((FileColumn::Table, FileColumn::Path))
             .from(REACHED)
             .inner_join(DeclarationColumn::Table, is_reached())
-            .inner_join(FileColumn::Table, of_file())
+            .inner_join(FileColumn::Table, DeclarationColumn::in_file())
             .and_where(test.or(Expr::col((FileColumn::Table, FileColumn::Test)).eq(true)))
             .order_by((FileColumn::Table, FileColumn::Path), Order::Asc)
             .take();

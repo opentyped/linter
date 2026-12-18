@@ -5,9 +5,7 @@ use std::collections::BTreeSet;
 use anyhow::Result;
 use graph::{Document, Terms};
 use rusqlite::Connection;
-use sea_query::{
-    Expr, ExprTrait as _, Iden, IntoIden as _, Order, Query, extension::sqlite::SqliteBinOper,
-};
+use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::SqliteBinOper};
 
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
@@ -37,17 +35,14 @@ impl Postings<'_> {
         let any = words.iter().map(|word| format!("\"{word}\"")).collect::<Vec<_>>().join(" OR ");
         let (declaration, file) = (DeclarationColumn::Table, FileColumn::Table);
         let query = Query::select()
-            .columns(Declaration::columns(&declaration.into_iden(), &file.into_iden()))
+            .columns(Declaration::columns(declaration, file))
             .from(PostingColumn::Table)
             .inner_join(
                 declaration,
                 Expr::col((declaration, DeclarationColumn::Id))
                     .equals((PostingColumn::Table, PostingColumn::Rowid)),
             )
-            .inner_join(
-                file,
-                Expr::col((file, FileColumn::Id)).equals((declaration, DeclarationColumn::File)),
-            )
+            .inner_join(file, DeclarationColumn::in_file())
             .and_where(Expr::col(PostingColumn::Itself).binary(SqliteBinOper::Match, any))
             .order_by((PostingColumn::Table, PostingColumn::Rank), Order::Asc)
             .order_by((PostingColumn::Table, PostingColumn::Rowid), Order::Asc)

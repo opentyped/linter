@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use anyhow::Result;
 use rusqlite::Connection;
-use sea_query::{Expr, ExprTrait as _, Func, Iden, IntoIden as _, Order, Query};
+use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 
 use super::Encoder;
 use crate::{
@@ -42,17 +42,14 @@ impl Embeddings<'_> {
             .arg(bytes(vector));
         let (declaration, file) = (DeclarationColumn::Table, FileColumn::Table);
         let query = Query::select()
-            .columns(Declaration::columns(&declaration.into_iden(), &file.into_iden()))
+            .columns(Declaration::columns(declaration, file))
             .from(EmbeddingColumn::Table)
             .inner_join(
                 declaration,
                 Expr::col((declaration, DeclarationColumn::Digest))
                     .equals((EmbeddingColumn::Table, EmbeddingColumn::Digest)),
             )
-            .inner_join(
-                file,
-                Expr::col((file, FileColumn::Id)).equals((declaration, DeclarationColumn::File)),
-            )
+            .inner_join(file, DeclarationColumn::in_file())
             .and_where(Expr::col((EmbeddingColumn::Table, EmbeddingColumn::Model)).eq(model))
             .order_by_expr(far.into(), Order::Asc)
             .order_by((declaration, DeclarationColumn::Id), Order::Asc)
