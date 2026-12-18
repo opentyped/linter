@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Value, fault::Fault, read::Read};
+use crate::{Value, read::Read, refusal::Fault};
 
 /// The values written after a line's name, in order. They are read as a whole: asking for any is asking for all.
 #[derive(Clone, Debug, Serialize, Deserialize)]

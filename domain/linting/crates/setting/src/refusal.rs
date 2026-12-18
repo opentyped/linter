@@ -1,6 +1,8 @@
+mod fault;
+
 use std::fmt;
 
-use crate::fault::Fault;
+pub(crate) use fault::Fault;
 
 /// What the person who wrote the spec is told of one line of it: the line's name, and what is wrong.
 #[derive(Debug)]
