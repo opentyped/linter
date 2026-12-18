@@ -1,8 +1,11 @@
+mod program;
+mod refusal;
+
 use std::path::{Component, Path, PathBuf};
 
 use spec::rule::Permission;
 
-use super::{program::Program, refusal::Refusal};
+use self::{program::Program, refusal::Refusal};
 use crate::contract::opentyped::linter::process::{Host, Output};
 
 /// What a rule may ask of the system's processes, for one check: to run a command in the

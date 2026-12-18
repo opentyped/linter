@@ -3,9 +3,6 @@
 mod code;
 mod files;
 mod packages;
-mod process;
-mod program;
-mod refusal;
 
 use std::sync::Arc;
 
@@ -13,8 +10,10 @@ use spec::rule::Permission;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
-use self::{code::Code, files::Files, packages::Packages, process::Process};
-use crate::{contract::opentyped::linter, places::Places, repository::Repository};
+use self::{code::Code, files::Files, packages::Packages};
+use crate::{
+    contract::opentyped::linter, places::Places, process::Process, repository::Repository,
+};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface

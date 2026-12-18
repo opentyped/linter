@@ -11,6 +11,7 @@ mod lint;
 mod module;
 mod modules;
 mod places;
+mod process;
 mod report;
 mod repository;
 mod trust;
