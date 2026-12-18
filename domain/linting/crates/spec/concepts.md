@@ -342,7 +342,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 - `add` reads only KDL, like `format`. A module is named already by a top line of its keyword with exactly its texts as
   arguments. Where more follows the anchor on its line (`rule "a" "a.wasm"; a`), the new line goes right after the
   anchor, and what followed stays after it on the new line. Where the new text has no such line at that place, it is
-  refused, at the line it was written on: `arch.spec:3: no place for …: write it where modules are named`.
+  refused, at the line it was written on: `` arch.spec:3: no place for `…`: write it where modules are named ``.
 - In the form, a comment inside a line, between its values, is not kept: the values are written as written, one
   space apart. A `/-` line is a comment above the line after it; the ` \` already written are not kept but laid out
   again; columns are counted in bytes, and a value wider than 120 alone stays on its line.
