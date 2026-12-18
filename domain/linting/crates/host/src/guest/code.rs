@@ -51,14 +51,14 @@ impl Host for Code {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let nodes = graph.nodes_of(file).iter().filter(|node| !node.test);
-        nodes.map(|node| describe(graph, node)).collect()
+        nodes.map(|node| declaration(graph, node)).collect()
     }
 
     fn members(&mut self, declaration: u32) -> Vec<Declaration> {
         let graph = &self.repository.graph;
         let Some(node) = graph.nodes.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
-        nodes.map(|node| describe(graph, node)).collect()
+        nodes.map(|node| self::declaration(graph, node)).collect()
     }
 
     fn pieces(&mut self, path: String) -> Vec<Piece> {
@@ -97,7 +97,7 @@ impl Host for Code {
 }
 
 /// What `node` of `graph` is, as rules are told.
-fn describe(graph: &Graph, node: &Node) -> Declaration {
+fn declaration(graph: &Graph, node: &Node) -> Declaration {
     let around = graph.around(node).filter(|node| node.kind == graph::Kind::Module);
     let mut scope: Vec<String> = around.map(|node| node.name.clone()).collect();
     scope.reverse();

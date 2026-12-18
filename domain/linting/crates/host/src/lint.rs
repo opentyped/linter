@@ -27,7 +27,7 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
     let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();
     let run = |check: &&Check| run(check, repository, &layout, modules);
     let runs: Vec<Result<Option<Run>>> = checks.par_iter().map(run).collect();
-    // All are had first, so that the failure told is the first in the spec's order.
+    // All are collected first, so that the failure told is the first in the spec's order.
     let runs: Vec<Option<Run>> = runs.into_iter().collect::<Result<_>>()?;
     let ran = checks.into_iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
     let unasked = unasked.iter().map(|rule| rule.name().to_string()).collect();

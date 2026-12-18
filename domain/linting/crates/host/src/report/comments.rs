@@ -15,7 +15,7 @@ pub(crate) struct Comments<'a> {
 }
 
 impl<'a> Comments<'a> {
-    /// Those of `files`, which name rules of `rules`.
+    /// Those of `files`, where `rules` are the spec's.
     pub(crate) fn new(files: &'a [File], rules: &Rules) -> Self {
         let mut all = Self { faults: Vec::new(), comments: Vec::new() };
         for (file, allow) in
