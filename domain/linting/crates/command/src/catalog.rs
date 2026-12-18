@@ -1,18 +1,36 @@
 use std::fmt::{self, Display, Formatter};
 
-use arch::Entry;
+use arch::{Catalog, Entry};
 use serde::Serialize;
 
-/// A rule or language of the release, on one line of its catalog.
+/// The rules and languages of a release, a line each.
 #[derive(Debug, Serialize)]
-pub struct Line {
+#[serde(transparent)]
+pub struct Lines(Vec<Line>);
+
+/// A rule or language of a release, on one line.
+#[derive(Debug, Serialize)]
+pub(crate) struct Line {
     /// What a spec calls it.
-    pub name: String,
+    name: String,
     /// What it is about: `language` for a language.
-    pub subject: String,
+    subject: String,
     /// What it is for.
     #[serde(rename = "is")]
-    pub summary: String,
+    summary: String,
+}
+
+impl From<&Catalog> for Lines {
+    fn from(catalog: &Catalog) -> Self {
+        Self(catalog.entries.iter().map(Line::from).collect())
+    }
+}
+
+/// Each, one below the other.
+impl Display for Lines {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        self.0.iter().try_for_each(|line| writeln!(f, "{line}"))
+    }
 }
 
 impl From<&Entry> for Line {

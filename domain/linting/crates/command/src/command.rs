@@ -109,9 +109,7 @@ impl Command {
                 Answer::Report(check::check(&open()?, paths, trust)?)
             }
             Self::Gaps { max } => Answer::Gaps(Gaps::of(&open()?, *max)?),
-            Self::Catalog {} => Answer::Catalog(
-                Catalog::released()?.entries.iter().map(catalog::Line::from).collect(),
-            ),
+            Self::Catalog {} => Answer::Catalog(catalog::Lines::from(&Catalog::released()?)),
             Self::Describe { names } => {
                 Answer::Descriptions(Descriptions::of(directory, cache, names)?)
             }

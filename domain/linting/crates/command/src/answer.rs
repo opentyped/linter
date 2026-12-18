@@ -22,7 +22,7 @@ pub enum Answer {
     /// Where a file is, or would be.
     Placement(Placement),
     /// The rules and languages of the release.
-    Catalog(Vec<catalog::Line>),
+    Catalog(catalog::Lines),
     /// What each name asked says of itself.
     Descriptions(Descriptions),
     /// What `add` did to the spec.
@@ -45,7 +45,7 @@ impl Display for Answer {
             Self::Overview(overview) => overview.fmt(f),
             Self::Gaps(gaps) => gaps.fmt(f),
             Self::Placement(placement) => placement.fmt(f),
-            Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
+            Self::Catalog(lines) => lines.fmt(f),
             Self::Descriptions(descriptions) => descriptions.fmt(f),
             Self::Addition(addition) => addition.fmt(f),
         }
