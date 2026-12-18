@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use lang::Definition;
-use source::{Address, Cache, Files, Location, PinMap, Repository, Root, Sha256, Store};
+use source::{Address, Cache, Files, Location, PinMap, Repository, Root, Sha256};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
 use crate::{
@@ -133,12 +133,11 @@ impl Arch {
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
-        let store = Store::from(&self.cache);
         for url in spec.modules().map(Module::source) {
             let Ok(address) = url.parse::<Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest.clone(),
-                None => store.keep(&address.fetch()?)?.to_string().parse()?,
+                None => self.cache.keep(&address.fetch()?)?.to_string().parse()?,
             };
             digests.keep(url, digest);
         }
@@ -212,7 +211,7 @@ impl Arch {
     ///
     /// When it is not pinned, cannot be had, or is not what it must be.
     pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-        pins.pin(Location::from(location))?.load(&self.root, &Store::from(&self.cache))
+        pins.pin(Location::from(location))?.load(&self.root, &self.cache)
     }
 }
 

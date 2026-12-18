@@ -5,7 +5,7 @@ use std::{collections::HashSet, fs, path::Path};
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
-use source::{Cache, Code, Root, Store};
+use source::{Cache, Code, Root};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
 /// Literals and comments differ with the syntax around them.
@@ -27,7 +27,7 @@ fn graphs() -> Result<Vec<(String, Graph)>> {
         ensure!(program.is_dir(), "no program in {name} proves that it is read as the others are");
         let files = source::Repository::open(&program)?.files(&program)?.all;
         let root = Root { directory: program.clone(), here: program };
-        let code = Code::builtin(&root, files, &Store::from(&cache), &runtime)?;
+        let code = Code::builtin(&root, files, &cache, &runtime)?;
         graphs.push((name, code.into()));
     }
     Ok(graphs)
@@ -281,8 +281,8 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
     }
     let files = source::Repository::open(&place)?.files(&place)?.all;
     let root = Root { directory: place.clone(), here: place };
-    let store = Store::from(&Cache::locate()?);
-    Ok(Code::builtin(&root, files, &store, &source::runtime::start()?)?.into())
+    let cache = Cache::locate()?;
+    Ok(Code::builtin(&root, files, &cache, &source::runtime::start()?)?.into())
 }
 
 /// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.

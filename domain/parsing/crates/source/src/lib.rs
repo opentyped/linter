@@ -10,6 +10,6 @@ pub mod runtime;
 
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use languages::{Builtins, Languages};
-pub use module::{Address, Cache, Location, Pin, PinMap, Sha256, Store};
+pub use module::{Address, Cache, Location, Pin, PinMap, Sha256};
 pub use repository::{Files, Repository};
 pub use root::{Excerpt, Root};

@@ -2,7 +2,7 @@
 
 use anyhow::{Result, ensure};
 
-use super::{Address, Location, Sha256, Store};
+use super::{Address, Cache, Location, Sha256};
 use crate::Root;
 
 /// A module, with the SHA-256 it must have.
@@ -35,15 +35,15 @@ impl Pin {
         }
     }
 
-    /// Its bytes: a file's from under `root`, and what is at an address as `store` keeps it.
+    /// Its bytes: a file's from under `root`, and what is at an address as `cache` keeps it.
     ///
     /// # Errors
     ///
     /// When they cannot be had, or are not what they must be.
-    pub fn load(&self, root: &Root, store: &Store) -> Result<Vec<u8>> {
+    pub fn load(&self, root: &Root, cache: &Cache) -> Result<Vec<u8>> {
         let (path, sha256) = match self {
             Self::File { path, sha256 } => (path, sha256),
-            Self::Address { address, sha256 } => return address.load(*sha256, store),
+            Self::Address { address, sha256 } => return address.load(*sha256, cache),
         };
         let bytes = root.read(path)?;
         if let Some(given) = sha256 {

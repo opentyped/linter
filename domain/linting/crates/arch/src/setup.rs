@@ -5,7 +5,7 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{
-    Code, Files, Installation, Languages, Location, PinMap, Selection, Store,
+    Code, Files, Installation, Languages, Location, PinMap, Selection,
     runtime::{self, Engine},
 };
 use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
@@ -171,9 +171,9 @@ impl<'a> Setup<'a> {
         }
         let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
         let definitions = self.definitions().map(located).collect::<Result<_>>()?;
-        let (root, store) = (&self.arch.root, &Store::from(&self.arch.cache));
+        let (root, cache) = (&self.arch.root, &self.arch.cache);
         let languages =
-            Languages::load(definitions, root, store, &self.runtime).context("arch.spec")?;
+            Languages::load(definitions, root, cache, &self.runtime).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
         let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
         refuse(&Installation::find(root, &seen, &languages))?;

@@ -6,9 +6,7 @@ mod location;
 mod pin;
 mod pins;
 mod sha256;
-mod store;
 
 pub use self::{
     address::Address, cache::Cache, location::Location, pin::Pin, pins::PinMap, sha256::Sha256,
-    store::Store,
 };

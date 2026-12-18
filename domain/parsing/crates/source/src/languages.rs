@@ -10,7 +10,7 @@ use packaging::Pack;
 use wasmtime::Engine;
 
 pub use self::builtins::Builtins;
-use crate::{Location, Pin, Root, Store};
+use crate::{Cache, Location, Pin, Root};
 
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Clone)]
@@ -25,7 +25,7 @@ pub struct Languages {
 
 impl Languages {
     /// Those of `definitions`, each with where its file is, loaded in `runtime`: what they name is
-    /// had from under `root`, or from `store`.
+    /// had from under `root`, or from `cache`.
     ///
     /// # Errors
     ///
@@ -33,7 +33,7 @@ impl Languages {
     pub fn load(
         definitions: Vec<(Location, Definition)>,
         root: &Root,
-        store: &Store,
+        cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
         let mut languages = Self { all: Vec::new(), packs: Vec::new(), runtime: runtime.clone() };
@@ -41,25 +41,25 @@ impl Languages {
             let name = &definition.name;
             let twice = languages.all.iter().any(|known| known.definition.name == *name);
             ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
-            languages.add(definition, &location, root, store)?;
+            languages.add(definition, &location, root, cache)?;
         }
         Ok(languages)
     }
 
     /// Has the language of `definition`, whose file is at `location`, be one of them: the modules
-    /// it names beside it are had from under `root`, or from `store`.
+    /// it names beside it are had from under `root`, or from `cache`.
     fn add(
         &mut self,
         definition: Definition,
         location: &Location,
         root: &Root,
-        store: &Store,
+        cache: &Cache,
     ) -> Result<()> {
         let load = |module: &str, sha256: Option<&str>| {
             let sha256 = sha256.map(str::parse).transpose()?;
             let pin = Pin::new(location.beside(module), sha256);
             pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
-                .load(root, store)
+                .load(root, cache)
         };
         let language =
             Language::new(&self.runtime, definition, |module, sha| load(module, Some(sha)))?;

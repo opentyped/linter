@@ -16,7 +16,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 
 pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
-use crate::{Builtins, Languages, Root, Store, runtime::Engine};
+use crate::{Builtins, Cache, Languages, Root, runtime::Engine};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.
@@ -34,7 +34,7 @@ pub struct Code {
 
 impl Code {
     /// All of `files` under `root` that was written there, in the languages a program was built
-    /// with, loaded in `runtime`: what those are read with is had from `store`.
+    /// with, loaded in `runtime`: what those are read with is had from `cache`.
     ///
     /// # Errors
     ///
@@ -42,12 +42,12 @@ impl Code {
     pub fn builtin(
         root: &Root,
         mut files: Vec<String>,
-        store: &Store,
+        cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
         // A repository in this one is another.
         files.retain(|path| !path.ends_with('/'));
-        let languages = Languages::load(Builtins::read()?.taking(&files), root, store, runtime)?;
+        let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
         let installed = Installation::find(root, &files, &languages);
         let selection = Selection::split(files, |path| installed.iter().any(|one| one.holds(path)));
         Self::read(root, &languages, selection, &|_| false)
