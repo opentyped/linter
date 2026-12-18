@@ -5,16 +5,16 @@ use std::collections::HashSet;
 use lang::{Inherited, Kind, Path};
 
 use super::{Resolution, Resolver, Role, Site};
-use crate::symbol::Declaration;
+use crate::symbol::{Declaration, Id};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
-pub(crate) type Look<'l> = dyn Fn(Site, &Path) -> Option<u32> + 'l;
+pub(crate) type Look<'l> = dyn Fn(Site, &Path) -> Option<Id> + 'l;
 
 /// One of the types a type extends, or theirs.
 pub(crate) enum Supertype {
     /// A type of the project.
-    Known(u32),
+    Known(Id),
     /// Something it says it extends that is not here, and may have anything.
     Unknown,
 }
@@ -35,16 +35,16 @@ pub(crate) struct Supertypes<'r, 'a> {
     resolver: &'r Resolver<'a>,
     look: &'r Look<'r>,
     /// The types whose supertypes are given already.
-    seen: HashSet<u32>,
+    seen: HashSet<Id>,
     /// The parts of types whose supertypes are being given, each with how many of them were.
-    pending: Vec<(u32, usize)>,
+    pending: Vec<(Id, usize)>,
     /// The type given last, whose own come next.
-    entered: Option<u32>,
+    entered: Option<Id>,
 }
 
 impl<'r, 'a> Supertypes<'r, 'a> {
     /// Those of the type `of`, each found by `look` as `resolver` knows the project.
-    pub(crate) fn of(resolver: &'r Resolver<'a>, of: u32, look: &'r Look<'r>) -> Self {
+    pub(crate) fn of(resolver: &'r Resolver<'a>, of: Id, look: &'r Look<'r>) -> Self {
         let (seen, pending) = (HashSet::new(), Vec::new());
         Self { resolver, look, seen, pending, entered: Some(of) }
     }
@@ -59,10 +59,10 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 unknown = true;
                 continue;
             };
-            let fits = |own: &u32| site.fits(&files.nodes[*own as usize], &table.arity);
+            let fits = |own: &Id| site.fits(files.node(*own), &table.arity);
             let parts = table.partial.of(&above).iter();
             let own = parts.flat_map(|part| table.members.has(*part, name)).copied();
-            let own: Vec<u32> = own.filter(fits).collect();
+            let own: Vec<Id> = own.filter(fits).collect();
             if !own.is_empty() {
                 return Some(Resolution::found(files, &table.partial, &own));
             }
@@ -71,9 +71,9 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
-    fn read(resolver: &Resolver, look: &Look, part: u32, at: usize) -> Said {
+    fn read(resolver: &Resolver, look: &Look, part: Id, at: usize) -> Said {
         let files = resolver.files;
-        let node = &files.nodes[part as usize];
+        let node = files.node(part);
         let file = &files.all[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
             return Said::Nothing;
@@ -88,9 +88,12 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (text, rooted) = language.imports().unrooted(above.trim());
         let path = Path { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
-        let site =
-            Site { role: Role::Type, arity, ..Site::new(Declaration::of(files, parent), language) };
-        let kind = |id: u32| files.nodes[id as usize].kind;
+        let site = Site {
+            role: Role::Type,
+            arity,
+            ..Site::new(Declaration::of(files, parent.into()), language)
+        };
+        let kind = |id: Id| files.node(id).kind;
         let Some(above) = look(site, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);
         };

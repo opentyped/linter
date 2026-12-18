@@ -97,12 +97,9 @@ fn settle(resolver: &Resolver, site: Site, parts: &[String], binding: Binding) -
 /// What `name` is of what the types around `site` inherit, the innermost first. It is not known
 /// when something they extend is not here, and may have it.
 fn inherited(resolver: &Resolver, site: Site, name: &str) -> Option<Lead> {
-    let look = |site: Site, path: &Path| {
-        let found = look(resolver, site, path)?.1;
-        found.declaration().map(u32::from)
-    };
+    let look = |site: Site, path: &Path| look(resolver, site, path)?.1.declaration();
     let types = site.from.upward().filter(|one| one.node.kind.is_type());
-    let mut found = types.map(|of| Supertypes::of(resolver, of.node.id, &look).member(site, name));
+    let mut found = types.map(|of| Supertypes::of(resolver, of.id(), &look).member(site, name));
     found.find_map(|found| found).map(|found| found.lead)
 }
 

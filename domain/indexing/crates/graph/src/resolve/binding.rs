@@ -22,8 +22,8 @@ pub(crate) enum Binding<'a> {
 
 impl<'a> Binding<'a> {
     /// The declaration `node`, when there is one; else not here.
-    pub(crate) fn declared(node: Option<u32>) -> Self {
-        node.map_or(Self::Unbound, |node| Self::Declared(node.into()))
+    pub(crate) fn declared(node: Option<Id>) -> Self {
+        node.map_or(Self::Unbound, Self::Declared)
     }
 
     /// What `globs` give, when there are any; else not here.

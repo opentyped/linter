@@ -2,26 +2,28 @@
 
 use std::collections::HashMap;
 
+use super::Id;
 use crate::file::Files;
 
 /// What each type has, by its name there.
-pub(crate) struct MemberMap<'a>(HashMap<(u32, &'a str), Vec<u32>>);
+pub(crate) struct MemberMap<'a>(HashMap<(Id, &'a str), Vec<Id>>);
 
 impl<'a> MemberMap<'a> {
     /// What is right inside each type, by its name there.
     pub(crate) fn new(files: Files<'a>) -> Self {
-        let mut members: HashMap<_, Vec<u32>> = HashMap::new();
+        let mut members: HashMap<_, Vec<Id>> = HashMap::new();
         for node in files.nodes {
-            let parent = node.parent.filter(|parent| files.nodes[*parent as usize].kind.is_type());
+            let parent =
+                node.parent.map(Id::from).filter(|parent| files.node(*parent).kind.is_type());
             if let Some(parent) = parent {
-                members.entry((parent, node.name.as_str())).or_default().push(node.id);
+                members.entry((parent, node.name.as_str())).or_default().push(Id::of(node));
             }
         }
         Self(members)
     }
 
     /// What the type `of` has by `name` itself.
-    pub(crate) fn has<'s>(&'s self, of: u32, name: &'s str) -> &'s [u32] {
+    pub(crate) fn has<'s>(&'s self, of: Id, name: &'s str) -> &'s [Id] {
         self.0.get(&(of, name)).map_or(&[], Vec::as_slice)
     }
 }

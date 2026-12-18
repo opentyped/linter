@@ -18,7 +18,7 @@ use crate::{
     package::Packages,
     resolve::{Lead, Resolver, Site, locate, look},
     signature::Signatures,
-    symbol::{Declaration, ImportMap, PreludeMap, Table},
+    symbol::{Declaration, Id, ImportMap, PreludeMap, Table},
 };
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -39,7 +39,7 @@ pub struct Graph {
     /// The paths that were not looked at, but for what Git ignores.
     pub ignored: Vec<String>,
     /// What is written for a type outside of it, by the type.
-    pub(crate) owned: HashMap<u32, Vec<u32>>,
+    pub(crate) owned: HashMap<Id, Vec<Id>>,
 }
 
 impl Graph {
@@ -81,21 +81,21 @@ impl Graph {
     fn sign(&mut self, signatures: Signatures) {
         let Signatures { types, mut owners, outside } = signatures;
         for (node, part, of) in types {
-            let signature = &mut self.nodes[node as usize].signature;
+            let signature = &mut self.nodes[node.index()].signature;
             match part {
-                Part::Param(param) => signature.params[param].of = Some(of),
-                Part::Returns => signature.makes = Some(of),
+                Part::Param(param) => signature.params[param].of = Some(of.into()),
+                Part::Returns => signature.makes = Some(of.into()),
             }
         }
         for (node, param) in outside {
-            self.nodes[node as usize].signature.params[param].outside = true;
+            self.nodes[node.index()].signature.params[param].outside = true;
         }
         owners.sort_unstable();
-        for (node, owner) in owners {
-            let node = &mut self.nodes[node as usize];
-            node.signature.owner = Some(owner);
-            if node.parent != Some(owner) {
-                self.owned.entry(owner).or_default().push(node.id);
+        for (id, owner) in owners {
+            let node = &mut self.nodes[id.index()];
+            node.signature.owner = Some(owner.into());
+            if node.parent != Some(owner.into()) {
+                self.owned.entry(owner).or_default().push(id);
             }
         }
     }
@@ -122,8 +122,8 @@ impl Graph {
     pub fn inside(&self, node: &Node) -> Vec<&Node> {
         let own = self.nodes_of(&self.files[node.file as usize]).iter();
         let own = own.filter(|inner| inner.parent == Some(node.id));
-        let elsewhere = self.owned.get(&node.id).into_iter().flatten();
-        own.chain(elsewhere.map(|at| &self.nodes[*at as usize])).collect()
+        let elsewhere = self.owned.get(&Id::of(node)).into_iter().flatten();
+        own.chain(elsewhere.map(|at| &self.nodes[at.index()])).collect()
     }
 
     /// What `node` is in, innermost first.
@@ -248,7 +248,7 @@ fn nameless<'a>(
 ) -> Option<&'a str> {
     let import = &files.names[at as usize].bindings[of];
     let language = files.all[at as usize].language.as_ref()?;
-    let site = Site::new(Declaration::of(files, import.within), language);
+    let site = Site::new(Declaration::of(files, import.within.into()), language);
     let place = locate(modules, packages, site, &import.path, &[])?;
     files.names[place.files[0] as usize].namespace.as_deref()
 }
@@ -263,7 +263,7 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
 fn find(resolver: &Resolver, language: &Language, named: &Named) -> Option<Reference> {
-    let site = Site::named(Declaration::of(resolver.files, named.from), language, named);
+    let site = Site::named(Declaration::of(resolver.files, named.from.into()), language, named);
     let (mut name, lead) = look(resolver, site, &named.path)?;
     let lead = if named.stand == Stand::Given { Lead::Target(Target::Unknown) } else { lead };
     if named.all {

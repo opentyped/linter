@@ -4,15 +4,16 @@ use std::collections::HashMap;
 
 use lang::{Here, Kind, Language, Node};
 
+use super::Id;
 use crate::file::Files;
 
 /// Where no file is a module, what is declared, by the language's family and all the names of each.
-pub(crate) struct QualifiedMap<'a>(HashMap<(&'a str, String), Vec<u32>>);
+pub(crate) struct QualifiedMap<'a>(HashMap<(&'a str, String), Vec<Id>>);
 
 impl<'a> QualifiedMap<'a> {
     /// Every node by its qualified name, in languages where that says what it is.
     pub(crate) fn new(files: Files<'a>) -> Self {
-        let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
+        let mut known: HashMap<(&'a str, String), Vec<Id>> = HashMap::new();
         for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
             let language = files.all[node.file as usize].language.as_ref();
@@ -32,19 +33,19 @@ impl<'a> QualifiedMap<'a> {
                 names.insert(0, space);
             }
             let name = (language.family(), names.join(&language.imports().separator));
-            known.entry(name).or_default().push(node.id);
+            known.entry(name).or_default().push(Id::of(node));
         }
         Self(known)
     }
 
     /// Every node that `name` is the qualified name of.
-    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
+    pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<Id> {
         let name = name.join(&language.imports().separator);
         self.0.get(&(language.family(), name)).cloned().unwrap_or_default()
     }
 
     /// The nodes of each qualified name.
-    pub(crate) fn all(&self) -> impl Iterator<Item = &Vec<u32>> {
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Vec<Id>> {
         self.0.values()
     }
 }

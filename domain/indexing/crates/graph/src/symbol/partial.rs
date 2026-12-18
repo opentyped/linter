@@ -6,11 +6,11 @@ use std::{
     sync::Arc,
 };
 
-use super::{ArityMap, QualifiedMap};
+use super::{ArityMap, Id, QualifiedMap};
 use crate::file::Files;
 
 /// Of each type written in several parts, all of them, by every one.
-pub(crate) struct PartialMap(HashMap<u32, Arc<[u32]>>);
+pub(crate) struct PartialMap(HashMap<Id, Arc<[Id]>>);
 
 impl PartialMap {
     pub(crate) fn new(
@@ -21,20 +21,20 @@ impl PartialMap {
     ) -> Self {
         let mut all = HashMap::new();
         for nodes in qualified.all().filter(|nodes| nodes.len() > 1) {
-            let mut types: HashMap<_, Vec<u32>> = HashMap::new();
-            let parts = |id: u32| {
-                let file = &files.all[files.nodes[id as usize].file as usize];
+            let mut types: HashMap<_, Vec<Id>> = HashMap::new();
+            let parts = |id: Id| {
+                let file = &files.all[files.file_of(id) as usize];
                 file.language.as_ref().is_some_and(|it| it.imports().scope.parts)
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
-                let node = &files.nodes[id as usize];
+                let node = files.node(id);
                 if node.kind.is_type() {
                     let same = (node.kind, arity.of(id), bound(node.file));
                     types.entry(same).or_default().push(id);
                 }
             }
             for parts in types.into_values().filter(|parts| parts.len() > 1) {
-                let parts: Arc<[u32]> = parts.into();
+                let parts: Arc<[Id]> = parts.into();
                 all.extend(parts.iter().map(|part| (*part, Arc::clone(&parts))));
             }
         }
@@ -42,15 +42,15 @@ impl PartialMap {
     }
 
     /// Every part of what `node` is one of.
-    pub(crate) fn of<'s>(&'s self, node: &'s u32) -> &'s [u32] {
+    pub(crate) fn of<'s>(&'s self, node: &'s Id) -> &'s [Id] {
         self.0.get(node).map_or_else(|| slice::from_ref(node), |parts| parts)
     }
 
     /// The files all of `nodes`, of one name, are in, and the first of them when they are one thing,
     /// or in one file.
-    pub(crate) fn spread(&self, files: Files, nodes: &[u32]) -> (Vec<u32>, Option<u32>) {
+    pub(crate) fn spread(&self, files: Files, nodes: &[Id]) -> (Vec<u32>, Option<Id>) {
         let parts = nodes.iter().flat_map(|node| self.of(node));
-        let files: BTreeSet<u32> = parts.map(|node| files.nodes[*node as usize].file).collect();
+        let files: BTreeSet<u32> = parts.map(|node| files.file_of(*node)).collect();
         let first = nodes.first().copied();
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.of(first).contains(node))

@@ -111,7 +111,7 @@ impl<'a> Scope<'a> {
                 continue;
             };
             let module = one.node.kind == Kind::Module || one.node.parent.is_none();
-            return if module { Binding::Declared(node.into()) } else { Binding::Unknown };
+            return if module { Binding::Declared(node) } else { Binding::Unknown };
         }
         Binding::Unbound
     }

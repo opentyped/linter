@@ -6,7 +6,10 @@ use itertools::Itertools as _;
 use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
 
 use super::{Lead, Resolution, Resolver, Role, Site, Supertypes, kept, sight};
-use crate::{Name, symbol::Declaration};
+use crate::{
+    Name,
+    symbol::{Declaration, Id},
+};
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Lead)> {
@@ -73,23 +76,21 @@ fn either(
     used: &mut Vec<usize>,
 ) -> Resolution {
     let imports = site.language.imports();
-    let nodes = &resolver.files.nodes;
-    let is = |id: &u32| {
-        let node = &nodes[*id as usize];
+    let files = resolver.files;
+    let is = |id: Id| {
+        let node = files.node(id);
         let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
         let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
         node.kind == Kind::Field && node.name == parts[0] && last == Some(&node.name)
     };
-    if !imports.scope.types.either
-        || parts.len() == 1
-        || !found.lead.declaration().is_some_and(|id| is(&id.into()))
+    if !imports.scope.types.either || parts.len() == 1 || !found.lead.declaration().is_some_and(is)
     {
         return found;
     }
     let site = Site { role: Role::Type, arity: None, ..site };
-    let of = lead(resolver, site, &parts[..1], used).lead.declaration().map(u32::from);
-    let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
+    let of = lead(resolver, site, &parts[..1], used).lead.declaration();
+    let of = of.filter(|of| files.node(*of).kind == Kind::Enum);
     match of.map_or(&[][..], |of| resolver.table.members.has(of, &parts[1])) {
         [] => Resolution::named(parts.to_vec()),
         members => {
@@ -104,11 +105,8 @@ fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Op
     if !inherits || site.role == Role::Path || !of.node.kind.is_type() {
         return None;
     }
-    let look = |site: Site, path: &Path| {
-        let found = look(resolver, site, path)?.1;
-        found.declaration().map(u32::from)
-    };
-    Supertypes::of(resolver, of.node.id, &look).member(site, name)
+    let look = |site: Site, path: &Path| look(resolver, site, path)?.1.declaration();
+    Supertypes::of(resolver, of.id(), &look).member(site, name)
 }
 
 /// What `parts`, written at `site`, is from outside its file: of what is imported with everything
@@ -126,9 +124,9 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
     // Of two that give it, neither is certain.
     let given: Vec<Resolution> =
         sources.iter().filter_map(|source| sight::one(resolver, site, source, parts)).collect();
-    let declared = given.iter().filter_map(|found| found.lead.declaration());
-    if let Ok(node) = declared.map(u32::from).all_equal_value() {
-        let one = given.into_iter().find(|found| found.lead.declaration() == Some(node.into()));
+    let mut declared = given.iter().filter_map(|found| found.lead.declaration());
+    if let Ok(node) = declared.all_equal_value() {
+        let one = given.into_iter().find(|found| found.lead.declaration() == Some(node));
         let found = || Resolution::found(resolver.files, &resolver.table.partial, &[node]);
         return one.unwrap_or_else(found);
     }
@@ -183,7 +181,7 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     {
         return found.clone();
     }
-    let file = site.from.file().nodes.start;
+    let file = resolver.files.root(site.from.node.file);
     let prelude = prelude(resolver, site);
     let opens = site.from.opening(&parts[0]).chain(prelude);
     let opens = opens.filter(|one| matches!(one.gives, Gives::All) && !used.contains(&kept(one)));
@@ -191,7 +189,8 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     for open in opens {
         let source = source_of(resolver, site, open);
         // What is imported in a namespace comes before what is around that.
-        inner |= open.within != file && resolver.files.file_of(open.within) == site.from.node.file;
+        let within = Id::from(open.within);
+        inner |= within != file && resolver.files.file_of(within) == site.from.node.file;
         given.extend(sight::right_in(resolver, site, &source, parts));
     }
     let Some((_, near)) = near else {
@@ -220,7 +219,7 @@ fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<Strin
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
 fn gives<'a>(resolver: &Resolver<'a>, from: Declaration, name: &str) -> Option<&'a Binding> {
-    let given = resolver.table.imports.given(from.node.id, name);
+    let given = resolver.table.imports.given(from.id(), name);
     given.into_iter().find(|one| matches!(one.gives, Gives::Name(_)))
 }
 

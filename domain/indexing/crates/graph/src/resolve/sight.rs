@@ -3,7 +3,7 @@
 use lang::Around;
 
 use super::{Lead, Resolution, Resolver, Role, Site};
-use crate::symbol::{Declaration, Namespace};
+use crate::symbol::{Declaration, Id, Namespace};
 
 /// Whether code where `site` is sees what is in the file `file`.
 fn sees(resolver: &Resolver, site: Site, file: u32) -> bool {
@@ -12,11 +12,11 @@ fn sees(resolver: &Resolver, site: Site, file: u32) -> bool {
 
 /// Every declaration that `name` is the qualified name of, that `site` sees, and that can be what
 /// is named as `wanted` says.
-fn named(resolver: &Resolver, site: Site, wanted: Site, name: &[String]) -> Vec<u32> {
+fn named(resolver: &Resolver, site: Site, wanted: Site, name: &[String]) -> Vec<Id> {
     let (files, table) = (resolver.files, &resolver.table);
     let mut named = table.qualified.named(wanted.language, name);
     named.retain(|node| {
-        let node = &files.nodes[*node as usize];
+        let node = files.node(*node);
         sees(resolver, site, node.file) && wanted.fits(node, &table.arity)
     });
     named
@@ -59,12 +59,13 @@ pub(crate) fn right_inside(
     around: Declaration,
     parts: &[String],
 ) -> Option<Resolution> {
-    let of = resolver.table.partial.of(&around.node.id);
-    let is = |node: &&u32| {
+    let id = around.id();
+    let of = resolver.table.partial.of(&id);
+    let is = |node: &&Id| {
         let inner = Declaration::of(resolver.files, **node);
         match around.node.parent {
             None => inner.node.file == around.node.file,
-            Some(_) => inner.upward().any(|it| of.contains(&it.node.id)),
+            Some(_) => inner.upward().any(|it| of.contains(&it.id())),
         }
     };
     longest(resolver, site, &around.name(), parts, |_, nodes| {
@@ -124,7 +125,7 @@ fn longest(
     site: Site,
     base: &[String],
     parts: &[String],
-    of: impl Fn(&[String], &[u32]) -> Option<Vec<u32>>,
+    of: impl Fn(&[String], &[Id]) -> Option<Vec<Id>>,
 ) -> Option<Resolution> {
     let (files, partial) = (resolver.files, &resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member

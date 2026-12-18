@@ -3,7 +3,7 @@
 use lang::{Binding, Here, Kind, Language, Named, Node, Path, Space, Stand};
 use word::path::{join, parent};
 
-use crate::symbol::{ArityMap, Declaration};
+use crate::symbol::{ArityMap, Declaration, Id};
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -39,12 +39,16 @@ impl<'a> Site<'a> {
 
     /// The same, where `binding` has what it names.
     pub(crate) fn of(self, binding: &Binding) -> Self {
-        Self { from: Declaration::of(self.from.files, binding.within), outside: false, ..self }
+        Self {
+            from: Declaration::of(self.from.files, binding.within.into()),
+            outside: false,
+            ..self
+        }
     }
 
     /// Where `binding` itself is written.
     pub(crate) fn import(self, binding: &Binding) -> Self {
-        Self::new(Declaration::of(self.from.files, binding.within), self.language)
+        Self::new(Declaration::of(self.from.files, binding.within.into()), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -62,22 +66,23 @@ impl<'a> Site<'a> {
     pub(crate) fn fits(self, one: &Node, arity: &ArityMap) -> bool {
         let kind = one.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
-        self.role.fits(kind, self.language) && counts.is_none_or(|count| arity.of(one.id) == count)
+        self.role.fits(kind, self.language)
+            && counts.is_none_or(|count| arity.of(Id::of(one)) == count)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
     /// thing that is called so and has members of its own.
-    pub(crate) fn pick(self, nodes: &[u32], left: bool) -> Option<u32> {
+    pub(crate) fn pick(self, nodes: &[Id], left: bool) -> Option<Id> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
         let graph = self.from.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
+        let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
-        let alone = |id: &&u32| {
-            let parent = graph.nodes[**id as usize].parent;
-            parent.is_none_or(|parent| !graph.nodes[parent as usize].kind.is_type())
+        let alone = |id: &&Id| {
+            let parent = graph.node(**id).parent;
+            parent.is_none_or(|parent| !graph.node(parent.into()).kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()

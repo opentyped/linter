@@ -49,18 +49,18 @@ impl Lead {
 
     /// Somewhere in the files of `files` that `nodes` are in, of one name, which of them not said,
     /// with the files of the types in parts `partial` has.
-    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[u32]) -> Self {
+    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[Id]) -> Self {
         Self::files(partial.spread(files, nodes).0)
     }
 
     /// What `nodes` of `files`, of one name, are: the first, when they are one thing, as
     /// `partial` says, or in one file; else the files they are in.
-    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[u32]) -> Self {
+    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[Id]) -> Self {
         let (files, one) = partial.spread(files, nodes);
         match (one, files.len()) {
             (None, _) => Self::files(files),
-            (Some(one), 1) => Self::Declaration(one.into()),
-            (Some(one), _) => Self::Parts(one.into(), files),
+            (Some(one), 1) => Self::Declaration(one),
+            (Some(one), _) => Self::Parts(one, files),
         }
     }
 
@@ -70,7 +70,7 @@ impl Lead {
         if nodes.is_empty() {
             Self::Target(Target::File(file))
         } else {
-            Self::Declaration(nodes.start.into())
+            Self::Declaration(files.root(file))
         }
     }
 
@@ -136,8 +136,8 @@ impl Lead {
     /// The same, but of a function that has another of its name beside it, as `overloads` says,
     /// only the file: which of them is called, the types of what is passed say.
     pub(crate) fn told(self, files: Files, overloads: &Overloads) -> Self {
-        let file = |id: Id| files.nodes[u32::from(id) as usize].file;
-        let overload = |id: Id| overloads.contains(id.into());
+        let file = |id: Id| files.file_of(id);
+        let overload = |id: Id| overloads.contains(id);
         match self {
             Self::Declaration(id) if overload(id) => Self::Target(Target::File(file(id))),
             Self::Reexport(at, Export::Declaration(id)) if overload(id) => {
@@ -153,7 +153,7 @@ impl Lead {
     /// What the project says of it, in `files`: where it is, the declaration when it is one in one
     /// file, and what it is outside.
     pub(crate) fn split(self, files: Files) -> (Target, Option<u32>, Vec<Origin>) {
-        let file = |id: Id| files.nodes[u32::from(id) as usize].file;
+        let file = |id: Id| files.file_of(id);
         match self {
             Self::Declaration(id) => (Target::File(file(id)), Some(id.into()), Vec::new()),
             Self::Parts(_, files) => (Target::Several(files), None, Vec::new()),

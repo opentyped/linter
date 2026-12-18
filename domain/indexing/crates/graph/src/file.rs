@@ -5,6 +5,8 @@ use std::{iter::successors, ops::Range, sync::Arc};
 use lang::{Allow, Language, Names, Node, Syntax};
 use word::path::{along, parent};
 
+use crate::symbol::Id;
+
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
 pub struct File {
@@ -48,9 +50,19 @@ impl<'a> Files<'a> {
         self.get_by_path(&along(parent(&file.path), path))
     }
 
-    /// The file the declaration `node` is in.
-    pub(crate) fn file_of(self, node: u32) -> u32 {
-        self.nodes[node as usize].file
+    /// The declaration `id`.
+    pub(crate) fn node(self, id: Id) -> &'a Node {
+        &self.nodes[id.index()]
+    }
+
+    /// The declaration that is the file at `at` itself.
+    pub(crate) fn root(self, at: u32) -> Id {
+        self.all[at as usize].nodes.start.into()
+    }
+
+    /// The file the declaration `id` is in.
+    pub(crate) fn file_of(self, id: Id) -> u32 {
+        self.node(id).file
     }
 
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by

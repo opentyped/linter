@@ -12,7 +12,7 @@ use crate::{
     Name, Origin, Target,
     module::{Modules, Place},
     package::Packages,
-    symbol::Declaration,
+    symbol::{Declaration, Id},
 };
 
 /// Where `path`, written at `site`, leads; then `more` inside it.
@@ -59,16 +59,16 @@ fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Lead {
 
 /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
 /// the module only passes on.
-fn declared(resolver: &Resolver, place: &Place, node: u32) -> Lead {
-    let module = resolver.files.nodes[node as usize].kind == Kind::Module;
+fn declared(resolver: &Resolver, place: &Place, node: Id) -> Lead {
+    let module = resolver.files.node(node).kind == Kind::Module;
     let origins = if module { Trail::default().passed(resolver, place) } else { Vec::new() };
-    Lead::passes(node.into(), origins)
+    Lead::passes(node, origins)
 }
 
 /// What the files of `place`, `own` among them, pass on from others, each looked at once.
 fn passed_on(resolver: &Resolver, own: u32, place: &Place) -> Lead {
     match Trail::default().follow(resolver, place) {
-        Some(to) => Lead::Reexport(own, Export::Declaration(to.into())),
+        Some(to) => Lead::Reexport(own, Export::Declaration(to)),
         None => Lead::reexport(own, Trail::default().passed(resolver, place)),
     }
 }
@@ -95,27 +95,27 @@ pub(crate) struct Trail {
 impl Trail {
     /// The declaration of another file that what `place` names is, where its files only pass it
     /// on; nothing when that is not one, or not certain.
-    fn follow(&mut self, resolver: &Resolver, place: &Place) -> Option<u32> {
+    fn follow(&mut self, resolver: &Resolver, place: &Place) -> Option<Id> {
         let (files, imports) = (resolver.files, &resolver.table.imports);
         for at in place.files.iter() {
             let file = &files.all[*at as usize];
-            let (root, language) = (file.nodes.start, file.language.as_ref()?);
+            let (root, language) = (files.root(*at), file.language.as_ref()?);
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
             }
             let names = files.declared_as(*at, &place.rest);
             let to = |binding: &Binding, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, binding.within), language);
+                let site = Site::new(Declaration::of(files, binding.within.into()), language);
                 let place =
                     locate(&resolver.modules, &resolver.packages, site, &binding.path, rest)?;
-                let whole = || files.all[place.files[0] as usize].nodes.start;
+                let whole = || files.root(place.files[0]);
                 let whole = place.rest.is_empty().then(whole);
                 let declared = || place.declared(files, &resolver.table.nested);
                 whole.or_else(declared).or_else(|| trail.follow(resolver, &place))
             };
             let mut bindings = imports.innermost(Declaration::of(files, root), names.first()?);
             bindings.retain(|binding| binding.passed);
-            let found: Vec<u32> = if bindings.is_empty() {
+            let found: Vec<Id> = if bindings.is_empty() {
                 let opening = Declaration::of(files, root).opening(&names[0]);
                 let opening = opening.filter(|one| one.passed);
                 let opening: Vec<&Binding> = opening.filter(|one| self.open(one)).collect();
@@ -145,7 +145,7 @@ impl Trail {
                 continue;
             }
             let from = |binding: &Binding, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, binding.within), language);
+                let site = Site::new(Declaration::of(files, binding.within.into()), language);
                 let (modules, packages) = (&resolver.modules, &resolver.packages);
                 match locate(modules, packages, site, &binding.path, rest) {
                     Some(place) => trail.passed(resolver, &place),
@@ -180,14 +180,14 @@ impl Trail {
 
 /// The innermost module written in the file at `at` that `rest` leads into, and what is left
 /// of that; nothing when all of it is declared there.
-fn deepest<'r>(resolver: &Resolver, at: u32, rest: &'r [String]) -> Option<(u32, &'r [String])> {
+fn deepest<'r>(resolver: &Resolver, at: u32, rest: &'r [String]) -> Option<(Id, &'r [String])> {
     let names: Vec<&str> = rest.iter().map(String::as_str).collect();
-    let mut root = resolver.files.all[at as usize].nodes.start;
+    let mut root = resolver.files.root(at);
     for used in 1..=names.len() {
         let Some(node) = resolver.table.nested.get(at, &names[..used]) else {
             return Some((root, &rest[used - 1..]));
         };
-        if resolver.files.nodes[node as usize].kind != Kind::Module {
+        if resolver.files.node(node).kind != Kind::Module {
             return None;
         }
         root = node;

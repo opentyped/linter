@@ -4,6 +4,7 @@ use std::iter::successors;
 
 use lang::{Binding, Gives, Names, Node, Space};
 
+use super::Id;
 use crate::{File, file::Files};
 
 /// A declaration, as it is in the code: what is around it, and the names it has of its own.
@@ -14,9 +15,14 @@ pub(crate) struct Declaration<'a> {
 }
 
 impl<'a> Declaration<'a> {
-    /// The declaration `node` of `files`.
-    pub(crate) fn of(files: Files<'a>, node: u32) -> Self {
-        Self { files, node: &files.nodes[node as usize] }
+    /// The declaration `id` of `files`.
+    pub(crate) fn of(files: Files<'a>, id: Id) -> Self {
+        Self { files, node: files.node(id) }
+    }
+
+    /// Its number across the project.
+    pub(crate) const fn id(self) -> Id {
+        Id::of(self.node)
     }
 
     pub(crate) fn file(self) -> &'a File {
@@ -30,7 +36,9 @@ impl<'a> Declaration<'a> {
 
     /// It and those around it, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = Self> {
-        successors(Some(self), |one| one.node.parent.map(|parent| Self::of(one.files, parent)))
+        successors(Some(self), |one| {
+            one.node.parent.map(|parent| Self::of(one.files, parent.into()))
+        })
     }
 
     /// Whether `name`, at the byte `at`, is one of its own, or of what is around it: a parameter, a
@@ -52,10 +60,10 @@ impl<'a> Declaration<'a> {
         let language = self.file().language.as_ref();
         let nameless = language.and_then(|one| one.imports().names.nameless.as_ref());
         let is = nameless.is_none_or(|nameless| nameless != name);
-        let around: Vec<u32> = self.upward().map(|one| one.node.id).collect();
+        let around: Vec<Id> = self.upward().map(Self::id).collect();
         let name = name.to_owned();
         self.names().bindings.iter().filter(move |one| {
-            let opens = matches!(one.gives, Gives::All) && around.contains(&one.within);
+            let opens = matches!(one.gives, Gives::All) && around.contains(&one.within.into());
             opens && is && !one.but.contains(&name)
         })
     }
@@ -72,21 +80,5 @@ impl<'a> Declaration<'a> {
     pub(crate) fn name(self) -> Vec<String> {
         let own = self.around().into_iter().map(str::to_owned);
         self.names().namespace.clone().into_iter().chain(own).collect()
-    }
-}
-
-/// A declaration, by its number across the project: files in path order, then as written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Id(u32);
-
-impl From<u32> for Id {
-    fn from(at: u32) -> Self {
-        Self(at)
-    }
-}
-
-impl From<Id> for u32 {
-    fn from(id: Id) -> Self {
-        id.0
     }
 }

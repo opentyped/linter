@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use lang::Kind;
 
-use super::Declaration;
+use super::{Declaration, Id};
 use crate::file::Files;
 
 /// What each file declares, by its name and the names around it.
-pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), u32>);
+pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), Id>);
 
 impl<'a> NestedMap<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
@@ -21,18 +21,18 @@ impl<'a> NestedMap<'a> {
             if let (1, Some(of)) = (names.len(), &node.signature.of) {
                 names.insert(0, of);
             }
-            declared.entry((node.file, names)).or_insert(node.id);
+            declared.entry((node.file, names)).or_insert_with(|| Id::of(node));
         }
         Self(declared)
     }
 
     /// What the file `file` declares by `names`, the outermost first.
-    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<u32> {
+    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<Id> {
         self.0.get(&(file, names.to_vec())).copied()
     }
 
     /// The member `name` of the type `from` is in, or of one around that, in its file.
-    pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<u32> {
+    pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<Id> {
         let types = |one: &Declaration| one.node.kind.is_type() || one.node.kind == Kind::Impl;
         from.upward().filter(types).find_map(|of| {
             let mut names = of.around();
