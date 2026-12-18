@@ -6,6 +6,7 @@ use config::Level;
 
 use crate::{
     claim::Claim, file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal,
+    word::Word,
 };
 
 /// A part of the repository, named, and the layers inside it.
@@ -37,8 +38,11 @@ impl Layer {
             let globs = Globs::read(paths.iter().map(String::as_str));
             Ok((name.clone(), globs.map_err(|it| node.refuse(it))?))
         })?;
-        let describes: Vec<Node> =
-            node.inside().into_iter().filter(|inner| inner.word() == "describe").collect();
+        let describes: Vec<Node> = node
+            .inside()
+            .into_iter()
+            .filter(|inner| inner.word() == Word::Describe.as_str())
+            .collect();
         if let [_, second, ..] = describes[..] {
             return Err(second.refuse(format!("`{name}` is described twice")));
         }

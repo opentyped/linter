@@ -110,8 +110,11 @@ impl Draft {
             Some(Word::Layer) => {
                 let layer = Layer::read(node, level)?;
                 // The layer has read its `describe`.
-                let inner: Vec<Node> =
-                    node.inside().into_iter().filter(|inner| inner.word() != "describe").collect();
+                let inner: Vec<Node> = node
+                    .inside()
+                    .into_iter()
+                    .filter(|inner| inner.word() != Word::Describe.as_str())
+                    .collect();
                 let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
                 if layers.iter().any(|known| known.name() == layer.name()) {
                     return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
