@@ -23,7 +23,7 @@ fn graphs() -> Result<Vec<(String, Graph)>> {
     for language in fs::read_dir(root.join("../../../../domain/parsing/languages"))? {
         let path = language?.path();
         let name = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
-        let program = root.join("../../../parsing/crates/lang/tests").join(&name);
+        let program = root.join("tests/programs").join(&name);
         ensure!(program.is_dir(), "no program in {name} proves that it is read as the others are");
         let code = Code::of(&program, Files::of(&program)?.all, &cache)?;
         graphs.push((name, code.into()));
