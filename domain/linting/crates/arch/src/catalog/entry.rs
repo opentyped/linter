@@ -1,8 +1,10 @@
 use std::fmt::{self, Display, Formatter};
 
 use lang::Definition;
-use serde::{Deserialize, Serialize};
+use serde::Serialize as _;
 use spec::{Digest, Module};
+
+use super::{Example, Subject};
 
 /// A rule or language of a release.
 #[derive(Debug)]
@@ -31,29 +33,6 @@ pub enum Kind {
     },
     /// A language, as its file defines it.
     Language(Box<Definition>),
-}
-
-/// What a rule is about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Subject {
-    /// What may use what.
-    Architecture,
-    /// What code is like.
-    Code,
-    /// Which files there are.
-    Files,
-    /// What another tool says.
-    Tool,
-}
-
-/// A spec, and what is found with it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Example {
-    /// Its checks, without what names modules.
-    pub spec: String,
-    /// What is said of the files it is held against.
-    pub findings: String,
 }
 
 impl Entry {
@@ -107,7 +86,8 @@ impl Display for Kind {
 
 #[cfg(test)]
 mod tests {
-    use super::{Entry, Example, Kind, Subject};
+    use super::{Entry, Kind};
+    use crate::catalog::{Example, Subject};
 
     #[test]
     fn says_it_on_one_line() {

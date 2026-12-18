@@ -4,7 +4,10 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Catalog, Entry, Example};
+use arch::{
+    Arch, Catalog,
+    catalog::{Entry, Example},
+};
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use source::Cache;
 use spec::Glossary;

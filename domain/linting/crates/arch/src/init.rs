@@ -9,8 +9,7 @@ use spec::Spec;
 use crate::{
     Arch,
     arch::write,
-    catalog::Catalog,
-    entry::{Entry, Kind},
+    catalog::{Catalog, Entry, Kind},
     lock::lock,
 };
 

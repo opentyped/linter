@@ -1,3 +1,13 @@
+//! The catalog of a release: its rules and languages.
+
+mod entry;
+mod example;
+mod subject;
+
+pub use entry::{Entry, Kind};
+pub use example::Example;
+pub use subject::Subject;
+
 use std::str::FromStr;
 
 use anyhow::{Context as _, Error, Result, bail};
@@ -7,8 +17,6 @@ use serde::{
     de::{IntoDeserializer as _, value},
 };
 use spec::{Digest, DigestMap};
-
-use crate::entry::{Entry, Example, Kind, Subject};
 
 /// What is said of a text that is no catalog.
 const REFUSED: &str = "is no catalog";

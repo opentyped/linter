@@ -3,8 +3,8 @@ use spec::{Added, Draft, Lock};
 
 use crate::{
     Arch,
+    catalog::{Entry, Kind},
     definitions::definitions,
-    entry::{Entry, Kind},
 };
 
 /// Has the spec of `arch` name each of `entries`, beside what it names already; whether each was not named yet.

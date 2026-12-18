@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use arch::{Catalog, Entry};
+use arch::{Catalog, catalog::Entry};
 use serde::Serialize;
 
 /// The rules and languages of a release, a line each.
