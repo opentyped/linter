@@ -61,8 +61,9 @@ is listed in section 3.
   path-filter wording. *Asked*: `select(paths)`, the paths any glob takes in their order, all of them when there
   are none; `faults(paths)`, what is wrong with the spec, each glob that is no path or takes none of them, in the
   order written.
-- **Glob** (the crate's own): one path pattern, in which `*` never crosses `/` and `**` does. *Asked*: read from
-  text, or why it is no path; `matches(path)`; `anywhere()`, the same with `**/` in front when it has no `/`.
+- **Glob** (the crate's own, beside Filter, which Modules use too): one path pattern, in which `*` never crosses `/`
+  and `**` does. *Asked*: read from text, or why it is no path; `matches(path)`; `anywhere()`, the same with `**/`
+  in front when it has no `/`.
 
 ### `programs`: the programs a rule runs
 
@@ -141,7 +142,8 @@ is listed in section 3.
 ### `file`: what is at a path
 
 - **File**: what is at one path, a directory being a file as Unix has it. *Holds*: its Path, whether it is there (an
-  ignored path is), whether it `is_code`, its Instances, and its Package or none. *Asked*: `unit` (what its language
+  ignored path is), whether it `is_code`, its `stem` (the Path of the directory its language has it be one with,
+  `src/a` of `src/a.rs`) or none, its Instances, and its Package or none. *Asked*: `unit` (what its language
   compiles it with as one, by its path, `.` at the root), `home`, `text → text, none for what is not text, or
   Refusal`.
 - **Package**: the package a path is in. *Holds*: the Path of the manifest that holds it, and whether that manifest
@@ -152,6 +154,14 @@ is listed in section 3.
   matched. *Holds*: the whole Layer, named from the top, the instance's Path, and its Level or none.
 - **Instances**: a file's instances, the outermost first, each of a layer inside that of the one before. *Asked*:
   what a list is, `innermost`, `layer` (the innermost one's, or the top where there is none).
+
+### Modules: what a rule counts files as
+
+- **Modules**: the modules path globs name, each directory or file one of them matches with all that is in it, as a
+  layer's path names its instances. *Holds*: its Globs. *Asked*: read from the texts of a line, refusing the first
+  that is no path; `of(file)`, of its unit, each directory it is in (the outermost first), then its stem, then
+  itself, the first a glob matches, a stem being what its file is named by; `faults(files)`, each glob that names
+  none of theirs, as "no code is in".
 
 ### What the rule reaches
 
@@ -182,7 +192,7 @@ Repository
 └─ Languages ─ Kind, Kinds
 Programs ─ Run ─ Command ─ Path;  Root
 Verdict ─ Finding ─ Location ─ Path, Line;  Refusal
-Filter ─ Glob ─ Path;  Finding        Kinds ─ Kind        Pattern ─ Subject
+Filter ─ Glob ─ Path;  Finding        Modules ─ Glob, File, Finding        Kinds ─ Kind        Pattern ─ Subject
 ```
 
 ## 3. The order
@@ -199,7 +209,7 @@ Filter ─ Glob ─ Path;  Finding        Kinds ─ Kind        Pattern ─ Subj
 | 4 | Dependency, Purpose, Source, Manifest, Offer | 0, 1 |
 | 5 | File, Home, Package | 0–4 |
 | 5 | Code, Piece, Pieces; Languages (`repository/`) | 0–4 |
-| 6 | Repository | 0–5 |
+| 6 | Repository; Modules | 0–5 |
 | 7 | serve, `rule!` | all |
 
 Each concept uses only the layers below it, its own parts, and, of a list, what it is a list of (Instances its
@@ -380,6 +390,9 @@ rustfmt:
   by every rule on the line that got it.
 - A file's text is text, none for what is not, or a refusal naming its path; a path that is not there, or a
   directory, cannot be read.
+- A file's **stem** is the linter's to tell, as its instances are: the layout already knows which files are one
+  with the directory of their name, and a rule that guessed it from an ending would be wrong for the next language.
+  What Modules make of it, the shortest claim first, is the rule's side of what layers do with it.
 - A file's unit is the linter's text, `.` at the root: its one reader writes it out, and a type that turned `.` into
   the empty path and back would answer nothing.
 - Two files are together when they have one **Home**, a value, and not a predicate of a pair.

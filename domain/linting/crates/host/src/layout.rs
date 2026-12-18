@@ -32,11 +32,15 @@ impl Layout {
     /// Where `path` is in the layers of `spec`: as a file of `graph`, it is laid out; a path
     /// that is no file of it is placed as written.
     pub(crate) fn place(&self, spec: &Spec, graph: &Graph, path: &str) -> Vec<Instance> {
-        // The graph's files are sorted by path.
-        match graph.files.binary_search_by(|file| file.path.as_str().cmp(path)) {
-            Ok(at) => self.places[at].clone(),
-            Err(_) => spec.layers().place(&layer::File::Plain(Path::from(path))),
+        match at(graph, path) {
+            Some(at) => self.places[at].clone(),
+            None => spec.layers().place(&layer::File::Plain(Path::from(path))),
         }
+    }
+
+    /// The file of `graph` at `path`, as layers see it; nothing for a path that is no file of it.
+    pub(crate) fn file(&self, graph: &Graph, path: &str) -> Option<&layer::File> {
+        at(graph, path).and_then(|at| self.files.iter().nth(at))
     }
 
     /// The layers of each of the graph's files, in its order.
@@ -58,6 +62,11 @@ impl<'a> IntoIterator for &'a Layout {
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
+}
+
+/// Where the file at `path` is among those of `graph`, which are sorted by path.
+fn at(graph: &Graph, path: &str) -> Option<usize> {
+    graph.files.binary_search_by(|file| file.path.as_str().cmp(path)).ok()
 }
 
 /// `file`, as layers see it: one with the directory of its stem where each file of its language is

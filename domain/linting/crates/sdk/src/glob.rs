@@ -33,11 +33,12 @@ impl fmt::Display for Glob {
 }
 
 impl FromStr for Glob {
-    /// Why it is no path.
+    /// That it is no path, and why: one sentence of the spec.
     type Err = String;
 
     fn from_str(text: &str) -> Result<Self, String> {
         let glob = GlobBuilder::new(text).literal_separator(true).build();
-        Ok(Self(glob.map_err(|error| error.to_string())?.compile_matcher()))
+        let glob = glob.map_err(|why| format!("`{text}` is no path: {why}"))?;
+        Ok(Self(glob.compile_matcher()))
     }
 }

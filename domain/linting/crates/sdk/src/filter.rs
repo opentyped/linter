@@ -1,10 +1,6 @@
 //! Which of some files a rule looks at.
 
-mod glob;
-
-use glob::Glob;
-
-use crate::{Finding, Path};
+use crate::{Finding, Path, glob::Glob};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
 /// takes nothing, and is a fault of the spec.
@@ -55,10 +51,7 @@ fn unmatched(glob: &Glob, paths: &[Path]) -> Option<Finding> {
 /// Its globs, each trimmed; none takes all.
 impl From<Option<String>> for Filter {
     fn from(globs: Option<String>) -> Self {
-        let read = |text: &str| {
-            text.parse::<Glob>()
-                .map_err(|why| Finding::of_spec(format!("`{text}` is no path: {why}")))
-        };
+        let read = |text: &str| text.parse::<Glob>().map_err(Finding::of_spec);
         Self(globs.map(|globs| globs.split('|').map(str::trim).map(read).collect()))
     }
 }

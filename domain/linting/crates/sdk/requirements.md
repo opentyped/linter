@@ -17,7 +17,8 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
 - **The files of the place**, by path from the root: all in its instances, Git ignoring none of them; those of them
   in a language the linter reads, tests aside; and those Git does not track yet.
 - **Of any path of the repository**: whether it is there (one Git ignores is); whether it is in a language the
-  linter reads; whether its language takes the files of a directory as one namespace; its places in the spec, each
+  linter reads; whether its language takes the files of a directory as one namespace; the directory its language has it be one
+  with, `src/a/` of `src/a.rs`, when it has; its places in the spec, each
   a layer, the instance, and how general it is when the spec or a layer around says (std, external, domain,
   entrypoint, the most general first); its package: the path of the manifest that holds it, and whether that
   manifest says, of every dependency, the name code uses for it. Its text, read only.

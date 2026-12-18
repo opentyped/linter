@@ -1,47 +1,43 @@
-//! `cycles`: no circle of things that use each other.
+//! `cycles`: no circle of things that use each other: files, the instances of a layer, or the
+//! modules paths name.
 //!
 //! ```kdl
 //! cycles "files"
 //! layer "packages" "packages/*" { cycles "instances" }
+//! cycles "modules" "crates/*/src/*"
 //! ```
 //!
-//! Something re-exported is used where it is declared, not where it is passed on. Where a
-//! language has all files of a directory be one module, as Go, that is what is in a circle.
+//! A module is each directory or file a path matches, with all that is in it, as a layer's
+//! instances are: `src/a.rs`, which its language has be one with `src/a/`, is one module with
+//! it, `src/a`. A file in no module named is not counted. Something re-exported is used where
+//! it is declared, not where it is passed on. Where a language has all files of a directory be
+//! one module, as Go, that is what is in a circle, and no path cuts it.
+
+mod grain;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use grain::Grain;
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
 use sdk::{
-    Finding, Path, Place, Programs, Reference, Repository, Setting, Verdict, reference::Target,
+    File, Finding, Path, Place, Programs, Reference, Repository, Setting, Verdict,
+    reference::Target,
 };
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let instances = match setting.argument()?.as_str() {
-        "files" => false,
-        "instances" if (place.layer.depth() == 0) => {
-            return Err("only a layer has instances".into());
-        }
-        "instances" => true,
-        _ => return Err("`cycles` is of \"files\" or of \"instances\"".into()),
-    };
-    let depth = place.layer.depth();
-    let name = |path: &Path| {
-        let file = repository.file(path);
-        let instance = depth.checked_sub(1).and_then(|at| file.instances.get(at));
-        let instance = instance.filter(|_| instances).map(|instance| instance.path.to_string());
-        instance.unwrap_or_else(|| file.unit())
-    };
+    let grain = Grain::read(setting, place)?;
+    let files: Vec<File> = place.sources.iter().map(|path| repository.file(path)).collect();
     let mut uses = Uses::new();
-    for path in &place.sources {
-        let from = name(path);
+    for file in &files {
+        let Some(from) = grain.of(file) else { continue };
         let to = repository
-            .code(path)
+            .code(&file.path)
             .references()
             .into_iter()
             .filter_map(|named| declares(repository, named));
-        let to = to.map(|to| name(&to)).filter(|to| *to != from);
+        let to = to.filter_map(|to| grain.of(&repository.file(&to))).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
     // Only what is checked here: the rest is another check's.
@@ -54,7 +50,9 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         Finding::at(&Path::from(circle[0].as_str()), None, message)
             .hint("move what both need to a place below them")
     };
-    Ok(circles(&uses).into_iter().map(tell).collect())
+    let mut found = grain.faults(&files);
+    found.extend(circles(&uses).into_iter().map(tell));
+    Ok(found)
 }
 
 /// The file that declares what is named. Of one that declares nothing, and so only passes on

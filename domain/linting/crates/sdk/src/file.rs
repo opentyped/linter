@@ -26,6 +26,9 @@ pub struct File {
     pub exists: bool,
     /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
     pub is_code: bool,
+    /// The directory it is one with, where its language has it so: `src/a` of `src/a.rs`, which is what
+    /// `src/a/` holds.
+    pub stem: Option<Path>,
     /// The instances of the layers it is in, the outermost first.
     pub instances: Instances,
     /// The package it is in, when a manifest above it says.
@@ -40,6 +43,7 @@ impl File {
             path: path.clone(),
             exists: files::exists(text),
             is_code: files::is_known(text),
+            stem: files::stem(text).map(Path::from),
             instances: Instances::from(files::instances(text)),
             package: packages::packaged(text).map(Package::from),
         }
@@ -50,6 +54,25 @@ impl File {
     #[must_use]
     pub fn unit(&self) -> String {
         files::unit(self.path.text())
+    }
+
+    /// What a path of the spec may name of it, as a layer's does, the shortest first: each as what the path has to
+    /// match, and the module that is. Each directory its unit is in, then the directory of its stem, then the unit
+    /// itself, named by its stem when it has one. Of a unit that is the root, none.
+    pub(crate) fn claims(&self) -> Vec<(Path, Path)> {
+        let unit = self.unit();
+        // The root is `.` to rules.
+        if unit == "." {
+            return Vec::new();
+        }
+        let mut above: Vec<&str> = word::path::above(&unit).filter(|it| !it.is_empty()).collect();
+        above.reverse();
+        let mut all: Vec<(Path, Path)> =
+            above.into_iter().map(|directory| (directory.into(), directory.into())).collect();
+        all.extend(self.stem.iter().map(|stem| (stem.clone(), stem.clone())));
+        let own = self.stem.clone().unwrap_or_else(|| Path::from(unit.as_str()));
+        all.push((Path::from(unit), own));
+        all
     }
 
     /// Where it is at home: the innermost instance it is in, and the manifest of its package.
