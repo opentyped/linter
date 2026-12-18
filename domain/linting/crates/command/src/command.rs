@@ -8,8 +8,8 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Decision, Max, accept, add::Addition, catalog, check, describe::Description, fmt,
-    forget, gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
+    Answer, Decision, Max, accept, add, catalog, check, describe::Description, fmt, forget,
+    gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON.
@@ -124,7 +124,7 @@ impl Command {
                 let one = |name: &String| Description::of(arch.as_ref(), name);
                 Answer::Descriptions(names.iter().map(one).collect::<Result<_>>()?)
             }
-            Self::Add { names } => Answer::Addition(Addition::of(&mut open()?, names)?),
+            Self::Add { names } => Answer::Addition(add::add(&mut open()?, names)?),
             Self::Lock { update } => {
                 let arch = open()?;
                 if *update { lock::update(&arch) } else { lock::relock(&arch) }?;

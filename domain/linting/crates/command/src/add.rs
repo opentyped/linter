@@ -23,32 +23,32 @@ pub struct Addition {
     pub idle: Vec<String>,
 }
 
-impl Addition {
-    /// Has the spec of `arch` name each of `names` of the release: all of them, or none. It is locked again
-    /// only when it was.
-    ///
-    /// # Errors
-    ///
-    /// When there is no release, it has no such name, or the spec does not read with them.
-    pub(crate) fn of(arch: &mut Arch, names: &[String]) -> Result<Self> {
-        let catalog = Catalog::released()?;
-        let entry = |name: &String| {
-            catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
-        };
-        let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-        let locked = arch.locked().is_ok();
-        let new = arch::add(arch, &entries)?;
-        if locked {
-            lock::relock(arch)?;
-        }
-        let added = names.iter().zip(new).filter(|(_, new)| *new);
-        let added = added.map(|(name, _)| name.clone()).collect();
-        Self::left(added, locked, &arch.text().parse()?)
+/// Has the spec of `arch` name each of `names` of the release: all of them, or none. It is locked again only when
+/// it was. What it did.
+///
+/// # Errors
+///
+/// When there is no release, it has no such name, or the spec does not read with them.
+pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
+    let catalog = Catalog::released()?;
+    let entry = |name: &String| {
+        catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
+    };
+    let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
+    let locked = arch.locked().is_ok();
+    let new = arch::add(arch, &entries)?;
+    if locked {
+        lock::relock(arch)?;
     }
+    let added = names.iter().zip(new).filter(|(_, new)| *new);
+    let added = added.map(|(name, _)| name.clone()).collect();
+    Ok(Addition::of(added, locked, &arch.text().parse()?))
+}
 
+impl Addition {
     /// That `added` were named in `spec`, which is `locked` or not: what it still lacks, and which of them it
     /// has no line of.
-    fn left(added: Vec<String>, locked: bool, spec: &Draft) -> Result<Self> {
+    fn of(added: Vec<String>, locked: bool, spec: &Draft) -> Self {
         let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
         // A rule no line uses looks at nothing yet.
         let idle = |name: &&String| {
@@ -57,7 +57,7 @@ impl Addition {
                 && !spec.checks().iter().any(|check| *check.rule() == name)
         };
         let idle = added.iter().filter(idle).cloned().collect();
-        Ok(Self { added, locked, lacking, idle })
+        Self { added, locked, lacking, idle }
     }
 }
 
