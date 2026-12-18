@@ -1,20 +1,20 @@
 use std::sync::OnceLock;
 
-/// A tick against a part of a line: it was asked for. Once made it is never taken back.
+/// That a part of a line was read: asked for by its reader. Once so, it is never taken back.
 ///
 /// A `OnceLock` and not a `Cell`, as a line has to be `Sync`: the spec's checks, which hold their lines, are
 /// shared by the threads that check. It is never written into a line's text, so a rule's copy of a line starts
-/// with nothing ticked.
+/// with nothing read.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Tick(OnceLock<()>);
+pub(crate) struct Read(OnceLock<()>);
 
-impl Tick {
-    /// Ticks it.
+impl Read {
+    /// Marks the part read.
     pub(crate) fn set(&self) {
         self.0.get_or_init(|| ());
     }
 
-    /// Whether it is ticked.
+    /// Whether the part was read.
     pub(crate) fn is_set(&self) -> bool {
         self.0.get().is_some()
     }
