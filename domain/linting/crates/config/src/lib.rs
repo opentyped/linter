@@ -1,5 +1,6 @@
-//! A node of a spec, the same for who reads the spec and for the rule it configures. A rule is
-//! compiled with it, so it knows nothing of the rest of the language.
+//! A line of the spec as its rule reads it, which refuses what was written and never read; the levels a layer
+//! is described at; and what a file says of itself. A rule is compiled with it, so it knows nothing else of the
+//! spec.
 
 mod arguments;
 mod config;

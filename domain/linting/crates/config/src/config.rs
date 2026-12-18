@@ -8,7 +8,7 @@ use crate::{
 
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
 /// remembers what was read of it, so that what nobody read can be refused.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     name: String,
     arguments: Arguments,

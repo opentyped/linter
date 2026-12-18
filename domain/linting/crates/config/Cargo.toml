@@ -3,7 +3,7 @@ name = "config"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "A node of a spec, as a rule reads it"
+description = "A line of the spec, as its rule reads it"
 
 [lib]
 doctest = false
