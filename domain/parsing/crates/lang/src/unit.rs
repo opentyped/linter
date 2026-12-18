@@ -6,14 +6,15 @@ mod exports;
 pub mod import;
 mod include;
 pub mod locals;
+mod name;
 mod names;
 pub mod piece;
 pub mod reference;
 mod renumber;
 
 pub use self::{
-    comment::Comment, exports::ExportMap, include::Include, locals::LocalMap, names::Names,
-    renumber::Renumber,
+    comment::Comment, exports::ExportMap, include::Include, locals::LocalMap, name::Name,
+    names::Names, renumber::Renumber,
 };
 use crate::{Declaration, Piece};
 

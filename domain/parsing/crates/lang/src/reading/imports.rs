@@ -4,10 +4,10 @@ use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches};
 use crate::{
-    Definition, Import, Name,
+    Definition, Import,
     definition::{Capture, ModuleSystem, modules::Naming},
     text::{Spans, Text},
-    unit::import::Binding,
+    unit::{Name, import::Binding},
 };
 
 /// What `text` imports, in the order `matches` capture it, in `declarations`, read as

@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use lang::{
-    DeclarationId, Language, Name, definition::scope::Inheritance, unit::declaration::Kind,
+    DeclarationId, Language,
+    definition::scope::Inheritance,
+    unit::{Name, declaration::Kind},
 };
 
 use super::{Environment, Role, Site, Want};

@@ -4,7 +4,6 @@
 
 pub mod definition;
 mod language;
-mod name;
 mod parser;
 mod reading;
 pub mod text;
@@ -12,7 +11,6 @@ pub mod unit;
 
 pub use definition::Definition;
 pub use language::Language;
-pub use name::Name;
 pub use parser::Parser;
 pub use unit::{
     Comment, Include, Unit,
