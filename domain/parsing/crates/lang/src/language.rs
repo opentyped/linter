@@ -53,10 +53,4 @@ impl Language {
     pub(crate) fn dialect(&self, extension: &str) -> Option<&Dialect> {
         self.dialects.iter().find(|dialect| dialect.reads(extension))
     }
-
-    /// Whether files ending in `extension` are its.
-    #[must_use]
-    pub fn speaks(&self, extension: &str) -> bool {
-        self.dialect(extension).is_some()
-    }
 }
