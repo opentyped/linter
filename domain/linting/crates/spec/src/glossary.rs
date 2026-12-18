@@ -58,6 +58,13 @@
 //! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
 //! `linter accept` was last run: later checks tell only what is new.
 
+use std::iter::successors;
+
+use syn::{
+    Attribute, Expr, ExprLit, Lit,
+    parse::{ParseStream, Parser},
+};
+
 /// What the spec's own words mean, as points: what this file starts with.
 #[derive(Clone, Debug)]
 pub struct Glossary(String);
@@ -101,9 +108,47 @@ impl Glossary {
     }
 }
 
-/// The one there is, kept in this file: what it says of itself, as a rule says what it is.
+/// The one there is, kept in this file: its inner doc as syn reads it, each line one space less, as a rule's
+/// `about` is read. A file whose tokens cannot be read says why instead.
 impl Default for Glossary {
     fn default() -> Self {
-        Self(sdk::about(include_str!("glossary.rs")))
+        let docs = inner.parse_str(include_str!("glossary.rs"));
+        Self(docs.map_or_else(|error| error.to_string(), |docs| docs.join("\n")))
+    }
+}
+
+/// The doc of each inner attribute `input` begins with, without the space it starts with; the tokens after them
+/// are passed over.
+fn inner(input: ParseStream) -> syn::Result<Vec<String>> {
+    let doc = |attribute: Attribute| {
+        let doc = attribute.meta.require_name_value().ok().filter(|it| it.path.is_ident("doc"))?;
+        let Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) = &doc.value else { return None };
+        let text = text.value();
+        Some(text.strip_prefix(' ').map_or_else(|| text.clone(), str::to_owned))
+    };
+    let docs = Attribute::parse_inner(input)?.into_iter().filter_map(doc).collect();
+    input.step(|cursor| {
+        let tokens = successors(Some(*cursor), |it| it.token_tree().map(|(_, next)| next));
+        Ok((docs, tokens.fold(*cursor, |_, last| last)))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::parse::Parser;
+
+    use super::inner;
+
+    #[test]
+    fn its_doc_is_read_as_a_rule_reads_its_own() {
+        let read = |source: &str| inner.parse_str(source).map(|docs| docs.join("\n"));
+        assert_eq!(
+            read("//! One.\n//!\n//!     two\n\nfn f() {}\n").ok().as_deref(),
+            Some("One.\n\n    two")
+        );
+        assert_eq!(read("//! One.\n\n//! Two.\nfn f() {}").ok().as_deref(), Some("One.\nTwo."));
+        let blocks = read("/*! One. */\n#![doc = \"Two.\"]\n#![allow(dead_code)]");
+        assert_eq!(blocks.ok().as_deref(), Some("One. \nTwo."));
+        assert_eq!(read("//!\tOne.\r\n//!  two\r\n").ok().as_deref(), Some("\tOne.\n two"));
     }
 }

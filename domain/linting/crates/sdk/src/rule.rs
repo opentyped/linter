@@ -28,8 +28,7 @@ pub fn serve(
 }
 
 /// What `source`, a source file, says of itself: its inner doc, as `//!`, `/*! */` or `#![doc = …]` write it,
-/// each line with one space less. It is a rule's `about`, and the spec's glossary. A file whose tokens cannot be
-/// read says why instead.
+/// each line with one space less: a rule's `about`. A file whose tokens cannot be read says why instead.
 #[must_use]
 pub fn about(source: &str) -> String {
     inner.parse_str(source).map_or_else(|error| error.to_string(), |docs| docs.join("\n"))

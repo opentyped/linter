@@ -7,8 +7,8 @@ The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
 its line: it makes one of each line, and refuses what it leaves unread in the same words.
 
-What a file says of itself, which the spec and every rule need as well, is no line of the spec: it is `sdk::about`,
-its inner doc as syn reads it.
+What a file says of itself, which the spec and every rule need as well, is no line of the spec: it is its inner doc,
+as syn reads it: in `sdk::about` for a rule, beside the `Glossary` for the spec.
 
 ## 1. The concepts
 
