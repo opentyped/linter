@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{Graph, Node, Syntax};
+use graph::{Graph, Node, ParamType, Syntax};
 
 use crate::{
     bindings::opentyped::linter::{
@@ -140,30 +140,33 @@ impl packages::Host for Codebase {
 
 /// What `node` of `graph` is, as rules are told.
 fn describe(graph: &Graph, node: &Node) -> Declaration {
-    let around = graph.around(node).filter(|node| node.kind == graph::Kind::Module);
-    let mut scope: Vec<String> = around.map(|node| node.name.clone()).collect();
+    let around = graph.around(node).filter(|node| node.declaration.kind == graph::Kind::Module);
+    let mut scope: Vec<String> = around.map(|node| node.declaration.name.clone()).collect();
     scope.reverse();
-    let signature = &node.signature;
-    let param = |param: &graph::Param| Param {
+    let signature = &node.declaration.signature;
+    let param = |(param, found): (&graph::Param, &ParamType)| Param {
         name: param.name.clone(),
         type_: param.kind.clone(),
-        of: param.of.map(|at| declared(graph, at)),
-        outside: param.outside,
+        of: match found {
+            ParamType::Of(at) => Some(declared(graph, *at)),
+            ParamType::Unknown | ParamType::Outside => None,
+        },
+        outside: *found == ParamType::Outside,
     };
     Declaration {
         id: node.id,
-        parent: node.parent,
-        kind: node.kind.into(),
-        name: node.name.clone(),
+        parent: node.declaration.parent,
+        kind: node.declaration.kind.into(),
+        name: node.declaration.name.clone(),
         path: graph.path(node).to_owned(),
-        line: node.span.first,
-        lines: node.span.lines(),
-        public: node.public,
-        params: signature.params.iter().map(param).collect(),
+        line: node.declaration.span.first,
+        lines: node.declaration.span.lines(),
+        public: node.declaration.public,
+        params: signature.params.iter().zip(&node.types.params).map(param).collect(),
         returns: signature.kind.clone(),
-        makes: signature.makes.map(|at| declared(graph, at)),
+        makes: node.types.makes.map(|at| declared(graph, at)),
         of: signature.of.clone(),
-        owner: signature.owner,
+        owner: node.types.owner,
         implements: signature.implements.clone(),
         attributes: signature.attributes.clone(),
         scope,
@@ -191,7 +194,11 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
 /// The node of `graph` at `at`, told from elsewhere.
 fn declared(graph: &Graph, at: u32) -> Declared {
     let node = &graph.nodes[at as usize];
-    Declared { kind: node.kind.into(), name: node.name.clone(), path: graph.path(node).to_owned() }
+    Declared {
+        kind: node.declaration.kind.into(),
+        name: node.declaration.name.clone(),
+        path: graph.path(node).to_owned(),
+    }
 }
 
 /// The code `syntax` is, as rules are told: `numbers` are those of its file's pieces once test

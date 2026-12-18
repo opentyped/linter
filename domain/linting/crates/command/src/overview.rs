@@ -21,7 +21,7 @@ impl Size {
     fn add(&mut self, repository: &Repository, file: &File) {
         self.files += 1;
         let first = repository.graph.nodes_of(file).first();
-        self.lines += first.map_or(0, |file| file.span.last as usize);
+        self.lines += first.map_or(0, |file| file.declaration.span.last as usize);
     }
 
     /// It in words; how many there are of it, when there can be `several`.

@@ -8,7 +8,7 @@ use std::{
 use tree_sitter::{Node as Piece, Tree};
 
 use crate::{
-    Allow, Kind, Node, Param, Shape, Signature, Span, Syntax,
+    Allow, Declaration, Kind, Param, Shape, Signature, Span, Syntax,
     allow::allows,
     clause::join,
     language::{Dialect, Language, Role},
@@ -22,7 +22,7 @@ use crate::{
 #[derive(Default)]
 pub struct Extract {
     /// In source order, the file first; ids start at 0.
-    pub nodes: Vec<Node>,
+    pub nodes: Vec<Declaration>,
     /// The code in them, in source order.
     pub code: Vec<Syntax>,
     /// What it names, and the names it gives.
@@ -45,7 +45,7 @@ impl Extract {
     ) -> Self {
         let matches = matches(dialect, tree, source);
         let last = source.lines().count().max(1) as u32;
-        let file = Node::new(Kind::File, name, Span { first: 1, last, test: 0 });
+        let file = Declaration::new(Kind::File, name, Span { first: 1, last, test: 0 });
         let mut reader = Reader {
             source: Source { language, all: source },
             index: HashMap::new(),
@@ -113,14 +113,14 @@ impl Declaring<'_, '_> {
             let name = self.reader.source.unmarked(name);
             let name = self.reader.source.language.definition.imports.plain(name);
             // The file is the first node, so what is declared is one further.
-            self.reader.nodes.push(Node {
+            self.reader.nodes.push(Declaration {
                 id: at as u32 + 1,
                 parent: Some(one.parent.map_or(0, |parent| parent + 1)),
                 signature: Signature {
                     kind: one.kind.map(|kind| self.reader.source.line(kind)),
                     ..Signature::default()
                 },
-                ..Node::new(one.is, name, Span::of(one.syntax, one.last))
+                ..Declaration::new(one.is, name, Span::of(one.syntax, one.last))
             });
             self.reader.index.insert(one.syntax.id(), at as u32 + 1);
             self.reader.bytes.push(one.syntax.start_byte()..one.last.end_byte());
@@ -204,12 +204,7 @@ impl Declaring<'_, '_> {
 
     fn param(&self, one: &Match) -> Option<Param> {
         let name = self.reader.source.line(one.get(Role::Name)?);
-        Some(Param {
-            name,
-            kind: one.get(Role::Type).map(|kind| self.reader.source.line(kind)),
-            of: None,
-            outside: false,
-        })
+        Some(Param { name, kind: one.get(Role::Type).map(|kind| self.reader.source.line(kind)) })
     }
 
     /// Takes test code out of what it is in: its lines, and whatever is inside it is test.

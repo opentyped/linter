@@ -79,10 +79,12 @@ fn either(
     let files = resolver.files;
     let is = |id: Id| {
         let node = files.node(id);
-        let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
+        let kind = node.declaration.signature.kind.as_deref().map(|kind| imports.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
         let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
-        node.kind == Kind::Field && node.name == parts[0] && last == Some(&node.name)
+        node.declaration.kind == Kind::Field
+            && node.declaration.name == parts[0]
+            && last == Some(&node.declaration.name)
     };
     if !imports.scope.types.either
         || parts.len() == 1
@@ -92,7 +94,7 @@ fn either(
     }
     let site = Site { role: Role::Type, arity: None, ..site };
     let of = lead(resolver, site, &parts[..1], used).resolution.declaration();
-    let of = of.filter(|of| files.node(*of).kind == Kind::Enum);
+    let of = of.filter(|of| files.node(*of).declaration.kind == Kind::Enum);
     match of.map_or(&[][..], |of| resolver.table.members.has(of, &parts[1])) {
         [] => Qualified::named(parts.to_vec()),
         members => {
@@ -104,7 +106,7 @@ fn either(
 /// What `name`, written at `site`, is of what `of` inherits, when that is a type.
 fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Option<Qualified> {
     let inherits = site.language.imports().scope.inherited != Inherited::Nothing;
-    if !inherits || site.role == Role::Path || !of.node.kind.is_type() {
+    if !inherits || site.role == Role::Path || !of.node.declaration.kind.is_type() {
         return None;
     }
     let look = |site: Site, path: &Path| look(resolver, site, path)?.1.declaration();

@@ -25,7 +25,8 @@ impl<'a> NamespaceMap<'a> {
             let separator = &language.imports().separator;
             // One that is written around what is in it says so itself.
             let modules = files.nodes_of(file).iter().filter(|node| {
-                language.imports().scope.around == Around::All && node.kind == Kind::Module
+                language.imports().scope.around == Around::All
+                    && node.declaration.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module).join(separator));
             let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();

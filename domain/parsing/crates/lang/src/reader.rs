@@ -4,7 +4,7 @@ use std::{collections::HashMap, ops::Range};
 
 use tree_sitter::Node as Piece;
 
-use crate::{Language, Node};
+use crate::{Declaration, Language};
 
 /// The text of a file, as its language writes it.
 #[derive(Clone, Copy)]
@@ -56,7 +56,7 @@ pub(crate) struct Reader<'a> {
     pub(crate) source: Source<'a>,
     /// The node each syntax declares, by the syntax's id.
     pub(crate) index: HashMap<usize, u32>,
-    pub(crate) nodes: Vec<Node>,
+    pub(crate) nodes: Vec<Declaration>,
     /// The bytes each node is on, by its id.
     pub(crate) bytes: Vec<Range<usize>>,
     /// The bytes of what is marked as test code.

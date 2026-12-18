@@ -107,7 +107,7 @@ fn settle(
 /// when something they extend is not here, and may have it.
 fn inherited(resolver: &Resolver, site: Site, name: &str) -> Option<Resolution> {
     let look = |site: Site, path: &Path| look(resolver, site, path)?.1.declaration();
-    let types = site.from.upward().filter(|one| one.node.kind.is_type());
+    let types = site.from.upward().filter(|one| one.node.declaration.kind.is_type());
     let mut found = types.map(|of| Supertypes::of(resolver, of.id(), &look).member(site, name));
     found.find_map(|found| found).map(|found| found.resolution)
 }

@@ -102,15 +102,15 @@ impl<'a> Scope<'a> {
     /// and where it is written say: neither is known.
     fn enclosing(resolver: &Resolver, from: Declaration<'a>, parts: &[String]) -> Binding<'a> {
         // What is in a type is not called by its name alone.
-        let around =
-            from.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
+        let kind = |one: &Declaration| one.node.declaration.kind;
+        let around = from.upward().filter(|one| !kind(one).is_type() && kind(one) != Kind::Impl);
         for one in around {
             let names: Vec<&str> =
                 one.around().into_iter().chain(parts.iter().map(String::as_str)).collect();
             let Some(node) = resolver.table.nested.get(from.node.file, &names) else {
                 continue;
             };
-            let module = one.node.kind == Kind::Module || one.node.parent.is_none();
+            let module = kind(&one) == Kind::Module || one.node.declaration.parent.is_none();
             return if module { Binding::Declared(node) } else { Binding::Unknown };
         }
         Binding::Unbound

@@ -18,13 +18,13 @@ pub(crate) fn join<'m, 't>(
         node.parent = node.parent.map(|parent| into[parent as usize]);
         let before = node.parent.and_then(|parent| last.get(&parent)).copied();
         let before = before.filter(|before| {
-            let one: &crate::Node = &nodes[*before as usize];
+            let one: &crate::Declaration = &nodes[*before as usize];
             let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
             let takes = node.signature.params.len() == one.signature.params.len();
             called && takes && one.kind == node.kind && one.name == node.name
         });
         if let Some(before) = before {
-            let one: &mut crate::Node = &mut nodes[before as usize];
+            let one: &mut crate::Declaration = &mut nodes[before as usize];
             one.span.last = node.span.last;
             one.signature.attributes.append(&mut node.signature.attributes);
             let bytes: &mut std::ops::Range<usize> = &mut bytes[before as usize];

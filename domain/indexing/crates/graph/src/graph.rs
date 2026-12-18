@@ -2,11 +2,11 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Kind, Language, Node, Part};
+use lang::{Declaration, Kind, Language, Part};
 use source::{Code, Parsed};
 
 use crate::{
-    Package, Reference, Workspace,
+    Node, Package, ParamType, Reference, Workspace,
     file::{File, Files},
     link::{self, Typed},
     signature,
@@ -54,16 +54,15 @@ impl Graph {
         &self.references[file.references.start as usize..file.references.end as usize]
     }
 
-    /// Adds `file` and its `nodes`, whose ids start at 0: they follow the ones here.
-    pub(crate) fn push(&mut self, mut file: File, nodes: Vec<Node>) {
+    /// Adds `file` and its `declarations`, whose ids start at 0: they follow the ones here.
+    pub(crate) fn push(&mut self, mut file: File, declarations: Vec<Declaration>) {
         let (at, first) = (self.files.len() as u32, self.nodes.len() as u32);
-        self.nodes.extend(nodes.into_iter().map(|node| Node {
-            id: first + node.id,
-            parent: node.parent.map(|parent| first + parent),
-            file: at,
-            test: file.test || node.test,
-            ..node
-        }));
+        let placed = declarations.into_iter().map(|declaration| Declaration {
+            id: first + declaration.id,
+            parent: declaration.parent.map(|parent| first + parent),
+            ..declaration
+        });
+        self.nodes.extend(placed.map(|declaration| Node::new(declaration, at, file.test)));
         file.nodes = first..self.nodes.len() as u32;
         file.syntax.iter_mut().for_each(|syntax| syntax.node += first);
         self.files.push(file);
@@ -73,20 +72,20 @@ impl Graph {
     fn sign(&mut self, typed: Typed) {
         let Typed { types, mut owners, outside } = typed;
         for (node, part, of) in types {
-            let signature = &mut self.nodes[node.index()].signature;
+            let found = &mut self.nodes[node.index()].types;
             match part {
-                Part::Param(param) => signature.params[param].of = Some(of.into()),
-                Part::Returns => signature.makes = Some(of.into()),
+                Part::Param(param) => found.params[param] = ParamType::Of(of.into()),
+                Part::Returns => found.makes = Some(of.into()),
             }
         }
         for (node, param) in outside {
-            self.nodes[node.index()].signature.params[param].outside = true;
+            self.nodes[node.index()].types.params[param] = ParamType::Outside;
         }
         owners.sort_unstable();
         for (id, owner) in owners {
             let node = &mut self.nodes[id.index()];
-            node.signature.owner = Some(owner.into());
-            if node.parent != Some(owner.into()) {
+            node.types.owner = Some(owner.into());
+            if node.declaration.parent != Some(owner.into()) {
                 self.owned.entry(owner).or_default().push(id);
             }
         }
@@ -113,7 +112,7 @@ impl Graph {
     #[must_use]
     pub fn inside(&self, node: &Node) -> Vec<&Node> {
         let own = self.nodes_of(&self.files[node.file as usize]).iter();
-        let own = own.filter(|inner| inner.parent == Some(node.id));
+        let own = own.filter(|inner| inner.declaration.parent == Some(node.id));
         let elsewhere = self.owned.get(&Id::of(node)).into_iter().flatten();
         own.chain(elsewhere.map(|at| &self.nodes[at.index()])).collect()
     }
@@ -122,17 +121,16 @@ impl Graph {
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
     pub fn line(&self, node: &Node) -> String {
-        let nodes = self.nodes_of(&self.files[node.file as usize]);
-        let parts = nodes.iter().filter(|part| part.parent == Some(node.id));
-        signature::line(
-            node,
-            parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember)),
-        )
+        let nodes = self.nodes_of(&self.files[node.file as usize]).iter();
+        let parts = nodes.map(|part| &part.declaration).filter(|part| part.parent == Some(node.id));
+        let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
+        signature::line(&node.declaration, parts)
     }
 
     /// What `node` is in, innermost first.
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
+        let outer =
+            |node: &&Node| node.declaration.parent.map(|parent| &self.nodes[parent as usize]);
         std::iter::successors(outer(&node), outer)
     }
 }

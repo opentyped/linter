@@ -5,7 +5,8 @@ mod typed;
 
 use std::{collections::HashMap, slice};
 
-use lang::{Language, Named, Names, Node, Stand, Types};
+use crate::Node;
+use lang::{Language, Named, Names, Stand, Types};
 use manifest::{Dependency, Package, Purpose, Settings, Source};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};

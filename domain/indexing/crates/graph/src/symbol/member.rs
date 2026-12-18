@@ -2,6 +2,8 @@
 
 use std::collections::HashMap;
 
+use lang::Declaration;
+
 use super::Id;
 use crate::file::Files;
 
@@ -13,10 +15,11 @@ impl<'a> MemberMap<'a> {
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut members: HashMap<_, Vec<Id>> = HashMap::new();
         for node in files.nodes {
-            let parent =
-                node.parent.map(Id::from).filter(|parent| files.node(*parent).kind.is_type());
+            let Declaration { parent, name, .. } = &node.declaration;
+            let parent = parent.map(Id::from);
+            let parent = parent.filter(|parent| files.node(*parent).declaration.kind.is_type());
             if let Some(parent) = parent {
-                members.entry((parent, node.name.as_str())).or_default().push(Id::of(node));
+                members.entry((parent, name.as_str())).or_default().push(Id::of(node));
             }
         }
         Self(members)

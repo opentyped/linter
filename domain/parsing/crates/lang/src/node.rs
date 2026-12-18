@@ -4,14 +4,11 @@ use crate::{Kind, Shape};
 
 /// Something declared.
 #[derive(Clone, Debug, Default, Serialize)]
-pub struct Node {
+pub struct Declaration {
     /// Its index in what holds it.
     pub id: u32,
     /// What it is declared in; `None` for a file.
     pub parent: Option<u32>,
-    /// The file it is in, an index into the project's files.
-    #[serde(skip)]
-    pub file: u32,
     /// What it is.
     pub kind: Kind,
     /// Its name; a file's is without its extension.
@@ -45,12 +42,8 @@ pub struct Signature {
     /// What it returns, or the type of a field.
     #[serde(rename = "type")]
     pub kind: Option<String>,
-    /// The node of that, when it is one type of the project, or one or nothing, or an error.
-    pub makes: Option<u32>,
     /// The type it is a member of, wherever it is written.
     pub of: Option<String>,
-    /// The node of that type, when it is one of the project.
-    pub owner: Option<u32>,
     /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
     pub implements: Vec<String>,
     /// Its attributes, decorators or annotations.
@@ -82,14 +75,9 @@ pub struct Param {
     /// Its type, as written.
     #[serde(rename = "type")]
     pub kind: Option<String>,
-    /// The node its type is, when it is one of the project: of `&Wallet`, not of
-    /// `Vec<Wallet>`.
-    pub of: Option<u32>,
-    /// Whether its type is written, and nothing in it is of the project.
-    pub outside: bool,
 }
 
-impl Node {
+impl Declaration {
     /// A `kind` called `name`, of which nothing else is known yet.
     #[must_use]
     pub fn new(kind: Kind, name: &str, span: Span) -> Self {

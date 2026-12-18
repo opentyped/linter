@@ -63,7 +63,7 @@ pub(crate) fn right_inside(
     let of = resolver.table.partial.of(&id);
     let is = |node: &&Id| {
         let inner = Declaration::of(resolver.files, **node);
-        match around.node.parent {
+        match around.node.declaration.parent {
             None => inner.node.file == around.node.file,
             Some(_) => inner.upward().any(|it| of.contains(&it.id())),
         }

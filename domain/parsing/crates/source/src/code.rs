@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
-use lang::{Extract, Kind, Language, Node, Parser, Span};
+use lang::{Declaration, Extract, Kind, Language, Parser, Span};
 use manifest::{Package, Packages, Project};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
@@ -120,7 +120,7 @@ impl<'a> Scanner<'a> {
             // A manifest is a node too: its dependencies are named from it.
             let package = self.packages.iter().find(|package| package.path == *path);
             let node = package.map(|package| {
-                Node::new(
+                Declaration::new(
                     Kind::File,
                     package.manifest.name.as_deref().unwrap_or_default(),
                     Span::default(),

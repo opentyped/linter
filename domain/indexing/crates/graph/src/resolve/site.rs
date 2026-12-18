@@ -1,6 +1,7 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{Binding as Import, Here, Kind, Language, Named, Node, Path, Space, Stand};
+use crate::Node;
+use lang::{Binding as Import, Here, Kind, Language, Named, Path, Space, Stand};
 use word::path::{join, parent};
 
 use crate::symbol::{ArityMap, Declaration, Id};
@@ -64,7 +65,7 @@ impl<'a> Site<'a> {
     /// Whether what is named here can be `one`: where a type is meant, a type of as many others as
     /// `arity` says it has. A language without classes means its modules.
     pub(crate) fn fits(self, one: &Node, arity: &ArityMap) -> bool {
-        let kind = one.kind;
+        let kind = one.declaration.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
         self.role.fits(kind, self.language)
             && counts.is_none_or(|count| arity.of(Id::of(one)) == count)
@@ -78,11 +79,11 @@ impl<'a> Site<'a> {
         }
         let graph = self.from.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).kind));
+        let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).declaration.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
         let alone = |id: &&Id| {
-            let parent = graph.node(**id).parent;
-            parent.is_none_or(|parent| !graph.node(parent.into()).kind.is_type())
+            let parent = graph.node(**id).declaration.parent;
+            parent.is_none_or(|parent| !graph.node(parent.into()).declaration.kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()
@@ -90,7 +91,8 @@ impl<'a> Site<'a> {
 
     /// The qualified name of the module around it.
     pub(crate) fn module(self) -> Vec<String> {
-        let module = |one: &Declaration| matches!(one.node.kind, Kind::Module | Kind::Interface);
+        let module =
+            |one: &Declaration| matches!(one.node.declaration.kind, Kind::Module | Kind::Interface);
         self.upward().find(module).map(Declaration::name).unwrap_or_default()
     }
 
@@ -116,8 +118,10 @@ impl<'a> Site<'a> {
     pub(crate) fn start(self, module: &str) -> Option<String> {
         Some(match self.language.imports().here {
             Here::Module => {
-                let in_file = self.from.upward().filter(|one| one.node.kind == Kind::Module);
-                let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
+                let in_file =
+                    self.from.upward().filter(|one| one.node.declaration.kind == Kind::Module);
+                let mut names: Vec<String> =
+                    in_file.map(|one| one.node.declaration.name.clone()).collect();
                 names.reverse();
                 join(module, &names)
             }

@@ -15,10 +15,13 @@ impl<'a> NestedMap<'a> {
     /// type, and so is a method written outside it.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut declared = HashMap::new();
-        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in files
+            .nodes
+            .iter()
+            .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
         {
             let mut names = files.names_of(node);
-            if let (1, Some(of)) = (names.len(), &node.signature.of) {
+            if let (1, Some(of)) = (names.len(), &node.declaration.signature.of) {
                 names.insert(0, of);
             }
             declared.entry((node.file, names)).or_insert_with(|| Id::of(node));
@@ -33,7 +36,9 @@ impl<'a> NestedMap<'a> {
 
     /// The member `name` of the type `from` is in, or of one around that, in its file.
     pub(crate) fn member(&self, from: Declaration, name: &str) -> Option<Id> {
-        let types = |one: &Declaration| one.node.kind.is_type() || one.node.kind == Kind::Impl;
+        let types = |one: &Declaration| {
+            one.node.declaration.kind.is_type() || one.node.declaration.kind == Kind::Impl
+        };
         from.upward().filter(types).find_map(|of| {
             let mut names = of.around();
             names.push(name);

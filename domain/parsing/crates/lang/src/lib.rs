@@ -23,7 +23,7 @@ pub use extract::Extract;
 pub use kind::Kind;
 pub use language::{Language, Space};
 pub use name::{Binding, Gives, Named, Names, Path, Stand};
-pub use node::{Allow, Node, Param, Signature, Span, Syntax};
+pub use node::{Allow, Declaration, Param, Signature, Span, Syntax};
 pub use parser::Parser;
 pub use shape::Shape;
 pub use typed::{Part, Typed, Types};

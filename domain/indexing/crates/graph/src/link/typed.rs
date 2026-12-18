@@ -3,7 +3,8 @@
 
 use std::{collections::HashMap, ops::Range};
 
-use lang::{Kind, Node, Part, Path, Types};
+use crate::Node;
+use lang::{Kind, Part, Path, Types};
 
 use crate::{
     Name, Reference, Target,
@@ -65,16 +66,18 @@ fn outside(
 fn owners(resolver: &Resolver, at: u32) -> Vec<(Id, Id)> {
     let mut owners: HashMap<Id, Id> = HashMap::new();
     for node in resolver.files.nodes_of(&resolver.files.all[at as usize]) {
-        let (id, parent) = (Id::of(node), node.parent.map(Id::from));
+        let (id, parent) = (Id::of(node), node.declaration.parent.map(Id::from));
         let parent = parent.map(|parent| (parent, resolver.files.node(parent)));
         let owner = match parent {
-            _ if node.kind == Kind::Impl => kind(resolver, id, &node.name),
-            Some((parent, of)) if of.kind.is_type() => Some(parent),
+            _ if node.declaration.kind == Kind::Impl => kind(resolver, id, &node.declaration.name),
+            Some((parent, of)) if of.declaration.kind.is_type() => Some(parent),
             // A field some languages have a method declare is its type's.
-            Some((parent, of)) if of.kind == Kind::Impl || node.kind == Kind::Field => {
+            Some((parent, of))
+                if of.declaration.kind == Kind::Impl || node.declaration.kind == Kind::Field =>
+            {
                 owners.get(&parent).copied()
             }
-            _ => node.signature.of.as_ref().and_then(|of| kind(resolver, id, of)),
+            _ => node.declaration.signature.of.as_ref().and_then(|of| kind(resolver, id, of)),
         };
         owners.extend(owner.map(|owner| (id, owner)));
     }
@@ -91,12 +94,12 @@ fn kind(resolver: &Resolver, node: Id, name: &str) -> Option<Id> {
     let (Name { text, .. }, lead) = look(resolver, site, &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Node| {
-        let rest = text.strip_suffix(node.name.as_str());
+        let rest = text.strip_suffix(node.declaration.name.as_str());
         rest.is_some_and(|rest| !rest.ends_with(is_letter))
     };
     let id = lead.declaration()?;
     let node = files.node(id);
-    Some(id).filter(|_| node.kind.is_type() && qualified(node))
+    Some(id).filter(|_| node.declaration.kind.is_type() && qualified(node))
 }
 
 impl Typed {

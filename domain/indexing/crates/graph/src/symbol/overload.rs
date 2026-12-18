@@ -14,10 +14,12 @@ impl Overloads {
     /// Of each function, whether another of its name is beside it.
     pub(crate) fn new(files: Files) -> Self {
         let mut by_name: HashMap<(u32, Option<u32>, &str), Vec<Id>> = HashMap::new();
-        let called =
-            files.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
+        let called = files
+            .nodes
+            .iter()
+            .filter(|it| matches!(it.declaration.kind, Kind::Function | Kind::Method));
         for node in called {
-            let at = (node.file, node.parent, node.name.as_str());
+            let at = (node.file, node.declaration.parent, node.declaration.name.as_str());
             by_name.entry(at).or_default().push(Id::of(node));
         }
         Self(by_name.into_values().filter(|all| all.len() > 1).flatten().collect())

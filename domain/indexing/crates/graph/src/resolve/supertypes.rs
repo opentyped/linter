@@ -73,11 +73,13 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let files = resolver.files;
         let node = files.node(part);
         let file = &files.all[node.file as usize];
-        let (Some(language), Some(parent)) = (&file.language, node.parent) else {
+        let (Some(language), Some(parent)) = (&file.language, node.declaration.parent) else {
             return Said::Nothing;
         };
         let inherited = language.imports().scope.inherited;
-        let Some(above) = inherited.of(node.kind, &node.signature.implements).get(at) else {
+        let Some(above) =
+            inherited.of(node.declaration.kind, &node.declaration.signature.implements).get(at)
+        else {
             return Said::Nothing;
         };
         let above = above.split('(').next().unwrap_or_default();
@@ -91,11 +93,11 @@ impl<'r, 'a> Supertypes<'r, 'a> {
             arity,
             ..Site::new(Declaration::of(files, parent.into()), language)
         };
-        let kind = |id: Id| files.node(id).kind;
+        let kind = |id: Id| files.node(id).declaration.kind;
         let Some(above) = look(site, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);
         };
-        let first = inherited == Inherited::First && node.kind == Kind::Class;
+        let first = inherited == Inherited::First && node.declaration.kind == Kind::Class;
         if first && kind(above) == Kind::Interface {
             return Said::Interface;
         }

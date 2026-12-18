@@ -3,8 +3,9 @@
 
 use std::{ops::Range, path::Path};
 
+use crate::Node;
 use anyhow::Result;
-use lang::{Kind, Node, Shape, Span};
+use lang::{Kind, Shape, Span};
 
 use super::{Terms, read::read};
 use crate::{File, Graph};
@@ -44,11 +45,11 @@ impl Document {
 
 /// What has a text of its own: a file, and what is declared in it but not in a function.
 fn has_text(nodes: &[Node], first: u32, node: &Node) -> bool {
-    let part = matches!(node.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
+    let part = matches!(node.declaration.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
     let within = |parent: u32| {
-        matches!(nodes[(parent - first) as usize].kind, Kind::Function | Kind::Method)
+        matches!(nodes[(parent - first) as usize].declaration.kind, Kind::Function | Kind::Method)
     };
-    !node.test && !part && !node.parent.is_some_and(within)
+    !node.test && !part && !node.declaration.parent.is_some_and(within)
 }
 
 /// Those of `file`, which says `text`.
@@ -64,16 +65,19 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
         is_above[range(piece.span, lines.len())].fill(true);
     }
     for (at, node) in own.iter().enumerate() {
-        let Range { start, end } = range(node.span, lines.len());
+        let Range { start, end } = range(node.declaration.span, lines.len());
         let above = is_above[..start].iter().rev().take_while(|is| **is).count();
         of[start - above..end].fill(Some(at));
     }
     for node in nodes.iter().filter(|node| node.test) {
-        of[range(node.span, lines.len())].fill(None);
+        of[range(node.declaration.span, lines.len())].fill(None);
     }
     let title = |node: &&Node| {
-        let around = node.parent.map(|parent| &*nodes[(parent - first) as usize].name);
-        format!("{} {}", around.unwrap_or_default(), node.name)
+        let around = node
+            .declaration
+            .parent
+            .map(|parent| &*nodes[(parent - first) as usize].declaration.name);
+        format!("{} {}", around.unwrap_or_default(), node.declaration.name)
     };
     let mut documents: Vec<Document> = own
         .iter()

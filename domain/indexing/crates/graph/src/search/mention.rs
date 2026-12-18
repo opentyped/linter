@@ -34,8 +34,8 @@ impl Mention {
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         // A file is named by its path.
-        let names = graph.nodes.iter().filter(|node| node.parent.is_some());
-        let names: HashSet<&str> = names.map(|node| node.name.as_str()).collect();
+        let names = graph.nodes.iter().filter(|node| node.declaration.parent.is_some());
+        let names: HashSet<&str> = names.map(|node| node.declaration.name.as_str()).collect();
         let wanted = |file: &File| file.language.is_some() && !file.nodes.is_empty();
         read(graph, root, wanted, |file, text| within(graph, file, text, &names))
     }
@@ -46,17 +46,19 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     // What is declared on a line, and what is known to be named there.
     let mut known: HashSet<(u32, &str)> = HashSet::new();
     for node in graph.nodes_of(file) {
-        known.insert((node.span.first, &node.name));
+        known.insert((node.declaration.span.first, &node.declaration.name));
     }
     for (line, to) in graph.references_of(file).iter().filter_map(|it| Some((it.line, it.to?))) {
-        known.insert((line, &graph.nodes[to as usize].name));
+        known.insert((line, &graph.nodes[to as usize].declaration.name));
     }
     let text = uncommented(file, text);
     let lines = text.lines().count() as u32;
     // Those inside others come after them: the last that takes a line has it.
     let mut of = vec![file.nodes.start; lines as usize + 1];
     for node in graph.nodes_of(file) {
-        of[node.span.first.min(lines) as usize..=node.span.last.min(lines) as usize].fill(node.id);
+        of[node.declaration.span.first.min(lines) as usize
+            ..=node.declaration.span.last.min(lines) as usize]
+            .fill(node.id);
     }
     let mut found: BTreeMap<(u32, &str), Mention> = BTreeMap::new();
     for (line, text) in (1..).zip(text.lines()) {

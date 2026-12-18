@@ -1,6 +1,6 @@
 //! The number of a declaration.
 
-use lang::Node;
+use crate::Node;
 
 /// A declaration, by its number across the project: files in path order, then as written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

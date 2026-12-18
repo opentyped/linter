@@ -2,7 +2,8 @@
 
 use std::iter::successors;
 
-use lang::{Binding as Import, Gives, Names, Node, Space};
+use crate::Node;
+use lang::{Binding as Import, Gives, Names, Space};
 
 use super::Id;
 use crate::{File, file::Files};
@@ -37,7 +38,7 @@ impl<'a> Declaration<'a> {
     /// It and those around it, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = Self> {
         successors(Some(self), |one| {
-            one.node.parent.map(|parent| Self::of(one.files, parent.into()))
+            one.node.declaration.parent.map(|parent| Self::of(one.files, parent.into()))
         })
     }
 
@@ -46,7 +47,8 @@ impl<'a> Declaration<'a> {
     pub(crate) fn is_local(self, space: Space, name: &str, at: usize) -> bool {
         let locals = &self.names().locals;
         self.upward().any(|Self { node, .. }| {
-            let mut params = node.signature.params.iter().filter(|_| space == Space::Value);
+            let mut params =
+                node.declaration.signature.params.iter().filter(|_| space == Space::Value);
             params.any(|param| param.name == name)
                 || locals
                     .get(&(node.id, space, name.to_owned()))
@@ -70,8 +72,8 @@ impl<'a> Declaration<'a> {
 
     /// It and what it is in inside its file, by their names, the outermost first; of a file, nothing.
     pub(crate) fn around(self) -> Vec<&'a str> {
-        let around = self.upward().filter(|one| one.node.parent.is_some());
-        let mut names: Vec<&str> = around.map(|one| one.node.name.as_str()).collect();
+        let around = self.upward().filter(|one| one.node.declaration.parent.is_some());
+        let mut names: Vec<&str> = around.map(|one| one.node.declaration.name.as_str()).collect();
         names.reverse();
         names
     }

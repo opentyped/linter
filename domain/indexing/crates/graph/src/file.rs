@@ -2,7 +2,8 @@
 
 use std::{iter::successors, ops::Range, sync::Arc};
 
-use lang::{Allow, Language, Names, Node, Syntax};
+use crate::Node;
+use lang::{Allow, Language, Names, Syntax};
 use word::path::{along, parent};
 
 use crate::symbol::Id;
@@ -80,15 +81,19 @@ impl<'a> Files<'a> {
 
     /// What `node` is in, innermost first.
     pub(crate) fn around(self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = move |node: &&'a Node| node.parent.map(|parent| &self.nodes[parent as usize]);
+        let outer = move |node: &&'a Node| {
+            node.declaration.parent.map(|parent| &self.nodes[parent as usize])
+        };
         successors(outer(&node), outer)
     }
 
     /// The name of `node`, after those of what it is in, the outermost first; not that of its file.
     pub(crate) fn names_of(self, node: &'a Node) -> Vec<&'a str> {
-        let around = self.around(node).filter(|node| node.parent.is_some());
-        let mut names: Vec<&str> =
-            std::iter::once(node).chain(around).map(|node| node.name.as_str()).collect();
+        let around = self.around(node).filter(|node| node.declaration.parent.is_some());
+        let mut names: Vec<&str> = std::iter::once(node)
+            .chain(around)
+            .map(|node| node.declaration.name.as_str())
+            .collect();
         names.reverse();
         names
     }

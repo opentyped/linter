@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use lang::{Here, Kind, Language, Node};
+use crate::Node;
+use lang::{Here, Kind, Language};
 
 use super::Id;
 use crate::file::Files;
@@ -14,18 +15,23 @@ impl<'a> QualifiedMap<'a> {
     /// Every node by its qualified name, in languages where that says what it is.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut known: HashMap<(&'a str, String), Vec<Id>> = HashMap::new();
-        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in files
+            .nodes
+            .iter()
+            .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
         {
             let language = files.all[node.file as usize].language.as_ref();
             let Some(language) = language.filter(|it| it.imports().here == Here::Anywhere) else {
                 continue;
             };
             let around: Vec<&Node> =
-                files.around(node).filter(|node| node.parent.is_some()).collect();
+                files.around(node).filter(|node| node.declaration.parent.is_some()).collect();
             // What is written for something is called through that.
-            let makes = language.imports().scope.types.makes && node.kind == Kind::Method;
-            let made = around.first().filter(|of| makes && of.name == node.name);
-            if made.is_some() || around.iter().any(|node| node.kind == Kind::Impl) {
+            let makes =
+                language.imports().scope.types.makes && node.declaration.kind == Kind::Method;
+            let made =
+                around.first().filter(|of| makes && of.declaration.name == node.declaration.name);
+            if made.is_some() || around.iter().any(|node| node.declaration.kind == Kind::Impl) {
                 continue;
             }
             let mut names = files.names_of(node);

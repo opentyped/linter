@@ -28,8 +28,8 @@ impl PartialMap {
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
                 let node = files.node(id);
-                if node.kind.is_type() {
-                    let same = (node.kind, arity.of(id), bound(node.file));
+                if node.declaration.kind.is_type() {
+                    let same = (node.declaration.kind, arity.of(id), bound(node.file));
                     types.entry(same).or_default().push(id);
                 }
             }
