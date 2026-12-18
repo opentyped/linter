@@ -5,7 +5,7 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Config, Finding, Line, Path, Project, Verdict};
+use sdk::{Config, Finding, Line, Path, Place, Project, Verdict};
 use serde_json::Value;
 
 /// What it ends with when all it has to say is what it found.
@@ -14,7 +14,7 @@ const FOUND: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/eslint";
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let paths = config.words()?;
     if paths.is_empty() {
         return Err("`eslint` takes what it is to look at".into());
@@ -22,7 +22,7 @@ fn check(config: &Config, project: &Project) -> Verdict {
     let paths = paths.iter().map(String::as_str);
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
     let mut found = Vec::new();
-    for directory in &project.layer.instances {
+    for directory in &place.instances {
         let output = project.run(PROGRAM, &args, directory)?;
         if !matches!(output.status, 0 | FOUND) {
             found.push(output.failed("eslint"));

@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, File, Finding, Kind, Line, Project, Refusal, Shape, Verdict};
+use sdk::{Config, File, Finding, Kind, Line, Place, Project, Refusal, Shape, Verdict};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
@@ -31,12 +31,12 @@ impl Body<'_> {
 /// A body, and a place in it.
 type Start = (usize, usize);
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let least: usize = config.prop("lines")?;
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
-    let bodies = project.code().map(bodies);
+    let bodies = place.code.iter().map(|path| bodies(project.file(path)));
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();

@@ -13,12 +13,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Refusal, Verdict};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Line, Path, Place, Project, Refusal, Selection,
+    Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         let nodes = file.declarations();
         for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {

@@ -9,12 +9,15 @@
 //! several, each in a file of its own. What another package writes for it, as its own trait, cannot be moved, and is
 //! left.
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Verdict};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Line, Path, Place, Project, Selection, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+    let kinds = project.kinds(config.word()?, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         let types =
             file.declarations().into_iter().filter(|it| word::matches(&kinds, it.kind.word()));

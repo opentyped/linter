@@ -9,12 +9,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Dependency, Finding, Line, Offer, Path, Project, Purpose, Source, Verdict};
+use sdk::{
+    Config, Dependency, Finding, Line, Offer, Path, Place, Project, Purpose, Source, Verdict,
+};
 
-fn check(_: &Config, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
     let mut taken = BTreeSet::new();
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let offers = file.manifest().offers();
         let needed = if offers.is_empty() { Vec::new() } else { file.manifest().dependencies() };
         for (one, (root, offer)) in needed.iter().filter_map(|one| Some((one, has(&offers, one)?)))

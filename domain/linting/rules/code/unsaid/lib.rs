@@ -9,16 +9,19 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, File, Finding, Line, Project, Refusal, Shape, Verdict};
+use sdk::{
+    Config, File, Filter, Finding, Line, Place, Project, Refusal, Selection, Shape, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let words = config.words()?;
     let path: Option<String> = config.prop("path")?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".into());
     }
-    let (files, mut found) = project.matching(project.files(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         let mut said = BTreeSet::new();
         for (line, text) in texts(file)? {

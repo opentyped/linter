@@ -11,13 +11,16 @@
 //! `own=#true` asks for something of its own: one that has nothing but a reference to another type
 //! of the project is functions about that one, and they are its.
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Project, Reference, Verdict};
+use sdk::{
+    Config, Declaration, Filter, Finding, Kind, Line, Place, Project, Reference, Selection, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+    let kinds = project.kinds(config.word()?, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
-    let (paths, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let paths = paths.iter().map(|path| project.file(path));
     for file in paths {
         let all = file.declarations();
         let nodes = all.iter().filter(|node| word::matches(&kinds, node.kind.word())).cloned();

@@ -6,7 +6,7 @@ use crate::{
     Path as RepositoryPath, Refusal,
     bindings::opentyped::linter::{
         code::{self, Declaration, Kind, Piece, Reference},
-        files::{self, Place},
+        files::{self, Place as Instance},
         packages::Package,
     },
     known::Known,
@@ -57,7 +57,7 @@ impl File<'_> {
 
     /// The layers it is in, outermost first.
     #[must_use]
-    pub fn places(self) -> Vec<Place> {
+    pub fn places(self) -> Vec<Instance> {
         self.known.places(self.path.text())
     }
 }

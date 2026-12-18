@@ -11,9 +11,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, File, Finding, Line, Place, Project, Verdict};
+use sdk::{Allowed, Config, File, Finding, Instance, Layer, Line, Place, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let globs = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     let [to] = config.children() else { return Err(SHAPE.into()) };
@@ -21,15 +21,18 @@ fn check(config: &Config, project: &Project) -> Verdict {
     if globs.is_empty() || to.name != "to" || layers.names.is_empty() {
         return Err(SHAPE.into());
     }
-    if let Some(odd) = layers.names.iter().find(|layer| !project.layer.within.contains(layer)) {
+    if let Some(odd) =
+        layers.names.iter().find(|layer| !place.inside.contains(&Layer::from(layer.as_str())))
+    {
         return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let uses = uses(file, &globs);
         let places = file.places();
-        let inside = places.get(project.layer.names.len()..).unwrap_or_default();
-        if uses.is_empty() || layers.has(|layer| Place::are_in(inside, layer)) {
+        let inside = places.get(place.layer.depth()..).unwrap_or_default();
+        if uses.is_empty() || layers.has(|layer| Instance::are_in(inside, layer)) {
             continue;
         }
         found.extend(uses.into_iter().map(|(line, text)| {

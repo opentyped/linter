@@ -14,18 +14,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, File, Finding, Line, Path, Project, Reference, Shape, Target, Verdict};
+use sdk::{Config, File, Finding, Line, Path, Place, Project, Reference, Shape, Target, Verdict};
 
-fn check(_: &Config, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for file in project.code() {
+    for path in &place.code {
+        let file = project.file(path);
         let Some(package) = file.package() else { continue };
         let names = file.references().into_iter();
         let names = names.flat_map(|named| what(project, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
     let mut found = Vec::new();
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let own = file.package().filter(|own| own.called_so && own.manifest == file.path.text());
         if own.is_none() {
             continue;
@@ -40,7 +42,7 @@ fn check(_: &Config, project: &Project) -> Verdict {
         if unused.is_empty() {
             continue;
         }
-        let texts = written(project, file.path.text());
+        let texts = written(place, project, file.path.text());
         let left =
             unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, &one.name.text)));
         found.extend(left.map(|stated| {
@@ -54,9 +56,9 @@ fn check(_: &Config, project: &Project) -> Verdict {
 }
 
 /// The texts in the code of the package with this `manifest`, without what is around them.
-fn written(project: &Project, manifest: &str) -> Vec<String> {
-    let own =
-        project.code().filter(|file| file.package().is_some_and(|it| it.manifest == manifest));
+fn written(place: &Place, project: &Project, manifest: &str) -> Vec<String> {
+    let own = place.code.iter().map(|path| project.file(path));
+    let own = own.filter(|file| file.package().is_some_and(|it| it.manifest == manifest));
     let pieces = own.flat_map(File::pieces).filter(|piece| piece.shape == Shape::Literal);
     pieces.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }

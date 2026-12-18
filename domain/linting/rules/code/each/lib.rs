@@ -15,11 +15,13 @@ mod pattern;
 mod select;
 
 use each::Each;
-use sdk::{Config, Kind, Project, Verdict};
+use sdk::{Config, Filter, Kind, Place, Project, Selection, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
-    let each = Each::read(config, project)?;
-    let (paths, mut found) = project.matching(project.code(), each.select.path.as_deref());
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+    let each = Each::read(config, place, project)?;
+    let Selection { paths, findings: mut found } =
+        Filter::from(each.select.path.clone()).select(&place.code);
+    let paths = paths.iter().map(|path| project.file(path));
     for file in paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
             file.tells(*kind)?;

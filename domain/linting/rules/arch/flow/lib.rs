@@ -18,11 +18,12 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Instance, Line, Path, Place, Project, Verdict};
 
-fn check(_: &Config, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let places = file.places();
         let Some(own) = places.last().and_then(|place| place.level) else {
             silent.extend(places.first().map(|place| place.layer.clone()));
@@ -57,7 +58,7 @@ fn check(_: &Config, project: &Project) -> Verdict {
     Ok(found)
 }
 
-fn names(places: &[Place]) -> String {
+fn names(places: &[Instance]) -> String {
     places.iter().map(|place| place.layer.as_str()).collect::<Vec<_>>().join("/")
 }
 

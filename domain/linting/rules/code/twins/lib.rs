@@ -8,15 +8,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, File, Finding, Kind, Line, Path, Project, Verdict};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let fields: Option<usize> = config.prop("fields")?;
     let members: Option<usize> = config.prop("members")?;
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".into());
     }
-    let nodes: Vec<Declaration> = project.code().flat_map(File::declarations).collect();
+    let nodes: Vec<Declaration> =
+        place.code.iter().flat_map(|path| project.file(path).declarations()).collect();
     let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
     let members = members.map(|least| twins(&nodes, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())

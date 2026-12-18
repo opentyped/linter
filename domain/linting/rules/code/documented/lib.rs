@@ -7,16 +7,18 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, File, Finding, Project, Shape, Verdict};
+use sdk::{Config, File, Filter, Finding, Place, Project, Selection, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let globs = config.words()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
     if globs.is_empty() {
         return Err("`documented` takes the files that say what something is".into());
     }
-    let (files, mut found) = project.matching(project.code(), Some(&globs.join("|")));
+    let Selection { paths, findings: mut found } =
+        Filter::from(Some(globs.join("|"))).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         let wrong = match said(file) {
             0 => "does not start with what it is for".to_owned(),

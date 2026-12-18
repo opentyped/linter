@@ -6,12 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Line, Path, Project, Shape, Verdict};
+use sdk::{Config, Finding, Line, Path, Place, Project, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let length: usize = config.prop("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&Path, u32)>> = BTreeMap::new();
-    for file in project.code() {
+    for path in &place.code {
+        let file = project.file(path);
         let literals = file.pieces().into_iter().filter(|piece| {
             // An attribute takes a literal, and no name for one.
             let is = piece.shape == Shape::Literal && !piece.attribute;

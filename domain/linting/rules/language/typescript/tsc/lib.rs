@@ -7,14 +7,14 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Output, Path, Project, Verdict};
+use sdk::{Config, Finding, Line, Output, Path, Place, Project, Verdict};
 
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/tsc";
 
-fn check(_: &Config, project: &Project) -> Verdict {
+fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
     let mut found = Vec::new();
-    for directory in &project.layer.instances {
+    for directory in &place.instances {
         let args = ["--noEmit", "--pretty", "false", "--listFiles"];
         let output = project.run(PROGRAM, &args, directory)?;
         let errors: Vec<Finding> =
@@ -26,11 +26,10 @@ fn check(_: &Config, project: &Project) -> Verdict {
         let seen: BTreeSet<Path> = seen.collect();
         // Where it did not run at all, that is what is wrong.
         let ran = output.status == 0 || !errors.is_empty();
-        let own = project.code().filter(|file| ran && is_own(directory, file.path));
-        found.extend(own.filter(|file| !seen.contains(file.path)).map(|file| {
+        let own = place.code.iter().filter(|path| ran && is_own(directory, path));
+        found.extend(own.filter(|path| !seen.contains(*path)).map(|path| {
             let message = "is not read by `tsc`: it passes whatever it says".to_owned();
-            Finding::at(file.path, None, message)
-                .hint("have the `include` of tsconfig.json have it")
+            Finding::at(path, None, message).hint("have the `include` of tsconfig.json have it")
         }));
         found.extend(errors);
     }

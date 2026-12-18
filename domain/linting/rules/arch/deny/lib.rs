@@ -6,16 +6,17 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Line, Project, Verdict};
+use sdk::{Config, Finding, Line, Place, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let denied = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
         return Err("`deny` denies nothing".into());
     }
     let mut found = Vec::new();
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let mut told = BTreeSet::new();
         // What the project declares itself is not what is denied by its name.
         for reference in file.references().into_iter().filter(|reference| !reference.is_own()) {

@@ -5,18 +5,18 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Allowed, Config, Dependency, File, Finding, Line, Project, Source, Verdict};
+use sdk::{Allowed, Config, Dependency, File, Finding, Line, Place, Project, Source, Verdict};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
     if let Some(odd) = allowed.names.iter().find(|origin| !ALL.contains(&origin.as_str())) {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());
     }
     let mut found = Vec::new();
-    for (file, one) in project.files().flat_map(taken) {
-        let Some((origin, place)) = place(&one.source) else { continue };
+    for (file, one) in place.files.iter().flat_map(|path| taken(project.file(path))) {
+        let Some((origin, place)) = origin(&one.source) else { continue };
         if !allowed.has(|allowed| allowed == origin) {
             let message = format!("takes `{}` from {place}", one.package);
             let hint = format!("from here: {}", allowed.listed());
@@ -33,7 +33,7 @@ fn taken(file: File) -> impl Iterator<Item = (File, Dependency)> {
 }
 
 /// What the spec calls `source`, and how to say where that is; nothing when it is not known.
-fn place(source: &Source) -> Option<(&'static str, &str)> {
+fn origin(source: &Source) -> Option<(&'static str, &str)> {
     match source {
         Source::Registry => Some((ALL[0], "the registry")),
         Source::Directory(path) => Some((ALL[1], path)),

@@ -8,12 +8,16 @@
 //! Its argument is the kinds of types that can have methods. One that takes several things, a
 //! list of them, or a type from elsewhere, belongs to none of them.
 
-use sdk::{Config, Declaration, Declared, Finding, Kind, Line, Path, Project, Verdict};
+use sdk::{
+    Config, Declaration, Declared, Filter, Finding, Kind, Line, Path, Place, Project, Selection,
+    Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+    let kinds = project.kinds(config.word()?, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
             let of = taken(function).filter(|of| word::matches(&kinds, of.kind.word()));

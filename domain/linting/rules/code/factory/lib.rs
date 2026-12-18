@@ -9,12 +9,16 @@
 //! an error are all one `T`. What takes something of the project turns one thing into another, and
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
-use sdk::{Config, Declaration, Declared, Finding, Kind, Line, Path, Project, Verdict};
+use sdk::{
+    Config, Declaration, Declared, Filter, Finding, Kind, Line, Path, Place, Project, Selection,
+    Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Verdict {
-    let kinds = project.kinds(config.word()?)?;
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
+    let kinds = project.kinds(config.word()?, place)?;
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     for file in files {
         for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
             let of = made(function).filter(|of| word::matches(&kinds, of.kind.word()));

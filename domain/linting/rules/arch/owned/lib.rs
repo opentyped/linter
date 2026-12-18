@@ -6,11 +6,12 @@
 //! layer "sdk" "sdk/*" { owned }
 //! ```
 
-use sdk::{Config, File, Finding, Project, Verdict};
+use sdk::{Config, File, Finding, Place, Project, Verdict};
 
-fn check(_: &Config, project: &Project) -> Verdict {
-    let depth = project.layer.names.len();
-    let lost = project.code().filter(|file| file.places().len() <= depth);
+fn check(_: &Config, place: &Place, project: &Project) -> Verdict {
+    let depth = place.layer.depth();
+    let lost = place.code.iter().map(|path| project.file(path));
+    let lost = lost.filter(|file| file.places().len() <= depth);
     let tell = |file: File| {
         let found = Finding::at(file.path, None, "is in no layer");
         found.hint("move it into a layer, or name its layer in arch.spec")

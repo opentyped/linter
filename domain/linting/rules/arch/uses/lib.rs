@@ -14,22 +14,25 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Allowed, Config, File, Finding, Line, Path, Place, Project, Reference, Refusal, Verdict,
+    Allowed, Config, File, Finding, Instance, Line, Path, Place, Project, Reference, Refusal,
+    Verdict,
 };
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
-    let layer = project.layer.names.last().ok_or("`uses` belongs in a layer")?;
-    order(&allowed.names, layer, &project.layer.beside)?;
+    let layer = place.layer.name().ok_or("`uses` belongs in a layer")?;
+    let beside: Vec<String> = place.beside.iter().map(ToString::to_string).collect();
+    order(&allowed.names, layer, &beside)?;
     let hint = match allowed.names.as_slice() {
         [] => format!("`{layer}` may use no other layer"),
         _ => format!("`{layer}` may use {}", allowed.listed()),
     };
     let mut found = Vec::new();
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         // A file is told once of each thing it should not use.
         let mut told = BTreeSet::new();
-        for (all, reference) in used(project, file) {
+        for (all, reference) in used(place, project, file) {
             let place = all[0].last().map(|place| place.instance.clone());
             if is_allowed(&allowed, &all) || !told.insert(place) {
                 continue;
@@ -44,8 +47,8 @@ fn check(config: &Config, project: &Project) -> Verdict {
 }
 
 /// Whether one of `all` may be used: what is named may be in any of them.
-fn is_allowed(allowed: &Allowed, all: &[Vec<Place>]) -> bool {
-    all.iter().any(|to| allowed.has(|name| Place::are_in(to, name)))
+fn is_allowed(allowed: &Allowed, all: &[Vec<Instance>]) -> bool {
+    all.iter().any(|to| allowed.has(|name| Instance::are_in(to, name)))
 }
 
 /// Layers are written the most generic first, so what one may use is above it: the spec reads
@@ -66,14 +69,14 @@ fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refus
     Ok(())
 }
 
-fn names(places: &[Place]) -> String {
+fn names(places: &[Instance]) -> String {
     places.iter().map(|place| place.layer.as_str()).collect::<Vec<_>>().join("/")
 }
 
 /// What `file` names in other layers beside its own, or in others of its own: the layers it is
 /// in from there on, of each file it may be in. Where one of those is no other, it may be that.
-fn used(project: &Project, file: File) -> Vec<(Vec<Vec<Place>>, Reference)> {
-    let (here, depth) = (file.places(), project.layer.names.len() - 1);
+fn used(place: &Place, project: &Project, file: File) -> Vec<(Vec<Vec<Instance>>, Reference)> {
+    let (here, depth) = (file.places(), place.layer.depth() - 1);
     let other = |to: &String| {
         let there = project.file(&Path::from(to.as_str())).places();
         let same = |at: usize| there.get(at).map(|it| &it.instance) == Some(&here[at].instance);
@@ -81,7 +84,7 @@ fn used(project: &Project, file: File) -> Vec<(Vec<Vec<Place>>, Reference)> {
         Some(there[depth..].to_vec())
     };
     let all = |reference: Reference| {
-        let all: Option<Vec<Vec<Place>>> = reference.target.files().iter().map(other).collect();
+        let all: Option<Vec<Vec<Instance>>> = reference.target.files().iter().map(other).collect();
         all.filter(|all| !all.is_empty()).map(|all| (all, reference))
     };
     file.references().into_iter().filter_map(all).collect()

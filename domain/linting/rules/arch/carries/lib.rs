@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, File, Finding, Line, Path, Project, Purpose, Source, Verdict};
+use sdk::{Allowed, Config, File, Finding, Line, Path, Place, Project, Purpose, Source, Verdict};
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.
 struct Way {
@@ -17,11 +17,12 @@ struct Way {
     through: Vec<String>,
 }
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {}", allowed.listed());
-    for file in project.files() {
+    for path in &place.files {
+        let file = project.file(path);
         let carried = carried(project, file).into_iter();
         let wrong = carried.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
         found.extend(wrong.map(|(name, way)| {

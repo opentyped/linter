@@ -9,12 +9,13 @@
 //!
 //! What is not is a mistake, generated code, or a package nobody declared.
 
-use sdk::{Allowed, Config, File, Finding, Line, Project, Reference, Target, Verdict};
+use sdk::{Allowed, Config, File, Finding, Line, Place, Project, Reference, Target, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let own = Allowed::from(config.words()?);
     let mut found = Vec::new();
-    for file in project.code() {
+    for path in &place.code {
+        let file = project.file(path);
         let lost = lost(file);
         let lost = lost.filter(|named| !own.has(|glob| is(glob, named)));
         found.extend(lost.map(|named| {

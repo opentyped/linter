@@ -11,7 +11,10 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Declaration, File, Finding, Kind, Path, Piece, Project, Shape, Verdict};
+use sdk::{
+    Config, Declaration, File, Filter, Finding, Kind, Path, Piece, Place, Project, Selection,
+    Shape, Verdict,
+};
 
 /// How many of the heaviest are named.
 const NAMED: usize = 5;
@@ -24,11 +27,12 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
-    let (files, mut found) = project.matching(project.code(), path.as_deref());
+    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let files = paths.iter().map(|path| project.file(path));
     let mut packages: BTreeMap<String, Vec<Weight>> = BTreeMap::new();
     for file in files {
         let Some(package) = file.package() else { continue };

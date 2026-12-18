@@ -10,9 +10,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Verdict};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Verdict {
+fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let words = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
@@ -27,16 +27,16 @@ fn check(config: &Config, project: &Project) -> Verdict {
         Finding::at(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
-    let paths = project.files().flat_map(|file| parts(project, file.path.text()));
+    let paths = place.files.iter().flat_map(|path| parts(place, path.text()));
     for path in paths.collect::<BTreeSet<_>>() {
         let name = path.rsplit('/').next().unwrap_or_default();
         // What a file ends in says its format.
-        let stem =
-            name.rsplit_once('.').filter(|_| project.files().any(|it| it.path.text() == path));
+        let stem = name.rsplit_once('.').filter(|_| place.files.iter().any(|it| it.text() == path));
         let stem = stem.map_or(name, |(stem, _)| stem);
         found.extend(vague(stem).map(|word| tell(&Path::from(path), None, name, &word)));
     }
-    for file in project.code() {
+    for path in &place.code {
+        let file = project.file(path);
         let nodes = file.declarations().into_iter().filter(is_named);
         found.extend(nodes.filter_map(|node| {
             Some(tell(file.path, Some(Line::from(node.line)), &node.name, &vague(&node.name)?))
@@ -46,9 +46,8 @@ fn check(config: &Config, project: &Project) -> Verdict {
 }
 
 /// `path` and every directory it is in that is of the layer: what is above is not called here.
-fn parts<'a>(project: &'a Project, path: &'a str) -> impl Iterator<Item = &'a str> {
-    let instances =
-        || project.layer.instances.iter().filter(|instance| path.starts_with(instance.text()));
+fn parts<'a>(place: &'a Place, path: &'a str) -> impl Iterator<Item = &'a str> {
+    let instances = || place.instances.iter().filter(|instance| path.starts_with(instance.text()));
     let start = instances().map(|instance| instance.text().len()).max().unwrap_or_default();
     let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
     directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
