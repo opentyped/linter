@@ -1,8 +1,8 @@
 use crate::answer::Code;
 
-/// The room left for code in one answer, in bytes: more at once is not read.
+/// The room left for code in one answer, in characters: more at once is not read.
 pub(crate) struct Budget {
-    /// How many bytes.
+    /// How many characters.
     left: usize,
 }
 
@@ -12,7 +12,7 @@ impl Budget {
 
     /// `text`, where there is room left for it, which it then takes; else that there is none.
     pub(crate) fn take(&mut self, text: String) -> Code {
-        match self.left.checked_sub(text.len()) {
+        match self.left.checked_sub(text.chars().count()) {
             Some(left) => {
                 self.left = left;
                 Code::Whole(text)

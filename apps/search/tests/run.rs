@@ -247,6 +247,17 @@ fn gives_whole_what_is_under_sixty_lines() -> Result<()> {
     Ok(())
 }
 
+/// The room for code is counted in characters: a function of 13 000, in twice as many bytes, has room.
+#[test]
+fn counts_the_room_in_characters() -> Result<()> {
+    let place = made("room")?;
+    let line = format!("    left = \"{}\"\n", "ü".repeat(260));
+    write(place.join("wide.py"), format!("def wide():\n{}", line.repeat(50)))?;
+    let explored = ask(&place, &["explore", "wide"])?;
+    assert!(explored.lines().any(|it| it == "1\tdef wide():"), "{explored}");
+    Ok(())
+}
+
 #[test]
 fn a_note_is_of_one_thing_and_stays() -> Result<()> {
     let place = made("kept")?;
