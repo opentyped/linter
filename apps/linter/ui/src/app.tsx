@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Header } from "./header";
+import { type Grouping, home } from "./map/box";
 import type { Picked } from "./map/draw";
+import { arrange, type Layout } from "./map/layout";
 import { Legend } from "./map/legend";
 import { Map } from "./map/map";
 import { Inside } from "./panel/box";
@@ -11,8 +13,6 @@ import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
 import { Search } from "./panel/search";
 import { Strays } from "./panel/stray";
-import { type Grouping, home } from "./repo/box";
-import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
 import type { Tie } from "./repo/tie";
 import { hues, theme } from "./theme";

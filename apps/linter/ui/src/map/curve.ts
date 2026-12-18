@@ -1,7 +1,7 @@
 // The way an arrow takes from one box to another: out of the bottom, into the top.
 
-import type { Flow } from "../repo/box";
-import type { Rect } from "../repo/layout";
+import type { Flow } from "./box";
+import type { Rect } from "./layout";
 
 export type Point = [number, number];
 

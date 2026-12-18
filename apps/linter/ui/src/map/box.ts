@@ -2,8 +2,8 @@
 // the packages they reach into, and the files of each. And what a box has to do with the
 // packages around it.
 
-import type { File, Repo } from "./read";
-import { type Tie, tally } from "./tie";
+import type { File, Repo } from "../repo/read";
+import { type Tie, tally } from "../repo/tie";
 
 export type Grouping = "package" | "cluster";
 

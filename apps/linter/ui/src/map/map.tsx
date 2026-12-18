@@ -2,9 +2,9 @@ import { OrthographicView, type OrthographicViewState } from "@deck.gl/core";
 import DeckGL from "@deck.gl/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Layout, Rect } from "../repo/layout";
 import type { Theme } from "../theme";
 import { draw, pick, type Picked } from "./draw";
+import type { Layout, Rect } from "./layout";
 
 type Props = {
   layout: Layout;
