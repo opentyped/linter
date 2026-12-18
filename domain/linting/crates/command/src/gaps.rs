@@ -110,7 +110,7 @@ fn lost_imports(graph: &Graph) -> Vec<String> {
         };
         let lost = named.iter().filter(|one| one.imported && one.target == Target::Unknown);
         for one in lost {
-            let name = one.name.whole();
+            let name = one.name.module();
             *counts.entry(&name[..start(name)]).or_default() += 1;
         }
     }
@@ -128,7 +128,7 @@ fn unsure_imports(graph: &Graph) -> Vec<String> {
         for one in named.iter().filter(|one| one.imported) {
             let Target::File(to) = one.target else { continue };
             if manifests.contains(&*graph.files[to as usize].path) {
-                *counts.entry(one.name.whole()).or_default() += 1;
+                *counts.entry(one.name.module()).or_default() += 1;
             }
         }
     }

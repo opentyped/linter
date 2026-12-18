@@ -5,14 +5,14 @@ use std::collections::HashSet;
 use lang::{Inherited, Kind, Path};
 
 use crate::{
-    name::Role,
-    scope::Site,
-    scope::{Lead, Whole},
+    resolve::Resolution,
+    resolve::Role,
+    resolve::Site,
     symbol::{Declaration, Table},
 };
 
 /// What the types around a name extend, up to the last that is here.
-pub(crate) struct Ancestry<'i, 'a> {
+pub(crate) struct Supertypes<'i, 'a> {
     pub(crate) table: &'i Table<'a>,
     /// Where the name is written.
     pub(crate) site: Site<'i>,
@@ -20,10 +20,10 @@ pub(crate) struct Ancestry<'i, 'a> {
     pub(crate) look: &'i dyn Fn(Site, &Path) -> Option<u32>,
 }
 
-impl Ancestry<'_, '_> {
+impl Supertypes<'_, '_> {
     /// What `name` is of what the types around `node` inherit, the innermost first. It is not known
     /// when something they extend is not here, and may have it.
-    pub(crate) fn above(&self, node: u32, name: &str) -> Option<Whole> {
+    pub(crate) fn above(&self, node: u32, name: &str) -> Option<Resolution> {
         let around = Declaration::of(self.table, node).upward().map(|one| one.node);
         for of in around.filter(|node| node.kind.is_type()) {
             let found = self.inherits(of.id, name, &mut HashSet::new());
@@ -35,7 +35,12 @@ impl Ancestry<'_, '_> {
     }
 
     /// What `name` is of what the type `of` inherits.
-    pub(crate) fn inherits(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Whole> {
+    pub(crate) fn inherits(
+        &self,
+        of: u32,
+        name: &str,
+        seen: &mut HashSet<u32>,
+    ) -> Option<Resolution> {
         if !seen.insert(of) {
             return None;
         }
@@ -43,7 +48,7 @@ impl Ancestry<'_, '_> {
     }
 
     /// The same, of what the part of it at `of` says it extends.
-    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Whole> {
+    fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Resolution> {
         let node = &self.table.files.nodes[of as usize];
         let file = &self.table.files.all[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
@@ -67,7 +72,7 @@ impl Ancestry<'_, '_> {
             let above =
                 above.filter(|above| self.table.files.nodes[*above as usize].kind.is_type());
             let Some(above) = above else {
-                return Some(Whole::named(Vec::new()));
+                return Some(Resolution::named(Vec::new()));
             };
             let is = |id: u32| self.table.files.nodes[id as usize].kind;
             if inherited == Inherited::First
@@ -81,7 +86,7 @@ impl Ancestry<'_, '_> {
             let own = parts.flat_map(|part| self.table.members.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
-                return Some(Whole::found(self.table, &own));
+                return Some(Resolution::found(self.table, &own));
             }
             self.inherits(above, name, seen)
         }))
@@ -89,10 +94,10 @@ impl Ancestry<'_, '_> {
 }
 
 /// The first of `all` that is certain, or else that it is not known, when one says so.
-fn surest(all: impl Iterator<Item = Option<Whole>>) -> Option<Whole> {
+fn surest(all: impl Iterator<Item = Option<Resolution>>) -> Option<Resolution> {
     let mut unknown = None;
     for found in all.flatten() {
-        if !matches!(found.lead, Lead::Unknown) {
+        if !found.lead.is_unknown() {
             return Some(found);
         }
         unknown = Some(found);

@@ -10,7 +10,7 @@ use crate::file::Files;
 pub(crate) struct QualifiedMap<'a>(HashMap<(&'a str, String), Vec<u32>>);
 
 impl<'a> QualifiedMap<'a> {
-    /// Every node by its whole name, in languages where that says what it is.
+    /// Every node by its qualified name, in languages where that says what it is.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
         for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
@@ -37,13 +37,13 @@ impl<'a> QualifiedMap<'a> {
         Self(known)
     }
 
-    /// Every node that `name` is the whole name of.
+    /// Every node that `name` is the qualified name of.
     pub(crate) fn named(&self, language: &Language, name: &[String]) -> Vec<u32> {
         let name = name.join(&language.imports().separator);
         self.0.get(&(language.family(), name)).cloned().unwrap_or_default()
     }
 
-    /// The nodes of each whole name.
+    /// The nodes of each qualified name.
     pub(crate) fn all(&self) -> impl Iterator<Item = &Vec<u32>> {
         self.0.values()
     }

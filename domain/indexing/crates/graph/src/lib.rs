@@ -4,13 +4,8 @@
 //! What a name refers to is worked out from paths and imports, never from types: a method
 //! called on a value is not an edge. A name that cannot be placed is [`Target::Unknown`].
 
-mod ancestry;
-mod anywhere;
 mod coupling;
 mod file;
-mod imported;
-mod index;
-mod memo;
 mod mention;
 mod module;
 mod name;
@@ -18,8 +13,7 @@ mod outline;
 mod package;
 mod project;
 mod reference;
-mod scope;
-mod sight;
+mod resolve;
 mod signature;
 mod symbol;
 mod target;

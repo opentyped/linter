@@ -6,32 +6,32 @@ use lang::{Binding as Import, Gives, Here, Named, Path, Stand};
 use manifest::Settings;
 
 use crate::{
-    Name, Package, Reference,
-    ancestry::Ancestry,
-    anywhere::Anywhere,
+    Name, Package, Reference, Target,
     file::Files,
-    imported::Imported,
-    memo::{Memo, Opened, kept},
     module::Modules,
-    name::Role,
     package::{AliasMap, Packages},
-    scope::{Binding, Lead, Scope, Site, only},
+    resolve::Locator,
+    resolve::QualifiedLookup,
+    resolve::Role,
+    resolve::Supertypes,
+    resolve::{Binding, Lead, Scope, Site, only},
+    resolve::{GlobKey, Memo, kept},
     symbol::{Declaration, Table},
 };
 
 /// Everything names are looked up in.
-pub(crate) struct Index<'a> {
+pub(crate) struct Resolver<'a> {
     pub(crate) table: Table<'a>,
     pub(crate) modules: Modules<'a>,
     pub(crate) packages: Packages<'a>,
     aliases: AliasMap<'a>,
     /// What names came to with everything of something.
-    opened: Memo<Opened, Option<Lead>>,
+    opened: Memo<GlobKey, Option<Lead>>,
     /// What imports of everything are of, by where each is kept.
     sources: Memo<usize, Vec<String>>,
 }
 
-impl<'a> Index<'a> {
+impl<'a> Resolver<'a> {
     pub(crate) fn new(
         files: Files<'a>,
         packages: &'a [Package],
@@ -63,8 +63,8 @@ impl<'a> Index<'a> {
     }
 
     /// Where files are modules.
-    pub(crate) const fn imported(&self) -> Imported<'_, 'a> {
-        Imported {
+    pub(crate) const fn imported(&self) -> Locator<'_, 'a> {
+        Locator {
             table: &self.table,
             modules: &self.modules,
             packages: &self.packages,
@@ -73,8 +73,8 @@ impl<'a> Index<'a> {
     }
 
     /// Where none is.
-    const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        Anywhere { table: &self.table, packages: &self.packages, sources: &self.sources }
+    const fn anywhere(&self) -> QualifiedLookup<'_, 'a> {
+        QualifiedLookup { table: &self.table, packages: &self.packages, sources: &self.sources }
     }
 
     /// The names of imports that are called what the imported file says.
@@ -108,7 +108,7 @@ impl<'a> Index<'a> {
             ..site
         };
         let (mut name, lead) = self.look(site, &named.path)?;
-        let lead = if named.stand == Stand::Given { Lead::Unknown } else { lead };
+        let lead = if named.stand == Stand::Given { Lead::Target(Target::Unknown) } else { lead };
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
@@ -143,14 +143,17 @@ impl<'a> Index<'a> {
     /// in `import "./style.css"`.
     fn import(&self, site: Site, path: &Path) -> Lead {
         let found = self.imported().resolve(site, path, &[]);
-        if !matches!(found, Lead::Unknown) {
+        if !found.is_unknown() {
             return found;
         }
         let imports = &site.language.imports();
         let parts = imports.split(&path.text, &imports.separator);
         let beside = Scope::beside(site.from, &self.modules, &parts);
         let near = beside.iter().find_map(|scope| self.settle(site, &parts, scope.bind(&parts)));
-        near.or_else(|| self.imported().file(site, path).map(Lead::File)).unwrap_or(found)
+        near.or_else(|| {
+            self.imported().file(site, path).map(|file| Lead::Target(Target::File(file)))
+        })
+        .unwrap_or(found)
     }
 
     /// The member of the type around `site` that `path` is, or starts with where it may be a value
@@ -184,7 +187,11 @@ impl<'a> Index<'a> {
         // Declared and imported nowhere, the language has it for everyone; what starts with no
         // known name is named all the same, and where it is, is unknown.
         let one = parts.len() == 1;
-        let lead = if one { Lead::Unknown } else { self.imported().resolve(site, path, &[]) };
+        let lead = if one {
+            Lead::Target(Target::Unknown)
+        } else {
+            self.imported().resolve(site, path, &[])
+        };
         Some((written(), lead))
     }
 
@@ -193,18 +200,18 @@ impl<'a> Index<'a> {
     fn settle(&self, site: Site, parts: &[String], binding: Binding) -> Option<Lead> {
         match binding {
             Binding::Unbound => None,
-            Binding::Unknown => Some(Lead::Unknown),
+            Binding::Unknown => Some(Lead::Target(Target::Unknown)),
             Binding::Declared(id) => Some(Lead::Declaration(id)),
-            Binding::Imported(one) => {
+            Binding::Locator(one) => {
                 Some(self.imported().resolve(site.import(one), &one.path, &parts[1..]))
             }
-            Binding::Opened(globs) => self.opened(site, &globs, parts),
+            Binding::GlobKey(globs) => self.opened(site, &globs, parts),
             Binding::Inherited => {
                 let look = |site: Site, path: &Path| {
                     self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
                 };
-                let ancestry = Ancestry { table: &self.table, site, look: &look };
-                ancestry.above(site.from.node.id, &parts[0]).map(|whole| whole.lead)
+                let ancestry = Supertypes { table: &self.table, site, look: &look };
+                ancestry.above(site.from.node.id, &parts[0]).map(|found| found.lead)
             }
         }
     }

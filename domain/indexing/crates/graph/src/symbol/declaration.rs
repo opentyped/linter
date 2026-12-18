@@ -92,7 +92,7 @@ impl<'a> Declaration<'a> {
         names
     }
 
-    /// Its whole name; of a file, that of its namespace.
+    /// Its qualified name; of a file, that of its namespace.
     pub(crate) fn name(self) -> Vec<String> {
         let own = self.around().into_iter().map(str::to_owned);
         self.names().namespace.clone().into_iter().chain(own).collect()

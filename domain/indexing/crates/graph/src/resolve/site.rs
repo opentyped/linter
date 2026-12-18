@@ -3,7 +3,7 @@
 use lang::{Binding, Here, Kind, Language, Path, Space};
 use word::path::{join, parent};
 
-use crate::{name::Role, symbol::Declaration};
+use crate::symbol::Declaration;
 
 /// Where a name is written.
 #[derive(Clone, Copy)]
@@ -73,16 +73,16 @@ impl<'a> Site<'a> {
         found.or_else(|| nodes.first()).copied()
     }
 
-    /// The whole name of the module around it.
-    pub(crate) fn home(self) -> Vec<String> {
+    /// The qualified name of the module around it.
+    pub(crate) fn module(self) -> Vec<String> {
         let module = |one: &Declaration| matches!(one.node.kind, Kind::Module | Kind::Interface);
         self.upward().find(module).map(Declaration::name).unwrap_or_default()
     }
 
-    /// The whole name of the namespace it is in, in its parts.
+    /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.imports().separator.as_str();
-        let home = self.home().join(separator);
+        let home = self.module().join(separator);
         let said = || self.from.names().namespace.clone().unwrap_or_default();
         let home = if home.is_empty() { said() } else { home };
         home.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
@@ -110,5 +110,51 @@ impl<'a> Site<'a> {
             Here::Anywhere => return None,
             Here::Namespace => home.to_owned(),
         })
+    }
+}
+
+/// What a name is wanted as, where it is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    /// A value: a function, a variable, a constant.
+    Value,
+    /// A type, or what a path starts with.
+    Type,
+    /// A member of the type around it.
+    Member,
+    /// That, or a value when the type has no such member.
+    Near,
+    /// A path to something that has members, as an import names one.
+    Path,
+}
+
+impl Role {
+    /// As what is named is said to be: without a space, a path.
+    pub(crate) const fn of(space: Option<Space>) -> Self {
+        match space {
+            None => Self::Path,
+            Some(Space::Value) => Self::Value,
+            Some(Space::Type) => Self::Type,
+            Some(Space::Member) => Self::Member,
+            Some(Space::Near) => Self::Near,
+        }
+    }
+
+    /// The space of the names it may be, when it is no path.
+    pub(crate) const fn space(self) -> Option<Space> {
+        match self {
+            Self::Path => None,
+            Self::Value => Some(Space::Value),
+            Self::Type => Some(Space::Type),
+            Self::Member => Some(Space::Member),
+            Self::Near => Some(Space::Near),
+        }
+    }
+
+    /// Whether what is of `kind` can be named here, in `language`: where a type is wanted, a type,
+    /// an alias, or a module where the language has no classes.
+    pub(crate) fn fits(self, kind: Kind, language: &Language) -> bool {
+        let module = kind == Kind::Module && language.lacks("class");
+        self != Self::Type || kind.is_type() || kind == Kind::TypeAlias || module
     }
 }

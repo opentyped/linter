@@ -9,9 +9,9 @@ pub(crate) enum Binding<'a> {
     /// One declaration.
     Declared(Id),
     /// What an import gives: follow it, then the rest of the name.
-    Imported(&'a Import),
+    Locator(&'a Import),
     /// What these imports of everything give, where they agree.
-    Opened(Vec<&'a Import>),
+    GlobKey(Vec<&'a Import>),
     /// What the types around inherit: ask them.
     Inherited,
     /// Not here: look further.
@@ -28,11 +28,11 @@ impl<'a> Binding<'a> {
 
     /// What `globs` give, when there are any; else not here.
     pub(crate) fn opened(globs: Vec<&'a Import>) -> Self {
-        if globs.is_empty() { Self::Unbound } else { Self::Opened(globs) }
+        if globs.is_empty() { Self::Unbound } else { Self::GlobKey(globs) }
     }
 
     /// The import it follows, when it is one.
     pub(crate) const fn import(&self) -> Option<&'a Import> {
-        if let Self::Imported(import) = self { Some(import) } else { None }
+        if let Self::Locator(import) = self { Some(import) } else { None }
     }
 }

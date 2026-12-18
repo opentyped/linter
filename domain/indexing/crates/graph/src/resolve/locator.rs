@@ -7,26 +7,26 @@ use lang::{Binding, Here, Kind, Path, Root};
 use word::path::{along, parent, within};
 
 use crate::{
-    File, Name, Origin,
-    memo::kept,
+    File, Name, Origin, Target,
     module::{Modules, Place},
-    name::Role,
     package::{AliasMap, Packages},
-    scope::{Lead, Passed},
-    scope::{Site, only},
+    resolve::Role,
+    resolve::kept,
+    resolve::{Export, Lead},
+    resolve::{Site, only},
     symbol::{Declaration, Table},
 };
 
 /// What imports lead to.
 #[derive(Clone, Copy)]
-pub(crate) struct Imported<'i, 'a> {
+pub(crate) struct Locator<'i, 'a> {
     pub(crate) table: &'i Table<'a>,
     pub(crate) modules: &'i Modules<'a>,
     pub(crate) packages: &'i Packages<'a>,
     pub(crate) aliases: &'i AliasMap<'a>,
 }
 
-impl<'i> Imported<'i, '_> {
+impl<'i> Locator<'i, '_> {
     fn follow(&self, place: &Place, trail: &mut Trail) -> Option<u32> {
         for at in place.files.iter() {
             let file = &self.table.files.all[*at as usize];
@@ -143,7 +143,7 @@ impl<'i> Imported<'i, '_> {
         let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
             // A module of several files is none of them: the first only says where it is.
             let one = place.files.len() == 1;
-            if one { Lead::file(self.table.files, own) } else { Lead::File(own) }
+            if one { Lead::file(self.table.files, own) } else { Lead::Target(Target::File(own)) }
         });
         let declared = || place.declared(self.table).map(|node| self.declared(&place, node));
         // A namespace can be in many files: only a declaration says which. All of it is in each of
@@ -151,9 +151,9 @@ impl<'i> Imported<'i, '_> {
         let spread = || {
             (here == Here::Namespace && place.files.len() > 1).then(|| {
                 if place.rest.is_empty() {
-                    Lead::Files(place.files.to_vec())
+                    Lead::Target(Target::Several(place.files.to_vec()))
                 } else {
-                    Lead::Unknown
+                    Lead::Target(Target::Unknown)
                 }
             })
         };
@@ -169,7 +169,7 @@ impl<'i> Imported<'i, '_> {
             return Lead::outside(self.packages, site, &path.text);
         };
         let file = self.table.files.get_by_path(&own.path);
-        file.map_or(Lead::Unknown, |file| Lead::file(self.table.files, file))
+        file.map_or(Lead::Target(Target::Unknown), |file| Lead::file(self.table.files, file))
     }
 
     /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
@@ -183,7 +183,7 @@ impl<'i> Imported<'i, '_> {
     /// What the files of `place`, `own` among them, pass on from others, each looked at once.
     fn passed_on(&self, own: u32, place: &Place) -> Lead {
         match self.follow(place, &mut Trail::default()) {
-            Some(to) => Lead::Reexport(own, Passed::Declaration(to.into())),
+            Some(to) => Lead::Reexport(own, Export::Declaration(to.into())),
             None => Lead::reexport(own, self.passed(place, &mut Trail::default())),
         }
     }

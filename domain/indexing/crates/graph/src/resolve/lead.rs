@@ -19,25 +19,18 @@ pub(crate) enum Lead {
     Declaration(Id),
     /// One type written in parts, in these files: its first part stands for all.
     Parts(Id, Vec<u32>),
-    /// A file of the project, and no declaration in it.
-    File(u32),
-    /// All of something that is in these files, as a namespace: which of them, the name does not say.
-    Files(Vec<u32>),
     /// A file of the project, which passes on what is declared elsewhere.
-    Reexport(u32, Passed),
+    Reexport(u32, Export),
     /// A module declared in a file, which passes on these from outside.
     Passes(Id, Vec<Origin>),
-    /// A package from outside the project that a manifest names.
-    External(String),
-    /// What the language has itself: the root of it that is named, as `std`.
-    Library(String),
-    /// Not known: code that is generated, a mistake.
-    Unknown,
+    /// Where it is, as the project says it, and no declaration: a file, files, a package from
+    /// outside, the language's own library, or nothing known.
+    Target(Target),
 }
 
 /// What a file passes on.
 #[derive(Clone, Debug)]
-pub(crate) enum Passed {
+pub(crate) enum Export {
     /// A declaration of another file.
     Declaration(Id),
     /// Something outside the project: one of these, the last import of it says which.
@@ -48,9 +41,9 @@ impl Lead {
     /// Somewhere in `files`: none, one, or all of them.
     pub(crate) fn files(files: Vec<u32>) -> Self {
         match files.as_slice() {
-            [] => Self::Unknown,
-            [file] => Self::File(*file),
-            _ => Self::Files(files),
+            [] => Self::Target(Target::Unknown),
+            [file] => Self::Target(Target::File(*file)),
+            _ => Self::Target(Target::Several(files)),
         }
     }
 
@@ -73,7 +66,11 @@ impl Lead {
     /// The file at `file` of `files`, by the declaration that is the file itself where it has one.
     pub(crate) fn file(files: Files, file: u32) -> Self {
         let nodes = &files.all[file as usize].nodes;
-        if nodes.is_empty() { Self::File(file) } else { Self::Declaration(nodes.start.into()) }
+        if nodes.is_empty() {
+            Self::Target(Target::File(file))
+        } else {
+            Self::Declaration(nodes.start.into())
+        }
     }
 
     /// Where `text`, named at `site`, leads when it is in no file here: the package from outside
@@ -83,14 +80,16 @@ impl Lead {
         let language = site.language;
         if let Some(one) = packages.dependency(language, &site.from.file().path, text) {
             return match one.source {
-                Source::Directory(_) => Self::Unknown,
-                _ => Self::External(one.package.clone()),
+                Source::Directory(_) => Self::Target(Target::Unknown),
+                _ => Self::Target(Target::External(one.package.clone())),
             };
         }
         let separator = &language.imports().separator;
         let library = language.definition.package.iter().flat_map(|package| &package.library);
         let mut library = library.filter(|root| starts(text, root, separator));
-        library.next().map_or(Self::Unknown, |root| Self::Library(root.clone()))
+        library.next().map_or(Self::Target(Target::Unknown), |root| {
+            Self::Target(Target::Library(root.clone()))
+        })
     }
 
     /// The module `id`, which passes on `origins` from outside: the declaration where it passes on
@@ -103,10 +102,15 @@ impl Lead {
     /// nothing.
     pub(crate) fn reexport(file: u32, origins: Vec<Origin>) -> Self {
         if origins.is_empty() {
-            Self::File(file)
+            Self::Target(Target::File(file))
         } else {
-            Self::Reexport(file, Passed::Outside(origins))
+            Self::Reexport(file, Export::Outside(origins))
         }
+    }
+
+    /// Whether nothing is known of where it is.
+    pub(crate) const fn is_unknown(&self) -> bool {
+        matches!(self, Self::Target(Target::Unknown))
     }
 
     /// The declaration it is, wherever that is written.
@@ -115,7 +119,7 @@ impl Lead {
             Self::Declaration(id)
             | Self::Parts(id, _)
             | Self::Passes(id, _)
-            | Self::Reexport(_, Passed::Declaration(id)) => Some(*id),
+            | Self::Reexport(_, Export::Declaration(id)) => Some(*id),
             _ => None,
         }
     }
@@ -123,7 +127,7 @@ impl Lead {
     /// What it is outside the project, where a file or module of it only passes that on.
     pub(crate) fn origins(&self) -> &[Origin] {
         match self {
-            Self::Passes(_, origins) | Self::Reexport(_, Passed::Outside(origins)) => origins,
+            Self::Passes(_, origins) | Self::Reexport(_, Export::Outside(origins)) => origins,
             _ => &[],
         }
     }
@@ -134,10 +138,12 @@ impl Lead {
         let file = |id: Id| files.nodes[u32::from(id) as usize].file;
         let overload = |id: Id| overloads.contains(id.into());
         match self {
-            Self::Declaration(id) if overload(id) => Self::File(file(id)),
-            Self::Reexport(at, Passed::Declaration(id)) if overload(id) => Self::File(at),
+            Self::Declaration(id) if overload(id) => Self::Target(Target::File(file(id))),
+            Self::Reexport(at, Export::Declaration(id)) if overload(id) => {
+                Self::Target(Target::File(at))
+            }
             Self::Passes(id, origins) if overload(id) => {
-                Self::Reexport(file(id), Passed::Outside(origins))
+                Self::Reexport(file(id), Export::Outside(origins))
             }
             other => other,
         }
@@ -149,18 +155,19 @@ impl Lead {
         let file = |id: Id| files.nodes[u32::from(id) as usize].file;
         match self {
             Self::Declaration(id) => (Target::File(file(id)), Some(id.into()), Vec::new()),
-            Self::Parts(_, files) | Self::Files(files) => {
-                (Target::Several(files), None, Vec::new())
-            }
-            Self::File(at) => (Target::File(at), None, Vec::new()),
-            Self::Reexport(at, Passed::Declaration(id)) => {
+            Self::Parts(_, files) => (Target::Several(files), None, Vec::new()),
+            Self::Reexport(at, Export::Declaration(id)) => {
                 (Target::File(at), Some(id.into()), Vec::new())
             }
-            Self::Reexport(at, Passed::Outside(origins)) => (Target::File(at), None, origins),
+            Self::Reexport(at, Export::Outside(origins)) => (Target::File(at), None, origins),
             Self::Passes(id, origins) => (Target::File(file(id)), Some(id.into()), origins),
-            Self::External(name) => (Target::External(name), None, Vec::new()),
-            Self::Library(root) => (Target::Library(root), None, Vec::new()),
-            Self::Unknown => (Target::Unknown, None, Vec::new()),
+            Self::Target(target) => (target, None, Vec::new()),
         }
     }
+}
+
+/// The node all of `found` are: when they differ, none is certain.
+pub(crate) fn only(mut found: impl Iterator<Item = u32>) -> Option<u32> {
+    let first = found.next()?;
+    found.all(|node| node == first).then_some(first)
 }

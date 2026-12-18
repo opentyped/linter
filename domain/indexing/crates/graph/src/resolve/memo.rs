@@ -48,4 +48,4 @@ pub(crate) fn kept(binding: &Binding) -> usize {
 }
 
 /// The imports of everything that may give a name, by where they are kept, and the name.
-pub(crate) type Opened = (Vec<usize>, Vec<String>);
+pub(crate) type GlobKey = (Vec<usize>, Vec<String>);

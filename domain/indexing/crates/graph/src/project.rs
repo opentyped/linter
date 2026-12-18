@@ -11,12 +11,12 @@ use source::{Code, Parsed};
 use word::path::{join, within};
 
 use crate::{
-    Name, Package, Reference, Workspace,
+    Name, Package, Reference, Target, Workspace,
     file::{File, Files},
-    imported::from,
-    index::Index,
     module,
-    scope::{Lead, Site},
+    resolve::Resolver,
+    resolve::from,
+    resolve::{Lead, Site},
     signature::Signatures,
     symbol::Declaration,
 };
@@ -176,7 +176,7 @@ impl From<Code> for Graph {
         }
         test(&mut graph, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
-        let index = Index::new(files, &packages.all, &packages.settings);
+        let index = Resolver::new(files, &packages.all, &packages.settings);
         let look = |file: u32| {
             (references(&index, file), Signatures::of(&index, file, &types[file as usize]))
         };
@@ -219,7 +219,7 @@ fn test(graph: &mut Graph, names: &[Names]) {
 }
 
 /// What the file at `at` names: imports and paths, or a manifest's dependencies.
-fn references(index: &Index, at: u32) -> Vec<Reference> {
+fn references(index: &Resolver, at: u32) -> Vec<Reference> {
     let file = &index.table.files.all[at as usize];
     if let Some(language) = &file.language {
         let site = Site::new(Declaration::of(&index.table, file.nodes.start), language);
@@ -242,10 +242,10 @@ fn references(index: &Index, at: u32) -> Vec<Reference> {
 }
 
 /// What is at `path` from the directory of `file`, which names it.
-fn beside_file(index: &Index, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
+fn beside_file(index: &Resolver, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
     let at = index.imported().file_at(file, path);
     // One in no known language has no node.
-    let lead = at.map_or(Lead::Unknown, |at| Lead::file(index.table.files, at));
+    let lead = at.map_or(Lead::Target(Target::Unknown), |at| Lead::file(index.table.files, at));
     let name = from(&file.path, path);
     let reference = Reference::new(from_node, line, Name::imported(name), lead, index.table.files);
     Reference {
@@ -255,22 +255,21 @@ fn beside_file(index: &Index, file: &File, from_node: u32, line: u32, path: &str
     }
 }
 
-fn depends(index: &Index, from: &Package, node: u32, stated: &Dependency) -> Reference {
+fn depends(index: &Resolver, from: &Package, node: u32, stated: &Dependency) -> Reference {
     let here = |directory: &String| {
         let mut all = index.packages.of(&from.language);
         let package = all.find(|one| one.directory() == directory);
         package.and_then(|package| index.modules.entry(package))
     };
     let lead = match &stated.source {
-        Source::Directory(directory) => {
-            here(directory).map_or(Lead::Unknown, |file| Lead::file(index.table.files, file))
-        }
+        Source::Directory(directory) => here(directory)
+            .map_or(Lead::Target(Target::Unknown), |file| Lead::file(index.table.files, file)),
         Source::Unknown
         | Source::Inherited(_)
         | Source::Project
         | Source::Together
         | Source::Registry
-        | Source::Address(_) => Lead::External(stated.package.clone()),
+        | Source::Address(_) => Lead::Target(Target::External(stated.package.clone())),
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.as_ref().unwrap_or(&stated.package).clone();

@@ -1,18 +1,8 @@
-//! Where names mean something, and what they come to: the scopes a name is looked for in, what
-//! each answers, a site, and where it leads.
-
-mod binding;
-mod lead;
-mod site;
-mod whole;
+//! The scopes a name is looked for in, where files are modules.
 
 use lang::{Here, Inherited, Kind};
 
-pub(crate) use binding::Binding;
-pub(crate) use lead::{Lead, Passed};
-pub(crate) use site::Site;
-pub(crate) use whole::Whole;
-
+use super::Binding;
 use crate::{
     module::{Modules, Place},
     symbol::{Declaration, Table},
@@ -88,7 +78,7 @@ impl<'a> Scope<'a> {
             Self::Imports(from) => from
                 .bindings(&parts[0])
                 .first()
-                .map_or(Binding::Unbound, |one| Binding::Imported(one)),
+                .map_or(Binding::Unbound, |one| Binding::Locator(one)),
             Self::Module(from) => Self::enclosing(*from, parts),
             Self::Siblings(place, table) => Binding::declared(place.declared(table)),
             Self::Globs(from) => Binding::opened(from.opening(&parts[0]).collect()),
@@ -121,10 +111,4 @@ impl<'a> Scope<'a> {
         }
         Binding::Unbound
     }
-}
-
-/// The node all of `found` are: when they differ, none is certain.
-pub(crate) fn only(mut found: impl Iterator<Item = u32>) -> Option<u32> {
-    let first = found.next()?;
-    found.all(|node| node == first).then_some(first)
 }

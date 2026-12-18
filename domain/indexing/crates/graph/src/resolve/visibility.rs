@@ -1,22 +1,22 @@
-//! What is declared by its whole name, as far as it can be seen from where a name is written.
+//! What is declared by its qualified name, as far as it can be seen from where a name is written.
 
 use lang::Around;
 
 use crate::{
-    name::Role,
     package::Packages,
-    scope::Site,
-    scope::{Lead, Whole},
+    resolve::Role,
+    resolve::Site,
+    resolve::{Lead, Resolution},
     symbol::{Declaration, Namespace, Table},
 };
 
 /// The project from where a name is written.
-pub(crate) struct Sight<'i> {
+pub(crate) struct Visibility<'i> {
     packages: &'i Packages<'i>,
     site: Site<'i>,
 }
 
-impl<'i> Sight<'i> {
+impl<'i> Visibility<'i> {
     pub(crate) const fn new(packages: &'i Packages<'i>, site: Site<'i>) -> Self {
         Self { packages, site }
     }
@@ -29,7 +29,7 @@ impl<'i> Sight<'i> {
         self.packages.sees(self.site.from.node.file, file)
     }
 
-    /// Every node that `name` is the whole name of, and that can be what `site` names.
+    /// Every node that `name` is the qualified name of, and that can be what `site` names.
     fn named(&self, site: Site, name: &[String]) -> Vec<u32> {
         let mut named = self.table().qualified.named(site.language, name);
         named.retain(|node| {
@@ -70,7 +70,7 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
-    pub(crate) fn right_inside(&self, around: Declaration, parts: &[String]) -> Option<Whole> {
+    pub(crate) fn right_inside(&self, around: Declaration, parts: &[String]) -> Option<Resolution> {
         let of = around.table.partial.of(&around.node.id);
         let is = |node: &&u32| {
             let inner = Declaration::of(around.table, **node);
@@ -85,13 +85,13 @@ impl<'i> Sight<'i> {
     }
 
     /// The same as [`Self::one`], or that it is not known.
-    pub(crate) fn whole(&self, base: &[String], parts: &[String]) -> Whole {
-        self.one(base, parts).unwrap_or_else(|| Whole::named([base, parts].concat()))
+    pub(crate) fn resolution(&self, base: &[String], parts: &[String]) -> Resolution {
+        self.one(base, parts).unwrap_or_else(|| Resolution::named([base, parts].concat()))
     }
 
     /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
     /// certain; and so is it of what is in a namespace that does not declare it.
-    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Whole> {
+    pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Resolution> {
         let table = self.site.from.table;
         self.longest(base, parts, |name, nodes| {
             let is_one = Lead::declared(table, nodes).declaration().is_some();
@@ -101,14 +101,14 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is in `space`, when that has the first of them: more than one file may, and then
     /// only its name is certain.
-    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Whole> {
+    pub(crate) fn right_in(&self, space: &[String], parts: &[String]) -> Option<Resolution> {
         let first = [space, &parts[..1]].concat();
         let has = match parts.len() {
             // Only the last of them is what is meant.
             1 => self.is_space(&first) || !self.named(self.site, &first).is_empty(),
             _ => self.has(&first),
         };
-        has.then(|| self.whole(space, parts))
+        has.then(|| self.resolution(space, parts))
     }
 
     /// What the longest start of `parts` in `base` is, of the nodes `of` leaves of those with that name; where it
@@ -119,7 +119,7 @@ impl<'i> Sight<'i> {
         base: &[String],
         parts: &[String],
         of: impl Fn(&[String], &[u32]) -> Option<Vec<u32>>,
-    ) -> Option<Whole> {
+    ) -> Option<Resolution> {
         let site = self.site;
         // Where modules are in no other, a longer name is another module: only a last member
         // may be left.
@@ -131,20 +131,24 @@ impl<'i> Sight<'i> {
             let left = used < parts.len();
             let named = self.named(if left { site.around() } else { site }, &name);
             let Some(nodes) = of(&name, &named) else {
-                let found = Whole::named([base, parts].concat());
+                let found = Resolution::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
                 let lead = Lead::among(site.from.table, &named);
-                return Some(if self.is_space(&name) { found } else { Whole { lead, ..found } });
+                return Some(if self.is_space(&name) {
+                    found
+                } else {
+                    Resolution { lead, ..found }
+                });
             };
             let one = || Lead::declared(site.from.table, &nodes).declaration();
             if !left && !nodes.is_empty() && one().is_none() {
-                return Some(Whole::named(name));
+                return Some(Resolution::named(name));
             }
             let node = site.pick(&nodes, left)?;
-            let found = Whole::named([base, parts].concat());
+            let found = Resolution::named([base, parts].concat());
             let known = !left || site.role != Role::Type;
             let lead = Lead::declared(site.from.table, &[node]);
-            Some(if known { Whole { lead, ..found } } else { found })
+            Some(if known { Resolution { lead, ..found } } else { found })
         })
     }
 }
