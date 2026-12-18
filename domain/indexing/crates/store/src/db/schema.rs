@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use rusqlite::Connection;
-use sea_query::{Query, SqliteQueryBuilder, Table};
+use sea_query::{Alias, Query, SqliteQueryBuilder, Table};
 use sha2::{Digest as _, Sha256};
 
 use super::run;
@@ -28,43 +28,54 @@ pub(crate) fn is_current(on: &Connection) -> Result<bool> {
     Ok(on.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))? == version())
 }
 
-/// The tables there are, as `schema.sql` makes them: what is of others first.
-fn tables() -> impl Iterator<Item = &'static str> {
-    let starts = ["create table if not exists ", "create virtual table if not exists "];
-    SQL.lines().rev().filter_map(move |line| {
-        let rest = starts.iter().find_map(|start| line.strip_prefix(start))?;
-        rest.split(['(', ' ']).next()
-    })
+/// The tables of the file, as whatever form it is in made them.
+fn tables(on: &Connection) -> Result<Vec<String>> {
+    // What `SQLite` keeps for itself, and the tables a virtual one keeps its own in, go with it.
+    let mut query = on.prepare(
+        "select name from pragma_table_list where schema = 'main' and type in ('table', 'virtual') \
+        and name not like 'sqlite\\_%' escape '\\'",
+    )?;
+    Ok(query.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?)
+}
+
+/// Where `table` is kept while the tables are made anew.
+fn aside(table: &str) -> String {
+    format!("{table}_before")
 }
 
 /// Has the tables made as `schema.sql` makes them. What lasts comes along, as far as there is still a column
 /// for it.
 pub(crate) fn remake(on: &Connection) -> Result<()> {
-    let aside = |table: &str| format!("{table}_before");
-    let mut kept = Vec::new();
-    for table in tables() {
-        let was = columns(on, table)?;
-        if LASTING.contains(&table) && !was.is_empty() {
-            on.execute(
-                &format!("create temp table {} as select * from {table}", aside(table)),
-                [],
-            )?;
-            kept.push((table, was));
-        }
-        on.execute(&Table::drop().table(table).if_exists().build(SqliteQueryBuilder), [])?;
+    // A table may go before those that refer to it: they go too, before this is done.
+    on.pragma_update(None, "defer_foreign_keys", true)?;
+    let tables = tables(on)?;
+    let lasting: Vec<&String> = tables.iter().filter(|it| LASTING.contains(&it.as_str())).collect();
+    for table in &lasting {
+        on.execute(&format!("create temp table {} as select * from {table}", aside(table)), [])?;
+    }
+    for table in &tables {
+        on.execute(&Table::drop().table(Alias::new(table)).build(SqliteQueryBuilder), [])?;
     }
     on.execute_batch(SQL)?;
-    for (table, mut both) in kept {
-        let is = columns(on, table)?;
-        both.retain(|column| is.contains(column));
-        let mut from = Query::select();
-        from.columns(both.clone()).from(aside(table));
-        let mut back = Query::insert();
-        back.into_table(table).columns(both).select_from(from)?;
-        run(on, &back)?;
-        on.execute(&Table::drop().table(aside(table)).build(SqliteQueryBuilder), [])?;
+    for table in lasting {
+        bring_back(on, table)?;
     }
     Ok(on.pragma_update(None, VERSION, version())?)
+}
+
+/// Has what was set aside of `table` in it again, as far as there is still a column for it.
+fn bring_back(on: &Connection, table: &str) -> Result<()> {
+    let is = columns(on, table)?;
+    let mut both = columns(on, &aside(table))?;
+    both.retain(|column| is.contains(column));
+    let mut from = Query::select();
+    from.columns(both.iter().map(Alias::new)).from(Alias::new(aside(table)));
+    let mut back = Query::insert();
+    back.into_table(Alias::new(table)).columns(both.iter().map(Alias::new)).select_from(from)?;
+    run(on, &back)?;
+    Ok(on
+        .execute(&Table::drop().table(Alias::new(aside(table))).build(SqliteQueryBuilder), [])
+        .map(drop)?)
 }
 
 /// What the columns of `table` are called: none when it is not there.
