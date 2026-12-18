@@ -3,34 +3,34 @@
 //! inside out: what is nearer hides what is further.
 
 use itertools::Itertools as _;
-use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
+use lang::{Around, Binding as Import, Gives, Inherited, Kind, Path, Root};
 
-use super::{Lead, Resolution, Resolver, Role, Site, Supertypes, kept, sight};
+use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, sight};
 use crate::{
     Name,
-    symbol::{Declaration, Id},
+    symbol::{Declaration, Id, kept},
 };
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
-pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Lead)> {
+pub(crate) fn look(resolver: &Resolver, site: Site, path: &Path) -> Option<(Name, Resolution)> {
     let parts = split(site, path);
     let first = parts.first()?;
     if site.role.space().is_some_and(|space| site.from.is_local(space, first, site.at)) {
         return None;
     }
     let mut found = lead(resolver, site, &parts, &mut Vec::new());
-    if found.lead.is_unknown() {
-        found.lead = Lead::files(sight::files(resolver, site, &found.path));
+    if found.resolution.is_unknown() {
+        found.resolution = Resolution::files(sight::files(resolver, site, &found.path));
     }
     let text = found.path.join(&site.language.imports().separator);
-    let module = if site.role == Role::Path { text.len() } else { 0 };
-    Some((Name { text, module }, found.lead))
+    let module_end = if site.role == Role::Path { text.len() } else { 0 };
+    Some((Name { text, module_end }, found.resolution))
 }
 
 /// Where `parts` leads from `site`; `used` are the imports that made it what it is.
-fn lead(resolver: &Resolver, site: Site, parts: &[String], used: &mut Vec<usize>) -> Resolution {
+fn lead(resolver: &Resolver, site: Site, parts: &[String], used: &mut Vec<usize>) -> Qualified {
     let imports = site.language.imports();
-    let Some(first) = parts.first() else { return Resolution::named(Vec::new()) };
+    let Some(first) = parts.first() else { return Qualified::named(Vec::new()) };
     match imports.roots.get(first) {
         Some(Root::Here) => {
             return sight::resolution(resolver, site, &site.module(), &parts[1..]);
@@ -44,21 +44,21 @@ fn lead(resolver: &Resolver, site: Site, parts: &[String], used: &mut Vec<usize>
             return either(resolver, site, parts, found, used);
         }
         let given = gives(resolver, around, first);
-        let itself = |one: &Binding| site.role == Role::Path && split(site, &one.path) == parts;
+        let itself = |one: &Import| site.role == Role::Path && split(site, &one.path) == parts;
         let given = given.filter(|one| !used.contains(&kept(one)) && !itself(one));
-        if let Some(binding) = given {
-            used.push(kept(binding));
-            let path = [split(site, &binding.path).as_slice(), &parts[1..]].concat();
-            return lead(resolver, site.of(binding), &path, used);
+        if let Some(import) = given {
+            used.push(kept(import));
+            let path = [split(site, &import.path).as_slice(), &parts[1..]].concat();
+            return lead(resolver, site.of(import), &path, used);
         }
         let Some(found) = inherited(resolver, site, around, first) else { continue };
-        if !found.lead.is_unknown() {
+        if !found.resolution.is_unknown() {
             return either(resolver, site, parts, found.inside(&parts[1..]), used);
         }
         unknown = true;
     }
     if unknown {
-        return Resolution::named(parts.to_vec());
+        return Qualified::named(parts.to_vec());
     }
     if let Some(path) = given_to_all(resolver, site, first).filter(|path| path != parts) {
         return sight::resolution(resolver, site, &[], &[&path, &parts[1..]].concat());
@@ -72,9 +72,9 @@ fn either(
     resolver: &Resolver,
     site: Site,
     parts: &[String],
-    found: Resolution,
+    found: Qualified,
     used: &mut Vec<usize>,
-) -> Resolution {
+) -> Qualified {
     let imports = site.language.imports();
     let files = resolver.files;
     let is = |id: Id| {
@@ -84,23 +84,25 @@ fn either(
         let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
         node.kind == Kind::Field && node.name == parts[0] && last == Some(&node.name)
     };
-    if !imports.scope.types.either || parts.len() == 1 || !found.lead.declaration().is_some_and(is)
+    if !imports.scope.types.either
+        || parts.len() == 1
+        || !found.resolution.declaration().is_some_and(is)
     {
         return found;
     }
     let site = Site { role: Role::Type, arity: None, ..site };
-    let of = lead(resolver, site, &parts[..1], used).lead.declaration();
+    let of = lead(resolver, site, &parts[..1], used).resolution.declaration();
     let of = of.filter(|of| files.node(*of).kind == Kind::Enum);
     match of.map_or(&[][..], |of| resolver.table.members.has(of, &parts[1])) {
-        [] => Resolution::named(parts.to_vec()),
+        [] => Qualified::named(parts.to_vec()),
         members => {
-            Resolution::found(resolver.files, &resolver.table.partial, members).inside(&parts[2..])
+            Qualified::found(resolver.files, &resolver.table.partial, members).inside(&parts[2..])
         }
     }
 }
 
 /// What `name`, written at `site`, is of what `of` inherits, when that is a type.
-fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Option<Resolution> {
+fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Option<Qualified> {
     let inherits = site.language.imports().scope.inherited != Inherited::Nothing;
     if !inherits || site.role == Role::Path || !of.node.kind.is_type() {
         return None;
@@ -111,7 +113,7 @@ fn inherited(resolver: &Resolver, site: Site, of: Declaration, name: &str) -> Op
 
 /// What `parts`, written at `site`, is from outside its file: of what is imported with everything
 /// of something, beside the file in its namespaces, or by its qualified name.
-fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> Resolution {
+fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> Qualified {
     let scope = site.language.imports().scope;
     if scope.around == Around::All {
         return nested(resolver, site, parts, used);
@@ -122,12 +124,12 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
     let opens = opens.filter(|one| comes && !used.contains(&kept(one)));
     let sources: Vec<Vec<String>> = opens.map(|open| source_of(resolver, site, open)).collect();
     // Of two that give it, neither is certain.
-    let given: Vec<Resolution> =
+    let given: Vec<Qualified> =
         sources.iter().filter_map(|source| sight::one(resolver, site, source, parts)).collect();
-    let mut declared = given.iter().filter_map(|found| found.lead.declaration());
+    let mut declared = given.iter().filter_map(|found| found.resolution.declaration());
     if let Ok(node) = declared.all_equal_value() {
-        let one = given.into_iter().find(|found| found.lead.declaration() == Some(node));
-        let found = || Resolution::found(resolver.files, &resolver.table.partial, &[node]);
+        let one = given.into_iter().find(|found| found.resolution.declaration() == Some(node));
+        let found = || Qualified::found(resolver.files, &resolver.table.partial, &[node]);
         return one.unwrap_or_else(found);
     }
     let ours = |source: &Vec<String>| sight::has(resolver, site, source);
@@ -138,21 +140,21 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();
         let full = || [space.as_slice(), parts].concat();
         if let Some(found) = sight::one(resolver, site, &space, parts) {
-            return if hidden { Resolution::named(parts.to_vec()) } else { found };
+            return if hidden { Qualified::named(parts.to_vec()) } else { found };
         }
         if sight::is_space(resolver, site, &full()) {
-            return Resolution::named(full());
+            return Qualified::named(full());
         }
     }
     if hidden && parts.len() == 1 {
-        Resolution::named(parts.to_vec())
+        Qualified::named(parts.to_vec())
     } else {
         sight::resolution(resolver, site, &[], parts)
     }
 }
 
 /// What `open`, an import of everything written where `site` is, is of, by its qualified name.
-fn source_of(resolver: &Resolver, site: Site, open: &Binding) -> Vec<String> {
+fn source_of(resolver: &Resolver, site: Site, open: &Import) -> Vec<String> {
     let file = site.from.node.file;
     if let Some(name) = resolver.sources.get(file, &kept(open)) {
         return name;
@@ -161,14 +163,14 @@ fn source_of(resolver: &Resolver, site: Site, open: &Binding) -> Vec<String> {
     // As written, for one that its own path leads through.
     resolver.sources.keep(file, kept(open), path.clone());
     let at = site.import(open);
-    let Resolution { path, .. } = lead(resolver, at, &path, &mut vec![kept(open)]);
+    let Qualified { path, .. } = lead(resolver, at, &path, &mut vec![kept(open)]);
     resolver.sources.keep(file, kept(open), path.clone());
     path
 }
 
 /// What `parts` is at `site`, from outside its file: of the namespaces around it, the innermost
 /// first, or of what is imported; `used` are the imports that made it what it is.
-fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> Resolution {
+fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> Qualified {
     let space = site.namespace();
     let mut around = (0..=space.len()).rev().filter_map(|end| {
         let found = sight::right_in(resolver, site, &space[..end], parts)?;
@@ -195,16 +197,18 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     }
     let Some((_, near)) = near else {
         // Of two that give it, neither is certain; one that is in several files has one name.
-        let one = given.iter().map(|found| (found.lead.declaration(), &found.path)).all_equal();
+        let one =
+            given.iter().map(|found| (found.resolution.declaration(), &found.path)).all_equal();
         let first = given.into_iter().next().filter(|_| one);
-        return first.unwrap_or_else(|| Resolution::named(parts.to_vec()));
+        return first.unwrap_or_else(|| Qualified::named(parts.to_vec()));
     };
-    let same = given.iter().all(|found| found.lead.declaration() == near.lead.declaration());
-    if inner && !same { Resolution::named(parts.to_vec()) } else { near }
+    let same =
+        given.iter().all(|found| found.resolution.declaration() == near.resolution.declaration());
+    if inner && !same { Qualified::named(parts.to_vec()) } else { near }
 }
 
 /// The imports that every file of the package `site` is in has, but its own.
-fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a Binding> {
+fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a Import> {
     let path = &site.from.file().path;
     let around = resolver.packages.around(site.language, path);
     let own = around.first().map(|one| one.directory());
@@ -213,12 +217,12 @@ fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a 
 
 /// What `name` stands for in every file of the package `site` is in, in its parts.
 fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<String>> {
-    let is = |one: &&Binding| matches!(&one.gives, Gives::Name(own) if own == name);
+    let is = |one: &&Import| matches!(&one.gives, Gives::Name(own) if own == name);
     prelude(resolver, site).find(is).map(|one| split(site, &one.path))
 }
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
-fn gives<'a>(resolver: &Resolver<'a>, from: Declaration, name: &str) -> Option<&'a Binding> {
+fn gives<'a>(resolver: &Resolver<'a>, from: Declaration, name: &str) -> Option<&'a Import> {
     let given = resolver.table.imports.given(from.id(), name);
     given.into_iter().find(|one| matches!(one.gives, Gives::Name(_)))
 }

@@ -25,7 +25,7 @@ impl ModuleMap {
     }
 
     /// The module of the longest start of `parts` under `base`, at least `least` of them.
-    pub(crate) fn find(&self, base: &str, parts: &[String], least: usize) -> Option<Place<'_>> {
+    pub(crate) fn longest(&self, base: &str, parts: &[String], least: usize) -> Option<Place<'_>> {
         (least..=parts.len()).rev().find_map(|used| {
             let files = self.files.get(&join(base, &parts[..used]))?.as_slice();
             Some(Place { files: files.into(), rest: parts[used..].to_vec() })
@@ -44,13 +44,13 @@ impl ModuleMap {
         if imports.here == Here::Module {
             // `base` may be a module written inside a file: that file is above it.
             let base = base.split('/').filter(|part| !part.is_empty()).map(str::to_owned);
-            return self.find("", &base.chain(all).collect::<Vec<_>>(), 1);
+            return self.longest("", &base.chain(all).collect::<Vec<_>>(), 1);
         }
         if imports.here == Here::Namespace {
-            return self.find(base, &all, 1);
+            return self.longest(base, &all, 1);
         }
         if imports.submodules {
-            return self.find(base, &all, parts.len());
+            return self.longest(base, &all, parts.len());
         }
         let files = self.exact(imports, base, parts)?;
         Some(Place { files: files.into(), rest: rest.to_vec() })

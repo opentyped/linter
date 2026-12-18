@@ -17,7 +17,7 @@ mod table;
 pub(crate) use arity::ArityMap;
 pub(crate) use declaration::Declaration;
 pub(crate) use id::Id;
-pub(crate) use import::ImportMap;
+pub(crate) use import::{ImportMap, kept};
 pub(crate) use member::MemberMap;
 pub(crate) use namespace::{Namespace, NamespaceMap};
 pub(crate) use nested::NestedMap;

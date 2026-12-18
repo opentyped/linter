@@ -18,33 +18,33 @@ pub(crate) struct Modules<'a> {
     files: Files<'a>,
     by_family: HashMap<&'a str, ModuleMap>,
     /// The module each file is.
-    homes: Vec<String>,
+    names: Vec<String>,
 }
 
 impl<'a> Modules<'a> {
     /// Those of `files`, whose names say the namespace each is in.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut by_family: HashMap<&str, ModuleMap> = HashMap::new();
-        let mut homes = Vec::with_capacity(files.all.len());
+        let mut names = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
-            let home = file.language.as_ref().map(|language| {
+            let module = file.language.as_ref().map(|language| {
                 let namespace = files.names[at].namespace.as_deref();
-                let home = name::of(language, &file.path, namespace);
-                by_family.entry(language.family()).or_default().insert(home.clone(), at as u32);
-                home
+                let module = name::of(language, &file.path, namespace);
+                by_family.entry(language.family()).or_default().insert(module.clone(), at as u32);
+                module
             });
-            homes.push(home.unwrap_or_default());
+            names.push(module.unwrap_or_default());
         }
         // A file that only says what is in another is its module, where that is not there.
         for (at, file) in files.all.iter().enumerate() {
             let Some(language) = &file.language else { continue };
-            let Some(home) = name::described(language, &file.path) else { continue };
+            let Some(module) = name::described(language, &file.path) else { continue };
             let tree = by_family.entry(language.family()).or_default();
-            if tree.get(&home).is_empty() {
-                tree.insert(home, at as u32);
+            if tree.get(&module).is_empty() {
+                tree.insert(module, at as u32);
             }
         }
-        Self { files, by_family, homes }
+        Self { files, by_family, names }
     }
 
     /// The modules of `language`'s family.
@@ -54,7 +54,7 @@ impl<'a> Modules<'a> {
 
     /// The module `file` is.
     pub(crate) fn name(&self, file: u32) -> &str {
-        &self.homes[file as usize]
+        &self.names[file as usize]
     }
 
     /// The file `package` is entered by, or its manifest.

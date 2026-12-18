@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use lang::{Inherited, Kind, Path};
 
-use super::{Resolution, Resolver, Role, Site};
+use super::{Qualified, Resolver, Role, Site};
 use crate::symbol::{Declaration, Id};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
@@ -51,7 +51,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
 
     /// What `name`, written at `site`, is of them: of the first that has it, or not known, when
     /// one before is not here.
-    pub(crate) fn member(self, site: Site, name: &str) -> Option<Resolution> {
+    pub(crate) fn member(self, site: Site, name: &str) -> Option<Qualified> {
         let (files, table) = (self.resolver.files, &self.resolver.table);
         let mut unknown = false;
         for supertype in self {
@@ -60,14 +60,12 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 continue;
             };
             let fits = |own: &Id| site.fits(files.node(*own), &table.arity);
-            let parts = table.partial.of(&above).iter();
-            let own = parts.flat_map(|part| table.members.has(*part, name)).copied();
-            let own: Vec<Id> = own.filter(fits).collect();
+            let own: Vec<Id> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
-                return Some(Resolution::found(files, &table.partial, &own));
+                return Some(Qualified::found(files, &table.partial, &own));
             }
         }
-        unknown.then(|| Resolution::named(Vec::new()))
+        unknown.then(|| Qualified::named(Vec::new()))
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.

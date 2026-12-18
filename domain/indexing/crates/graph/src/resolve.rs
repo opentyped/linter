@@ -2,11 +2,11 @@
 //! around it where files are modules, and by its qualified name where none is.
 
 mod binding;
-mod lead;
 mod locator;
 mod look;
 mod memo;
 mod namespace;
+mod qualified;
 mod resolution;
 mod resolver;
 mod scope;
@@ -15,11 +15,11 @@ mod site;
 mod supertypes;
 
 pub(crate) use binding::Binding;
-pub(crate) use lead::{Export, Lead};
 pub(crate) use locator::locate;
 pub(crate) use look::look;
-pub(crate) use memo::{GlobKey, Memo, kept};
-pub(crate) use resolution::Resolution;
+pub(crate) use memo::Memo;
+pub(crate) use qualified::Qualified;
+pub(crate) use resolution::{Export, Resolution};
 pub(crate) use resolver::Resolver;
 pub(crate) use scope::Scope;
 pub(crate) use site::{Role, Site};

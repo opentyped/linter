@@ -1,6 +1,6 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{Binding, Here, Kind, Language, Named, Node, Path, Space, Stand};
+use lang::{Binding as Import, Here, Kind, Language, Named, Node, Path, Space, Stand};
 use word::path::{join, parent};
 
 use crate::symbol::{ArityMap, Declaration, Id};
@@ -37,18 +37,18 @@ impl<'a> Site<'a> {
         }
     }
 
-    /// The same, where `binding` has what it names.
-    pub(crate) fn of(self, binding: &Binding) -> Self {
+    /// The same, where `import` has what it names.
+    pub(crate) fn of(self, import: &Import) -> Self {
         Self {
-            from: Declaration::of(self.from.files, binding.within.into()),
+            from: Declaration::of(self.from.files, import.within.into()),
             outside: false,
             ..self
         }
     }
 
-    /// Where `binding` itself is written.
-    pub(crate) fn import(self, binding: &Binding) -> Self {
-        Self::new(Declaration::of(self.from.files, binding.within.into()), self.language)
+    /// Where `import` itself is written.
+    pub(crate) fn import(self, import: &Import) -> Self {
+        Self::new(Declaration::of(self.from.files, import.within.into()), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -97,10 +97,10 @@ impl<'a> Site<'a> {
     /// The qualified name of the namespace it is in, in its parts.
     pub(crate) fn namespace(self) -> Vec<String> {
         let separator = self.language.imports().separator.as_str();
-        let home = self.module().join(separator);
+        let space = self.module().join(separator);
         let said = || self.from.names().namespace.clone().unwrap_or_default();
-        let home = if home.is_empty() { said() } else { home };
-        home.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
+        let space = if space.is_empty() { said() } else { space };
+        space.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
     }
 
     /// The first part of `path`, as a member of the type around: none when it is local.
@@ -110,20 +110,20 @@ impl<'a> Site<'a> {
         (!self.from.is_local(Space::Value, &first, self.at)).then_some(first)
     }
 
-    /// Where a path with no root starts from, in the file of the module `home`: the module, with
+    /// Where a path with no root starts from, in the file of the module `module`: the module, with
     /// those written around it in the file; the directory; or the declared namespace. None where
     /// no file is a module.
-    pub(crate) fn start(self, home: &str) -> Option<String> {
+    pub(crate) fn start(self, module: &str) -> Option<String> {
         Some(match self.language.imports().here {
             Here::Module => {
                 let in_file = self.from.upward().filter(|one| one.node.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
                 names.reverse();
-                join(home, &names)
+                join(module, &names)
             }
             Here::Directory => parent(&self.from.file().path).to_owned(),
             Here::Anywhere => return None,
-            Here::Namespace => home.to_owned(),
+            Here::Namespace => module.to_owned(),
         })
     }
 }

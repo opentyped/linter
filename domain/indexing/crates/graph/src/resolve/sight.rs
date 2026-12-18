@@ -2,7 +2,7 @@
 
 use lang::Around;
 
-use super::{Lead, Resolution, Resolver, Role, Site};
+use super::{Qualified, Resolution, Resolver, Role, Site};
 use crate::symbol::{Declaration, Id, Namespace};
 
 /// Whether code where `site` is sees what is in the file `file`.
@@ -58,7 +58,7 @@ pub(crate) fn right_inside(
     site: Site,
     around: Declaration,
     parts: &[String],
-) -> Option<Resolution> {
+) -> Option<Qualified> {
     let id = around.id();
     let of = resolver.table.partial.of(&id);
     let is = |node: &&Id| {
@@ -79,8 +79,8 @@ pub(crate) fn resolution(
     site: Site,
     base: &[String],
     parts: &[String],
-) -> Resolution {
-    one(resolver, site, base, parts).unwrap_or_else(|| Resolution::named([base, parts].concat()))
+) -> Qualified {
+    one(resolver, site, base, parts).unwrap_or_else(|| Qualified::named([base, parts].concat()))
 }
 
 /// What `parts` is in `base`, written at `site`, whichever file that is in. Of what is declared
@@ -91,10 +91,10 @@ pub(crate) fn one(
     site: Site,
     base: &[String],
     parts: &[String],
-) -> Option<Resolution> {
+) -> Option<Qualified> {
     let (files, partial) = (resolver.files, &resolver.table.partial);
     longest(resolver, site, base, parts, |name, nodes| {
-        let is_one = Lead::declared(files, partial, nodes).declaration().is_some();
+        let is_one = Resolution::declared(files, partial, nodes).declaration().is_some();
         (is_one || nodes.is_empty() && !is_space(resolver, site, name)).then(|| nodes.to_vec())
     })
 }
@@ -106,7 +106,7 @@ pub(crate) fn right_in(
     site: Site,
     space: &[String],
     parts: &[String],
-) -> Option<Resolution> {
+) -> Option<Qualified> {
     let first = [space, &parts[..1]].concat();
     let has = match parts.len() {
         // Only the last of them is what is meant.
@@ -126,7 +126,7 @@ fn longest(
     base: &[String],
     parts: &[String],
     of: impl Fn(&[String], &[Id]) -> Option<Vec<Id>>,
-) -> Option<Resolution> {
+) -> Option<Qualified> {
     let (files, partial) = (resolver.files, &resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
@@ -138,23 +138,23 @@ fn longest(
         let left = used < parts.len();
         let named = named(resolver, site, if left { site.around() } else { site }, &name);
         let Some(nodes) = of(&name, &named) else {
-            let found = Resolution::named([base, parts].concat());
+            let found = Qualified::named([base, parts].concat());
             // One of these it is; but what a namespace does not declare here may be another's.
-            let lead = Lead::among(files, partial, &named);
+            let lead = Resolution::among(files, partial, &named);
             return Some(if is_space(resolver, site, &name) {
                 found
             } else {
-                Resolution { lead, ..found }
+                Qualified { resolution: lead, ..found }
             });
         };
-        let one = || Lead::declared(files, partial, &nodes).declaration();
+        let one = || Resolution::declared(files, partial, &nodes).declaration();
         if !left && !nodes.is_empty() && one().is_none() {
-            return Some(Resolution::named(name));
+            return Some(Qualified::named(name));
         }
         let node = site.pick(&nodes, left)?;
-        let found = Resolution::named([base, parts].concat());
+        let found = Qualified::named([base, parts].concat());
         let known = !left || site.role != Role::Type;
-        let lead = Lead::declared(files, partial, &[node]);
-        Some(if known { Resolution { lead, ..found } } else { found })
+        let lead = Resolution::declared(files, partial, &[node]);
+        Some(if known { Qualified { resolution: lead, ..found } } else { found })
     })
 }

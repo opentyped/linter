@@ -6,8 +6,6 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use lang::Binding;
-
 /// What was worked out already, by file: what is in one is asked of by one thread, for every use of a name.
 pub(crate) struct Memo<K, V>(Vec<Mutex<HashMap<K, V>>>);
 
@@ -41,11 +39,3 @@ impl<K: Hash + Eq, V: Clone> Memo<K, V> {
         self.0[file as usize].lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
-
-/// Which import `binding` is: where it is kept.
-pub(crate) fn kept(binding: &Binding) -> usize {
-    std::ptr::from_ref(binding).addr()
-}
-
-/// The imports of everything that may give a name, by where they are kept, and the name.
-pub(crate) type GlobKey = (Vec<usize>, Vec<String>);

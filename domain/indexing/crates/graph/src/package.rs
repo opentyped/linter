@@ -65,7 +65,7 @@ impl<'a> Packages<'a> {
 
     /// The package of the project `text`, named in the file at `file`, starts with, and how long
     /// its name is. What a manifest around the file needs comes first: it says which one it means.
-    pub(crate) fn find_by_name(
+    pub(crate) fn longest(
         &self,
         language: &Language,
         file: &str,

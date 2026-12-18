@@ -80,12 +80,12 @@ impl<'a> Scope<'a> {
                 .imports
                 .innermost(*from, &parts[0])
                 .first()
-                .map_or(Binding::Unbound, |one| Binding::Locator(one)),
+                .map_or(Binding::Unbound, |one| Binding::Imported(one)),
             Self::Module(from) => Self::enclosing(resolver, *from, parts),
             Self::Siblings(place) => {
                 Binding::declared(place.declared(resolver.files, &table.nested))
             }
-            Self::Globs(from) => Binding::opened(from.opening(&parts[0]).collect()),
+            Self::Globs(from) => Binding::globs(from.opening(&parts[0]).collect()),
         }
     }
 

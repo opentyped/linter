@@ -1,6 +1,6 @@
 //! A place that names something, and where that leads.
 
-use crate::{Name, Origin, Target, file::Files, resolve::Lead};
+use crate::{Name, Origin, Target, file::Files, resolve::Resolution};
 
 /// One place naming something.
 #[derive(Clone, Debug)]
@@ -26,7 +26,7 @@ pub struct Reference {
 impl Reference {
     /// One in the declaration `from`, on `line`, that names `name`, which leads to `lead` among
     /// `files`; neither test code nor an import yet.
-    pub(crate) fn new(from: u32, line: u32, name: Name, lead: Lead, files: Files) -> Self {
+    pub(crate) fn new(from: u32, line: u32, name: Name, lead: Resolution, files: Files) -> Self {
         let (target, to, origins) = lead.split(files);
         Self { from, line, name, origins, target, to, test: false, imported: false }
     }

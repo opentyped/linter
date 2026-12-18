@@ -2,7 +2,7 @@
 
 use std::iter::successors;
 
-use lang::{Binding, Gives, Names, Node, Space};
+use lang::{Binding as Import, Gives, Names, Node, Space};
 
 use super::Id;
 use crate::{File, file::Files};
@@ -56,7 +56,7 @@ impl<'a> Declaration<'a> {
 
     /// The imports that make everything in a module known here, of those that may give `name`: what
     /// a file exports without a name is not among all it has.
-    pub(crate) fn opening(self, name: &str) -> impl Iterator<Item = &'a Binding> {
+    pub(crate) fn opening(self, name: &str) -> impl Iterator<Item = &'a Import> {
         let language = self.file().language.as_ref();
         let nameless = language.and_then(|one| one.imports().names.nameless.as_ref());
         let is = nameless.is_none_or(|nameless| nameless != name);

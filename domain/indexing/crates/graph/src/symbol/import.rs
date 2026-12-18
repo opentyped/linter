@@ -41,3 +41,8 @@ impl<'a> ImportMap<'a> {
         given.find(|given| !given.is_empty()).unwrap_or_default()
     }
 }
+
+/// Which import `import` is: where it is kept, for every import is read once and kept where it was.
+pub(crate) fn kept(import: &Import) -> usize {
+    std::ptr::from_ref(import).addr()
+}
