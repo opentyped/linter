@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
 use word::path::{join, within};
 
-use crate::{File, Graph, index::Index, module::module, typed};
+use crate::{File, Graph, index::Index, language::Naming, typed};
 
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
@@ -41,8 +41,8 @@ impl From<Code> for Graph {
 /// Makes test code of the files that are modules others say are.
 fn test(graph: &mut Graph, names: &[Names]) {
     let home = |(file, names): (&File, &Names)| {
-        let imports = file.language.as_ref()?.imports();
-        Some(module(imports, &file.path, names.namespace.as_deref()))
+        let language = file.language.as_ref()?;
+        Some(language.module_name(&file.path, names.namespace.as_deref()))
     };
     let homes: Vec<Option<String>> = graph.files.iter().zip(names).map(home).collect();
     let mut tests = Vec::new();

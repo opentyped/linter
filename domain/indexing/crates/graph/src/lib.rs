@@ -14,6 +14,7 @@ mod code;
 mod declarations;
 mod imported;
 mod index;
+mod language;
 mod link;
 mod links;
 mod meaning;

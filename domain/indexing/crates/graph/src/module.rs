@@ -3,8 +3,8 @@
 
 use std::{borrow::Cow, collections::HashMap};
 
-use lang::{Here, Imports, Language};
-use word::path::{join, parent};
+use lang::{Here, Imports};
+use word::path::join;
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
@@ -88,23 +88,4 @@ impl Modules {
             exact(&[outer, &[stem.to_owned()]].concat())
         })
     }
-}
-
-/// The module the file at `path` is, in a package of its `namespace`.
-pub(crate) fn module(imports: &Imports, path: &str, namespace: Option<&str>) -> String {
-    if imports.here == Here::Namespace {
-        return namespace.unwrap_or_default().replace(&imports.separator, "/");
-    }
-    let name = path.rfind('/').map_or(0, |at| at + 1);
-    let stem = path[name..].rfind('.').map_or(path, |at| &path[..name + at]);
-    let index = imports.index.iter().any(|index| index == "*" || *index == stem[name..]);
-    if index { parent(stem).to_owned() } else { stem.to_owned() }
-}
-
-/// The module the file at `path` is where it has none of its own, as `wallet.d.ts`.
-pub(crate) fn aside(language: &Language, path: &str) -> Option<String> {
-    let (stem, extension) = path.rsplit_once('.')?;
-    let stem =
-        language.definition.aside.iter().find_map(|aside| stem.strip_suffix(aside.as_str()))?;
-    Some(module(language.imports(), &format!("{stem}.{extension}"), None))
 }

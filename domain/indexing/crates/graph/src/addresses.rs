@@ -8,7 +8,8 @@ use manifest::Settings;
 
 use crate::{
     Graph, Package,
-    module::{Modules, Place, aside, module},
+    language::Naming,
+    module::{Modules, Place},
     packages::Packages,
     scope::Site,
 };
@@ -29,7 +30,7 @@ pub(crate) struct Addresses<'a> {
 fn asides<'a>(graph: &'a Graph, modules: &mut HashMap<&'a str, Modules>) {
     for (at, file) in graph.files.iter().enumerate() {
         let Some(language) = &file.language else { continue };
-        let Some(home) = aside(language, &file.path) else { continue };
+        let Some(home) = language.described(&file.path) else { continue };
         let modules = modules.entry(language.family()).or_default();
         if modules.get(&home).is_empty() {
             modules.insert(home, at as u32);
@@ -49,7 +50,7 @@ impl<'a> Addresses<'a> {
         for (at, file) in graph.files.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
                 let namespace = names[at].namespace.as_deref();
-                let home = module(language.imports(), &file.path, namespace);
+                let home = language.module_name(&file.path, namespace);
                 modules.entry(language.family()).or_default().insert(home.clone(), at as u32);
                 home
             });
