@@ -15,13 +15,9 @@ pub(crate) enum Program {
 }
 
 impl Program {
-    /// The program `name` is, asked for in `directory` of the repository at `root`: one with a
-    /// `/`, which stays in the repository, is looked for there, and in each directory above it
-    /// to the root.
+    /// The file of the repository at `name`, asked for in `directory` of the repository at
+    /// `root`: looked for there, and in each directory above it to the root.
     pub(crate) fn find(name: &str, directory: &Path, root: &Path) -> Result<Self, Refusal> {
-        if !name.contains('/') {
-            return Ok(Self::System(name.to_owned()));
-        }
         let above = directory.ancestors().take_while(|above| above.starts_with(root));
         let found = above.map(|above| above.join(name)).find(|file| file.is_file());
         let file = found.ok_or_else(|| Refusal::NotFound(name.to_owned()))?;

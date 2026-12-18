@@ -50,10 +50,12 @@ impl Host for Process {
         let ran = self.permit(&program, &args).and_then(|()| {
             let directory = self.root.join(inside(&directory)?);
             // A program with a `/` is a file of the repository.
-            if program.contains('/') {
-                inside(&program)?;
-            }
-            Program::find(&program, &directory, &self.root)?.run(&args, &directory)
+            let program = if program.contains('/') {
+                Program::find(inside(&program)?, &directory, &self.root)?
+            } else {
+                Program::System(program)
+            };
+            program.run(&args, &directory)
         });
         ran.map_err(|refusal| refusal.to_string())
     }
