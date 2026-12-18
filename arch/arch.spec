@@ -84,9 +84,7 @@ documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/ma
     "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 \
     hint="say what it is for, as who takes it would ask"
 once length=12
-free "struct|enum|union" path="**/*.rs" {
-    except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions"
-}
+free "struct|enum|union" path="**/*.rs"
 free "class" path="**/*.ts"
 factory "struct|enum|union" path="**/*.rs"
 empty "struct|enum|union|class"
@@ -132,7 +130,6 @@ each "file" {
 }
 each "file" path="**/*.rs" { name case="snake" }
 each "file" path="**/src/**/*.ts*" { name case="kebab" }
-each "file" path="domain/*/crates/*/src/models/*.rs" { has "module" name="db" min=1 max=1 }
 // The front door of a crate says what is in it, and has nothing of its own.
 each "file" name="lib" path="domain/*/crates/**" {
     has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here"

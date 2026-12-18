@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use store::{Symbol, Usage};
+use store::{Declaration, Line, Target, Usage};
 
 /// What was found.
 #[derive(Debug, Serialize)]
@@ -181,9 +181,9 @@ pub struct Status {
     pub meaning: bool,
 }
 
-impl From<&Symbol> for Place {
-    fn from(one: &Symbol) -> Self {
-        Self { at: one.place(), is: one.says.clone() }
+impl From<&Declaration> for Place {
+    fn from(one: &Declaration) -> Self {
+        Self { at: one.place(), is: one.signature.clone() }
     }
 }
 
@@ -194,17 +194,20 @@ impl Use {
     }
 
     /// The one `by` has on `line`.
-    pub(crate) fn of(by: &Symbol, line: u32) -> Self {
+    pub(crate) fn of(by: &Declaration, line: Line) -> Self {
         Self { at: format!("{}:{line}", by.path), what: format!("{} {}", by.kind, by.name) }
     }
 
     /// The one that is used, when that is known.
     pub(crate) fn to(one: &Usage) -> Option<Self> {
-        if let Some(of) = &one.of {
-            return Some(Self { at: of.place(), what: format!("{} {}", of.kind, one.name) });
-        }
-        let package = one.package.as_ref().map(|package| format!("package {package}"));
-        let library = one.library.as_ref().map(|library| format!("the language's own {library}"));
-        Some(Self { at: package.or(library)?, what: one.name.clone() })
+        let at = match &one.target {
+            Target::Declaration(of) => {
+                return Some(Self { at: of.place(), what: format!("{} {}", of.kind, one.name) });
+            }
+            Target::Package(package) => format!("package {package}"),
+            Target::Library(library) => format!("the language's own {library}"),
+            Target::Unresolved => return None,
+        };
+        Some(Self { at, what: one.name.clone() })
     }
 }

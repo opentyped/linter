@@ -1,23 +1,23 @@
 //! What is known of a codebase, kept in one file beside it: what is declared, what uses what, what each
-//! is about, notes on it, and work to be done. Several programs may have it open at once.
+//! is about, and notes on it. Several programs may have it open at once.
 //!
-//! Each model is a file in `models`: what one is, what several are, and in `db` how they are kept.
+//! The `Store` keeps a `Reading` of the code, and gives what was read in `code` and the `Notes` on it; `search`
+//! finds what a question is about, and `db` is the file all of it is kept in.
 
-mod keep;
-mod models;
-mod query;
+mod code;
+mod db;
+mod note;
+mod notes;
+mod reading;
 mod search;
 mod store;
-mod tables;
 
-pub use keep::{Code, Encoder};
-pub use models::{
-    file::{self, File, Files},
-    mention::{self, Mention, Mentions},
-    note::{self, Note, Notes},
-    reach::{self, Reach, Reached},
-    symbol::{self, Symbol, Symbols},
-    usage::{self, Usage, Usages},
+pub use code::{
+    Declaration, Declarations, Dependent, Directory, File, Files, Id, Line, Mention, Mentions,
+    Reach, Span, Target, Usage, Usages,
 };
-pub use search::about;
+pub use note::Note;
+pub use notes::Notes;
+pub use reading::Reading;
+pub use search::Encoder;
 pub use store::Store;

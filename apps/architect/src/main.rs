@@ -11,7 +11,7 @@ use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
 use source::Cache;
-use store::{Note, note};
+use store::Note;
 use team::{Question, Team};
 
 #[derive(Parser)]
@@ -50,7 +50,7 @@ fn main() -> Result<ExitCode> {
             let asked =
                 team.names().filter(|name| names.is_empty() || names.contains(&name.to_string()));
             for name in asked {
-                for note in note::db::by(&index.store, name.as_ref())?.iter() {
+                for note in &index.store.notes().find_by_author(name.as_ref())? {
                     line(&noted(note));
                 }
             }
@@ -61,7 +61,7 @@ fn main() -> Result<ExitCode> {
 
 /// What was noted, and where.
 fn noted(note: &Note) -> String {
-    format!("{}\n  {}: {}", note.at(), note.author, note.text)
+    format!("{}\n  {}: {}", note.anchor(), note.author, note.text)
 }
 
 /// Says `text`, and whether somebody still reads: one that went away (`| head`) is no error.
