@@ -61,8 +61,8 @@ impl Team {
     /// # Errors
     ///
     /// When one comes after a name nobody has, or some wait for each other.
-    pub(crate) fn assemble(own: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
-        let mut given = Self(own);
+    fn assemble(named: Vec<Architect>, builtin: Vec<Architect>) -> Result<Self, Refusal> {
+        let mut given = Self(named);
         let builtin: Vec<Architect> =
             builtin.into_iter().filter(|one| !given.names().any(|it| *it == one.name)).collect();
         given.0.extend(builtin);
