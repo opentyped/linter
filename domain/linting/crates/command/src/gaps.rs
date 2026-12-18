@@ -16,7 +16,7 @@ use anyhow::Result;
 use arch::{Accepted, Arch, Setup};
 use graph::File;
 use host::{Layout, Repository};
-use spec::{Instance, Lock, Spec, Stored};
+use spec::{Lock, Spec, Stored, layer::Instance};
 
 use self::{hole::Hole, section::Section};
 

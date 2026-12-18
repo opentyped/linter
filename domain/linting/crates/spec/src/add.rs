@@ -19,12 +19,13 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
         let texts = node.setting(&|_| false).ok().and_then(|setting| setting.texts().ok());
-        node.word() == module.word().as_str() && texts.is_some_and(|texts| texts == module.texts())
+        node.keyword() == Some(module.keyword())
+            && texts.is_some_and(|texts| texts == module.texts())
     };
     if document.nodes().iter().any(names) {
         return Ok(Added::Already);
     }
-    let anchor = module.anchors().iter().find_map(|word| document.last(*word));
+    let anchor = module.anchors().iter().find_map(|keyword| document.last(*keyword));
     let (more, line) = document.with_node(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),
@@ -63,7 +64,7 @@ mod tests {
 
     #[test]
     fn is_named_wherever_there_is_place() -> anyhow::Result<()> {
-        let uses = Module::Rule("uses", "https://x.y/uses.wasm");
+        let uses = Module::Rule { name: "uses", address: "https://x.y/uses.wasm" };
         for text in SPECS {
             let more = added(text, uses)?;
             let (before, after) = (text.parse::<Spec>()?, more.parse::<Spec>()?);
@@ -81,9 +82,9 @@ mod tests {
 
     #[test]
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
-        let more = added("", Module::Rule("a\0b", "\"x\".wasm"))?;
+        let more = added("", Module::Rule { name: "a\0b", address: "\"x\".wasm" })?;
         let draft = more.parse::<Draft>()?;
-        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.source().as_str()));
+        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.address().as_str()));
         assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");
         Ok(())
     }

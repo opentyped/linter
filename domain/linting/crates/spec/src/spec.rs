@@ -7,7 +7,7 @@ use crate::{draft::Draft, refusal::Refusal};
 pub struct Spec(Draft);
 
 impl Spec {
-    /// Its file's name.
+    /// Its path, from the root.
     // linter:allow once -- a rule is compiled apart, and knows nothing of this
     pub const FILE: &str = "arch/arch.spec";
 }

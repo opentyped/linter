@@ -15,5 +15,12 @@ mod tests {
             about("//! One.\n//!\n//!     two\n\n//! not this\nfn f() {}"),
             "One.\n\n    two"
         );
+        assert_eq!(about("fn f() {}\n//! not this"), "");
+    }
+
+    #[test]
+    fn takes_off_one_space_and_the_line_break() {
+        assert_eq!(about("//!\tOne.\r\n//!  two\r\n"), "\tOne.\n two");
+        assert_eq!(about(" //! not at the start"), "");
     }
 }

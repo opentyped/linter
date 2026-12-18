@@ -1,11 +1,27 @@
+//! A layer, and what is of layers: what one says of itself and how general it is, the chain that names it, the
+//! files layers place and the instances they place them in, and the overlaps and vacancies found among those files.
+
+mod chain;
+mod claim;
 mod description;
+mod file;
+mod files;
+mod instance;
+mod level;
+mod overlap;
+mod vacancy;
 
+pub use chain::Chain;
+pub(crate) use claim::Claim;
 pub use description::Description;
+pub use file::File;
+pub use files::Files;
+pub use instance::Instance;
+pub use level::{Level, UnknownLevel};
+pub use overlap::Overlap;
+pub use vacancy::Vacancy;
 
-use crate::{
-    claim::Claim, file::File, globs::Globs, level::Level, line::Line, name::Name, node::Node,
-    refusal::Refusal, word::Word,
-};
+use crate::{globs::Globs, keyword::Keyword, line::Line, name::Name, node::Node, refusal::Refusal};
 
 /// A part of the repository, named, and the layers inside it.
 #[derive(Clone, Debug)]
@@ -27,7 +43,7 @@ impl Layer {
     /// When it has no name and paths, a path that is no glob, a property, or does not describe itself well.
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
         // The lines inside are read apart: its `describe` here, and the rest by the draft.
-        let (name, globs) = node.read(&|_| false, |setting| {
+        let (name, globs) = node.read_own(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty())
             else {
@@ -39,7 +55,7 @@ impl Layer {
         let describes: Vec<Node> = node
             .inside()
             .into_iter()
-            .filter(|inner| inner.word() == Word::Describe.as_str())
+            .filter(|inner| inner.keyword() == Some(Keyword::Describe))
             .collect();
         if let [_, second, ..] = describes[..] {
             return Err(second.refuse(format!("`{name}` is described twice")));
@@ -94,6 +110,6 @@ impl Layer {
 
     /// The instance in which it holds `file`: the first of the file's that one of its globs matches.
     pub(crate) fn claim(&self, file: &File) -> Option<Claim> {
-        file.claims().into_iter().find(|claim| self.globs.holds(&claim.tried))
+        file.claim(|path| self.globs.holds(path))
     }
 }

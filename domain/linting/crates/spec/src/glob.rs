@@ -11,14 +11,14 @@ pub struct Glob(GlobMatcher);
 impl Glob {
     /// `text` as a glob; nothing when it is none.
     #[must_use]
-    pub fn read(text: &str) -> Option<Self> {
+    pub(crate) fn read(text: &str) -> Option<Self> {
         let glob = GlobBuilder::new(text).literal_separator(true).build().ok()?;
         Some(Self(glob.compile_matcher()))
     }
 
     /// Whether it matches all of `path`.
     #[must_use]
-    pub fn matches(&self, path: &Path) -> bool {
+    pub(crate) fn matches(&self, path: &Path) -> bool {
         self.0.is_match(path.as_str())
     }
 

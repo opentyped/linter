@@ -7,7 +7,7 @@ use anyhow::Result;
 use arch::{Arch, Setup};
 use host::{Layout, Repository};
 use serde::Serialize;
-use spec::{Chain, Layers};
+use spec::{Layers, layer::Chain};
 use ts_rs::TS;
 
 /// A repository: its files, where they belong and what they use.

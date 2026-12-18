@@ -9,8 +9,19 @@ pub struct Chain(Vec<Name>);
 impl Chain {
     /// The chain of the layer called `name`, inside this one.
     #[must_use]
-    pub fn plus(&self, name: &Name) -> Self {
+    pub(crate) fn plus(&self, name: &Name) -> Self {
         Self(self.0.iter().chain([name]).cloned().collect())
+    }
+
+    /// The chain of the layer around its last: the top, for the top and for a layer at the top.
+    #[must_use]
+    pub fn around(&self) -> Self {
+        Self(self.0[..self.0.len().saturating_sub(1)].to_vec())
+    }
+
+    /// Whether it is the top, of no layer.
+    pub(crate) fn is_top(&self) -> bool {
+        self.0.is_empty()
     }
 
     /// Its names, the outermost first.

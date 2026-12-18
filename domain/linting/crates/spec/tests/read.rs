@@ -1,7 +1,10 @@
 //! A spec, read: what each line means, or why it does not read, at its line.
 
 use anyhow::Result;
-use spec::{Description, Draft, Layer, Level, Spec};
+use spec::{
+    Draft, Layer, Spec,
+    layer::{Description, Level},
+};
 
 fn refused(text: &str) -> String {
     text.parse::<Spec>().err().map_or_else(|| "accepted".to_owned(), |refusal| refusal.to_string())

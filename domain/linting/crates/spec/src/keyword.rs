@@ -1,8 +1,11 @@
+use strum::{Display, EnumString};
+
 use crate::section::Section;
 
-/// A word of the spec's own, which no rule is called by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Word {
+/// A word of the spec's own, which no rule is called by. It is read from, and shown as, that word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Display, EnumString)]
+#[strum(serialize_all = "lowercase")]
+pub(crate) enum Keyword {
     /// `language`: a language files are read in.
     Language,
     /// `architect`: an architect of the repository's own.
@@ -21,38 +24,7 @@ pub(crate) enum Word {
     Model,
 }
 
-impl Word {
-    /// Every one.
-    const ALL: [Self; 8] = [
-        Self::Language,
-        Self::Architect,
-        Self::Rule,
-        Self::Ignore,
-        Self::Tests,
-        Self::Layer,
-        Self::Describe,
-        Self::Model,
-    ];
-
-    /// The word `text` is; none when it is a rule's.
-    pub(crate) fn of(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|word| word.as_str() == text)
-    }
-
-    /// It as written.
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Language => "language",
-            Self::Architect => "architect",
-            Self::Rule => "rule",
-            Self::Ignore => "ignore",
-            Self::Tests => "tests",
-            Self::Layer => "layer",
-            Self::Describe => "describe",
-            Self::Model => "model",
-        }
-    }
-
+impl Keyword {
     /// Whether it is said inside a layer.
     pub(crate) fn said_inside(self) -> bool {
         matches!(self, Self::Layer | Self::Describe)

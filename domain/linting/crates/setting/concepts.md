@@ -1,15 +1,14 @@
 # Concepts: a line of the spec, and what it says to its reader
 
 A line is a form, the `Setting` its reader is given. Its reader asks for its parts, and each part is ticked as it
-is given. When the reader is done, whatever was left unticked is a `Refusal`. Apart from the form there is one small
-thing both sides need: what a file says of itself, its `about`.
+is given. When the reader is done, whatever was left unticked is a `Refusal`.
 
 The type of a line is `Setting`, not `Line`: `sdk` gives both to every rule, and its `Line` is already a line of a
 source file. The spec reads its own words (`layer`, `rule`, `describe`…) through a `Setting` too, as a rule reads
 its line: it makes one of each line, and refuses what it leaves unread in the same words.
 
-How general a layer is, its `Level`, is not here: it is the spec's (`spec::Level`), and a rule is given the
-contract's twin of it (`sdk::layer::Level`).
+What a file says of itself, which the spec and every rule need as well, is no line of the spec: it is `doc::about`,
+in `packages/doc`.
 
 ## 1. The concepts
 
@@ -31,15 +30,6 @@ what reads itself from a text, as `word::Case` and the `each` rule's `Pattern` d
 left out is an `Option` of it. Whether a value is of the kind is the type's answer, in serde's words. A new kind is
 a new type that is `Deserialize`; nothing here changes.
 
-### What a file says of itself
-
-| Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
-|---|---|---|---|---|---|
-| about | what a file says of itself | which lines of a file are its own words | — | `about(source)` → the text, its `//!` taken off; empty when there is none | — |
-
-It is here only because both sides link this crate: `sdk::rule!` gives it as a rule's `about`, and the spec's
-glossary reads its own text with it.
-
 ### What can go wrong
 
 `Fault`: what is wrong in a line, before the line is named. It alone answers for the words of each refusal: it is
@@ -48,7 +38,7 @@ shown as what is said after the line's name. It needs `Value`, and serde's error
 | Fault | Holds | Told, of `` `x` `` |
 |---|---|---|
 | `NotText` | the value found | `` `x`: expected text, found 3 `` |
-| `NotOneArgument` | — | `` `x` takes one name `` |
+| `NotOneArgument` | — | `` `x` takes one argument `` |
 | `WrongKind` | the key, and serde's error | `` `x`: `max` is something else: invalid type: string "forty", expected u32 `` |
 | `MissingProperty` | the key | ``` `x` takes `max=` ``` |
 | `UnreadArgument` | the first argument | `` `x` takes no argument: 3 `` |
@@ -99,14 +89,13 @@ Setting
 └── Tick                                 (whether the lines inside were asked for)
 Refusal ── name, Fault
 Fault ── Value, key, serde's error
-about
 ```
 
 ## 3. The order
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | `Float`, `Tick`, `about` | nothing |
+| 0 | `Float`, `Tick` | nothing |
 | 1 | `Value` | `Float` |
 | 2 | `Fault` | `Value` |
 | 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Fault`. `Arguments`: `Value`, `Tick`, `Fault`. `Property`: `Value`, `Tick` |
@@ -117,8 +106,8 @@ Every need points to a lower layer. `Arguments`, `Property` and `PropertyMap` do
 they give a `Fault`, or serde's error, and the `Setting` names it. The one self-reference is a `Setting` holding the
 lines inside it: a tree, one concept.
 
-Modules, none needing one above it: `float`, `value`, `tick`, `about`, `fault`, `refusal`, `arguments`, `property`,
-`properties` (`PropertyMap`), `setting`. `about` stands alone: the spec and rules use it without a line.
+Modules, none needing one above it: `float`, `value`, `tick`, `fault`, `refusal`, `arguments`, `property`,
+`properties` (`PropertyMap`), `setting`.
 
 ## 4. Main flows
 
@@ -167,8 +156,8 @@ setting.unread():
   none
 
 the spec reads one of its own lines              -- language "rust"
-  node.read(keep, reader)
-    setting = the line, with the lines inside that keep keeps
+  node.read(reader), or node.read_own(reader)    -- with every line inside, or with none
+    setting = node.setting(keep)          -- a check keeps all but its `except` lines
     reader(setting)                       -- asks it as a rule would
     setting.unread() is r                 -> the spec's refusal of the line, saying r
 
@@ -176,11 +165,6 @@ running a rule apart:
   host: t = serde_json::to_string(setting)
   rule: setting = serde_json::from_str(t)    -- has read nothing
         check(setting, …);  setting.unread()
-
-about(source):
-  for each line of source, from the first, while it begins //!:
-     take off //!, then one space if one follows
-  those lines, joined by line breaks         -- empty when there is none
 ```
 
 `unread` ends: a line is a finite tree, and each step goes one line down. Nothing here is a fixpoint.
@@ -205,7 +189,10 @@ more case and its sentence; nothing that makes the others changes.
 - When several properties were not read, the one told is the first by key: the properties are kept by key, and
   the requirement asks one, the same each time.
 - Asking for the lines inside ticks only that they were asked for. Every line inside is given; none is chosen.
-- `argument()` judges kind before count, as the code did: `returns 3 4` is `` `returns`: expected text, found 3 ``.
+- The lines inside are the `Setting`'s own list and tick, not a type of their own as `Arguments` are: that type would
+  hold `Setting`s and be held by one, a circle between two files.
+- `argument()` judges kind before count, as `texts()` does and as a value of the wrong kind is wrong at any count:
+  `returns 3 4` is `` `returns`: expected text, found 3 ``.
 - A property not written, asked for as what may not be left out, names the key alone, as the requirement says:
   `` `lines` takes `max=` ``. Serde's words are told only of a value written of the wrong kind, and are the
   words of that refusal: `` `lines`: `max` is something else: invalid type: string "forty", expected u32 ``.
@@ -219,8 +206,7 @@ more case and its sentence; nothing that makes the others changes.
   rule saw it, in other words.
 - The text is the JSON serde makes of a `Setting`: `{"name", "arguments": [values], "properties": {key: value},
   "inside": [lines]}`. A text is a JSON string, an integer a JSON integer, a float a number with a point or an
-  exponent, yes or no a boolean. It is not checked when read back: the linter wrote it. Read back, a line has read
-  nothing, and its name, arguments, properties and lines inside are those written out. The contract's field that
-  carries it is still called `config`: rules built apart are bound to that name.
-- An `about` line begins with `//!` at its very first character. A line ends at `\n`, and a `\r` before that is part
-  of the break. Only one space after `//!` is taken off; a tab after it is kept. `//!` alone is an empty line of it.
+  exponent, yes or no a boolean. It is not checked when read back, but for what a `Value` holds (a float is
+  finite): the linter wrote it. Read back, a line has read nothing, and its name, arguments, properties and lines
+  inside are those written out. The contract's field that carries it is still called `config`: rules built apart
+  are bound to that name.

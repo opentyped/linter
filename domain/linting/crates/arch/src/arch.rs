@@ -9,8 +9,8 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use lang::Definition;
-use source::{Address, Cache, Files, Location, PinMap, Repository, Root, Sha256};
-use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
+use source::{Cache, Files, Location, PinMap, Repository, Root, Sha256};
+use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -133,8 +133,8 @@ impl Arch {
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
-        for url in spec.modules().map(Module::source) {
-            let Ok(address) = url.parse::<Address>() else { continue };
+        for url in spec.modules().map(Module::address) {
+            let Ok(address) = url.parse::<source::Address>() else { continue };
             let digest = match known.get(url) {
                 Some(digest) => digest.clone(),
                 None => self.cache.keep(&address.fetch()?)?.to_string().parse()?,
@@ -176,7 +176,7 @@ impl Arch {
         let spec: Draft = text.parse()?;
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
-            for other in others.map(Source::as_str) {
+            for other in others.map(Address::as_str) {
                 let language = definition(self.module(&pins, other)?, other)?;
                 ensure!(
                     language.name != entry.name,

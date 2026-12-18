@@ -4,7 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{File, Graph};
-use spec::{Chain, Check, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy};
+use spec::{
+    Address, Check, Globs, Layer, Path, Rule, Scope, Spec,
+    layer::{Chain, Vacancy},
+    rule::Permission,
+};
 
 use crate::{
     answer::Answer,
@@ -23,7 +27,7 @@ pub(crate) enum Fault<'a> {
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
     UnusedGlob { line: spec::Line, glob: &'a str },
     /// A language no file is in: its name, and where the spec names it.
-    UnusedLanguage { name: &'a str, language: &'a Source },
+    UnusedLanguage { name: &'a str, language: &'a Address },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
     /// A permission a rule has to run a command, and never uses.
@@ -73,10 +77,11 @@ impl<'a> Fault<'a> {
 
     /// The paths of the layers of `spec` where no file of `layout` is.
     pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
-        let vacancies = spec.layers().vacancies(layout.files()).into_iter();
-        vacancies
-            .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
-            .collect()
+        let layers = spec.layers();
+        let fault = |Vacancy { layer, glob }: Vacancy<'a>| {
+            Some(Self::EmptyLayerPath { layer: layers.get(&layer)?, path: glob.as_str() })
+        };
+        layers.vacancies(layout.files()).into_iter().filter_map(fault).collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`

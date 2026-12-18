@@ -1,4 +1,5 @@
-use crate::{level::Level, node::Node, refusal::Refusal};
+use super::level::Level;
+use crate::{node::Node, refusal::Refusal};
 
 /// What a layer says of itself: what it is for, and how general it is, when it says so.
 #[derive(Clone, Debug)]
@@ -15,7 +16,7 @@ impl Description {
     /// When what it is for is not last, blank, or a level; when what goes before is more than one level, or no
     /// level; when it has a property or a line inside.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        node.read(&|_| true, |setting| {
+        node.read(|setting| {
             let mut texts = setting.texts().map_err(|it| node.refuse(it))?;
             let what = texts
                 .pop()

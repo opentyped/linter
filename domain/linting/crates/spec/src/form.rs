@@ -4,7 +4,7 @@
 
 use kdl::{KdlDocument, KdlEntry, KdlNode};
 
-use crate::{document::Document, refusal::Refusal, section::Section, word::Word};
+use crate::{document::Document, keyword::Keyword, refusal::Refusal, section::Section};
 
 /// How wide a block written in one line may be, to stay one.
 const WIDE: usize = 120;
@@ -23,9 +23,9 @@ pub fn format(text: &str) -> Result<String, Refusal> {
     let first = nodes.first().copied().map(leading).unwrap_or_default();
     // What is above the first line, and apart from it, is about all of it: it stays at the top.
     let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
-    // What is no word of the spec's own is a check.
+    // What starts with no keyword is a check.
     let section =
-        |node: &KdlNode| Word::of(node.name().value()).map_or(Section::Checks, Word::section);
+        |node: &KdlNode| node.name().value().parse().map_or(Section::Checks, Keyword::section);
     let mut nodes: Vec<(Section, &str, &KdlNode)> = (nodes.iter().enumerate())
         .map(|(at, node)| (section(node), if at == 0 { own } else { leading(node) }, *node))
         .collect();
@@ -57,11 +57,13 @@ impl Form {
     /// Adds `node`, `depth` blocks in, with what is `above` it.
     fn node(&mut self, node: &KdlNode, above: &str, depth: usize) {
         self.comments(above, depth);
-        let line = words(node).join(" ");
-        let indent = INDENT.repeat(depth);
-        self.start(&wrapped(&words(node), &indent));
+        let (head, indent) = (words(node), INDENT.repeat(depth));
+        self.start(&wrapped(&head, &indent));
         if let Some(children) = node.children() {
-            match inline(children).filter(|it| indent.len() + line.len() + it.len() + 4 <= WIDE) {
+            let line = head.join(" ");
+            let width =
+                |inner: &str| indent.len() + line.len() + " { ".len() + inner.len() + " }".len();
+            match inline(children).filter(|inner| width(inner) <= WIDE) {
                 Some(inner) => self.text.extend([" { ", &inner, " }"]),
                 None if children.nodes().is_empty() => self.text.push_str(" {}"),
                 None => self.block(children, depth),
@@ -69,7 +71,7 @@ impl Form {
         }
         // A comment at the end of its line is what ends the node, as a line break is.
         let end = node.format().map(|it| it.terminator.as_str()).unwrap_or_default();
-        let after = end.split('\n').next().unwrap_or_default().trim();
+        let after = end.split_once('\n').map_or(end, |(line, _)| line).trim();
         if after.starts_with("//") {
             self.text.extend([" ", after]);
         }
@@ -153,30 +155,35 @@ fn wrapped(words: &[String], indent: &str) -> String {
     out
 }
 
+/// `entry` as written: its value, after its name and `=` when it is a property.
 fn entry_text(entry: &KdlEntry) -> String {
     let value =
         entry.format().map_or_else(|| entry.value().to_string(), |it| it.value_repr.clone());
-    entry.name().map_or_else(|| value.clone(), |name| format!("{name}={value}"))
+    match entry.name() {
+        Some(name) => format!("{name}={value}"),
+        None => value,
+    }
 }
 
-/// What is in `children` in one line, when it was written so and has no comment.
+/// What is in `children` in one line, when it was written so and has no comment, nor has what is inside it.
 fn inline(children: &KdlDocument) -> Option<String> {
     let format = children.format();
     let written =
         format.is_some_and(|it| !it.leading.contains('\n') && !it.trailing.contains('\n'));
     let nodes = children.nodes();
-    let plain = nodes.iter().all(|node| {
-        let leading = node.format().map(|it| it.leading.as_str()).unwrap_or_default();
-        !leading.contains('\n')
-            && !leading.contains("//")
-            && node.children().is_none_or(|it| inline(it).is_some())
-    });
-    if !written || !plain || nodes.is_empty() {
+    if !written || nodes.is_empty() {
         return None;
     }
-    let each = nodes.iter().map(|node| match node.children().and_then(inline) {
-        Some(inner) => format!("{} {{ {inner} }}", words(node).join(" ")),
-        None => words(node).join(" "),
+    let each = nodes.iter().map(|node| {
+        let above = leading(node);
+        if above.contains('\n') || above.contains("//") {
+            return None;
+        }
+        let head = words(node).join(" ");
+        match node.children() {
+            Some(inner) => Some(format!("{head} {{ {} }}", inline(inner)?)),
+            None => Some(head),
+        }
     });
-    Some(each.collect::<Vec<_>>().join("; "))
+    Some(each.collect::<Option<Vec<_>>>()?.join("; "))
 }

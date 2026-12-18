@@ -1,16 +1,17 @@
 use std::slice::Iter;
 
-use crate::{file::File, glob::Glob};
+use super::file::File;
+use crate::glob::Glob;
 
-/// All the files there are.
+/// Files to be placed in layers: all there are, or those below the instances of a layer.
 #[derive(Clone, Debug, Default)]
 pub struct Files(Vec<File>);
 
 impl Files {
     /// Whether `glob` matches where a layer could hold one of them.
     #[must_use]
-    pub fn matched_by(&self, glob: &Glob) -> bool {
-        self.0.iter().any(|file| file.claims().iter().any(|claim| glob.matches(&claim.tried)))
+    pub(crate) fn matched_by(&self, glob: &Glob) -> bool {
+        self.0.iter().any(|file| file.claim(|path| glob.matches(path)).is_some())
     }
 
     /// Each, in order.

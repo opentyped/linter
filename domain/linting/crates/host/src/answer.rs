@@ -1,4 +1,4 @@
-use spec::Permission;
+use spec::rule::Permission;
 
 use crate::bindings::Finding;
 

@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fmt::Display};
 use kdl::{KdlEntry, KdlNode, KdlValue};
 use setting::{Float, Setting, Value};
 
-use crate::{line::Line, refusal::Refusal};
+use crate::{keyword::Keyword, line::Line, refusal::Refusal};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -20,6 +20,11 @@ impl<'a> Node<'a> {
         self.kdl.name().value()
     }
 
+    /// The keyword it starts with; none when it is a rule's name.
+    pub(crate) fn keyword(self) -> Option<Keyword> {
+        self.word().parse().ok()
+    }
+
     /// Its line.
     pub(crate) fn line(self) -> Line {
         Line::at(self.text, self.kdl.span().offset())
@@ -28,7 +33,7 @@ impl<'a> Node<'a> {
     /// It as written, with what is inside it.
     pub(crate) fn written(self) -> &'a str {
         let span = self.kdl.span();
-        self.text.get(span.offset()..span.offset() + span.len()).unwrap_or_default().trim()
+        self.text[span.offset()..span.offset() + span.len()].trim()
     }
 
     /// Where something can come after it in its text: at the end of its line, when only a comment is left there.
@@ -50,19 +55,38 @@ impl<'a> Node<'a> {
         Refusal::new(self.line(), message)
     }
 
-    /// What `reader` reads of it as a `Setting`, with the lines inside that `keep` keeps. What is written there
-    /// and never read is refused, as the `Setting` says it.
+    /// What `reader` reads of it as a `Setting`, with all that is inside it. What is written there and never read
+    /// is refused, as the `Setting` says it: a line inside one that takes none, too.
     ///
     /// # Errors
     ///
     /// When it is no line a rule could read, when `reader` refuses it, and when something is left unread.
     pub(crate) fn read<T>(
         self,
-        keep: &dyn Fn(Self) -> bool,
         reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
     ) -> Result<T, Refusal> {
-        let setting = self.setting(keep)?;
-        let read = reader(&setting)?;
+        self.spend(&self.setting(&|_| true)?, reader)
+    }
+
+    /// The same, of its own line alone: what is inside it is read apart.
+    ///
+    /// # Errors
+    ///
+    /// When it is no line a rule could read, when `reader` refuses it, and when something is left unread.
+    pub(crate) fn read_own<T>(
+        self,
+        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
+        self.spend(&self.setting(&|_| false)?, reader)
+    }
+
+    /// What `reader` reads of `setting`, made of it; refused when it leaves something unread.
+    fn spend<T>(
+        self,
+        setting: &Setting,
+        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
+        let read = reader(setting)?;
         setting.unread().map_or(Ok(read), |unread| Err(self.refuse(unread)))
     }
 

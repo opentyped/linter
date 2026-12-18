@@ -1,7 +1,10 @@
 //! What the spec leaves unsaid of its layers, a line each: `api (arch.spec:18)`.
 
 use host::Layout;
-use spec::{Chain, Layer, Spec, Vacancy};
+use spec::{
+    Layer, Spec,
+    layer::{Chain, Vacancy},
+};
 
 /// Each layer of `spec` that does not `describe` what it is, or of which neither it nor one around it says how
 /// general it is.
@@ -19,9 +22,12 @@ pub(super) fn unchecked(spec: &Spec) -> Vec<String> {
 
 /// Each path of a layer of `spec` that no file of `layout` is in: `idle nowhere/* (arch.spec:23)`.
 pub(super) fn vacancies(spec: &Spec, layout: &Layout) -> Vec<String> {
-    let line =
-        |Vacancy { layer, glob }: Vacancy| format!("{} {glob} ({})", layer.name(), layer.line());
-    spec.layers().vacancies(layout.files()).into_iter().map(line).collect()
+    let layers = spec.layers();
+    let line = |Vacancy { layer, glob }: Vacancy| {
+        let layer = layers.get(&layer)?;
+        Some(format!("{} {glob} ({})", layer.name(), layer.line()))
+    };
+    layers.vacancies(layout.files()).into_iter().filter_map(line).collect()
 }
 
 /// Each layer of `spec` that `holds`, outermost first, as its chain names it, with its line.

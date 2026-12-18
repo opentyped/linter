@@ -1,16 +1,25 @@
 use std::str::FromStr;
 
 use crate::{
-    chain::Chain, check::Check, document::Document, layer::Layer, layers::Layers, level::Level,
-    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, scope::Scope,
-    source::Source, word::Word,
+    address::Address,
+    check::Check,
+    document::Document,
+    keyword::Keyword,
+    layer::{Chain, Layer, Level},
+    layers::Layers,
+    module::Module,
+    node::Node,
+    refusal::Refusal,
+    rule::Rule,
+    rules::Rules,
+    scope::Scope,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
 #[derive(Clone, Debug, Default)]
 pub struct Draft {
-    languages: Vec<Source>,
-    architects: Vec<Source>,
+    languages: Vec<Address>,
+    architects: Vec<Address>,
     rules: Rules,
     layers: Vec<Layer>,
     checks: Vec<Check>,
@@ -21,13 +30,13 @@ pub struct Draft {
 impl Draft {
     /// The languages, in the order written.
     #[must_use]
-    pub fn languages(&self) -> &[Source] {
+    pub fn languages(&self) -> &[Address] {
         &self.languages
     }
 
     /// The architects of the repository's own, in the order written.
     #[must_use]
-    pub fn architects(&self) -> &[Source] {
+    pub fn architects(&self) -> &[Address] {
         &self.architects
     }
 
@@ -40,7 +49,7 @@ impl Draft {
     /// The outermost layers.
     #[must_use]
     pub fn layers(&self) -> Layers<'_> {
-        Layers::from(&self.layers[..])
+        Layers(&self.layers)
     }
 
     /// Every check, at any depth, in the order written.
@@ -96,48 +105,45 @@ impl Draft {
         level: Option<Level>,
         layers: &mut Vec<Layer>,
     ) -> Result<(), Refusal> {
-        match Word::of(node.word()) {
-            Some(Word::Model) => {
+        match node.keyword() {
+            Some(Keyword::Model) => {
                 return Err(node.refuse(
                     "`model` is not said here since 0.1.4, as `search` has its own: remove it",
                 ));
             }
-            Some(word) if !around.names().is_empty() && !word.said_inside() => {
-                return Err(node.refuse(format!("`{}` belongs outside every layer", word.as_str())));
+            Some(keyword) if !around.is_top() && !keyword.said_inside() => {
+                return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
             }
-            Some(Word::Layer) => {
+            Some(Keyword::Layer) => {
                 let layer = Layer::read(node, level)?;
-                // The layer has read its `describe`.
-                let inner: Vec<Node> = node
-                    .inside()
-                    .into_iter()
-                    .filter(|inner| inner.word() != Word::Describe.as_str())
-                    .collect();
-                let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
+                let inner =
+                    self.read_nodes(&node.inside(), &around.plus(layer.name()), layer.level())?;
                 if layers.iter().any(|known| known.name() == layer.name()) {
                     return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
                 }
                 layers.push(layer.holding(inner));
             }
-            Some(Word::Language) => add_source(&mut self.languages, node)?,
-            Some(Word::Architect) => add_source(&mut self.architects, node)?,
-            Some(Word::Rule) => self.rules.add(Rule::read(node)?)?,
-            Some(Word::Ignore) => self.ignores.push(Scope::justified(node)?),
-            Some(Word::Tests) => self.tests.push(Scope::read(node)?),
+            Some(Keyword::Language) => add_address(&mut self.languages, node)?,
+            Some(Keyword::Architect) => add_address(&mut self.architects, node)?,
+            Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
+            Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
+            Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
+            // In a layer, `describe` is what the layer says of itself, and the layer has read it.
+            Some(Keyword::Describe) if !around.is_top() => {}
             // At the top, `describe` is a check, of a rule nobody declares.
-            Some(Word::Describe) | None => self.checks.push(Check::read(node, around)?),
+            Some(Keyword::Describe) | None => self.checks.push(Check::read(node, around)?),
         }
         Ok(())
     }
 }
 
-/// Adds the source that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
-fn add_source(all: &mut Vec<Source>, node: Node) -> Result<(), Refusal> {
-    let source = Source::read(node)?;
-    if all.iter().any(|known| known.as_str() == source.as_str()) {
-        return Err(node.refuse(format!("{} `{source}` is given twice", node.word())));
+/// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
+fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Refusal> {
+    let address = Address::read(node)?;
+    if all.iter().any(|known| known.as_str() == address.as_str()) {
+        return Err(node.refuse(format!("{} `{address}` is given twice", node.word())));
     }
-    all.push(source);
+    all.push(address);
     Ok(())
 }
 

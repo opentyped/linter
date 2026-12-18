@@ -1,6 +1,6 @@
 use anyhow::Result;
 use graph::File;
-use spec::{Chain, Check, Name};
+use spec::{Check, Name, layer::Chain};
 
 use crate::{bindings::Request, layout::Layout, repository::Repository};
 
@@ -11,7 +11,7 @@ impl Request {
     pub(crate) fn new(check: &Check, repository: &Repository, layout: &Layout) -> Result<Self> {
         let chain = check.chain();
         let (layers, depth) = (repository.spec.layers(), chain.names().len());
-        let outer: Chain = chain.names().iter().take(depth.saturating_sub(1)).cloned().collect();
+        let outer = chain.around();
         let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
         let mut request = Self {
             config: serde_json::to_string(check.setting())?,

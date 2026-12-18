@@ -68,7 +68,7 @@ counting from 1: `arch.spec:2: …`; one inside a layer, the line inside it.
   64 bits with a sign, fractions, `#true` and `#false`; `#null` is refused, as saying nothing, and so is one
   property given twice in one line.
 - Each check names a rule the spec declares; the first that does not is refused:
-  `arch.spec:2: no rule "names" "<url>" is declared: linter add names`. Unfinished, it is not.
+  `` arch.spec:2: no `rule "names" "<url>"` is declared: linter add names ``. Unfinished, it is not.
 - A path is a pattern: from the root at the top, from the instance around it in a layer. `*` is one name and never
   crosses `/`; `**` is any number of them. One that is no pattern is refused.
 
@@ -97,7 +97,7 @@ the line goes after the last `language` line for a language; for a rule after th
 `\`, and a comment at its end (`language "a.toml" // why` keeps its comment); where more follows it on its line
 (`rule "a" "a.wasm"; a`), the new line goes between. What is commented out (`// rule …`, `/- rule …`, `/* … */`)
 is no line. All else stays as it was, to the byte. Where the line, once written, is not read as one, it is
-refused: `arch.spec has no place for …: write it where modules are named`.
+refused at the line it is written on: `` arch.spec:3: no place for `…`: write it where modules are named ``.
 
 **The one form.** It needs only KDL: an unfinished spec has one too. The lines at the top go by kind: languages,
 rules and architects, `tests` and `ignore`, checks, layers; within a kind, as written; one blank line between kinds.

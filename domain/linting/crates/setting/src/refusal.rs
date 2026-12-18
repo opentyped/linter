@@ -16,7 +16,7 @@ impl Refusal {
     }
 }
 
-/// One sentence, which the spec puts after the number of the line: `` `returns` takes one name``.
+/// One sentence, which the spec puts after the number of the line: `` `returns` takes one argument``.
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "`{}`{}", self.name, self.fault)

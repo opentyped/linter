@@ -4,7 +4,7 @@ mod rejection;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use spec::Permission;
+use spec::rule::Permission;
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker},

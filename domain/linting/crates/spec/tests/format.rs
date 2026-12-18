@@ -1,7 +1,7 @@
 //! A spec in the one form it has: the same spec, with its comments, and the same again when it is written so.
 
 use anyhow::Result;
-use spec::Draft;
+use spec::{Check, Draft};
 
 const WRITTEN: &str = r#"// What it is held to.
 
@@ -48,9 +48,17 @@ fn a_spec_has_one_form() -> Result<()> {
     assert_eq!(formatted, FORMATTED);
     assert_eq!(spec::format(&formatted)?, formatted);
     // It says what it said.
-    let (before, after) = (WRITTEN.parse::<Draft>()?, formatted.parse::<Draft>()?);
-    assert_eq!(before.checks().len(), after.checks().len());
-    assert_eq!(before.layers().into_iter().count(), after.layers().into_iter().count());
+    let said = |text: &str| -> Result<(Vec<String>, Vec<String>)> {
+        let draft = text.parse::<Draft>()?;
+        let check =
+            |check: &Check| format!("{} {} {:?}", check.chain(), check.rule(), check.setting());
+        let mut checks: Vec<String> = draft.checks().iter().map(check).collect();
+        // The form puts the checks of everything before the layers: which they are stays, not their order.
+        checks.sort();
+        let layers = draft.layers().all().into_iter().map(|(chain, _)| chain.to_string()).collect();
+        Ok((checks, layers))
+    };
+    assert_eq!(said(WRITTEN)?, said(&formatted)?);
     Ok(())
 }
 
@@ -65,5 +73,17 @@ fn a_comment_stays_above_the_first_line_of_its_section() -> Result<()> {
 fn what_is_refused_when_read_is_among_the_checks() -> Result<()> {
     let formatted = spec::format("model \"a\"\nx\nlanguage \"b\"\n")?;
     assert_eq!(formatted, "language \"b\"\n\nmodel \"a\"\nx\n");
+    Ok(())
+}
+
+#[test]
+fn lines_inside_stay_on_one_line_within_120_columns() -> Result<()> {
+    // `files { only "…" }` is 17 columns and the path.
+    let line = |path: &str| format!("files {{ only \"{path}\" }}\n");
+    let fits = line(&"a".repeat(103));
+    assert_eq!(fits.len(), 121);
+    assert_eq!(spec::format(&fits)?, fits);
+    let path = "a".repeat(104);
+    assert_eq!(spec::format(&line(&path))?, format!("files {{\n    only \"{path}\"\n}}\n"));
     Ok(())
 }

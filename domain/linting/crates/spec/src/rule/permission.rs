@@ -7,7 +7,7 @@ pub struct Permission(String);
 impl Permission {
     /// `text` as a permission; none when it is blank.
     #[must_use]
-    pub fn read(text: &str) -> Option<Self> {
+    pub(crate) fn read(text: &str) -> Option<Self> {
         (!text.trim().is_empty()).then(|| Self(text.to_owned()))
     }
 

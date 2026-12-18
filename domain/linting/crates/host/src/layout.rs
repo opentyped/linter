@@ -1,7 +1,10 @@
 use std::slice::Iter;
 
 use graph::{File, Graph};
-use spec::{Files, Instance, Path, Spec};
+use spec::{
+    Path, Spec,
+    layer::{self, Files, Instance},
+};
 
 /// Where each of the repository's files is in the spec's layers.
 pub struct Layout {
@@ -32,7 +35,7 @@ impl Layout {
         // The graph's files are sorted by path.
         match graph.files.binary_search_by(|file| file.path.as_str().cmp(path)) {
             Ok(at) => self.places[at].clone(),
-            Err(_) => spec.layers().place(&spec::File::Plain(Path::from(path))),
+            Err(_) => spec.layers().place(&layer::File::Plain(Path::from(path))),
         }
     }
 
@@ -59,11 +62,11 @@ impl<'a> IntoIterator for &'a Layout {
 
 /// `file`, as layers see it: one with the directory of its stem where each file of its language is
 /// a module of its own, as `wallet.rs` is `wallet`.
-fn locate(file: &File) -> spec::File {
+fn locate(file: &File) -> layer::File {
     let path = Path::from(&*file.path);
     let joined = file
         .language
         .as_ref()
         .is_some_and(|language| language.definition.imports.has_file_modules());
-    if joined { spec::File::Stem(path) } else { spec::File::Plain(path) }
+    if joined { layer::File::Stem(path) } else { layer::File::Plain(path) }
 }

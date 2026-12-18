@@ -1,10 +1,11 @@
-use crate::{glob::Glob, layer::Layer};
+use super::chain::Chain;
+use crate::glob::Glob;
 
 /// A path of a layer where no file is: one that claims none.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Vacancy<'a> {
     /// The layer.
-    pub layer: &'a Layer,
+    pub layer: Chain,
     /// Its path.
     pub glob: &'a Glob,
 }

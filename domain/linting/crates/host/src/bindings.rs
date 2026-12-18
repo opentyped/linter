@@ -1,5 +1,7 @@
 //! The types of `rule.wit`, and how those of the graph, the spec and manifests become them.
 
+use spec::layer;
+
 use self::opentyped::linter::{
     code::{Kind, Shape},
     files::{Level, Place},
@@ -41,11 +43,11 @@ macro_rules! twin {
 twin!(graph::Kind <=> Kind: File, Module, Class, Struct, Union, Interface, Trait, Impl, Enum,
     EnumMember, TypeAlias, Function, Method, Field, Constant, Variable, Macro);
 twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Literal, Comment);
-twin!(spec::Level => Level: Std, External, Domain, Entrypoint);
+twin!(layer::Level => Level: Std, External, Domain, Entrypoint);
 twin!(packaging::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
-impl From<spec::Instance> for Place {
-    fn from(instance: spec::Instance) -> Self {
+impl From<layer::Instance> for Place {
+    fn from(instance: layer::Instance) -> Self {
         Self {
             layer: instance.layer.to_string(),
             instance: instance.path.into(),

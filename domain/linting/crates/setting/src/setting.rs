@@ -31,7 +31,7 @@ impl Setting {
         Self { name: name.to_owned(), arguments, properties, inside, inside_read: Tick::default() }
     }
 
-    /// Its first word: the outermost line's is its rule's.
+    /// Its first word: `names`, `each`, `layer`.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
@@ -100,41 +100,81 @@ impl Setting {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::{collections::BTreeMap, error::Error};
 
-    use super::Setting;
+    use super::{Refusal, Setting};
     use crate::{Float, Value};
+
+    /// The line `name`, with `arguments` and `properties` and nothing inside.
+    fn line(name: &str, arguments: &[Value], properties: &[(&str, Value)]) -> Setting {
+        let properties = properties.iter().map(|(key, value)| ((*key).to_owned(), value.clone()));
+        Setting::new(name, arguments.to_vec(), properties.collect(), Vec::new())
+    }
+
+    /// What is told of what was asked, when it is refused.
+    fn told<T>(asked: Result<T, Refusal>) -> Option<String> {
+        asked.err().map(|refusal| refusal.to_string())
+    }
 
     #[test]
     fn what_is_not_read_is_refused() {
-        let inner =
-            Setting::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
+        let inner = line("inner", &[Value::Text("x".into())], &[]);
         let outer = Setting::new("outer", Vec::new(), BTreeMap::new(), vec![inner]);
         let unread = || outer.unread().map(|refusal| refusal.to_string());
-        assert!(unread().is_some_and(|told| told.contains("nothing inside")));
+        assert_eq!(unread().as_deref(), Some("`outer` has nothing inside it, not `inner`"));
         let inner = &outer.inside()[0];
-        assert!(unread().is_some_and(|told| told.contains("`inner` takes no argument")));
+        assert_eq!(unread().as_deref(), Some("`inner` takes no argument: \"x\""));
         assert_eq!(inner.argument().ok().as_deref(), Some("x"));
         assert_eq!(unread(), None);
     }
 
     #[test]
-    fn a_property_left_out_is_none_or_asked_for() {
-        let setting = Setting::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
-        assert_eq!(setting.property::<Option<u32>>("max").ok(), Some(None));
-        let refusal = setting.property::<u32>("max").map_err(|refusal| refusal.to_string());
-        assert_eq!(refusal, Err("`lines` takes `max=`".to_owned()));
+    fn of_properties_never_asked_for_the_first_by_key_is_told() {
+        let names = line("names", &[], &[("max", Value::Integer(3)), ("cas", Value::Flag(true))]);
+        let unread = names.unread().map(|refusal| refusal.to_string());
+        assert_eq!(unread.as_deref(), Some("`names` has no property `cas`"));
     }
 
     #[test]
-    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), serde_json::Error> {
-        let float = Float::new(2.0).map(Value::Float);
-        let values = [Value::Integer(2), Value::Text("a".into()), Value::Flag(true)];
+    fn arguments_are_judged_by_kind_then_by_count() {
+        let text = |text: &str| Value::Text(text.into());
+        let avoids = line("avoids", &[Value::Integer(3)], &[]);
+        assert_eq!(told(avoids.texts()).as_deref(), Some("`avoids`: expected text, found 3"));
+        let returns = line("returns", &[Value::Integer(3), Value::Integer(4)], &[]);
+        assert_eq!(told(returns.argument()).as_deref(), Some("`returns`: expected text, found 3"));
+        let each = line("each", &[text("fn"), text("x")], &[]);
+        assert_eq!(told(each.argument()).as_deref(), Some("`each` takes one argument"));
+        let returns = line("returns", &[], &[]);
+        assert_eq!(told(returns.argument()).as_deref(), Some("`returns` takes one argument"));
+    }
+
+    #[test]
+    fn a_property_left_out_is_none_or_asked_for() {
+        let setting = line("lines", &[], &[]);
+        assert_eq!(setting.property::<Option<u32>>("max").ok(), Some(None));
+        assert_eq!(told(setting.property::<u32>("max")).as_deref(), Some("`lines` takes `max=`"));
+    }
+
+    #[test]
+    fn a_property_of_another_kind_is_refused_and_read() {
+        let lines = line("lines", &[], &[("max", Value::Text("forty".into()))]);
+        let refused =
+            "`lines`: `max` is something else: invalid type: string \"forty\", expected u32";
+        assert_eq!(told(lines.property::<u32>("max")).as_deref(), Some(refused));
+        assert!(lines.unread().is_none());
+    }
+
+    #[test]
+    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), Box<dyn Error>> {
+        let float = Value::Float(Float::new(2.0).ok_or("2.0 is finite")?);
+        let values = vec![Value::Integer(2), Value::Text("a".into()), Value::Flag(true), float];
         let properties = BTreeMap::from([("max".to_owned(), Value::Integer(3))]);
         let inner = Setting::new("inner", Vec::new(), properties, Vec::new());
-        let values = values.into_iter().chain(float).collect();
         let written = Setting::new("outer", values, BTreeMap::new(), vec![inner]);
-        assert_eq!(written.arguments().len(), 4);
+        let shown: Vec<String> = written.arguments().iter().map(ToString::to_string).collect();
+        assert_eq!(shown, ["2", "\"a\"", "#true", "2.0"]);
+        assert_eq!(written.inside()[0].property::<u32>("max").ok(), Some(3));
+        assert!(written.unread().is_none());
         let text = serde_json::to_string(&written)?;
         let read: Setting = serde_json::from_str(&text)?;
         assert_eq!(serde_json::to_string(&read)?, text);
