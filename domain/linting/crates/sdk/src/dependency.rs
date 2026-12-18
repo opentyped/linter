@@ -1,10 +1,8 @@
 mod need;
 mod source;
-mod version;
 
 pub use need::Need;
 pub use source::Source;
-pub use version::Version;
 
 use crate::{Line, bindings::opentyped::linter::packages};
 
@@ -13,8 +11,9 @@ use crate::{Line, bindings::opentyped::linter::packages};
 pub struct Dependency {
     /// The package's name, as manifests call it.
     pub name: String,
-    /// What versions of it are asked for.
-    pub version: Version,
+    /// What versions of it are asked for, as written: `^1.2`. None where it is not written, or depends on
+    /// something that is not here.
+    pub version: Option<String>,
     /// Why it is needed.
     pub need: Need,
     /// Whether it is there only when who takes the package asks for it, as one of its options.
@@ -40,7 +39,10 @@ impl From<packages::Dependency> for Dependency {
     fn from(told: packages::Dependency) -> Self {
         Self {
             name: told.package,
-            version: told.version.into(),
+            version: match told.version {
+                packages::Version::Is(version) => Some(version),
+                packages::Version::Unsaid | packages::Version::Unknown => None,
+            },
             need: told.purpose.into(),
             optional: told.optional,
             source: told.source.into(),

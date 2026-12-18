@@ -55,7 +55,7 @@ pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use config::{Config, Level, Value};
 pub use declaration::{Declaration, Id, Param, Signature};
-pub use dependency::{Dependency, Need, Source, Version};
+pub use dependency::{Dependency, Need, Source};
 pub use file::{File, Instance, Instances, Package, Unit};
 pub use filter::Filter;
 pub use finding::Finding;
