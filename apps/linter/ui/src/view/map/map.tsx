@@ -6,7 +6,7 @@ import type { Box } from "../../model/box";
 import type { Cell, Layout } from "../../model/layout";
 import type { File } from "../../model/repo";
 import type { Theme } from "../../model/theme";
-import { draw } from "./layers";
+import { draw } from "./draw";
 
 /** What is looked at: a file, a box, or all. */
 export type Picked = { file: File | null; box: Box | null };
