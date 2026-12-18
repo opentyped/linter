@@ -211,7 +211,7 @@ layer "domain" "domain" {
                 file "Cargo.toml" "lib.rs" required=#true
                 file "*.rs" case="snake" words=1
             }
-            each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
+            each "file" name="lib" { has "impl" min=1 max=1 hint="it is one `pack::Pack`" }
             deny "sdk" hint="a pack is written with `pack`"
             deny "std::time" hint="a module is given what it needs"
             deny "std::collections::HashMap" "std::collections::HashSet" \

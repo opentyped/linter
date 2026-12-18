@@ -1,72 +1,56 @@
-//! What a pack is written with. A pack is a function and one line:
+//! What every pack is written with: one package manager taught to the linter. A pack is a type
+//! that answers the questions its manager has, and one line:
 //!
 //! ```ignore
-//! /// What the manifest that is `text`, and inherits from those `above`, says.
-//! fn read(text: &str, above: &[String]) -> anyhow::Result<pack::Manifest> {
-//!     …
+//! struct Shelf;
+//!
+//! impl pack::Pack for Shelf {
+//!     fn manifest(text: &pack::Text, above: &[pack::Text]) -> anyhow::Result<pack::Package> {
+//!         …
+//!     }
 //! }
 //!
-//! pack::packager!(read);
+//! pack::module!(Shelf);
 //! ```
 //!
-//! `packager!(read, fits = fits)` says which versions will do as well, and `gather = gather` what
-//! a file that is only a workspace says. `aliases = aliases` is what one calls
-//! files of the project: alone, where a language has no manifests.
+//! What it does not answer is answered for it: `workspace`, `names` and `fits` as much as
+//! `manifest`.
 
-#[doc(hidden)]
-pub mod bindings;
+mod dependency;
+mod fit;
 pub mod json;
+mod key;
 mod line;
-mod manifest;
+mod mapping;
+#[doc(hidden)]
+pub mod module;
+mod pack;
+mod package;
+mod path;
+mod pattern;
+mod range;
+mod refusal;
+mod replacement;
+mod stated;
+mod text;
 pub mod toml;
-mod unsaid;
+mod version;
+mod workspace;
 
-pub use bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
-pub use bindings::opentyped::packages::manifests::{
-    Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
-    Version, Workspace,
-};
+pub use dependency::{Called, Dependency, Purpose, Source};
+pub use fit::Fit;
+pub use key::Key;
+pub use line::Line;
+pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
-pub use bindings::{Guest, export};
-pub use line::line;
-#[doc(hidden)]
-pub use unsaid::{none, nothing, unknown, unmarked, unread};
-
-/// Makes a function the packager of its module.
-#[macro_export]
-macro_rules! packager {
-    ($read:path $(, fits = $fits:path)? $(, gather = $gather:path)? $(, aliases = $aliases:path)?) => {
-        struct Module;
-
-        impl $crate::Guest for Module {
-            fn describe(
-                text: String,
-                above: Vec<String>,
-            ) -> Result<$crate::Manifest, String> {
-                $read($crate::unmarked(&text), &above).map_err(|error| format!("{error:#}"))
-            }
-
-            fn gather(text: String) -> Result<$crate::Workspace, String> {
-                $crate::packager!(@given $($gather,)? $crate::nothing)($crate::unmarked(&text))
-                    .map_err(|error| format!("{error:#}"))
-            }
-
-            fn aliases(name: String, text: String) -> Result<$crate::Aliasing, String> {
-                let text = $crate::unmarked(&text);
-                $crate::packager!(@given $($aliases,)? $crate::none)(&name, text)
-                    .map_err(|error| format!("{error:#}"))
-            }
-
-            fn fits(version: Option<String>, needed: String) -> Option<bool> {
-                $crate::packager!(@given $($fits,)? $crate::unknown)(version.as_deref(), &needed)
-            }
-        }
-
-        $crate::export!(Module with_types_in $crate::bindings);
-    };
-    (aliases = $aliases:path) => {
-        $crate::packager!($crate::unread, aliases = $aliases);
-    };
-    (@given $given:path, $other:path) => { $given };
-    (@given $other:path) => { $other };
-}
+pub use module::bindings::export;
+pub use pack::Pack;
+pub use package::{Entry, Layout, Package, Parent, Visibility};
+pub use path::Path;
+pub use pattern::Pattern;
+pub use range::Range;
+pub use replacement::Replacement;
+pub use stated::Stated;
+pub use text::Text;
+pub use version::Version;
+pub use workspace::{Linking, Members, Offer, Offers, Reach, Workspace};

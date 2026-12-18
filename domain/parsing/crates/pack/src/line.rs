@@ -1,5 +1,15 @@
-/// The line `offset` is on in `text`, from 1.
-#[must_use]
-pub fn line(text: &str, offset: usize) -> u32 {
-    text.as_bytes()[..offset.min(text.len())].split(|byte| *byte == b'\n').count() as u32
+/// A line of a text, counted from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Line(u32);
+
+impl From<u32> for Line {
+    fn from(number: u32) -> Self {
+        Self(number)
+    }
+}
+
+impl From<Line> for u32 {
+    fn from(line: Line) -> Self {
+        line.0
+    }
 }
