@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use crate::Name;
+use crate::architect::Name;
 
 /// Why the definition of one architect is refused.
 #[derive(Debug)]

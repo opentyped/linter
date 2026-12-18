@@ -1,6 +1,6 @@
 use crate::{
-    Clash, Condition, Defect, Name, Status, Subject, Templates,
-    architect::{Phase, Sight, Waits},
+    Clash, Condition, Defect, Status, Subject, Templates,
+    architect::{Name, Phase, Sight, Waits},
     repository::Repository,
     spec::Spec,
 };

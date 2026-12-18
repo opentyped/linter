@@ -2,7 +2,7 @@ use anyhow::Result;
 use source::Cache;
 use store::{file, note};
 
-use crate::{Name, Subject, repository::Path};
+use crate::{Subject, architect::Name, repository::Path};
 
 /// What the index of a repository knows of its files, and the notes kept on them.
 pub(crate) struct Index(index::Index);

@@ -1,18 +1,22 @@
 mod file;
+mod name;
 mod phase;
 mod role;
 mod sight;
+mod skill;
 mod waits;
 
 use anyhow::Result;
 use file::File;
 
+pub use name::Name;
 pub(crate) use phase::Phase;
 pub(crate) use role::Role;
 pub(crate) use sight::Sight;
+pub(crate) use skill::Skill;
 pub(crate) use waits::Waits;
 
-use crate::{Defect, Name, Skill, Template};
+use crate::{Defect, Template};
 
 /// One member of the team, known by its name.
 #[derive(Debug)]

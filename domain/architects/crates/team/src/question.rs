@@ -7,7 +7,9 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Architect, Brief, Defect, Name, Plan, Refusal, Roster, Status, Subject, Team, builtin,
+    Architect, Brief, Defect, Plan, Refusal, Roster, Status, Subject, Team,
+    architect::Name,
+    builtin,
     index::Index,
     repository::{Path, Repository},
     spec::Spec,

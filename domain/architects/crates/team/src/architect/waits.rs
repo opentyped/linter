@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::{Clash, Defect, Name};
+use crate::{Clash, Defect, architect::Name};
 
 /// What `after` says of one that comes after all the others.
 const ALL: &str = "*";

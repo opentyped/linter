@@ -1,8 +1,8 @@
 use std::slice;
 
 use crate::{
-    Architect, Name, Refusal,
-    architect::{Phase, Waits},
+    Architect, Refusal,
+    architect::{Name, Phase, Waits},
 };
 
 /// The architects who judge a repository, in the order they work.
