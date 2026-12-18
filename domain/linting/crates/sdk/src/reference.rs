@@ -48,16 +48,13 @@ impl Reference {
     }
 }
 
-/// A glob names what it is or is in, the package it leads to, or what it stands for, taken as from outside.
-/// Nothing names what the project declares itself.
+/// A glob names what it is or is in, the package it leads to, some of all it opens when that is outside the
+/// project, or what it stands for. Nothing names what the project declares itself.
 impl Named for Reference {
     fn is_named(&self, glob: &str) -> bool {
-        if self.is_own() {
-            return false;
-        }
-        let outside = !self.target.in_project();
-        leads(glob, &self.name, &self.target, outside)
-            || self.origins.iter().any(|origin| leads(glob, &origin.name, &origin.target, true))
+        let opens = !self.target.in_project() && self.name.opens(glob);
+        let named = self.name.is_named(glob) || self.target.is_named(glob) || opens;
+        !self.is_own() && (named || self.origins.iter().any(|origin| origin.is_named(glob)))
     }
 }
 
@@ -83,11 +80,4 @@ impl From<code::Reference> for Reference {
             imported: told.imported,
         }
     }
-}
-
-/// Whether `glob` names what `name` is or is in, the package `target` is, or, where it is `outside` the
-/// project, some of all that `name` opens.
-fn leads(glob: &str, name: &Name, target: &Target, outside: bool) -> bool {
-    let package = target.package().is_some_and(|package| word::matches(glob, package));
-    name.is(glob) || package || outside && name.opens(glob)
 }

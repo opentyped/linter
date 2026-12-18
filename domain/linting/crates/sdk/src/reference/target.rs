@@ -1,3 +1,4 @@
+use super::Named;
 use crate::{Path, bindings::opentyped::linter::code};
 
 /// Where a name leads.
@@ -37,6 +38,13 @@ impl Target {
     #[must_use]
     pub(crate) const fn in_project(&self) -> bool {
         matches!(self, Self::File(_) | Self::Namespace(_))
+    }
+}
+
+/// A glob names the package from outside it leads to.
+impl Named for Target {
+    fn is_named(&self, glob: &str) -> bool {
+        self.package().is_some_and(|package| package.is_named(glob))
     }
 }
 
