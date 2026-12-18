@@ -3,7 +3,7 @@ mod refusal;
 
 use std::path::{Component, Path, PathBuf};
 
-use spec::Command;
+use spec::Permission;
 
 use self::{program::Program, refusal::Refusal};
 use crate::bindings::opentyped::linter::process::{Host, Output};
@@ -11,19 +11,19 @@ use crate::bindings::opentyped::linter::process::{Host, Output};
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
 pub(crate) struct Shell {
     root: PathBuf,
-    permissions: Vec<Command>,
+    permissions: Vec<Permission>,
     /// Those that let a command the rule asked for, run or not.
-    used: Vec<Command>,
+    used: Vec<Permission>,
 }
 
 impl Shell {
     /// That of a rule that `permissions` let run commands in the repository at `root`.
-    pub(crate) fn new(root: PathBuf, permissions: &[Command]) -> Self {
+    pub(crate) fn new(root: PathBuf, permissions: &[Permission]) -> Self {
         Self { root, permissions: permissions.to_vec(), used: Vec::new() }
     }
 
     /// The permissions that let a command the rule asked for.
-    pub(crate) fn used(self) -> Vec<Command> {
+    pub(crate) fn used(self) -> Vec<Permission> {
         self.used
     }
 

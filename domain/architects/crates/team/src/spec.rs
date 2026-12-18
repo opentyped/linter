@@ -35,7 +35,7 @@ impl Spec {
         let architects = spec.architects().iter().map(|it| Path::from(it.as_str()));
         let architects = architects.collect();
         let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
-        let running = spec.rules().iter().filter(|it| !it.commands().is_empty());
+        let running = spec.rules().iter().filter(|it| !it.permissions().is_empty());
         let running = running.map(|it| Rule::from(it.name().as_str())).collect();
         Ok(Some(Self { arch, architects, checks, running, problems: OnceLock::new() }))
     }

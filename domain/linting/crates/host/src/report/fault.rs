@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{Allow, File, Graph};
-use spec::{Chain, Check, Command, Except, Files, Layer, Path, Patterns, Rule, Source, Spec};
+use spec::{Chain, Check, Except, Files, Layer, Path, Patterns, Permission, Rule, Source, Spec};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -23,8 +23,8 @@ pub(crate) enum Fault<'a> {
     UnusedLanguage { name: &'a str, language: &'a Source },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
-    /// A command a rule may run, and never asks for.
-    UnusedPermission { rule: &'a Rule, permission: &'a Command },
+    /// A permission a rule has to run a command, and never uses.
+    UnusedPermission { rule: &'a Rule, permission: &'a Permission },
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Except, file: &'a str },
     /// A `linter:allow` comment that names no rule.
@@ -129,8 +129,9 @@ impl<'a> Fault<'a> {
             if runs.is_empty() {
                 continue;
             }
-            let is_used = |command: &&Command| runs.iter().any(|run| run.used.contains(command));
-            let unused = rule.commands().iter().filter(|command| !is_used(command));
+            let is_used =
+                |permission: &&Permission| runs.iter().any(|run| run.used.contains(permission));
+            let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
         }
         faults
