@@ -1,7 +1,8 @@
 //! Something a file declares.
 
+use super::Kind;
 use super::{DeclarationId, Numbered, Signature, Test};
-use crate::{Kind, Lines};
+use crate::Lines;
 
 /// Something a file declares; the file is one too.
 #[derive(Clone, Debug, Default)]

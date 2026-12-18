@@ -6,12 +6,14 @@ mod given;
 mod id;
 mod import;
 mod include;
+mod kind;
 mod locals;
 mod names;
 mod numbered;
 mod param;
 mod piece;
 mod reference;
+mod shape;
 mod signature;
 mod sought;
 mod space;
@@ -21,9 +23,9 @@ mod written;
 
 pub use self::{
     declaration::Declaration, exports::ExportMap, given::Given, id::DeclarationId, import::Import,
-    include::Include, locals::LocalMap, names::Names, numbered::Numbered, param::Param,
-    piece::Piece, reference::Reference, signature::Signature, sought::Sought, space::Space,
-    start::Start, test::Test, written::WrittenType,
+    include::Include, kind::Kind, locals::LocalMap, names::Names, numbered::Numbered, param::Param,
+    piece::Piece, reference::Reference, shape::Shape, signature::Signature, sought::Sought,
+    space::Space, start::Start, test::Test, written::WrittenType,
 };
 use crate::Allow;
 
