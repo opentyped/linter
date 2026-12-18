@@ -75,7 +75,7 @@ impl<'a> Addresses<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.aliases.find(site.language, &site.scope.file().path, text, find)
+        self.aliases.find(site.language, &site.from.file().path, text, find)
     }
 
     /// The file at `path`, from the root.
@@ -135,7 +135,7 @@ impl<'a> Addresses<'a> {
         let modules = self.modules(site.language)?;
         if imports.here == Here::Directory && imports.submodules {
             let under = |source: &str| modules.under(imports, source, parts, rest);
-            let own = self.packages.around(site.language, &site.scope.file().path);
+            let own = self.packages.around(site.language, &site.from.file().path);
             let near = own
                 .first()
                 .and_then(|own| own.manifest.roots.iter().find_map(|source| under(source)));
@@ -151,7 +151,7 @@ impl<'a> Addresses<'a> {
         }
         let text = parts.join(&imports.separator);
         let (package, name) =
-            self.packages.find_by_name(site.language, &site.scope.file().path, &text)?;
+            self.packages.find_by_name(site.language, &site.from.file().path, &text)?;
         let after = imports.split(&text[name..], &imports.separator);
         if let Some(files) = self.offered(package, &after.join(&imports.separator)) {
             let files = Some(files).filter(|files| !files.is_empty())?;

@@ -6,9 +6,9 @@ use lang::{Inherited, Kind, Path};
 
 use crate::{
     Target,
-    code::Code,
     name::Role,
-    scope::{Scope, Site},
+    scope::Site,
+    source::{Code, Declaration},
     whole::Whole,
 };
 
@@ -25,7 +25,7 @@ impl Ancestry<'_, '_> {
     /// What `name` is of what the types around `node` inherit, the innermost first. It is not known
     /// when something they extend is not here, and may have it.
     pub(crate) fn above(&self, node: u32, name: &str) -> Option<Whole> {
-        let around = Scope::of(self.code, node).upward().map(|one| one.node);
+        let around = Declaration::of(self.code, node).upward().map(|one| one.node);
         for of in around.filter(|node| node.kind.is_type()) {
             let found = self.inherits(of.id, name, &mut HashSet::new());
             if found.is_some() {
@@ -62,7 +62,7 @@ impl Ancestry<'_, '_> {
             let site = Site {
                 role: Role::Type,
                 arity,
-                ..Site::new(Scope::of(self.code, parent), language)
+                ..Site::new(Declaration::of(self.code, parent), language)
             };
             let above = (self.look)(site, &path);
             let above = above.filter(|above| self.code.graph.nodes[*above as usize].kind.is_type());
@@ -76,13 +76,13 @@ impl Ancestry<'_, '_> {
             {
                 return None;
             }
-            let fits = |own: &u32| self.site.fits(Scope::of(self.code, *own));
+            let fits = |own: &u32| self.site.fits(Declaration::of(self.code, *own));
             let parts = self.code.parts.of(&above).iter();
             let own =
                 parts.flat_map(|part| self.code.declarations.members.has(*part, name)).copied();
             let own: Vec<u32> = own.filter(fits).collect();
             if !own.is_empty() {
-                return Some(Scope::found(self.code, &own));
+                return Some(Declaration::found(self.code, &own));
             }
             self.inherits(above, name, seen)
         }))

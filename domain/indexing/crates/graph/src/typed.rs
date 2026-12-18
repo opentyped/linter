@@ -5,12 +5,8 @@ use std::{collections::HashMap, ops::Range};
 use lang::{Kind, Named, Node, Part, Path, Types};
 
 use crate::{
-    Graph, Name, Target,
-    index::Index,
-    meaning::Meaning,
-    name::Role,
-    name::is_letter,
-    scope::{Scope, Site},
+    Graph, Name, Target, index::Index, meaning::Meaning, name::Role, name::is_letter, scope::Site,
+    source::Declaration,
 };
 
 /// The types of a file's declarations, looked up.
@@ -38,7 +34,7 @@ fn outside(index: &Index, at: u32, types: &Types) -> Vec<(u32, usize)> {
     let file = &index.code.graph.files[at as usize];
     let Some(language) = &file.language else { return Vec::new() };
     let named = &index.code.names[at as usize].named;
-    let site = Site::new(Scope::of(&index.code, file.nodes.start), language);
+    let site = Site::new(Declaration::of(&index.code, file.nodes.start), language);
     let roots = &language.imports().roots;
     let ours = |named: &Named| {
         let Some(found) = index.find(site, named) else { return false };
@@ -79,7 +75,7 @@ fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
     let file = &index.code.graph.files[index.code.file(node) as usize];
     let site = Site {
         role: Role::Type,
-        ..Site::new(Scope::of(&index.code, node), file.language.as_ref()?)
+        ..Site::new(Declaration::of(&index.code, node), file.language.as_ref()?)
     };
     let (name, rooted) = site.language.imports().unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };

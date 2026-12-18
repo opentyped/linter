@@ -6,13 +6,19 @@ use std::{
     sync::Arc,
 };
 
-use crate::{Graph, Target, arity::Arity, declarations::Wholes, package::Packages, whole::Whole};
+use super::{Arity, Wholes};
+use crate::{Graph, Target, whole::Whole};
 
 /// Of each type written in several parts, all of them, by every one.
 pub(crate) struct Parts(HashMap<u32, Arc<[u32]>>);
 
 impl Parts {
-    pub(crate) fn new(graph: &Graph, wholes: &Wholes, arity: &Arity, packages: &Packages) -> Self {
+    pub(crate) fn new(
+        graph: &Graph,
+        wholes: &Wholes,
+        arity: &Arity,
+        bound: impl Fn(u32) -> Option<usize>,
+    ) -> Self {
         let mut all = HashMap::new();
         for nodes in wholes.all().filter(|nodes| nodes.len() > 1) {
             let mut types: HashMap<_, Vec<u32>> = HashMap::new();
@@ -23,7 +29,7 @@ impl Parts {
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
                 let node = &graph.nodes[id as usize];
                 if node.kind.is_type() {
-                    let same = (node.kind, arity.of(id), packages.bound(node.file));
+                    let same = (node.kind, arity.of(id), bound(node.file));
                     types.entry(same).or_default().push(id);
                 }
             }

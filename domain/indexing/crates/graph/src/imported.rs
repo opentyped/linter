@@ -9,12 +9,12 @@ use word::path::{along, join, parent, within};
 use crate::{
     File, Name, Origin, Target,
     addresses::Addresses,
-    code::Code,
     meaning::Meaning,
     memo::kept,
     module::Place,
     name::Role,
-    scope::{Scope, Site, only},
+    scope::{Site, only},
+    source::{Code, Declaration},
 };
 
 /// What imports lead to.
@@ -44,17 +44,17 @@ impl<'i> Imported<'i, '_> {
             }
             let names = self.code.inside(*at, &place.rest);
             let to = |binding: &Binding, rest: &[String], trail: &mut Trail| {
-                let site = Site::new(Scope::of(self.code, binding.within), language);
+                let site = Site::new(Declaration::of(self.code, binding.within), language);
                 let place = self.locate(site, &binding.path, rest)?;
                 let whole = || self.code.graph.files[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
                 whole.or_else(|| self.within(&place)).or_else(|| self.follow(&place, trail))
             };
-            let mut bindings = Scope::of(self.code, root).bindings(names.first()?);
+            let mut bindings = Declaration::of(self.code, root).bindings(names.first()?);
             bindings.retain(|binding| binding.passed);
             let found: Vec<u32> = if bindings.is_empty() {
                 let opening =
-                    Scope::of(self.code, root).opening(&names[0]).filter(|one| one.passed);
+                    Declaration::of(self.code, root).opening(&names[0]).filter(|one| one.passed);
                 let opening: Vec<&Binding> = opening.filter(|one| trail.open(one)).collect();
                 opening.into_iter().filter_map(|one| to(one, &names, trail)).collect()
             } else {
@@ -81,25 +81,26 @@ impl<'i> Imported<'i, '_> {
                 continue;
             }
             let from = |binding: &Binding, rest: &[String], trail: &mut Trail| {
-                let site = Site::new(Scope::of(self.code, binding.within), language);
+                let site = Site::new(Declaration::of(self.code, binding.within), language);
                 match self.locate(site, &binding.path, rest) {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
                         name: Name::of(imports, &binding.path, rest),
                         target: self.addresses.packages.external(
                             site.language,
-                            &site.scope.file().path,
+                            &site.from.file().path,
                             &binding.path.text,
                         ),
                     }],
                 }
             };
-            let mut bindings = Scope::of(self.code, root).bindings(&rest[0]);
+            let mut bindings = Declaration::of(self.code, root).bindings(&rest[0]);
             bindings.retain(|binding| binding.passed);
             if !bindings.is_empty() {
                 return bindings.into_iter().flat_map(|one| from(one, &rest[1..], trail)).collect();
             }
-            let opened = Scope::of(self.code, root).opening(&rest[0]).filter(|one| one.passed);
+            let opened =
+                Declaration::of(self.code, root).opening(&rest[0]).filter(|one| one.passed);
             let opened =
                 opened.map(|one| if trail.open(one) { from(one, rest, trail) } else { Vec::new() });
             let mut opened = opened.filter(|origins| !origins.is_empty());
@@ -127,14 +128,14 @@ impl<'i> Imported<'i, '_> {
         None
     }
 
-    /// What `parts` names around `scope` in its file, or beside it in its module. Of what a function around it
+    /// What `parts` names around `from` in its file, or beside it in its module. Of what a function around it
     /// declares by that name, whether it is meant there or something outside, the block it is in and where it
     /// is written say: neither is known.
-    pub(crate) fn beside(&self, scope: Scope, parts: &[String]) -> Option<Meaning> {
-        let file = scope.node.file;
+    pub(crate) fn beside(&self, from: Declaration, parts: &[String]) -> Option<Meaning> {
+        let file = from.node.file;
         // What is in a type is not called by its name alone.
         let around =
-            scope.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
+            from.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
         for one in around {
             let own = one.around();
             let names: Vec<&str> =
@@ -147,7 +148,7 @@ impl<'i> Imported<'i, '_> {
             }
             return Some(Meaning::at(Target::Unknown, None));
         }
-        let language = scope.file().language.as_ref()?;
+        let language = from.file().language.as_ref()?;
         let files = self.addresses.modules(language)?.get(self.addresses.home(file));
         let nameless =
             language.imports().here == Here::Namespace && self.addresses.home(file).is_empty();
@@ -161,12 +162,12 @@ impl<'i> Imported<'i, '_> {
     pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Meaning> {
         let imports = &site.language.imports();
         let parts = imports.split(&path.text, &imports.separator);
-        if let Some(found) = self.beside(site.scope, &parts) {
+        if let Some(found) = self.beside(site.from, &parts) {
             return Some(found);
         }
         let rooted = imports.here == Here::Directory && imports.roots.contains_key(parts.first()?);
         let file = if rooted {
-            self.file_at(site.scope.file(), &path.text)
+            self.file_at(site.from.file(), &path.text)
         } else {
             self.addresses.aliased(site, &path.text, |path| self.addresses.path(path))
         }?;
@@ -186,13 +187,13 @@ impl<'i> Imported<'i, '_> {
             // what that package offers may be there only once it is built.
             let Some(own) = self.addresses.packages.find_by_name(
                 site.language,
-                &site.scope.file().path,
+                &site.from.file().path,
                 &path.text,
             ) else {
                 return Meaning::at(
                     self.addresses.packages.external(
                         site.language,
-                        &site.scope.file().path,
+                        &site.from.file().path,
                         &path.text,
                     ),
                     None,
@@ -203,7 +204,7 @@ impl<'i> Imported<'i, '_> {
             return Meaning::at(file.map_or(Target::Unknown, Target::File), node);
         };
         if place.rest.is_empty() && imports.here != Here::Namespace {
-            let file = place.file(site.scope.node.file);
+            let file = place.file(site.from.node.file);
             let node = self.code.graph.files[file as usize].nodes.start;
             // A module of several files is none of them: the first only says where it is.
             return Meaning::at(Target::File(file), Some(node).filter(|_| place.files.len() == 1));
@@ -225,7 +226,7 @@ impl<'i> Imported<'i, '_> {
         let to = self.follow(&place, &mut Trail::default());
         let origins =
             if to.is_none() { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-        Meaning { origins, ..Meaning::at(Target::File(place.file(site.scope.node.file)), to) }
+        Meaning { origins, ..Meaning::at(Target::File(place.file(site.from.node.file)), to) }
     }
 
     /// The module `path` leads to from `site`, then `more` inside it.
@@ -235,15 +236,15 @@ impl<'i> Imported<'i, '_> {
         let parts = imports.split(&path.text, &imports.separator);
         let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
         let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
-        let home = self.addresses.home(site.scope.node.file);
+        let home = self.addresses.home(site.from.node.file);
         let here = match imports.here {
             Here::Module => {
-                let in_file = site.scope.upward().filter(|one| one.node.kind == Kind::Module);
+                let in_file = site.from.upward().filter(|one| one.node.kind == Kind::Module);
                 let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
                 names.reverse();
                 join(home, &names)
             }
-            Here::Directory => parent(&site.scope.file().path).to_owned(),
+            Here::Directory => parent(&site.from.file().path).to_owned(),
             Here::Anywhere => return None,
             Here::Namespace => home.to_owned(),
         };
@@ -282,7 +283,7 @@ impl<'i> Imported<'i, '_> {
 
     /// Where the modules of `site`'s package start, when it is one of them.
     fn source(&self, site: Site) -> Option<String> {
-        let path = &site.scope.file().path;
+        let path = &site.from.file().path;
         let around = self.addresses.packages.around(site.language, path);
         let package = around.first()?;
         let inside = |source: &&String| within(source, path);

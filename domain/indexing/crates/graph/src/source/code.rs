@@ -4,12 +4,8 @@ use std::collections::HashMap;
 
 use lang::{Binding, Names};
 
-use crate::{
-    Graph,
-    arity::Arity,
-    declarations::{Declarations, Globals},
-    parts::Parts,
-};
+use super::{Arity, Declarations, Globals, Parts};
+use crate::Graph;
 
 /// The code, and what its names are given by.
 pub(crate) struct Code<'a> {

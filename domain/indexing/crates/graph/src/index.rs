@@ -12,16 +12,13 @@ use crate::{
     addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
-    arity::Arity,
-    code::Code,
-    declarations::{Declarations, Globals},
     imported::{Imported, from},
     meaning::Meaning,
     memo::{Memo, Opened, kept},
     name::Role,
     package::{Aliases, Packages},
-    parts::Parts,
-    scope::{Scope, Site, only},
+    scope::{Site, only},
+    source::{Arity, Code, Declaration, Declarations, Globals, Parts},
 };
 
 /// Everything names are looked up in.
@@ -45,7 +42,7 @@ impl<'a> Index<'a> {
         let files = graph.files.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
         let packages = Packages::new(packages, files);
         let arity = Arity::new(graph, names);
-        let parts = Parts::new(graph, &declarations.wholes, &arity, &packages);
+        let parts = Parts::new(graph, &declarations.wholes, &arity, |file| packages.bound(file));
         let mut index = Self {
             code: Code {
                 graph,
@@ -94,7 +91,7 @@ impl<'a> Index<'a> {
             for (of, binding) in
                 nameless.filter(|(_, binding)| matches!(binding.gives, Gives::Inside))
             {
-                let site = Site::new(Scope::of(&self.code, binding.within), language);
+                let site = Site::new(Declaration::of(&self.code, binding.within), language);
                 let place = self.imported().locate(site, &binding.path, &[]);
                 let namespace = place
                     .and_then(|place| self.code.names[place.files[0] as usize].namespace.as_ref());
@@ -108,7 +105,7 @@ impl<'a> Index<'a> {
     pub(crate) fn references(&self, at: u32) -> Vec<Reference> {
         let file = &self.code.graph.files[at as usize];
         if let Some(language) = &file.language {
-            let site = Site::new(Scope::of(&self.code, file.nodes.start), language);
+            let site = Site::new(Declaration::of(&self.code, file.nodes.start), language);
             let find = |named| self.find(site, named);
             let names = &self.code.names[at as usize];
             let files = names
@@ -185,7 +182,7 @@ impl<'a> Index<'a> {
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
     pub(crate) fn find(&self, site: Site, named: &Named) -> Option<Reference> {
         let site = Site {
-            scope: Scope::of(&self.code, named.from),
+            from: Declaration::of(&self.code, named.from),
             at: named.at,
             role: Role::of(named.space),
             outside: named.stand == Stand::Outside,
@@ -223,7 +220,7 @@ impl<'a> Index<'a> {
         };
         let written = || Name::new(&path.text);
         if space == Space::Member {
-            let node = site.scope.member(&path.text)?;
+            let node = site.from.member(&path.text)?;
             return Some((written(), Meaning::node(self.code.graph, node)));
         }
         if path.rooted {
@@ -237,14 +234,14 @@ impl<'a> Index<'a> {
         let parts: Vec<String> =
             parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
         let first = parts.first()?;
-        if site.scope.is_local(space, first, site.at) {
+        if site.from.is_local(space, first, site.at) {
             return None;
         }
-        if let Some(binding) = site.scope.bindings(first).first() {
+        if let Some(binding) = site.from.bindings(first).first() {
             let found = self.imported().resolve(site.import(binding), &binding.path, &parts[1..]);
             return Some((Name::of(imports, &binding.path, &parts[1..]), found));
         }
-        if let Some(found) = self.imported().beside(site.scope, &parts) {
+        if let Some(found) = self.imported().beside(site.from, &parts) {
             return Some((written(), found));
         }
         if let Some(found) = self.opened(site, &parts) {
@@ -263,11 +260,11 @@ impl<'a> Index<'a> {
     fn near(&self, site: Site, path: &Path) -> Option<Meaning> {
         let names = site.language.imports();
         let first = names.split(&path.text, names.member()).into_iter().next()?;
-        if site.scope.is_local(Space::Value, &first, site.at) {
+        if site.from.is_local(Space::Value, &first, site.at) {
             return None;
         }
         let at = |node: u32| Meaning::node(self.code.graph, node);
-        if let Some(own) = site.scope.member(&first) {
+        if let Some(own) = site.from.member(&first) {
             return Some(at(own));
         }
         if names.scope.inherited == Inherited::Nothing {
@@ -275,17 +272,17 @@ impl<'a> Index<'a> {
         }
         let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
         let ancestry = Ancestry { code: &self.code, site, look: &look };
-        ancestry.above(site.scope.node.id, &first).map(Meaning::from)
+        ancestry.above(site.from.node.id, &first).map(Meaning::from)
     }
 
     /// What `parts` are of what is opened around `site`: used there as if an import had named it.
     fn opened(&self, site: Site, parts: &[String]) -> Option<Meaning> {
-        let opens: Vec<&Binding> = site.scope.opening(&parts[0]).collect();
+        let opens: Vec<&Binding> = site.from.opening(&parts[0]).collect();
         if opens.is_empty() {
             return None;
         }
         let key = (opens.iter().map(|one| kept(one)).collect(), parts.to_vec());
-        self.opened.get_or(site.scope.node.file, key, || self.open_in(site, &opens, parts))
+        self.opened.get_or(site.from.node.file, key, || self.open_in(site, &opens, parts))
     }
 
     fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Meaning> {
