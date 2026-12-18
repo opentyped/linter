@@ -1,12 +1,10 @@
-//! What a name written in the code means: looked for through the scopes around it where files are
-//! modules, and by its qualified name where none is.
+//! The lookup where files are modules: a name is looked for through the scopes around it, and a
+//! path where it leads.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, definition::modules::Home};
+use lang::DeclarationId;
 
-use super::{
-    Binding, Environment, Resolution, Role, Scope, Site, Supertypes, Want, global, locator,
-};
+use super::{Binding, Environment, Resolution, Role, Scope, Site, Supertypes, Want, locator};
 use crate::{Name, symbol::Import};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
@@ -17,9 +15,6 @@ pub(crate) fn look(
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.modules;
-    if imports.home == Home::Nothing {
-        return global::look(env, site, want, path);
-    }
     let written = || Name::new(&path.text);
     match want.role {
         Role::Path => Some((Name::of(imports, path, &[]), import(env, site, path))),
@@ -121,6 +116,8 @@ fn settle(
 
 /// What `name`, wanted as `want`, is of what the types around `site` inherit, the innermost first.
 /// It is not known when something they extend is not here, and may have it.
+/// What they extend is looked up here too: it is in a file of their family, whose files are
+/// modules as theirs are.
 fn inherited(env: &Environment, site: Site, want: Want, name: &str) -> Option<Resolution> {
     let look =
         |site: Site, want: Want, path: &lang::Name| look(env, site, want, path)?.1.declaration();
