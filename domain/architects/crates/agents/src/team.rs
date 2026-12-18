@@ -2,13 +2,12 @@ use std::path;
 
 use anyhow::Result;
 use arch::Accepted;
-use include_dir::{Dir, include_dir};
 use source::Cache;
 
 use crate::{
     Architect, Defect, Name, Path, Refusal, Status, Subject,
     architect::{Phase, Waits},
-    ordered,
+    builtin, ordered,
     outside::{Repository, Spec},
 };
 
@@ -19,10 +18,6 @@ pub(crate) struct Team {
     spec: Option<Spec>,
     all: Vec<Architect>,
 }
-
-/// Those every program knows, and what they should know.
-static AGENTS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../agents");
-static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
 /// The one the file at `path` of `spec` is: its skills are in `skills`, beside the directory it is in.
 fn own(spec: &Spec, path: &Path) -> Result<Architect, Refusal> {
@@ -53,8 +48,7 @@ impl Team {
             }
             all.push(one);
         }
-        for file in AGENTS.files() {
-            let one = Architect::known(file, &SKILLS)?;
+        for one in builtin::team()? {
             if !all.iter().any(|own: &Architect| own.name == one.name) {
                 all.push(one);
             }

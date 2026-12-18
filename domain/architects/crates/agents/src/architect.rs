@@ -4,15 +4,14 @@ mod role;
 mod sight;
 mod waits;
 
-use anyhow::{Context as _, Result};
-use include_dir::{Dir, File};
+use anyhow::Result;
 
 pub(crate) use phase::Phase;
 pub(crate) use role::Role;
 pub(crate) use sight::Sight;
 pub(crate) use waits::Waits;
 
-use crate::{Defect, Name, Path, Refusal, Skill, Template};
+use crate::{Defect, Name, Skill, Template};
 
 /// One member of the team, known by its name.
 #[derive(Debug)]
@@ -48,16 +47,5 @@ impl Architect {
         let waits = Waits::read(&name, after)?;
         let role = Role::read(&name, &waits, writes, reads, done)?;
         Ok(Self { name, purpose: about, waits, role, task: brief, skills })
-    }
-
-    /// The one `file` is, which knows what of `skills` it names.
-    pub(crate) fn known(file: &File, skills: &Dir) -> Result<Self, Refusal> {
-        let text = |file: &File| file.contents_utf8().map(str::to_owned).context("it is no text");
-        let skill =
-            |name: &str| text(skills.get_file(format!("{name}.md")).context("it is not there")?);
-        let path = Path::from(&*file.path().display().to_string());
-        let invalid = |defect| Refusal::Invalid(path.clone(), defect);
-        Self::read(&text(file).map_err(|error| invalid(Defect::Unreadable(error)))?, skill)
-            .map_err(invalid)
     }
 }

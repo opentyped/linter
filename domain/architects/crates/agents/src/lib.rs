@@ -3,6 +3,7 @@
 //! own, as the plan says, with the tools of this server.
 
 mod architect;
+mod builtin;
 mod condition;
 mod defect;
 mod lack;
