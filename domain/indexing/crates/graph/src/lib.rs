@@ -7,7 +7,6 @@
 mod addresses;
 mod ancestry;
 mod anywhere;
-mod cluster;
 mod imported;
 mod index;
 mod language;
