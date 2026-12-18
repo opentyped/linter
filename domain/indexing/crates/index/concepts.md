@@ -16,8 +16,8 @@ Given from below, not designed here; only what is asked of them is named:
   is `Builtins::fingerprint`.
 - **Store** (`store::Store`): one file; keeps a Snapshot of the code under its `Fingerprint` (`is_of`, `keep`), the
   notes, and finds: `about` (words, and meaning with an `Encoder`), `files`, `declarations` (`get_named`,
-  `find_by_name`, `find_outline`, `find_in_file`, `find_unused`, `count`), `references`, `mentions`, `reach`
-  (`find_dependents`, `find_tests`, `find_tests_mentioning`), `notes`. It gives `Declaration` (a file is one too),
+  `find_by_name`, `find_outline`, `find_in_file`, `find_unused`, `count`), `references`, `mentions`,
+  `dependents` (`find_of`, `find_tests`, `find_tests_mentioning`), `notes`. It gives `Declaration` (a file is one too),
   `Reference`, `Mention`, `Dependent`, `Note`.
 - **Changes** (`notify`): what changes on disk under a directory, one by one.
 - The linter's version.
@@ -96,7 +96,7 @@ text (`Display`), each kind in its file of `answer/`, with the parts only it hol
   its notes, counts of users, **Code**: `Whole`, `Members`, `NoRoom`) and **Reference**s (`pay uses save at
   bank.py:8`). `new(pieces, references)` puts each piece, paired with the store's Declaration it is of, in its
   file: the files in the order of their first piece, each file's pieces as declared.
-- **Impact** (`answer::impact`): **Dependent**s (depth, Declaration; `From<&store::reach::Dependent>`), and the
+- **Impact** (`answer::impact`): **Dependent**s (depth, Declaration; `From<&store::dependents::Dependent>`), and the
   maybes.
 - **Status**.
 
@@ -197,7 +197,7 @@ Question.answer(index):
   show(name):      Subject.detail()
   outline(file), files(dir = "."), unused(dir = "."): the store's, of the asker's path
   callers, callees, impact(depth = 3): the Subject's
-  affected(files): Users of Suites: store.reach().find_tests, find_tests_mentioning
+  affected(files): Users of Suites: store.dependents().find_tests, find_tests_mentioning
   note(name, text, by): Subject.note, `noted on` its place
   notes(dir = "."): every note under it, as a Note: whether its whole name is still declared in its file
   status(): index.status()
