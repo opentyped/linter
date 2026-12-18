@@ -1,14 +1,8 @@
-//! Answers to what may not be known.
+//! Whether a version is one that a requirement takes.
 
-/// The answer to a question of yes or no, which may not be known.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Answer {
-    Yes,
-    No,
-    Unknown,
-}
+use crate::pack::manifests::Fit;
 
-impl Answer {
+impl Fit {
     /// Whether both are so: no when either is not, else not known when either is not known.
     pub(crate) const fn and(self, other: Self) -> Self {
         match (self, other) {

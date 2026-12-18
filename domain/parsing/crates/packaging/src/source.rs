@@ -3,10 +3,9 @@
 use anyhow::Result;
 use word::path::parent;
 
-use crate::pack::manifests;
+use crate::pack::manifests::{self, Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    answer::Answer,
     manifest::{Map, Membership},
 };
 
@@ -76,14 +75,14 @@ fn together(
     };
     let Requirement::Said(requirement) = requirement else { return Ok(Source::Unknown) };
     let links = match links {
-        Linking::WhenFits => Answer::Yes,
-        Linking::Never => Answer::No,
-        Linking::Unknown => Answer::Unknown,
+        Linking::WhenFits => Fit::Yes,
+        Linking::Never => Fit::No,
+        Linking::Unknown => Fit::Unknown,
     };
     Ok(match pack.fits(own, requirement)?.and(links) {
-        Answer::Yes => Source::Local(parent(found).to_owned()),
-        Answer::No => Source::Registry,
-        Answer::Unknown => Source::Unknown,
+        Fit::Yes => Source::Local(parent(found).to_owned()),
+        Fit::No => Source::Registry,
+        Fit::Unknown => Source::Unknown,
     })
 }
 
@@ -106,20 +105,17 @@ fn replaced(
             continue;
         }
         let of = match (&it.version, &one.requirement) {
-            (Version::Unsaid, _) => Answer::Yes,
-            (Version::Said(of), Requirement::Said(requirement)) if of == requirement => Answer::Yes,
-            (Version::Said(_), _) => Answer::No,
-            (Version::Unknown, _) => Answer::Unknown,
+            (Version::Unsaid, _) => Fit::Yes,
+            (Version::Said(of), Requirement::Said(requirement)) if of == requirement => Fit::Yes,
+            (Version::Said(_), _) => Fit::No,
+            (Version::Unknown, _) => Fit::Unknown,
         };
-        let fits = if it.when_fits {
-            fits(&it.by, &one.requirement, manifests, pack)?
-        } else {
-            Answer::Yes
-        };
+        let fits =
+            if it.when_fits { fits(&it.by, &one.requirement, manifests, pack)? } else { Fit::Yes };
         match of.and(fits) {
-            Answer::No => {}
-            Answer::Yes => return Ok(Some(source)),
-            Answer::Unknown => return Ok(Some(Source::Unknown)),
+            Fit::No => {}
+            Fit::Yes => return Ok(Some(source)),
+            Fit::Unknown => return Ok(Some(Source::Unknown)),
         }
     }
     Ok(None)
@@ -149,18 +145,13 @@ fn replacements<'a>(
 
 /// Whether the package of `manifests` in the directory `by` is taken from is one that
 /// `requirement` takes.
-fn fits(
-    by: &Dependency,
-    requirement: &Requirement,
-    manifests: &Map,
-    pack: &Pack,
-) -> Result<Answer> {
-    let Source::Local(directory) = &by.source else { return Ok(Answer::Unknown) };
+fn fits(by: &Dependency, requirement: &Requirement, manifests: &Map, pack: &Pack) -> Result<Fit> {
+    let Source::Local(directory) = &by.source else { return Ok(Fit::Unknown) };
     let mut there = manifests.in_directory(directory);
     match (there.next().map(|(_, it)| &it.version), requirement) {
         (Some(Version::Said(own)), Requirement::Said(requirement)) => {
             pack.fits(Some(own), requirement)
         }
-        _ => Ok(Answer::Unknown),
+        _ => Ok(Fit::Unknown),
     }
 }

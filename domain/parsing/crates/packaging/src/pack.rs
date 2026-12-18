@@ -12,7 +12,7 @@ use wasmtime::{
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
-use crate::{answer::Answer, pattern::Pattern};
+use crate::pattern::Pattern;
 use contract::{
     Packager, PackagerPre,
     aliaser::{
@@ -99,13 +99,8 @@ impl Pack {
     }
 
     /// Whether a package of `version`, if it says one, is one that `requirement` takes.
-    pub(crate) fn fits(&self, version: Option<&str>, requirement: &str) -> Result<Answer> {
-        let fit = self.call(|module, store| module.call_fits(store, version, requirement))?;
-        Ok(match fit {
-            Fit::Yes => Answer::Yes,
-            Fit::No => Answer::No,
-            Fit::Unknown => Answer::Unknown,
-        })
+    pub(crate) fn fits(&self, version: Option<&str>, requirement: &str) -> Result<Fit> {
+        self.call(|module, store| module.call_fits(store, version, requirement))
     }
 
     /// What the alias file called `name`, that is `text`, says: nothing, when this one does not
