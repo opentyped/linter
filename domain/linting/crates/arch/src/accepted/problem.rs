@@ -1,6 +1,9 @@
+use std::fmt::{self, Display, Formatter};
+
 use anyhow::{Context as _, Error, Result};
 use host::Finding;
 use kdl::{KdlEntry, KdlNode, KdlValue};
+use spec::Quoted;
 
 /// A finding without its line: the same one after the code around it moved.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -32,5 +35,13 @@ impl TryFrom<&KdlNode> for Problem {
             path: words.next().context("arch.accepted: a line names nothing")?,
             message: words.next().context("arch.accepted: a problem says nothing")?,
         })
+    }
+}
+
+/// Its line of `arch.accepted`, as it is read back: any text reads as it was.
+impl Display for Problem {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        let Self { rule, path, message } = self;
+        write!(f, "{} {} {}", Quoted(rule), Quoted(path), Quoted(message))
     }
 }

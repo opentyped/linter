@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Error, bail};
 use host::{Finding, Report};
 use kdl::KdlDocument;
-use spec::{Quoted, Stored};
+use spec::Stored;
 
 use problem::Problem;
 
@@ -98,8 +98,8 @@ impl FromStr for Accepted {
 impl Display for Accepted {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         writeln!(f, "{HEAD}\nproblems {{")?;
-        for Problem { rule, path, message } in &self.problems {
-            writeln!(f, "    {} {} {}", Quoted(rule), Quoted(path), Quoted(message))?;
+        for problem in &self.problems {
+            writeln!(f, "    {problem}")?;
         }
         writeln!(f, "}}")
     }
