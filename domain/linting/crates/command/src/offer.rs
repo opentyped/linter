@@ -163,6 +163,15 @@ pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
     arch.kept.keep().map(str::to_owned)
 }
 
+/// Writes the spec of `arch` in the one form it has, and locks it again: what it says is as it was.
+pub(crate) fn format(arch: &mut Arch) -> Result<String> {
+    if !arch.kept.format()? {
+        return Ok("it is written so already".to_owned());
+    }
+    relock(arch, false)?;
+    Ok("written in its form, and locked".to_owned())
+}
+
 /// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {

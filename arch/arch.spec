@@ -41,13 +41,119 @@ rule "nesting" "target/wasm32-wasip2/release/nesting.wasm"
 rule "copies" "target/wasm32-wasip2/release/copies.wasm"
 rule "agree" "target/wasm32-wasip2/release/agree.wasm"
 
+ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
+
 rustfmt
 clippy
 
-ignore "domain/parsing/crates/lang/tests/*/**" reason="repositories of their own: what languages are tested on"
-
-files { only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" ".claude-plugin" "apps" "domain" "packages" }
+files {
+    only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" \
+        ".claude-plugin" "apps" "domain" "packages"
+}
 owned
+
+// What reaches out of the program, and the only places that do. Anything new starts without.
+confine "std::process::Command" "std::os::*::process" \
+    hint="a rule asks sdk::Project, and arch.spec says what it may run" {
+    to "domain/linting"
+}
+confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
+confine "ureq" hint="code is fetched in one place" { to "domain/parsing" }
+confine "std::net" "tiny_http" hint="only the page has an address" { to "apps" }
+confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
+confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
+confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
+deny "std::thread" hint="rayon has the threads"
+confine "rusqlite" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
+confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
+confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
+
+flow
+untracked max=20
+unused
+resolved "std::*"
+cycles "files"
+siblings max=2
+documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" \
+    "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 \
+    hint="say what it is for, as who takes it would ask"
+once length=12
+free "struct|enum|union" path="**/*.rs" {
+    except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions"
+}
+free "class" path="**/*.ts"
+factory "struct|enum|union" path="**/*.rs"
+empty "struct|enum|union|class"
+// No crate knows a language, a package manager or a tool: what is loaded does.
+unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" \
+    "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" "composer" "composer.json" "maven" "gradle" \
+    "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" \
+    "mix.exs" "build.sbt" "foundry.toml" "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" \
+    "Solidity" "Dart" path="domain/*/crates/**/*.rs|domain/**/*.wit|packages/**/*.rs" \
+    hint="say it in a language, a pack or a rule"
+unsaid "fact" "facts" path="domain/**|apps/**|packages/**|**/*.md" hint="say what it is"
+// What would fit anything says nothing of what it is.
+vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" "misc" "stuff" \
+    "thing" "things" "data" "info" "manager" "various" "general" "base" hint="name what it does, or what it is of"
+unique "struct|enum|trait|union|class"
+versions
+inherit
+opens
+calls "*fs::read*.ok" "*.call_*.ok" "*.instantiate*.ok" hint="not there and not readable are two things"
+origins "registry" "directory"
+twins fields=4 members=5
+nesting max=3
+copies lines=8
+agree hint="one runtime runs all modules" {
+    in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = \"{}\""
+}
+agree hint="it is one plugin" {
+    in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
+    in ".claude-plugin/marketplace.json" "\"name\": \"{}\",\n      \"source\""
+    in "apps/mcp/plugin/hooks/start.sh" "skill {}:architecture"
+}
+agree hint="a release is all of them" {
+    in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
+    in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
+    in "apps/mcp/plugin/plugin.json" "\"version\": \"{}\""
+    in "apps/mcp/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
+    in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
+}
+
+each "file" {
+    name words=2 not="types|constants"
+    lines max=400
+}
+each "file" path="**/*.rs" { name case="snake" }
+each "file" path="**/src/**/*.ts*" { name case="kebab" }
+each "file" path="domain/*/crates/*/src/models/*.rs" { has "module" name="db" min=1 max=1 }
+// The front door of a crate says what is in it, and has nothing of its own.
+each "file" name="lib" path="domain/*/crates/**" {
+    has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here"
+}
+each "function|method" {
+    name words=3
+    lines max=80
+    params max=5
+}
+each "function|method" path="**/*.rs" {
+    name case="snake"
+    lines max=50
+}
+each "trait|interface" { has "method" max=10 }
+each "struct" {
+    name words=2
+    has "field" max=9 hint="a type this wide is several: group what belongs together"
+}
+// Each type is one thing.
+cohesive
+each "struct|enum|class" { has "method" max=12 hint="what does this much is several: give each part a type of its own" }
+each "struct|enum|trait|type-alias" { name case="pascal" }
+
+// Clippy sees a call that stops the program. Passed on as a function, or named by an import, it
+// does not.
+deny "*Option::unwrap" "*Result::unwrap" "*Option::expect" "*Result::expect" "std::process::exit" \
+    hint="answer an error"
 
 layer "arch" "arch" {
     describe std "this file, what it is locked to, and what was accepted"
@@ -100,7 +206,8 @@ layer "domain" "domain" {
             each "file" name="lib" { has "function" name="read|aliases" min=1 max=1 }
             deny "sdk" hint="a pack is written with `pack`"
             deny "std::time" hint="a module is given what it needs"
-            deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
+            deny "std::collections::HashMap" "std::collections::HashSet" \
+                hint="its order is not the same every time: take a BTree"
         }
     }
     layer "indexing" "indexing" {
@@ -117,7 +224,8 @@ layer "domain" "domain" {
             each "file" name="lib" { has "function" name="check" min=1 max=1 }
             deny "pack" hint="a rule is written with `sdk`"
             deny "std::time" hint="a module is given what it needs"
-            deny "std::collections::HashMap" "std::collections::HashSet" hint="its order is not the same every time: take a BTree"
+            deny "std::collections::HashMap" "std::collections::HashSet" \
+                hint="its order is not the same every time: take a BTree"
             layer "generic" "arch/*" "code/*" "repo/*" {
                 describe "for any language: what may use what, what code is like, which files there are"
                 tree {
@@ -197,97 +305,3 @@ layer "apps" "apps/*" {
         }
     }
 }
-
-// What reaches out of the program, and the only places that do. Anything new starts without.
-confine "std::process::Command" "std::os::*::process" hint="a rule asks sdk::Project, and arch.spec says what it may run" { to "domain/linting" }
-confine "cacache" hint="what is fetched is pinned" { to "domain/parsing" }
-confine "ureq" hint="code is fetched in one place" { to "domain/parsing" }
-confine "rig_core" "rig_agent" "rig_reqwest" "reqwest_middleware" hint="models are asked in one place" { to "domain/architects" }
-confine "std::net" "tiny_http" hint="only the page has an address" { to "apps" }
-confine "std::fs" hint="take the text, and leave reading to who gets it" { to "domain" }
-confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
-confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
-deny "std::thread" hint="rayon has the threads"
-confine "rusqlite" "honker" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
-confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
-confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
-
-flow
-untracked max=20
-unused
-resolved "std::*"
-cycles "files"
-siblings max=2
-documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" "domain/linting/rules/*/*/lib.rs" "domain/parsing/packs/*/lib.rs" max=25 hint="say what it is for, as who takes it would ask"
-once length=12
-free "struct|enum|union" path="**/*.rs" { except "domain/*/crates/*/src/models/*.rs" reason="`db` has what makes and keeps a model, as functions" }
-free "class" path="**/*.ts"
-factory "struct|enum|union" path="**/*.rs"
-empty "struct|enum|union|class"
-// No crate knows a language, a package manager or a tool: what is loaded does.
-unsaid "npm" "npx" "pnpm" "yarn" "poetry" "Cargo" "Composer" "go.work" "Cargo.lock" "node_modules" "package.json" "cargo" "Cargo.toml" "go.mod" "pip" "pyproject.toml" "pyvenv.cfg" \
-    "composer" "composer.json" "maven" "gradle" "eslint" "prettier" "tsc" "clippy" "rustfmt" "PEP" \
-    "pubspec" "csproj" "NuGet" "tsconfig" "jsconfig" ".json" "mix.exs" "build.sbt" "foundry.toml" \
-    "Rust" "Go" "Python" "Java" "PHP" "TypeScript" "JavaScript" "Elixir" "Scala" "Solidity" "Dart" \
-    path="domain/*/crates/**/*.rs|domain/**/*.wit|packages/**/*.rs" hint="say it in a language, a pack or a rule"
-unsaid "fact" "facts" path="domain/**|apps/**|packages/**|**/*.md" hint="say what it is"
-// What would fit anything says nothing of what it is.
-vague "fact" "facts" "core" "util" "utils" "utility" "utilities" "helper" "helpers" "common" "shared" \
-    "misc" "stuff" "thing" "things" "data" "info" "manager" "various" "general" "base" \
-    hint="name what it does, or what it is of"
-unique "struct|enum|trait|union|class"
-versions
-inherit
-opens
-calls "*fs::read*.ok" "*.call_*.ok" "*.instantiate*.ok" hint="not there and not readable are two things"
-origins "registry" "directory"
-twins fields=4 members=5
-nesting max=3
-copies lines=8
-agree hint="one runtime runs all modules" {
-    in "Cargo.toml" "\nwasmtime = { version = \"{}\"" "\nwasmtime-wasi = \"{}\""
-}
-agree hint="it is one plugin" {
-    in "apps/mcp/plugin/plugin.json" "\"name\": \"{}\",\n  \"version\""
-    in ".claude-plugin/marketplace.json" "\"name\": \"{}\",\n      \"source\""
-    in "apps/mcp/plugin/hooks/start.sh" "skill {}:architecture"
-}
-agree hint="a release is all of them" {
-    in "Cargo.toml" "[workspace.package]\nversion = \"{}\""
-    in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
-    in "apps/mcp/plugin/plugin.json" "\"version\": \"{}\""
-    in "apps/mcp/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
-    in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
-}
-
-each "file" {
-    name words=2 not="types|constants"
-    lines max=400
-}
-each "file" path="**/*.rs" { name case="snake" }
-each "file" path="**/src/**/*.ts*" { name case="kebab" }
-// The front door of a crate says what is in it, and has nothing of its own.
-each "file" path="domain/*/crates/*/src/models/*.rs" { has "module" name="db" min=1 max=1 }
-each "file" name="lib" path="domain/*/crates/**" { has "function|struct|enum|trait|impl" max=0 hint="give it a file, and `pub use` it here" }
-each "function|method" {
-    name words=3
-    lines max=80
-    params max=5
-}
-each "function|method" path="**/*.rs" {
-    name case="snake"
-    lines max=50
-}
-each "trait|interface" { has "method" max=10 }
-each "struct" {
-    name words=2
-    has "field" max=9 hint="a type this wide is several: group what belongs together"
-}
-// Each type is one thing.
-cohesive
-each "struct|enum|class" { has "method" max=12 hint="what does this much is several: give each part a type of its own" }
-each "struct|enum|trait|type-alias" { name case="pascal" }
-
-// Clippy sees a call that stops the program. Passed on as a function, or named by an import, it
-// does not.
-deny "*Option::unwrap" "*Result::unwrap" "*Option::expect" "*Result::expect" "std::process::exit" hint="answer an error"

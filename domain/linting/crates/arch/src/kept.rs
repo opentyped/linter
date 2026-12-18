@@ -68,6 +68,30 @@ impl Kept {
         Ok(lock)
     }
 
+    /// Writes its spec in the one form it has, when it is in another; whether it was.
+    ///
+    /// # Errors
+    ///
+    /// When it is no KDL, or cannot be written.
+    pub fn format(&mut self) -> Result<bool> {
+        let formatted = Spec::format(&self.text)?;
+        if formatted == self.text {
+            return Ok(false);
+        }
+        self.text = formatted;
+        self.keep()?;
+        Ok(true)
+    }
+
+    /// Whether its spec is written in the one form it has.
+    ///
+    /// # Errors
+    ///
+    /// When it is no KDL.
+    pub fn is_formatted(&self) -> Result<bool> {
+        Ok(Spec::format(&self.text)? == self.text)
+    }
+
     /// Writes its spec as it is; that.
     ///
     /// # Errors

@@ -64,6 +64,7 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
     let place = made("checked")?;
     let (code, says) = run(&place, &["check"])?;
     ensure!(code == Some(2) && says.contains("linter lock"), "{says}");
+    run(&place, &["fmt"])?;
     assert_eq!(run(&place, &["lock"])?, (Some(0), "locked\n".to_owned()));
     let (code, says) = run(&place, &["check"])?;
     ensure!(code == Some(1) && says.starts_with("low/a.py:1: `low` uses `high`"), "{says}");
@@ -95,6 +96,7 @@ fn knows_test_code() -> Result<()> {
     write(&path, read_to_string(&path)? + &spec)?;
     write(place.join("low/a.py"), "NAME = \"something\"\n")?;
     write(place.join("low/test_a.py"), "NAME = \"something\"\n")?;
+    run(&place, &["fmt"])?;
     run(&place, &["lock"])?;
     assert_eq!(run(&place, &["check"])?, (Some(0), WELL.to_owned()));
     write(place.join("low/b.py"), "NAME = \"something\"\n")?;
@@ -111,16 +113,34 @@ fn says_a_mistake_of_the_spec_once() -> Result<()> {
     write(&path, read_to_string(&path)? + "layer \"all\" \"hi*\" { uses \"low\" }\n")?;
     write(place.join("low/a.py"), "")?;
     write(place.join("high/c.py"), "")?;
+    run(&place, &["fmt"])?;
     run(&place, &["lock"])?;
     let (_, says) = run(&place, &["check"])?;
-    let wrong = "arch/arch.spec:12: `high` and `all` both have high/b.py and 1 more";
+    let wrong = "arch/arch.spec:13: `high` and `all` both have high/b.py and 1 more";
     assert!(says.starts_with(wrong) && says.contains("\n1 findings"), "{says}");
+    Ok(())
+}
+
+/// A spec has one form: check says when it is in another, and fmt writes it so, as it was locked.
+#[test]
+fn writes_a_spec_in_its_form() -> Result<()> {
+    let place = made("formed")?;
+    let path = place.join("arch/arch.spec");
+    write(&path, read_to_string(&path)?.replace("    uses\n", "  uses\n"))?;
+    run(&place, &["lock"])?;
+    let (code, says) = run(&place, &["check"])?;
+    assert!(code == Some(1) && says.contains("is not written as `linter fmt` writes it"), "{says}");
+    assert_eq!(run(&place, &["fmt"])?, (Some(0), "written in its form, and locked\n".to_owned()));
+    assert_eq!(run(&place, &["fmt"])?, (Some(0), "it is written so already\n".to_owned()));
+    let (_, says) = run(&place, &["check"])?;
+    assert!(!says.contains("linter fmt"), "{says}");
     Ok(())
 }
 
 #[test]
 fn says_what_there_is_and_where_things_go() -> Result<()> {
     let place = made("told")?;
+    run(&place, &["fmt"])?;
     run(&place, &["lock"])?;
     let (_, says) = run(&place, &["overview"])?;
     assert!(says.contains("low [std]: what is general (1 files, 5 lines; uses high)"), "{says}");
@@ -137,6 +157,7 @@ fn says_what_there_is_and_where_things_go() -> Result<()> {
 #[test]
 fn shows_it_as_a_page() -> Result<()> {
     let place = made("shown")?;
+    run(&place, &["fmt"])?;
     run(&place, &["lock"])?;
     let mut page = Command::new(env!("CARGO_BIN_EXE_linter"));
     let mut page =

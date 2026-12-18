@@ -51,6 +51,9 @@
 //! Whatever is written and means nothing is an error or a finding: a misspelled property, a path
 //! that matches no file, an allowance nothing needs.
 //!
+//! A spec has one form, which `linter fmt` writes and `check` asks for: languages, rules, what is left out,
+//! the checks of everything, then the layers, each with the comments above it.
+//!
 //! `linter lock` accepts the spec as it is, and pins every module by its SHA-256 in `arch.lock`;
 //! `check` refuses a spec that changed since. `arch.accepted`, when there is one, has what was wrong when
 //! `linter accept` was last run: later checks tell only what is new.

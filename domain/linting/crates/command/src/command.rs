@@ -75,6 +75,8 @@ pub enum Command {
     Accept {},
     /// Forget the accepted problems that are gone.
     Forget {},
+    /// Write arch.spec in the one form it has, and lock it again: what it says stays as it is.
+    Fmt {},
     /// Have arch.spec name the rules and languages of the release this program is of, and lock it.
     Upgrade {},
 }
@@ -136,6 +138,7 @@ impl Command {
                 Answer::Text(format!("{} problems are still accepted", left.problems.len()))
             }
             Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),
+            Self::Fmt {} => Answer::Text(offer::format(&mut open()?)?),
         })
     }
 }

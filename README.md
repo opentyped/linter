@@ -54,6 +54,7 @@ linter check                # ends with 1 when something is not as it says
 linter accept               # keep what is wrong today: later checks tell what is new
 linter describe arch.spec   # how a spec is written; or any rule or language of `linter catalog`
 linter add nesting          # have the spec name it
+linter fmt                  # the spec in its one form: in order, with its comments
 linter ui                   # files, what they use and what is wrong, as a page
 ```
 

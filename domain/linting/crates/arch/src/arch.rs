@@ -1,7 +1,7 @@
 use std::{fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Findings, Programs, Project, Runner};
+use host::{Finding, Findings, Programs, Project, Runner};
 use source::{Cache, Files, Folder, Modules, engine};
 use spec::{Lock, Spec};
 
@@ -159,6 +159,16 @@ impl Arch {
         let mut checked = self.check(&self.kept.locked()?, programs)?;
         if let Some(accepted) = self.kept.accepted()? {
             accepted.know(&mut checked.findings);
+        }
+        if !self.kept.is_formatted()? {
+            checked.findings.findings.push(Finding {
+                path: Spec::FILE.to_owned(),
+                line: None,
+                rule: "spec".to_owned(),
+                message: "is not written as `linter fmt` writes it".to_owned(),
+                hint: Some("linter fmt".to_owned()),
+                spec: 0,
+            });
         }
         Ok(checked)
     }

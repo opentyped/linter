@@ -2,6 +2,7 @@
 //! apply in them. `about.rs` says how one is written.
 
 mod about;
+mod format;
 mod layer;
 mod lock;
 mod named;

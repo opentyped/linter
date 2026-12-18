@@ -1,0 +1,55 @@
+//! A spec in the one form it has: the same spec, with its comments, and the same again when it is written so.
+
+use anyhow::Result;
+use spec::Spec;
+
+const WRITTEN: &str = r#"// What it is held to.
+
+layer "low" "low" {
+  // The most general.
+    uses
+}
+rule "uses" "uses.wasm"
+language "rust.toml"
+
+
+cycles   "files"
+  // Each in one line.
+files { only "src" "tests" }
+unsaid "a" "b" "c" "d" "e" "f" "g" "h" "i" "j" "k" "l" "m" "n" "o" "p" "q" "r" "s" "t" "u" "v" "w" "x" "y" "z" path="all/**/*.rs" hint="say it elsewhere, \"please\""
+tests "**/tests/**" // what is tested
+// The end.
+"#;
+
+const FORMATTED: &str = r#"// What it is held to.
+
+language "rust.toml"
+
+rule "uses" "uses.wasm"
+
+tests "**/tests/**" // what is tested
+
+cycles "files"
+// Each in one line.
+files { only "src" "tests" }
+unsaid "a" "b" "c" "d" "e" "f" "g" "h" "i" "j" "k" "l" "m" "n" "o" "p" "q" "r" "s" "t" "u" "v" "w" "x" "y" "z" \
+    path="all/**/*.rs" hint="say it elsewhere, \"please\""
+
+layer "low" "low" {
+    // The most general.
+    uses
+}
+// The end.
+"#;
+
+#[test]
+fn a_spec_has_one_form() -> Result<()> {
+    let formatted = Spec::format(WRITTEN)?;
+    assert_eq!(formatted, FORMATTED);
+    assert_eq!(Spec::format(&formatted)?, formatted);
+    // It says what it said.
+    let (before, after) = (Spec::draft(WRITTEN)?, Spec::draft(&formatted)?);
+    assert_eq!(before.checks.len(), after.checks.len());
+    assert_eq!(before.layers.len(), after.layers.len());
+    Ok(())
+}
