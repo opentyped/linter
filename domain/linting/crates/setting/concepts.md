@@ -107,9 +107,10 @@ Every need points to a lower layer. `Arguments`, `Property` and `PropertyMap` do
 they give a `Fault`, or serde's error, and the `Setting` names it. The one self-reference is a `Setting` holding the
 lines inside it: a tree, one concept.
 
-Modules, none needing one above it: `mark`; `value`, with `value/float`, as a float is a kind of value; `refusal`,
-with `refusal/fault`, as a fault is the part of a refusal that has no name yet; `arguments`, `property`, `properties`
-(`PropertyMap`), `setting`. `Arguments` and `PropertyMap` reach `refusal` only for its `Fault`, which is below them.
+Modules, none needing one above it: `mark`; `float`; `value`; `fault`; `refusal`; `arguments`, `property`,
+`properties` (`PropertyMap`), `setting`. A float is a kind of value, and a fault the part of a refusal that has no
+name yet, but each is used beyond it, a `Float` by the spec crate, a `Fault` by `Arguments` and `PropertyMap`: so
+each is beside it, and `Arguments` and `PropertyMap` reach no `refusal`.
 
 ## 4. Main flows
 

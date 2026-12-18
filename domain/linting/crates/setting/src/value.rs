@@ -1,9 +1,8 @@
-mod float;
-
 use std::fmt;
 
-pub use float::Float;
 use serde::{Deserialize, Serialize};
+
+use crate::Float;
 
 /// A value written in the spec, after a line's name or after a key. Its kinds are KDL's, but for `#null`.
 #[derive(Clone, Debug, Serialize, Deserialize)]

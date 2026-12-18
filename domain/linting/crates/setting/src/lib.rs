@@ -2,6 +2,8 @@
 //! read. A rule is compiled with it, so it knows nothing else of the spec.
 
 mod arguments;
+mod fault;
+mod float;
 mod mark;
 mod properties;
 mod property;
@@ -9,6 +11,7 @@ mod refusal;
 mod setting;
 mod value;
 
+pub use float::Float;
 pub use refusal::Refusal;
 pub use setting::Setting;
-pub use value::{Float, Value};
+pub use value::Value;

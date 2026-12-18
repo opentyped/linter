@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
-    Refusal, Value, arguments::Arguments, mark::Mark, properties::PropertyMap, refusal::Fault,
+    Refusal, Value, arguments::Arguments, fault::Fault, mark::Mark, properties::PropertyMap,
 };
 
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
