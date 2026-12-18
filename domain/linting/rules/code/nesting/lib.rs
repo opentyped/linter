@@ -5,14 +5,14 @@
 //! ```
 
 use sdk::{
-    Finding, Place, Programs, Repository, Setting, Verdict,
+    Area, Finding, Programs, Repository, Setting, Verdict,
     code::{Piece, Pieces, Shape},
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let max: usize = setting.property("max")?;
     let mut found = Vec::new();
-    for path in &place.sources {
+    for path in &area.sources {
         let pieces = repository.code(path).pieces();
         // Told where it first goes too deep, not again for all that is inside.
         let deep = pieces.iter().filter(|piece| nests(piece) && depth(&pieces, piece) == max + 1);

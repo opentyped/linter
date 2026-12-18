@@ -1,10 +1,10 @@
 //! What a rule is written with. A rule is a check and one line:
 //!
 //! ```ignore
-//! fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+//! fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
 //!     let max: u32 = setting.property("max")?;
 //!     let mut found = Vec::new();
-//!     for path in &place.sources {
+//!     for path in &area.sources {
 //!         let long = repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
 //!         found.extend(long.map(|it| Finding::at(path, it.span.first, "is too long")));
 //!     }
@@ -14,13 +14,14 @@
 //! sdk::rule!(check);
 //! ```
 //!
-//! The [`Place`] is where the line is in the spec, and the files there. The [`Repository`] tells of any path
+//! The [`Area`] is where the line is in the spec, and the files there. The [`Repository`] tells of any path
 //! what [`File`] is there, what its [`Code`] declares and names, and what its [`Manifest`] needs. The
 //! [`Programs`] run what the spec lets the rule run. What is wrong is a [`Finding`]; a line that cannot be
 //! checked is a [`Refusal`], said once and not per file. A [`Filter`] takes the files a line's paths name, and a
 //! [`Pattern`] the names, packages and calls its words name. What the rule's file says of itself, its inner doc, is what
 //! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
+mod area;
 pub mod code;
 #[doc(hidden)]
 pub mod contract;
@@ -36,7 +37,6 @@ pub mod manifest;
 mod modules;
 mod path;
 pub mod pattern;
-mod place;
 pub mod programs;
 pub mod reference;
 mod refusal;
@@ -44,6 +44,7 @@ pub mod repository;
 mod rule;
 mod verdict;
 
+pub use area::Area;
 pub use code::Code;
 pub use declaration::Declaration;
 pub use dependency::Dependency;
@@ -56,7 +57,6 @@ pub use manifest::Manifest;
 pub use modules::Modules;
 pub use path::Path;
 pub use pattern::Pattern;
-pub use place::Place;
 pub use programs::Programs;
 pub use reference::Reference;
 pub use refusal::Refusal;

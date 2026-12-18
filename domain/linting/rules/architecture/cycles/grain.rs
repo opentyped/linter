@@ -1,4 +1,4 @@
-use sdk::{File, Finding, Modules, Place, Refusal, Setting};
+use sdk::{Area, File, Finding, Modules, Refusal, Setting};
 
 /// How large what is in a circle is: a file, an instance of the layer, or a module a path names.
 pub(crate) enum Grain {
@@ -9,12 +9,12 @@ pub(crate) enum Grain {
 }
 
 impl Grain {
-    /// The one the line says, at `place`.
-    pub(crate) fn read(setting: &Setting, place: &Place) -> Result<Self, Refusal> {
+    /// The one the line says, at `area`.
+    pub(crate) fn read(setting: &Setting, area: &Area) -> Result<Self, Refusal> {
         let mut texts = setting.texts()?.into_iter();
         let grain = texts.next().unwrap_or_default();
         let paths: Vec<String> = texts.collect();
-        let depth = place.layer.depth();
+        let depth = area.layer.depth();
         match (grain.as_str(), paths.is_empty()) {
             ("files", true) => Ok(Self::Files),
             ("instances", true) if depth == 0 => Err("only a layer has instances".into()),

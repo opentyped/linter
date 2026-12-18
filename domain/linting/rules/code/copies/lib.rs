@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict, code::Shape,
+    Area, Finding, Line, Path, Programs, Refusal, Repository, Setting, Verdict, code::Shape,
     declaration::Kind,
 };
 
@@ -33,12 +33,12 @@ impl Body {
 /// A body, and a place in it.
 type Start = (usize, usize);
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let least: usize = setting.property("lines")?;
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
-    let bodies = place.sources.iter().map(|path| bodies(repository, path));
+    let bodies = area.sources.iter().map(|path| bodies(repository, path));
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();

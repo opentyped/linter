@@ -13,11 +13,11 @@ use std::collections::BTreeSet;
 use relative_path::RelativePath;
 
 use sdk::{
-    Declaration, Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
+    Area, Declaration, Finding, Line, Path, Programs, Repository, Setting, Verdict,
     declaration::Kind,
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let words = setting.texts()?;
     let hint: Option<String> = setting.property("hint")?;
     if words.is_empty() {
@@ -32,15 +32,15 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         Finding::at(path, line, message).hinted(hint.clone())
     };
     let mut found = Vec::new();
-    let paths = place.files.iter().flat_map(|path| parts(&place.instances, path.text()));
+    let paths = area.files.iter().flat_map(|path| parts(&area.instances, path.text()));
     for path in paths.collect::<BTreeSet<_>>() {
         let name = path.rsplit('/').next().unwrap_or_default();
         // What a file ends in says its format.
-        let stem = name.rsplit_once('.').filter(|_| place.files.iter().any(|it| it.text() == path));
+        let stem = name.rsplit_once('.').filter(|_| area.files.iter().any(|it| it.text() == path));
         let stem = stem.map_or(name, |(stem, _)| stem);
         found.extend(vague(stem).map(|word| tell(&Path::from(path), None, name, &word)));
     }
-    for path in &place.sources {
+    for path in &area.sources {
         let declarations = repository.code(path).declarations().into_iter().filter(is_named);
         found.extend(declarations.filter_map(|declaration| {
             Some(tell(

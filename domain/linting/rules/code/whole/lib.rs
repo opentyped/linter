@@ -10,17 +10,17 @@
 //! left.
 
 use sdk::{
-    Declaration, Filter, Finding, Place, Programs, Repository, Setting, Verdict,
+    Area, Declaration, Filter, Finding, Programs, Repository, Setting, Verdict,
     declaration::{Kind, Kinds},
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, area)?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.sources);
-    for path in filter.select(&place.sources) {
+    let mut found = filter.faults(&area.sources);
+    for path in filter.select(&area.sources) {
         let types =
             repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {

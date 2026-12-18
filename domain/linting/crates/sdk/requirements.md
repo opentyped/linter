@@ -1,7 +1,7 @@
 # Requirements: what a rule stands on
 
-A rule is a small program the linter runs apart, once for each line of the spec that names it, on the place of the
-spec where that line is. This is what every rule is built on: it is handed the line and the place, asks about files
+A rule is a small program the linter runs apart, once for each line of the spec that names it, on the area of the
+spec where that line is. This is what every rule is built on: it is handed the line and the area, asks about files
 there and anywhere else in the repository, may run a program the spec lets it run, and answers with findings, or
 with why the line cannot be checked. It also says what the rule is, in the rule's own words.
 
@@ -10,11 +10,11 @@ with why the line cannot be checked. It also says what the rule is, in the rule'
 - **The rule's source**, for the comment it begins with: `//! Says which layers a layer may use.`
 - **The line of the spec**, as text: its name, arguments, properties and lines inside. How a line is read, and how
   what was left unread is refused, is the line's own to say.
-- **The place**: the layers it is in, the outermost first (`domain`, `linting`; none at the top of the spec); the
+- **The area**: the layers it is in, the outermost first (`domain`, `linting`; none at the top of the spec); the
   layers beside it, itself among them, each followed by those inside it written as a path (`runtime`,
   `runtime/host`), in the order the spec writes them; the layers inside it, the same way, or all at the top; and
   each instance of it, a directory or a file (`domain/linting`), the root being the empty path.
-- **The files of the place**, by path from the root: all in its instances, Git ignoring none of them; those of them
+- **The files of the area**, by path from the root: all in its instances, Git ignoring none of them; those of them
   in a language the linter reads, tests aside; and those Git does not track yet.
 - **Of any path of the repository**: whether it is there (one Git ignores is); whether it is in a language the
   linter reads; whether its language takes the files of a directory as one namespace; the directory its language has it be one
@@ -55,7 +55,7 @@ Nothing else: no clock, no network, nothing written.
 
 ## What it gives back
 
-- To the linter: what the rule is; and for one line on one place, its findings, or a refusal: a sentence for who
+- To the linter: what the rule is; and for one line on one area, its findings, or a refusal: a sentence for who
   wrote the spec, which the linter puts after the line's number.
 - A finding: a path from the root, the root being the empty path; a line or none; a message; what to do, or nothing.
   One about the spec is of the spec itself, and the linter gives it the line that asked.
@@ -66,7 +66,7 @@ Nothing else: no clock, no network, nothing written.
 **One run.** A refusal of the rule is told as it is. Otherwise, whatever of the line the rule never read is refused
 (`cycles "files" max=3`: `` `cycles` has no property `max` ``): no setting is ignored in silence.
 
-**Anywhere.** A rule asks of files outside its place too: `uses` asks the places of whatever a name leads to. A
+**Anywhere.** A rule asks of files outside its area too: `uses` asks the places of whatever a name leads to. A
 path's places and package are the same however often asked in one run, and asking again costs nothing.
 
 **Text.** A file that is not text (an image) has none. One that cannot be read is a refusal naming its path: not
@@ -76,7 +76,7 @@ there and not readable are two things.
 directory is, `.` at the root.
 
 **Kinds.** Written as a spec writes them, several joined by `|` (`struct|enum`), and given back as written. A word
-that is no kind is refused with all kinds listed. Where the place has code, a kind no language of the project has is
+that is no kind is refused with all kinds listed. Where the area has code, a kind no language of the project has is
 refused: ``no language here has a `union` ``. Where it has none, nothing is.
 
 **Every one there is.** Before a rule counts declarations of a kind in a file, the file's language must say each

@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Finding, Line, Path, Pattern, Place, Programs, Repository, Setting, Verdict,
+    Area, Finding, Line, Path, Pattern, Programs, Repository, Setting, Verdict,
     dependency::{Purpose, Source},
 };
 
@@ -20,11 +20,11 @@ struct Way {
     through: Vec<String>,
 }
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
     let hint = format!("what may be: {allowed}");
-    for path in &place.files {
+    for path in &area.files {
         let carried = carried(repository, path).into_iter();
         let wrong = carried.filter(|(name, _)| allowed.find(name.as_str()).is_none());
         found.extend(wrong.map(|(name, way)| {
