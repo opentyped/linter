@@ -34,6 +34,17 @@ with nothing new to learn:
   with one plain value to start from: `Default`. One whose text or path is asked for: `AsRef<str>`, `AsRef<Path>`.
   `Deref` only for a type that is what it wraps, as a list that is its items.
 
+Go hard for them. Things that do the same for their callers are kin, whatever their names and shapes; what keeps
+kin from one interface is mostly form, and form is changed to fit:
+
+- Names: `read`, `load`, `parse`, `of` on five readers of five formats are one `read`.
+- Shapes: one takes a path, another the text, a third a file: the interface takes what all can be given, and each
+  gets there from it in its own place.
+- Answers: one gives an `Option`, another a `Result`, a third panics: the interface says what can go wrong, once.
+- Wrappers and lists: a list of them answers what each answers, so it is one too (a composite).
+
+Only a different meaning keeps them apart. Then the code reads alike everywhere: who knows one of them knows all.
+
 How one is found:
 
 - The same question, asked of several things: methods of the same name and shape on several types, or functions
