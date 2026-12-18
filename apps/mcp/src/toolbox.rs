@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use command::{Command, FOR_PEOPLE};
+use command::Command;
 use index::{Index, Query};
 use serde_json::{Map, Value, json};
 use source::Cache;
@@ -55,8 +55,7 @@ impl Toolbox {
     /// Every tool.
     #[must_use]
     pub(crate) fn tools(&self) -> Vec<Tool> {
-        let mut all = [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Question>()].concat();
-        all.retain(|tool| !FOR_PEOPLE.contains(&tool.name.as_str()));
+        let mut all: Vec<Tool> = Self::all().into_iter().filter_map(Tool::offered).collect();
         if self.directory.is_none() {
             all = all.into_iter().map(|tool| tool.with(DIRECTORY, WHERE)).collect();
         }
@@ -72,21 +71,29 @@ impl Toolbox {
         self.answer(name, arguments).map(fitting)
     }
 
+    /// Every tool, and all of each: what is for the person too.
+    fn all() -> Vec<Tool> {
+        [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Question>()].concat()
+    }
+
     fn answer(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
-        ensure!(!FOR_PEOPLE.contains(&name), "`{name}` is for the person to decide: ask them");
-        let directory = self.place(arguments.remove(DIRECTORY).as_ref())?;
+        let said = arguments.remove(DIRECTORY);
+        let tool = Self::all().into_iter().find(|tool| tool.name == name);
+        // What is for the person is refused whatever repository it is asked of.
+        if let Some(decision) = tool.and_then(|tool| tool.decision(&arguments)) {
+            bail!("`{decision}` is for the person to decide: ask them");
+        }
         let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);
         // As each of them is read: what it is by its name, and in that what it takes.
         let call = json!({ name: arguments });
+        if has(&Tool::of::<Command>()) {
+            let command: Command = serde_json::from_value(call)?;
+            return Ok(command.run(&self.place(said.as_ref())?, &self.cache)?.to_string());
+        }
+        let directory = self.place(said.as_ref())?;
         if has(&Tool::of::<Query>()) {
             let query: Query = serde_json::from_value(call)?;
             return Ok(query.answer(&*self.index(&directory)?)?.to_string());
-        }
-        if has(&Tool::of::<Command>()) {
-            let command: Command = serde_json::from_value(call)?;
-            let anew = matches!(command, Command::Lock { update: true });
-            ensure!(!anew, "what the spec names may be another then: that is for the person");
-            return Ok(command.run(&directory, &self.cache)?.to_string());
         }
         if has(&Tool::of::<Question>()) {
             return serde_json::from_value::<Question>(call)?.answer(&directory, &self.cache);

@@ -1,0 +1,10 @@
+use anyhow::Result;
+use arch::{Accepted, Arch, Trust};
+
+/// Forgets what was accepted of `arch` and is found no more, programs asked too. What it did.
+pub(crate) fn forget(arch: &Arch) -> Result<String> {
+    // A check sets aside what was accepted and is still found: that is what stays.
+    let left: Accepted = arch.check(Trust::Programs)?.accepted.iter().collect();
+    arch.save(&left)?;
+    Ok(format!("{} problems are still accepted", left.len()))
+}
