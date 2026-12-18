@@ -21,7 +21,7 @@ use json::REFUSED;
 pub struct Catalog {
     /// The release: `v0.1.4`.
     pub version: String,
-    /// By subject, and then by name.
+    /// As the release lists them: by subject, and then by name.
     pub entries: Vec<Entry>,
 }
 

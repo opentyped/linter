@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use spec::Digest;
 
-use super::Example;
+use super::example::Example;
 
 /// What is said of a text that is no catalog.
 pub(super) const REFUSED: &str = "is no catalog";
@@ -18,7 +18,8 @@ pub(super) struct Release {
     pub(super) entries: Vec<Record>,
 }
 
-/// A rule or language, as the catalog of a release writes it: a language is of the subject `language`, and has its definition's text.
+/// A rule or language, as the catalog of a release writes it: a language is of the subject `language`, and has its
+/// definition's text.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Record {

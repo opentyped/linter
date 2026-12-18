@@ -9,8 +9,9 @@ use serde::{
 use spec::{Digest, Module};
 
 use super::{
-    Example, Subject,
+    example::Example,
     json::{self, REFUSED},
+    subject::Subject,
 };
 
 /// A rule or language of a release.
@@ -65,7 +66,8 @@ impl Entry {
     #[must_use]
     pub fn summary(&self) -> String {
         let about = self.about();
-        let first = about.split("\n\n").next().unwrap_or_default().replace('\n', " ");
+        let first =
+            about.split_once("\n\n").map_or(about.as_str(), |(first, _)| first).replace('\n', " ");
         let said = first.split_once("`: ").map_or(first.as_str(), |(_, said)| said);
         let end = said.find(". ").map_or(said, |at| &said[..at]);
         end.trim_end_matches('.').to_owned()
@@ -115,7 +117,7 @@ impl Display for Kind {
 #[cfg(test)]
 mod tests {
     use super::{Entry, Kind};
-    use crate::catalog::{Example, Subject};
+    use crate::catalog::{example::Example, subject::Subject};
 
     #[test]
     fn says_it_on_one_line() {
