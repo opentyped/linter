@@ -1,7 +1,7 @@
 //! A name a file uses.
 
-use super::{DeclarationId, Numbered, Role, Start};
-use crate::{Name, Point};
+use super::{Numbered, Role, Start};
+use crate::{DeclarationId, Name, Point};
 
 /// One place where a name is used.
 #[derive(Clone, Debug)]

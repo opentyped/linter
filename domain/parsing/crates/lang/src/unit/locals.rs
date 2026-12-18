@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use super::{DeclarationId, Numbered, Space};
-use crate::Span;
+use super::{Numbered, Space};
+use crate::{DeclarationId, Span};
 
 /// The names each declaration gives of its own, and the bytes where each holds: there it hides
 /// what is declared outside.

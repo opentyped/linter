@@ -1,7 +1,10 @@
 //! The types the signatures of a file's declarations write, looked up: what a function takes and
 //! makes, and the type a member is of.
 
-use lang::{DeclarationId, Kind, Language, Param, Span};
+use lang::{
+    DeclarationId, Language, Span,
+    unit::declaration::{Kind, Param},
+};
 
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,

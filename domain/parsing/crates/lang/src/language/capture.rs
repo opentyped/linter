@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use anyhow::bail;
 
-use crate::{Kind, Role, Shape, Space};
+use crate::{Role, Shape, Space, unit::declaration::Kind};
 
 // linter:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.

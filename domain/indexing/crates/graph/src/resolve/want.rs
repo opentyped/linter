@@ -1,6 +1,6 @@
 //! What a name is wanted as where it is written.
 
-use lang::{DeclarationId, Kind, Language, Space};
+use lang::{DeclarationId, Language, Space, unit::declaration::Kind};
 
 use crate::{Declaration, file::Files, named::Named, symbol::ArityMap};
 

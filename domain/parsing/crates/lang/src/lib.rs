@@ -12,7 +12,7 @@ mod point;
 mod reading;
 mod span;
 mod spans;
-mod unit;
+pub mod unit;
 
 pub use allow::{Allow, Reach};
 pub use definition::Definition;
@@ -23,7 +23,7 @@ pub use parser::Parser;
 pub use point::Point;
 pub use span::Span;
 pub use unit::{
-    Binding, Declaration, DeclarationId, ExportMap, Import, Include, Kind, LocalMap, Names,
-    Numbered, Param, Piece, Reference, Role, Shape, Signature, Space, Start, Test, Unit,
-    WrittenType,
+    Binding, ExportMap, Import, Include, LocalMap, Names, Numbered, Piece, Reference, Role, Shape,
+    Space, Start, Unit,
+    declaration::{Declaration, DeclarationId},
 };

@@ -23,7 +23,10 @@ pub use coupling::{Tie, Ties};
 pub use declaration::{Declaration, ParamType, Types};
 pub use file::File;
 pub use graph::Graph;
-pub use lang::{Allow, DeclarationId, Kind, Lines, Param, Piece, Shape};
+pub use lang::{
+    Allow, DeclarationId, Lines, Piece, Shape,
+    unit::declaration::{Kind, Param},
+};
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};
 pub use search::{Document, Mention, Terms};

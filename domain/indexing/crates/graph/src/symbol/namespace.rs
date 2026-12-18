@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Kind, Language, definition::scope::Nesting};
+use lang::{Language, definition::scope::Nesting, unit::declaration::Kind};
 
 use crate::file::Files;
 

@@ -5,7 +5,12 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 use super::{Match, Matches, Text};
-use crate::{Param, Shape, Span, WrittenType, language::Capture, spans::Spans};
+use crate::{
+    Shape, Span,
+    language::Capture,
+    spans::Spans,
+    unit::declaration::{Param, WrittenType},
+};
 
 /// What a file writes of the types of its parameters: the one type each is of, and the literals
 /// that may be types in words.

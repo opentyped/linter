@@ -1,8 +1,9 @@
 //! The scopes a name is looked for in, where files are modules.
 
 use lang::{
-    DeclarationId, Kind,
+    DeclarationId,
     definition::{modules::Home, scope::Inheritance},
+    unit::declaration::Kind,
 };
 
 use super::{Binding, Resolver, Site};

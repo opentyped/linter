@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 pub(crate) use self::query::Query;
 pub use self::{grammar::Grammar, modules::ModuleSystem, packaging::Packaging, scope::Scope};
-use crate::Kind;
+use crate::unit::declaration::Kind;
 
 /// A language's file, as written in `languages/`.
 #[derive(Debug, Deserialize)]

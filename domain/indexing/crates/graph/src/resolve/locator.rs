@@ -5,8 +5,9 @@ use std::collections::HashSet;
 
 use itertools::Itertools as _;
 use lang::{
-    DeclarationId, Kind, Language,
+    DeclarationId, Language,
     definition::modules::{Anchor, Home},
+    unit::declaration::Kind,
 };
 use word::path::{parent, within};
 

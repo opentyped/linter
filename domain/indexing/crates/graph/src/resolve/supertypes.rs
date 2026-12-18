@@ -2,7 +2,9 @@
 
 use std::collections::HashSet;
 
-use lang::{DeclarationId, Kind, Language, Name, definition::scope::Inheritance};
+use lang::{
+    DeclarationId, Language, Name, definition::scope::Inheritance, unit::declaration::Kind,
+};
 
 use super::{Qualified, Resolver, Role, Site, Want};
 

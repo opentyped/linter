@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use crate::Kind;
+use crate::unit::declaration::Kind;
 
 /// A language's query: patterns whose captures say what each syntax is, and what is said beside
 /// it.

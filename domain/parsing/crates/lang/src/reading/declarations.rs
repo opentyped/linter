@@ -5,7 +5,11 @@ use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 use super::{Declared, Match, Matches, ParamTypes, Region, Text, marked, row};
-use crate::{Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test, language::Capture};
+use crate::{
+    Declaration, DeclarationId, Lines, Shape, Span,
+    language::Capture,
+    unit::declaration::{Kind, Param, Test},
+};
 
 /// The declarations of a file, in the order they start, the file first, while what is said of
 /// each is read.
@@ -207,7 +211,7 @@ impl Declarations {
         let mut outer = Some(id);
         while let Some(id) = outer {
             let declaration = &mut self.all[id.index()].declaration;
-            if let Test::Lines(test) = &mut declaration.test {
+            if let Test::Part(test) = &mut declaration.test {
                 *test += lines;
             }
             outer = declaration.parent;

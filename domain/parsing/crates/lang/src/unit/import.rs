@@ -1,7 +1,7 @@
 //! One thing a file imports.
 
-use super::{Binding, DeclarationId, Numbered};
-use crate::{Name, Point};
+use super::{Binding, Numbered};
+use crate::{DeclarationId, Name, Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]

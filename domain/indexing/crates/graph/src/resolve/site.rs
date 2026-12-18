@@ -1,6 +1,9 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{DeclarationId, Import, Kind, Language, Name, Space, Start, definition::modules::Home};
+use lang::{
+    DeclarationId, Import, Language, Name, Space, Start, definition::modules::Home,
+    unit::declaration::Kind,
+};
 use word::path::{join, parent};
 
 use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};

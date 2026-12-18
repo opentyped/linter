@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{DeclarationId, Kind, Language, Numbered as _};
+use lang::{DeclarationId, Language, Numbered as _, unit::declaration::Kind};
 use packaging::Project;
 use source::{Code, Parsed};
 

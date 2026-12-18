@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
-use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
+use lang::{Declaration, Language, Lines, Parser, Unit, unit::declaration::Kind};
 use packaging::{Package, Project, Tree};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;

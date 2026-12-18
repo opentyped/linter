@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use crate::Kind;
+use crate::unit::declaration::Kind;
 
 /// What a name in code may be besides what is imported by it.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]

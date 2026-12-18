@@ -1,7 +1,7 @@
 //! One line of a declaration, the same in every language: `pub method save(conn: &Conn, count:
 //! u32): u32`, `pub class Shop is Store { id: u32 }`.
 
-use lang::{Kind, Param};
+use lang::unit::declaration::{Kind, Param};
 
 /// What `declaration` is in one line: its kind and name, what it takes and returns, and its
 /// `parts`.

@@ -1,7 +1,7 @@
 //! A file another names by its path.
 
-use super::{DeclarationId, Numbered};
-use crate::Point;
+use super::Numbered;
+use crate::{DeclarationId, Point};
 
 /// A file named by its path from the directory of the one that names it.
 #[derive(Clone, Debug)]

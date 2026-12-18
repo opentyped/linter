@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use lang::{DeclarationId, Kind};
+use lang::{DeclarationId, unit::declaration::Kind};
 
 use crate::file::Files;
 
