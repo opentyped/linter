@@ -67,9 +67,6 @@ in directories above, as Node's `node_modules` are.
 **A replacement** made of a dependency replaces every version of that package, whether or not its own version fits
 what is needed: npm's `"overrides": { "foo": "1.0.0" }`.
 
-**What a manifest replaces** goes with the workspace it says, if it says one, and else with itself: Cargo's
-`[patch]` in a workspace root is for every member; `overrides` in a root `package.json` are for the whole tree.
-
 ## Reading what managers write
 
 **JSON**, as npm and Composer take it:

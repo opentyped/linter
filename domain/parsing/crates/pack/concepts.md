@@ -89,10 +89,8 @@ linter runs. Each pack is a kind of `Pack`, and says only what is its own manage
   `Replacement`s, in order, for itself alone), `inherits?` (the `Path` of the manifest whose workspace it inherits
   from), `workspace?` (the `Workspace` it is the root of), `Visibility`. Made by `named(name?)`: called by its name;
   no version, layout, dependency or replacement; inherits from none and is the root of none; `Declared`.
-  What it replaces goes with the workspace it is the root of, if it is one, and else with itself: it alone answers
-  `replace(replacement)`, which adds to its workspace's replacements if it is a root and to its own otherwise; and
-  `root_of(workspace)`, which makes it a root and moves its own replacements so far into that workspace (Cargo's
-  `[patch]` in a root is for every member; `overrides` in a root `package.json` are for the whole tree). The
+  What it replaces is its own, root or not: the linter gives what a workspace's root replaces to every member,
+  as it does what the workspace replaces (Cargo's `[patch]` in a root, `overrides` in a root `package.json`). The
   workspace it inherits from is not the one it says: a member's replacements stay its own, unless that workspace's
   `Reach` is `Shared`, which the linter applies, since it alone knows which packages are members.
 
@@ -252,10 +250,10 @@ for key in root.at([dependencies]).keys:
 if root.at([workspace]) is said:
     patterns = root.at([workspace, members]).texts as Pattern.include
              + root.at([workspace, exclude]).texts as Pattern.exclude
-    package.root_of(Workspace.of(Members.of(patterns)))
+    package.workspace = Workspace.of(Members.of(patterns))
 for source in root.at([patch]).keys:
     for key in root.at([patch, source.name]).keys:
-        package.replace(Replacement.of(key.name, dependency(root.at([patch, source.name, key.name]), key)))
+        package.replacements.add(Replacement.of(key.name, dependency(root.at([patch, source.name, key.name]), key)))
 return package
 
 dependency(entry, key):
@@ -289,7 +287,7 @@ use = workspace.linking.decide(fit)
 Whom replacements are for (the linter):
 
 ```
-package.replacements                                  -- for that package alone
+package.replacements                                  -- for that package alone; of a root, for every member
 package.workspace.replacements                        -- for every member of the workspace it is the root of
 workspace.replacements                                -- of a workspace file: for every member
 for each member of a workspace whose reach is Shared:

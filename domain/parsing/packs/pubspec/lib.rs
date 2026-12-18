@@ -44,9 +44,9 @@ impl Pack for Pub {
             workspace: (!together.is_empty()).then(|| Workspace::of(Members::of(together))),
             layout: Layout { roots: vec!["lib".into()], ..Layout::default() },
             dependencies: TABLES.iter().flat_map(needs).collect(),
+            replacements: listed("dependency_overrides").into_iter().map(Replacement::of).collect(),
             ..Package::named(name.map(str::to_owned))
-        }
-        .replacing(listed("dependency_overrides").into_iter().map(Replacement::of)))
+        })
     }
 
     /// One of the workspace is taken, or nothing is: <https://dart.dev/tools/pub/workspaces>.

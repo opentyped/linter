@@ -63,9 +63,9 @@ impl Pack for Npm {
             inherits: Some(Parent::Nearest),
             // Node looks in every `node_modules` above.
             visibility: Visibility::Installed,
+            replacements: instead(document),
             ..Package::named(document.at("name").and_then(Value::text).map(str::to_owned))
-        }
-        .replacing(instead(document)))
+        })
     }
 
     /// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>, and

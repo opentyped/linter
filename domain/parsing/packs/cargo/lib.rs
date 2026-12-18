@@ -60,9 +60,9 @@ impl Pack for Cargo {
             workspace: workspace.map(together),
             layout: layout(document),
             dependencies: dependencies.collect(),
+            replacements: patched(document).collect(),
             ..Package::named(name)
-        }
-        .replacing(patched(document)))
+        })
     }
 
     /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>

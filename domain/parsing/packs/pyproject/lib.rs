@@ -59,9 +59,9 @@ impl Pack for Pyproject {
             layout: Layout { roots: vec!["".into(), "src".into()], ..Layout::default() },
             dependencies: needed(document),
             workspace,
+            replacements: instead.collect(),
             ..Package::named(name.map(normal))
-        }
-        .replacing(instead))
+        })
     }
 }
 

@@ -49,14 +49,4 @@ impl Package {
             replacements: Vec::new(),
         }
     }
-
-    /// The same, which takes `replacements`: for all of its workspace, when it is the root of
-    /// one.
-    #[must_use]
-    pub fn replacing(mut self, replacements: impl IntoIterator<Item = Replacement>) -> Self {
-        let own =
-            self.workspace.as_mut().map_or(&mut self.replacements, |all| &mut all.replacements);
-        own.extend(replacements);
-        self
-    }
 }
