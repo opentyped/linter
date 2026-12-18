@@ -1,4 +1,4 @@
-use config::Value;
+use config::{Fraction, Value};
 use kdl::{KdlEntry, KdlValue};
 
 use crate::reason::Reason;
@@ -16,8 +16,7 @@ pub(crate) fn read(entry: &KdlEntry) -> Result<Value, Reason> {
     Ok(match entry.value() {
         KdlValue::String(text) => Value::Text(text.clone()),
         KdlValue::Integer(number) => Value::Whole(i64::try_from(*number).ok().ok_or_else(refused)?),
-        KdlValue::Float(fraction) if fraction.is_finite() => Value::Fraction(*fraction),
-        KdlValue::Float(_) => return Err(refused()),
+        KdlValue::Float(number) => Value::Fraction(Fraction::new(*number).ok_or_else(refused)?),
         KdlValue::Bool(yes) => Value::Flag(*yes),
         KdlValue::Null => return Err(Reason::Null),
     })
