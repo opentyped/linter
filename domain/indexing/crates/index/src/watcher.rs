@@ -4,7 +4,7 @@ use std::{
     sync::mpsc::{Receiver, channel},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 
 use crate::{Index, debounce::Debounce};
@@ -31,18 +31,19 @@ impl<'a> Watcher<'a> {
         Ok(Self { index, changes, _system: system })
     }
 
-    /// Has the index know the code whenever that changes, for as long as `told`, which is told each time, says so.
+    /// Has the index know the code whenever that changes, for as long as `told`, which is told each time, says so,
+    /// and something says what changes.
     ///
     /// # Errors
     ///
-    /// When nothing says what changes any more, or the code cannot be read.
+    /// When the code cannot be read.
     pub fn run(&self, mut told: impl FnMut() -> bool) -> Result<()> {
         // What changed before anybody watched.
         if self.index.sync()? && !told() {
             return Ok(());
         }
         loop {
-            let first = self.changes.recv().context("nothing says what changes any more")?;
+            let Ok(first) = self.changes.recv() else { return Ok(()) };
             let Some(more) = Debounce::CODE.settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));

@@ -20,8 +20,9 @@ impl Debounce {
     /// What else comes on `changes` until the burst is over; none when nothing says what changes any more.
     pub(crate) fn settle<T>(&self, changes: &Receiver<T>) -> Option<Vec<T>> {
         let (mut more, end) = (Vec::new(), Instant::now() + self.longest);
-        while Instant::now() < end {
-            match changes.recv_timeout(self.quiet) {
+        // Never past the end: who writes all the time holds it back no further.
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            match changes.recv_timeout(left.min(self.quiet)) {
                 Ok(next) => more.push(next),
                 Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => return None,
