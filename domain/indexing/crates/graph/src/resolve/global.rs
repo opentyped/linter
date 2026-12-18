@@ -284,7 +284,7 @@ fn nested<'a>(
 /// The imports that every file of the package `site` is in has, but its own.
 fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = Import<'a>> {
     let file = site.units.file_of(site.from);
-    let own = resolver.packages.of_file(file).map(Package::directory);
+    let own = resolver.borders.of_file(file).map(Package::directory);
     resolver.table.prelude.of(own, file)
 }
 

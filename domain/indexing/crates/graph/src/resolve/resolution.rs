@@ -8,7 +8,7 @@ use word::path::starts;
 use super::Site;
 use crate::{Origin, Outside, Target};
 use crate::{
-    package::Packages,
+    package::Borders,
     symbol::{Overloads, PartialMap},
     unit::Units,
 };
@@ -151,11 +151,11 @@ impl Resolution {
 }
 
 /// Where `text`, named at `site`, leads when it is in no file here: the package from outside that a
-/// manifest of `packages` around it needs, the root of the language's own library it starts with,
+/// manifest around it needs, as `borders` has them,, the root of the language's own library it starts with,
 /// or nothing known.
-pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Outside {
+pub(crate) fn outside(borders: &Borders, site: Site, text: &str) -> Outside {
     let language = site.language;
-    if let Some(one) = packages.dependency(language, site.units.file_of(site.from), text) {
+    if let Some(one) = borders.dependency(language, site.units.file_of(site.from), text) {
         return match one.source {
             Source::Local(_) => Outside::Unknown,
             _ => Outside::External(one.package.clone()),

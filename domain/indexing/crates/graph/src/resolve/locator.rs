@@ -15,7 +15,7 @@ use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
 use crate::{
     Name, Origin,
     module::{Modules, Place},
-    package::Packages,
+    package::Borders,
     symbol::{Import, ImportMap},
 };
 
@@ -27,9 +27,9 @@ pub(crate) fn lead(
     path: &lang::Name,
     more: &[String],
 ) -> Resolution {
-    let (modules, packages) = (&resolver.modules, &resolver.packages);
+    let (modules, borders) = (&resolver.modules, &resolver.borders);
     let own = if want.role == Role::Path { None } else { near(modules, site, path, more) };
-    let Some(place) = own.or_else(|| locate(modules, packages, site, path, more)) else {
+    let Some(place) = own.or_else(|| locate(modules, borders, site, path, more)) else {
         return unplaced(resolver, site, path);
     };
     let (here, own) =
@@ -61,9 +61,9 @@ pub(crate) fn lead(
 /// it is of is certain, where what it names there is not, for what that package offers may be
 /// there only once it is built; else what is outside.
 fn unplaced(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
-    let (packages, file) = (&resolver.packages, site.units.file_of(site.from));
-    let Some((own, _)) = packages.longest(site.language, file, &path.text) else {
-        return Resolution::Outside(outside(packages, site, &path.text));
+    let (borders, file) = (&resolver.borders, site.units.file_of(site.from));
+    let Some((own, _)) = borders.longest(site.language, file, &path.text) else {
+        return Resolution::Outside(outside(borders, site, &path.text));
     };
     let file = resolver.units.get_by_path(&own.path);
     file.map_or(Resolution::UNKNOWN, |file| Resolution::file(resolver.units, file))
@@ -94,7 +94,7 @@ pub(crate) fn file(resolver: &Resolver, site: Site, path: &lang::Name) -> Option
         return resolver.units.beside(site.file(), &path.text);
     }
     let (file, units) = (&site.file().path, resolver.units);
-    resolver.packages.aliased(site.language, file, &path.text, |path| units.get_by_path(path))
+    resolver.borders.aliased(site.language, file, &path.text, |path| units.get_by_path(path))
 }
 
 /// How a file passes on what it names by a name: through the imports that give the name, else
@@ -180,7 +180,7 @@ impl<'a> Trail<'a> {
     ) -> Option<DeclarationId> {
         let units = resolver.units;
         let site = Site::new(units, import.declaration, language);
-        let place = locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
+        let place = locate(&resolver.modules, &resolver.borders, site, import.bound(), rest)?;
         let whole = place.rest.is_empty().then(|| units.root(place.files[0]));
         let declared = || place.declared(units, &resolver.table.nested);
         whole.or_else(declared).or_else(|| self.follow(resolver, &place))
@@ -245,10 +245,10 @@ impl<'a> Trail<'a> {
         rest: &[String],
     ) -> Vec<Origin> {
         let site = Site::new(resolver.units, import.declaration, language);
-        let (modules, packages) = (&resolver.modules, &resolver.packages);
-        let Some(place) = locate(modules, packages, site, import.bound(), rest) else {
+        let (modules, borders) = (&resolver.modules, &resolver.borders);
+        let Some(place) = locate(modules, borders, site, import.bound(), rest) else {
             let name = Name::of(&language.definition.modules, import.bound(), rest);
-            return vec![Origin { name, outside: outside(packages, site, &import.bound().text) }];
+            return vec![Origin { name, outside: outside(borders, site, &import.bound().text) }];
         };
         self.passed(resolver, &place)
     }
@@ -301,10 +301,10 @@ fn near<'a>(
 }
 
 /// The module of `modules` that `path`, imported at `site`, leads to, then `more` inside it: from
-/// the root, from where `site` is, by a name the project has for it, or in one of `packages`.
+/// the root, from where `site` is, by a name the project has for it, or in one of the packages `borders` has.
 pub(crate) fn locate<'a>(
     modules: &'a Modules,
-    packages: &Packages,
+    borders: &Borders,
     site: Site,
     path: &lang::Name,
     more: &[String],
@@ -317,7 +317,7 @@ pub(crate) fn locate<'a>(
     let here = site.start(modules.name(site.units.file_of(site.from)))?;
     if path.rooted {
         let found = if imports.home == Home::Namespace { map.longest("", &all, 1) } else { None };
-        return found.or_else(|| packaged(modules, packages, site, &parts, &rest));
+        return found.or_else(|| packaged(modules, borders, site, &parts, &rest));
     }
     let roots: Vec<Anchor> =
         parts.iter().map_while(|part| imports.roots.get(part).copied()).collect();
@@ -325,7 +325,7 @@ pub(crate) fn locate<'a>(
         let base = roots.iter().fold(here, |base, root| match root {
             Anchor::Home => base,
             Anchor::Parent => parent(&base).to_owned(),
-            Anchor::Package => source(packages, site).unwrap_or(base),
+            Anchor::Package => source(borders, site).unwrap_or(base),
         });
         return map.under(imports, &base, &parts[roots.len()..], &rest);
     }
@@ -340,17 +340,17 @@ pub(crate) fn locate<'a>(
     };
     let aliased = || {
         let find = |path: &str| modules.at(site.language, path);
-        let files = packages.aliased(site.language, &site.file().path, &path.text, find)?;
+        let files = borders.aliased(site.language, &site.file().path, &path.text, find)?;
         Some(Place { files: files.into(), rest: rest.clone() })
     };
-    beside.or_else(aliased).or_else(|| packaged(modules, packages, site, &parts, &rest))
+    beside.or_else(aliased).or_else(|| packaged(modules, borders, site, &parts, &rest))
 }
 
-/// The module of `modules` at `parts` in the one of `packages` they start with, or, where
+/// The module of `modules` at `parts` in the package of `borders` they start with, or, where
 /// paths are from the root of any, in the first that has it; then `rest` inside it.
 fn packaged<'a>(
     modules: &'a Modules,
-    packages: &Packages,
+    borders: &Borders,
     site: Site,
     parts: &[String],
     rest: &[String],
@@ -359,11 +359,11 @@ fn packaged<'a>(
     let map = modules.of(site.language)?;
     if imports.home == Home::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);
-        let own = packages.of_file(site.units.file_of(site.from));
+        let own = borders.of_file(site.units.file_of(site.from));
         let near =
             own.and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
         return near.or_else(|| {
-            let sources = packages.of(site.language);
+            let sources = borders.of(site.language);
             let sources =
                 sources.flat_map(|one| one.manifest.layout.roots.iter().map(String::as_str));
             let found = sources.chain([""]).filter_map(under);
@@ -372,7 +372,7 @@ fn packaged<'a>(
         });
     }
     let text = parts.join(&imports.separator);
-    let (package, name) = packages.longest(site.language, site.units.file_of(site.from), &text)?;
+    let (package, name) = borders.longest(site.language, site.units.file_of(site.from), &text)?;
     let after = imports.split(&text[name..], &imports.separator);
     if let Some(files) = modules.exported(package, &after.join(&imports.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
@@ -388,10 +388,10 @@ fn packaged<'a>(
     })
 }
 
-/// Where the modules of the package of `packages` that `site` is in start, when it is one of them.
-fn source(packages: &Packages, site: Site) -> Option<String> {
+/// Where the modules of the package that `site` is in start, as `borders` has it, when it is one of them.
+fn source(borders: &Borders, site: Site) -> Option<String> {
     let path = &site.file().path;
-    let package = packages.of_file(site.units.file_of(site.from))?;
+    let package = borders.of_file(site.units.file_of(site.from))?;
     let inside = |source: &&String| within(source, path);
     package.program(path).or_else(|| package.manifest.layout.roots.iter().find(inside).cloned())
 }

@@ -13,11 +13,10 @@ use word::path::{along, join, parent, within};
 
 use crate::{
     Name, Outside, Reference,
-    border::Borders,
     file::File,
     module::{self, Modules},
     occurrence::Occurrence,
-    package::Packages,
+    package::Borders,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
     unit::Units,
@@ -76,27 +75,25 @@ fn resolver<'a>(
     all: &'a [Package],
     aliases: &'a HashMap<String, alias::Files>,
 ) -> Resolver<'a> {
-    let paths = units.files.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
-    let borders = Borders::new(all, paths);
-    let (packages, modules) = (Packages::new(all, aliases, units.files), Modules::new(units));
-    let nameless = |import| nameless(units, &modules, &packages, import);
+    let (borders, modules) = (Borders::new(all, aliases, units.files), Modules::new(units));
+    let nameless = |import| nameless(units, &modules, &borders, import);
     let imports = ImportMap::new(units, nameless);
-    let prelude = PreludeMap::new(units, |at| packages.of_file(at).map(Package::directory));
+    let prelude = PreludeMap::new(units, |at| borders.of_file(at).map(Package::directory));
     let table = Table::new(units, imports, prelude, |file| borders.bound(file));
-    Resolver::new(units, table, modules, packages, borders)
+    Resolver::new(units, table, modules, borders)
 }
 
 /// The name `import`, of `units`, gives where it gives what the file it imports calls itself: the
-/// namespace of that file, as `modules` and `packages` find it.
+/// namespace of that file, as `modules` and `borders` find it.
 fn nameless<'a>(
     units: Units<'a>,
     modules: &Modules,
-    packages: &Packages,
+    borders: &Borders,
     import: Import,
 ) -> Option<&'a str> {
     let language = units.files[import.file as usize].language.as_ref()?;
     let site = Site::new(units, import.declaration, language);
-    let place = locate(modules, packages, site, import.bound(), &[])?;
+    let place = locate(modules, borders, site, import.bound(), &[])?;
     units.namespace(place.files[0])
 }
 
@@ -140,7 +137,7 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
 
 /// What `file` names where it is a package's manifest: the dependencies that count.
 fn dependencies(resolver: &Resolver, file: &File) -> Vec<Reference> {
-    let package = resolver.packages.get_by_path(&file.path);
+    let package = resolver.borders.get_by_path(&file.path);
     package.map_or_else(Vec::new, |package| {
         let depends = |stated| depends(resolver, package, file.declarations.start.into(), stated);
         let used = package.manifest.dependencies.iter();
@@ -176,7 +173,7 @@ fn depends(
 ) -> Reference {
     let units = resolver.units;
     let here = |directory: &String| {
-        let mut all = resolver.packages.of(&from.language);
+        let mut all = resolver.borders.of(&from.language);
         let package = all.find(|one| one.directory() == directory);
         package.and_then(|package| resolver.modules.entry(package))
     };

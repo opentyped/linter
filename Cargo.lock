@@ -1223,6 +1223,7 @@ dependencies = [
  "lang",
  "leiden-rs",
  "packaging",
+ "pathfinding",
  "rayon",
  "source",
  "word",

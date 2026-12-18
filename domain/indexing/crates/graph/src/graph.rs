@@ -78,7 +78,7 @@ impl Graph {
     /// The package `file` is in: of its manifest, else the nearest of its language above it.
     #[must_use]
     pub fn package(&self, file: &File) -> Option<&Package> {
-        package::Packages::holding(&self.packages, file)
+        package::holding(&self.packages, file)
     }
 
     /// The path of the file `node` is in.
