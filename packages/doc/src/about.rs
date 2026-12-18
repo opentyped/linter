@@ -15,5 +15,6 @@ mod tests {
             about("//! One.\n//!\n//!     two\n\n//! not this\nfn f() {}"),
             "One.\n\n    two"
         );
+        assert_eq!(about("fn f() {}\n//! not this"), "");
     }
 }
