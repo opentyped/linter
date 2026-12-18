@@ -50,7 +50,9 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 - **Pack** (`pack.rs`, public): one package manager's module, loaded for a language (`load(engine, wasm,
   language)`, which refuses what is no pack), the only thing that knows its format. It holds the `packager` and,
-  when the module reads alias files, the `aliaser`, as the contract's worlds are called. It is given texts, and
+  when the module reads alias files, the `aliaser`, as the contract's worlds are called. A module that exports
+  only what `packager` names (`contract::PACKAGER`) reads none; one that exports more and is not the aliaser was
+  built for another contract, and is refused as one that is no pack is. It is given texts, and
   the caller names the file a failure is of. Asked: `manifest(text, texts above)`, `workspace(text)`,
   `fits(version, requirement)` → Fit, `alias_file(file name, text)` → the contract's Settings, the empty one where
   it reads no alias files. Also what its language calls its files: `manifest_name()`, `workspace_name()`
@@ -253,6 +255,9 @@ alias::Files::resolve(file, text, find):
 - Whether a version fits, whether a replacement holds and whether a workspace links are each the contract's
   `Fit`, given `and` here: the crate had its own `Answer` of the same three cases (the design's), turned case
   for case from the pack's.
+- Whether a pack reads alias files is told by what its module exports: beyond the packager's, its export must be
+  the aliaser's. A module built for another contract (an old one answered `mapping`) once loaded as one that reads
+  none, and its projects lost every alias without a word; it is refused now, its error saying so.
 - A family's pack is that of its first language that has one; a Package's language is that language. A family's
   alias files are read once, by it.
 - What a pack answers is made from the root once, as it is read, but a manifest's entries and its parent, which
