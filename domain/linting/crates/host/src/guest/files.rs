@@ -42,6 +42,11 @@ impl Host for Files {
         }
     }
 
+    fn stem(&mut self, path: String) -> Option<String> {
+        let file = self.places.file(&self.repository.graph, &path)?;
+        file.stem().map(String::from)
+    }
+
     fn instances(&mut self, path: String) -> Vec<Instance> {
         let Repository { spec, graph, .. } = &*self.repository;
         let instances = self.places.place(spec, graph, &path).into_iter();

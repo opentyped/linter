@@ -12,8 +12,8 @@ The graph has levels, and the flow holds at each:
 - The types and functions of each module.
 
 A circle is never right at any level: two that need each other are one thing, or a third is missing that both use.
-A rule finds circles between files; one between types in one file, or between modules through a third, is found only
-by looking.
+A rule finds circles between files, and between the modules of a package whatever files they go through; one between
+types in one file is found only by looking.
 
 What breaks the flow though no circle is there:
 
@@ -34,5 +34,5 @@ How a wrong edge is turned:
 - Merge two that cannot be told apart without each other.
 
 What can be held by a rule is held by one: a `uses` that names only what is below, `cycles "instances"` where the
-instances of a layer must not use each other in a circle, every layer with its level for `flow`. The architect finds
-the flow; the spec keeps it.
+instances of a layer must not use each other in a circle, `cycles "modules" "crates/*/src/*"` for the modules of every
+package, every layer with its level for `flow`. The architect finds the flow; the spec keeps it.

@@ -46,7 +46,7 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 - **Places** (`places.rs`, given to the commands too): where each of the graph's files is in the spec's layers: each
   file as layers see it, and its `Instance`s, outermost first, by the file's number in the graph (graph numbers its
   files with a `u32`, and the places take its numbers). *Asked*: `of(at)`, `place(spec, graph, path)` for any path
-  (a path that is no file is placed as written), `iter()` (each file's, in the graph's order, as `&Places` gives
+  (a path that is no file is placed as written), `file(graph, path)` (a file of the graph as layers see it), `iter()` (each file's, in the graph's order, as `&Places` gives
   them too) and `files()` (the files as layers see them, for overlaps and vacancies). It is the one place files are
   placed: a file is placed as `locate(file)`, its own, gives it: one with the directory of its stem when its language
   `joins` them (`wallet.rs` is `wallet`), else itself.
@@ -181,6 +181,7 @@ places.place(spec, graph, path): places.of(path's number) for a file of graph; e
 Files, asked by a rule:
   is_known(p) = p is a file in a language;           exists(p) = p is a file, or one arch.spec ignores
   unit(p) = p's directory ("." at the root) when p's language makes all files of a directory one module, else p
+  stem(p) = places.file(graph, p)'s stem: p less its ending, of a Stem; nothing of a Plain file or another path
   instances(p) = places.place(spec, graph, p)
 
 Code, asked by a rule:

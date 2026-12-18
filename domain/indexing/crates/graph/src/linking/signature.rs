@@ -7,10 +7,9 @@ use lang::{
     unit::declaration::{Kind, Param},
 };
 
-use super::Occurrence;
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,
-    resolve::{Environment, Role, Site, Want, look},
+    resolve::{Environment, Occurrence, Role, Site, Want, look},
 };
 
 /// What each name a file writes was found to be, in the order written.

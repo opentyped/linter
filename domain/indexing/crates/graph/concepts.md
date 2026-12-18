@@ -22,7 +22,7 @@ made of.
 - `Types`, `ParamType` (`declaration/signature.rs`): what the types a declaration's signature writes were found to
   be: what it makes, its owner, each parameter's type. Beside them `signature::line`, the whole signature in one
   line: `pub method save(conn: &Conn, count: u32): u32`.
-- `Occurrence` (`linking/occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of
+- `Occurrence` (`resolve/occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of
   the parser, in the order written. The parser's `Kind`, `Span` and `Name` (a path as written) are taken as they
   are. A language's rules of naming are `lang`'s `Language` and its `modules`.
 
@@ -146,7 +146,7 @@ Document;  Mention;  text;  coupling ─ Tie, Ties
 
 | Layer | Files                                                                  | Uses        |
 |-------|------------------------------------------------------------------------|-------------|
-| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration/signature`, `declaration`, `file`, `unit`, `linking/occurrence` | nothing |
+| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration/signature`, `declaration`, `file`, `unit`, `resolve/occurrence` | nothing |
 | 1     | `symbol/*` (the maps, `Import`, `Table`)                               | 0           |
 | 1     | `package`                                                              | 0           |
 | 2     | `module/*`                                                             | 0–1         |
@@ -284,8 +284,8 @@ Where the code is not as the first design was, and why:
   is `text.rs`, not `file/text.rs`, for it reads every `File`; and the `Types` are found in `linking/signature.rs`,
   beside the pass that finds them, while the `Types` themselves are `declaration/signature.rs`, a part of the
   `Declaration`: finding them looks names up in the `Environment`, which reads every `Declaration`.
-- `Occurrence` is `linking/occurrence.rs`, with the pass that looks it up, though the lookups below linking
-  (`Site`, `Want`) take it too: it uses nothing of the crate, so no circle is made.
+- `Occurrence` is `resolve/occurrence.rs`, beside `Site` and `Want`, which are made from it: it is what a lookup
+  looks up. In `linking/`, with the pass that looks it up, it made `linking` and `resolve` use each other.
 - The words of a document and of a question (`Terms`: a title counted three times, then the text) are the store's
   (`store/src/search/terms.rs`): its full-text index is their only user.
 - The path aliases are held by `Borders` and asked `aliased(language, file, text, find)`: `locate` already takes five

@@ -19,6 +19,15 @@ impl File {
         }
     }
 
+    /// The directory it is one with besides itself, when it is: its stem.
+    #[must_use]
+    pub fn stem(&self) -> Option<Path> {
+        match self {
+            Self::Plain(_) => None,
+            Self::Stem(path) => Some(path.stem()),
+        }
+    }
+
     /// The first of what a layer may claim of it whose path to try `matches`.
     pub(crate) fn claim(&self, matches: impl Fn(&Path) -> bool) -> Option<Claim> {
         self.claims().into_iter().find(|claim| matches(&claim.tried))
