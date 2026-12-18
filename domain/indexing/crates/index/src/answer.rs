@@ -43,7 +43,7 @@ pub enum Answer {
     Users(Users<Caller>),
     /// What something uses: of `callees`.
     Uses {
-        /// Each.
+        /// What it uses, where that is known.
         #[serde(rename = "sure")]
         callees: Vec<Callee>,
     },

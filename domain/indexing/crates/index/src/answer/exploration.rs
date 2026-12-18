@@ -1,4 +1,5 @@
-//! What a question is about, with its code, by file, and how that hangs together.
+//! What `explore` answers, and its parts: the files, the pieces found in them, what is given of their code,
+//! and their usages of each other.
 
 use std::fmt::{self, Display, Formatter};
 

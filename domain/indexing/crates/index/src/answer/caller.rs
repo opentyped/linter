@@ -5,7 +5,7 @@ use store::{Declaration, Line, Mention, Usage};
 
 use super::User;
 
-/// What uses something, and where: `bank.py:8  method pay`.
+/// A declaration that uses something, and where the use is written: `bank.py:8  method pay`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Caller {
     /// Where the use is written: a path and a line.
