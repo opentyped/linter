@@ -7,7 +7,8 @@ use lang::{
 };
 use word::path::{join, parent};
 
-use crate::{Declaration, File, linking::Occurrence, symbol::QualifiedMap, unit::Units};
+use super::Occurrence;
+use crate::{Declaration, File, symbol::QualifiedMap, unit::Units};
 
 /// Where a name is written among `units`: the declaration, the language and the byte.
 #[derive(Clone, Copy)]
