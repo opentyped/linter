@@ -1,7 +1,7 @@
 //! A spec in the one form it has: the same spec, with its comments, and the same again when it is written so.
 
 use anyhow::Result;
-use spec::{Check, Draft};
+use spec::{Check, Spec};
 
 const WRITTEN: &str = r#"// What it is held to.
 
@@ -49,13 +49,13 @@ fn a_spec_has_one_form() -> Result<()> {
     assert_eq!(spec::format(&formatted)?, formatted);
     // It says what it said.
     let said = |text: &str| -> Result<(Vec<String>, Vec<String>)> {
-        let draft = text.parse::<Draft>()?;
+        let spec = text.parse::<Spec>()?;
         let check =
             |check: &Check| format!("{} {} {:?}", check.chain(), check.rule(), check.setting());
-        let mut checks: Vec<String> = draft.checks().iter().map(check).collect();
+        let mut checks: Vec<String> = spec.checks().iter().map(check).collect();
         // The form puts the checks of everything before the layers: which they are stays, not their order.
         checks.sort();
-        let layers = draft.layers().all().into_iter().map(|(chain, _)| chain.to_string()).collect();
+        let layers = spec.layers().all().into_iter().map(|(chain, _)| chain.to_string()).collect();
         Ok((checks, layers))
     };
     assert_eq!(said(WRITTEN)?, said(&formatted)?);

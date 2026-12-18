@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use host::{Places, Repository};
 use spec::{
@@ -43,7 +43,7 @@ impl Overview {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
+        let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
         let places = Places::new(&spec, &graph);
         let mut overview = Self {
             spec,

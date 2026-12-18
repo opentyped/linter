@@ -11,18 +11,19 @@ the repository a directory is in, `Repository::files` lists the files below one,
 `Cache` (`source::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
 that is not kept: this package never opens the network itself; and the packages below:
 
-- `spec`: the spec read strictly (`Spec`, where a check that names an undeclared rule is an error at its line) or
-  leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
-  `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file kept in `arch/`
-  that reads from its text and writes as it.
+- `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is
+  an error at its line), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
+  `layer::File` (a file as layers see it), `module::Address` (where a language is); `Lock`, and `Stored`, a file
+  kept in `arch/` that reads from its text and writes as it.
 - `lang`: a language's `Definition`. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a
-  location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the
-  rules loaded), `lint`, which runs them, and `describe`, what a rule's module says of itself. `graph`.
+  location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is
+  the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the rules loaded), `lint`, which runs them, and
+  `describe`, what a rule's module says of itself. `graph`.
 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
+below. Where a module is, as the spec writes it, is a `spec::module::Address` (`Address::as_str`, `Module::address`): a
 location; one that parses as a `source::Address` is a URL, and only it is locked.
 
 ### Values
@@ -46,33 +47,35 @@ location; one that parses as a `source::Address` is a URL, and only it is locked
 ### Entities
 
 - **Arch**: what is kept of a repository in `arch/`: the text of its spec, the files beside it, and where the
-  repository is (`root`, a `source::Root`); with the cache of what its spec names. It is the design's `Repository` with its three
-  `File`s: the spec's text is held, `read::<T>()` and `save(&T)` read and write the files kept beside it (`Lock`,
-  `Accepted`), each a `Stored`, and writing makes `arch/` when it is not there. A file that is not there is none;
-  one that cannot be read is an error naming it. Asked: `find(here)`, the nearest above with `arch/arch.spec`, none,
-  or the error of one of 0.1.3; `open(here)`, the same where there must be one; `init(here, catalog, cache)`, a new
-  one, where none is here or above; `text()`; `locked()`, the lock of this very text, or why there is none
-  (`NoLock`), and an error only when the lock cannot be read; `pin(known)`, the lock of the spec as it is, which
-  `save` keeps; `rewrite(text)`, whether the spec was another; `add(entries)`, the
-  entries it added; `replace(addresses)`. `module(pins, location)` is the bytes of what the spec names, as the
-  `PinMap` that `pins(digests)` makes of a lock's digests pins it. The spec is read from `text()` by who needs it, strictly (`Spec`) or leniently (`Draft`).
-- **Setup**: the spec of an `Arch`, read strictly, with the modules it names as a lock pins them: what checking
-  takes, and describing and placing a file. `Setup::locked(&arch)` takes the lock of the spec's very text, and
-  refuses as `NoLock` says; `Setup::last_locked(&arch)` takes the last lock as it is, or none. Asked:
-  `repository()`, the project read for a check; `lint(trust)`; `check(trust)`; `describe(name)`; `file(path)`.
-  Its `definitions()`, the walk over the spec's languages each with its definition, read only when it is come to,
-  is its own.
+  repository is (`root`, a `source::Root`); with the cache of what its spec names. It is the design's `Repository`
+  with its three `File`s: the spec's text is held, `read::<T>()` and `save(&T)` read and write the files kept beside
+  it (`Lock`, `Accepted`), each a `Stored`, and writing makes `arch/` when it is not there. A file that is not there
+  is none; one that cannot be read is an error naming it. Asked: `find(here)`, the nearest above with
+  `arch/arch.spec`, none, or the error of one of 0.1.3; `open(here)`, the same where there must be one;
+  `init(here, catalog, cache)`, a new one, where none is here or above; `text()`; `locked()`, the lock of this very
+  text, or why there is none (`NoLock`), and an error only when the lock cannot be read; `pin(known)`, the lock of the
+  spec as it is, which `save` keeps; `rewrite(text)`, whether the spec was another; `add(entries)`, the entries it
+  added; `replace(addresses)`. `module(pins, location)` is the bytes of what the spec names, as the `PinMap` that
+  `pins(digests)` makes of a lock's digests pins it. The spec is read from `text()` by who needs it, finished
+  (`Spec::finished`) or not.
+- **Linter** (`arch::Linter`, in `linter.rs`): the linter of one repository, with its spec and modules in hand: the
+  spec of an `Arch`, read strictly, with the modules it names as a lock pins them, and the runtime they run in. It is
+  what checking takes, and describing and placing a file; the app of the same name means the same.
+  `Linter::locked(&arch)` takes the lock of the spec's very text, and refuses as `NoLock` says;
+  `Linter::last_locked(&arch)` takes the last lock as it is, or none. Asked: `repository()`, the project read for a
+  check; `lint(trust)`; `check(trust)`; `describe(name)`; `file(path)`. Its `definitions()`, the walk over the
+  spec's languages each with its definition, read only when it is come to, is its own.
 - **Catalog**: the release built into the program: its version and its entries. `Catalog::own()` is the release,
   or none when the program was built by hand; a text that does not read is an error, `is no catalog`, and a
   language's definition that does not read one naming it. `released()` is the same where there must be one, else
   `this program was built by hand, …`. Asked: `get(name)`, the entry of that exact name, or the error ``no rule or
   language is called `<name>` ``; `digests()`, what the release was built with, by URL. It reads from its JSON
-  (`FromStr`) through `json::Release` and `json::Record`, the form a release writes, in `catalog/json.rs`.
+  (`FromStr`) through `release::Release` and `release::Record`, the catalog as a release writes it, in
+  `catalog/release.rs`, which also says what a text that is no catalog is told (`REFUSAL`).
 - **Entry** (`catalog::Entry`): a rule or language of the catalog: its name, its `Kind`, its URL, and its SHA-256
-  when who built the program built the release too. It is made of a `json::Record` (`TryFrom`). Asked: `about()`,
+  when who built the program built the release too. It is made of a `release::Record` (`TryFrom`). Asked: `about()`,
   `example()`, `summary()` (the first sentence, after `` `<name>`: `` where it begins so, line breaks as spaces, the
-  period dropped),
-  `module()` (the line that names it in a spec).
+  period dropped), `module()` (the line that names it in a spec).
 - **Kind** (`catalog::Kind`): `Rule { subject, about, example }` or `Language(Definition)`. Shown as its subject.
 - **Accepted**: what was accepted, each problem as often as it was found, kept in `arch/arch.accepted`. Asked:
   `len()`; `settle(report)`, which moves each finding that takes an accepted problem to those known, and adds one
@@ -84,12 +87,12 @@ location; one that parses as a `source::Address` is a URL, and only it is locked
 
 - The catalog's entries are a list, in its order. The files Git lists are `source::Files`. The digests of a lock
   are a `spec::DigestMap`. The addresses `replace` is given are a `BTreeMap` of each address to the next.
-- The design's `Languages` is `Setup::definitions()`, without a type: reading the code collects it, `file` takes
+- The design's `Languages` is `Linter::definitions()`, without a type: reading the code collects it, `file` takes
   the first that reads a path, `describe` the one of a name. `Arch::add`, which reads its new text leniently, reads
   the `definition` of each other language itself.
 - The design's `Rules` are `host::ModuleMap`, and its `split(trust)` is done by `host::lint`, which lists the rules
   not asked in the report.
-- The design's `Obstacles` are the two refusals of `Setup::repository`, each a message with its mending: a type for
+- The design's `Obstacles` are the two refusals of `Linter::repository`, each a message with its mending: a type for
   them would be asked by nobody but the one function that tells them.
 - The design's `Findings` and `Judgment` are one `host::Report`: what is found, what was known, what is let off,
   and the rules not asked.
@@ -97,25 +100,24 @@ location; one that parses as a `source::Address` is a URL, and only it is locked
 ### Relations
 
 A file belongs to the first language of the spec whose endings it has. A finding has one problem; an accepted
-problem is taken by at most as many findings as it counts. An entry has one kind. A setup is of one arch.
+problem is taken by at most as many findings as it counts. An entry has one kind. A linter is of one arch.
 
 | concept | needs |
 |---|---|
 | Subject, Example | nothing |
 | Problem | a finding, a KDL line and `Quoted` below |
-| Entry, Kind | Subject, Example, json::Record, a Definition, a Digest and the line of a module below |
-| Catalog | Entry, json::Release, a DigestMap below |
+| Entry, Kind | Subject, Example, release::Record, a Definition, a Digest and the line of a module below |
+| Catalog | Entry, release::Release, a DigestMap below |
 | Accepted | Problem, findings and reports below |
 | Arch, NoLock | Catalog, Entry, upgrade's OLD_SPEC, the cache, Git, the disk, the spec below |
-| Setup | Arch, Accepted, PinMap, the runtime, the spec, the host below |
+| Linter | Arch, Accepted, PinMap, the runtime, the spec, the host below |
 
 ### Processes
 
 `upgrade` is a function of its own file: it works where there is no `Arch` yet. Beginning (`Arch::init`), locking
 (`Arch::pin`, kept by `save`), adding (`Arch::add`) and replacing addresses (`Arch::replace`) write the files of
-`arch/`, and are
-`Arch`'s; reading the project (`Setup::repository`), linting and checking are `Setup`'s. Formatting is
-`arch.rewrite(spec::format(arch.text())?)`, written where `linter fmt` is. None is a fixpoint: finding the
+`arch/`, and are `Arch`'s; reading the project (`Linter::repository`), linting and checking are `Linter`'s. Formatting
+is `arch.rewrite(spec::format(arch.text())?)`, written where `linter fmt` is. None is a fixpoint: finding the
 repository walks up a finite chain of directories.
 
 ## 2. How the smaller make the larger
@@ -123,11 +125,11 @@ repository walks up a finite chain of directories.
 ```
 Arch ── the spec's text · Root · Cache
 └── Lock, Accepted (Stored, beside it in arch/)
-Setup ── &Arch · Spec · PinMap · runtime
+Linter ── &Arch · Spec · PinMap · runtime
 └── repository ── definitions ── Arch::module
 Accepted ── Problem
 Catalog ── Entry ── Kind ── Subject · Example | Definition
-        └─ json::Release ── json::Record
+        └─ release::Release ── release::Record
 ```
 
 ## 3. The order
@@ -135,20 +137,20 @@ Catalog ── Entry ── Kind ── Subject · Example | Definition
 | layer | files | uses |
 |---|---|---|
 | 0 | `catalog/subject`, `catalog/example`, `accepted/problem` | the packages below |
-| 1 | `catalog/json` | 0 |
+| 1 | `catalog/release` | 0 |
 | 2 | `catalog/entry` | 0, 1 |
 | 3 | `catalog`, `accepted` | 0, 1, 2 |
 | 4 | `upgrade` | 3 |
 | 5 | `arch` | 2, 3, 4 |
-| 6 | `setup` | 3, 5 |
+| 6 | `linter` | 3, 5 |
 
 No circle: each uses only those of the layers before it. Where two seemed to need each other, a third was taken out:
 
-- Catalog and Entry: a release's form, `json::Record`, is read into an entry; an entry knows nothing of the catalog.
-  The parts of the catalog take each other from their own files (`example`, `subject`, `json`), and not through
+- Catalog and Entry: a release's form, `release::Record`, is read into an entry; an entry knows nothing of the catalog.
+  The parts of the catalog take each other from their own files (`example`, `subject`, `release`), and not through
   what `catalog.rs` shows.
-- Arch and Setup: a setup borrows its arch and is made from it (`Setup::locked(&arch)`); Arch knows nothing of
-  Setup. What both need, the bytes of a module the spec names, is `Arch::module(pins, location)`, with
+- Arch and Linter: a linter borrows its arch and is made from it (`Linter::locked(&arch)`); Arch knows nothing
+  of Linter. What both need, the bytes of a module the spec names, is `Arch::module(pins, location)`, with
   `pins(digests)` and `definition(bytes, location)` beside it.
 - Accepted and Problem: the finding of a problem that is gone is made where they are counted.
 - Spec and Lock: `Arch::pin` digests the spec's text into a lock; neither knows the other.
@@ -170,8 +172,8 @@ Arch::init(here, catalog, cache):
   arch/arch.spec here → "there is an arch/arch.spec already"
   arch/arch.spec above, up to the top of Git → "there is an arch/arch.spec above, in <root>"
   the line of each language of the catalog that reads a file Git lists here  -- none → "no file here is in a language of <version>"
-  the lines of `cycles` and `versions`, and their checks    -- one not there → "no rule or language is called `<name>`"
-  the comments of what comes next: layers after `linter add uses`, and `linter accept`, as a person decides
+  the lines of `cycles` and `versions`, and their checks (RULES)    -- one not there → "no rule or language is called `<name>`"
+  the comments of what comes next (STEPS): layers after `linter add uses`, and `linter accept`, as a person decides
   pin it with catalog.digests()    -- one that cannot be had: nothing is written, not even arch/
   write the spec, then save the lock     -- a spec that cannot be written leaves no lock
 
@@ -186,27 +188,27 @@ arch.locked():
   its spec's digest is not the text's → NoLock::Changed   -- "arch.spec changed since it was locked: …"
   -- `linter add` relocks only what is locked, and stops at a lock it cannot read
 
-Setup::locked(arch):        arch.locked()?? ; spec (strict) ; modules as that lock pins them
-Setup::last_locked(arch):   spec (strict) ; modules as the last lock pins them, or none
+Linter::locked(arch):        arch.locked()?? ; spec (strict) ; modules as that lock pins them
+Linter::last_locked(arch):   spec (strict) ; modules as the last lock pins them, or none
 
-setup.repository():
+linter.repository():
   the first repository inside that the spec does not ignore → "<inner>/ is a Git repository of its own, …"
   the spec's languages, each read
   the outermost directories a language marks installed, among what is not ignored → "this is installed or built,
     …:\n  node_modules: 2 files …" (one is "1 file"), at most ten, then "and N more", and the mending once
   the project: its root, its spec, the graph of its code (ignored not read, tests as tests), its untracked files
 
-setup.lint(trust):
+linter.lint(trust):
   host::lint(repository, the rules loaded from modules, trust)   -- those that run programs, untrusted, not asked
 
-setup.check(trust):
-  report = setup.lint(trust)
+linter.check(trust):
+  report = linter.lint(trust)
   accepted.settle(report)  -- each finding takes a problem accepted, if one is left: known; else new;
                            -- one accepted and left, whose rule was asked: "knows a problem that is gone: <path>: <message>"
   spec::format(text) ≠ text → a finding of arch/arch.spec: "is not written as `linter fmt` writes it"
 
-accept:  save(Setup::locked(arch).lint(Programs).all().collect::<Accepted>())
-forget:  save(Setup::locked(arch).check(Programs).accepted.iter().collect::<Accepted>())
+accept:  save(Linter::locked(arch).lint(Programs).all().collect::<Accepted>())
+forget:  save(Linter::locked(arch).check(Programs).accepted.iter().collect::<Accepted>())
 
 arch.add(entries):
   modules as last locked
@@ -215,17 +217,17 @@ arch.add(entries):
     → "arch.spec has `<name>` already: <there>"
   arch.rewrite(text)
   -- `linter add` relocks when it was locked before, and tells the checks that name an undeclared rule and the
-  -- rules it added that no check uses, as `spec::Draft` answers them
+  -- rules it added that no check uses, as `spec::Spec` answers them
 
 arch.replace(addresses):
   each quoted address becomes the quoted one it is mapped to; the text must read (lenient); arch.rewrite
 
-setup.describe(name):   -- Setup::last_locked
+linter.describe(name):   -- Linter::last_locked
   a rule of that name → what its module says of itself
   else a language of that name → what its definition says
   else none
 
-setup.file(path):       -- Setup::last_locked
+linter.file(path):       -- Linter::last_locked
   the first language that reads path: File::Stem when it joins a file with its directory, else File::Plain
   none → File::Plain
 ```
@@ -258,8 +260,8 @@ setup.file(path):       -- Setup::last_locked
   `find` does, and refuses one here or above; it asks whether an `arch/arch.spec` is there at all, as it always
   asked of its own directory, where `find` asks for a file. What the spec names is had before anything is written;
   the spec is written, and then its lock.
-- `describe` and `file` read the spec strictly, and the modules as last locked, or none: `Setup::last_locked`.
-  Nothing but who asks keeps such a setup from being checked; every check is made from `Setup::locked`.
+- `describe` and `file` read the spec strictly, and the modules as last locked, or none: `Linter::last_locked`.
+  Nothing but who asks keeps such a linter from checking; every check is made from `Linter::locked`.
 - A check reads the lock once, before the spec, and refuses one that is not of the spec's very text.
 - `Arch::locked` answers a missing lock and a changed spec as `NoLock`, and only a lock that cannot be read as an
   error: `linter add` is told the three apart.

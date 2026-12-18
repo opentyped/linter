@@ -2,12 +2,15 @@
 
 use anyhow::Result;
 use spec::{
-    Draft, Layer, Spec,
+    Layer, Spec,
     layer::{Description, Level},
 };
 
 fn refused(text: &str) -> String {
-    text.parse::<Spec>().err().map_or_else(|| "accepted".to_owned(), |refusal| refusal.to_string())
+    text.parse::<Spec>()
+        .and_then(Spec::finished)
+        .err()
+        .map_or_else(|| "accepted".to_owned(), |refusal| refusal.to_string())
 }
 
 #[test]
@@ -52,9 +55,9 @@ fn a_check_gives_its_rule_only_what_it_reads() {
 
 #[test]
 fn describe_at_the_top_is_a_check() -> Result<()> {
-    let draft: Draft = "describe \"a\"".parse()?;
+    let spec: Spec = "describe \"a\"".parse()?;
     assert_eq!(
-        draft.undeclared().map(|check| check.rule().as_str()).collect::<Vec<_>>(),
+        spec.undeclared().map(|check| check.rule().as_str()).collect::<Vec<_>>(),
         ["describe"]
     );
     Ok(())

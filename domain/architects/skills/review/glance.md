@@ -23,7 +23,7 @@ domain a thing is named for what it does, not for who calls it.
 
 The first part of a package, its name, has no parent in the code to be a sub-concept of: it is the parent, and
 names a field, a body of knowledge with words of its own, large enough to hold many children. A name that is itself
-a word of some field, `doc` for the comments a file begins with, is the child of a package nobody named.
+a word of some field, `header` for the first lines of an HTTP message, is the child of a package nobody named.
 
 A path that reads well:
 

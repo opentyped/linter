@@ -93,13 +93,10 @@ impl Selection {
             (Some(name), _) => Binding::Name(name),
             (None, Naming::Last) => Binding::Name(parts.last().unwrap_or_default()),
             (None, Naming::Declared) => Binding::Declared,
+            // With no name it picks nothing out: what it picks out would be its name.
             (None, Naming::First) => {
                 let first = parts.next().unwrap_or_default();
-                Binding::Root(Name {
-                    text: first,
-                    member: self.member.clone(),
-                    rooted: specifier.rooted,
-                })
+                Binding::Root(Name { text: first, member: None, rooted: specifier.rooted })
             }
         }
     }
