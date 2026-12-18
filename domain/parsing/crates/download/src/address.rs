@@ -8,7 +8,9 @@ use std::{
 
 use anyhow::{Context as _, Error, Result, ensure};
 
-use crate::{Cache, Sha256};
+use hash::Sha256;
+
+use crate::Cache;
 
 /// The largest file worth fetching.
 const LIMIT: u64 = 64 * 1024 * 1024;

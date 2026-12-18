@@ -1,0 +1,17 @@
+[package]
+name = "hash"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Digests of bytes, beside the standard library's hash: a SHA-256, made, written in hex and read back"
+
+[lib]
+doctest = false
+
+[dependencies]
+hex.workspace = true
+serde.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

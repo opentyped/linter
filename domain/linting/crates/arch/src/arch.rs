@@ -8,7 +8,8 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use download::{Cache, Sha256};
+use download::Cache;
+use hash::Sha256;
 use lang::Definition;
 use source::{Entries, Repository, Root};
 use spec::{Added, Address, DigestMap, Lock, Module, Quoted, Spec, Stored};

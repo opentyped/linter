@@ -8,7 +8,7 @@ use std::{
 use anyhow::{Context as _, Result};
 use cacache::{Algorithm, Integrity, exists_sync, read_hash_sync, write_hash_sync};
 
-use crate::Sha256;
+use hash::Sha256;
 
 /// The directory this program keeps what it fetches in, by its SHA-256: what is kept once is read
 /// again without the network, and can be nothing else. Others keep what they make in it too.
@@ -59,6 +59,6 @@ impl Cache {
     ///
     /// When they cannot be written.
     pub fn keep(&self, bytes: &[u8]) -> Result<Sha256> {
-        write_hash_sync(&self.0, bytes)?.to_hex().1.parse()
+        Ok(write_hash_sync(&self.0, bytes)?.to_hex().1.parse()?)
     }
 }

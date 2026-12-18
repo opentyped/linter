@@ -7,9 +7,6 @@ named at its root (`download::Address`).
 
 ### Primitive values
 
-- **`Sha256`**: 32 bytes. *Alone:* hashing (`sha2`), and reading and writing 64 hex digits. *Asked:* `of(bytes)`,
-  `parse` (`FromStr`; a text that is not 64 hex digits is refused, in either case), `Display` in lowercase hex,
-  `Serialize` as that, `Deserialize` of lowercase hex only (what was serialized is read back as it was written).
 - **`Address`**: an `https://` URL. *Alone:* the network (`ureq`). *Asked:* `parse` (anything else is refused),
   `fetch()` (a minute at most, 64 MiB at most), `load(sha256, cache)`: what the cache keeps as it, or fetched, kept,
   and refused when it is no longer that. `Display` as written.
@@ -25,9 +22,8 @@ named at its root (`download::Address`).
 
 | Layer | Namespace | Uses |
 |---|---|---|
-| 0 | `sha256` (Sha256) | `sha2`, `serde` |
-| 1 | `cache` (Cache) | 0, `cacache`, environment |
-| 2 | `address` (Address) | 0–1, `ureq`, network |
+| 0 | `cache` (Cache) | `hash::Sha256`, `cacache`, environment |
+| 1 | `address` (Address) | 0, `hash::Sha256`, `ureq`, network |
 
 Every edge points down. `Cache` keeps and gives without the network; `Address::load` asks the cache first.
 
@@ -42,7 +38,8 @@ the SHA-256 an address has now (arch's pin of a spec): cache.keep(address.fetch(
 
 ## Decided
 
-- Hashing is of the field, not of downloads: the generic architect may give it a package of its own afterwards.
+- Hashing is of the field, not of downloads: a SHA-256 is `hash::Sha256`, of the package `hash`, and nothing of it
+  is here.
 - The directory and what is kept in it by SHA-256 are one `Cache`: every caller is given them together, and the
   index keeps its own files beside what is fetched.
 - `ureq` and `cacache` are used here and nowhere else: `arch/arch.spec` makes the crate a layer of parsing,

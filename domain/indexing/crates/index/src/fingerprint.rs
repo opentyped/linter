@@ -4,7 +4,7 @@
 use std::{fmt::Write as _, path::Path, time::UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
-use download::Sha256;
+use hash::Sha256;
 use source::{Entry, Languages};
 use store::Fingerprint;
 

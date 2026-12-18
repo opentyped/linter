@@ -133,6 +133,7 @@ dependencies = [
  "download",
  "git2",
  "graph",
+ "hash",
  "host",
  "kdl",
  "lang",
@@ -854,8 +855,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "cacache",
- "serde",
- "sha2",
+ "hash",
  "ureq",
 ]
 
@@ -1255,6 +1255,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash"
+version = "0.1.3"
+dependencies = [
+ "hex",
+ "serde",
+ "sha2",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1486,6 +1495,7 @@ dependencies = [
  "clap",
  "download",
  "graph",
+ "hash",
  "model2vec-rs",
  "notify",
  "schemars",
@@ -3347,6 +3357,7 @@ dependencies = [
  "download",
  "git2",
  "globset",
+ "hash",
  "include_dir",
  "lang",
  "packaging",
@@ -3361,8 +3372,8 @@ name = "spec"
 version = "0.1.3"
 dependencies = [
  "anyhow",
- "download",
  "globset",
+ "hash",
  "kdl",
  "relative-path",
  "serde",
@@ -4058,6 +4069,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "download",
+ "hash",
  "relative-path",
  "wasmtime",
 ]

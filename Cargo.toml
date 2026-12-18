@@ -14,6 +14,7 @@ setting = { path = "domain/linting/crates/setting" }
 command = { path = "domain/linting/crates/command" }
 text = { path = "packages/text" }
 io = { path = "packages/io" }
+hash = { path = "packages/hash" }
 packaging = { path = "domain/parsing/crates/packaging" }
 source = { path = "domain/parsing/crates/source" }
 wasm = { path = "domain/parsing/crates/wasm" }
@@ -34,6 +35,7 @@ clap = { version = "4.6", features = ["derive"] }
 # Built in, without the network: only what files a repository has is asked of it.
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 globset = "0.4"
+hex = "0.4"
 # Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
 include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }

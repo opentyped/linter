@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Error};
-use download::Sha256;
+use hash::Sha256;
 use serde::{Deserialize, Serialize};
 
 use crate::{DigestMap, stored::Stored};

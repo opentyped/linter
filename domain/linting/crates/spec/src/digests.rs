@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, btree_map::Iter};
 
-use download::Sha256;
+use hash::Sha256;
 use serde::{Deserialize, Serialize};
 
 /// The SHA-256 of what each URL answered, by URL, in the order of the URLs.

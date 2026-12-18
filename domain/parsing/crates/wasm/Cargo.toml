@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 download.workspace = true
+hash.workspace = true
 relative-path.workspace = true
 wasmtime.workspace = true
 

@@ -10,8 +10,8 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-download.workspace = true
 globset.workspace = true
+hash.workspace = true
 kdl.workspace = true
 relative-path.workspace = true
 serde.workspace = true

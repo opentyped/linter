@@ -3,7 +3,8 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
-use download::{Address, Cache, Sha256};
+use download::{Address, Cache};
+use hash::Sha256;
 
 use super::Location;
 

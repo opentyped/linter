@@ -4,7 +4,8 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use download::{Cache, Sha256};
+use download::Cache;
+use hash::Sha256;
 use store::Store;
 
 /// The directory of a repository that keeps what it is held to, and its index beside that.

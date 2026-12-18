@@ -3,8 +3,6 @@
 
 mod address;
 mod cache;
-mod sha256;
 
 pub use address::Address;
 pub use cache::Cache;
-pub use sha256::Sha256;

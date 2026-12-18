@@ -3,7 +3,8 @@
 use std::{slice, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use download::{Cache, Sha256};
+use download::Cache;
+use hash::Sha256;
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;

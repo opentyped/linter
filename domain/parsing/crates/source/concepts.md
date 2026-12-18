@@ -6,7 +6,7 @@ Where the code departs from the first design, the entry says so and why. What th
 `syntax`, `package` and `language` is not here: a path is the text `/` joins (relative-path reads it), a tree is
 `lang::Unit`, a package and its reader are `packaging`'s, and a definition, its grammars, its globs and its parser
 are `lang`'s. What it put in `module` is in two crates of parsing of their own, as their subject is not the code
-read: a SHA-256, an address and the cache are `download`'s (`download::Cache`), and where a module is, what it must
+read: a SHA-256 is `hash`'s, an address and the cache `download`'s (`download::Cache`), and where a module is, what it must
 be, and the runtime are `wasm`'s (`wasm::module::Pin`, `wasm::runtime::start`).
 
 ## 1. The concepts
@@ -42,7 +42,7 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
   two of one name, naming the second's location; which one reads a path (the first); which definitions the program
   was built with. *Asked:* `load(definitions, root, cache, runtime)`, `builtin(entries, root, cache, runtime)` (the
   built-in definitions some file of the entries is in, each at the path its file had when built, loaded as `load`
-  does), `fingerprint() -> download::Sha256` (over the built-in definitions' bytes: it changes whenever one does),
+  does), `fingerprint() -> hash::Sha256` (over the built-in definitions' bytes: it changes whenever one does),
   `reading(path)`, `iter()` and `IntoIterator`. Each grammar and pack a definition names is a `wasm::module::Pin`
   at `location.beside(module)`, loaded from the root's directory or the `download::Cache`; one at an address
   without a SHA-256 is refused (`<definition> gives no sha256 of <module>`). The definitions are given each with
@@ -97,10 +97,10 @@ Repository ── Entries ── Entry
 |---|---|---|
 | 0 | `repository` (Repository, Entries, Entry); `excerpt` | Git, `lang` |
 | 1 | `root` (Root) | 0 |
-| 2 | `languages` (Languages) | 0–1, `lang`, `packaging`, `wasm`, `download` |
+| 2 | `languages` (Languages) | 0–1, `lang`, `packaging`, `wasm`, `download`, `hash` |
 | 3 | `code` (Code, File, Selection, Suite, Installation, Mark) | 0–2, `wasm::runtime` |
 
-Every edge points down, and out of the crate to `download` and `wasm`, which know nothing of it. Where an edge could
+Every edge points down, and out of the crate to `download`, `hash` and `wasm`, which know nothing of it. Where an edge could
 have gone round, it was decided so:
 
 - **Root and Repository.** The root search stops at the working tree's top; listing entries needs no root.
@@ -179,8 +179,9 @@ Requirement 4 is `Installation::find` with the asker's languages.
   first design had them all embedded; today's answer stays.
 - The runtime is passed to `Languages::load` and to `Code::read`, not kept in `Languages`: a parser must be made in
   the runtime its grammars were loaded in, and who loads the languages keeps them one.
-- A SHA-256, an address and the cache are the crate `download`'s, and a module's location, its pin and the runtime
-  the crate `wasm`'s: their subjects are what is fetched and what reads code, not the code read. `download` is the
+- A SHA-256 is the package `hash`'s, an address and the cache the crate `download`'s, and a module's location, its
+  pin and the runtime the crate `wasm`'s: their subjects are digests, what is fetched and what reads code, not the
+  code read. `download` is the
   one place that asks the network or keeps in the cache (`arch/arch.spec` confines `ureq` and `cacache` to it).
 - A said path that is absolute is taken as it is, and must be inside the root. `..` is followed back a part even
   where that climbs out and back in: `a/../../<root's name>/x` is `x`. relative-path's `join_normalized` would keep

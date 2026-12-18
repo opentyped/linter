@@ -32,9 +32,9 @@ a program loads, and `runtime` (`wasm::runtime::start`), what it runs in. Caller
 |---|---|---|
 | 0 | `runtime` | wasmtime |
 | 0 | `module::location` (Location) | `download::Address` |
-| 1 | `module::pin` (Pin, PinMap) | 0, `download` |
+| 1 | `module::pin` (Pin, PinMap) | 0, `download`, `hash::Sha256` |
 
-Every edge points down, and out of the crate only to `download`: nothing here knows the code read.
+Every edge points down, and out of the crate only to `download` and `hash`: nothing here knows the code read.
 
 ## 3. The main flow
 

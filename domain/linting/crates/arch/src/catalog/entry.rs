@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::{Error, Result, anyhow, bail};
-use download::Sha256;
+use hash::Sha256;
 use lang::Definition;
 use serde::{
     Deserialize, Serialize as _,

@@ -5,9 +5,10 @@ use std::{
     str::FromStr,
 };
 
-use anyhow::{Error, Result, ensure};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use sha2::Digest as _;
+
+use crate::Malformed;
 
 /// The SHA-256 of some bytes: what they are, whoever has them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -21,25 +22,21 @@ impl Sha256 {
     }
 }
 
-/// 64 hex digits.
+/// 64 hex digits, in either case.
 impl FromStr for Sha256 {
-    type Err = Error;
+    type Err = Malformed;
 
-    fn from_str(text: &str) -> Result<Self> {
-        let whole = text.len() == 64 && text.bytes().all(|digit| digit.is_ascii_hexdigit());
-        ensure!(whole, "`{text}` is no SHA-256");
+    fn from_str(text: &str) -> Result<Self, Malformed> {
         let mut bytes = [0; 32];
-        for (byte, pair) in bytes.iter_mut().zip(text.as_bytes().chunks(2)) {
-            *byte = u8::from_str_radix(str::from_utf8(pair)?, 16)?;
-        }
+        hex::decode_to_slice(text, &mut bytes).map_err(|cause| Malformed::new(text, cause))?;
         Ok(Self(bytes))
     }
 }
 
-/// In hex, as `sha256sum` writes it.
+/// In lower-case hex, as `sha256sum` writes it.
 impl Display for Sha256 {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+        f.write_str(&hex::encode(self.0))
     }
 }
 
@@ -61,5 +58,28 @@ impl<'de> Deserialize<'de> for Sha256 {
             )));
         }
         text.parse().map_err(de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sha256;
+
+    /// The digest of nothing is FIPS 180-4's, written as `sha256sum` writes it, and read back in either case.
+    #[test]
+    fn is_written_and_read() {
+        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        assert_eq!(Sha256::of(b"").to_string(), empty);
+        assert_eq!(empty.parse::<Sha256>().ok(), Some(Sha256::of(b"")));
+        assert_eq!(empty.to_uppercase().parse::<Sha256>().ok(), Some(Sha256::of(b"")));
+    }
+
+    /// What is not 64 hex digits is refused, naming it.
+    #[test]
+    fn refuses_what_is_none() {
+        for text in ["", "e3b0", &"g".repeat(64), &"0".repeat(66)] {
+            let refused = text.parse::<Sha256>().err().map(|error| error.to_string());
+            assert_eq!(refused, Some(format!("`{text}` is no SHA-256")));
+        }
     }
 }
