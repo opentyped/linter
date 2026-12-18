@@ -8,10 +8,11 @@ use anyhow::Result;
 use nodejs_semver as semver;
 use offered::entries;
 use pack::{
-    Dependency, Fit, Key, Layout, Line, Linking, Mapping, Members, Name, Offer, Offers, Pack,
-    Package, Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
+    Dependency, Fit, Key, Layout, Line, Linking, Members, Name, Offer, Offers, Pack, Package,
+    Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
     Workspace,
     json::{Document, Value},
+    mapping::Mapping,
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
@@ -114,7 +115,7 @@ impl Pack for Npm {
     }
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
-    fn names(name: &str, text: &Text) -> Result<Mapping> {
+    fn mapping(name: &str, text: &Text) -> Result<Mapping> {
         if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
     }
 }

@@ -246,66 +246,72 @@ interface manifests {
     }
 }
 
-/// Names a project has for its own files.
-interface aliases {
-    /// Where something is.
-    record spot {
-        /// From the directory of the file that says it.
-        path: string,
-        /// From that of the file that is asked for instead, when it is another that takes this one.
-        asker: bool,
+/// The names a project gives its own files, as a file says them.
+interface mappings {
+    /// A path a mapping file writes, with the directory it is from.
+    variant location {
+        /// From the directory of the file that writes it.
+        file(string),
+        /// From the directory of the file that extends that one, and asks.
+        asker(string),
     }
 
-    record alias {
-        /// `*` is any text, once.
-        name: string,
-        /// Where what is called so may be, the first that is there counts. `*` is that text. None
-        /// when it is nothing of the project.
-        paths: list<spot>,
-    }
-
-    /// Another such file, by what it may be called: the first that is there.
-    variant other {
-        /// From the directory of this one.
+    /// Another mapping file, by the names it may have: the first that is there is the one.
+    variant file {
+        /// Beside the file that names it, from its directory.
         beside(list<string>),
-        /// In a package, by its name.
-        packaged(list<string>),
+        /// In a package, by the package's name and the path in it.
+        %package(list<string>),
     }
 
-    /// The files it speaks for: those named, and those of `include` that are not of `exclude`, as
-    /// globs. All that is below it when it says neither `files` nor `include`.
-    record covers {
-        files: option<list<spot>>,
-        %include: option<list<spot>>,
-        exclude: option<list<spot>>,
+    /// A name a file gives to paths.
+    record alias {
+        /// As `@app/*`: `*` is any text, once.
+        name: string,
+        /// Where what is called so may be, the first that is there counting: `*` is the text the
+        /// name's stands for. None when it is nothing of the project.
+        targets: list<location>,
     }
 
-    /// What a file says of them.
-    record aliasing {
-        /// The files it takes from what it does not say itself, the last before others.
-        extends: list<other>,
+    /// Which files a mapping file is for: those it names, and those `include` takes that
+    /// `exclude` does not; all that is below it when it says neither `files` nor `include`.
+    record coverage {
+        /// Files it names, when it names some.
+        files: option<list<location>>,
+        /// Globs of the files it is for, when it says them.
+        %include: option<list<location>>,
+        /// Globs of those it is not for of them, when it says them.
+        exclude: option<list<location>>,
+    }
+
+    /// What a file says of names it gives to paths.
+    record mapping {
+        /// The files it takes what it does not say itself from, the last before the others.
+        extends: list<file>,
         /// The files that speak for parts of what is below it.
-        refers: list<other>,
-        /// Where `names` are from instead, and where every name is looked for that is none of them.
-        base: option<spot>,
-        /// Of two that say as much of a name, the first is meant.
-        names: option<list<alias>>,
-        covers: covers,
+        references: list<file>,
+        /// Where the targets of its aliases are from instead, and where a name is looked for that
+        /// is none of them.
+        base: option<location>,
+        /// Its aliases, when it says them: of two that say as much of a name, the first is meant.
+        aliases: option<list<alias>>,
+        /// Which files it is for.
+        coverage: coverage,
     }
 }
 
-/// Reads what calls files by names of its own.
-world aliaser {
-    use aliases.{aliasing};
+/// Reads what gives files of a project names of its own.
+world mapper {
+    use mappings.{mapping};
 
     /// What the file called `name`, that is `text`, says. An error is a mistake in it.
-    export aliases: func(name: string, text: string) -> result<aliasing, string>;
+    export mapping: func(name: string, text: string) -> result<mapping, string>;
 }
 
 /// All that a pack may answer.
 world pack {
     include packager;
-    include aliaser;
+    include mapper;
 }
 
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,

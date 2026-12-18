@@ -20,12 +20,11 @@ mod dependency;
 pub mod json;
 mod key;
 mod line;
-mod mapping;
+pub mod mapping;
 #[doc(hidden)]
 pub mod module;
 mod pack;
 mod package;
-mod path;
 mod replacement;
 mod text;
 pub mod toml;
@@ -34,7 +33,6 @@ mod workspace;
 
 pub use key::Key;
 pub use line::Line;
-pub use mapping::{Alias, Coverage, Location, Mapping, Reference};
 #[doc(hidden)]
 pub use module::bindings::export;
 pub use module::bindings::opentyped::packages::manifests::{
@@ -43,5 +41,4 @@ pub use module::bindings::opentyped::packages::manifests::{
     Workspace,
 };
 pub use pack::Pack;
-pub use path::Path;
 pub use text::Text;

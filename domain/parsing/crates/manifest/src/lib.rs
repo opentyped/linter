@@ -28,7 +28,6 @@ mod workspace;
 
 pub use pack::{
     Pack,
-    aliaser::opentyped::packages::aliases::{Alias as Said, Aliasing, Covers, Other, Spot},
     opentyped::packages::manifests::{
         Dependency, Entry, Fit, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
         Replacement, Requirement, Source, Version, Visibility,

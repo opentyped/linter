@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::{Fit, Mapping, Package, Text, Workspace};
+use crate::{Fit, Package, Text, Workspace, mapping::Mapping};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.
@@ -24,12 +24,12 @@ pub trait Pack {
         bail!("this manager has no such file")
     }
 
-    /// The names the file called `name`, that is `text`, gives to paths.
+    /// What the file called `name`, that is `text`, says of names it gives to paths.
     ///
     /// # Errors
     ///
     /// When it cannot be read, or nothing of the manager gives such names.
-    fn names(_: &str, _: &Text) -> Result<Mapping> {
+    fn mapping(_: &str, _: &Text) -> Result<Mapping> {
         bail!("nothing here has such names")
     }
 

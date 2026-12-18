@@ -15,14 +15,14 @@ use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_l
 use crate::{answer::Answer, pattern::Pattern};
 use bindings::{
     Packager, PackagerPre,
-    aliaser::{
-        Aliaser, AliaserPre,
-        opentyped::packages::aliases::{Aliasing, Covers},
+    mapper::{
+        Mapper, MapperPre,
+        opentyped::packages::mappings::{Coverage, Mapping},
     },
     opentyped::packages::manifests::{Package, Workspace},
 };
 
-pub(crate) use bindings::{aliaser, opentyped};
+pub(crate) use bindings::{mapper, opentyped};
 
 /// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
 /// else.
@@ -31,8 +31,8 @@ pub struct Pack {
     pub language: Arc<Language>,
     engine: Engine,
     module: PackagerPre<Wasi>,
-    /// The same, when it reads alias files too.
-    aliaser: Option<AliaserPre<Wasi>>,
+    /// The same, when it reads mapping files too.
+    mapper: Option<MapperPre<Wasi>>,
 }
 
 /// What a pack runs with: a system that has nothing but its own memory.
@@ -59,11 +59,11 @@ impl Pack {
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
             let module = linker.instantiate_pre(&component)?;
-            Ok((PackagerPre::new(module.clone())?, AliaserPre::new(module).ok()))
+            Ok((PackagerPre::new(module.clone())?, MapperPre::new(module).ok()))
         };
-        let (module, aliaser) =
+        let (module, mapper) =
             load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
-        Ok(Self { language, engine: engine.clone(), module, aliaser })
+        Ok(Self { language, engine: engine.clone(), module, mapper })
     }
 
     /// What its manifests are called, when it has them.
@@ -105,11 +105,11 @@ impl Pack {
 
     /// What the alias file called `name`, that is `text`, says: nothing, when this one does not
     /// read such files.
-    pub(crate) fn names(&self, name: &str, text: &str) -> Result<Aliasing> {
-        let Some(aliaser) = &self.aliaser else { return Ok(nothing()) };
+    pub(crate) fn mapping(&self, name: &str, text: &str) -> Result<Mapping> {
+        let Some(mapper) = &self.mapper else { return Ok(nothing()) };
         let mut store = self.store();
-        let module = aliaser.instantiate(&mut store);
-        let said = module.and_then(|module: Aliaser| module.call_aliases(&mut store, name, text));
+        let module = mapper.instantiate(&mut store);
+        let said = module.and_then(|module: Mapper| module.call_mapping(&mut store, name, text));
         let said = said.map_err(|error| anyhow!("{error:#}"))?;
         said.map_err(|error| anyhow!(error))
     }
@@ -130,7 +130,7 @@ impl Pack {
 }
 
 /// What an alias file says that says nothing.
-const fn nothing() -> Aliasing {
-    let covers = Covers { files: None, include: None, exclude: None };
-    Aliasing { extends: Vec::new(), refers: Vec::new(), base: None, names: None, covers }
+const fn nothing() -> Mapping {
+    let coverage = Coverage { files: None, include: None, exclude: None };
+    Mapping { extends: Vec::new(), references: Vec::new(), base: None, aliases: None, coverage }
 }

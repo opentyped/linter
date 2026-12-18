@@ -5,9 +5,10 @@ use std::iter;
 use anyhow::{Context as _, Result};
 use word::path::{along, parent, starts};
 
+use crate::pack::mapper::opentyped::packages::mappings::{self as said, File};
 use crate::{
-    Aliasing, Other, Pack, Package, Project, Said, Spot, coverage::Coverage, glob::Glob,
-    lead::Lead, location::Location, mapping::Mapping, mappings::Mappings,
+    Pack, Package, Project, coverage::Coverage, glob::Glob, lead::Lead, location::Location,
+    mapping::Mapping, mappings::Mappings,
 };
 
 /// What holds for the files below an alias file, with what it extends. Paths are from the root.
@@ -26,7 +27,7 @@ pub(crate) struct Config {
 /// One of the files an alias file takes from, itself the first: where it is, and what it says.
 struct Layer {
     path: String,
-    said: Aliasing,
+    said: said::Mapping,
 }
 
 impl Config {
@@ -45,7 +46,7 @@ impl Config {
         };
         let (config, own) = alone(path)?;
         let references =
-            own.said.refers.iter().filter_map(|one| meant(project, packages, path, one));
+            own.said.references.iter().filter_map(|one| meant(project, packages, path, one));
         let references = references.map(|one| Ok(alone(&one)?.0)).collect::<Result<_>>()?;
         Ok(Self { references, ..config })
     }
@@ -55,7 +56,7 @@ impl Config {
     fn of(path: &str, own: &Layer, extended: &[Layer]) -> Result<Self> {
         let directory = parent(path);
         let layers = || iter::once(own).chain(extended);
-        let first = |said: fn(&Aliasing) -> Option<&Vec<Spot>>| {
+        let first = |said: fn(&said::Mapping) -> Option<&Vec<said::Location>>| {
             layers().find_map(|layer| Some(layer.locate(said(&layer.said)?)))
         };
         let at = |all: Vec<Location>| all.iter().map(|one| one.at(directory)).collect::<Vec<_>>();
@@ -63,12 +64,12 @@ impl Config {
             let globs = at(all).into_iter().map(|glob| glob.parse::<Glob>());
             globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
-        let base = layers().find_map(|layer| layer.said.base.as_ref().map(|spot| (layer, spot)));
-        let base = base.map(|(layer, spot)| Location::new(layer.directory(), spot).at(directory));
+        let base = layers().find_map(|layer| layer.said.base.as_ref().map(|one| (layer, one)));
+        let base = base.map(|(layer, one)| Location::new(layer.directory(), one).at(directory));
         let coverage = Coverage {
-            files: first(|said| said.covers.files.as_ref()).map(at),
-            include: first(|said| said.covers.include.as_ref()).map(globs).transpose()?,
-            exclude: first(|said| said.covers.exclude.as_ref()).map(globs).transpose()?,
+            files: first(|said| said.coverage.files.as_ref()).map(at),
+            include: first(|said| said.coverage.include.as_ref()).map(globs).transpose()?,
+            exclude: first(|said| said.coverage.exclude.as_ref()).map(globs).transpose()?,
         };
         let names = Self::names(directory, base.as_deref(), layers());
         Ok(Self { directory: directory.to_owned(), base, names, coverage, references: Vec::new() })
@@ -81,13 +82,13 @@ impl Config {
         base: Option<&str>,
         mut layers: impl Iterator<Item = &'a Layer>,
     ) -> Mappings {
-        let first = layers.find_map(|layer| Some((layer, layer.said.names.as_ref()?)));
+        let first = layers.find_map(|layer| Some((layer, layer.said.aliases.as_ref()?)));
         let Some((layer, names)) = first else { return Mappings::default() };
         let path = |one: &Location| {
             base.map_or_else(|| one.at(directory), |base| one.from(base, directory))
         };
-        let mapping = |alias: &Said| {
-            Mapping::new(&alias.name, layer.locate(&alias.paths).iter().map(path).collect())
+        let mapping = |alias: &said::Alias| {
+            Mapping::new(&alias.name, layer.locate(&alias.targets).iter().map(path).collect())
         };
         names.iter().map(mapping).collect()
     }
@@ -122,7 +123,7 @@ impl Layer {
     /// What the alias file at `path` says.
     fn read(pack: &Pack, project: Project, path: &str) -> Result<Self> {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let said = pack.names(name, &project.text(path)?).with_context(|| path.to_owned())?;
+        let said = pack.mapping(name, &project.text(path)?).with_context(|| path.to_owned())?;
         Ok(Self { path: path.to_owned(), said })
     }
 
@@ -155,19 +156,19 @@ impl Layer {
         parent(&self.path)
     }
 
-    /// Where `spots`, written in this file, are.
-    fn locate(&self, spots: &[Spot]) -> Vec<Location> {
-        spots.iter().map(|spot| Location::new(self.directory(), spot)).collect()
+    /// Where `locations`, written in this file, are.
+    fn locate(&self, locations: &[said::Location]) -> Vec<Location> {
+        locations.iter().map(|one| Location::new(self.directory(), one)).collect()
     }
 }
 
-/// The file of `project` that the alias file at `path` means by `other`. One of a package from
+/// The file of `project` that the alias file at `path` means by `file`. One of a package from
 /// outside is not there.
-fn meant(project: Project, packages: &[Package], path: &str, other: &Other) -> Option<String> {
+fn meant(project: Project, packages: &[Package], path: &str, file: &File) -> Option<String> {
     let here = |path: &String| project.has(path);
-    match other {
-        Other::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
-        Other::Packaged(names) => names.iter().find_map(|name| {
+    match file {
+        File::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
+        File::Package(names) => names.iter().find_map(|name| {
             let of = packages.iter().filter(|one| starts(name, one.called(), "/"));
             let of = of.max_by_key(|one| one.called().len())?;
             let rest = &name[of.called().len()..];

@@ -4,8 +4,9 @@
 
 use anyhow::Result;
 use pack::{
-    Alias, Coverage, Location, Mapping, Path, Reference, Text,
+    Text,
     json::{Document, Value},
+    mapping::{Alias, Coverage, File, Location, Mapping},
 };
 
 use crate::offered::leaves;
@@ -47,8 +48,8 @@ pub(crate) fn settings(text: &Text) -> Result<Mapping> {
     let refers = document.at("references").into_iter().flat_map(Value::items);
     let refers = refers.filter_map(|one| one.at("path")?.text());
     // A file, or the directory it is in.
-    let refers = refers
-        .map(|path| Reference::Beside(vec![path.into(), format!("{path}/tsconfig.json").into()]));
+    let refers =
+        refers.map(|path| File::Beside(vec![path.to_owned(), format!("{path}/tsconfig.json")]));
     Ok(Mapping {
         extends: document.at("extends").into_iter().flat_map(texts).map(other).collect(),
         references: refers.collect(),
@@ -68,11 +69,11 @@ fn texts(value: Value<'_>) -> impl Iterator<Item = &str> {
 }
 
 fn spot(path: &str) -> Location {
-    located(path, |path| Path::from(path))
+    located(path, str::to_owned)
 }
 
 /// `path`, made into another, from where it says.
-fn located(path: &str, then: impl Fn(&str) -> Path) -> Location {
+fn located(path: &str, then: impl Fn(&str) -> String) -> Location {
     match path.strip_prefix(ASKER) {
         Some(rest) => Location::Asker(then(rest.trim_start_matches('/'))),
         None => Location::File(then(path)),
@@ -80,15 +81,15 @@ fn located(path: &str, then: impl Fn(&str) -> Path) -> Location {
 }
 
 /// What `extends` names: a file, whose ending may be left out, or one of a package.
-fn other(name: &str) -> Reference {
+fn other(name: &str) -> File {
     if name.starts_with('.') {
-        return Reference::Beside(vec![name.into(), format!("{name}.json").into()]);
+        return File::Beside(vec![name.to_owned(), format!("{name}.json")]);
     }
     // `@scope/name` is all of a name.
     if name.matches('/').count() == usize::from(name.starts_with('@')) {
-        return Reference::Package(vec![format!("{name}/tsconfig.json")]);
+        return File::Package(vec![format!("{name}/tsconfig.json")]);
     }
-    Reference::Package(vec![name.to_owned(), format!("{name}.json")])
+    File::Package(vec![name.to_owned(), format!("{name}.json")])
 }
 
 /// What `include` means by `path`: one that ends in no file is a directory, and all that is in it.
@@ -97,16 +98,19 @@ fn glob(path: &str) -> Location {
         let path = path.trim_end_matches('/');
         let last = path.rsplit('/').next().unwrap_or(path);
         if last == "**" || !last.trim_matches('.').contains(['*', '?', '.']) {
-            format!("{}/**/*", path.trim_end_matches("/**")).into()
+            format!("{}/**/*", path.trim_end_matches("/**"))
         } else {
-            path.into()
+            path.to_owned()
         }
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use pack::{Location, Reference, Text};
+    use pack::{
+        Text,
+        mapping::{File, Location},
+    };
 
     use super::{glob, imports, other, settings};
 
@@ -117,14 +121,14 @@ mod tests {
             "extends": "./base", "references": [{ "path": "./app" }], "include": ["src"],
             "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["${configDir}/src/*", "./old/*"], }, }, }"#,
         ))?;
-        assert_eq!(said.extends, [Reference::Beside(vec!["./base".into(), "./base.json".into()])]);
+        assert_eq!(said.extends, [File::Beside(vec!["./base".into(), "./base.json".into()])]);
         assert_eq!(said.references.len(), 1);
         let include = said.coverage.include.unwrap_or_default();
         assert_eq!(include, [Location::File("src/**/*".into())]);
         let aliases = said.aliases.unwrap_or_default();
         let targets = [Location::Asker("src/*".into()), Location::File("./old/*".into())];
         assert_eq!(aliases[0].targets, targets);
-        assert_eq!(other("@a/b"), Reference::Package(vec!["@a/b/tsconfig.json".into()]));
+        assert_eq!(other("@a/b"), File::Package(vec!["@a/b/tsconfig.json".into()]));
         for (path, all) in
             [("./**", "./**/*"), (".", "./**/*"), ("a/", "a/**/*"), ("a/*.ts", "a/*.ts")]
         {

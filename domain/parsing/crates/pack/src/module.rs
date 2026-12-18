@@ -3,11 +3,10 @@
 
 #[doc(hidden)]
 pub mod bindings;
-mod names;
 
-use bindings::{Guest, opentyped::packages::aliases};
+use bindings::Guest;
 
-use crate::{Fit, Pack, Package, Text, Workspace};
+use crate::{Fit, Pack, Package, Text, Workspace, mapping::Mapping};
 
 impl<T: Pack> Guest for T {
     fn manifest(text: String, above: Vec<String>) -> Result<Package, String> {
@@ -21,9 +20,9 @@ impl<T: Pack> Guest for T {
         workspace.map_err(|error| format!("{error:#}"))
     }
 
-    fn aliases(name: String, text: String) -> Result<aliases::Aliasing, String> {
-        let names = T::names(&name, &Text::from(text.as_str()));
-        names.map(Into::into).map_err(|error| format!("{error:#}"))
+    fn mapping(name: String, text: String) -> Result<Mapping, String> {
+        let mapping = <T as Pack>::mapping(&name, &Text::from(text.as_str()));
+        mapping.map_err(|error| format!("{error:#}"))
     }
 
     fn fits(version: Option<String>, range: String) -> Fit {
