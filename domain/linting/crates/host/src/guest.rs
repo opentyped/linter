@@ -1,14 +1,11 @@
 //! A rule's module, run as a guest for one check, and what answers it.
 
-pub(crate) mod bindings;
 mod code;
 mod files;
-pub(crate) mod layout;
 pub(crate) mod module;
 pub(crate) mod modules;
 mod packages;
 mod rejection;
-mod request;
 pub(crate) mod run;
 
 use std::sync::Arc;
@@ -17,10 +14,8 @@ use spec::Command;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
-use self::{
-    bindings::opentyped::linter, code::Code, files::Files, layout::Layout, packages::Packages,
-};
-use crate::{repository::Repository, shell::Shell};
+use self::{code::Code, files::Files, packages::Packages};
+use crate::{bindings::opentyped::linter, layout::Layout, repository::Repository, shell::Shell};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface

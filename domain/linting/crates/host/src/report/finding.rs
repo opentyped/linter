@@ -3,7 +3,7 @@ use spec::{Check, Spec};
 use ts_rs::TS;
 
 use super::line::Line;
-use crate::guest::bindings;
+use crate::bindings;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
 /// they are told in.

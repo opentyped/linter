@@ -1,6 +1,6 @@
 use spec::Command;
 
-use super::bindings::Finding;
+use crate::bindings::Finding;
 
 /// What a check's rule gave back when it ran.
 pub(crate) struct Run {

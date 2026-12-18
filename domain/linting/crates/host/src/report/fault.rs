@@ -7,7 +7,7 @@ use graph::{Allow, File, Graph};
 use spec::{Chain, Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
 
 use super::{finding::Finding, line::Line};
-use crate::guest::{layout::locate, run::Run};
+use crate::{guest::run::Run, layout::locate};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {

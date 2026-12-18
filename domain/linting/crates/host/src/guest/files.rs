@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use spec::Path;
 
-use super::{
+use crate::{
     bindings::opentyped::linter::files::{Host, Place},
     layout::Layout,
+    repository::Repository,
 };
-use crate::repository::Repository;
 
 /// What a rule may ask of the repository's files: whether each is there and in a language,
 /// what module it is part of, and where it is in the layers.

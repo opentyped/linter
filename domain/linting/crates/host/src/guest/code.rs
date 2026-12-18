@@ -2,13 +2,13 @@ use std::{collections::HashSet, sync::Arc};
 
 use graph::{Graph, Node, Syntax};
 
-use super::{
+use crate::{
     bindings::opentyped::linter::code::{
         Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Target,
     },
     layout::Layout,
+    repository::Repository,
 };
-use crate::repository::Repository;
 
 /// What a rule may ask of the repository's code: its declarations, its pieces and its names,
 /// with test code left out.

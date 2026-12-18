@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use spec::Command;
 
 use self::{program::Program, refusal::Refusal};
-use crate::guest::bindings::opentyped::linter::process::{Host, Output};
+use crate::bindings::opentyped::linter::process::{Host, Output};
 
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
 pub(crate) struct Shell {
