@@ -47,8 +47,9 @@ impl Judge {
             Self::Architects {} => Ok(team.says()?.join("\n")),
             Self::Plan {} => team.plan(),
             Self::Architect { name, subject } => {
-                let (one, index) = (team.ready(name)?, Index::open(directory, cache)?);
+                let index = Index::open(directory, cache)?;
                 let subject = subject.as_ref().map(|it| Subject::of(&index, it)).transpose()?;
+                let one = team.ready(name, subject.as_ref().map(|it| it.directory.as_str()))?;
                 // Who looks again says it again: what it said before, there, is forgotten.
                 let files = match &subject {
                     Some(subject) => subject.files.clone(),

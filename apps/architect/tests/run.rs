@@ -96,3 +96,24 @@ fn who_looks_again_says_it_again() -> Result<()> {
     assert_eq!(left("weak")?, ["bank/a.py"]);
     Ok(())
 }
+
+/// Who designs blind is told what it may read, and that it sees no code; it comes after what is asked is written.
+#[test]
+fn a_blind_designer_reads_only_what_is_asked() -> Result<()> {
+    let place = made("blind")?;
+    let (code, early) = run(&place, &["told", "blindesign", "--subject", "bank"])?;
+    assert!(
+        code == Some(1)
+            && early.contains("`requirements` comes first: there is no bank/requirements.md"),
+        "{early}"
+    );
+    write(place.join("bank/requirements.md"), "It keeps money.\n")?;
+    let (code, told) = run(&place, &["told", "blindesign", "--subject", "bank"])?;
+    assert_eq!(code, Some(0), "{told}");
+    assert!(told.contains("you read `bank/requirements.md`, and nothing else"), "{told}");
+    assert!(
+        told.contains("You write `bank/concepts.md`") && !told.contains("all of them"),
+        "{told}"
+    );
+    Ok(())
+}

@@ -6,6 +6,9 @@ use serde::Deserialize;
 /// What `after` says of one that comes after all the others.
 pub(crate) const ALL: &str = "*";
 
+/// What stands for the directory it is given to judge, in what it reads, writes and leaves.
+const SUBJECT: &str = "{subject}";
+
 /// One, as written in its file.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +23,10 @@ pub struct Definition {
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default)]
     pub writes: Vec<String>,
+    /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
+    /// that is to design from what is asked, and not from what there is, reads only what is asked.
+    #[serde(default)]
+    pub reads: Vec<String>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     skills: Vec<String>,
@@ -71,6 +78,21 @@ pub struct Skill {
 }
 
 impl Definition {
+    /// The same, for the directory `subject` of the code, or all of it.
+    #[must_use]
+    pub fn of(&self, subject: Option<&str>) -> Self {
+        let fill = |text: &String| match subject {
+            Some(subject) => text.replace(SUBJECT, subject),
+            None => text.replace(&format!("{SUBJECT}/"), "").replace(SUBJECT, "."),
+        };
+        let all = |texts: &[String]| texts.iter().map(fill).collect();
+        let mut one = self.clone();
+        (one.writes, one.reads, one.done.files) =
+            (all(&self.writes), all(&self.reads), all(&self.done.files));
+        one.brief = fill(&self.brief);
+        one
+    }
+
     /// Whether it comes after all the others, and sums up what they said.
     #[must_use]
     pub fn is_last(&self) -> bool {
@@ -93,6 +115,12 @@ impl Definition {
                  that code next reads it there. Say only what you have looked at, and nothing twice: what you noted \
                  here before is forgotten, as you look again.\n\nYour \
                  answer, when you are done: how many notes you left, and the sentences your work ends with."
+            )
+        } else if !one.reads.is_empty() {
+            let own = list(&one.writes);
+            format!(
+                "You write {own}, and nothing else. Nobody answers questions while you work: where you would have \
+                 to ask, decide.\n\nYour answer, when you are done: what you wrote, in a few sentences."
             )
         } else {
             let own = list(&one.writes);

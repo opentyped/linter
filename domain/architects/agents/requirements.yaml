@@ -1,0 +1,18 @@
+name: requirements
+about: "Says what a package must do, and not how: what it is given, what it gives back, and the rules it keeps."
+after: [scope]
+writes: ["{subject}/requirements.md"]
+done:
+  files: ["{subject}/requirements.md"]
+skills: [requirements]
+brief: |
+  Write what the code you judge must do, so that someone who never sees it could design it anew.
+
+  1. Find who uses it: `callers` and `show` of what it offers. What they ask of it is what it must do; what nobody
+     asks is not required.
+  2. Find what it is given: what it reads from the packages below it, and from the world.
+  3. Find every rule it keeps: from its tests, its comments that say why, and the cases its code takes apart. A
+     case that is handled is a requirement, unless nothing can make it happen.
+  4. Write `{subject}/requirements.md`, at most two pages: what it is given, what it gives back, the rules it
+     keeps. In words of the field, with examples from the languages or the domain it serves. Name no type, function
+     or file of the code: those are how, and this is what.

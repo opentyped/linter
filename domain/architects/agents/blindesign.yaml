@@ -1,0 +1,30 @@
+name: blindesign
+about: Designs a package's concepts from what it must do, without looking at the code, so that what exists does not decide them.
+after: [requirements]
+reads: ["{subject}/requirements.md"]
+writes: ["{subject}/concepts.md"]
+done:
+  files: ["{subject}/concepts.md"]
+skills: [blindesign, concepts, naming]
+brief: |
+  Design the package `{subject}/requirements.md` describes, as if nothing of it were written yet. The goal is a
+  strong object-oriented design that is clear to understand: concepts that are sound and almost real-world, things
+  one can picture and that people of the field would name the same way, never made up to hold code.
+
+  Write `{subject}/concepts.md`, two or three pages:
+
+  1. The concepts, by what they are: primitive values; entities, with identity; collections, lists of an entity that
+     can do what lists do; maps and indexes, what is found by what; relations; and the few processes that are verbs,
+     not things. For each: its name, a sentence of what it is, one of what it alone answers for, what it holds, what
+     it can be asked, and which others it needs.
+  2. How the smaller make the larger: a tree, from the primitives up to the whole.
+  3. The order: the concepts in layers, each using only those below. There is no circle between concepts, nor
+     between layers: where two would need each other, one of them is wrong, or a third is missing. Show that there is
+     none. Say which layer is a module of its own.
+  4. Pseudocode, short and in no language, of the main flows, in your concepts only: each step a question asked of
+     the thing that knows the answer.
+  5. Where the cases differ, as kinds of one thing: what all share, how each differs, and how one more is added
+     without changing the others.
+
+  Leave no question open: where what is asked is not clear, decide, and the design says what was decided as part of
+  itself.

@@ -83,9 +83,16 @@ impl Team {
         if !done.is_held() {
             return Vec::new();
         }
-        let Some(arch) = &self.arch else { return vec!["there is no arch.spec".to_owned()] };
-        let files = done.files.iter().filter(|file| arch.folder.existing(file).is_err());
+        let files = done.files.iter().filter(|file| !self.root.join(file).exists());
         let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
+        // What only has to be there needs no spec.
+        if done.rules.is_empty() && !done.clean {
+            return missing;
+        }
+        let Some(arch) = &self.arch else {
+            missing.push("there is no arch.spec".to_owned());
+            return missing;
+        };
         match arch.kept.spec() {
             Ok(spec) => {
                 let is_used = |rule: &str| spec.checks.iter().any(|it| it.config.name == rule);
@@ -111,7 +118,7 @@ impl Team {
     /// # Errors
     ///
     /// When there is none, or another comes first.
-    pub fn ready(&self, name: &str) -> Result<&Architect> {
+    pub fn ready(&self, name: &str, subject: Option<&str>) -> Result<&Architect> {
         let one = self.find(name)?;
         let named = one.definition.after.iter().map(|before| self.find(before));
         let mut before: Vec<&Architect> =
@@ -120,7 +127,7 @@ impl Team {
             before.extend(self.all.iter().filter(|other| !other.definition.is_last()));
         }
         for before in before {
-            let Definition { name: before, done, .. } = &before.definition;
+            let Definition { name: before, done, .. } = &before.definition.of(subject);
             let missing = self.missing(done);
             ensure!(missing.is_empty(), "`{before}` comes first: {}", missing.join("; "));
         }
@@ -131,14 +138,24 @@ impl Team {
     #[must_use]
     pub(crate) fn told(&self, one: &Architect, subject: Option<&Subject>) -> String {
         let Architect { definition: one, knows, .. } = one;
+        let one = &one.of(subject.map(|subject| subject.directory.as_str()));
         let missing = self.missing(&one.done);
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
-        parts.push(format!(
-            "The repository is at `{}`: give that as `directory` to each tool. You work with the tools of the \
-             MCP server `linter`, all of them. Read the code with them, and with nothing else: they know what is \
-             declared where, what uses what, and what the spec says.",
-            self.root.display(),
-        ));
+        let root = self.root.display();
+        parts.push(if one.reads.is_empty() {
+            format!(
+                "The repository is at `{root}`: give that as `directory` to each tool. You work with the tools of \
+                 the MCP server `linter`, all of them. Read the code with them, and with nothing else: they know \
+                 what is declared where, what uses what, and what the spec says."
+            )
+        } else {
+            let reads = one.reads.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
+            format!(
+                "You do not look at the code: what you make is to follow from what is asked, and not from what there \
+                 is. Of the repository at `{root}` you read {reads}, and nothing else; you use no tool of the MCP \
+                 server `linter`, and no other way to see the code."
+            )
+        });
         parts.extend(subject.map(|subject| {
             format!(
                 "Your subject is what is in `{}`: judge that. Look anywhere else that helps you understand it.",
