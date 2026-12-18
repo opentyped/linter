@@ -6,7 +6,7 @@ use include_dir::{Dir, include_dir};
 use source::Cache;
 
 use crate::{
-    Architect, Definition, Done, Name, Path, Subject, Template, ordered,
+    Architect, Condition, Definition, Name, Path, Status, Subject, Template, ordered,
     outside::{Repository, Spec},
 };
 
@@ -75,33 +75,10 @@ impl Team {
         found.with_context(|| format!("no architect is called `{name}`"))
     }
 
-    /// What `done` asks for of `subject` and is not so.
-    #[must_use]
-    pub(crate) fn missing(&self, done: &Done, subject: &Subject) -> Vec<String> {
-        if !done.is_held() {
-            return Vec::new();
-        }
-        let files = done.files.iter().map(|file| Path::from(&*file.render(subject)));
-        let files = files.filter(|file| !self.repository.has(file));
-        let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
-        // What only has to be there needs no spec.
-        if done.rules.is_empty() && !done.clean {
-            return missing;
-        }
-        let Some(spec) = &self.spec else {
-            missing.push("there is no arch.spec".to_owned());
-            return missing;
-        };
-        let rules = done.rules.iter().filter(|rule| !spec.checks(rule));
-        missing.extend(rules.map(|rule| format!("nothing is checked with `{rule}`")));
-        if done.clean {
-            match spec.problems() {
-                Ok(0) => {}
-                Ok(found) => missing.push(format!("`check` finds {found}")),
-                Err(why) => missing.push(why),
-            }
-        }
-        missing
+    /// Whether the work `done` says holds, of `subject`.
+    pub(crate) fn status(&self, done: &[Condition], subject: &Subject) -> Status {
+        let spec = self.spec.as_ref();
+        done.iter().filter_map(|it| it.lack(subject, &self.repository, spec)).collect()
     }
 
     /// The one called `name`, when those it waits for are done.
@@ -119,8 +96,9 @@ impl Team {
         }
         for before in before {
             let Definition { name: before, done, .. } = &before.definition;
-            let missing = self.missing(done, subject);
-            ensure!(missing.is_empty(), "`{before}` comes first: {}", missing.join("; "));
+            let status = self.status(done, subject);
+            let lacks: Vec<String> = status.lacks().iter().map(ToString::to_string).collect();
+            ensure!(lacks.is_empty(), "`{before}` comes first: {}", lacks.join("; "));
         }
         Ok(one)
     }
@@ -129,7 +107,7 @@ impl Team {
     #[must_use]
     pub(crate) fn told(&self, one: &Architect, subject: &Subject) -> String {
         let Architect { definition: one, knows } = one;
-        let missing = self.missing(&one.done, subject);
+        let status = self.status(&one.done, subject);
         let brief = one.brief.render(subject);
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, brief.trim())];
         let root = self.repository.root().display();
@@ -157,10 +135,11 @@ impl Team {
             parts.push(format!("Your subject is what is in `{path}`: judge that.{around}"));
         }
         parts.push(one.ends(subject));
-        if !missing.is_empty() {
+        if let Status::ToDo(lacks) = &status {
+            let lacks = lacks.iter().map(ToString::to_string).collect::<Vec<_>>();
             parts.push(format!(
                 "The linter says when it is done. Until then:\n\n- {}",
-                missing.join("\n- ")
+                lacks.join("\n- ")
             ));
         } else if !one.writes.is_empty() {
             let well = "It is done, as far as the linter can tell: look whether it still is right.";
@@ -178,8 +157,8 @@ impl Team {
     pub(crate) fn says(&self) -> Result<Vec<String>> {
         let mut lines = Vec::new();
         for Architect { definition: one, .. } in &self.all {
-            let missing = self.missing(&one.done, &Subject::Whole);
-            let state = match (one.writes.is_empty(), missing.is_empty()) {
+            let status = self.status(&one.done, &Subject::Whole);
+            let state = match (one.writes.is_empty(), status == Status::Holds) {
                 _ if one.is_last() => "sums up what the others said, last",
                 (true, _) => "says what is wrong",
                 (_, true) => "holds",
@@ -188,7 +167,7 @@ impl Team {
             let after = one.after.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
             let after = if after.is_empty() { after } else { format!(", after {after}") };
             lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
-            lines.extend(missing.iter().map(|missing| format!("  {missing}")));
+            lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         let Some(spec) = &self.spec else { return Ok(lines) };
         let unasked = spec.running().iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");

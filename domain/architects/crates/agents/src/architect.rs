@@ -2,7 +2,7 @@ use anyhow::{Context as _, Result, ensure};
 use include_dir::{Dir, File};
 use serde::Deserialize;
 
-use crate::{Name, Rule, Skill, Subject, Template};
+use crate::{Condition, Name, Skill, Subject, Template};
 
 /// What `after` says of one that comes after all the others.
 pub(crate) const ALL: &str = "*";
@@ -29,33 +29,10 @@ pub(crate) struct Definition {
     #[serde(default)]
     skills: Vec<String>,
     /// When it is done, for one that changes something.
-    #[serde(default)]
-    pub(crate) done: Done,
+    #[serde(default, deserialize_with = "Condition::read")]
+    pub(crate) done: Vec<Condition>,
     /// What it is to do.
     pub(crate) brief: Template,
-}
-
-/// What has to hold for the work of one to be done. It is for the linter to say, and not for who
-/// did it.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Done {
-    /// Files that are there.
-    #[serde(default)]
-    pub(crate) files: Vec<Template>,
-    /// Rules the spec has a check of.
-    #[serde(default)]
-    pub(crate) rules: Vec<Rule>,
-    /// Whether nothing may be found.
-    #[serde(default)]
-    pub(crate) clean: bool,
-}
-
-impl Done {
-    /// Whether it says anything: work that only says what is wrong is done when that was said.
-    pub(crate) const fn is_held(&self) -> bool {
-        self.clean || !self.files.is_empty() || !self.rules.is_empty()
-    }
 }
 
 /// One, with what it should know.
@@ -130,7 +107,7 @@ impl Architect {
     pub(crate) fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
         let Definition { name, done, brief, writes, reads, skills, after, .. } = &definition;
-        let held = done.is_held() || writes.is_empty();
+        let held = !done.is_empty() || writes.is_empty();
         let name = name.as_ref();
         ensure!(held, "`{name}` changes files, and does not say when it is done");
         ensure!(!brief.to_string().trim().is_empty(), "`{name}` has nothing to do");
@@ -147,12 +124,12 @@ impl Architect {
             !last || after.len() == 1,
             "`{name}` comes after all the others, and after some by name"
         );
-        let sums = !last || writes.is_empty() && reads.is_empty() && !done.is_held();
+        let sums = !last || writes.is_empty() && reads.is_empty() && done.is_empty();
         ensure!(
             sums,
             "`{name}` sums up what the others said, and changes, reads or says when it is done"
         );
-        let notes = !writes.is_empty() || reads.is_empty() && !done.is_held();
+        let notes = !writes.is_empty() || reads.is_empty() && done.is_empty();
         ensure!(
             notes,
             "`{name}` changes nothing, and reads only some files or says when it is done"

@@ -3,6 +3,8 @@
 //! own, as the plan says, with the tools of this server.
 
 mod architect;
+mod condition;
+mod lack;
 mod name;
 mod order;
 mod outside;
@@ -11,17 +13,21 @@ mod plan;
 mod question;
 mod rule;
 mod skill;
+mod status;
 mod subject;
 mod team;
 mod template;
 
-pub(crate) use architect::{Architect, Definition, Done};
+pub(crate) use architect::{Architect, Definition};
+pub(crate) use condition::Condition;
+pub(crate) use lack::Lack;
 pub use name::Name;
 pub(crate) use order::ordered;
 pub(crate) use path::Path;
 pub use question::{Question, order};
 pub(crate) use rule::Rule;
 pub(crate) use skill::Skill;
+pub(crate) use status::Status;
 pub(crate) use subject::Subject;
 pub(crate) use team::Team;
 pub(crate) use template::Template;

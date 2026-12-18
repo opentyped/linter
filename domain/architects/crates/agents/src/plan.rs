@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 
-use crate::{Architect, Subject, Team};
+use crate::{Architect, Status, Subject, Team};
 
 impl Team {
     /// What an agent does to have them judge the repository: those that change something one after another,
@@ -19,7 +19,7 @@ impl Team {
             rest.into_iter().partition(|one| one.definition.is_last());
         let mut steps = Vec::new();
         for one in changes {
-            let state = if self.missing(&one.definition.done, &Subject::Whole).is_empty() {
+            let state = if self.status(&one.definition.done, &Subject::Whole) == Status::Holds {
                 "holds"
             } else {
                 "to do"
