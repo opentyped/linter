@@ -25,7 +25,7 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
         return Ok(Added::Already);
     }
     let anchor = module.anchors().iter().find_map(|word| document.last(*word));
-    let (more, line) = document.with_line(&module.to_string(), anchor);
+    let (more, line) = document.with_node(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),
         _ => Err(Refusal::new(
