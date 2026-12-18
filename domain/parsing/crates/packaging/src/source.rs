@@ -6,7 +6,7 @@ use relative_path::RelativePath;
 use crate::pack::manifests::{self, Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    manifest::Membership, manifests::ManifestMap,
+    manifests::ManifestMap, membership::Membership,
 };
 
 /// Has `one`, which the manifest at `path` of `manifests` states, be from where it is taken: a

@@ -7,7 +7,8 @@ use std::sync::Arc;
 use lang::Language;
 use relative_path::RelativePath;
 
-use crate::manifest::{Ancestry, Membership};
+use crate::inheritance::Ancestry;
+use crate::membership::Membership;
 use crate::pack::manifests;
 use crate::{Linking, Name, WorkspaceId};
 use exports::Exports;

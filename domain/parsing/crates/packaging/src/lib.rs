@@ -4,8 +4,10 @@
 pub mod alias;
 mod aliases;
 mod glob;
+mod inheritance;
 mod manifest;
 mod manifests;
+mod membership;
 mod pack;
 mod package;
 mod packages;

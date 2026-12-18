@@ -9,10 +9,8 @@ use anyhow::Result;
 
 use crate::pack::manifests;
 use crate::{
-    Pack, Package, Packages, Tree, Workspace, Workspaces, alias,
-    manifest::{Ancestry, Membership},
-    manifests::ManifestMap,
-    source::resolve,
+    Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
+    manifests::ManifestMap, membership::Membership, source::resolve,
 };
 
 /// A project, as its packs read it: its packages, the workspaces they are in, and the names it has
