@@ -9,7 +9,7 @@ pub(crate) fn locals(text: Text, matches: &Matches, declarations: &Declarations)
     // What gives names, and where they are known: after `@locals.since`, to the end of
     // `@locals.until`.
     let scope = |one: &Match| {
-        let (since, until) = (one.get(Capture::Since)?, one.get(Capture::Until)?);
+        let (since, until) = (one.get(Capture::LocalsSince)?, one.get(Capture::LocalsUntil)?);
         let known = Span::from(since.end_byte()..until.end_byte());
         Some((Span::from(one.get(Capture::Locals)?.byte_range()), known))
     };
@@ -22,7 +22,7 @@ pub(crate) fn locals(text: Text, matches: &Matches, declarations: &Declarations)
         let scope = before.checked_sub(1).map(|at| &scopes[at]);
         let scope = scope.filter(|(names, _)| name.end_byte() <= names.end);
         let known = scope.map_or(Span::ALL, |(_, known)| *known);
-        locals.add(declarations.around(*name), *space, text.line(*name), known);
+        locals.add(declarations.around(*name), *space, text.flat(*name), known);
     }
     locals
 }

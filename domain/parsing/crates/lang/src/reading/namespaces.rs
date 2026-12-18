@@ -11,7 +11,7 @@ pub(crate) fn namespaces(text: Text, matches: &Matches) -> Vec<String> {
     let mut namespaces: Vec<String> = Vec::new();
     for (_, node) in matches.captured(Capture::Namespace).take(most) {
         let outer = namespaces.last().map(|outer| format!("{outer}{}", modules.separator));
-        namespaces.push(outer.unwrap_or_default() + &text.line(node));
+        namespaces.push(outer.unwrap_or_default() + &text.flat(node));
     }
     namespaces
 }

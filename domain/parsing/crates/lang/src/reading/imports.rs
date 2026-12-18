@@ -30,7 +30,7 @@ fn import(
     test_code: &Spans,
 ) -> Vec<Import> {
     let modules = &text.language.definition.modules;
-    let written = text.unmarked(&text.line(node)).to_owned();
+    let written = text.unmarked(&text.flat(node)).to_owned();
     let (out, read): (Vec<_>, Vec<_>) =
         Specifier::read(&written, modules).into_iter().partition(|one| {
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
@@ -73,7 +73,7 @@ impl Selection {
         let last = |path: &str| path.rsplit(modules.separator.as_str()).next().map(str::to_owned);
         let but = out.iter().filter_map(|one| last(&one.path));
         let left = one.captures.iter().filter(|(capture, _)| *capture == Capture::But);
-        let but = but.chain(left.map(|(_, name)| text.line(*name))).collect();
+        let but = but.chain(left.map(|(_, name)| text.flat(*name))).collect();
         Self {
             member: said(Capture::Name).or(nameless),
             alias: said(Capture::Alias),

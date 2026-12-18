@@ -39,7 +39,7 @@ pub(crate) fn test_modules(text: Text, matches: &Matches, test_code: &Spans) -> 
     let modules = matches
         .captured(Capture::TestModule)
         .filter(|(_, name)| test_code.hold(name.byte_range().into()));
-    modules.map(|(_, name)| text.line(name)).collect()
+    modules.map(|(_, name)| text.flat(name)).collect()
 }
 
 /// The named siblings after `node`, but extras: what the grammar puts anywhere, as comments.

@@ -23,7 +23,7 @@ impl<'a> Text<'a> {
     }
 
     /// The text of `node` on one line.
-    pub(crate) fn line(self, node: Node) -> String {
+    pub(crate) fn flat(self, node: Node) -> String {
         self.text(node).split_whitespace().collect::<Vec<_>>().join(" ")
     }
 

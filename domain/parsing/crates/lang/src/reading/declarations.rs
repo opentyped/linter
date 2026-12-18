@@ -62,7 +62,7 @@ impl Declarations {
             let parent = Some(one.parent.map_or(DeclarationId::FILE, |parent| (parent + 1).into()));
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns =
-                one.found.get(Capture::Type).map(|kind| text.line(kind));
+                one.found.get(Capture::Type).map(|kind| text.flat(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
             map.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
@@ -107,7 +107,7 @@ impl Declarations {
             if capture.marks() {
                 declaration.lead = declaration.lead.min(Point::from(node).line);
             }
-            say(declaration, capture, text.line(node), || types.param(text, one, node));
+            say(declaration, capture, text.flat(node), || types.param(text, one, node));
         }
     }
 
@@ -193,7 +193,7 @@ impl Declarations {
     fn read_makes(&mut self, text: Text, matches: &Matches) {
         for (_, name) in matches.captured(Capture::ReturnsOf) {
             let id = self.around(name);
-            self.all[id.index()].declaration.signature.makes = Some(text.line(name));
+            self.all[id.index()].declaration.signature.makes = Some(text.flat(name));
         }
     }
 

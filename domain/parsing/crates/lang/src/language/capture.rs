@@ -28,11 +28,11 @@ pub(crate) enum Capture {
     /// A name the declaration gives to a value or type of its own: it hides what is declared
     /// outside.
     Local(Space),
-    /// Syntax whose [`Self::Local`]s are known only after [`Self::Since`], to the end of
-    /// [`Self::Until`]: `view` in `let view = view();`, where the second is the function.
+    /// Syntax whose [`Self::Local`]s are known only after [`Self::LocalsSince`], to the end of
+    /// [`Self::LocalsUntil`]: `view` in `let view = view();`, where the second is the function.
     Locals,
-    Since,
-    Until,
+    LocalsSince,
+    LocalsUntil,
     /// Code with a receiver, whose members it names as its own before all that is around it: a
     /// lambda or a function with a receiver. What a name is there, its syntax does not say.
     Receiver,
@@ -130,8 +130,8 @@ const WORDS: [(&str, Capture); 40] = [
     ("local", Capture::Local(Space::Value)),
     ("local.type", Capture::Local(Space::Type)),
     ("locals", Capture::Locals),
-    ("locals.since", Capture::Since),
-    ("locals.until", Capture::Until),
+    ("locals.since", Capture::LocalsSince),
+    ("locals.until", Capture::LocalsUntil),
     ("given", Capture::Receiver),
     ("namespace", Capture::Namespace),
     ("arguments", Capture::Arguments),

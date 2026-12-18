@@ -22,7 +22,7 @@ fn includes(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<I
     let include = |(_, path)| Include {
         declaration: declarations.around(path),
         point: path.into(),
-        path: text.line(path),
+        path: text.flat(path),
     };
     matches.captured(Capture::Include).map(include).collect()
 }

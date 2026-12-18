@@ -28,7 +28,7 @@ impl ParamTypes {
     /// Those `matches` capture, in `text`.
     pub(crate) fn of(text: Text, matches: &Matches) -> Self {
         let one_of = |one: &Match| {
-            Some((one.get(Capture::Param)?.id(), text.line(one.get(Capture::ParamOf)?)))
+            Some((one.get(Capture::Param)?.id(), text.flat(one.get(Capture::ParamOf)?)))
         };
         let literals = matches.spans(Capture::Shape(Shape::Literal));
         Self { of: matches.into_iter().filter_map(one_of).collect(), literals }
@@ -36,9 +36,9 @@ impl ParamTypes {
 
     /// The parameter `one` captures as `node`, in `text`.
     pub(crate) fn param(&self, text: Text, one: &Match, node: Node) -> Option<Param> {
-        let name = text.line(one.get(Capture::Name)?);
+        let name = text.flat(one.get(Capture::Name)?);
         let written = one.get(Capture::Type).map(|kind| WrittenType {
-            text: text.line(kind),
+            text: text.flat(kind),
             span: self.plain(kind.byte_range().into()),
         });
         Some(Param { name, written, of: self.of.get(&node.id()).cloned() })
