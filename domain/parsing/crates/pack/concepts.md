@@ -14,7 +14,8 @@ is no second set of types to translate into: what a pack builds is what is sent,
 
 ### Primitive values
 
-- **`Line`** (`text/line.rs`): a line number in a text, counted from 1.
+- **`Line`** (`text::Line`, the generic package's, named here as `pack::Line`): a line number in a text, counted
+  from 1.
 - **`Text`** (`text.rs`): the content of a file, without a byte order mark at its start. It alone strips the mark,
   once, when it is made, and it alone knows where its lines start. Asked: `content`; and, by the readers of this
   crate alone, `line_of(byte place) -> Line` (by line feeds; a place past the end is on the last line). Byte

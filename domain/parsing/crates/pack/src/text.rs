@@ -1,6 +1,4 @@
-mod line;
-
-pub use line::Line;
+use text::Line;
 
 /// The content of a file, without the mark some editors start one with: it is no part of what is
 /// said, and would put every place in it one off.
