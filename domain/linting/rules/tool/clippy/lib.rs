@@ -7,7 +7,7 @@
 //! ```
 
 use sdk::{
-    Finding, Line, Place, Programs, Repository, Setting, Verdict,
+    Area, Finding, Line, Programs, Repository, Setting, Verdict,
     programs::{Command, Run},
 };
 use serde_json::Value;
@@ -15,11 +15,11 @@ use serde_json::Value;
 const COMMAND: [&str; 6] =
     ["clippy", "--workspace", "--all-targets", "--keep-going", "--quiet", "--message-format=json"];
 
-fn check(setting: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
     let more = setting.texts()?;
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
-    for directory in &place.instances {
+    for directory in &area.instances {
         let run = programs.run(Command::new("cargo", &args, directory))?;
         let lines = run.printed.lines().filter(|line| line.starts_with('{'));
         let lines: Vec<Value> = lines

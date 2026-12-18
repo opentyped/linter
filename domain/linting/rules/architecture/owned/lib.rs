@@ -6,11 +6,11 @@
 //! layer "sdk" "sdk/*" { owned }
 //! ```
 
-use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
 
-fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let depth = place.layer.depth();
-    let lost = place.sources.iter().filter(|path| repository.file(path).instances.len() <= depth);
+fn check(_: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+    let depth = area.layer.depth();
+    let lost = area.sources.iter().filter(|path| repository.file(path).instances.len() <= depth);
     let tell = |path: &Path| {
         let found = Finding::at(path, None, "is in no layer");
         found.hint("move it into a layer, or name its layer in arch.spec")

@@ -1,13 +1,8 @@
-//! Globs of words, as the spec writes them, and what they are matched against.
-
-pub(crate) mod glob;
-mod subject;
-
 use std::fmt;
 
-pub use subject::Subject;
+use super::Bearer;
 
-/// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `filter::Glob` is of
+/// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `path::Glob` is of
 /// paths, it is of names, packages and calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pattern(Vec<String>);
@@ -21,7 +16,7 @@ impl Pattern {
 
     /// The first of its globs that names `it`.
     #[must_use]
-    pub fn find(&self, it: &(impl Subject + ?Sized)) -> Option<&str> {
+    pub fn find(&self, it: &(impl Bearer + ?Sized)) -> Option<&str> {
         self.0.iter().map(String::as_str).find(|glob| it.is_named(glob))
     }
 }

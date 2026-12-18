@@ -1,4 +1,4 @@
-use sdk::{Declaration, Refusal, Setting, pattern::Subject};
+use sdk::{Declaration, Refusal, Setting, name::Bearer};
 use text::Case;
 
 use crate::pattern::Pattern;

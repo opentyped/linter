@@ -6,16 +6,16 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Finding, Pattern, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, name::Pattern};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let denied = Pattern::from(setting.texts()?);
     let hint: Option<String> = setting.property("hint")?;
     if denied.is_empty() {
         return Err("`deny` denies nothing".into());
     }
     let mut found = Vec::new();
-    for path in &place.files {
+    for path in &area.files {
         let mut told = BTreeSet::new();
         for reference in repository.code(path).references() {
             let Some(glob) = denied.find(&reference) else { continue };

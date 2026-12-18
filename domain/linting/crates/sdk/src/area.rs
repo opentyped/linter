@@ -2,7 +2,7 @@ use crate::{Layer, Path, contract::Request};
 
 /// The part of the spec where a line is, and the files there.
 #[derive(Clone, Debug)]
-pub struct Place {
+pub struct Area {
     /// The layer it is in: none at the top of the spec.
     pub layer: Layer,
     /// The layers beside it, itself among them, each followed by those inside it, in the order the spec writes
@@ -20,7 +20,7 @@ pub struct Place {
     pub untracked: Vec<Path>,
 }
 
-impl From<Request> for Place {
+impl From<Request> for Area {
     fn from(request: Request) -> Self {
         let Request { layers: names, beside, within, instances, files, sources, untracked, .. } =
             request;

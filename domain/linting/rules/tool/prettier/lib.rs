@@ -5,7 +5,7 @@
 //! layer "page" "ui" { prettier "src" }
 //! ```
 
-use sdk::{Finding, Place, Programs, Repository, Setting, Verdict, programs::Command};
+use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, programs::Command};
 
 /// What Prettier ends with when all it has to say is which files differ.
 const DIFFER: i32 = 1;
@@ -13,7 +13,7 @@ const DIFFER: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/prettier";
 
-fn check(setting: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
     let paths = setting.texts()?;
     if paths.is_empty() {
         return Err("`prettier` takes what it is to look at".into());
@@ -21,7 +21,7 @@ fn check(setting: &Setting, place: &Place, _: &Repository, programs: &Programs) 
     let paths = paths.iter().map(String::as_str);
     let args: Vec<&str> = std::iter::once("--list-different").chain(paths).collect();
     let mut found = Vec::new();
-    for directory in &place.instances {
+    for directory in &area.instances {
         let run = programs.run(Command::new(PROGRAM, &args, directory))?;
         if !matches!(run.status, Some(0 | DIFFER)) {
             found.push(run.failure());

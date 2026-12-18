@@ -8,17 +8,17 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Finding, Line, Path, Pattern, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, name::Pattern};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(setting.texts()?);
-    let lost = place.sources.iter().find(|path| repository.file(path).package.is_none());
+    let lost = area.sources.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {
         return Err(format!("no manifest says what `{lost}` has from outside").into());
     }
     let hint = format!("allowed here: {allowed}");
     let mut found = Vec::new();
-    for path in &place.files {
+    for path in &area.files {
         let outside = outside(repository, path).into_iter();
         let wrong = outside.filter(|(name, _)| allowed.find(name.as_str()).is_none());
         found.extend(wrong.map(|(name, line)| {

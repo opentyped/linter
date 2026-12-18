@@ -9,18 +9,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Declaration, Finding, Place, Programs, Repository, Setting, Verdict,
+    Area, Declaration, Finding, Programs, Repository, Setting, Verdict,
     declaration::{Id, Kind},
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let fields: Option<usize> = setting.property("fields")?;
     let members: Option<usize> = setting.property("members")?;
     if fields.or(members).is_none() {
         return Err("`twins` takes fields=, members= or both".into());
     }
     let declarations: Vec<Declaration> =
-        place.sources.iter().flat_map(|path| repository.code(path).declarations()).collect();
+        area.sources.iter().flat_map(|path| repository.code(path).declarations()).collect();
     let fields = fields.map(|least| twins(&declarations, Kind::Field, least));
     let members = members.map(|least| twins(&declarations, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
