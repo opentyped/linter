@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, fmt::Display};
 
-use config::{Config, Fraction, Value};
+use config::{Config, Float, Value};
 use kdl::{KdlEntry, KdlNode, KdlValue};
 
 use crate::{line::Line, refusal::Refusal};
@@ -93,7 +93,7 @@ impl<'a> Node<'a> {
     }
 }
 
-/// What `entry` gives a rule: a text, a whole number of 64 bits, a fraction, `#true` or `#false`.
+/// What `entry` gives a rule: a text, a whole number of 64 bits, a float, `#true` or `#false`.
 ///
 /// # Errors
 ///
@@ -105,8 +105,10 @@ fn value(entry: &KdlEntry) -> Result<Value, String> {
     let refused = || format!("{} is no whole number of 64 bits, nor a fraction", entry.value());
     Ok(match entry.value() {
         KdlValue::String(text) => Value::Text(text.clone()),
-        KdlValue::Integer(number) => Value::Whole(i64::try_from(*number).ok().ok_or_else(refused)?),
-        KdlValue::Float(number) => Value::Fraction(Fraction::new(*number).ok_or_else(refused)?),
+        KdlValue::Integer(number) => {
+            Value::Integer(i64::try_from(*number).ok().ok_or_else(refused)?)
+        }
+        KdlValue::Float(number) => Value::Float(Float::new(*number).ok_or_else(refused)?),
         KdlValue::Bool(yes) => Value::Flag(*yes),
         KdlValue::Null => return Err("`#null` says nothing: leave it out".to_owned()),
     })

@@ -44,7 +44,7 @@ impl Expect {
             "name" => Self::name(config)?,
             "param" => {
                 let at = match config.values() {
-                    [Value::Whole(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
+                    [Value::Integer(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
                     _ => None,
                 };
                 let at = at.ok_or("`param` takes its place: 1 is the first")?;

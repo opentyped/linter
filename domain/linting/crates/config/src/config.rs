@@ -103,7 +103,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::Config;
-    use crate::{Fraction, Value};
+    use crate::{Float, Value};
 
     #[test]
     fn what_is_not_read_is_refused() {
@@ -128,11 +128,11 @@ mod tests {
 
     #[test]
     fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), serde_json::Error> {
-        let fraction = Fraction::new(2.0).map(Value::Fraction);
-        let values = [Value::Whole(2), Value::Text("a".into()), Value::Flag(true)];
-        let properties = BTreeMap::from([("max".to_owned(), Value::Whole(3))]);
+        let float = Float::new(2.0).map(Value::Float);
+        let values = [Value::Integer(2), Value::Text("a".into()), Value::Flag(true)];
+        let properties = BTreeMap::from([("max".to_owned(), Value::Integer(3))]);
         let inner = Config::new("inner", Vec::new(), properties, Vec::new());
-        let values = values.into_iter().chain(fraction).collect();
+        let values = values.into_iter().chain(float).collect();
         let written = Config::new("outer", values, BTreeMap::new(), vec![inner]);
         assert_eq!(written.values().len(), 4);
         let text = serde_json::to_string(&written)?;

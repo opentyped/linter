@@ -6,7 +6,7 @@ mod arguments;
 mod config;
 mod doc;
 mod fault;
-mod fraction;
+mod float;
 mod level;
 mod mark;
 mod properties;
@@ -16,7 +16,7 @@ mod value;
 
 pub use config::Config;
 pub use doc::doc;
-pub use fraction::Fraction;
+pub use float::Float;
 pub use level::{Level, NoLevel};
 pub use refusal::Refusal;
 pub use value::Value;
