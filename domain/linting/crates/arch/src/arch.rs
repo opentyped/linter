@@ -5,7 +5,7 @@ use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Files, Folder, Modules, engine};
 use spec::{DigestMap, Lock, Rule, Spec, Stored};
 
-use crate::{Accepted, Equipment, draft::Draft, kept::Kept};
+use crate::{Accepted, draft::Draft, kept::Kept, read::read};
 
 /// Where what is kept of a repository is.
 const HOME: &str = "arch";
@@ -87,16 +87,8 @@ impl Arch {
         Ok(Some(Self { folder, kept, cache: cache.clone() }))
     }
 
-    /// What its spec names, as `digests` pin it.
-    ///
-    /// # Errors
-    ///
-    /// When the spec does not read.
-    pub fn equipment(&self, digests: &DigestMap) -> Result<Equipment> {
-        Ok(Equipment { spec: self.kept.spec()?, modules: self.modules(digests) })
-    }
-
-    fn modules(&self, digests: &DigestMap) -> Modules {
+    /// Where the modules its spec names are had from, as `digests` pin them.
+    pub(crate) fn modules(&self, digests: &DigestMap) -> Modules {
         let locked =
             digests.iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
@@ -128,11 +120,10 @@ impl Arch {
     ///
     /// When the spec does not read, or a language is not what is locked.
     pub fn repository(&self, digests: &DigestMap) -> Result<Repository> {
-        let equipment = self.equipment(digests)?;
+        let spec = self.kept.spec()?;
         let Files { all, untracked } = Files::of(&self.folder.root)?;
-        let graph = Arc::new(equipment.read(all)?);
-        let (root, spec, untracked) =
-            (self.folder.root.clone(), equipment.spec, untracked.into_iter().collect());
+        let graph = Arc::new(read(&spec, &self.modules(digests), all)?);
+        let (root, untracked) = (self.folder.root.clone(), untracked.into_iter().collect());
         Ok(Repository { root, spec, graph, untracked })
     }
 

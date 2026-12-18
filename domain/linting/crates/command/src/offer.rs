@@ -52,7 +52,7 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
     }
     let catalog = Catalog::own()?;
     let entry = catalog.as_ref().and_then(|catalog| catalog.get(&name));
-    let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
+    let own = arch.map(|arch| arch::describe(arch, &name)).transpose();
     let (own, note) = match (own.map(Option::flatten), &entry) {
         (Ok(None), Some(entry)) => (None, Some(format!("to have it: linter add {}", entry.name))),
         (Ok(own), _) => (own, None),
