@@ -8,8 +8,8 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, accept, add, catalog, check, describe::Description, fmt, forget, gaps::Gaps, lock,
-    overview::Overview, place::Placement, upgrade,
+    Answer, Max, accept, add, catalog, check, describe::Descriptions, fmt, forget, gaps::Gaps,
+    lock, overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
@@ -113,10 +113,7 @@ impl Command {
                 Catalog::released()?.entries.iter().map(catalog::Line::from).collect(),
             ),
             Self::Describe { names } => {
-                // One of a release can be asked of where there is no spec yet.
-                let arch = Arch::find(directory, cache)?;
-                let one = |name: &String| Description::of(arch.as_ref(), name);
-                Answer::Descriptions(names.iter().map(one).collect::<Result<_>>()?)
+                Answer::Descriptions(Descriptions::of(directory, cache, names)?)
             }
             Self::Add { names } => Answer::Addition(add::add(&mut open()?, names)?),
             Self::Lock { update } => {

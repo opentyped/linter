@@ -4,7 +4,7 @@ use arch::Report;
 use serde::{Serialize, Serializer};
 
 use crate::{
-    add::Addition, catalog, check, describe::Description, gaps::Gaps, overview::Overview,
+    add::Addition, catalog, check, describe::Descriptions, gaps::Gaps, overview::Overview,
     place::Placement,
 };
 
@@ -24,7 +24,7 @@ pub enum Answer {
     /// The rules and languages of the release.
     Catalog(Vec<catalog::Line>),
     /// What each name asked says of itself.
-    Descriptions(Vec<Description>),
+    Descriptions(Descriptions),
     /// What `add` did to the spec.
     Addition(Addition),
 }
@@ -46,7 +46,7 @@ impl Display for Answer {
             Self::Gaps(gaps) => gaps.fmt(f),
             Self::Placement(placement) => placement.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
-            Self::Descriptions(all) => all.iter().try_for_each(|one| write!(f, "{one}")),
+            Self::Descriptions(descriptions) => descriptions.fmt(f),
             Self::Addition(addition) => addition.fmt(f),
         }
     }
@@ -59,7 +59,7 @@ impl Serialize for Answer {
             Self::Report(report) => report.serialize(serializer),
             Self::Placement(placement) => placement.serialize(serializer),
             Self::Catalog(lines) => lines.serialize(serializer),
-            Self::Descriptions(all) => all.serialize(serializer),
+            Self::Descriptions(descriptions) => descriptions.serialize(serializer),
             Self::Addition(addition) => addition.serialize(serializer),
             Self::Message(_) | Self::Overview(_) | Self::Gaps(_) => serializer.collect_str(self),
         }

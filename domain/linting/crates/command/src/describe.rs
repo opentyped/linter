@@ -1,59 +1,88 @@
-use std::fmt::{self, Display, Formatter};
+use std::{
+    fmt::{self, Display, Formatter},
+    path::Path,
+};
 
 use anyhow::{Context as _, Result};
 use arch::{Arch, Catalog, Entry, Example};
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
+use source::Cache;
 use spec::Glossary;
+
+/// What each name asked says of itself, in the order asked.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct Descriptions(Vec<Description>);
 
 /// What one name says of itself: a rule, a language, `arch.spec`, or a word of it.
 #[derive(Debug)]
-pub struct Description {
+pub(crate) struct Description {
     /// As it was asked.
-    pub name: String,
+    name: String,
     /// What it says, in Markdown.
-    pub about: String,
+    about: String,
     /// What it finds in a small repository, when the release has it.
-    pub example: Option<Example>,
+    example: Option<Example>,
     /// Whose words these are.
-    pub source: Source,
+    origin: Origin,
 }
 
 /// Whose words a description is.
 #[derive(Debug)]
-pub enum Source {
+pub(crate) enum Origin {
     /// Those of what the spec names, or of arch.spec itself.
     Spec,
     /// The release's, as the spec does not name it.
     Release,
-    /// The release's, as what the spec names could not be read, and why.
-    Fallback(String),
+    /// The release's, as reading what the spec names failed, and why.
+    Failure(String),
+}
+
+impl Descriptions {
+    /// What each of `names` says of itself, in the repository `directory` is in, or where there is none: one of
+    /// the release can be asked before there is a spec. Downloads are kept in `cache`.
+    ///
+    /// # Errors
+    ///
+    /// When one of them cannot be described.
+    pub(crate) fn of(directory: &Path, cache: &Cache, names: &[String]) -> Result<Self> {
+        let (arch, catalog) = (Arch::find(directory, cache)?, Catalog::own()?);
+        let one = |name: &String| Description::of(arch.as_ref(), catalog.as_ref(), name);
+        names.iter().map(one).collect::<Result<_>>().map(Self)
+    }
+}
+
+/// Each, one after the other.
+impl Display for Descriptions {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        self.0.iter().try_for_each(|description| write!(f, "{description}"))
+    }
 }
 
 impl Description {
-    /// What `name` says of itself: as the spec of `arch` names it, or as the release has it. A spec that does not
-    /// read yet is when this is asked most: then it is the release's, and why.
+    /// What `name` says of itself: as the spec of `arch` names it, or as the release of `catalog` has it. A spec
+    /// that does not read yet is when this is asked most: then it is the release's, and why.
     ///
     /// # Errors
     ///
     /// When it is neither, nor a word of arch.spec; or when what the spec names cannot be read, and the release
     /// has nothing in its place.
-    pub(crate) fn of(arch: Option<&Arch>, name: &str) -> Result<Self> {
+    fn of(arch: Option<&Arch>, catalog: Option<&Catalog>, name: &str) -> Result<Self> {
         // How a spec is written is asked by its name.
         if name == "arch.spec" {
-            return Ok(Self::own(name, Glossary::default().text().to_owned()));
+            return Ok(Self::glossary(name, Glossary::default().text().to_owned()));
         }
-        let catalog = Catalog::own()?;
-        let entry = catalog.as_ref().and_then(|catalog| catalog.get(name));
+        let entry = catalog.and_then(|catalog| catalog.get(name));
         let own = arch.map(|arch| arch::describe(arch, name)).transpose().map(Option::flatten);
-        let (about, source) = match (own, entry) {
-            (Ok(Some(about)), _) => (about, Source::Spec),
-            (Ok(None), Some(entry)) => (entry.about(), Source::Release),
-            (Err(error), Some(entry)) => (entry.about(), Source::Fallback(format!("{error:#}"))),
+        let (about, origin) = match (own, entry) {
+            (Ok(Some(about)), _) => (about, Origin::Spec),
+            (Ok(None), Some(entry)) => (entry.about(), Origin::Release),
+            (Err(error), Some(entry)) => (entry.about(), Origin::Failure(format!("{error:#}"))),
             (Err(error), None) => return Err(error),
             (Ok(None), None) => return Self::word(name),
         };
         let example = entry.and_then(Entry::example).cloned();
-        Ok(Self { name: name.to_owned(), about, example, source })
+        Ok(Self { name: name.to_owned(), about, example, origin })
     }
 
     /// What arch.spec says of `name`, one of the words it is written with.
@@ -61,20 +90,20 @@ impl Description {
         let about = Glossary::default().about(name).with_context(|| {
             format!("no rule or language, and no word of arch.spec, is called `{name}`")
         })?;
-        Ok(Self::own(name, about))
+        Ok(Self::glossary(name, about))
     }
 
-    /// That `name` says `about` of itself, with no example.
-    fn own(name: &str, about: String) -> Self {
-        Self { name: name.to_owned(), about, example: None, source: Source::Spec }
+    /// That arch.spec says `about` of `name`, which is itself or one of its words.
+    fn glossary(name: &str, about: String) -> Self {
+        Self { name: name.to_owned(), about, example: None, origin: Origin::Spec }
     }
 
     /// What there is to know of whose words these are.
     fn note(&self) -> Option<String> {
-        match &self.source {
-            Source::Spec => None,
-            Source::Release => Some(format!("to have it: linter add {}", self.name)),
-            Source::Fallback(why) => {
+        match &self.origin {
+            Origin::Spec => None,
+            Origin::Release => Some(format!("to have it: linter add {}", self.name)),
+            Origin::Failure(why) => {
                 Some(format!("this is the release's: what the spec names could not be read: {why}"))
             }
         }
