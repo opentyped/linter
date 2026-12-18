@@ -36,8 +36,9 @@ impl<'a> Packages<'a> {
     /// language whose directory holds it.
     pub(crate) fn holding(all: &'a [Package], file: &File) -> Option<&'a Package> {
         let own = all.iter().find(|one| one.path == file.path);
-        let speaks = |one: &&Package| file.language.as_ref().is_some_and(|it| one.speaks(it));
-        let around = all.iter().filter(speaks).filter(|one| one.holds(&file.path));
+        let of_family =
+            |one: &&Package| file.language.as_ref().is_some_and(|it| one.is_of_family(it));
+        let around = all.iter().filter(of_family).filter(|one| one.holds(&file.path));
         own.or_else(|| around.min_by_key(|one| Reverse(one.directory().len())))
     }
 
@@ -53,7 +54,7 @@ impl<'a> Packages<'a> {
 
     /// Those of `language`.
     pub(crate) fn of(&self, language: &Language) -> impl Iterator<Item = &'a Package> {
-        self.all.iter().filter(move |one| one.speaks(language))
+        self.all.iter().filter(move |one| one.is_of_family(language))
     }
 
     /// Those whose directory the file at `path` is in, the nearest first.

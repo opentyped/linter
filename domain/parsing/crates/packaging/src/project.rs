@@ -35,7 +35,7 @@ impl Project {
     /// When one of them cannot be read, or is none.
     pub fn read(tree: Tree, packs: &[Arc<Pack>]) -> Result<Self> {
         let packs = firsts(packs);
-        let (mut packages, mut workspaces) = (Vec::new(), Workspaces::default());
+        let (mut all, mut workspaces) = (Vec::new(), Workspaces::default());
         for pack in &packs {
             let manifests = manifest::Map::read(tree, pack)?;
             workspaces.extend(manifests.workspaces()?);
@@ -43,9 +43,9 @@ impl Project {
             for path in files {
                 workspaces.extend([Workspace::read(tree, pack, path)?]);
             }
-            packages.extend(family(&manifests, &workspaces, pack)?);
+            all.extend(packages(&manifests, &workspaces, pack)?);
         }
-        let packages = Packages::from(packages);
+        let packages = Packages::from(all);
         let aliases = packs.iter().map(|pack| {
             let family = pack.language.definition.family().to_owned();
             Ok((family, alias::Files::read(pack, tree, &packages)?))
@@ -64,7 +64,11 @@ fn firsts(packs: &[Arc<Pack>]) -> Vec<&Arc<Pack>> {
 
 /// The packages `manifests` are, with what they inherit from `workspaces` and are members of,
 /// and where what each takes is taken from, `pack` telling which versions fit.
-fn family(manifests: &manifest::Map, workspaces: &Workspaces, pack: &Pack) -> Result<Vec<Package>> {
+fn packages(
+    manifests: &manifest::Map,
+    workspaces: &Workspaces,
+    pack: &Pack,
+) -> Result<Vec<Package>> {
     // Where a manifest's parents are does not change with what it inherits: it is walked again.
     let ancestry = |path: &str| Ancestry::of(path, manifests, workspaces);
     let inherited = manifests.map(|path, manifest| ancestry(path).inherit(manifest, workspaces));

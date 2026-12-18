@@ -67,7 +67,7 @@ impl<'a> Membership<'a> {
 
 /// The manifests of `manifests` that the globs of `workspace` take itself: none of another family.
 fn taken<'a>(manifests: &'a Map, workspace: &Workspace) -> Vec<&'a str> {
-    if !manifests.speaks(workspace) {
+    if !manifests.is_of_family(workspace) {
         return Vec::new();
     }
     let paths = manifests.into_iter().map(|(path, _)| path.as_str());

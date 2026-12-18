@@ -99,9 +99,9 @@ impl Package {
         self.workspaces.iter().any(|workspace| other.workspaces.contains(workspace))
     }
 
-    /// Whether it is written in `language`.
+    /// Whether it is of the family of `language`, whose languages share their packages.
     #[must_use]
-    pub fn speaks(&self, language: &Language) -> bool {
+    pub fn is_of_family(&self, language: &Language) -> bool {
         self.language.definition.family() == language.definition.family()
     }
 
