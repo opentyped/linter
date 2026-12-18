@@ -7,7 +7,7 @@ use std::{
     process::ExitCode,
 };
 
-use agents::Team;
+use agents::{Judge, Team};
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
@@ -49,29 +49,23 @@ fn main() -> Result<ExitCode> {
     let Arguments { directory, command } = Arguments::parse();
     let directory = directory.canonicalize().with_context(|| directory.display().to_string())?;
     let cache = Cache::own()?;
-    let team = Team::of(&directory, &cache)?;
-    match command {
-        Command::List => {
-            line(&team.says()?.join("\n"));
-        }
-        Command::Plan => {
-            line(&team.plan(&Index::open(&directory, &cache)?)?);
-        }
-        Command::Told { name, part } => {
-            let one = team.ready(&name)?;
-            let part = part.map(|part| team.part(&Index::open(&directory, &cache)?, &part));
-            line(&team.told(one, part.transpose()?.as_deref()));
-        }
+    // What the tools of `mcp` answer, the same.
+    let asked = match command {
+        Command::List => Judge::Architects {},
+        Command::Plan => Judge::Plan {},
+        Command::Told { name, part } => Judge::Architect { name, part },
         Command::Notes { names } => {
-            let index = Index::open(&directory, &cache)?;
+            let (team, index) = (Team::of(&directory, &cache)?, Index::open(&directory, &cache)?);
             let all = team.all().iter().map(|one| &one.definition.name);
             for name in all.filter(|name| names.is_empty() || names.contains(name)) {
                 for note in note::db::by(&index.store, name)?.iter() {
                     line(&noted(note));
                 }
             }
+            return Ok(ExitCode::SUCCESS);
         }
-    }
+    };
+    line(&asked.run(&directory, &cache)?);
     Ok(ExitCode::SUCCESS)
 }
 

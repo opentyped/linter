@@ -68,13 +68,10 @@ impl Team {
     /// # Errors
     ///
     /// When there is none.
-    pub fn part(&self, index: &Index, name: &str) -> Result<String> {
+    pub(crate) fn part(&self, index: &Index, name: &str) -> Result<Part> {
         let parts = parts(self.arch(), index)?;
         let found = parts.into_iter().find(|part: &Part| part.name == name);
-        let names = || parts_named(self, index);
-        found
-            .map(|part| part.says)
-            .with_context(|| format!("there is no part `{name}`: {}", names()))
+        found.with_context(|| format!("there is no part `{name}`: {}", parts_named(self, index)))
     }
 }
 

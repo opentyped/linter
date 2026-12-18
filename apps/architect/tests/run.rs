@@ -8,6 +8,9 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use git2::Repository;
+use index::Index;
+use source::Cache;
+use store::{Note, note};
 
 fn made(name: &str) -> Result<PathBuf> {
     let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -65,5 +68,29 @@ fn an_agent_is_told_its_part() -> Result<()> {
     assert!(report.contains("Your answer is the report"), "{report}");
     let (code, early) = run(&place, &["told", "layout"])?;
     assert!(code == Some(1) && early.contains("`scope` comes first"), "{early}");
+    Ok(())
+}
+
+/// Who looks again says it again: what it noted before in its part is forgotten, and nothing else.
+#[test]
+fn who_looks_again_says_it_again() -> Result<()> {
+    let place = made("again")?;
+    let index = Index::open(&place, &Cache::own()?)?;
+    for (author, path) in [("slop", "bank/a.py"), ("slop", "shop/b.py"), ("weak", "bank/a.py")] {
+        let note = Note {
+            path: path.to_owned(),
+            symbol: String::new(),
+            author: author.to_owned(),
+            text: "old".to_owned(),
+        };
+        note::db::add(&index.store, &note)?;
+    }
+    let (code, told) = run(&place, &["told", "slop", "--part", "bank"])?;
+    assert_eq!(code, Some(0), "{told}");
+    let left = |author: &str| -> Result<Vec<String>> {
+        Ok(note::db::by(&index.store, author)?.iter().map(|note| note.path.clone()).collect())
+    };
+    assert_eq!(left("slop")?, ["shop/b.py"]);
+    assert_eq!(left("weak")?, ["bank/a.py"]);
     Ok(())
 }

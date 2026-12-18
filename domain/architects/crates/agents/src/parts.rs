@@ -15,6 +15,8 @@ pub(crate) struct Part {
     pub(crate) name: String,
     /// It in words.
     pub(crate) says: String,
+    /// The paths of its files.
+    pub(crate) files: Vec<String>,
 }
 
 /// The parts of a codebase: the innermost layers of its spec, or, where there is none, the directories at the
@@ -23,18 +25,23 @@ pub(crate) fn parts(arch: Option<&Arch>, index: &Index) -> Result<Vec<Part>> {
     let Some(arch) = arch else {
         let files = file::db::under(&index.store, "")?;
         let files = files.iter().filter(|file| !file.test && file.language.is_some());
-        let tops: BTreeSet<Option<&str>> =
-            files.map(|file| Some(file.path.split_once('/')?.0)).collect();
-        let part = |top: Option<&str>| match top {
-            Some(top) => Part { name: top.to_owned(), says: format!("what is in `{top}`") },
-            None => {
-                Part { name: ".".to_owned(), says: "the files in no directory, at `.`".to_owned() }
-            }
+        let mut tops: BTreeMap<Option<&str>, Vec<String>> = BTreeMap::new();
+        for file in files {
+            let top = file.path.split_once('/').map(|(top, _)| top);
+            tops.entry(top).or_default().push(file.path.clone());
+        }
+        let part = |(top, files): (Option<&str>, Vec<String>)| {
+            let name = top.unwrap_or(".").to_owned();
+            let says = top.map_or_else(
+                || "the files in no directory, at `.`".to_owned(),
+                |top| format!("what is in `{top}`"),
+            );
+            Part { name, says, files }
         };
         return Ok(tops.into_iter().map(part).collect());
     };
     let project = arch.project(&arch.kept.locked()?)?;
-    let mut layers: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut layers: BTreeMap<String, (BTreeSet<String>, Vec<String>)> = BTreeMap::new();
     // What has no code has nothing to be looked at.
     let code = project.graph.files.iter().filter(|file| !file.test && file.language.is_some());
     for file in code {
@@ -42,9 +49,11 @@ pub(crate) fn parts(arch: Option<&Arch>, index: &Index) -> Result<Vec<Part>> {
         let names: Vec<&str> = places.iter().map(|place| place.layer.as_str()).collect();
         // What has no layer is somebody's too.
         let at = places.last().map_or(&file.path, |last| &last.instance);
-        layers.entry(names.join("/")).or_default().insert(at.clone());
+        let (instances, files) = layers.entry(names.join("/")).or_default();
+        instances.insert(at.clone());
+        files.push(file.path.clone());
     }
-    let part = |(name, at): (String, BTreeSet<String>)| {
+    let part = |(name, (at, files)): (String, (BTreeSet<String>, Vec<String>))| {
         let more = at.len().saturating_sub(NAMED);
         let more = if more > 0 { format!(" and {more} more like these") } else { String::new() };
         let at: Vec<String> = at.iter().take(NAMED).map(|at| format!("`{at}`")).collect();
@@ -54,7 +63,7 @@ pub(crate) fn parts(arch: Option<&Arch>, index: &Index) -> Result<Vec<Part>> {
             format!("the layer `{name}`")
         };
         let says = format!("{what}, which is {}{more}", at.join(", "));
-        Part { name: if name.is_empty() { ".".to_owned() } else { name }, says }
+        Part { name: if name.is_empty() { ".".to_owned() } else { name }, says, files }
     };
     Ok(layers.into_iter().map(part).collect())
 }

@@ -40,7 +40,7 @@ impl Deref for Notes {
 pub mod db {
     use anyhow::Result;
     use rusqlite::Row;
-    use sea_query::{Expr, ExprTrait as _, Func, Order, Query};
+    use sea_query::{Expr, ExprTrait as _, Order, Query};
 
     use super::{Note, Notes};
     use crate::{
@@ -101,29 +101,17 @@ pub mod db {
         get(store, Expr::col(Column::Author).eq(author))
     }
 
-    /// The number of the last there is: what is said from now on has a higher one.
-    ///
-    /// # Errors
-    ///
-    /// When it cannot be read.
-    pub fn last(store: &Store) -> Result<i64> {
-        let query =
-            Query::select().expr(Func::max(Expr::col(Column::Id))).from(Column::Table).take();
-        let last = store.read(|on| all(on, &query, |row| row.get::<_, Option<i64>>(0)))?;
-        Ok(last.into_iter().flatten().next().unwrap_or_default())
-    }
-
-    /// Forgets what `author` said up to the one with the number `last`: who looked again said it again.
+    /// Forgets what `author` said of the files at `paths`: who looks again says it again.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub fn forget(store: &Store, author: &str, last: i64) -> Result<()> {
+    pub fn forget(store: &Store, author: &str, paths: &[String]) -> Result<()> {
         let mut forget = Query::delete();
         forget
             .from_table(Column::Table)
             .and_where(Expr::col(Column::Author).eq(author))
-            .and_where(Expr::col(Column::Id).lte(last));
+            .and_where(Expr::col(Column::Path).is_in(paths.iter().map(String::as_str)));
         store.write(|on| run(on, &forget))
     }
 

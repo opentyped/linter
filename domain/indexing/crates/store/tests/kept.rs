@@ -138,7 +138,9 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     let store = Store::open(&path)?;
     let [path, symbol, author, text] = ["bank.x", "save", "me", "slow"].map(str::to_owned);
     assert_eq!(note::db::every(&store)?, Notes(vec![Note { path, symbol, author, text }]));
-    assert_eq!(note::db::last(&store)?, 7);
+    // Who looks again says it again.
+    note::db::forget(&store, "me", &["bank.x".to_owned()])?;
+    assert_eq!(note::db::every(&store)?, Notes(Vec::new()));
     // The code is read again.
     assert!(!store.is_of("first")? && symbol::db::one(&store, "save").is_err());
     Ok(())
