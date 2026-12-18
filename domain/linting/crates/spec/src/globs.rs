@@ -12,13 +12,13 @@ impl Globs {
     /// # Errors
     ///
     /// That the first that is no glob is none.
-    pub fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+    pub(crate) fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
         let read = |text| Glob::read(text).ok_or_else(|| format!("`{text}` is not a path pattern"));
         texts.into_iter().map(read).collect::<Result<_, _>>().map(Self)
     }
 
     /// Each, in order.
-    pub fn iter(&self) -> Iter<'_, Glob> {
+    pub(crate) fn iter(&self) -> Iter<'_, Glob> {
         self.0.iter()
     }
 

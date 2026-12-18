@@ -10,7 +10,7 @@ pub struct Files(Vec<File>);
 impl Files {
     /// Whether `glob` matches where a layer could hold one of them.
     #[must_use]
-    pub fn matched_by(&self, glob: &Glob) -> bool {
+    pub(crate) fn matched_by(&self, glob: &Glob) -> bool {
         self.0.iter().any(|file| file.claim(|path| glob.matches(path)).is_some())
     }
 

@@ -9,7 +9,7 @@ pub struct Chain(Vec<Name>);
 impl Chain {
     /// The chain of the layer called `name`, inside this one.
     #[must_use]
-    pub fn plus(&self, name: &Name) -> Self {
+    pub(crate) fn plus(&self, name: &Name) -> Self {
         Self(self.0.iter().chain([name]).cloned().collect())
     }
 
