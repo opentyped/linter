@@ -15,10 +15,10 @@ use crate::{
     memo::{Memo, Opened, kept},
     module::Modules,
     name::Role,
-    package::{Aliases, Packages},
+    package::{AliasMap, Packages},
     scope::Meaning,
     scope::{Site, only},
-    source::{Arity, Code, Declaration, Declarations, Files, Globals, Parts},
+    source::{ArityMap, Code, Declaration, Declarations, Files, Globals, PartMap},
 };
 
 /// Everything names are looked up in.
@@ -26,7 +26,7 @@ pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
     modules: Modules<'a>,
     packages: Packages<'a>,
-    aliases: Aliases<'a>,
+    aliases: AliasMap<'a>,
     /// What names came to with everything of something.
     opened: Memo<Opened, Option<Meaning>>,
     /// What imports of everything are of, by where each is kept.
@@ -43,8 +43,8 @@ impl<'a> Index<'a> {
         let (declarations, given) = (Declarations::new(files, names), HashMap::new());
         let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
         let packages = Packages::new(packages, paths);
-        let arity = Arity::new(files, names);
-        let parts = Parts::new(files, &declarations.wholes, &arity, |file| packages.bound(file));
+        let arity = ArityMap::new(files, names);
+        let parts = PartMap::new(files, &declarations.wholes, &arity, |file| packages.bound(file));
         let mut index = Self {
             code: Code {
                 files,
@@ -57,7 +57,7 @@ impl<'a> Index<'a> {
             },
             modules: Modules::new(files, names),
             packages,
-            aliases: Aliases(settings),
+            aliases: AliasMap(settings),
             opened: Memo::new(files.all.len()),
             sources: Memo::new(files.all.len()),
         };

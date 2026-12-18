@@ -9,12 +9,12 @@ use lang::{Language, Names};
 
 use crate::{Package, language::Naming, source::Files};
 
-pub(crate) use tree::{Place, Tree};
+pub(crate) use tree::{ModuleMap, Place};
 
 /// Every module, by family of languages, and the module each file is.
 pub(crate) struct Modules<'a> {
     files: Files<'a>,
-    by_family: HashMap<&'a str, Tree>,
+    by_family: HashMap<&'a str, ModuleMap>,
     /// The module each file is.
     homes: Vec<String>,
 }
@@ -22,7 +22,7 @@ pub(crate) struct Modules<'a> {
 impl<'a> Modules<'a> {
     /// Those of `files`, whose names say the namespace each is in.
     pub(crate) fn new(files: Files<'a>, names: &'a [Names]) -> Self {
-        let mut by_family: HashMap<&str, Tree> = HashMap::new();
+        let mut by_family: HashMap<&str, ModuleMap> = HashMap::new();
         let mut homes = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
@@ -46,7 +46,7 @@ impl<'a> Modules<'a> {
     }
 
     /// The modules of `language`'s family.
-    pub(crate) fn of(&self, language: &Language) -> Option<&Tree> {
+    pub(crate) fn of(&self, language: &Language) -> Option<&ModuleMap> {
         self.by_family.get(language.family())
     }
 

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use lang::{Binding, Names};
 
-use super::{Arity, Declarations, Files, Globals, Parts};
+use super::{ArityMap, Declarations, Files, Globals, PartMap};
 
 /// The code, and what its names are given by.
 pub(crate) struct Code<'a> {
@@ -16,8 +16,8 @@ pub(crate) struct Code<'a> {
     pub(crate) given: HashMap<(u32, &'a str), Vec<&'a Binding>>,
     /// The imports every file of a package has.
     pub(crate) globals: Globals<'a>,
-    pub(crate) parts: Parts,
-    pub(crate) arity: Arity,
+    pub(crate) parts: PartMap,
+    pub(crate) arity: ArityMap,
 }
 
 impl Code<'_> {

@@ -11,7 +11,7 @@ use crate::{
     memo::kept,
     module::{Modules, Place},
     name::Role,
-    package::{Aliases, Packages},
+    package::{AliasMap, Packages},
     scope::Meaning,
     scope::{Site, only},
     source::{Code, Declaration},
@@ -23,7 +23,7 @@ pub(crate) struct Imported<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
     pub(crate) modules: &'i Modules<'a>,
     pub(crate) packages: &'i Packages<'a>,
-    pub(crate) aliases: &'i Aliases<'a>,
+    pub(crate) aliases: &'i AliasMap<'a>,
 }
 
 impl<'i> Imported<'i, '_> {

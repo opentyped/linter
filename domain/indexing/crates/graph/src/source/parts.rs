@@ -6,16 +6,16 @@ use std::{
     sync::Arc,
 };
 
-use super::{Arity, Files, Wholes};
+use super::{ArityMap, Files, WholeMap};
 
 /// Of each type written in several parts, all of them, by every one.
-pub(crate) struct Parts(HashMap<u32, Arc<[u32]>>);
+pub(crate) struct PartMap(HashMap<u32, Arc<[u32]>>);
 
-impl Parts {
+impl PartMap {
     pub(crate) fn new(
         files: Files,
-        wholes: &Wholes,
-        arity: &Arity,
+        wholes: &WholeMap,
+        arity: &ArityMap,
         bound: impl Fn(u32) -> Option<usize>,
     ) -> Self {
         let mut all = HashMap::new();

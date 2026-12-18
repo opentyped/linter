@@ -151,9 +151,9 @@ fn reached(direct: &[Vec<usize>], one: usize) -> HashSet<usize> {
 }
 
 /// The names the project has for paths of its own, by family of languages.
-pub(crate) struct Aliases<'a>(pub(crate) &'a HashMap<String, Settings>);
+pub(crate) struct AliasMap<'a>(pub(crate) &'a HashMap<String, Settings>);
 
-impl Aliases<'_> {
+impl AliasMap<'_> {
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the
     /// project has for it.
     pub(crate) fn find<T: PartialEq>(

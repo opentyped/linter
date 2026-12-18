@@ -7,9 +7,9 @@ use lang::{Language, Names, Space};
 use super::Files;
 
 /// Of each generic declaration, how many type parameters it has, where that tells it from another of its name.
-pub(crate) struct Arity(HashMap<u32, usize>);
+pub(crate) struct ArityMap(HashMap<u32, usize>);
 
-impl Arity {
+impl ArityMap {
     pub(crate) fn new(files: Files, names: &[Names]) -> Self {
         let language = |node: u32| -> Option<&Arc<Language>> {
             let file = files.nodes[node as usize].file;

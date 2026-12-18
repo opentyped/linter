@@ -7,7 +7,7 @@ use word::path::join;
 
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
-pub(crate) struct Tree {
+pub(crate) struct ModuleMap {
     /// A module may be several files: some languages have one be all of a directory.
     files: HashMap<String, Vec<u32>>,
 }
@@ -26,7 +26,7 @@ impl Place<'_> {
     }
 }
 
-impl Tree {
+impl ModuleMap {
     pub(crate) fn insert(&mut self, module: String, file: u32) {
         self.files.entry(module).or_default().push(file);
     }

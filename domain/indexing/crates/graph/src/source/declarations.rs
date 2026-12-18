@@ -15,29 +15,29 @@ pub(crate) struct Namespace {
 
 /// Every declaration, ready to be looked up by its names: a table for each way it is looked for.
 pub(crate) struct Declarations<'a> {
-    pub(crate) declared: Declared<'a>,
-    pub(crate) wholes: Wholes<'a>,
-    pub(crate) members: Members<'a>,
-    pub(crate) namespaces: Namespaces<'a>,
+    pub(crate) declared: DeclarationMap<'a>,
+    pub(crate) wholes: WholeMap<'a>,
+    pub(crate) members: MemberMap<'a>,
+    pub(crate) namespaces: NamespaceMap<'a>,
     pub(crate) overloads: Overloads,
 }
 
 impl<'a> Declarations<'a> {
     pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         Self {
-            declared: Declared::new(files),
-            wholes: Wholes::new(files, said),
-            members: Members::new(files),
-            namespaces: Namespaces::new(files, said),
+            declared: DeclarationMap::new(files),
+            wholes: WholeMap::new(files, said),
+            members: MemberMap::new(files),
+            namespaces: NamespaceMap::new(files, said),
             overloads: Overloads::new(files),
         }
     }
 }
 
 /// What each file declares, by its name and the names around it.
-pub(crate) struct Declared<'a>(HashMap<(u32, Vec<&'a str>), u32>);
+pub(crate) struct DeclarationMap<'a>(HashMap<(u32, Vec<&'a str>), u32>);
 
-impl<'a> Declared<'a> {
+impl<'a> DeclarationMap<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
     pub(crate) fn new(files: Files<'a>) -> Self {
@@ -60,9 +60,9 @@ impl<'a> Declared<'a> {
 }
 
 /// Where no file is a module, what is declared, by the language's family and all the names of each.
-pub(crate) struct Wholes<'a>(HashMap<(&'a str, String), Vec<u32>>);
+pub(crate) struct WholeMap<'a>(HashMap<(&'a str, String), Vec<u32>>);
 
-impl<'a> Wholes<'a> {
+impl<'a> WholeMap<'a> {
     /// Every node by its whole name, in languages where that says what it is.
     pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
@@ -103,9 +103,9 @@ impl<'a> Wholes<'a> {
 }
 
 /// What each type has, by its name there.
-pub(crate) struct Members<'a>(HashMap<(u32, &'a str), Vec<u32>>);
+pub(crate) struct MemberMap<'a>(HashMap<(u32, &'a str), Vec<u32>>);
 
-impl<'a> Members<'a> {
+impl<'a> MemberMap<'a> {
     /// What is right inside each type, by its name there.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut members: HashMap<_, Vec<u32>> = HashMap::new();
@@ -125,9 +125,9 @@ impl<'a> Members<'a> {
 }
 
 /// The namespaces there are, whole and up to each part, by family.
-pub(crate) struct Namespaces<'a>(HashMap<(&'a str, String), Namespace>);
+pub(crate) struct NamespaceMap<'a>(HashMap<(&'a str, String), Namespace>);
 
-impl<'a> Namespaces<'a> {
+impl<'a> NamespaceMap<'a> {
     /// The namespaces files say they are in, and each around one, by family: with the files there.
     pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
