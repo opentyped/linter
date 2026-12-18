@@ -5,12 +5,14 @@ mod chain;
 mod claim;
 mod description;
 mod file;
+mod files;
 mod level;
 
 pub use chain::Chain;
 pub(crate) use claim::Claim;
 pub use description::Description;
 pub use file::File;
+pub use files::Files;
 pub use level::{Level, UnknownLevel};
 
 use crate::{globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word};

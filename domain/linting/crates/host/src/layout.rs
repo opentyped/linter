@@ -1,7 +1,10 @@
 use std::slice::Iter;
 
 use graph::{File, Graph};
-use spec::{Files, Instance, Path, Spec, layer};
+use spec::{
+    Instance, Path, Spec,
+    layer::{self, Files},
+};
 
 /// Where each of the repository's files is in the spec's layers.
 pub struct Layout {
