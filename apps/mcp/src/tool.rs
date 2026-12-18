@@ -33,10 +33,17 @@ impl Tool {
         variants.filter_map(one).collect()
     }
 
-    /// What of it an agent is offered: nothing when a call of it is for the person to decide, as `decides` says
-    /// of a call.
-    pub(crate) fn offered(self, decides: impl Fn(Value) -> bool) -> Option<Self> {
-        (!decides(json!({ &self.name: {} }))).then_some(self)
+    /// What of it an agent is offered, as `decides` says of a call what is for the person to decide: nothing when a
+    /// call of it is, and else none of the flags that make one so.
+    pub(crate) fn offered(mut self, decides: impl Fn(Value) -> bool) -> Option<Self> {
+        if decides(json!({ &self.name: {} })) {
+            return None;
+        }
+        let name = self.name.clone();
+        if let Some(Value::Object(properties)) = self.takes.get_mut("properties") {
+            properties.retain(|property, _| !decides(json!({ &name: { property: true } })));
+        }
+        Some(self)
     }
 
     /// The same, where each call has to say `name` too, which is text and `is` this.
