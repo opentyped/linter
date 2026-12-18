@@ -12,15 +12,15 @@
 use sdk::{
     Declaration, Filter, Finding, Place, Programs, Repository, Setting, Verdict,
     declaration::{Kind, Kinds},
-    filter::Selection,
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = setting.property("path")?;
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    for path in &paths {
+    let filter = Filter::from(path);
+    let mut found = filter.faults(&place.code);
+    for path in filter.select(&place.code) {
         let types =
             repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {
