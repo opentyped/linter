@@ -16,5 +16,8 @@ sea-query.workspace = true
 sha2.workspace = true
 sqlite-vec.workspace = true
 
+[dev-dependencies]
+lang.workspace = true
+
 [lints]
 workspace = true

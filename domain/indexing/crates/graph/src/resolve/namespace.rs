@@ -12,7 +12,7 @@ use super::{
     sight::{self, Sight},
 };
 use crate::{
-    Name, Node,
+    Declaration, Name,
     symbol::{ImportMap, kept},
 };
 
@@ -116,13 +116,13 @@ fn either(
     let imports = &site.language.definition.imports;
     let files = resolver.files;
     let is = |id: DeclarationId| {
-        let node = files.node(id);
-        let kind = node.declaration.signature.returns.as_deref().map(|kind| imports.plain(kind));
+        let node = files.declaration(id);
+        let kind = node.syntax.signature.returns.as_deref().map(|kind| imports.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
         let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
-        node.declaration.kind == Kind::Field
-            && node.declaration.name == parts[0]
-            && last == Some(&node.declaration.name)
+        node.syntax.kind == Kind::Field
+            && node.syntax.name == parts[0]
+            && last == Some(&node.syntax.name)
     };
     if !imports.scope.types.either
         || parts.len() == 1
@@ -132,7 +132,7 @@ fn either(
     }
     let of =
         lead(resolver, site, Want::of(Role::Type), &parts[..1], chase).resolution.declaration();
-    let of = of.filter(|of| files.node(*of).declaration.kind == Kind::Enum);
+    let of = of.filter(|of| files.declaration(*of).syntax.kind == Kind::Enum);
     match of.map_or(&[][..], |of| resolver.table.members.has(of, &parts[1])) {
         [] => Qualified::named(parts.to_vec()),
         members => {
@@ -147,12 +147,12 @@ fn inherited(
     resolver: &Resolver,
     sources: &SourceMap,
     want: Want,
-    of: &Node,
+    of: &Declaration,
     name: &str,
 ) -> Option<Qualified> {
     let language = resolver.files.file(of.id).language.as_deref()?;
     let inherits = language.definition.imports.scope.inherited != Inheritance::Nothing;
-    let types = inherits && want.role != Role::Path && of.declaration.kind.is_type();
+    let types = inherits && want.role != Role::Path && of.syntax.kind.is_type();
     let look = |site: Site, want: Want, path: &Path| {
         find(resolver, sources, site, want, path)?.resolution.declaration()
     };
@@ -287,7 +287,7 @@ fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<Strin
 }
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
-fn gives<'a>(resolver: &Resolver<'a>, from: &Node, name: &str) -> Option<&'a Import> {
+fn gives<'a>(resolver: &Resolver<'a>, from: &Declaration, name: &str) -> Option<&'a Import> {
     let given = resolver.table.imports.given(from.id, name);
     given.into_iter().find(|one| one.name().is_some())
 }

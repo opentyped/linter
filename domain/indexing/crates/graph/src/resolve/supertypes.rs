@@ -58,7 +58,8 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 unknown = true;
                 continue;
             };
-            let fits = |own: &DeclarationId| want.fits(files.node(*own), &table.arity, language);
+            let fits =
+                |own: &DeclarationId| want.fits(files.declaration(*own), &table.arity, language);
             let own: Vec<DeclarationId> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
                 return Some(Qualified::found(files, &table.partial, &own));
@@ -70,14 +71,13 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
     fn read(resolver: &Resolver, look: &Look, part: DeclarationId, at: usize) -> Said {
         let files = resolver.files;
-        let node = files.node(part);
+        let node = files.declaration(part);
         let file = &files.all[node.file as usize];
-        let (Some(language), Some(parent)) = (&file.language, node.declaration.parent) else {
+        let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
             return Said::Nothing;
         };
         let inherited = language.definition.imports.scope.inherited;
-        let Some(above) =
-            inherited.of(node.declaration.kind, &node.declaration.signature.implements).get(at)
+        let Some(above) = inherited.of(node.syntax.kind, &node.syntax.signature.implements).get(at)
         else {
             return Said::Nothing;
         };
@@ -88,11 +88,11 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let path = Path { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
         let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });
-        let kind = |id: DeclarationId| files.node(id).declaration.kind;
+        let kind = |id: DeclarationId| files.declaration(id).syntax.kind;
         let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);
         };
-        let first = inherited == Inheritance::First && node.declaration.kind == Kind::Class;
+        let first = inherited == Inheritance::First && node.syntax.kind == Kind::Class;
         if first && kind(above) == Kind::Interface {
             return Said::Interface;
         }

@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{DeclarationId, Graph, Node, ParamType};
+use graph::{DeclarationId, Graph, ParamType};
 
 use crate::{
     bindings::opentyped::linter::code::{
@@ -33,7 +33,8 @@ impl Code {
             name: name(&origin.name),
             target: target(graph, &self.layout, &origin.target),
         };
-        let declared = reference.to.map(|to| graph.path(&graph.nodes[to.index()]).to_owned());
+        let declared =
+            reference.to.map(|to| graph.path(&graph.declarations[to.index()]).to_owned());
         Reference {
             path: path.to_owned(),
             line: reference.line,
@@ -50,13 +51,13 @@ impl Host for Code {
     fn declarations(&mut self, path: String) -> Vec<Declaration> {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
-        let nodes = graph.nodes_of(file).iter().filter(|node| !node.test);
+        let nodes = graph.declarations_of(file).iter().filter(|node| !node.test);
         nodes.map(|node| declaration(graph, node)).collect()
     }
 
     fn members(&mut self, declaration: u32) -> Vec<Declaration> {
         let graph = &self.repository.graph;
-        let Some(node) = graph.nodes.get(declaration as usize) else { return Vec::new() };
+        let Some(node) = graph.declarations.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
         nodes.map(|node| self::declaration(graph, node)).collect()
     }
@@ -65,7 +66,7 @@ impl Host for Code {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
-        let test = |piece: &graph::Piece| graph.nodes[piece.declaration.index()].test;
+        let test = |piece: &graph::Piece| graph.declarations[piece.declaration.index()].test;
         let mut numbers = Vec::with_capacity(file.pieces.len());
         let mut kept = 0;
         for one in &file.pieces {
@@ -97,11 +98,11 @@ impl Host for Code {
 }
 
 /// What `node` of `graph` is, as rules are told.
-fn declaration(graph: &Graph, node: &Node) -> Declaration {
-    let around = graph.around(node).filter(|node| node.declaration.kind == graph::Kind::Module);
-    let mut scope: Vec<String> = around.map(|node| node.declaration.name.clone()).collect();
+fn declaration(graph: &Graph, node: &graph::Declaration) -> Declaration {
+    let around = graph.around(node).filter(|node| node.syntax.kind == graph::Kind::Module);
+    let mut scope: Vec<String> = around.map(|node| node.syntax.name.clone()).collect();
     scope.reverse();
-    let signature = &node.declaration.signature;
+    let signature = &node.syntax.signature;
     let param = |(param, found): (&graph::Param, &ParamType)| Param {
         name: param.name.clone(),
         type_: param.written.as_ref().map(|written| written.text.clone()),
@@ -113,20 +114,20 @@ fn declaration(graph: &Graph, node: &Node) -> Declaration {
     };
     Declaration {
         id: node.id.into(),
-        parent: node.declaration.parent.map(u32::from),
-        kind: node.declaration.kind.into(),
-        name: node.declaration.name.clone(),
+        parent: node.syntax.parent.map(u32::from),
+        kind: node.syntax.kind.into(),
+        name: node.syntax.name.clone(),
         path: graph.path(node).to_owned(),
-        line: node.declaration.lines.first,
-        lines: node.declaration.size(),
-        public: node.declaration.public,
+        line: node.syntax.lines.first,
+        lines: node.syntax.size(),
+        public: node.syntax.public,
         params: signature.params.iter().zip(&node.types.params).map(param).collect(),
         returns: signature.returns.clone(),
         makes: node.types.makes.map(|at| declared(graph, at)),
         of: signature.owner.clone(),
         owner: node.types.owner.map(u32::from),
         implements: signature.implements.clone(),
-        attributes: node.declaration.attributes.clone(),
+        attributes: node.syntax.attributes.clone(),
         scope,
     }
 }
@@ -151,10 +152,10 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
 
 /// The node of `graph` at `at`, told from elsewhere.
 fn declared(graph: &Graph, at: DeclarationId) -> Declared {
-    let node = &graph.nodes[at.index()];
+    let node = &graph.declarations[at.index()];
     Declared {
-        kind: node.declaration.kind.into(),
-        name: node.declaration.name.clone(),
+        kind: node.syntax.kind.into(),
+        name: node.syntax.name.clone(),
         path: graph.path(node).to_owned(),
     }
 }

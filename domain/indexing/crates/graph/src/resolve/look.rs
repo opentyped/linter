@@ -118,7 +118,7 @@ fn settle(
 fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<Resolution> {
     let look =
         |site: Site, want: Want, path: &Path| look(resolver, site, want, path)?.1.declaration();
-    let types = site.files.upward(site.from).filter(|one| one.declaration.kind.is_type());
+    let types = site.files.upward(site.from).filter(|one| one.syntax.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));
     found.find_map(|found| found).map(|found| found.resolution)

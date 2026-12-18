@@ -15,11 +15,11 @@ impl Overloads {
         let mut by_name: HashMap<(u32, Option<DeclarationId>, &str), Vec<DeclarationId>> =
             HashMap::new();
         let called = files
-            .nodes
+            .declarations
             .iter()
-            .filter(|it| matches!(it.declaration.kind, Kind::Function | Kind::Method));
+            .filter(|it| matches!(it.syntax.kind, Kind::Function | Kind::Method));
         for node in called {
-            let at = (node.file, node.declaration.parent, node.declaration.name.as_str());
+            let at = (node.file, node.syntax.parent, node.syntax.name.as_str());
             by_name.entry(at).or_default().push(node.id);
         }
         Self(by_name.into_values().filter(|all| all.len() > 1).flatten().collect())

@@ -5,7 +5,7 @@ mod typed;
 
 use std::{collections::HashMap, slice};
 
-use crate::Node;
+use crate::Declaration;
 use lang::{DeclarationId, Language, Names, Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
@@ -41,8 +41,8 @@ pub(crate) fn link(
 }
 
 /// Makes test code of the `files`, which say `names`, that are modules others say are, and of
-/// their `nodes`.
-pub(crate) fn test(files: &mut [File], nodes: &mut [Node], names: &[Names]) {
+/// their `declarations`.
+pub(crate) fn test(files: &mut [File], nodes: &mut [Declaration], names: &[Names]) {
     let of = |(file, names): (&File, &Names)| {
         let language = file.language.as_ref()?;
         Some(module::name::of(language, &file.path, names.namespace()))
@@ -58,7 +58,7 @@ pub(crate) fn test(files: &mut [File], nodes: &mut [Node], names: &[Names]) {
     };
     for at in (0..modules.len()).filter(|at| is_test(&modules[*at])) {
         files[at].test = true;
-        let own = files[at].nodes.clone();
+        let own = files[at].declarations.clone();
         for node in &mut nodes[own.start as usize..own.end as usize] {
             node.test = true;
         }
@@ -109,7 +109,7 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
     let site = Site::named(resolver.files, language, named);
-    let from = resolver.files.node(named.declaration());
+    let from = resolver.files.declaration(named.declaration());
     let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
     let lead =
         if named.start() == Start::Given { Resolution::Target(Target::Unknown) } else { lead };
@@ -142,7 +142,7 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
 fn dependencies(resolver: &Resolver, file: &File) -> Vec<Reference> {
     let package = resolver.packages.get_by_path(&file.path);
     package.map_or_else(Vec::new, |package| {
-        let depends = |stated| depends(resolver, package, file.nodes.start.into(), stated);
+        let depends = |stated| depends(resolver, package, file.declarations.start.into(), stated);
         let used = package.manifest.dependencies.iter();
         used.filter(|one| !matches!(one.purpose, Some(Purpose::Development | Purpose::Indirect)))
             .map(depends)
@@ -164,7 +164,7 @@ fn beside_file(
     let lead = at.map_or(Resolution::Target(Target::Unknown), |at| Resolution::file(files, at));
     let name = along(parent(&file.path), path);
     let reference = Reference::new(from_node, line, Name::imported(name), lead, files);
-    Reference { test: files.nodes[from_node.index()].test, imported: true, ..reference }
+    Reference { test: files.declarations[from_node.index()].test, imported: true, ..reference }
 }
 
 fn depends(

@@ -1,13 +1,13 @@
 //! One line of a declaration, the same in every language: `pub method save(conn: &Conn, count:
 //! u32): u32`, `pub class Shop is Store { id: u32 }`.
 
-use lang::{Declaration, Kind, Param};
+use lang::{Kind, Param};
 
 /// What `declaration` is in one line: its kind and name, what it takes and returns, and its
 /// `parts`.
 pub(crate) fn line<'a>(
-    declaration: &Declaration,
-    parts: impl Iterator<Item = &'a Declaration>,
+    declaration: &lang::Declaration,
+    parts: impl Iterator<Item = &'a lang::Declaration>,
 ) -> String {
     let parts: Vec<String> = parts.map(typed).collect();
     let seen = if declaration.public { "pub " } else { "" };
@@ -19,8 +19,8 @@ fn braced(parts: &[String]) -> String {
 }
 
 /// What `declaration` is, its name, what it takes and returns, and what it is by declaring it.
-fn says(declaration: &Declaration) -> String {
-    let Declaration { kind, name, signature, .. } = declaration;
+fn says(declaration: &lang::Declaration) -> String {
+    let lang::Declaration { kind, name, signature, .. } = declaration;
     let callable = matches!(kind, Kind::Function | Kind::Method);
     let taken = if callable { taken(&signature.params) } else { String::new() };
     let returns = signature.returns.as_ref().map(|kind| format!(": {}", one_line(kind)));
@@ -30,7 +30,7 @@ fn says(declaration: &Declaration) -> String {
 }
 
 /// The name of `declaration`, and its type when that is written.
-fn typed(declaration: &Declaration) -> String {
+fn typed(declaration: &lang::Declaration) -> String {
     let (name, kind) = (&declaration.name, declaration.signature.returns.as_ref());
     kind.map_or_else(|| name.clone(), |kind| format!("{name}: {}", one_line(kind)))
 }

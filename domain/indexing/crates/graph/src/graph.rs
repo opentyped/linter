@@ -2,24 +2,24 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Declaration, DeclarationId, Kind, Language, Numbered as _, Unit};
+use lang::{DeclarationId, Kind, Language, Numbered as _, Unit};
 use packaging::Project;
 use source::{Code, Parsed};
 
 use crate::{
-    Node, Package, Packages, ParamType, Reference, Workspaces,
+    Declaration, Package, Packages, ParamType, Reference, Workspaces,
     file::{File, Files},
     link::{self, Part, Typed},
     signature,
 };
 
-/// Every file, node and reference; those of one file are beside each other.
+/// Every file, declaration and reference; those of one file are beside each other.
 #[derive(Debug, Default)]
 pub struct Graph {
     /// Sorted by path.
     pub files: Vec<File>,
     /// By file, then in source order.
-    pub nodes: Vec<Node>,
+    pub declarations: Vec<Declaration>,
     /// By file, then in source order.
     pub references: Vec<Reference>,
     /// The project's packages.
@@ -44,8 +44,8 @@ impl Graph {
 
     /// What `file` declares, itself first.
     #[must_use]
-    pub fn nodes_of(&self, file: &File) -> &[Node] {
-        &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
+    pub fn declarations_of(&self, file: &File) -> &[Declaration] {
+        &self.declarations[file.declarations.start as usize..file.declarations.end as usize]
     }
 
     /// What `file` names.
@@ -55,12 +55,12 @@ impl Graph {
     }
 
     /// Adds `file` and its `declarations`, whose numbers follow the ones here.
-    pub(crate) fn push(&mut self, mut file: File, declarations: Vec<Declaration>) {
-        let (at, first) = (self.files.len() as u32, self.nodes.len() as u32);
+    pub(crate) fn push(&mut self, mut file: File, declarations: Vec<lang::Declaration>) {
+        let (at, first) = (self.files.len() as u32, self.declarations.len() as u32);
         let ids = (first..).map(DeclarationId::from);
-        let nodes = ids.zip(declarations).map(|(id, one)| Node::new(one, id, at, file.test));
-        self.nodes.extend(nodes);
-        file.nodes = first..self.nodes.len() as u32;
+        let nodes = ids.zip(declarations).map(|(id, one)| Declaration::new(one, id, at, file.test));
+        self.declarations.extend(nodes);
+        file.declarations = first..self.declarations.len() as u32;
         self.files.push(file);
     }
 
@@ -68,20 +68,20 @@ impl Graph {
     fn sign(&mut self, typed: Typed) {
         let Typed { types, mut owners, outside } = typed;
         for (node, part, of) in types {
-            let found = &mut self.nodes[node.index()].types;
+            let found = &mut self.declarations[node.index()].types;
             match part {
                 Part::Param(param) => found.params[param] = ParamType::Of(of),
                 Part::Returns => found.makes = Some(of),
             }
         }
         for (node, param) in outside {
-            self.nodes[node.index()].types.params[param] = ParamType::Outside;
+            self.declarations[node.index()].types.params[param] = ParamType::Outside;
         }
         owners.sort_unstable();
         for (id, owner) in owners {
-            let node = &mut self.nodes[id.index()];
+            let node = &mut self.declarations[id.index()];
             node.types.owner = Some(owner);
-            if node.declaration.parent != Some(owner) {
+            if node.syntax.parent != Some(owner) {
                 self.owned.entry(owner).or_default().push(id);
             }
         }
@@ -99,34 +99,35 @@ impl Graph {
 
     /// The path of the file `node` is in.
     #[must_use]
-    pub fn path(&self, node: &Node) -> &str {
+    pub fn path(&self, node: &Declaration) -> &str {
         &self.files[node.file as usize].path
     }
 
     /// What is directly in `node`, and, of a type, what is written for it elsewhere: an `impl`
     /// and its methods, a method with a receiver.
     #[must_use]
-    pub fn inside(&self, node: &Node) -> Vec<&Node> {
-        let own = self.nodes_of(&self.files[node.file as usize]).iter();
-        let own = own.filter(|inner| inner.declaration.parent == Some(node.id));
+    pub fn inside(&self, node: &Declaration) -> Vec<&Declaration> {
+        let own = self.declarations_of(&self.files[node.file as usize]).iter();
+        let own = own.filter(|inner| inner.syntax.parent == Some(node.id));
         let elsewhere = self.owned.get(&node.id).into_iter().flatten();
-        own.chain(elsewhere.map(|at| &self.nodes[at.index()])).collect()
+        own.chain(elsewhere.map(|at| &self.declarations[at.index()])).collect()
     }
 
     /// What `node` is in one line: its kind and name, what it takes and returns, and its fields or
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
-    pub fn line(&self, node: &Node) -> String {
-        let nodes = self.nodes_of(&self.files[node.file as usize]).iter();
-        let parts = nodes.map(|part| &part.declaration).filter(|part| part.parent == Some(node.id));
+    pub fn line(&self, node: &Declaration) -> String {
+        let nodes = self.declarations_of(&self.files[node.file as usize]).iter();
+        let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
         let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
-        signature::line(&node.declaration, parts)
+        signature::line(&node.syntax, parts)
     }
 
     /// What `node` is in, innermost first.
-    pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer =
-            |node: &&Node| node.declaration.parent.map(|parent| &self.nodes[parent.index()]);
+    pub fn around<'a>(&'a self, node: &'a Declaration) -> impl Iterator<Item = &'a Declaration> {
+        let outer = |node: &&Declaration| {
+            node.syntax.parent.map(|parent| &self.declarations[parent.index()])
+        };
         std::iter::successors(outer(&node), outer)
     }
 }
@@ -140,14 +141,14 @@ impl From<Code> for Graph {
         let mut names = Vec::with_capacity(files.len());
         for Parsed { path, language, test, unit } in files {
             let Unit { declarations, pieces, names: written, suppressions, broken } =
-                unit.after(graph.nodes.len() as u32);
+                unit.after(graph.declarations.len() as u32);
             names.push(written);
             let file =
                 File { path, language, test, broken, pieces, suppressions, ..File::default() };
             graph.push(file, declarations);
         }
-        link::test(&mut graph.files, &mut graph.nodes, &names);
-        let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };
+        link::test(&mut graph.files, &mut graph.declarations, &names);
+        let files = Files { all: &graph.files, declarations: &graph.declarations, names: &names };
         let found = link::link(files, &packages, &aliases);
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;

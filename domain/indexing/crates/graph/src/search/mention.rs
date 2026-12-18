@@ -16,7 +16,7 @@ use crate::{File, Graph, name::is_letter};
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mention {
-    /// The innermost node it is in.
+    /// The innermost declaration it is in.
     pub from: u32,
     /// Its line, from 1.
     pub line: u32,
@@ -27,16 +27,16 @@ pub struct Mention {
 }
 
 impl Mention {
-    /// Those in the code of `graph` under `root`, each name once from each node; not in comments.
+    /// Those in the code of `graph` under `root`, each name once from each declaration; not in comments.
     ///
     /// # Errors
     ///
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         // A file is named by its path.
-        let names = graph.nodes.iter().filter(|node| node.declaration.parent.is_some());
-        let names: HashSet<&str> = names.map(|node| node.declaration.name.as_str()).collect();
-        let wanted = |file: &File| file.language.is_some() && !file.nodes.is_empty();
+        let names = graph.declarations.iter().filter(|node| node.syntax.parent.is_some());
+        let names: HashSet<&str> = names.map(|node| node.syntax.name.as_str()).collect();
+        let wanted = |file: &File| file.language.is_some() && !file.declarations.is_empty();
         read(graph, root, wanted, |file, text| within(graph, file, text, &names))
     }
 }
@@ -45,19 +45,19 @@ impl Mention {
 fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<Mention> {
     // What is declared on a line, and what is known to be named there.
     let mut known: HashSet<(u32, &str)> = HashSet::new();
-    for node in graph.nodes_of(file) {
-        known.insert((node.declaration.lines.first, &node.declaration.name));
+    for node in graph.declarations_of(file) {
+        known.insert((node.syntax.lines.first, &node.syntax.name));
     }
     for (line, to) in graph.references_of(file).iter().filter_map(|it| Some((it.line, it.to?))) {
-        known.insert((line, &graph.nodes[to.index()].declaration.name));
+        known.insert((line, &graph.declarations[to.index()].syntax.name));
     }
     let text = uncommented(file, text);
     let lines = text.lines().count() as u32;
     // Those inside others come after them: the last that takes a line has it.
-    let mut of = vec![file.nodes.start; lines as usize + 1];
-    for node in graph.nodes_of(file) {
-        of[node.declaration.lines.first.min(lines) as usize
-            ..=node.declaration.lines.last.min(lines) as usize]
+    let mut of = vec![file.declarations.start; lines as usize + 1];
+    for node in graph.declarations_of(file) {
+        of[node.syntax.lines.first.min(lines) as usize
+            ..=node.syntax.lines.last.min(lines) as usize]
             .fill(node.id.into());
     }
     let mut found: BTreeMap<(u32, &str), Mention> = BTreeMap::new();

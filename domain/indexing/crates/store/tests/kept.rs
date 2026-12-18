@@ -6,9 +6,7 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{
-    DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Node, Reference, Target,
-};
+use graph::{DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
 use rusqlite::Connection;
 use store::{Declaration, Directory, Encoder, Note, Reading, Store};
 
@@ -28,16 +26,17 @@ impl Encoder for Letters {
     }
 }
 
-fn node(id: u32, file: u32, kind: Kind, name: &str) -> Node {
+fn node(id: u32, file: u32, kind: Kind, name: &str) -> graph::Declaration {
     let parent = (kind != Kind::File).then_some(DeclarationId::from(if file == 0 { 0 } else { 2 }));
-    let bare = graph::Declaration::bare(kind, name, Lines::one(id + 1));
-    let declaration = graph::Declaration { parent, ..bare };
-    Node::new(declaration, id.into(), file, false)
+    let bare = lang::Declaration::bare(kind, name, Lines::one(id + 1));
+    let declaration = lang::Declaration { parent, ..bare };
+    graph::Declaration::new(declaration, id.into(), file, false)
 }
 
 /// `save` in `bank.x` is used by `pay` in `shop.x`.
 fn code() -> (Graph, Vec<Document>) {
-    let file = |path: &str, nodes| File { path: path.to_owned(), nodes, ..File::default() };
+    let file =
+        |path: &str, declarations| File { path: path.to_owned(), declarations, ..File::default() };
     let used = Reference {
         from: 3.into(),
         line: 7,
@@ -50,7 +49,7 @@ fn code() -> (Graph, Vec<Document>) {
     };
     let mut graph = Graph::default();
     graph.files = vec![file("bank.x", 0..2), file("shop.x", 2..4)];
-    graph.nodes = vec![
+    graph.declarations = vec![
         node(0, 0, Kind::File, "bank"),
         node(1, 0, Kind::Function, "save"),
         node(2, 1, Kind::File, "shop"),

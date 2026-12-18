@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use lang::{DeclarationId, Kind, Path, Span};
 
 use crate::{
-    Name, Node, Reference, Target,
+    Declaration, Name, Reference, Target,
     name::is_letter,
     named::Named,
     resolve::{Resolver, Role, Site, Want, look},
@@ -33,10 +33,10 @@ pub(crate) struct Typed {
 }
 
 /// The types of the project the signatures of `nodes` name, each with where.
-fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(DeclarationId, Part, DeclarationId)> {
+fn named(resolver: &Resolver, nodes: &[Declaration]) -> Vec<(DeclarationId, Part, DeclarationId)> {
     let mut named = Vec::new();
     for node in nodes {
-        let (id, signature) = (node.id, &node.declaration.signature);
+        let (id, signature) = (node.id, &node.syntax.signature);
         let params = signature.params.iter().enumerate();
         let params = params.filter_map(|(at, param)| Some((Part::Param(at), param.of.as_ref()?)));
         let parts =
@@ -47,7 +47,7 @@ fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(DeclarationId, Part, Decla
 }
 
 /// The parameters in the file at `at` whose type is known to name nothing of the project, by
-/// `found`, what each name the file writes is: the node, and which of its parameters.
+/// `found`, what each name the file writes is: the declaration, and which of its parameters.
 fn outside(
     resolver: &Resolver,
     at: u32,
@@ -68,14 +68,9 @@ fn outside(
         let within = named[first..].iter().zip(&found[first..]);
         !within.take_while(|(named, _)| named.point().byte < span.end).any(|(_, found)| ours(found))
     };
-    let nodes = resolver.files.nodes_of(&resolver.files.all[at as usize]);
+    let nodes = resolver.files.declarations_of(&resolver.files.all[at as usize]);
     let params = nodes.iter().flat_map(|node| {
-        node.declaration
-            .signature
-            .params
-            .iter()
-            .enumerate()
-            .map(move |(param, one)| (node, param, one))
+        node.syntax.signature.params.iter().enumerate().map(move |(param, one)| (node, param, one))
     });
     let written =
         params.filter_map(|(node, param, one)| Some((node.id, param, one.written.as_ref()?.span?)));
@@ -85,19 +80,19 @@ fn outside(
 /// The types of the project that what is in the file at `at` is a member of.
 fn owners(resolver: &Resolver, at: u32) -> Vec<(DeclarationId, DeclarationId)> {
     let mut owners: HashMap<DeclarationId, DeclarationId> = HashMap::new();
-    for node in resolver.files.nodes_of(&resolver.files.all[at as usize]) {
-        let (id, parent) = (node.id, node.declaration.parent);
-        let parent = parent.map(|parent| (parent, resolver.files.node(parent)));
+    for node in resolver.files.declarations_of(&resolver.files.all[at as usize]) {
+        let (id, parent) = (node.id, node.syntax.parent);
+        let parent = parent.map(|parent| (parent, resolver.files.declaration(parent)));
         let owner = match parent {
-            _ if node.declaration.kind == Kind::Impl => kind(resolver, id, &node.declaration.name),
-            Some((parent, of)) if of.declaration.kind.is_type() => Some(parent),
+            _ if node.syntax.kind == Kind::Impl => kind(resolver, id, &node.syntax.name),
+            Some((parent, of)) if of.syntax.kind.is_type() => Some(parent),
             // A field some languages have a method declare is its type's.
             Some((parent, of))
-                if of.declaration.kind == Kind::Impl || node.declaration.kind == Kind::Field =>
+                if of.syntax.kind == Kind::Impl || node.syntax.kind == Kind::Field =>
             {
                 owners.get(&parent).copied()
             }
-            _ => node.declaration.signature.owner.as_ref().and_then(|of| kind(resolver, id, of)),
+            _ => node.syntax.signature.owner.as_ref().and_then(|of| kind(resolver, id, of)),
         };
         owners.extend(owner.map(|owner| (id, owner)));
     }
@@ -113,13 +108,13 @@ fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<Declarat
     let path = Path { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
-    let qualified = |node: &Node| {
-        let rest = text.strip_suffix(node.declaration.name.as_str());
+    let qualified = |node: &Declaration| {
+        let rest = text.strip_suffix(node.syntax.name.as_str());
         rest.is_some_and(|rest| !rest.ends_with(is_letter))
     };
     let id = lead.declaration()?;
-    let node = files.node(id);
-    Some(id).filter(|_| node.declaration.kind.is_type() && qualified(node))
+    let node = files.declaration(id);
+    Some(id).filter(|_| node.syntax.kind.is_type() && qualified(node))
 }
 
 impl Typed {
@@ -127,7 +122,7 @@ impl Typed {
     /// writes is.
     pub(crate) fn of(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Self {
         let (owners, outside) = (owners(resolver, at), outside(resolver, at, found));
-        let nodes = resolver.files.nodes_of(&resolver.files.all[at as usize]);
+        let nodes = resolver.files.declarations_of(&resolver.files.all[at as usize]);
         Self { types: named(resolver, nodes), owners, outside }
     }
 }

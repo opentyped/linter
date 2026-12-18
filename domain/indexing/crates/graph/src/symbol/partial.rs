@@ -28,9 +28,9 @@ impl PartialMap {
                 file.language.as_ref().is_some_and(|it| it.definition.imports.scope.parts)
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
-                let node = files.node(id);
-                if node.declaration.kind.is_type() {
-                    let same = (node.declaration.kind, arity.of(id), bound(node.file));
+                let node = files.declaration(id);
+                if node.syntax.kind.is_type() {
+                    let same = (node.syntax.kind, arity.of(id), bound(node.file));
                     types.entry(same).or_default().push(id);
                 }
             }

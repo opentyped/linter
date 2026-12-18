@@ -7,7 +7,7 @@ use crate::{Name, Origin, Target, file::Files, resolve::Resolution};
 /// One place naming something.
 #[derive(Clone, Debug)]
 pub struct Reference {
-    /// The innermost node it is in.
+    /// The innermost declaration it is in.
     pub from: DeclarationId,
     /// Its line, from 1.
     pub line: u32,
@@ -17,7 +17,7 @@ pub struct Reference {
     pub origins: Vec<Origin>,
     /// Where that is.
     pub target: Target,
-    /// The node named, when it is known.
+    /// The declaration named, when it is known.
     pub to: Option<DeclarationId>,
     /// Whether it is test code.
     pub test: bool,

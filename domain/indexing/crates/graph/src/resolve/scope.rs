@@ -4,7 +4,7 @@ use lang::{DeclarationId, Here, Inheritance, Kind};
 
 use super::{Binding, Resolver, Site};
 use crate::{
-    Node,
+    Declaration,
     file::Files,
     module::{Modules, Place},
     symbol::ImportMap,
@@ -98,7 +98,7 @@ impl<'a> Scope<'a> {
     fn enclosing(resolver: &Resolver, from: DeclarationId, parts: &[String]) -> Binding<'a> {
         let files = resolver.files;
         // What is in a type is not called by its name alone.
-        let kind = |one: &Node| one.declaration.kind;
+        let kind = |one: &Declaration| one.syntax.kind;
         let around =
             files.upward(from).filter(|one| !kind(one).is_type() && kind(one) != Kind::Impl);
         for one in around {
@@ -110,7 +110,7 @@ impl<'a> Scope<'a> {
             let Some(node) = resolver.table.nested.get(files.file_of(from), &names) else {
                 continue;
             };
-            let module = kind(one) == Kind::Module || one.declaration.parent.is_none();
+            let module = kind(one) == Kind::Module || one.syntax.parent.is_none();
             return if module { Binding::Declared(node) } else { Binding::Unknown };
         }
         Binding::Unbound

@@ -44,7 +44,8 @@ impl Sent {
         }
         // The page counts files from 0: only those with code.
         let shown = (0..graph.files.len()).filter(|at| graph.files[*at].language.is_some());
-        let shown: Vec<usize> = shown.filter(|at| !graph.files[*at].nodes.is_empty()).collect();
+        let shown: Vec<usize> =
+            shown.filter(|at| !graph.files[*at].declarations.is_empty()).collect();
         let number: HashMap<u32, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let file = |file: &usize| {
@@ -52,7 +53,7 @@ impl Sent {
             let places = spec.layers().place(&locate(file)).into_iter();
             Told {
                 path: file.path.clone(),
-                lines: graph.nodes_of(file)[0].declaration.size(),
+                lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
                 places: places.map(|place| (place.layer.to_string(), place.path.into())).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),

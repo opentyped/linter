@@ -2,7 +2,7 @@
 
 use lang::{DeclarationId, Kind, Language, Sought, Space};
 
-use crate::{Node, file::Files, named::Named, symbol::ArityMap};
+use crate::{Declaration, file::Files, named::Named, symbol::ArityMap};
 
 /// What a name is wanted as where it is written: what a declaration must be to be named there.
 #[derive(Clone, Copy)]
@@ -34,8 +34,8 @@ impl Want {
 
     /// Whether what is named in `language` can be `one`: where a type is meant, a type of as many
     /// others as `arity` says it has. A language without classes means its modules.
-    pub(crate) fn fits(self, one: &Node, arity: &ArityMap, language: &Language) -> bool {
-        let kind = one.declaration.kind;
+    pub(crate) fn fits(self, one: &Declaration, arity: &ArityMap, language: &Language) -> bool {
+        let kind = one.syntax.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
         self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
@@ -52,11 +52,11 @@ impl Want {
             return nodes.first().copied();
         }
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
-        let mut others = nodes.iter().filter(|id| !is_type(files.node(**id).declaration.kind));
+        let mut others = nodes.iter().filter(|id| !is_type(files.declaration(**id).syntax.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
         let alone = |id: &&DeclarationId| {
-            let parent = files.node(**id).declaration.parent;
-            parent.is_none_or(|parent| !files.node(parent).declaration.kind.is_type())
+            let parent = files.declaration(**id).syntax.parent;
+            parent.is_none_or(|parent| !files.declaration(parent).syntax.kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()

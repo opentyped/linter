@@ -4,7 +4,7 @@ use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
-use graph::{DeclarationId, Graph, Kind, Node, Reference, Shape, Target};
+use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
 use source::{Cache, Code, Files};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
@@ -31,23 +31,24 @@ fn graphs() -> Result<Vec<(String, Graph)>> {
     Ok(graphs)
 }
 
-fn node<'a>(graph: &'a Graph, name: &str) -> Result<&'a Node> {
-    let mut nodes = graph.nodes.iter();
+fn node<'a>(graph: &'a Graph, name: &str) -> Result<&'a Declaration> {
+    let mut nodes = graph.declarations.iter();
     // Where no file is a module, what is around a module is in its name.
     let last =
-        |node: &Node| node.declaration.name.rsplit('.').next().unwrap_or_default().to_owned();
-    let named =
-        |node: &&Node| last(node).eq_ignore_ascii_case(name) && node.declaration.kind != Kind::File;
-    let found = nodes.find(|node| named(node) && node.declaration.kind != Kind::Impl);
+        |node: &Declaration| node.syntax.name.rsplit('.').next().unwrap_or_default().to_owned();
+    let named = |node: &&Declaration| {
+        last(node).eq_ignore_ascii_case(name) && node.syntax.kind != Kind::File
+    };
+    let found = nodes.find(|node| named(node) && node.syntax.kind != Kind::Impl);
     found.with_context(|| format!("no `{name}`"))
 }
 
 /// What `node` and everything in it names outside itself, each once.
-fn dependencies<'a>(graph: &'a Graph, node: &Node) -> Vec<&'a Reference> {
+fn dependencies<'a>(graph: &'a Graph, node: &Declaration) -> Vec<&'a Reference> {
     let file = &graph.files[node.file as usize];
     let mut inside = HashSet::from([node.id]);
-    for other in graph.nodes_of(file) {
-        if other.declaration.parent.is_some_and(|parent| inside.contains(&parent)) {
+    for other in graph.declarations_of(file) {
+        if other.syntax.parent.is_some_and(|parent| inside.contains(&parent)) {
             inside.insert(other.id);
         }
     }
@@ -58,7 +59,7 @@ fn dependencies<'a>(graph: &'a Graph, node: &Node) -> Vec<&'a Reference> {
 }
 
 /// Whether the language `node` is in says that it has no `word`.
-fn lacks(graph: &Graph, node: &Node, word: &str) -> bool {
+fn lacks(graph: &Graph, node: &Declaration, word: &str) -> bool {
     let language = graph.files[node.file as usize].language.as_ref();
     language.is_some_and(|language| language.definition.lacks(word))
 }
@@ -72,29 +73,22 @@ fn declarations_are_the_same() -> Result<()> {
         let of = Some("Wallet").filter(|_| !plain);
         let kind = if plain { Kind::Function } else { Kind::Method };
         assert_eq!(
-            (save.declaration.kind, save.declaration.signature.owner.as_deref()),
+            (save.syntax.kind, save.syntax.signature.owner.as_deref()),
             (kind, of),
             "{language}"
         );
-        let params: Vec<&str> =
-            save.declaration.signature.params.iter().map(|one| &*one.name).collect();
+        let params: Vec<&str> = save.syntax.signature.params.iter().map(|one| &*one.name).collect();
         assert_eq!(params, ["conn", "count"], "{language}");
-        assert_eq!(node(&graph, "total")?.declaration.signature.owner.as_deref(), of, "{language}");
-        assert_eq!(node(&graph, "Wallet")?.declaration.kind.is_type(), of.is_some(), "{language}");
-        assert!(save.declaration.public, "{language}");
+        assert_eq!(node(&graph, "total")?.syntax.signature.owner.as_deref(), of, "{language}");
+        assert_eq!(node(&graph, "Wallet")?.syntax.kind.is_type(), of.is_some(), "{language}");
+        assert!(save.syntax.public, "{language}");
         let mut hide = graph
-            .nodes
+            .declarations
             .iter()
-            .filter(|node| node.declaration.name.to_lowercase().ends_with("hide"));
-        assert!(
-            hide.all(|node| !node.declaration.public && node.declaration.kind == kind),
-            "{language}"
-        );
+            .filter(|node| node.syntax.name.to_lowercase().ends_with("hide"));
+        assert!(hide.all(|node| !node.syntax.public && node.syntax.kind == kind), "{language}");
         if !lacks(&graph, save, "constant") {
-            assert!(matches!(
-                node(&graph, "LIMIT")?.declaration.kind,
-                Kind::Constant | Kind::Variable
-            ));
+            assert!(matches!(node(&graph, "LIMIT")?.syntax.kind, Kind::Constant | Kind::Variable));
         }
     }
     Ok(())
@@ -104,7 +98,7 @@ fn declarations_are_the_same() -> Result<()> {
 #[test]
 fn a_declaration_starts_with_its_comments() -> Result<()> {
     for (language, graph) in graphs()? {
-        let save = &node(&graph, "save")?.declaration;
+        let save = &node(&graph, "save")?.syntax;
         assert_eq!(save.lead, save.lines.first - 1, "{language}");
     }
     Ok(())
@@ -155,7 +149,7 @@ fn references_are_the_same() -> Result<()> {
                 target,
                 Some(Target::File(to.file)),
                 "{language}: {from} uses {}",
-                to.declaration.name
+                to.syntax.name
             );
         }
     }
@@ -185,11 +179,11 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
 fn a_type_is_meant_where_one_is_expected() -> Result<()> {
     let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "csharp").context("csharp")?;
     let size = node(&graph, "size")?;
-    assert_eq!(size.declaration.kind, Kind::Class);
+    assert_eq!(size.syntax.kind, Kind::Class);
     for from in [node(&graph, "pool")?, node(&graph, "room")?] {
         let found = dependencies(&graph, from);
         let found: Vec<Option<DeclarationId>> = found.iter().map(|it| it.to).collect();
-        assert_eq!(found, [Some(size.id)], "{}", from.declaration.name);
+        assert_eq!(found, [Some(size.id)], "{}", from.syntax.name);
     }
     Ok(())
 }
@@ -201,9 +195,9 @@ fn a_type_is_one_thing() -> Result<()> {
     let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "csharp").context("csharp")?;
     let lines = |from: &str| -> Result<Vec<String>> {
         let place = |id: DeclarationId| {
-            let node = &graph.nodes[id.index()];
+            let node = &graph.declarations[id.index()];
             let file = graph.files[node.file as usize].path.rsplit('/').next();
-            format!("{}:{}", file.unwrap_or_default(), node.declaration.lines.first)
+            format!("{}:{}", file.unwrap_or_default(), node.syntax.lines.first)
         };
         let found = dependencies(&graph, node(&graph, from)?);
         Ok(found
@@ -233,7 +227,7 @@ fn what_is_taken_apart_is_declared() -> Result<()> {
         for name in ["near", "far", "size", "rest", "first"] {
             let given = node(&graph, name)?;
             assert!(
-                given.declaration.public && given.declaration.kind == Kind::Constant,
+                given.syntax.public && given.syntax.kind == Kind::Constant,
                 "{language}: {name}"
             );
             assert!(found.iter().any(|it| it.to == Some(given.id)), "{language}: {name}");
@@ -293,9 +287,9 @@ fn a_test_is_known_by_its_mark() -> Result<()> {
     let graph = graph("marked", &[("Shop.java", java), ("Buys.kt", kotlin), ("Bank.cs", csharp)])?;
     for (test, plain) in [("sells", "pay"), ("buys", "give"), ("Lends", "Keep")] {
         let (test, plain) = (node(&graph, test)?, node(&graph, plain)?);
-        assert!(test.test && !plain.test, "{}", test.declaration.name);
+        assert!(test.test && !plain.test, "{}", test.syntax.name);
         let mut named = graph.references.iter().filter(|one| one.to == Some(plain.id));
-        assert!(named.all(|one| one.test), "{}", plain.declaration.name);
+        assert!(named.all(|one| one.test), "{}", plain.syntax.name);
     }
     Ok(())
 }

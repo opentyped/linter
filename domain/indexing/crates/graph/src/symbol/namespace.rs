@@ -24,9 +24,9 @@ impl<'a> NamespaceMap<'a> {
             let Some(language) = &file.language else { continue };
             let separator = &language.definition.imports.separator;
             // One that is written around what is in it says so itself.
-            let modules = files.nodes_of(file).iter().filter(|node| {
+            let modules = files.declarations_of(file).iter().filter(|node| {
                 language.definition.imports.scope.around == Outer::All
-                    && node.declaration.kind == Kind::Module
+                    && node.syntax.kind == Kind::Module
             });
             let modules = modules.map(|module| files.names_of(module.id).join(separator));
             let all: Vec<String> = names.namespaces.iter().cloned().chain(modules).collect();

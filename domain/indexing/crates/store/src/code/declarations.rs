@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use graph::{Graph, Kind, Node};
+use graph::{Graph, Kind};
 use rusqlite::Connection;
 use sea_query::{
     Alias, Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
@@ -44,14 +44,14 @@ fn is_in(path: &str) -> Expr {
 }
 
 /// Its name after those of all that hold `node` in `graph`, the file left out.
-fn qualified(graph: &Graph, node: &Node) -> String {
+fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
     let mut names = Vec::new();
     let mut next = Some(node);
     while let Some(one) = next {
-        if one.declaration.kind != Kind::File {
-            names.push(one.declaration.name.as_str());
+        if one.syntax.kind != Kind::File {
+            names.push(one.syntax.name.as_str());
         }
-        next = one.declaration.parent.map(|parent| &graph.nodes[parent.index()]);
+        next = one.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
     }
     names.reverse();
     names.join(".")
@@ -236,23 +236,23 @@ impl Declarations<'_> {
     /// Has what `graph` declares be all there is, each with what its text in `texts` is known by.
     pub(crate) fn replace(on: &Connection, graph: &Graph, texts: &Texts) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
-        let is_implementing = |node: &Node| {
-            let around = node.declaration.parent.map(|parent| &graph.nodes[parent.index()]);
-            around.is_some_and(|around| !around.declaration.signature.implements.is_empty())
+        let is_implementing = |node: &graph::Declaration| {
+            let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
+            around.is_some_and(|around| !around.syntax.signature.implements.is_empty())
         };
-        let row = |node: &Node| {
+        let row = |node: &graph::Declaration| {
             [
                 u32::from(node.id).into(),
                 node.file.into(),
-                node.declaration.parent.map(u32::from).into(),
-                <&str>::from(node.declaration.kind).into(),
-                node.declaration.name.as_str().into(),
-                node.declaration.name.to_lowercase().into(),
+                node.syntax.parent.map(u32::from).into(),
+                <&str>::from(node.syntax.kind).into(),
+                node.syntax.name.as_str().into(),
+                node.syntax.name.to_lowercase().into(),
                 qualified(graph, node).into(),
                 graph.line(node).into(),
-                node.declaration.lines.first.into(),
-                node.declaration.lines.last.into(),
-                node.declaration.lead.into(),
+                node.syntax.lines.first.into(),
+                node.syntax.lines.last.into(),
+                node.syntax.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
                 texts.digest(node.id.into()).map_or(Value::Bytes(None), Value::from),
@@ -274,6 +274,6 @@ impl Declarations<'_> {
             DeclarationColumn::Implementing,
             DeclarationColumn::Digest,
         ];
-        fill(on, DeclarationColumn::Table, columns, graph.nodes.iter().map(row))
+        fill(on, DeclarationColumn::Table, columns, graph.declarations.iter().map(row))
     }
 }

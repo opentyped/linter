@@ -4,7 +4,7 @@ use lang::{DeclarationId, Outer};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Want};
 use crate::{
-    Node,
+    Declaration,
     symbol::{Namespace, QualifiedMap},
 };
 
@@ -28,7 +28,7 @@ impl Sight<'_, '_> {
             (self.resolver.files, &self.resolver.table, self.site.language);
         let mut named = table.qualified.named(language, name);
         named.retain(|node| {
-            let node = files.node(*node);
+            let node = files.declaration(*node);
             self.sees(node.file) && want.fits(node, &table.arity, language)
         });
         named
@@ -70,11 +70,11 @@ impl Sight<'_, '_> {
 pub(crate) fn right_inside(
     sight: Sight,
     want: Want,
-    around: &Node,
+    around: &Declaration,
     parts: &[String],
 ) -> Option<Qualified> {
     let (files, of) = (sight.resolver.files, sight.resolver.table.partial.of(&around.id));
-    let is = |node: &&DeclarationId| match around.declaration.parent {
+    let is = |node: &&DeclarationId| match around.syntax.parent {
         None => files.file_of(**node) == around.file,
         Some(_) => files.upward(**node).any(|it| of.contains(&it.id)),
     };

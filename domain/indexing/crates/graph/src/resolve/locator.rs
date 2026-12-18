@@ -72,7 +72,7 @@ fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
 /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
 /// the module only passes on.
 fn declared(resolver: &Resolver, place: &Place, node: DeclarationId) -> Resolution {
-    let module = resolver.files.node(node).declaration.kind == Kind::Module;
+    let module = resolver.files.declaration(node).syntax.kind == Kind::Module;
     let origins = if module { Trail::default().passed(resolver, place) } else { Vec::new() };
     Resolution::passes(node, origins)
 }
@@ -206,7 +206,7 @@ fn deepest<'r>(
         let Some(node) = resolver.table.nested.get(at, &names[..used]) else {
             return Some((root, &rest[used - 1..]));
         };
-        if resolver.files.node(node).declaration.kind != Kind::Module {
+        if resolver.files.declaration(node).syntax.kind != Kind::Module {
             return None;
         }
         root = node;

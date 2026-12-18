@@ -3,7 +3,7 @@
 use lang::{DeclarationId, Here, Import, Kind, Language, Path, Space, Start};
 use word::path::{join, parent};
 
-use crate::{File, Node, file::Files, named::Named, symbol::QualifiedMap};
+use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};
 
 /// Where a name is written among `files`: the declaration, the language and the byte.
 #[derive(Clone, Copy)]
@@ -41,13 +41,13 @@ impl<'a> Site<'a> {
     }
 
     /// What is around the name, the innermost first.
-    pub(crate) fn upward(self) -> impl Iterator<Item = &'a Node> {
+    pub(crate) fn upward(self) -> impl Iterator<Item = &'a Declaration> {
         self.files.upward(self.from).skip(usize::from(self.outside))
     }
 
     /// The qualified name of the module around it.
     pub(crate) fn module(self) -> Vec<String> {
-        let module = |one: &&Node| matches!(one.declaration.kind, Kind::Module | Kind::Interface);
+        let module = |one: &&Declaration| matches!(one.syntax.kind, Kind::Module | Kind::Interface);
         let around = self.upward().find(module);
         around.map(|one| QualifiedMap::name(self.files, one.id)).unwrap_or_default()
     }
@@ -75,9 +75,8 @@ impl<'a> Site<'a> {
         Some(match self.language.definition.imports.here {
             Here::Module => {
                 let in_file =
-                    self.files.upward(self.from).filter(|one| one.declaration.kind == Kind::Module);
-                let mut names: Vec<String> =
-                    in_file.map(|one| one.declaration.name.clone()).collect();
+                    self.files.upward(self.from).filter(|one| one.syntax.kind == Kind::Module);
+                let mut names: Vec<String> = in_file.map(|one| one.syntax.name.clone()).collect();
                 names.reverse();
                 join(module, &names)
             }

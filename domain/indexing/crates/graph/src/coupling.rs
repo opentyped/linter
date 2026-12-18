@@ -40,10 +40,10 @@ impl Links {
     pub fn of(graph: &Graph) -> Self {
         let mut links = BTreeMap::new();
         for reference in graph.references.iter().filter(|reference| !reference.test) {
-            let from = graph.nodes[reference.from.index()].file;
+            let from = graph.declarations[reference.from.index()].file;
             let (to, sure) = match (reference.to, &reference.target) {
                 // Through a re-export, the file that declares it is the one meant.
-                (Some(node), _) => (graph.nodes[node.index()].file, true),
+                (Some(node), _) => (graph.declarations[node.index()].file, true),
                 (None, Target::File(file)) => (*file, false),
                 _ => continue,
             };

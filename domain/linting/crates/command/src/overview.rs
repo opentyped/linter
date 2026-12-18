@@ -113,7 +113,7 @@ impl Overview {
 /// How many lines `file` of `graph` has: where its first node, the file itself, ends. Of what no language reads, none
 /// are known.
 fn lines(graph: &Graph, file: &File) -> usize {
-    graph.nodes_of(file).first().map_or(0, |node| node.declaration.lines.last as usize)
+    graph.declarations_of(file).first().map_or(0, |node| node.syntax.lines.last as usize)
 }
 
 /// The layers of each file and of each it names, test code left out, of those `places` has by file: as the rule
@@ -123,7 +123,7 @@ fn uses<'a>(
     graph: &'a Graph,
     places: &'a [Vec<Instance>],
 ) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
-    let file = |node: DeclarationId| graph.nodes[node.index()].file;
+    let file = |node: DeclarationId| graph.declarations[node.index()].file;
     let named = move |reference: &Reference| {
         let to = match (reference.to, &reference.target) {
             (Some(node), _) => file(node),

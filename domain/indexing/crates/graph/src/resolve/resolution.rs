@@ -67,7 +67,7 @@ impl Resolution {
 
     /// The file at `file` of `files`, by the declaration that is the file itself where it has one.
     pub(crate) fn file(files: Files, file: u32) -> Self {
-        let nodes = &files.all[file as usize].nodes;
+        let nodes = &files.all[file as usize].declarations;
         if nodes.is_empty() {
             Self::Target(Target::File(file))
         } else {

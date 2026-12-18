@@ -4,23 +4,23 @@ use std::collections::HashMap;
 
 use lang::{DeclarationId, Kind};
 
-use crate::{Node, file::Files};
+use crate::{Declaration, file::Files};
 
 /// What each file declares, by its name and the names around it.
 pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), DeclarationId>);
 
 impl<'a> NestedMap<'a> {
-    /// Every node by its file, its name and those around it. What is in an `impl` is in its
+    /// Every declaration by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
     pub(crate) fn new(files: Files<'a>) -> Self {
         let mut declared = HashMap::new();
         for node in files
-            .nodes
+            .declarations
             .iter()
-            .filter(|node| !matches!(node.declaration.kind, Kind::Impl | Kind::File))
+            .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
             let mut names = files.names_of(node.id);
-            if let (1, Some(of)) = (names.len(), &node.declaration.signature.owner) {
+            if let (1, Some(of)) = (names.len(), &node.syntax.signature.owner) {
                 names.insert(0, of);
             }
             declared.entry((node.file, names)).or_insert_with(|| node.id);
@@ -41,8 +41,7 @@ impl<'a> NestedMap<'a> {
         from: DeclarationId,
         name: &str,
     ) -> Option<DeclarationId> {
-        let types =
-            |one: &&Node| one.declaration.kind.is_type() || one.declaration.kind == Kind::Impl;
+        let types = |one: &&Declaration| one.syntax.kind.is_type() || one.syntax.kind == Kind::Impl;
         files.upward(from).filter(types).find_map(|of| {
             let mut names = files.names_of(of.id);
             names.push(name);
