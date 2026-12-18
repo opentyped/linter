@@ -1,0 +1,21 @@
+name: interfaces
+about: Finds what several things of the code can be asked alike, and names it as one small interface, as io.Reader is.
+skills: [design/interfaces, design/concepts, design/naming]
+brief: |
+  Find in the code you judge the questions several things answer alike, and name each as the smallest interface,
+  so that what asks them is written once.
+
+  1. `outline` the code you judge: for each entity, what it can be asked, its methods and the functions that take it.
+  2. Look for the same question asked of several: methods of one name and shape on several types (`find` them by
+     name), the same work written again for each type (`like` finds it), a `match` over kinds that calls something
+     different for each, a function that takes a concrete type and uses one method of it. Look across levels too: a
+     list, its items and their parts.
+  3. For each, say what the question means in one sentence, true of every one that answers it. Where the meaning
+     differs, it is not one: leave it.
+  4. Prefer an interface the language already has (`Iterator`, `Display`, `From`, `io::Read`; `io.Reader`,
+     `fmt.Stringer`) to one of your own. A new one is one method where it can be, named as the field names it.
+  5. `show` the callers: which would be written once against it, and what goes away then. Where no caller gains,
+     leave it.
+  6. `note` each on the entities it unifies, the first of them carrying the whole: the interface, its method, who
+     has it, and which callers become one.
+  7. End with the one interface that would make the most code simpler, and why.
