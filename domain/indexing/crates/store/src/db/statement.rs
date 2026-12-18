@@ -1,11 +1,11 @@
-//! Statements as `SQLite` takes them: built, and never written as text.
+//! Statements built with sea-query, run on `SQLite`: how their values reach it.
 
 use anyhow::{Result, bail};
 use rusqlite::{Connection, ParamsFromIter, Row, params_from_iter, types};
 use sea_query::{Expr, IntoIden, Query, QueryStatementWriter, SqliteQueryBuilder, Value};
 
 /// `value`, as `SQLite` has it: of the kinds of value the store gives it, and no other.
-fn plain(value: Value) -> Result<types::Value> {
+fn value(value: Value) -> Result<types::Value> {
     let whole = |number: Option<i64>| number.map_or(types::Value::Null, types::Value::Integer);
     Ok(match value {
         Value::Bool(is) => whole(is.map(i64::from)),
@@ -19,8 +19,8 @@ fn plain(value: Value) -> Result<types::Value> {
 }
 
 /// `values`, as `SQLite` has them.
-fn plains(values: impl IntoIterator<Item = Value>) -> Result<ParamsFromIter<Vec<types::Value>>> {
-    Ok(params_from_iter(values.into_iter().map(plain).collect::<Result<Vec<_>>>()?))
+fn params(values: impl IntoIterator<Item = Value>) -> Result<ParamsFromIter<Vec<types::Value>>> {
+    Ok(params_from_iter(values.into_iter().map(value).collect::<Result<Vec<_>>>()?))
 }
 
 /// What `read` makes of each row of `query`.
@@ -31,13 +31,13 @@ pub(crate) fn rows<T>(
 ) -> Result<Vec<T>> {
     let (text, values) = query.build(SqliteQueryBuilder);
     let mut query = on.prepare_cached(&text)?;
-    Ok(query.query_map(plains(values)?, read)?.collect::<Result<_, _>>()?)
+    Ok(query.query_map(params(values)?, read)?.collect::<Result<_, _>>()?)
 }
 
 /// Has `change` made.
 pub(crate) fn run(on: &Connection, change: &impl QueryStatementWriter) -> Result<()> {
     let (text, values) = change.build(SqliteQueryBuilder);
-    on.prepare_cached(&text)?.execute(plains(values)?)?;
+    on.prepare_cached(&text)?.execute(params(values)?)?;
     Ok(())
 }
 
@@ -54,7 +54,7 @@ pub(crate) fn fill<const N: usize>(
     add.values([const { Value::Int(None) }; N].map(Expr::from))?;
     let mut add = on.prepare(&add.build(SqliteQueryBuilder).0)?;
     for row in rows {
-        add.execute(plains(row)?)?;
+        add.execute(params(row)?)?;
     }
     Ok(())
 }

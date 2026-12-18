@@ -30,7 +30,7 @@ pub(crate) use file::FileColumn;
 pub use files::Files;
 pub use id::Id;
 pub(crate) use kinds::CONTAINERS;
-use kinds::{CALLABLE, MEMBERS};
+use kinds::{CALLABLES, MEMBERS};
 pub use line::Line;
 pub use mention::Mention;
 use mention::MentionColumn;

@@ -85,7 +85,7 @@ impl Store {
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
             Declarations::replace(on, graph, &digests)?;
-            Usages::replace(on, graph)?;
+            Usages::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;
             if let Some(encoder) = encoder {
@@ -113,7 +113,7 @@ impl Store {
             && let Some(vector) = encoder.vectors(&[question.to_owned()]).pop()
         {
             let embeddings = Embeddings::from(&self.database);
-            fusion.add(embeddings.find_nearest(encoder.name(), &vector, Fusion::DEPTH)?);
+            fusion.add(embeddings.rank(encoder.name(), &vector, Fusion::DEPTH)?);
         }
         let found = fusion.ranked().into_iter().filter(|it| !CONTAINERS.contains(&it.kind));
         Ok(found.take(max).collect())

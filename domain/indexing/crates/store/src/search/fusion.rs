@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, HashSet};
 
 use crate::code::{Declaration, Id};
 
-/// How little the first places of a ranking differ: <https://dl.acm.org/doi/10.1145/1571941.1572114>.
-const EVEN: f64 = 20.0;
+/// The k of reciprocal rank fusion: how little the first places of a ranking differ.
+/// <https://dl.acm.org/doi/10.1145/1571941.1572114>
+const K: f64 = 20.0;
 
 /// What is found, by the rankings added: each counts for where it is in each ranking, and for where its file
 /// first is in each, so that two that are found in one file speak for both.
@@ -26,10 +27,10 @@ impl Fusion {
         let (mut seen, mut first) = (HashSet::new(), 0.0);
         for (place, one) in (0_u32..).zip(ranking) {
             if seen.insert(one.path.clone()) {
-                *self.files.entry(one.path.clone()).or_insert(0.0) += 1.0 / (EVEN + first);
+                *self.files.entry(one.path.clone()).or_insert(0.0) += 1.0 / (K + first);
                 first += 1.0;
             }
-            self.found.entry(one.id).or_insert((one, 0.0)).1 += 1.0 / (EVEN + f64::from(place));
+            self.found.entry(one.id).or_insert((one, 0.0)).1 += 1.0 / (K + f64::from(place));
         }
     }
 

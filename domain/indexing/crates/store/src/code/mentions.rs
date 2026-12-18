@@ -4,7 +4,7 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Order, Query, SelectStatement};
 
-use super::{CALLABLE, Declaration, DeclarationColumn, FileColumn, Mention, MentionColumn};
+use super::{Declaration, DeclarationColumn, FileColumn, Mention, MentionColumn};
 use crate::db::{Database, clear, fill, rows};
 
 /// All of them.
@@ -30,7 +30,7 @@ impl Mentions<'_> {
             return Ok(Vec::new());
         }
         let all = Self::named(one);
-        if CALLABLE.contains(&one.kind) {
+        if one.is_callable() {
             let is_called = Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true);
             let called = self.find(&all.clone().and_where(is_called).take())?;
             if !called.is_empty() {
@@ -58,7 +58,7 @@ impl Mentions<'_> {
 
     fn find(&self, query: &SelectStatement) -> Result<Vec<Mention>> {
         let read = |row: &rusqlite::Row| {
-            Ok(Mention { by: Declaration::read(row, 0)?, line: row.get(Declaration::PARTS)? })
+            Ok(Mention { by: Declaration::read(row, 0)?, line: row.get(Declaration::WIDTH)? })
         };
         self.database.read(|on| rows(on, query, read))
     }

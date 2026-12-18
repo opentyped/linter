@@ -3,7 +3,7 @@
 use rusqlite::Row;
 use sea_query::Iden;
 
-use super::{Declaration, Line, Target};
+use super::{Declaration, Id, Line, Target};
 
 /// One.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,11 +22,11 @@ impl Usage {
     /// The one of `row`: the [`Declaration::columns`] of who uses, its line, name, package and library, then
     /// those of what it is of.
     pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
-        let after = Declaration::PARTS;
+        let after = Declaration::WIDTH;
         let (package, library): (Option<String>, Option<String>) =
             (row.get(after + 2)?, row.get(after + 3)?);
         let of = after + 4;
-        let target = match (row.get::<_, Option<u32>>(of)?, package, library) {
+        let target = match (row.get::<_, Option<Id>>(of)?, package, library) {
             (Some(_), ..) => Target::Declaration(Declaration::read(row, of)?),
             (None, Some(package), _) => Target::Package(package),
             (None, None, Some(library)) => Target::Library(library),

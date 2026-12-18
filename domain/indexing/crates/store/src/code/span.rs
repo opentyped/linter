@@ -14,7 +14,7 @@ pub struct Span {
 impl Span {
     /// Whether `other` is on these lines.
     #[must_use]
-    pub fn around(self, other: Self) -> bool {
+    pub fn holds(self, other: Self) -> bool {
         self.first <= other.first && other.last <= self.last
     }
 }

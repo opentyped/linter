@@ -2,9 +2,9 @@
 
 use graph::Kind;
 use rusqlite::{Row, types::Type};
-use sea_query::{Alias, DynIden, Expr, ExprTrait as _, Iden, IntoIden};
+use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden};
 
-use super::{FileColumn, Id, Span};
+use super::{CALLABLES, FileColumn, Id, Span};
 
 /// One.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub struct Declaration {
 
 impl Declaration {
     /// How many columns of a row it is read from.
-    pub(crate) const PARTS: usize = 9;
+    pub(crate) const WIDTH: usize = 9;
 
     /// Where it is: its path, and its first line.
     #[must_use]
@@ -37,11 +37,17 @@ impl Declaration {
         format!("{}:{}", self.path, self.lines.first)
     }
 
+    /// Whether it can be called: a function or a method.
+    #[must_use]
+    pub fn is_callable(&self) -> bool {
+        CALLABLES.contains(&self.kind)
+    }
+
     /// Whether `other` is in it.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
         // Of two on the same lines, the one that comes later is in the other.
-        self.id < other.id && self.path == other.path && self.lines.around(other.lines)
+        self.id < other.id && self.path == other.path && self.lines.holds(other.lines)
     }
 
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
@@ -49,7 +55,7 @@ impl Declaration {
     pub(crate) fn columns(
         declaration: impl IntoIden,
         file: impl IntoIden,
-    ) -> [(DynIden, DynIden); Self::PARTS] {
+    ) -> [(DynIden, DynIden); Self::WIDTH] {
         let declaration = declaration.into_iden();
         let of = |column: DeclarationColumn| (declaration.clone(), column.into_iden());
         [
@@ -111,10 +117,5 @@ impl DeclarationColumn {
     /// Whether a declaration is in the file it is joined with.
     pub(crate) fn in_file() -> Expr {
         Expr::col((FileColumn::Table, FileColumn::Id)).equals((Self::Table, Self::File))
-    }
-
-    /// What a second declaration is called in a query that has one already, and its file.
-    pub(crate) fn second() -> (DynIden, DynIden) {
-        (Alias::new("second_declaration").into_iden(), Alias::new("second_file").into_iden())
     }
 }

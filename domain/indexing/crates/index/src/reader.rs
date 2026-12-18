@@ -36,11 +36,10 @@ impl Reader<'_> {
     /// The `max` things that are most like `one`, by what is written in them: of its kind, where a function
     /// and a method are one.
     pub(crate) fn like(self, one: &Declaration, max: usize) -> Result<Vec<Declaration>> {
-        let callable = |one: &Declaration| [Kind::Function, Kind::Method].contains(&one.kind);
         let text = self.0.folder.lines(&one.path, one.lines.into())?;
         let found = self.0.about(&text, max.saturating_mul(4))?.into_iter();
         let found = found.filter(|other| {
-            let same = other.kind == one.kind || callable(one) && callable(other);
+            let same = other.kind == one.kind || one.is_callable() && other.is_callable();
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
         });
         let found: Vec<Declaration> = found.take(max).collect();

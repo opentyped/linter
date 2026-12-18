@@ -31,12 +31,7 @@ fn bytes(vector: &[f32]) -> Vec<u8> {
 impl Embeddings<'_> {
     /// The `max` declarations whose text means the most nearly what `vector` does, as `model` made it, the
     /// nearest first.
-    pub(crate) fn find_nearest(
-        &self,
-        model: &str,
-        vector: &[f32],
-        max: u32,
-    ) -> Result<Vec<Declaration>> {
+    pub(crate) fn rank(&self, model: &str, vector: &[f32], max: u32) -> Result<Vec<Declaration>> {
         let far = Func::cust("vec_distance_cosine")
             .arg(Expr::col((EmbeddingColumn::Table, EmbeddingColumn::Vector)))
             .arg(bytes(vector));

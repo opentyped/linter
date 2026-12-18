@@ -6,8 +6,8 @@ use anyhow::{Result, bail};
 use graph::{Graph, Kind, Node};
 use rusqlite::Connection;
 use sea_query::{
-    Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement, Value,
-    extension::sqlite::SqliteBinOper,
+    Alias, Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
+    Value, extension::sqlite::SqliteBinOper,
 };
 
 use super::{
@@ -179,7 +179,7 @@ impl Declarations<'_> {
     pub fn find_unused(&self, directory: &str) -> Result<Vec<Declaration>> {
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
         // Of two that are called the same, which is meant may be for a system or a setting to say.
-        let (namesake, _) = DeclarationColumn::second();
+        let namesake = Alias::new("namesake").into_iden();
         let of = |column: DeclarationColumn| Expr::col((namesake.clone(), column.into_iden()));
         let by = || Expr::col((UsageColumn::Table, UsageColumn::By));
         let used = Query::select()
