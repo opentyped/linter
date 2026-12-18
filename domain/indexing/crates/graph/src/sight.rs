@@ -3,22 +3,22 @@
 use lang::Around;
 
 use crate::{
-    borders::Borders,
     declarations::{Declarations, Namespace},
     name::Role,
+    package::Packages,
     scope::{Scope, Site},
     whole::Whole,
 };
 
 /// The project from where a name is written.
 pub(crate) struct Sight<'i> {
-    borders: &'i Borders,
+    packages: &'i Packages<'i>,
     site: Site<'i>,
 }
 
 impl<'i> Sight<'i> {
-    pub(crate) const fn new(borders: &'i Borders, site: Site<'i>) -> Self {
-        Self { borders, site }
+    pub(crate) const fn new(packages: &'i Packages<'i>, site: Site<'i>) -> Self {
+        Self { packages, site }
     }
 
     const fn declarations(&self) -> &Declarations<'i> {
@@ -26,7 +26,7 @@ impl<'i> Sight<'i> {
     }
 
     fn sees(&self, file: u32) -> bool {
-        self.borders.sees(self.site.scope.node.file, file)
+        self.packages.sees(self.site.scope.node.file, file)
     }
 
     /// Every node that `name` is the whole name of, and that can be what `site` names.

@@ -10,7 +10,6 @@ use crate::{
     Name, Target,
     addresses::Addresses,
     ancestry::Ancestry,
-    borders::Borders,
     code::Code,
     meaning::Meaning,
     memo::{Memo, kept},
@@ -23,7 +22,6 @@ use crate::{
 /// Names that are looked up from the inside out.
 pub(crate) struct Anywhere<'i, 'a> {
     pub(crate) code: &'i Code<'a>,
-    pub(crate) borders: &'i Borders,
     pub(crate) addresses: &'i Addresses<'a>,
     /// What imports of everything are of, by where each is kept.
     pub(crate) sources: &'i Memo<usize, Vec<String>>,
@@ -31,7 +29,7 @@ pub(crate) struct Anywhere<'i, 'a> {
 
 impl<'i> Anywhere<'i, '_> {
     const fn sight<'s>(&'s self, site: Site<'s>) -> Sight<'s> {
-        Sight::new(self.borders, site)
+        Sight::new(&self.addresses.packages, site)
     }
 
     /// What `path` is at `site`, and its name in full; nothing when it is local.

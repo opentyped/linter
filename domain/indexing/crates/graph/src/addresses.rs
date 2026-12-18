@@ -4,13 +4,11 @@ use std::collections::{HashMap, HashSet};
 
 use lang::{Here, Language, Names};
 
-use manifest::Settings;
-
 use crate::{
     Graph, Package,
     language::Naming,
     module::{Modules, Place},
-    packages::Packages,
+    package::{Aliases, Packages},
     scope::Site,
 };
 
@@ -20,7 +18,7 @@ pub(crate) struct Addresses<'a> {
     graph: &'a Graph,
     pub(crate) packages: Packages<'a>,
     /// By family of languages, as `modules`.
-    settings: &'a HashMap<String, Settings>,
+    aliases: Aliases<'a>,
     modules: HashMap<&'a str, Modules>,
     /// The module each file is.
     of_files: Vec<String>,
@@ -43,7 +41,7 @@ impl<'a> Addresses<'a> {
         graph: &'a Graph,
         names: &'a [Names],
         packages: Packages<'a>,
-        settings: &'a HashMap<String, Settings>,
+        aliases: Aliases<'a>,
     ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
         let mut homes = Vec::with_capacity(graph.files.len());
@@ -57,7 +55,7 @@ impl<'a> Addresses<'a> {
             homes.push(home.unwrap_or_default());
         }
         asides(graph, &mut modules);
-        Self { graph, packages, settings, modules, of_files: homes }
+        Self { graph, packages, aliases, modules, of_files: homes }
     }
 
     /// The modules of `language`'s family.
@@ -77,7 +75,7 @@ impl<'a> Addresses<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.settings.get(site.language.family())?.find(&site.scope.file().path, text, find)
+        self.aliases.find(site.language, &site.scope.file().path, text, find)
     }
 
     /// The file at `path`, from the root.
@@ -152,7 +150,8 @@ impl<'a> Addresses<'a> {
             });
         }
         let text = parts.join(&imports.separator);
-        let (package, name) = self.packages.meant(site, &text)?;
+        let (package, name) =
+            self.packages.find_by_name(site.language, &site.scope.file().path, &text)?;
         let after = imports.split(&text[name..], &imports.separator);
         if let Some(files) = self.offered(package, &after.join(&imports.separator)) {
             let files = Some(files).filter(|files| !files.is_empty())?;

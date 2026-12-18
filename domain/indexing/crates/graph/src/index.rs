@@ -13,14 +13,13 @@ use crate::{
     ancestry::Ancestry,
     anywhere::Anywhere,
     arity::Arity,
-    borders::Borders,
     code::Code,
     declarations::{Declarations, Globals},
     imported::{Imported, from},
     meaning::Meaning,
     memo::{Memo, Opened, kept},
     name::Role,
-    packages::Packages,
+    package::{Aliases, Packages},
     parts::Parts,
     scope::{Scope, Site, only},
 };
@@ -29,7 +28,6 @@ use crate::{
 pub(crate) struct Index<'a> {
     pub(crate) code: Code<'a>,
     addresses: Addresses<'a>,
-    borders: Borders,
     /// What names came to with everything of something.
     opened: Memo<Opened, Option<Meaning>>,
     /// What imports of everything are of, by where each is kept.
@@ -44,9 +42,10 @@ impl<'a> Index<'a> {
         settings: &'a HashMap<String, Settings>,
     ) -> Self {
         let (declarations, given) = (Declarations::new(graph, names), HashMap::new());
-        let borders = Borders::new(graph, packages);
+        let files = graph.files.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
+        let packages = Packages::new(packages, files);
         let arity = Arity::new(graph, names);
-        let parts = Parts::new(graph, &declarations.wholes, &arity, &borders);
+        let parts = Parts::new(graph, &declarations.wholes, &arity, &packages);
         let mut index = Self {
             code: Code {
                 graph,
@@ -57,8 +56,7 @@ impl<'a> Index<'a> {
                 parts,
                 arity,
             },
-            addresses: Addresses::new(graph, names, Packages(packages), settings),
-            borders,
+            addresses: Addresses::new(graph, names, packages, Aliases(settings)),
             opened: Memo::new(graph.files.len()),
             sources: Memo::new(graph.files.len()),
         };
@@ -84,12 +82,7 @@ impl<'a> Index<'a> {
 
     /// Where none is.
     const fn anywhere(&self) -> Anywhere<'_, 'a> {
-        Anywhere {
-            code: &self.code,
-            borders: &self.borders,
-            addresses: &self.addresses,
-            sources: &self.sources,
-        }
+        Anywhere { code: &self.code, addresses: &self.addresses, sources: &self.sources }
     }
 
     /// The names of imports that are called what the imported file says.
@@ -124,7 +117,7 @@ impl<'a> Index<'a> {
                 .map(|(from, line, path)| self.beside_file(file, *from, *line, path));
             return names.named.iter().filter_map(find).chain(files).collect();
         }
-        let package = self.addresses.packages.0.iter().find(|package| package.path == file.path);
+        let package = self.addresses.packages.get_by_path(&file.path);
         package.map_or_else(Vec::new, |package| {
             let depends = |stated| self.depends(package, file.nodes.start, stated);
             let used = package.manifest.dependencies.iter();

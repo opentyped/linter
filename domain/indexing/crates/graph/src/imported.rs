@@ -86,7 +86,11 @@ impl<'i> Imported<'i, '_> {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
                         name: Name::of(imports, &binding.path, rest),
-                        target: self.addresses.packages.external(site, &binding.path),
+                        target: self.addresses.packages.external(
+                            site.language,
+                            &site.scope.file().path,
+                            &binding.path.text,
+                        ),
                     }],
                 }
             };
@@ -180,8 +184,19 @@ impl<'i> Imported<'i, '_> {
         let Some(place) = self.locate(site, path, more) else {
             // Which package of the project it is of is certain, where what it names there is not:
             // what that package offers may be there only once it is built.
-            let Some(own) = self.addresses.packages.meant(site, &path.text) else {
-                return Meaning::at(self.addresses.packages.external(site, path), None);
+            let Some(own) = self.addresses.packages.find_by_name(
+                site.language,
+                &site.scope.file().path,
+                &path.text,
+            ) else {
+                return Meaning::at(
+                    self.addresses.packages.external(
+                        site.language,
+                        &site.scope.file().path,
+                        &path.text,
+                    ),
+                    None,
+                );
             };
             let file = self.addresses.path(&own.0.path);
             let node = file.map(|file| self.code.graph.files[file as usize].nodes.start);
