@@ -7,37 +7,50 @@ use lang::Language;
 use word::path::parent;
 
 use crate::pack::manifests;
-use crate::{Pack, Tree, contract, members::Members};
+use crate::{Linking, Offers, Pack, Reach, Replacement, Tree, members::Members};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
+/// Paths are from the root.
 #[derive(Clone, Debug)]
 pub struct Workspace {
     /// The language they are of.
     pub language: Arc<Language>,
     /// The file's path.
     pub path: String,
-    /// What it says. Directories are from the root.
-    pub says: manifests::Workspace,
+    /// The packages it has.
     members: Members,
+    /// When it takes a member for what another member needs.
+    pub(crate) linking: Linking,
+    /// What its members may inherit.
+    pub offers: Offers,
+    /// What is taken instead, for every member.
+    pub replacements: Vec<Replacement>,
+    /// Whom what a member replaces is for.
+    pub(crate) reach: Reach,
 }
 
 impl Workspace {
     /// What the workspace file at `path` says, `pack` reading it.
     pub(crate) fn read(tree: Tree, pack: &Pack, path: &str) -> Result<Self> {
-        let says = pack.workspace(&tree.text(path)?).with_context(|| path.to_owned());
-        let mut says = says?;
-        contract::root_workspace(&mut says, parent(path));
-        Self::new(&pack.language, path, says)
+        let said = pack.workspace(&tree.text(path)?).with_context(|| path.to_owned())?;
+        Self::new(&pack.language, path, said)
     }
 
-    /// The one the file at `path` `says`, its paths from the root.
+    /// The one the file at `path` says is `said`, which writes its paths from its directory.
     pub(crate) fn new(
         language: &Arc<Language>,
         path: &str,
-        says: manifests::Workspace,
+        said: manifests::Workspace,
     ) -> Result<Self> {
-        let members = Members::new(parent(path), &says.members).with_context(|| path.to_owned())?;
-        Ok(Self { language: Arc::clone(language), path: path.to_owned(), says, members })
+        let manifests::Workspace { members, linking, mut offers, mut replacements, reach } = said;
+        let directory = parent(path);
+        let members = Members::new(directory, &members).with_context(|| path.to_owned())?;
+        let replaced = replacements.iter_mut().map(|one| &mut one.by);
+        for one in offers.iter_mut().map(|one| &mut one.dependency).chain(replaced) {
+            one.root(directory);
+        }
+        let (language, path) = (Arc::clone(language), path.to_owned());
+        Ok(Self { language, path, members, linking, offers, replacements, reach })
     }
 
     pub(crate) fn directory(&self) -> &str {

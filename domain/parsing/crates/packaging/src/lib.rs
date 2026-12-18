@@ -7,6 +7,7 @@ mod answer;
 mod config;
 mod contract;
 mod coverage;
+mod dependency;
 mod exports;
 mod glob;
 mod location;

@@ -16,8 +16,8 @@ pub struct Package {
     pub language: Arc<Language>,
     /// Its manifest's path.
     pub path: String,
-    /// What that says. Directories are from the root, and what it has from other manifests is
-    /// filled in.
+    /// What that says, with what it has from other manifests filled in. Directories are from the
+    /// root, but in what it says as a workspace: its Workspace has those.
     pub manifest: manifests::Package,
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<usize>,

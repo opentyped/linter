@@ -40,7 +40,7 @@ impl Ancestry {
             Some(Parent::At(_) | Parent::Elsewhere) => false,
             None => true,
         };
-        whole &= found.iter().all(|at| workspaces[*at].says.offers.is_whole());
+        whole &= found.iter().all(|at| workspaces[*at].offers.is_whole());
         Self { workspaces: found, whole }
     }
 
@@ -51,7 +51,7 @@ impl Ancestry {
         workspaces: &[Workspace],
     ) -> manifests::Package {
         let offers: Vec<&Offer> =
-            self.workspaces.iter().flat_map(|at| &workspaces[*at].says.offers).collect();
+            self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
         contract::stated(&mut manifest).for_each(|one| self.fill(one, &offers));
         manifest
     }

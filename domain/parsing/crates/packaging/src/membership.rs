@@ -53,7 +53,7 @@ impl<'a> Membership<'a> {
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
     pub(crate) fn links(&self, path: &str) -> Answer {
-        let mut links = self.workspaces_of(path).iter().map(|at| self.workspaces[*at].says.linking);
+        let mut links = self.workspaces_of(path).iter().map(|at| self.workspaces[*at].linking);
         match links.next() {
             Some(first) if links.all(|one| one == first) => Answer::from(first),
             _ => Answer::Unknown,
@@ -78,9 +78,9 @@ impl<'a> Membership<'a> {
         };
         let there: Vec<&Workspace> =
             around.into_iter().filter(|one| one.directory() == nearest).collect();
-        let said = there.iter().flat_map(|one| &one.says.replacements);
+        let said = there.iter().flat_map(|one| &one.replacements);
         let roots = self.manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
-        let joint = there.iter().any(|one| one.says.reach == Reach::Workspace);
+        let joint = there.iter().any(|one| one.reach == Reach::Workspace);
         let beside = self.manifests.into_iter().filter(|(one, _)| joint && self.beside(one, path));
         said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
     }

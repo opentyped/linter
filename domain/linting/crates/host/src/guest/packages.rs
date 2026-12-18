@@ -36,7 +36,7 @@ impl Host for Packages {
         let packages = graph.packages.iter().filter(|package| package.path == path);
         let workspaces = graph.workspaces.iter().filter(|workspace| workspace.path == path);
         let own = packages.flat_map(|package| &package.manifest.replacements);
-        let all = own.chain(workspaces.flat_map(|workspace| &workspace.says.replacements));
+        let all = own.chain(workspaces.flat_map(|workspace| &workspace.replacements));
         all.map(|one| Dependency::from(&one.by)).collect()
     }
 
@@ -50,7 +50,7 @@ impl Host for Packages {
                 let what = Dependency::from(&offer.dependency);
                 (workspace.path.clone(), Offer { name: offer.name.clone(), what })
             };
-            workspace.says.offers.iter().map(offer).collect::<Vec<_>>()
+            workspace.offers.iter().map(offer).collect::<Vec<_>>()
         };
         workspaces.flat_map(offers).collect()
     }

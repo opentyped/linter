@@ -3,38 +3,22 @@
 
 use word::path::along;
 
-use crate::pack::manifests::{self, Workspace};
-use crate::{Dependency, Source};
+use crate::Dependency;
+use crate::pack::manifests;
 
 /// Makes every path `manifest` writes, in `directory`, from the root, but those of its entries
-/// and its parent: those are followed where they are asked.
+/// and its parent, which are followed where they are asked, and those of the workspace it is,
+/// which is a Workspace of its own.
 pub(crate) fn root(manifest: &mut manifests::Package, directory: &str) {
     let layout = &mut manifest.layout;
     for one in layout.roots.iter_mut().chain(&mut layout.programs) {
         *one = along(directory, one);
     }
-    stated(manifest).for_each(|one| root_dependency(one, directory));
-    if let Some(workspace) = &mut manifest.workspace {
-        root_workspace(workspace, directory);
-    }
-}
-
-/// Makes every path `workspace` writes, in `directory`, from the root.
-pub(crate) fn root_workspace(workspace: &mut Workspace, directory: &str) {
-    let replaced = workspace.replacements.iter_mut().map(|one| &mut one.by);
-    for one in workspace.offers.iter_mut().map(|one| &mut one.dependency).chain(replaced) {
-        root_dependency(one, directory);
-    }
+    stated(manifest).for_each(|one| one.root(directory));
 }
 
 /// Every package `manifest` states it takes: what it needs, and what it takes instead.
 pub(crate) fn stated(manifest: &mut manifests::Package) -> impl Iterator<Item = &mut Dependency> {
     let replaced = manifest.replacements.iter_mut().map(|one| &mut one.by);
     manifest.dependencies.iter_mut().chain(replaced)
-}
-
-fn root_dependency(one: &mut Dependency, directory: &str) {
-    if let Source::Local(path) = &mut one.source {
-        *path = along(directory, path);
-    }
 }
