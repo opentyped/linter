@@ -1,0 +1,17 @@
+[package]
+name = "rule-slim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Most functions of a package are slim"
+
+[lib]
+name = "slim"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+sdk.workspace = true
+
+[lints]
+workspace = true
