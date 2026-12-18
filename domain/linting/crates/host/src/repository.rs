@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, path::PathBuf, sync::Arc};
+use std::{collections::BTreeSet, path::PathBuf};
 
 use graph::Graph;
 use spec::Spec;
@@ -10,7 +10,7 @@ pub struct Repository {
     /// Its arch.spec.
     pub spec: Spec,
     /// Its files and their code, as they were read.
-    pub graph: Arc<Graph>,
+    pub graph: Graph,
     /// The files Git does not track yet.
     pub untracked: BTreeSet<String>,
 }
