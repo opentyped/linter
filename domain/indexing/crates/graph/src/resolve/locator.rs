@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here, Import, Kind, Path, Root};
+use lang::{DeclarationId, Here, Kind, Path, Root};
 use word::path::{parent, within};
 
 use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
@@ -12,7 +12,7 @@ use crate::{
     Name, Origin,
     module::{Modules, Place},
     package::Packages,
-    symbol::{ImportMap, kept},
+    symbol::{Import, ImportMap},
 };
 
 /// Where `path`, written at `site` and wanted as `want`, leads; then `more` inside it.
@@ -95,15 +95,15 @@ pub(crate) fn file(resolver: &Resolver, site: Site, path: &Path) -> Option<u32> 
 
 /// Where a search through what files pass on was already.
 #[derive(Default)]
-pub(crate) struct Trail {
+pub(crate) struct Trail<'a> {
     places: HashSet<(u32, Vec<String>)>,
-    opened: HashSet<usize>,
+    opened: HashSet<Import<'a>>,
 }
 
-impl Trail {
+impl<'a> Trail<'a> {
     /// The declaration of another file that what `place` names is, where its files only pass it
     /// on; nothing when that is not one, or not certain.
-    fn follow(&mut self, resolver: &Resolver, place: &Place) -> Option<DeclarationId> {
+    fn follow(&mut self, resolver: &Resolver<'a>, place: &Place) -> Option<DeclarationId> {
         let (files, imports) = (resolver.files, &resolver.table.imports);
         for at in place.files.iter() {
             let file = &files.all[*at as usize];
@@ -112,7 +112,7 @@ impl Trail {
                 continue;
             }
             let names = files.declared_as(*at, &place.rest);
-            let to = |import: &Import, rest: &[String], trail: &mut Self| {
+            let to = |import: Import<'a>, rest: &[String], trail: &mut Self| {
                 let site = Site::new(files, import.declaration, language);
                 let place =
                     locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
@@ -126,7 +126,7 @@ impl Trail {
             let found: Vec<DeclarationId> = if given.is_empty() {
                 let opening = ImportMap::opening(files, root, &names[0]);
                 let opening = opening.filter(|one| one.passed);
-                let opening: Vec<&Import> = opening.filter(|one| self.open(one)).collect();
+                let opening: Vec<Import> = opening.filter(|one| self.open(*one)).collect();
                 opening.into_iter().filter_map(|one| to(one, &names, self)).collect()
             } else {
                 given.into_iter().filter_map(|one| to(one, &names[1..], self)).collect()
@@ -142,7 +142,7 @@ impl Trail {
     /// What `place` names that its files only pass on, and that is of no file here: as the last
     /// of them imports it, or each, when that is one of several. When several give all they have
     /// and any could have it, none is certain.
-    fn passed(&mut self, resolver: &Resolver, place: &Place) -> Vec<Origin> {
+    fn passed(&mut self, resolver: &Resolver<'a>, place: &Place) -> Vec<Origin> {
         let (files, imports) = (resolver.files, &resolver.table.imports);
         for at in place.files.iter() {
             let file = &files.all[*at as usize];
@@ -153,7 +153,7 @@ impl Trail {
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
             }
-            let from = |import: &Import, rest: &[String], trail: &mut Self| {
+            let from = |import: Import<'a>, rest: &[String], trail: &mut Self| {
                 let site = Site::new(files, import.declaration, language);
                 let (modules, packages) = (&resolver.modules, &resolver.packages);
                 match locate(modules, packages, site, import.bound(), rest) {
@@ -182,8 +182,8 @@ impl Trail {
 
     /// Whether `open`, an import of everything, is not being looked through yet. What is in it
     /// by a longer name is not: it would be asked what its own path is.
-    fn open(&mut self, open: &Import) -> bool {
-        self.opened.insert(kept(open))
+    fn open(&mut self, open: Import<'a>) -> bool {
+        self.opened.insert(open)
     }
 }
 

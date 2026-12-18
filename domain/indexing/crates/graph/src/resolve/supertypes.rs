@@ -8,7 +8,7 @@ use super::{Qualified, Resolver, Role, Site, Want};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
-pub(crate) type Look<'l> = dyn Fn(Site, Want, &Path) -> Option<DeclarationId> + 'l;
+pub(crate) type Look<'l, 'a> = dyn Fn(Site<'a>, Want, &Path) -> Option<DeclarationId> + 'l;
 
 /// One of the types a type extends, or theirs.
 pub(crate) enum Supertype {
@@ -32,7 +32,7 @@ enum Said {
 /// those a type is said to extend again not again.
 pub(crate) struct Supertypes<'r, 'a> {
     resolver: &'r Resolver<'a>,
-    look: &'r Look<'r>,
+    look: &'r Look<'r, 'a>,
     /// The types whose supertypes are given already.
     seen: HashSet<DeclarationId>,
     /// The parts of types whose supertypes are being given, each with how many of them were.
@@ -43,7 +43,11 @@ pub(crate) struct Supertypes<'r, 'a> {
 
 impl<'r, 'a> Supertypes<'r, 'a> {
     /// Those of the type `of`, each found by `look` as `resolver` knows the project.
-    pub(crate) fn of(resolver: &'r Resolver<'a>, of: DeclarationId, look: &'r Look<'r>) -> Self {
+    pub(crate) fn of(
+        resolver: &'r Resolver<'a>,
+        of: DeclarationId,
+        look: &'r Look<'r, 'a>,
+    ) -> Self {
         let (seen, pending) = (HashSet::new(), Vec::new());
         Self { resolver, look, seen, pending, entered: Some(of) }
     }
@@ -69,7 +73,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
-    fn read(resolver: &Resolver, look: &Look, part: DeclarationId, at: usize) -> Said {
+    fn read(resolver: &Resolver<'a>, look: &Look<'_, 'a>, part: DeclarationId, at: usize) -> Said {
         let files = resolver.files;
         let node = files.declaration(part);
         let file = &files.all[node.file as usize];

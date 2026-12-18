@@ -13,7 +13,7 @@ mod qualified;
 mod table;
 
 pub(crate) use arity::ArityMap;
-pub(crate) use import::{ImportMap, kept};
+pub(crate) use import::{Import, ImportMap};
 pub(crate) use member::MemberMap;
 pub(crate) use namespace::{Namespace, NamespaceMap};
 pub(crate) use nested::NestedMap;

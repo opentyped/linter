@@ -2,21 +2,21 @@
 
 use std::collections::HashMap;
 
-use lang::Import;
+use super::Import;
 
 use crate::file::Files;
 
 /// Of each package, by its directory, the imports every file of it has, each with the file it is
 /// written in: files in no package are one.
-pub(crate) struct PreludeMap<'a>(HashMap<Option<&'a str>, Vec<(u32, &'a Import)>>);
+pub(crate) struct PreludeMap<'a>(HashMap<Option<&'a str>, Vec<Import<'a>>>);
 
 impl<'a> PreludeMap<'a> {
     /// Those of `files`, each of the package `package` says it is in.
     pub(crate) fn new(files: Files<'a>, package: impl Fn(u32) -> Option<&'a str>) -> Self {
         let mut prelude: HashMap<_, Vec<_>> = HashMap::new();
-        for (at, names) in files.names.iter().enumerate() {
-            for import in names.imports.iter().filter(|one| one.shared) {
-                prelude.entry(package(at as u32)).or_default().push((at as u32, import));
+        for file in 0..files.all.len() as u32 {
+            for import in Import::of(files, file).filter(|one| one.shared) {
+                prelude.entry(package(file)).or_default().push(import);
             }
         }
         Self(prelude)
@@ -27,8 +27,8 @@ impl<'a> PreludeMap<'a> {
         &self,
         package: Option<&'a str>,
         file: u32,
-    ) -> impl Iterator<Item = &'a Import> {
+    ) -> impl Iterator<Item = Import<'a>> {
         let all = self.0.get(&package).into_iter().flatten();
-        all.filter(move |(at, _)| *at != file).map(|(_, import)| *import)
+        all.filter(move |import| import.file != file).copied()
     }
 }

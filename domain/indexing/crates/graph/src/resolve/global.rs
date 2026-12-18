@@ -5,24 +5,24 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Given, Import, Inheritance, Kind, Outer, Path, Root};
+use lang::{DeclarationId, Given, Inheritance, Kind, Outer, Path, Root};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
 use crate::{
     Declaration, Name,
-    symbol::{ImportMap, kept},
+    symbol::{Import, ImportMap},
 };
 
-/// What each import of everything is of, by its qualified name, by the file that asks and where the
-/// import is kept: found while one name is looked up.
+/// What each import of everything is of, by its qualified name, by the file that asks and the
+/// import: found while one name is looked up.
 #[derive(Default)]
-struct SourceMap(RefCell<HashMap<(u32, usize), Vec<String>>>);
+struct SourceMap<'a>(RefCell<HashMap<(u32, Import<'a>), Vec<String>>>);
 
 /// One chase through imports: those it has followed, and what imports of everything are of.
-struct Chase<'s> {
-    used: Vec<usize>,
-    sources: &'s SourceMap,
+struct Chase<'s, 'a> {
+    used: Vec<Import<'a>>,
+    sources: &'s SourceMap<'a>,
 }
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
@@ -43,10 +43,10 @@ pub(crate) fn look(
 
 /// What `path`, wanted as `want`, is at `site`, where `sources` says what imports of everything
 /// are of; nothing when it is local.
-fn find(
-    resolver: &Resolver,
-    sources: &SourceMap,
-    site: Site,
+fn find<'a>(
+    resolver: &Resolver<'a>,
+    sources: &SourceMap<'a>,
+    site: Site<'a>,
     want: Want,
     path: &Path,
 ) -> Option<Qualified> {
@@ -60,12 +60,12 @@ fn find(
 }
 
 /// Where `parts`, wanted as `want`, leads from `site`, on `chase`.
-fn lead(
-    resolver: &Resolver,
-    site: Site,
+fn lead<'a>(
+    resolver: &Resolver<'a>,
+    site: Site<'a>,
     want: Want,
     parts: &[String],
-    chase: &mut Chase,
+    chase: &mut Chase<'_, 'a>,
 ) -> Qualified {
     let (imports, sight) = (&site.language.definition.imports, Sight { resolver, site });
     let Some(first) = parts.first() else { return Qualified::named(Vec::new()) };
@@ -81,11 +81,11 @@ fn lead(
         }
         let given = gives(resolver, around, first);
         let itself = |one: &Import| want.role == Role::Path && split(site, one.bound()) == parts;
-        let given = given.filter(|one| !chase.used.contains(&kept(one)) && !itself(one));
+        let given = given.filter(|one| !chase.used.contains(one) && !itself(one));
         if let Some(import) = given {
-            chase.used.push(kept(import));
+            chase.used.push(import);
             let path = [split(site, import.bound()).as_slice(), &parts[1..]].concat();
-            return lead(resolver, site.import(import), want, &path, chase);
+            return lead(resolver, site.import(&import), want, &path, chase);
         }
         let Some(found) = inherited(resolver, chase.sources, want, around, first) else { continue };
         if !found.resolution.is_unknown() {
@@ -104,12 +104,12 @@ fn lead(
 
 /// `found`, what `parts` are at `site`; unless that is a field called as its type, of which the
 /// name may mean either: what is in an enum is of the type, and of others that is not known.
-fn either(
-    resolver: &Resolver,
-    site: Site,
+fn either<'a>(
+    resolver: &Resolver<'a>,
+    site: Site<'a>,
     parts: &[String],
     found: Qualified,
-    chase: &mut Chase,
+    chase: &mut Chase<'_, 'a>,
 ) -> Qualified {
     let imports = &site.language.definition.imports;
     let files = resolver.files;
@@ -141,9 +141,9 @@ fn either(
 
 /// What `name`, wanted as `want`, is of what `of` inherits, when that is a type; the types it
 /// extends are looked up where `sources` says what imports of everything are of.
-fn inherited(
-    resolver: &Resolver,
-    sources: &SourceMap,
+fn inherited<'a>(
+    resolver: &Resolver<'a>,
+    sources: &SourceMap<'a>,
     want: Want,
     of: &Declaration,
     name: &str,
@@ -151,7 +151,7 @@ fn inherited(
     let language = resolver.files.file(of.id).language.as_deref()?;
     let inherits = language.definition.imports.scope.inherited != Inheritance::Nothing;
     let types = inherits && want.role != Role::Path && of.syntax.kind.is_type();
-    let look = |site: Site, want: Want, path: &Path| {
+    let look = |site: Site<'a>, want: Want, path: &Path| {
         find(resolver, sources, site, want, path)?.resolution.declaration()
     };
     types.then(|| Supertypes::of(resolver, of.id, &look).member(want, language, name)).flatten()
@@ -160,12 +160,12 @@ fn inherited(
 /// What `parts`, written at `site` and wanted as `want`, is from outside its file: of what is
 /// imported with everything of something, beside the file in its namespaces, or by its qualified
 /// name.
-fn elsewhere(
-    resolver: &Resolver,
-    site: Site,
+fn elsewhere<'a>(
+    resolver: &Resolver<'a>,
+    site: Site<'a>,
     want: Want,
     parts: &[String],
-    chase: &Chase,
+    chase: &Chase<'_, 'a>,
 ) -> Qualified {
     let (scope, sight) = (site.language.definition.imports.scope, Sight { resolver, site });
     if scope.around == Outer::All {
@@ -174,7 +174,7 @@ fn elsewhere(
     // Where modules are in no other, only a function comes with everything of one.
     let comes = scope.around != Outer::Nothing || (parts.len() == 1 && want.role == Role::Value);
     let opens = ImportMap::opening(site.files, site.from, &parts[0]);
-    let opens = opens.filter(|one| comes && !chase.used.contains(&kept(one)));
+    let opens = opens.filter(|one| comes && !chase.used.contains(one));
     let sources: Vec<Vec<String>> =
         opens.map(|open| source_of(resolver, site, open, chase.sources)).collect();
     // Of two that give it, neither is certain.
@@ -209,28 +209,33 @@ fn elsewhere(
 
 /// What `open`, an import of everything written where `site` is, is of, by its qualified name,
 /// as `sources` has it or finds it.
-fn source_of(resolver: &Resolver, site: Site, open: &Import, sources: &SourceMap) -> Vec<String> {
-    let key = (site.files.file_of(site.from), kept(open));
+fn source_of<'a>(
+    resolver: &Resolver<'a>,
+    site: Site<'a>,
+    open: Import<'a>,
+    sources: &SourceMap<'a>,
+) -> Vec<String> {
+    let key = (site.files.file_of(site.from), open);
     if let Some(name) = sources.0.borrow().get(&key) {
         return name.clone();
     }
     let path = split(site, open.bound());
     // As written, for one that its own path leads through.
     sources.0.borrow_mut().insert(key, path.clone());
-    let mut chase = Chase { used: vec![kept(open)], sources };
-    let Qualified { path, .. } = lead(resolver, site.import(open), Want::PATH, &path, &mut chase);
+    let mut chase = Chase { used: vec![open], sources };
+    let Qualified { path, .. } = lead(resolver, site.import(&open), Want::PATH, &path, &mut chase);
     sources.0.borrow_mut().insert(key, path.clone());
     path
 }
 
 /// What `parts`, wanted as `want`, is at `site`, from outside its file: of the namespaces around
 /// it, the innermost first, or of what is imported, on `chase`.
-fn nested(
-    resolver: &Resolver,
-    site: Site,
+fn nested<'a>(
+    resolver: &Resolver<'a>,
+    site: Site<'a>,
     want: Want,
     parts: &[String],
-    chase: &Chase,
+    chase: &Chase<'_, 'a>,
 ) -> Qualified {
     let (space, sight) = (site.namespace(), Sight { resolver, site });
     let mut around = (0..=space.len()).rev().filter_map(|end| {
@@ -247,9 +252,8 @@ fn nested(
     let file = resolver.files.root(site.files.file_of(site.from));
     let prelude = prelude(resolver, site);
     let opens = ImportMap::opening(site.files, site.from, &parts[0]).chain(prelude);
-    let opens = opens.filter(|one| {
-        matches!(one.gives, Given::Everything(_)) && !chase.used.contains(&kept(one))
-    });
+    let opens =
+        opens.filter(|one| matches!(one.gives, Given::Everything(_)) && !chase.used.contains(one));
     let (mut given, mut inner) = (Vec::new(), false);
     for open in opens {
         let source = source_of(resolver, site, open, chase.sources);
@@ -271,7 +275,7 @@ fn nested(
 }
 
 /// The imports that every file of the package `site` is in has, but its own.
-fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a Import> {
+fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = Import<'a>> {
     let path = &site.file().path;
     let around = resolver.packages.around(site.language, path);
     let own = around.first().map(|one| one.directory());
@@ -280,12 +284,12 @@ fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = &'a 
 
 /// What `name` stands for in every file of the package `site` is in, in its parts.
 fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<String>> {
-    let is = |one: &&Import| one.name() == Some(name);
+    let is = |one: &Import| one.name() == Some(name);
     prelude(resolver, site).find(is).map(|one| split(site, one.bound()))
 }
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
-fn gives<'a>(resolver: &Resolver<'a>, from: &Declaration, name: &str) -> Option<&'a Import> {
+fn gives<'a>(resolver: &Resolver<'a>, from: &Declaration, name: &str) -> Option<Import<'a>> {
     let given = resolver.table.imports.given(from.id, name);
     given.into_iter().find(|one| one.name().is_some())
 }

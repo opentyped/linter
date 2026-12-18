@@ -19,7 +19,7 @@ use crate::{
     named::Named,
     package::Packages,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
-    symbol::{ImportMap, PreludeMap, Table},
+    symbol::{Import, ImportMap, PreludeMap, Table},
 };
 
 pub(crate) use typed::{Part, Typed};
@@ -75,24 +75,22 @@ fn resolver<'a>(
     let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
     let borders = Borders::new(all, paths);
     let (packages, modules) = (Packages::new(all, aliases), Modules::new(files));
-    let nameless = |at, of| nameless(files, &modules, &packages, at, of);
+    let nameless = |import| nameless(files, &modules, &packages, import);
     let imports = ImportMap::new(files, nameless);
     let prelude = PreludeMap::new(files, |at| packages.directory_of(&files.all[at as usize]));
     let table = Table::new(files, imports, prelude, |file| borders.bound(file));
     Resolver::new(files, table, modules, packages, borders)
 }
 
-/// The name the import `of` in the file at `at` of `files` gives where it gives what the file it
-/// imports calls itself: the namespace of that file, as `modules` and `packages` find it.
+/// The name `import`, of `files`, gives where it gives what the file it imports calls itself: the
+/// namespace of that file, as `modules` and `packages` find it.
 fn nameless<'a>(
     files: Files<'a>,
     modules: &Modules,
     packages: &Packages,
-    at: u32,
-    of: usize,
+    import: Import,
 ) -> Option<&'a str> {
-    let import = &files.names[at as usize].imports[of];
-    let language = files.all[at as usize].language.as_ref()?;
+    let language = files.all[import.file as usize].language.as_ref()?;
     let site = Site::new(files, import.declaration, language);
     let place = locate(modules, packages, site, import.bound(), &[])?;
     files.names[place.files[0] as usize].namespace()

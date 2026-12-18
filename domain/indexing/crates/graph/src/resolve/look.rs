@@ -2,10 +2,10 @@
 //! modules, and by its qualified name where none is.
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here, Import, Path};
+use lang::{DeclarationId, Here, Path};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
-use crate::Name;
+use crate::{Name, symbol::Import};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(
@@ -100,7 +100,7 @@ fn settle(
         Binding::Unknown => Some(Resolution::UNKNOWN),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
-            Some(locator::lead(resolver, site.import(one), Want::PATH, one.bound(), &parts[1..]))
+            Some(locator::lead(resolver, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
         }
         Binding::Globs(globs) => open_in(resolver, site, &globs, parts),
         Binding::Inherited => inherited(resolver, site, want, &parts[0]),
@@ -123,7 +123,7 @@ fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<
 fn open_in(
     resolver: &Resolver,
     site: Site,
-    opens: &[&Import],
+    opens: &[Import],
     parts: &[String],
 ) -> Option<Resolution> {
     let opened = opens

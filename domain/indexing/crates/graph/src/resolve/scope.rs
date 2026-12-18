@@ -74,7 +74,7 @@ impl<'a> Scope<'a> {
                 .imports
                 .innermost(files, *from, &parts[0])
                 .first()
-                .map_or(Binding::Unbound, |one| Binding::Imported(one)),
+                .map_or(Binding::Unbound, |one| Binding::Imported(*one)),
             Self::Module(from) => Self::enclosing(resolver, *from, parts),
             Self::Siblings(place) => Binding::declared(place.declared(files, &table.nested)),
             Self::Globs(from) => {
