@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Index;
 use anyhow::{Result, ensure};
-use store::{Declaration, Dependent, Note, note};
+use store::{Declaration, Dependent, Note};
 
 use crate::{
     Found, Query,
@@ -84,9 +84,9 @@ fn named(reader: Reader, name: &str, max: u32) -> Result<Found> {
 /// Keeps what `by` has to say of `one`.
 fn noted(reader: Reader, one: &Declaration, text: &str, by: &str) -> Result<Found> {
     ensure!(!text.trim().is_empty(), "there is nothing to note");
-    let symbol = one.qualified.clone();
+    let (path, qualified) = (one.path.clone(), one.qualified.clone());
     let (author, text) = (by.to_owned(), text.to_owned());
-    note::db::add(&reader.0.store, &Note { path: one.path.clone(), symbol, author, text })?;
+    reader.0.store.notes().add(&Note { path, qualified, author, text })?;
     Ok(Found::Noted { noted: one.place() })
 }
 

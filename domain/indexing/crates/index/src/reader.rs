@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::Index;
 use anyhow::{Result, ensure};
 use graph::Kind;
-use store::{Declaration, Note, note};
+use store::{Declaration, Note};
 
 use crate::found::{Around, Noted, Use};
 
@@ -63,11 +63,12 @@ impl Reader<'_> {
 
     /// What was noted on `one`: of a file, also on what is in it.
     pub(crate) fn notes(self, one: &Declaration) -> Result<Vec<String>> {
-        let all = note::db::of(&self.0.store, &one.path)?;
-        let of = all.iter().filter(|note| one.kind == Kind::File || note.symbol == one.qualified);
-        let says = |Note { symbol, author, text, .. }: &Note| match symbol.as_str() {
+        let all = self.0.store.notes().find_of(&one.path)?;
+        let of =
+            all.iter().filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
+        let says = |Note { qualified, author, text, .. }: &Note| match qualified.as_str() {
             "" => format!("{author}: {text}"),
-            _ => format!("{author} on {symbol}: {text}"),
+            _ => format!("{author} on {qualified}: {text}"),
         };
         Ok(of.map(says).collect())
     }
@@ -82,14 +83,14 @@ impl Reader<'_> {
                 || path == within
                 || path.strip_prefix(within).is_some_and(|rest| rest.starts_with('/'))
         };
-        for note in note::db::every(store)?.into_iter().filter(|note| inside(&note.path)) {
+        for note in store.notes().find_all()?.into_iter().filter(|note| inside(&note.path)) {
             if !places.contains_key(&note.path) {
                 let there = store.declarations().find_in_file(&note.path)?;
                 let names = there.into_iter().map(|one| one.qualified);
                 places.insert(note.path.clone(), names.collect::<BTreeSet<String>>());
             }
-            let gone = !places[&note.path].contains(&note.symbol);
-            noted.push(Noted { of: note.at(), author: note.author, text: note.text, gone });
+            let gone = !places[&note.path].contains(&note.qualified);
+            noted.push(Noted { of: note.anchor(), author: note.author, text: note.text, gone });
         }
         Ok(noted)
     }

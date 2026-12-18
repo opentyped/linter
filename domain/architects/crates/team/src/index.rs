@@ -1,6 +1,5 @@
 use anyhow::Result;
 use source::Cache;
-use store::note;
 
 use crate::{Subject, architect::Name, repository::Path};
 
@@ -42,10 +41,10 @@ impl Index {
         let files = match subject {
             Subject::Directory(path) => self.code(path)?,
             Subject::Whole => {
-                let notes = note::db::by(&self.0.store, name.as_ref())?;
+                let notes = self.0.store.notes().find_by(name.as_ref())?;
                 notes.iter().map(|it| it.path.clone()).collect()
             }
         };
-        note::db::forget(&self.0.store, name.as_ref(), &files)
+        self.0.store.notes().forget(name.as_ref(), &files)
     }
 }

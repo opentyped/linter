@@ -5,17 +5,18 @@
 
 mod code;
 mod db;
-mod models;
+mod note;
+mod notes;
 mod reading;
 mod search;
 mod store;
-mod tables;
 
 pub use code::{
     Declaration, Declarations, Dependent, File, Files, Id, Line, Mention, Mentions, Reach, Span,
     Target, Usage, Usages,
 };
-pub use models::note::{self, Note};
+pub use note::Note;
+pub use notes::Notes;
 pub use reading::Reading;
 pub use search::Encoder;
 pub use store::Store;

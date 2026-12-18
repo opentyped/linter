@@ -2,15 +2,22 @@ use std::{collections::BTreeMap, path::Path};
 
 use anyhow::Result;
 use rusqlite::Connection;
-use sea_query::{Expr, ExprTrait as _, Query};
+use sea_query::{Expr, ExprTrait as _, Iden, Query};
 
 use crate::{
-    Reading,
+    Notes, Reading,
     code::{CONTAINERS, Declaration, Declarations, Digest, Files, Mentions, Reach, Usages},
     db::{Database, rows, run},
     search::{Embeddings, Encoder, Fusion, Postings},
-    tables::StampColumn,
 };
+
+/// The table of what the code was read as, in one row, and its column.
+#[derive(Clone, Copy, Iden)]
+#[iden = "stamp"]
+enum StampColumn {
+    Table,
+    Text,
+}
 
 /// Has the code be of `stamp`, and of no other.
 fn stamp(on: &Connection, stamp: &str) -> Result<()> {
@@ -58,7 +65,7 @@ impl Store {
             .from(StampColumn::Table)
             .and_where(Expr::col(StampColumn::Text).eq(stamp))
             .take();
-        self.read(|on| Ok(!rows(on, &query, |_| Ok(()))?.is_empty()))
+        self.database.read(|on| Ok(!rows(on, &query, |_| Ok(()))?.is_empty()))
     }
 
     /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
@@ -142,13 +149,9 @@ impl Store {
         Reach::from(&self.database)
     }
 
-    /// Has `change` made as a whole, or not at all.
-    pub(crate) fn write(&self, change: impl FnOnce(&Connection) -> Result<()>) -> Result<()> {
-        self.database.write(change)
-    }
-
-    /// What `ask` finds.
-    pub(crate) fn read<T>(&self, ask: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        self.database.read(ask)
+    /// What was said of the code.
+    #[must_use]
+    pub fn notes(&self) -> Notes<'_> {
+        Notes::from(&self.database)
     }
 }

@@ -3470,7 +3470,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "source",
- "store",
 ]
 
 [[package]]
