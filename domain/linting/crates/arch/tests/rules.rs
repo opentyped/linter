@@ -56,7 +56,7 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
 /// Who adds a rule has what it says of itself, and nothing else, to write its line by.
 #[test]
 fn each_says_how_it_is_used() -> Result<()> {
-    let engine = source::runtime::start()?;
+    let engine = source::wasm::runtime::start()?;
     for rule in rules(Path::new("domain/linting/rules"))? {
         let name = rule.rsplit('/').next().unwrap_or_default();
         let wasm = root().join(format!("target/wasm32-wasip2/release/{name}.wasm"));

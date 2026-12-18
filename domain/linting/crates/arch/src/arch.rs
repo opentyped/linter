@@ -9,7 +9,10 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use lang::Definition;
-use source::{Cache, Entries, Location, PinMap, Repository, Root, Sha256};
+use source::{
+    Cache, Entries, Repository, Root, Sha256,
+    wasm::{Location, PinMap},
+};
 use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{

@@ -9,7 +9,10 @@ use lang::{Definition, Language, definition::Packaging};
 use packaging::Pack;
 
 pub use self::builtins::Builtins;
-use crate::{Cache, Location, Pin, Root, runtime::Engine};
+use crate::{
+    Cache, Root,
+    wasm::{Location, Pin, runtime::Engine},
+};
 
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Clone)]

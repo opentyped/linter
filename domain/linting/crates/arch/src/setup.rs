@@ -5,8 +5,11 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{
-    Code, Entries, Entry, Installation, Languages, Location, PinMap, Selection,
-    runtime::{self, Engine},
+    Code, Entries, Entry, Installation, Languages, Selection,
+    wasm::{
+        Location, PinMap,
+        runtime::{self, Engine},
+    },
 };
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 

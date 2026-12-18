@@ -16,7 +16,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 
 pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
-use crate::{Builtins, Cache, Entry, Languages, Root, runtime::Engine};
+use crate::{Builtins, Cache, Entry, Languages, Root, wasm::runtime::Engine};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.

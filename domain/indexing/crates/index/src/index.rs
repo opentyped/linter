@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Repository, Root, runtime};
+use source::{Cache, Code, Repository, Root, wasm::runtime};
 use store::{Declaration, Directory, Snapshot, Store};
 
 use crate::{

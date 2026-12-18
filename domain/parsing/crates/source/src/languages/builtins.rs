@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result};
 use include_dir::{Dir, File, include_dir};
 use lang::Definition;
 
-use crate::{Location, Sha256};
+use crate::{Sha256, wasm::Location};
 
 /// The files of the definitions a program was built with, as they were then: what each names may
 /// be beside it.
