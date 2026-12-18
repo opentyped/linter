@@ -42,10 +42,7 @@ use self::{
     tested::Tested,
     text::Text,
 };
-use crate::{
-    Language, Unit,
-    language::{Capture, Dialect},
-};
+use crate::{Language, Unit, language::Dialect};
 
 /// What `tree`, the syntax of `text`, says, read with `dialect` of `language`; `stem` is the
 /// file's name without its extension. Each step takes what those before it made.
@@ -58,7 +55,7 @@ pub(crate) fn read(
 ) -> Unit {
     let matches = Matches::of(dialect, tree, text);
     let text = Text { language, text };
-    let declarations = declarations(text, &matches, stem);
+    let declarations = Declarations::read(text, &matches, stem);
     let tested = Tested::of(&matches);
     Unit {
         pieces: pieces(text, &matches, &declarations),
@@ -71,24 +68,4 @@ pub(crate) fn read(
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }
-}
-
-/// The declarations `matches` capture in `text`, called `stem`, with all that is said of each:
-/// what is written in clauses made one, where each starts with its comments, the owner of each
-/// member, what of each is test code, and the type each makes.
-fn declarations(text: Text, matches: &Matches, stem: &str) -> Declarations {
-    let regions = Region::all(matches, |capture| match capture {
-        Capture::Kind(kind) => Some(kind),
-        _ => None,
-    });
-    let (mut declarations, map) = Declarations::declare(text, stem, &regions);
-    declarations.describe(text, matches, &map);
-    if text.language.definition.syntax.clauses {
-        declarations.join_clauses();
-    }
-    declarations.lead(text, matches);
-    declarations.own();
-    declarations.count_tests();
-    declarations.make(text, matches);
-    declarations
 }
