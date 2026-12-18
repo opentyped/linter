@@ -6,7 +6,8 @@ use anyhow::{Context as _, Result};
 
 use word::path::within;
 
-use crate::{Dependency, Manifest, Offer, Packager, Parent, Purpose, Replacement, Source, Version};
+use crate::answer::Answer;
+use crate::{Dependency, Manifest, Offer, Pack, Parent, Purpose, Replacement, Source, Version};
 use crate::{Ecosystem, Package, Workspace};
 
 /// Fills in what each of `packages` has from others and from `workspaces`. After it each
@@ -27,10 +28,10 @@ pub(crate) fn settle(
     let known = packages.to_vec();
     for (package, own) in packages.iter_mut().zip(&known) {
         let of = ecosystems.iter().find(|one| package.speaks(&one.language));
-        let reader = &of.context("nothing knows its packages")?.packager;
+        let reader = &of.context("nothing knows its packages")?.pack;
         let others = known.iter().filter(|one| one.speaks(&package.language)).collect();
         let instead = instead(own, &known, workspaces);
-        let others = Neighbors { own, packages: others, instead, packager: reader };
+        let others = Neighbors { own, packages: others, instead, pack: reader };
         stated(&mut package.manifest).try_for_each(|one| others.mean(one))?;
     }
     Ok(())
@@ -91,7 +92,7 @@ struct Neighbors<'a> {
     packages: Vec<&'a Package>,
     /// What it takes instead of what it asks for.
     instead: Vec<Replacement>,
-    packager: &'a Packager,
+    pack: &'a Pack,
 }
 
 impl Neighbors<'_> {
@@ -138,15 +139,16 @@ impl Neighbors<'_> {
                 continue;
             }
             let of = match &it.of {
-                Version::Unsaid => Some(true),
-                Version::Is(_) => Some(it.of == one.version),
-                Version::Unknown => None,
+                Version::Unsaid => Answer::Yes,
+                Version::Is(_) if it.of == one.version => Answer::Yes,
+                Version::Is(_) => Answer::No,
+                Version::Unknown => Answer::Unknown,
             };
-            let is = if it.fitting { self.suits(&it.by, &one.version)? } else { Some(true) };
-            match (of, is) {
-                (Some(false), _) | (_, Some(false)) => continue,
-                (Some(true), Some(true)) => one.source = source,
-                _ => one.source = Source::Unknown,
+            let is = if it.fitting { self.suits(&it.by, &one.version)? } else { Answer::Yes };
+            match of.and(is) {
+                Answer::No => continue,
+                Answer::Yes => one.source = source,
+                Answer::Unknown => one.source = Source::Unknown,
             }
             break;
         }
@@ -154,12 +156,12 @@ impl Neighbors<'_> {
     }
 
     /// Whether what `by` is here is what `needed` asks for, when that is known.
-    fn suits(&self, by: &Dependency, needed: &Version) -> Result<Option<bool>> {
-        let Source::Directory(path) = &by.source else { return Ok(None) };
+    fn suits(&self, by: &Dependency, needed: &Version) -> Result<Answer> {
+        let Source::Directory(path) = &by.source else { return Ok(Answer::Unknown) };
         let here = self.packages.iter().find(|it| it.directory() == path);
         match (here.map(|it| &it.manifest.version), needed) {
-            (Some(Version::Is(own)), Version::Is(needed)) => self.packager.fits(Some(own), needed),
-            _ => Ok(None),
+            (Some(Version::Is(own)), Version::Is(needed)) => self.pack.fits(Some(own), needed),
+            _ => Ok(Answer::Unknown),
         }
     }
 
@@ -171,10 +173,10 @@ impl Neighbors<'_> {
             Version::Unknown => return Ok(Source::Unknown),
         };
         let Version::Is(needed) = needed else { return Ok(Source::Unknown) };
-        Ok(match (self.packager.fits(own, needed)?, self.own.links) {
-            (Some(true), Some(true)) => Source::Directory(it.directory().to_owned()),
-            (Some(false), _) | (_, Some(false)) => Source::Registry,
-            _ => Source::Unknown,
+        Ok(match self.pack.fits(own, needed)?.and(Answer::from(self.own.links)) {
+            Answer::Yes => Source::Directory(it.directory().to_owned()),
+            Answer::No => Source::Registry,
+            Answer::Unknown => Source::Unknown,
         })
     }
 }

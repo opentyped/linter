@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result};
 use lang::Language;
 
-use crate::Packager;
+use crate::Pack;
 use crate::{Package, Project, Workspace, pattern::Pattern};
 
 /// What knows the packages of one language.
@@ -12,7 +12,7 @@ pub struct Ecosystem {
     /// The language.
     pub language: Arc<Language>,
     /// What reads its manifests.
-    pub packager: Arc<Packager>,
+    pub pack: Arc<Pack>,
 }
 
 impl Ecosystem {
@@ -34,7 +34,7 @@ impl Ecosystem {
         let mut workspaces: Vec<Workspace> = roots.collect::<Result<_>>()?;
         let files = packaging.workspace.as_deref().map(called).transpose()?;
         for (path, text) in files.into_iter().flatten() {
-            let says = self.packager.gather(&text).with_context(|| path.clone())?;
+            let says = self.pack.workspace(&text).with_context(|| path.clone())?;
             workspaces.push(Workspace::new(&self.language, &path, says)?);
         }
         Ok((packages, workspaces))
@@ -56,7 +56,7 @@ impl Ecosystem {
     }
 
     fn package(&self, path: &str, text: &str, above: &[String]) -> Result<Package> {
-        let manifest = self.packager.read(text, above).with_context(|| path.to_owned())?;
+        let manifest = self.pack.manifest(text, above).with_context(|| path.to_owned())?;
         Ok(Package::new(&self.language, path, manifest))
     }
 }

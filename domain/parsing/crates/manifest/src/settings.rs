@@ -94,9 +94,8 @@ fn says(
         return Ok((directory, nothing()));
     }
     seen.push(path.to_owned());
-    let own = of.packager.aliases(name, &project.text(path)?);
-    let own = own.with_context(|| path.to_owned())?;
-    let mut own = own.unwrap_or_else(nothing);
+    let own = of.pack.names(name, &project.text(path)?);
+    let mut own = own.with_context(|| path.to_owned())?;
     let covers = &mut own.covers;
     let covers = [&mut covers.files, &mut covers.include, &mut covers.exclude];
     let spots = covers.into_iter().flatten().flatten().chain(&mut own.base);

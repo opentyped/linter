@@ -4,7 +4,7 @@ use anyhow::{Context as _, Result, anyhow, ensure};
 use include_dir::{Dir, File, include_dir};
 use lang::{Definition, Language, Packaging};
 use manifest::Ecosystem;
-use manifest::Packager;
+use manifest::Pack;
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
 use crate::{Modules, digest};
@@ -76,9 +76,9 @@ impl Languages {
             let language = Language::new(&engine, definition, grammar)?;
             if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
                 let wasm = modules.beside(&path, module, sha256.as_deref())?;
-                let packager = Packager::load(&engine, &wasm).with_context(|| module.clone())?;
+                let pack = Pack::load(&engine, &wasm).with_context(|| module.clone())?;
                 let language = Arc::clone(&language);
-                ecosystems.push(Ecosystem { language, packager: Arc::new(packager) });
+                ecosystems.push(Ecosystem { language, pack: Arc::new(pack) });
             }
             all.push(language);
         }
