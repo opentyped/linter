@@ -23,7 +23,7 @@ impl Location {
     /// Where the index of the repository at `root` is kept: in its `arch/` where that is a place for it, and else
     /// in `cache`.
     pub(crate) fn of(root: &Path, cache: &Cache) -> Self {
-        if Self::is_claimed(root) { Self::arch(root) } else { Self::cache(root, cache) }
+        if Self::has_arch(root) { Self::arch(root) } else { Self::cache(root, cache) }
     }
 
     /// The one in the `arch/` of the repository at `root`.
@@ -36,9 +36,9 @@ impl Location {
         Self::Cache(cache.0.join("indexes").join(digest(root.as_os_str().as_encoded_bytes())))
     }
 
-    /// Whether `directory` has a place for an index: its `arch/` holds what it is held to, or an index. A directory
-    /// `arch/` of other things is no such place.
-    pub(crate) fn is_claimed(directory: &Path) -> bool {
+    /// Whether `directory` has an `arch/` of its own, and with it a place for an index: one that holds what the
+    /// repository is held to, or an index. A directory `arch/` of other things is none.
+    pub(crate) fn has_arch(directory: &Path) -> bool {
         ["arch.spec", Store::FILE].iter().any(|file| directory.join(ARCH).join(file).is_file())
     }
 

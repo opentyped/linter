@@ -169,6 +169,6 @@ impl Index {
 /// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
 fn repository(directory: &Path) -> Result<Folder> {
     let top = Files::root(directory)?;
-    let has_place = |above: &Path| Location::is_claimed(above) || above == top;
+    let has_place = |above: &Path| Location::has_arch(above) || above == top;
     Folder::find(directory, has_place)?.context("it is in no directory")
 }
