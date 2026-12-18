@@ -43,7 +43,7 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
 #[cfg(test)]
 mod tests {
     use super::{Added, add};
-    use crate::{Draft, Module, Spec};
+    use crate::{Module, Spec};
 
     /// Each a spec in which `uses` is not named yet, however it looks.
     const SPECS: [&str; 9] = [
@@ -71,7 +71,8 @@ mod tests {
         let uses = Module::Rule { name: "uses", address: "https://x.y/uses.wasm" };
         for text in SPECS {
             let more = added(text, uses)?;
-            let (before, after) = (text.parse::<Spec>()?, more.parse::<Spec>()?);
+            let (before, after) =
+                (text.parse::<Spec>()?.finished()?, more.parse::<Spec>()?.finished()?);
             assert_eq!(after.rules().len(), before.rules().len() + 1, "{more}");
             assert_eq!(after.checks().len(), before.checks().len(), "{more}");
             assert_eq!(
@@ -87,8 +88,8 @@ mod tests {
     #[test]
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
         let more = added("", Module::Rule { name: "a\0b", address: "\"x\".wasm" })?;
-        let draft = more.parse::<Draft>()?;
-        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.address().as_str()));
+        let spec = more.parse::<Spec>()?;
+        let rule = spec.rules().last().map(|rule| (rule.name().as_str(), rule.address().as_str()));
         assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");
         Ok(())
     }

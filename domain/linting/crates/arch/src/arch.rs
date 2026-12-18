@@ -13,7 +13,7 @@ use source::{
     Cache, Entries, Repository, Root, Sha256,
     wasm::{Location, PinMap},
 };
-use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
+use spec::{Added, Address, Digest, DigestMap, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -134,7 +134,7 @@ impl Arch {
     ///
     /// When the spec does not read, or a URL does not answer.
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
-        let spec: Spec = self.text.parse()?;
+        let spec = self.text.parse::<Spec>()?.finished()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::address) {
             let Ok(address) = url.parse::<source::Address>() else { continue };
@@ -176,7 +176,7 @@ impl Arch {
                 added.push(*entry);
             }
         }
-        let spec: Draft = text.parse()?;
+        let spec: Spec = text.parse()?;
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
             for other in others.map(Address::as_str) {
@@ -203,7 +203,7 @@ impl Arch {
         let text = addresses
             .iter()
             .fold(self.text.clone(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
-        text.parse::<Draft>()?;
+        text.parse::<Spec>()?;
         self.rewrite(text).map(drop)
     }
 

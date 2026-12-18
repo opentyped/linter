@@ -27,11 +27,11 @@ The architecture below is not designed here. This crate asks it for these:
   `narrow(paths)` keeps what is about the paths asked, and always what is about `arch/arch.spec`. `Trust` says
   whether rules that run programs are asked. `Layout`: the layers each file of the graph is in, in the graph's
   order (`of(file)`, and iterated), with the files as layers see them (`files`).
-- `spec`: `Spec` (its layers, checks, ignores, tests, modules), `Layers` with `place(file)` (the `layer::Instance`s of
-  a file, outermost first: layer, path, level, and its `chain`), `get(chain)`, `all()` (each layer with its chain, those
-  inside it right after it) and `vacancies(files)` (each `layer::Vacancy`: a path of a layer no file is in, with its
-  layer's chain); `Layer`, `layer::Chain` (names of layers one inside the other), `Check`, `Draft` (a spec as written,
-  read without its modules), `Glossary` (what arch.spec's own words say).
+- `spec`: `Spec` (its layers, checks, ignores, tests, modules; `finished()` where each check must name a rule it
+  declares), `Layers` with `place(file)` (the `layer::Instance`s of a file, outermost first: layer, path, level, and its
+  `chain`), `get(chain)`, `all()` (each layer with its chain, those inside it right after it) and `vacancies(files)`
+  (each `layer::Vacancy`: a path of a layer no file is in, with its layer's chain); `Layer`, `layer::Chain` (names of
+  layers one inside the other), `Check`, `Glossary` (what arch.spec's own words say).
 - `graph::Graph`: the files (each with its language, if one reads it), their nodes and references, the packages
   and what was ignored.
 
@@ -154,7 +154,7 @@ Ending ─→ CountMap ─→ Fold ─→ Hole ─→ Section
 Size ─→ Extent;  Size, Directory ─→ Overview ←─ Layout*, Spec*, Graph*               │
 Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                       ├─→ Answer
 Entry* ─→ catalog::Line ─→ catalog::Lines;  Example*, Origin ─→ Description ─→ Descriptions
-Draft* ─→ Addition;  Report* ─→ check::text;  Message                                ┘
+Spec* ─→ Addition;   Report* ─→ check::text;  Message                                ┘
 lock::relock ←─ add, form, upgrade
 Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/mcp (Agent)   (* = from below)
 ```
