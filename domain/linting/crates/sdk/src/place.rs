@@ -1,4 +1,4 @@
-use crate::{Layer, Path, bindings::Request};
+use crate::{Layer, Path, contract::Request};
 
 /// The part of the spec where a line is, and the files there.
 #[derive(Clone, Debug, Default)]

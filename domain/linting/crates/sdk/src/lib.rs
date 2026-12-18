@@ -21,9 +21,9 @@
 //! [`Pattern`] the names, packages and calls its words name. What the rule's file starts with, in `//!`, is what
 //! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
-#[doc(hidden)]
-pub mod bindings;
 pub mod code;
+#[doc(hidden)]
+pub mod contract;
 pub mod declaration;
 pub mod dependency;
 pub mod file;

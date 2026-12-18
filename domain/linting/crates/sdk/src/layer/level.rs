@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::bindings::opentyped::linter::files::Level;
+use crate::contract::opentyped::linter::files::Level;
 
 /// As the spec writes it: `domain`.
 impl fmt::Display for Level {

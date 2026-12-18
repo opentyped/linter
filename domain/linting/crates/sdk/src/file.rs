@@ -10,7 +10,7 @@ pub use package::Package;
 
 use crate::{
     Instances, Path, Refusal,
-    bindings::opentyped::linter::{files, packages},
+    contract::opentyped::linter::{files, packages},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.

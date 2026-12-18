@@ -1,5 +1,5 @@
 use super::Symbol;
-use crate::bindings::opentyped::linter::code;
+use crate::contract::opentyped::linter::code;
 
 /// One thing a function takes, its receiver aside.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-use crate::{Instance, Layer, bindings::opentyped::linter::files};
+use crate::{Instance, Layer, contract::opentyped::linter::files};
 
 /// The instances of layers a path is in, the outermost first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,7 +44,7 @@ impl From<Vec<files::Place>> for Instances {
 #[cfg(test)]
 mod tests {
     use super::Instances;
-    use crate::{Layer, bindings::opentyped::linter::files::Place};
+    use crate::{Layer, contract::opentyped::linter::files::Place};
 
     #[test]
     fn each_is_of_a_layer_inside_the_one_before() {

@@ -1,5 +1,5 @@
 use super::{Command, root::Root};
-use crate::{Finding, Path, bindings::opentyped::linter::process::Output};
+use crate::{Finding, Path, contract::opentyped::linter::process::Output};
 
 /// A program that ran: what ran, how it ended, and what it printed.
 #[derive(Clone, Debug)]
@@ -56,7 +56,7 @@ mod tests {
     use super::Run;
     use crate::{
         Finding, Path,
-        bindings::opentyped::linter::process::Output,
+        contract::opentyped::linter::process::Output,
         programs::{Command, root::Root},
     };
 

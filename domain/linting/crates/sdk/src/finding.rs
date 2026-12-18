@@ -4,7 +4,7 @@ use std::fmt;
 
 use location::Location;
 
-use crate::{Line, Path, bindings};
+use crate::{Line, Path, contract};
 
 /// One thing a rule found wrong, and how to fix it when that is known. What several rules say alike of a path
 /// is one of its constructors, so that no rule spells it itself.
@@ -60,7 +60,7 @@ impl Finding {
     }
 }
 
-impl From<Finding> for bindings::Finding {
+impl From<Finding> for contract::Finding {
     fn from(finding: Finding) -> Self {
         let (path, line) = match finding.location {
             Location::Spec => (SPEC.to_owned(), None),

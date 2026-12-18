@@ -15,8 +15,8 @@ pub use signature::Signature;
 pub use span::Span;
 pub use symbol::Symbol;
 
-pub use crate::bindings::opentyped::linter::code::Kind;
-use crate::{Line, Path, bindings::opentyped::linter::code};
+pub use crate::contract::opentyped::linter::code::Kind;
+use crate::{Line, Path, contract::opentyped::linter::code};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]

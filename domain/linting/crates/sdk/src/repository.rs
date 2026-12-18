@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use crate::{
-    Code, Declaration, File, Manifest, Path, bindings::opentyped::linter::code, code::Languages,
+    Code, Declaration, File, Manifest, Path, code::Languages, contract::opentyped::linter::code,
 };
 
 /// The repository as a rule reads it, by path, for the whole run: what it has told of a file it tells again at

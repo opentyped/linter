@@ -1,6 +1,6 @@
 use crate::{
     Place, Refusal,
-    bindings::opentyped::linter::code::{self, Kind},
+    contract::opentyped::linter::code::{self, Kind},
     declaration::Kinds,
 };
 

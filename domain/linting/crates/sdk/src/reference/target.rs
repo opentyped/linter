@@ -1,4 +1,4 @@
-use crate::{Path, bindings::opentyped::linter::code, pattern::Named};
+use crate::{Path, contract::opentyped::linter::code, pattern::Named};
 
 /// Where a name leads.
 #[derive(Clone, Debug, PartialEq, Eq)]

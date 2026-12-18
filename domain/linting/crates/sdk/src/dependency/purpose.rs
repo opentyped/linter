@@ -1,4 +1,4 @@
-use crate::bindings::opentyped::linter::packages;
+use crate::contract::opentyped::linter::packages;
 
 /// What a package needs another for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

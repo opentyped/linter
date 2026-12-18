@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use crate::bindings::opentyped::linter::code::Kind;
+use crate::contract::opentyped::linter::code::Kind;
 
 impl Kind {
     /// Every one, in the order of the contract.
@@ -65,7 +65,7 @@ impl FromStr for Kind {
 
 #[cfg(test)]
 mod tests {
-    use crate::bindings::opentyped::linter::code::Kind;
+    use crate::contract::opentyped::linter::code::Kind;
 
     #[test]
     fn is_written_as_a_spec_writes_it() {
