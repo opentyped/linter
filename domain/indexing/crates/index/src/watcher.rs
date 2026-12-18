@@ -60,7 +60,7 @@ impl<'a> Watcher<'a> {
     fn is_code(&self, event: &Event) -> bool {
         let is = |path: &PathBuf| {
             let inside = path.strip_prefix(&self.index.folder.root).unwrap_or(path);
-            !inside.starts_with(".git") && !self.index.location.holds(&inside.to_string_lossy())
+            !inside.starts_with(".git") && !self.index.storage.holds(&inside.to_string_lossy())
         };
         event.paths.iter().any(is)
     }

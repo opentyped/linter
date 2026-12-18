@@ -5,9 +5,9 @@ pub mod answer;
 mod embedding;
 mod fingerprint;
 mod index;
-mod location;
 mod lock;
 mod question;
+mod storage;
 mod subject;
 mod watcher;
 

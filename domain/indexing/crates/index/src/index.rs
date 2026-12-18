@@ -9,8 +9,8 @@ use crate::{
     answer::Status,
     embedding::{Definition, Model},
     fingerprint,
-    location::Location,
     lock::Lock,
+    storage::Storage,
 };
 
 /// The index of a repository.
@@ -20,7 +20,7 @@ pub struct Index {
     /// What is known of it, as of when it was last brought up to date.
     pub(crate) store: Store,
     /// Where it is kept.
-    pub(crate) location: Location,
+    pub(crate) storage: Storage,
     cache: Cache,
     /// The model it is searched with beside words, where that is in the cache.
     definition: Definition,
@@ -39,8 +39,8 @@ impl Index {
         let folder = repository(directory)?;
         let definition = Definition::own()?;
         let model = Model::fetch(&definition, cache)?;
-        let location = Location::arch(&folder.root);
-        Self::of(folder, location, cache, definition, Some(model))
+        let storage = Storage::arch(&folder.root);
+        Self::of(folder, storage, cache, definition, Some(model))
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -52,23 +52,23 @@ impl Index {
     /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = repository(directory)?;
-        let location = Location::of(&folder.root, cache);
-        Self::of(folder, location, cache, Definition::own()?, None)
+        let storage = Storage::of(&folder.root, cache);
+        Self::of(folder, storage, cache, Definition::own()?, None)
     }
 
-    /// The one of the repository at `folder`, kept at `location`, as its code is now, searched with the model
+    /// The one of the repository at `folder`, kept in `storage`, as its code is now, searched with the model
     /// `definition` says; `model` is that model, where it was read already.
     fn of(
         folder: Folder,
-        location: Location,
+        storage: Storage,
         cache: &Cache,
         definition: Definition,
         model: Option<Model>,
     ) -> Result<Self> {
-        location.prepare()?;
+        storage.prepare()?;
         // Who makes one makes it alone.
-        let lock = Lock::take(&location)?;
-        let (own, before) = (location.file(), Location::cache(&folder.root, cache).file());
+        let lock = Lock::take(&storage)?;
+        let (own, before) = (storage.file(), Storage::cache(&folder.root, cache).file());
         // What was noted while it was elsewhere comes with it.
         if !own.exists() && before.exists() {
             Store::open(&before)?.copy(&own)?;
@@ -76,7 +76,7 @@ impl Index {
         let store = Store::open(&own)?;
         drop(lock);
         let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
-        let index = Self { folder, store, location, cache, definition, model };
+        let index = Self { folder, store, storage, cache, definition, model };
         index.refresh()?;
         Ok(index)
     }
@@ -90,13 +90,13 @@ impl Index {
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.folder.root;
         let mut files = Files::of(root)?.all;
-        files.retain(|path| !self.location.holds(path));
+        files.retain(|path| !self.storage.holds(path));
         let fingerprint = fingerprint::of(root, &files, self.has_model())?;
         if self.store.is_of(&fingerprint)? {
             return Ok(false);
         }
         // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
-        let _lock = Lock::take(&self.location)?;
+        let _lock = Lock::take(&self.storage)?;
         if self.store.is_of(&fingerprint)? {
             return Ok(false);
         }
@@ -128,7 +128,7 @@ impl Index {
     /// Whether it would be opened elsewhere now: in `arch/`, as soon as the repository has a place for it there.
     #[must_use]
     pub fn has_moved(&self) -> bool {
-        self.location != Location::of(&self.folder.root, &self.cache)
+        self.storage != Storage::of(&self.folder.root, &self.cache)
     }
 
     /// What is about `question`, the most first.
@@ -175,6 +175,6 @@ impl Index {
 /// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
 fn repository(directory: &Path) -> Result<Folder> {
     let top = Files::root(directory)?;
-    let has_place = |above: &Path| Location::has_arch(above) || above == top;
+    let has_place = |above: &Path| Storage::has_arch(above) || above == top;
     Folder::find(directory, has_place)?.context("it is in no directory")
 }
