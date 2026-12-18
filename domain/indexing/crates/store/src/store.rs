@@ -58,7 +58,8 @@ impl Store {
         let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
-            Declarations::replace(on, graph, &digests)?;
+            Declarations::replace(on, graph)?;
+            digests.keep(on)?;
             References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;

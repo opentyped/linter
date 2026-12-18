@@ -3,12 +3,12 @@ use graph::{Graph, Kind};
 use rusqlite::Connection;
 use sea_query::{
     Alias, Expr, ExprTrait as _, Func, IntoIden as _, JoinType, Order, Query, SelectStatement,
-    Value, extension::sqlite::SqliteBinOper,
+    extension::sqlite::SqliteBinOper,
 };
 
 use super::{
-    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn,
-    ReferenceColumn, declaration,
+    Declaration, DeclarationColumn, Directory, FileColumn, MentionColumn, ReferenceColumn,
+    declaration,
 };
 use crate::database::{Database, clear, fill, row, rows};
 
@@ -239,8 +239,8 @@ impl Declarations<'_> {
         self.database.read(|on| row(on, &query, |row| row.get(0)))
     }
 
-    /// Has what `graph` declares be all there is, each with what its text is known by in `digests`.
-    pub(crate) fn replace(on: &Connection, graph: &Graph, digests: &DigestMap) -> Result<()> {
+    /// Has what `graph` declares be all there is.
+    pub(crate) fn replace(on: &Connection, graph: &Graph) -> Result<()> {
         clear(on, DeclarationColumn::Table)?;
         let is_implementing = |node: &graph::Declaration| {
             let around = node.syntax.parent.map(|parent| &graph.declarations[parent.index()]);
@@ -261,7 +261,6 @@ impl Declarations<'_> {
                 node.syntax.lead.into(),
                 node.test.into(),
                 is_implementing(node).into(),
-                digests.get(node.id).map_or(Value::Bytes(None), Value::from),
             ]
         };
         let columns = [
@@ -278,7 +277,6 @@ impl Declarations<'_> {
             DeclarationColumn::Lead,
             DeclarationColumn::Test,
             DeclarationColumn::Implementing,
-            DeclarationColumn::Digest,
         ];
         fill(on, DeclarationColumn::Table, columns, graph.declarations.iter().map(row))
     }
