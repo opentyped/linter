@@ -9,8 +9,7 @@ use command::{Command, FOR_PEOPLE};
 use index::{Index, Query};
 use serde_json::{Map, Value, json};
 use source::Cache;
-
-use agents::Question;
+use team::Question;
 
 use crate::tool::Tool;
 
