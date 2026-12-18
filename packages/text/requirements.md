@@ -1,8 +1,8 @@
 # Requirements: text
 
 What Rust's `str` and Go's `strings` would have, and have not, for text as code writes it: the words of a name, how
-a name is written, a term said by itself, and a name inside another. The rules that judge names ask it, and so do
-linking code and search.
+a name is written, the names in a text, a term said by itself, a name inside another, and a text cut outside its
+groups. The rules that judge names ask it, and so do reading imports, linking code and search.
 
 ## What it is given
 
@@ -12,14 +12,16 @@ Text, and nothing else: no disk, no clock, no setting. The same question has the
 - **The name of a case**, as a spec writes it: `snake`, `kebab`, `camel`, `pascal`, `upper`.
 - **A text and a term** looked for in it: a line of code, `git`, `.json`.
 - **A qualified name**, a name, and the separator of their language: `serde::de`, `serde`, `::`.
+- **A text with groups**: `a::{b, c as d}`, with the marks that open, part and close them.
 
 ## What it gives back
 
 - The words of a name, in small letters, in order.
 - A name written in a case; whether a name is in a case; the case a spec names, or why it names none.
-- Whether a character may be in a name.
+- Whether a character may be in a name; the names written in a text, each with where it starts.
 - Whether a text says a term by itself.
 - Whether a qualified name is a name or something in it.
+- The parts of a text between its marks outside every group.
 
 ## Rules
 
@@ -36,11 +38,15 @@ its first letter a capital, so that one word in capitals (`HTTP`) is Pascal. A n
 joined: snake by `_`, kebab by `-`, upper by `_` in capitals, Pascal each word with a capital first, camel alike but
 its first word all small.
 
-**A character of a name.** A character may be in a name when it is a letter, a digit or `_`.
+**Names in a text.** A character may be in a name when it is a letter, a digit or `_`. The names in a text are its
+longest runs of such characters: `a.b(c_1)` has `a`, `b`, `c_1`.
 
 **A term in a text.** A text says a term where the term is in it, and the character right before and right after it,
 if any, may be in no name: `git` is said in `run git add`, not in `digit` nor in `my_git`; `.json` in `a .json file`,
 not in `package.json`. Capitals count.
+
+**Groups.** A text is cut at each mark that parts, where it is outside every group: `a.{b, c}, d` at `,` with `{`
+and `}` is `a.{b, c}` and ` d`. What a group holds is what is before its close, cut so at the close itself.
 
 **A name in another.** A text is a name, or something in it, when it is that name, or starts with it and the
 separator: `serde::de` is in `serde` by `::`, `serde_json` is not. Nothing is in the empty name.

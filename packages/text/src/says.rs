@@ -1,4 +1,4 @@
-use crate::is_letter;
+use crate::names::is_letter;
 
 /// Whether `text` has `word` by itself: `git` is in `run git add`, and not in `digit`.
 #[must_use]

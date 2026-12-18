@@ -72,12 +72,6 @@ fn capital(word: &str) -> String {
     letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
-/// Whether `letter` may be in a name: a letter, a digit or `_`.
-#[must_use]
-pub fn is_letter(letter: char) -> bool {
-    letter.is_alphanumeric() || letter == '_'
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

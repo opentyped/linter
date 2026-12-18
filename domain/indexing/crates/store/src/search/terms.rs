@@ -14,7 +14,7 @@ impl Terms {
     /// Those of `text`.
     pub(crate) fn of(text: &str) -> Self {
         let mut words = Vec::new();
-        for name in text.split(|letter| !text::is_letter(letter)).filter(|name| !name.is_empty()) {
+        for (_, name) in text::names(text) {
             let parts = text::words(name);
             if parts.len() > 1 {
                 words.push(name.to_lowercase());

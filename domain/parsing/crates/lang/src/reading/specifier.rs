@@ -49,24 +49,14 @@ impl Specifier {
     }
 }
 
-/// The parts of `text` that `next` parts outside every group: `a.{b, c}, d` is two.
-fn apart([open, next, close]: [char; 3], text: &str) -> impl Iterator<Item = &str> {
-    let mut depth = 0;
-    text.split(move |letter| {
-        let parts = letter == next && depth == 0;
-        depth += i32::from(letter == open) - i32::from(letter == close);
-        parts
-    })
-}
-
 /// Adds every path of `text` after `before`, its groups opened: each part beside the others is
 /// `before` and itself, or, where it opens a group, what is in the group after its prefix.
 fn spread(marks @ [open, _, close]: [char; 3], before: &str, text: &str, paths: &mut Vec<String>) {
-    for part in apart(marks, text) {
+    for part in text::parts(text, marks) {
         match part.split_once(open) {
             Some((prefix, group)) => {
                 // What the group holds ends at the close that is not of a group inside it.
-                let inside = apart([open, close, close], group).next().unwrap_or_default();
+                let inside = text::parts(group, [open, close, close]).next().unwrap_or_default();
                 spread(marks, &format!("{before}{}", prefix.trim()), inside, paths);
             }
             None if part.trim().is_empty() => {}

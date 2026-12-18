@@ -10,8 +10,6 @@ use std::{
 use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
 
-use ::text::is_letter;
-
 use crate::{File, Graph, text};
 
 /// One, of a name something in the project has.
@@ -64,8 +62,9 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
             .fill(node.id);
     }
     let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
-    for (line, text) in (1..).zip(text.lines()) {
-        for (name, rest) in words(text).filter(|(name, _)| names.contains(name)) {
+    for (line, written) in (1..).zip(text.lines()) {
+        for (at, name) in ::text::names(written).filter(|(_, name)| names.contains(name)) {
+            let rest = &written[at + name.len()..];
             if known.contains(&(line, name)) {
                 continue;
             }
@@ -94,16 +93,4 @@ fn uncommented(file: &File, text: &str) -> String {
         blank.replace_range(own, &spaces.collect::<String>());
     }
     blank
-}
-
-/// Each word of `line` that may be a name, and what comes after it.
-fn words(line: &str) -> impl Iterator<Item = (&str, &str)> {
-    let mut rest = line;
-    std::iter::from_fn(move || {
-        rest = rest.trim_start_matches(|letter| !is_letter(letter));
-        let end = rest.find(|letter| !is_letter(letter)).unwrap_or(rest.len());
-        let (word, after) = rest.split_at(end);
-        rest = after;
-        (!word.is_empty()).then_some((word, after))
-    })
 }
