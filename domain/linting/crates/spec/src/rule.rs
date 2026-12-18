@@ -25,7 +25,7 @@ impl Rule {
     /// When it is not two texts, the first a word of the spec, or has a property or a line inside but `run`.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         // The lines inside are its `run`s, each read at its own line.
-        let [name, address] = node.read(&|_| false, |setting| {
+        let [name, address] = node.read_own(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let Ok(texts) = <[String; 2]>::try_from(texts) else {
                 return Err(node.refuse("rule \"<name>\" \"<url>\""));
@@ -48,7 +48,7 @@ impl Rule {
                 node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))
             );
         }
-        node.read(&|_| true, |setting| {
+        node.read(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let permissions = texts.iter().map(|text| Permission::read(text));
             let permissions = permissions.collect::<Option<Vec<_>>>().filter(|all| !all.is_empty());

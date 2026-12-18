@@ -17,7 +17,7 @@ impl Scope {
     ///
     /// When a path is no glob, or it has anything else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        node.read(&|_| true, |setting| Self::of(node, setting))
+        node.read(|setting| Self::of(node, setting))
     }
 
     /// What `node`, an `ignore` or `except` line, names: one path or more, and why.
@@ -26,7 +26,7 @@ impl Scope {
     ///
     /// When it has no path, one that is no glob, no reason, or anything else.
     pub(crate) fn justified(node: Node) -> Result<Self, Refusal> {
-        node.read(&|_| true, |setting| {
+        node.read(|setting| {
             let scope = Self::of(node, setting)?;
             if scope.globs.iter().next().is_none() {
                 return Err(node.refuse(format!("`{}` names no path", node.word())));

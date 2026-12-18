@@ -43,7 +43,7 @@ impl Layer {
     /// When it has no name and paths, a path that is no glob, a property, or does not describe itself well.
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
         // The lines inside are read apart: its `describe` here, and the rest by the draft.
-        let (name, globs) = node.read(&|_| false, |setting| {
+        let (name, globs) = node.read_own(|setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty())
             else {
