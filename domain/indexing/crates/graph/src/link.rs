@@ -6,7 +6,7 @@ mod typed;
 use std::{collections::HashMap, slice};
 
 use crate::Node;
-use lang::{Language, Names, Start};
+use lang::{DeclarationId, Language, Names, Start};
 use manifest::{Dependency, Package, Purpose, Settings, Source};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
@@ -93,7 +93,7 @@ fn nameless<'a>(
 ) -> Option<&'a str> {
     let import = &files.names[at as usize].imports[of];
     let language = files.all[at as usize].language.as_ref()?;
-    let site = Site::new(Declaration::of(files, import.declaration.into()), language);
+    let site = Site::new(Declaration::of(files, import.declaration), language);
     let place = locate(modules, packages, site, import.bound(), &[])?;
     files.names[place.files[0] as usize].namespace()
 }
@@ -108,7 +108,7 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
-    let from = Declaration::of(resolver.files, named.declaration().into());
+    let from = Declaration::of(resolver.files, named.declaration());
     let site = Site::named(from, language, named);
     let (mut name, lead) = look(resolver, site, named.path())?;
     let lead =
@@ -142,7 +142,7 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
 fn dependencies(resolver: &Resolver, file: &File) -> Vec<Reference> {
     let package = resolver.packages.get_by_path(&file.path);
     package.map_or_else(Vec::new, |package| {
-        let depends = |stated| depends(resolver, package, file.nodes.start, stated);
+        let depends = |stated| depends(resolver, package, file.nodes.start.into(), stated);
         let used = package.manifest.dependencies.iter();
         used.filter(|one| !matches!(one.purpose, Some(Purpose::Development | Purpose::Indirect)))
             .map(depends)
@@ -154,7 +154,7 @@ fn dependencies(resolver: &Resolver, file: &File) -> Vec<Reference> {
 fn beside_file(
     resolver: &Resolver,
     file: &File,
-    from_node: u32,
+    from_node: DeclarationId,
     line: u32,
     path: &str,
 ) -> Reference {
@@ -164,10 +164,15 @@ fn beside_file(
     let lead = at.map_or(Resolution::Target(Target::Unknown), |at| Resolution::file(files, at));
     let name = along(parent(&file.path), path);
     let reference = Reference::new(from_node, line, Name::imported(name), lead, files);
-    Reference { test: files.nodes[from_node as usize].test, imported: true, ..reference }
+    Reference { test: files.nodes[from_node.index()].test, imported: true, ..reference }
 }
 
-fn depends(resolver: &Resolver, from: &Package, node: u32, stated: &Dependency) -> Reference {
+fn depends(
+    resolver: &Resolver,
+    from: &Package,
+    node: DeclarationId,
+    stated: &Dependency,
+) -> Reference {
     let files = resolver.files;
     let here = |directory: &String| {
         let mut all = resolver.packages.of(&from.language);

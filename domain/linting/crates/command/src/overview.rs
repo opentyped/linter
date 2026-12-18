@@ -88,9 +88,9 @@ pub(crate) fn answer(arch: &Arch) -> Result<String> {
 fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
     let mut uses = BTreeSet::new();
     for reference in graph.references.iter().filter(|reference| !reference.test) {
-        let from = graph.nodes[reference.from as usize].file;
+        let from = graph.nodes[reference.from.index()].file;
         let to = match (reference.to, &reference.target) {
-            (Some(node), _) => graph.nodes[node as usize].file,
+            (Some(node), _) => graph.nodes[node.index()].file,
             (None, Target::File(file)) => *file,
             _ => continue,
         };

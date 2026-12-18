@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Result;
 use graph::Document;
-use graph::{Declaration, File, Graph, Kind, Lines, Name, Node, Reference, Target};
+use graph::{Declaration, DeclarationId, File, Graph, Kind, Lines, Name, Node, Reference, Target};
 use rusqlite::Connection;
 use store::{Code, Encoder, Note, Notes, Store, Symbols, about, note, symbol, usage};
 
@@ -28,21 +28,21 @@ impl Encoder for Letters {
 }
 
 fn node(id: u32, file: u32, kind: Kind, name: &str) -> Node {
-    let parent = (kind != Kind::File).then_some(if file == 0 { 0 } else { 2 });
+    let parent = (kind != Kind::File).then_some(DeclarationId::from(if file == 0 { 0 } else { 2 }));
     let declaration = Declaration { parent, ..Declaration::bare(kind, name, Lines::one(id + 1)) };
-    Node::new(declaration, id, file, false)
+    Node::new(declaration, id.into(), file, false)
 }
 
 /// `save` in `bank.x` is used by `pay` in `shop.x`.
 fn code() -> (Graph, Vec<Document>) {
     let file = |path: &str, nodes| File { path: path.to_owned(), nodes, ..File::default() };
     let used = Reference {
-        from: 3,
+        from: 3.into(),
         line: 7,
         name: Name::new("bank.save"),
         origins: Vec::new(),
         target: Target::File(0),
-        to: Some(1),
+        to: Some(1.into()),
         test: false,
         imported: false,
     };

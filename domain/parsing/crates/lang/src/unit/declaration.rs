@@ -1,13 +1,13 @@
 //! Something a file declares.
 
-use super::{Numbered, Signature, Test};
+use super::{DeclarationId, Numbered, Signature, Test};
 use crate::{Kind, Lines};
 
 /// Something a file declares; the file is one too.
 #[derive(Clone, Debug, Default)]
 pub struct Declaration {
-    /// The one it is declared in, by its number; none for a file.
-    pub parent: Option<u32>,
+    /// The one it is declared in; none for a file.
+    pub parent: Option<DeclarationId>,
     /// What it is.
     pub kind: Kind,
     /// Its name; a file's is without its extension.
@@ -52,6 +52,6 @@ impl Declaration {
 
 impl Numbered for Declaration {
     fn after(self, first: u32) -> Self {
-        Self { parent: self.parent.map(|parent| parent + first), ..self }
+        Self { parent: self.parent.after(first), ..self }
     }
 }

@@ -3,10 +3,8 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Node;
-use lang::{Language, Names, Piece, Suppression};
+use lang::{DeclarationId, Language, Names, Piece, Suppression};
 use word::path::{along, parent};
-
-use crate::symbol::Id;
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
@@ -52,17 +50,17 @@ impl<'a> Files<'a> {
     }
 
     /// The declaration `id`.
-    pub(crate) fn node(self, id: Id) -> &'a Node {
+    pub(crate) fn node(self, id: DeclarationId) -> &'a Node {
         &self.nodes[id.index()]
     }
 
     /// The declaration that is the file at `at` itself.
-    pub(crate) fn root(self, at: u32) -> Id {
+    pub(crate) fn root(self, at: u32) -> DeclarationId {
         self.all[at as usize].nodes.start.into()
     }
 
     /// The file the declaration `id` is in.
-    pub(crate) fn file_of(self, id: Id) -> u32 {
+    pub(crate) fn file_of(self, id: DeclarationId) -> u32 {
         self.node(id).file
     }
 
@@ -82,7 +80,7 @@ impl<'a> Files<'a> {
     /// What `node` is in, innermost first.
     pub(crate) fn around(self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
         let outer = move |node: &&'a Node| {
-            node.declaration.parent.map(|parent| &self.nodes[parent as usize])
+            node.declaration.parent.map(|parent| &self.nodes[parent.index()])
         };
         successors(outer(&node), outer)
     }

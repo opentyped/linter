@@ -337,14 +337,14 @@ pub mod db {
     /// Keeps what `graph` declares; `texts` has what the text of each is known by.
     pub(crate) fn add(on: &Connection, graph: &Graph, texts: &HashMap<u32, Vec<u8>>) -> Result<()> {
         let is_given = |node: &Node| {
-            let around = node.declaration.parent.map(|parent| &graph.nodes[parent as usize]);
+            let around = node.declaration.parent.map(|parent| &graph.nodes[parent.index()]);
             around.is_some_and(|around| !around.declaration.signature.implements.is_empty())
         };
         let row = |node: &Node| {
             [
-                node.id.into(),
+                u32::from(node.id).into(),
                 node.file.into(),
-                node.declaration.parent.into(),
+                node.declaration.parent.map(u32::from).into(),
                 <&str>::from(node.declaration.kind).into(),
                 node.declaration.name.as_str().into(),
                 node.declaration.name.to_lowercase().into(),
@@ -355,7 +355,7 @@ pub mod db {
                 node.declaration.public.into(),
                 node.test.into(),
                 is_given(node).into(),
-                texts.get(&node.id).cloned().into(),
+                texts.get(&node.id.into()).cloned().into(),
             ]
         };
         let columns = [

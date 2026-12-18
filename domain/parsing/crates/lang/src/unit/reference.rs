@@ -1,13 +1,13 @@
 //! A name a file uses.
 
-use super::{Numbered, Sought, Start};
+use super::{DeclarationId, Numbered, Sought, Start};
 use crate::{Path, Point};
 
 /// One place where a name is used.
 #[derive(Clone, Debug)]
 pub struct Reference {
-    /// The declaration it is in, by its number.
-    pub declaration: u32,
+    /// The declaration it is in.
+    pub declaration: DeclarationId,
     /// Where it starts.
     pub point: Point,
     /// What is named.
@@ -22,6 +22,6 @@ pub struct Reference {
 
 impl Numbered for Reference {
     fn after(self, first: u32) -> Self {
-        Self { declaration: self.declaration + first, ..self }
+        Self { declaration: self.declaration.after(first), ..self }
     }
 }

@@ -4,7 +4,7 @@ use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
-use graph::{Graph, Kind, Node, Reference, Shape, Target};
+use graph::{DeclarationId, Graph, Kind, Node, Reference, Shape, Target};
 use source::{Cache, Code, Files};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
@@ -188,7 +188,7 @@ fn a_type_is_meant_where_one_is_expected() -> Result<()> {
     assert_eq!(size.declaration.kind, Kind::Class);
     for from in [node(&graph, "pool")?, node(&graph, "room")?] {
         let found = dependencies(&graph, from);
-        let found: Vec<Option<u32>> = found.iter().map(|it| it.to).collect();
+        let found: Vec<Option<DeclarationId>> = found.iter().map(|it| it.to).collect();
         assert_eq!(found, [Some(size.id)], "{}", from.declaration.name);
     }
     Ok(())
@@ -200,8 +200,8 @@ fn a_type_is_meant_where_one_is_expected() -> Result<()> {
 fn a_type_is_one_thing() -> Result<()> {
     let (_, graph) = graphs()?.into_iter().find(|(name, _)| name == "csharp").context("csharp")?;
     let lines = |from: &str| -> Result<Vec<String>> {
-        let place = |id: u32| {
-            let node = &graph.nodes[id as usize];
+        let place = |id: DeclarationId| {
+            let node = &graph.nodes[id.index()];
             let file = graph.files[node.file as usize].path.rsplit('/').next();
             format!("{}:{}", file.unwrap_or_default(), node.declaration.lines.first)
         };

@@ -1,6 +1,6 @@
 //! One piece of code.
 
-use super::Numbered;
+use super::{DeclarationId, Numbered};
 use crate::{Lines, Shape};
 
 /// One piece of code inside a declaration.
@@ -10,8 +10,8 @@ pub struct Piece {
     pub shape: Shape,
     /// The piece around it, by its place among its file's.
     pub parent: Option<u32>,
-    /// The declaration it is in, by its number.
-    pub declaration: u32,
+    /// The declaration it is in.
+    pub declaration: DeclarationId,
     /// The lines it is on.
     pub lines: Lines,
     /// Whether an attribute says it: it is of a declaration, and not in its code.
@@ -22,6 +22,6 @@ pub struct Piece {
 
 impl Numbered for Piece {
     fn after(self, first: u32) -> Self {
-        Self { declaration: self.declaration + first, ..self }
+        Self { declaration: self.declaration.after(first), ..self }
     }
 }

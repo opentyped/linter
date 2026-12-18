@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 use super::{Declared, Nested, ParamTypes, Source, marked, row};
 use crate::{
-    Declaration, Kind, Lines, Param, Shape, Span, Test,
+    Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test,
     language::{Capture, Match, Matches},
 };
 
@@ -15,7 +15,7 @@ use crate::{
 pub(crate) struct Declarations(Vec<Declared>);
 
 /// The declaration each node declares, by the node's id.
-pub(crate) type DeclaredMap = HashMap<usize, u32>;
+pub(crate) type DeclaredMap = HashMap<usize, DeclarationId>;
 
 impl Declarations {
     /// The file `source`, called `stem`, and each declaration of `nested`, with its name, its lines
@@ -31,31 +31,31 @@ impl Declarations {
         for (at, one) in nested.iter().enumerate() {
             let lines = Lines::of(one.node, one.last);
             let bare = Declaration::bare(one.meaning, &name(source, nested, at), lines);
-            let parent = Some(one.parent.map_or(0, |parent| parent + 1));
+            let parent = Some(one.parent.map_or(DeclarationId::FILE, |parent| (parent + 1).into()));
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns = one.kind.map(|kind| source.line(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
-            map.insert(one.node.id(), at as u32 + 1);
+            map.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
         }
         (Self(all), map)
     }
 
-    /// The declaration numbered `at`.
-    fn get(&mut self, at: u32) -> &mut Declaration {
-        &mut self.0[at as usize].declaration
+    /// The declaration `id`.
+    fn get(&mut self, id: DeclarationId) -> &mut Declaration {
+        &mut self.0[id.index()].declaration
     }
 
     /// The innermost declaration `node` declares or is in. By position, for a tree is slow to
     /// climb: each step up starts again from its root.
-    pub(crate) fn around(&self, node: Node) -> u32 {
+    pub(crate) fn around(&self, node: Node) -> DeclarationId {
         let bytes = node.byte_range();
         // They are in the order they start: the last that starts before it is it, or in
         // something that is.
         let last = self.0.partition_point(|one| one.span.start <= bytes.start).max(1) - 1;
-        let parent = |at: &u32| self.0[*at as usize].declaration.parent;
-        let mut outer = std::iter::successors(Some(last as u32), parent);
-        outer.find(|at| bytes.end <= self.0[*at as usize].span.end).unwrap_or(0)
+        let parent = |id: &DeclarationId| self.0[id.index()].declaration.parent;
+        let mut outer = std::iter::successors(Some(DeclarationId::from(last as u32)), parent);
+        outer.find(|id| bytes.end <= self.0[id.index()].span.end).unwrap_or(DeclarationId::FILE)
     }
 
     /// Says of each declaration what `matches` say of it, in `source`, `map` giving the declaration
@@ -83,7 +83,13 @@ impl Declarations {
 
     /// The declaration `node`, captured as `capture` by `one`, says something of: the one the
     /// match says it is `@of`, the one a mark stands before, or the one it is in.
-    fn said_of(&self, one: &Match, capture: Capture, node: Node, map: &DeclaredMap) -> Option<u32> {
+    fn said_of(
+        &self,
+        one: &Match,
+        capture: Capture,
+        node: Node,
+        map: &DeclaredMap,
+    ) -> Option<DeclarationId> {
         match one.get(Capture::Of) {
             Some(of) => map.get(&of.id()).copied(),
             None if capture.marks() => after(node, map),
@@ -96,24 +102,25 @@ impl Declarations {
     /// has all their attributes and the first one's parameters.
     pub(crate) fn join_clauses(&mut self) {
         // Which declaration each is in the end, by what it was.
-        let mut into: Vec<u32> = Vec::with_capacity(self.0.len());
-        let mut last: HashMap<u32, u32> = HashMap::new();
+        let mut into: Vec<DeclarationId> = Vec::with_capacity(self.0.len());
+        // The last right in each.
+        let mut last: HashMap<DeclarationId, DeclarationId> = HashMap::new();
         let mut joined: Vec<Declared> = Vec::new();
         for mut one in std::mem::take(&mut self.0) {
-            one.declaration.parent = one.declaration.parent.map(|parent| into[parent as usize]);
+            one.declaration.parent = one.declaration.parent.map(|parent| into[parent.index()]);
             let before = one.declaration.parent.and_then(|parent| last.get(&parent)).copied();
-            let clause =
-                |before: &u32| is_clause(&joined[*before as usize].declaration, &one.declaration);
-            let before = before.filter(clause);
-            if let Some(before) = before {
-                join(&mut joined[before as usize], one);
+            let clause = |before: &DeclarationId| {
+                is_clause(&joined[before.index()].declaration, &one.declaration)
+            };
+            if let Some(before) = before.filter(clause) {
+                join(&mut joined[before.index()], one);
                 into.push(before);
                 continue;
             }
-            let at = joined.len() as u32;
-            last.extend(one.declaration.parent.map(|parent| (parent, at)));
+            let id = DeclarationId::from(joined.len() as u32);
+            last.extend(one.declaration.parent.map(|parent| (parent, id)));
             joined.push(one);
-            into.push(at);
+            into.push(id);
         }
         self.0 = joined;
     }
@@ -141,7 +148,7 @@ impl Declarations {
     pub(crate) fn own(&mut self) {
         for at in 1..self.0.len() {
             let parent =
-                self.0[at].declaration.parent.map(|parent| &self.0[parent as usize].declaration);
+                self.0[at].declaration.parent.map(|parent| &self.0[parent.index()].declaration);
             let of = parent.filter(|parent| parent.kind.is_type() || parent.kind == Kind::Impl);
             let of = of.map(|of| of.name.clone());
             let owner = &mut self.0[at].declaration.signature.owner;
@@ -152,8 +159,8 @@ impl Declarations {
     /// Says of each declaration the type of the project what it returns names, as `matches` say.
     pub(crate) fn make(&mut self, source: Source, matches: &Matches) {
         for (_, name) in matches.captured(Capture::ReturnsOf) {
-            let at = self.around(name);
-            self.get(at).signature.makes = Some(source.line(name));
+            let id = self.around(name);
+            self.get(id).signature.makes = Some(source.line(name));
         }
     }
 
@@ -161,7 +168,7 @@ impl Declarations {
     pub(crate) fn count_tests(&mut self) {
         for at in 1..self.0.len() {
             let Some(parent) = self.0[at].declaration.parent else { continue };
-            if self.0[parent as usize].declaration.is_test() {
+            if self.0[parent.index()].declaration.is_test() {
                 self.0[at].declaration.test = Test::All;
             } else if self.0[at].declaration.is_test() {
                 self.leave_out(parent, self.0[at].declaration.size());
@@ -169,11 +176,11 @@ impl Declarations {
         }
     }
 
-    /// Takes `lines` out of the declaration `at` and all around it.
-    fn leave_out(&mut self, at: u32, lines: u32) {
-        let mut outer = Some(at);
-        while let Some(at) = outer {
-            let declaration = self.get(at);
+    /// Takes `lines` out of the declaration `id` and all around it.
+    fn leave_out(&mut self, id: DeclarationId, lines: u32) {
+        let mut outer = Some(id);
+        while let Some(id) = outer {
+            let declaration = self.get(id);
             if let Test::Lines(test) = &mut declaration.test {
                 *test += lines;
             }
@@ -205,7 +212,7 @@ fn name(source: Source, nested: &[Nested<Kind>], at: usize) -> String {
 
 /// The declaration an attribute at `node` is written on: the one it stands before, or is the
 /// first part of.
-fn after(mut node: Node, map: &DeclaredMap) -> Option<u32> {
+fn after(mut node: Node, map: &DeclaredMap) -> Option<DeclarationId> {
     let declares = |node: Node| map.get(&node.id()).copied();
     loop {
         let next = marked(node);

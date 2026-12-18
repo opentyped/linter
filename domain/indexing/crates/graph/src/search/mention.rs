@@ -49,7 +49,7 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
         known.insert((node.declaration.lines.first, &node.declaration.name));
     }
     for (line, to) in graph.references_of(file).iter().filter_map(|it| Some((it.line, it.to?))) {
-        known.insert((line, &graph.nodes[to as usize].declaration.name));
+        known.insert((line, &graph.nodes[to.index()].declaration.name));
     }
     let text = uncommented(file, text);
     let lines = text.lines().count() as u32;
@@ -58,7 +58,7 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     for node in graph.nodes_of(file) {
         of[node.declaration.lines.first.min(lines) as usize
             ..=node.declaration.lines.last.min(lines) as usize]
-            .fill(node.id);
+            .fill(node.id.into());
     }
     let mut found: BTreeMap<(u32, &str), Mention> = BTreeMap::new();
     for (line, text) in (1..).zip(text.lines()) {

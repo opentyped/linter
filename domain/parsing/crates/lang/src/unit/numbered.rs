@@ -8,6 +8,12 @@ pub trait Numbered {
     fn after(self, first: u32) -> Self;
 }
 
+impl<T: Numbered> Numbered for Option<T> {
+    fn after(self, first: u32) -> Self {
+        self.map(|one| one.after(first))
+    }
+}
+
 impl<T: Numbered> Numbered for Vec<T> {
     fn after(self, first: u32) -> Self {
         self.into_iter().map(|each| each.after(first)).collect()

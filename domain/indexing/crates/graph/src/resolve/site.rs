@@ -1,12 +1,12 @@
 //! Where a name is written, as far as looking it up goes.
 
 use crate::Node;
-use lang::{Here, Import, Kind, Language, Path, Sought, Space, Start};
+use lang::{DeclarationId, Here, Import, Kind, Language, Path, Sought, Space, Start};
 use word::path::{join, parent};
 
 use crate::{
     named::Named,
-    symbol::{ArityMap, Declaration, Id},
+    symbol::{ArityMap, Declaration},
 };
 
 /// Where a name is written.
@@ -43,16 +43,12 @@ impl<'a> Site<'a> {
 
     /// The same, where `import` has what it names.
     pub(crate) fn of(self, import: &Import) -> Self {
-        Self {
-            from: Declaration::of(self.from.files, import.declaration.into()),
-            outside: false,
-            ..self
-        }
+        Self { from: Declaration::of(self.from.files, import.declaration), outside: false, ..self }
     }
 
     /// Where `import` itself is written.
     pub(crate) fn import(self, import: &Import) -> Self {
-        Self::new(Declaration::of(self.from.files, import.declaration.into()), self.language)
+        Self::new(Declaration::of(self.from.files, import.declaration), self.language)
     }
 
     /// What is around the name, the innermost first.
@@ -70,13 +66,12 @@ impl<'a> Site<'a> {
     pub(crate) fn fits(self, one: &Node, arity: &ArityMap) -> bool {
         let kind = one.declaration.kind;
         let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
-        self.role.fits(kind, self.language)
-            && counts.is_none_or(|count| arity.of(Id::of(one)) == count)
+        self.role.fits(kind, self.language) && counts.is_none_or(|count| arity.of(one.id) == count)
     }
 
     /// Which of `nodes`, of one name, is meant: a type, or, with more `left` of the name, the one
     /// thing that is called so and has members of its own.
-    pub(crate) fn pick(self, nodes: &[Id], left: bool) -> Option<Id> {
+    pub(crate) fn pick(self, nodes: &[DeclarationId], left: bool) -> Option<DeclarationId> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
@@ -84,9 +79,9 @@ impl<'a> Site<'a> {
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
         let mut others = nodes.iter().filter(|id| !is_type(graph.node(**id).declaration.kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.
-        let alone = |id: &&Id| {
+        let alone = |id: &&DeclarationId| {
             let parent = graph.node(**id).declaration.parent;
-            parent.is_none_or(|parent| !graph.node(parent.into()).declaration.kind.is_type())
+            parent.is_none_or(|parent| !graph.node(parent).declaration.kind.is_type())
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()

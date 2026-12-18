@@ -25,7 +25,8 @@ pub use coupling::{Link, Links};
 pub use file::File;
 pub use graph::Graph;
 pub use lang::{
-    Declaration, Kind, Lines, Param, Piece, Reach, Shape, Signature, Suppression, Test, WrittenType,
+    Declaration, DeclarationId, Kind, Lines, Param, Piece, Reach, Shape, Signature, Suppression,
+    Test, WrittenType,
 };
 pub use manifest::{Package, Workspace};
 pub use name::Name;

@@ -1,5 +1,7 @@
 //! Where a name leads, as the lookup finds it.
 
+use lang::DeclarationId;
+
 use manifest::Source;
 use word::path::starts;
 
@@ -8,7 +10,6 @@ use crate::{Origin, Target};
 use crate::{
     file::Files,
     package::Packages,
-    symbol::Id,
     symbol::{Overloads, PartialMap},
 };
 
@@ -16,13 +17,13 @@ use crate::{
 #[derive(Clone, Debug)]
 pub(crate) enum Resolution {
     /// One declaration of the project, in its one file.
-    Declaration(Id),
+    Declaration(DeclarationId),
     /// One type written in parts, in these files: its first part stands for all.
-    Parts(Id, Vec<u32>),
+    Parts(DeclarationId, Vec<u32>),
     /// A file of the project, which passes on what is declared elsewhere.
     Reexport(u32, Export),
     /// A module declared in a file, which passes on these from outside.
-    Passes(Id, Vec<Origin>),
+    Passes(DeclarationId, Vec<Origin>),
     /// Where it is, as the project says it, and no declaration: a file, files, a package from
     /// outside, the language's own library, or nothing known.
     Target(Target),
@@ -32,7 +33,7 @@ pub(crate) enum Resolution {
 #[derive(Clone, Debug)]
 pub(crate) enum Export {
     /// A declaration of another file.
-    Declaration(Id),
+    Declaration(DeclarationId),
     /// Something outside the project: one of these, the last import of it says which.
     Outside(Vec<Origin>),
 }
@@ -49,13 +50,13 @@ impl Resolution {
 
     /// Somewhere in the files of `files` that `nodes` are in, of one name, which of them not said,
     /// with the files of the types in parts `partial` has.
-    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[Id]) -> Self {
+    pub(crate) fn among(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
         Self::files(partial.spread(files, nodes).0)
     }
 
     /// What `nodes` of `files`, of one name, are: the first, when they are one thing, as
     /// `partial` says, or in one file; else the files they are in.
-    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[Id]) -> Self {
+    pub(crate) fn declared(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
         let (files, one) = partial.spread(files, nodes);
         match (one, files.len()) {
             (None, _) => Self::files(files),
@@ -95,7 +96,7 @@ impl Resolution {
 
     /// The module `id`, which passes on `origins` from outside: the declaration where it passes on
     /// nothing.
-    pub(crate) fn passes(id: Id, origins: Vec<Origin>) -> Self {
+    pub(crate) fn passes(id: DeclarationId, origins: Vec<Origin>) -> Self {
         if origins.is_empty() { Self::Declaration(id) } else { Self::Passes(id, origins) }
     }
 
@@ -115,7 +116,7 @@ impl Resolution {
     }
 
     /// The declaration it is, wherever that is written.
-    pub(crate) const fn declaration(&self) -> Option<Id> {
+    pub(crate) const fn declaration(&self) -> Option<DeclarationId> {
         match self {
             Self::Declaration(id)
             | Self::Parts(id, _)
@@ -136,8 +137,8 @@ impl Resolution {
     /// The same, but of a function that has another of its name beside it, as `overloads` says,
     /// only the file: which of them is called, the types of what is passed say.
     pub(crate) fn told(self, files: Files, overloads: &Overloads) -> Self {
-        let file = |id: Id| files.file_of(id);
-        let overload = |id: Id| overloads.contains(id);
+        let file = |id: DeclarationId| files.file_of(id);
+        let overload = |id: DeclarationId| overloads.contains(id);
         match self {
             Self::Declaration(id) if overload(id) => Self::Target(Target::File(file(id))),
             Self::Reexport(at, Export::Declaration(id)) if overload(id) => {
@@ -152,16 +153,14 @@ impl Resolution {
 
     /// What the project says of it, in `files`: where it is, the declaration when it is one in one
     /// file, and what it is outside.
-    pub(crate) fn split(self, files: Files) -> (Target, Option<u32>, Vec<Origin>) {
-        let file = |id: Id| files.file_of(id);
+    pub(crate) fn split(self, files: Files) -> (Target, Option<DeclarationId>, Vec<Origin>) {
+        let file = |id: DeclarationId| files.file_of(id);
         match self {
-            Self::Declaration(id) => (Target::File(file(id)), Some(id.into()), Vec::new()),
+            Self::Declaration(id) => (Target::File(file(id)), Some(id), Vec::new()),
             Self::Parts(_, files) => (Target::Several(files), None, Vec::new()),
-            Self::Reexport(at, Export::Declaration(id)) => {
-                (Target::File(at), Some(id.into()), Vec::new())
-            }
+            Self::Reexport(at, Export::Declaration(id)) => (Target::File(at), Some(id), Vec::new()),
             Self::Reexport(at, Export::Outside(origins)) => (Target::File(at), None, origins),
-            Self::Passes(id, origins) => (Target::File(file(id)), Some(id.into()), origins),
+            Self::Passes(id, origins) => (Target::File(file(id)), Some(id), origins),
             Self::Target(target) => (target, None, Vec::new()),
         }
     }

@@ -1,13 +1,13 @@
 //! One thing a file imports.
 
-use super::{Given, Numbered};
+use super::{DeclarationId, Given, Numbered};
 use crate::{Path, Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]
 pub struct Import {
-    /// The declaration that imports it, by its number.
-    pub declaration: u32,
+    /// The declaration that imports it.
+    pub declaration: DeclarationId,
     /// Where the import starts.
     pub point: Point,
     /// What it imports, as written.
@@ -54,6 +54,6 @@ impl Import {
 
 impl Numbered for Import {
     fn after(self, first: u32) -> Self {
-        Self { declaration: self.declaration + first, ..self }
+        Self { declaration: self.declaration.after(first), ..self }
     }
 }

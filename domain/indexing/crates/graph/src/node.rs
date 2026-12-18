@@ -1,12 +1,12 @@
 //! A declaration of the project, placed among all, and what linking found of its types.
 
-use lang::Declaration;
+use lang::{Declaration, DeclarationId};
 
 /// A declaration of the project.
 #[derive(Clone, Debug)]
 pub struct Node {
     /// Its number across the project: files in path order, then as written.
-    pub id: u32,
+    pub id: DeclarationId,
     /// The file it is in, an index into the graph's files.
     pub file: u32,
     /// Whether it is test code: as its file says, or because its file or module is.
@@ -21,7 +21,7 @@ impl Node {
     /// The node of `declaration`, numbered `id` across the project, in the file `file`; all of it
     /// test code where `test` says so. Nothing is known of its types yet.
     #[must_use]
-    pub fn new(declaration: Declaration, id: u32, file: u32, test: bool) -> Self {
+    pub fn new(declaration: Declaration, id: DeclarationId, file: u32, test: bool) -> Self {
         let params = vec![ParamType::Unknown; declaration.signature.params.len()];
         let test = test || declaration.is_test();
         let types = Types { params, ..Types::default() };
@@ -33,9 +33,9 @@ impl Node {
 #[derive(Clone, Debug, Default)]
 pub struct Types {
     /// The type of the project it returns, or its field is of.
-    pub makes: Option<u32>,
+    pub makes: Option<DeclarationId>,
     /// The type of the project it is a member of, wherever it is written.
-    pub owner: Option<u32>,
+    pub owner: Option<DeclarationId>,
     /// What the type of each of its parameters is.
     pub params: Vec<ParamType>,
 }
@@ -47,7 +47,7 @@ pub enum ParamType {
     #[default]
     Unknown,
     /// This declaration of the project: of `&Wallet`, not of `Vec<Wallet>`.
-    Of(u32),
+    Of(DeclarationId),
     /// Nothing of the project: all it names is from outside.
     Outside,
 }

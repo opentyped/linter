@@ -1,16 +1,17 @@
 //! What is declared, wherever it is written: in some languages one type may be in several parts.
 
+use lang::DeclarationId;
 use std::{
     collections::{BTreeSet, HashMap},
     slice,
     sync::Arc,
 };
 
-use super::{ArityMap, Id, QualifiedMap};
+use super::{ArityMap, QualifiedMap};
 use crate::file::Files;
 
 /// Of each type written in several parts, all of them, by every one.
-pub(crate) struct PartialMap(HashMap<Id, Arc<[Id]>>);
+pub(crate) struct PartialMap(HashMap<DeclarationId, Arc<[DeclarationId]>>);
 
 impl PartialMap {
     pub(crate) fn new(
@@ -21,8 +22,8 @@ impl PartialMap {
     ) -> Self {
         let mut all = HashMap::new();
         for nodes in qualified.all().filter(|nodes| nodes.len() > 1) {
-            let mut types: HashMap<_, Vec<Id>> = HashMap::new();
-            let parts = |id: Id| {
+            let mut types: HashMap<_, Vec<DeclarationId>> = HashMap::new();
+            let parts = |id: DeclarationId| {
                 let file = &files.all[files.file_of(id) as usize];
                 file.language.as_ref().is_some_and(|it| it.definition.imports.scope.parts)
             };
@@ -34,7 +35,7 @@ impl PartialMap {
                 }
             }
             for parts in types.into_values().filter(|parts| parts.len() > 1) {
-                let parts: Arc<[Id]> = parts.into();
+                let parts: Arc<[DeclarationId]> = parts.into();
                 all.extend(parts.iter().map(|part| (*part, Arc::clone(&parts))));
             }
         }
@@ -42,13 +43,17 @@ impl PartialMap {
     }
 
     /// Every part of what `node` is one of.
-    pub(crate) fn of<'s>(&'s self, node: &'s Id) -> &'s [Id] {
+    pub(crate) fn of<'s>(&'s self, node: &'s DeclarationId) -> &'s [DeclarationId] {
         self.0.get(node).map_or_else(|| slice::from_ref(node), |parts| parts)
     }
 
     /// The files all of `nodes`, of one name, are in, and the first of them when they are one thing,
     /// or in one file.
-    pub(crate) fn spread(&self, files: Files, nodes: &[Id]) -> (Vec<u32>, Option<Id>) {
+    pub(crate) fn spread(
+        &self,
+        files: Files,
+        nodes: &[DeclarationId],
+    ) -> (Vec<u32>, Option<DeclarationId>) {
         let parts = nodes.iter().flat_map(|node| self.of(node));
         let files: BTreeSet<u32> = parts.map(|node| files.file_of(*node)).collect();
         let first = nodes.first().copied();

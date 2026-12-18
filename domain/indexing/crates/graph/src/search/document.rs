@@ -5,7 +5,7 @@ use std::{ops::Range, path::Path};
 
 use crate::Node;
 use anyhow::Result;
-use lang::{Kind, Lines, Shape};
+use lang::{DeclarationId, Kind, Lines, Shape};
 
 use super::{Terms, read::read};
 use crate::{File, Graph};
@@ -46,8 +46,9 @@ impl Document {
 /// What has a text of its own: a file, and what is declared in it but not in a function.
 fn has_text(nodes: &[Node], first: u32, node: &Node) -> bool {
     let part = matches!(node.declaration.kind, Kind::Field | Kind::EnumMember | Kind::Variable);
-    let within = |parent: u32| {
-        matches!(nodes[(parent - first) as usize].declaration.kind, Kind::Function | Kind::Method)
+    let within = |parent: DeclarationId| {
+        let parent = &nodes[(u32::from(parent) - first) as usize].declaration;
+        matches!(parent.kind, Kind::Function | Kind::Method)
     };
     !node.test && !part && !node.declaration.parent.is_some_and(within)
 }
@@ -76,13 +77,13 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
         let around = node
             .declaration
             .parent
-            .map(|parent| &*nodes[(parent - first) as usize].declaration.name);
+            .map(|parent| &*nodes[(u32::from(parent) - first) as usize].declaration.name);
         format!("{} {}", around.unwrap_or_default(), node.declaration.name)
     };
     let mut documents: Vec<Document> = own
         .iter()
         .map(|node| Document {
-            node: node.id,
+            node: node.id.into(),
             title: title(node),
             text: format!("{}\n", file.path),
         })

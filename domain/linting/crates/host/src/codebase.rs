@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{Graph, Node, ParamType};
+use graph::{DeclarationId, Graph, Node, ParamType};
 
 use crate::{
     bindings::opentyped::linter::{
@@ -35,7 +35,7 @@ impl Codebase {
             name: name(&origin.name),
             target: target(graph, &self.layout, &origin.target),
         };
-        let declared = reference.to.map(|to| graph.path(&graph.nodes[to as usize]).to_owned());
+        let declared = reference.to.map(|to| graph.path(&graph.nodes[to.index()]).to_owned());
         Reference {
             path: path.to_owned(),
             line: reference.line,
@@ -67,7 +67,7 @@ impl code::Host for Codebase {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         // Test code goes; what is left is numbered again.
-        let test = |piece: &graph::Piece| graph.nodes[piece.declaration as usize].test;
+        let test = |piece: &graph::Piece| graph.nodes[piece.declaration.index()].test;
         let mut numbers = Vec::with_capacity(file.pieces.len());
         let mut kept = 0;
         for one in &file.pieces {
@@ -154,8 +154,8 @@ fn describe(graph: &Graph, node: &Node) -> Declaration {
         outside: *found == ParamType::Outside,
     };
     Declaration {
-        id: node.id,
-        parent: node.declaration.parent,
+        id: node.id.into(),
+        parent: node.declaration.parent.map(u32::from),
         kind: node.declaration.kind.into(),
         name: node.declaration.name.clone(),
         path: graph.path(node).to_owned(),
@@ -166,7 +166,7 @@ fn describe(graph: &Graph, node: &Node) -> Declaration {
         returns: signature.returns.clone(),
         makes: node.types.makes.map(|at| declared(graph, at)),
         of: signature.owner.clone(),
-        owner: node.types.owner,
+        owner: node.types.owner.map(u32::from),
         implements: signature.implements.clone(),
         attributes: node.declaration.attributes.clone(),
         scope,
@@ -192,8 +192,8 @@ fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
 }
 
 /// The node of `graph` at `at`, told from elsewhere.
-fn declared(graph: &Graph, at: u32) -> Declared {
-    let node = &graph.nodes[at as usize];
+fn declared(graph: &Graph, at: DeclarationId) -> Declared {
+    let node = &graph.nodes[at.index()];
     Declared {
         kind: node.declaration.kind.into(),
         name: node.declaration.name.clone(),
@@ -207,7 +207,7 @@ fn piece(one: &graph::Piece, numbers: &[u32]) -> Piece {
     Piece {
         shape: one.shape.into(),
         parent: one.parent.map(|parent| numbers[parent as usize]),
-        node: one.declaration,
+        node: one.declaration.into(),
         line: one.lines.first,
         last: one.lines.last,
         attribute: one.attribute,

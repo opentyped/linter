@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use lang::{Given, Import};
+use lang::{DeclarationId, Given, Import};
 
-use super::{Declaration, Id};
+use super::Declaration;
 use crate::file::Files;
 
 /// The imports that give a name at a declaration, by both.
-pub(crate) struct ImportMap<'a>(HashMap<(Id, &'a str), Vec<&'a Import>>);
+pub(crate) struct ImportMap<'a>(HashMap<(DeclarationId, &'a str), Vec<&'a Import>>);
 
 impl<'a> ImportMap<'a> {
     /// Those of `files`: an import that gives what the file it imports calls itself gives the name
@@ -22,14 +22,14 @@ impl<'a> ImportMap<'a> {
                     Given::Name(_) | Given::Root(_) | Given::Everything(_) => import.name(),
                 };
                 let Some(name) = name else { continue };
-                given.entry((import.declaration.into(), name)).or_default().push(import);
+                given.entry((import.declaration, name)).or_default().push(import);
             }
         }
         Self(given)
     }
 
     /// The imports right in the declaration `node` that give `name`.
-    pub(crate) fn given(&self, node: Id, name: &str) -> Vec<&'a Import> {
+    pub(crate) fn given(&self, node: DeclarationId, name: &str) -> Vec<&'a Import> {
         self.0.get(&(node, name)).cloned().unwrap_or_default()
     }
 

@@ -30,6 +30,6 @@ pub use shape::Shape;
 pub use span::Span;
 pub use suppression::{Reach, Suppression};
 pub use unit::{
-    Declaration, ExportMap, Given, Import, Include, LocalMap, Names, Numbered, Param, Piece,
-    Reference, Signature, Sought, Space, Start, Test, Unit, WrittenType,
+    Declaration, DeclarationId, ExportMap, Given, Import, Include, LocalMap, Names, Numbered,
+    Param, Piece, Reference, Signature, Sought, Space, Start, Test, Unit, WrittenType,
 };

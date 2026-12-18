@@ -3,12 +3,12 @@
 //! inside out: what is nearer hides what is further.
 
 use itertools::Itertools as _;
-use lang::{Given, Import, Inheritance, Kind, Outer, Path, Root};
+use lang::{DeclarationId, Given, Import, Inheritance, Kind, Outer, Path, Root};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, sight};
 use crate::{
     Name,
-    symbol::{Declaration, Id, kept},
+    symbol::{Declaration, kept},
 };
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
@@ -77,7 +77,7 @@ fn either(
 ) -> Qualified {
     let imports = &site.language.definition.imports;
     let files = resolver.files;
-    let is = |id: Id| {
+    let is = |id: DeclarationId| {
         let node = files.node(id);
         let kind = node.declaration.signature.returns.as_deref().map(|kind| imports.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
@@ -194,7 +194,7 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     for open in opens {
         let source = source_of(resolver, site, open);
         // What is imported in a namespace comes before what is around that.
-        let within = Id::from(open.declaration);
+        let within = open.declaration;
         inner |= within != file && resolver.files.file_of(within) == site.from.node.file;
         given.extend(sight::right_in(resolver, site, &source, parts));
     }

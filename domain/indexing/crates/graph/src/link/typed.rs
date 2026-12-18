@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 
-use lang::{Kind, Path, Span};
+use lang::{DeclarationId, Kind, Path, Span};
 
 use crate::{
     Name, Node, Reference, Target,
     name::is_letter,
     named::Named,
     resolve::{Resolver, Role, Site, look},
-    symbol::{Declaration, Id},
+    symbol::Declaration,
 };
 
 /// Which part of a declaration has a type.
@@ -26,18 +26,18 @@ pub(crate) enum Part {
 /// what is returned, the owner of each member, and the parameters whose type is outside.
 pub(crate) struct Typed {
     /// The type of the project each part names: the declaration, the part, the type.
-    pub(crate) types: Vec<(Id, Part, Id)>,
+    pub(crate) types: Vec<(DeclarationId, Part, DeclarationId)>,
     /// The type each member is of: the member, then the type.
-    pub(crate) owners: Vec<(Id, Id)>,
+    pub(crate) owners: Vec<(DeclarationId, DeclarationId)>,
     /// The parameters whose type names nothing of the project: the declaration, which one.
-    pub(crate) outside: Vec<(Id, usize)>,
+    pub(crate) outside: Vec<(DeclarationId, usize)>,
 }
 
 /// The types of the project the signatures of `nodes` name, each with where.
-fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(Id, Part, Id)> {
+fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(DeclarationId, Part, DeclarationId)> {
     let mut named = Vec::new();
     for node in nodes {
-        let (id, signature) = (Id::of(node), &node.declaration.signature);
+        let (id, signature) = (node.id, &node.declaration.signature);
         let params = signature.params.iter().enumerate();
         let params = params.filter_map(|(at, param)| Some((Part::Param(at), param.of.as_ref()?)));
         let parts =
@@ -49,7 +49,11 @@ fn named(resolver: &Resolver, nodes: &[Node]) -> Vec<(Id, Part, Id)> {
 
 /// The parameters in the file at `at` whose type is known to name nothing of the project, by
 /// `found`, what each name the file writes is: the node, and which of its parameters.
-fn outside(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Vec<(Id, usize)> {
+fn outside(
+    resolver: &Resolver,
+    at: u32,
+    found: &[Option<Reference>],
+) -> Vec<(DeclarationId, usize)> {
     let Some(language) = &resolver.files.all[at as usize].language else { return Vec::new() };
     let named = Named::all(&resolver.files.names[at as usize]);
     let roots = &language.definition.imports.roots;
@@ -74,16 +78,16 @@ fn outside(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Vec<(Id
             .enumerate()
             .map(move |(param, one)| (node, param, one))
     });
-    let written = params
-        .filter_map(|(node, param, one)| Some((Id::of(node), param, one.written.as_ref()?.span?)));
+    let written =
+        params.filter_map(|(node, param, one)| Some((node.id, param, one.written.as_ref()?.span?)));
     written.filter(|(.., span)| outside(span)).map(|(node, param, _)| (node, param)).collect()
 }
 
 /// The types of the project that what is in the file at `at` is a member of.
-fn owners(resolver: &Resolver, at: u32) -> Vec<(Id, Id)> {
-    let mut owners: HashMap<Id, Id> = HashMap::new();
+fn owners(resolver: &Resolver, at: u32) -> Vec<(DeclarationId, DeclarationId)> {
+    let mut owners: HashMap<DeclarationId, DeclarationId> = HashMap::new();
     for node in resolver.files.nodes_of(&resolver.files.all[at as usize]) {
-        let (id, parent) = (Id::of(node), node.declaration.parent.map(Id::from));
+        let (id, parent) = (node.id, node.declaration.parent);
         let parent = parent.map(|parent| (parent, resolver.files.node(parent)));
         let owner = match parent {
             _ if node.declaration.kind == Kind::Impl => kind(resolver, id, &node.declaration.name),
@@ -102,7 +106,7 @@ fn owners(resolver: &Resolver, at: u32) -> Vec<(Id, Id)> {
 }
 
 /// The type of the project called `name` at `node`.
-fn kind(resolver: &Resolver, node: Id, name: &str) -> Option<Id> {
+fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<DeclarationId> {
     let files = resolver.files;
     let language = files.all[files.file_of(node) as usize].language.as_ref()?;
     let site = Site { role: Role::Type, ..Site::new(Declaration::of(files, node), language) };

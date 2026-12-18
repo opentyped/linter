@@ -1,6 +1,6 @@
 //! A name a file writes, of those that are looked up.
 
-use lang::{Given, Import, Names, Path, Point, Reference, Sought, Start};
+use lang::{DeclarationId, Given, Import, Names, Path, Point, Reference, Sought, Start};
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]
@@ -28,8 +28,8 @@ impl<'a> Named<'a> {
         }
     }
 
-    /// The declaration it is written in, by its number.
-    pub(crate) const fn declaration(self) -> u32 {
+    /// The declaration it is written in.
+    pub(crate) const fn declaration(self) -> DeclarationId {
         match self {
             Self::Reference(one) => one.declaration,
             Self::Import(one) => one.declaration,

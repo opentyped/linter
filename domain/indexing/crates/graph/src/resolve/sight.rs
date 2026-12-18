@@ -1,9 +1,9 @@
 //! What is declared by its qualified name, as far as it can be seen from where a name is written.
 
-use lang::Outer;
+use lang::{DeclarationId, Outer};
 
 use super::{Qualified, Resolution, Resolver, Role, Site};
-use crate::symbol::{Declaration, Id, Namespace};
+use crate::symbol::{Declaration, Namespace};
 
 /// Whether code where `site` is sees what is in the file `file`.
 fn sees(resolver: &Resolver, site: Site, file: u32) -> bool {
@@ -12,7 +12,7 @@ fn sees(resolver: &Resolver, site: Site, file: u32) -> bool {
 
 /// Every declaration that `name` is the qualified name of, that `site` sees, and that can be what
 /// is named as `wanted` says.
-fn named(resolver: &Resolver, site: Site, wanted: Site, name: &[String]) -> Vec<Id> {
+fn named(resolver: &Resolver, site: Site, wanted: Site, name: &[String]) -> Vec<DeclarationId> {
     let (files, table) = (resolver.files, &resolver.table);
     let mut named = table.qualified.named(wanted.language, name);
     named.retain(|node| {
@@ -61,7 +61,7 @@ pub(crate) fn right_inside(
 ) -> Option<Qualified> {
     let id = around.id();
     let of = resolver.table.partial.of(&id);
-    let is = |node: &&Id| {
+    let is = |node: &&DeclarationId| {
         let inner = Declaration::of(resolver.files, **node);
         match around.node.declaration.parent {
             None => inner.node.file == around.node.file,
@@ -125,7 +125,7 @@ fn longest(
     site: Site,
     base: &[String],
     parts: &[String],
-    of: impl Fn(&[String], &[Id]) -> Option<Vec<Id>>,
+    of: impl Fn(&[String], &[DeclarationId]) -> Option<Vec<DeclarationId>>,
 ) -> Option<Qualified> {
     let (files, partial) = (resolver.files, &resolver.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member

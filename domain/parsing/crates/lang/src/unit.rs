@@ -3,6 +3,7 @@
 mod declaration;
 mod exports;
 mod given;
+mod id;
 mod import;
 mod include;
 mod locals;
@@ -19,10 +20,10 @@ mod test;
 mod written;
 
 pub use self::{
-    declaration::Declaration, exports::ExportMap, given::Given, import::Import, include::Include,
-    locals::LocalMap, names::Names, numbered::Numbered, param::Param, piece::Piece,
-    reference::Reference, signature::Signature, sought::Sought, space::Space, start::Start,
-    test::Test, written::WrittenType,
+    declaration::Declaration, exports::ExportMap, given::Given, id::DeclarationId, import::Import,
+    include::Include, locals::LocalMap, names::Names, numbered::Numbered, param::Param,
+    piece::Piece, reference::Reference, signature::Signature, sought::Sought, space::Space,
+    start::Start, test::Test, written::WrittenType,
 };
 use crate::Suppression;
 

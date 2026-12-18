@@ -3,9 +3,8 @@
 use std::iter::successors;
 
 use crate::Node;
-use lang::{Given, Import, Names, Space};
+use lang::{DeclarationId, Given, Import, Names, Space};
 
-use super::Id;
 use crate::{File, file::Files};
 
 /// A declaration, as it is in the code: what is around it, and the names it has of its own.
@@ -17,13 +16,13 @@ pub(crate) struct Declaration<'a> {
 
 impl<'a> Declaration<'a> {
     /// The declaration `id` of `files`.
-    pub(crate) fn of(files: Files<'a>, id: Id) -> Self {
+    pub(crate) fn of(files: Files<'a>, id: DeclarationId) -> Self {
         Self { files, node: files.node(id) }
     }
 
     /// Its number across the project.
-    pub(crate) const fn id(self) -> Id {
-        Id::of(self.node)
+    pub(crate) const fn id(self) -> DeclarationId {
+        self.node.id
     }
 
     pub(crate) fn file(self) -> &'a File {
@@ -38,7 +37,7 @@ impl<'a> Declaration<'a> {
     /// It and those around it, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = Self> {
         successors(Some(self), |one| {
-            one.node.declaration.parent.map(|parent| Self::of(one.files, parent.into()))
+            one.node.declaration.parent.map(|parent| Self::of(one.files, parent))
         })
     }
 
@@ -59,11 +58,11 @@ impl<'a> Declaration<'a> {
         let language = self.file().language.as_ref();
         let nameless = language.and_then(|one| one.definition.imports.names.nameless.as_ref());
         let is = nameless.is_none_or(|nameless| nameless != name);
-        let around: Vec<Id> = self.upward().map(Self::id).collect();
+        let around: Vec<DeclarationId> = self.upward().map(Self::id).collect();
         let name = name.to_owned();
         self.names().imports.iter().filter(move |one| {
-            let opens = matches!(one.gives, Given::Everything(_))
-                && around.contains(&one.declaration.into());
+            let opens =
+                matches!(one.gives, Given::Everything(_)) && around.contains(&one.declaration);
             opens && is && !one.but().contains(&name)
         })
     }

@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{Declaration, Kind, Language, Numbered as _, Unit};
+use lang::{Declaration, DeclarationId, Kind, Language, Numbered as _, Unit};
 use source::{Code, Parsed};
 
 use crate::{
@@ -10,7 +10,6 @@ use crate::{
     file::{File, Files},
     link::{self, Part, Typed},
     signature,
-    symbol::Id,
 };
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -31,7 +30,7 @@ pub struct Graph {
     /// The paths that were not looked at, but for what Git ignores.
     pub ignored: Vec<String>,
     /// What is written for a type outside of it, by the type.
-    pub(crate) owned: HashMap<Id, Vec<Id>>,
+    pub(crate) owned: HashMap<DeclarationId, Vec<DeclarationId>>,
 }
 
 impl Graph {
@@ -57,7 +56,7 @@ impl Graph {
     /// Adds `file` and its `declarations`, whose numbers follow the ones here.
     pub(crate) fn push(&mut self, mut file: File, declarations: Vec<Declaration>) {
         let (at, first) = (self.files.len() as u32, self.nodes.len() as u32);
-        let ids = first..;
+        let ids = (first..).map(DeclarationId::from);
         let nodes = ids.zip(declarations).map(|(id, one)| Node::new(one, id, at, file.test));
         self.nodes.extend(nodes);
         file.nodes = first..self.nodes.len() as u32;
@@ -70,8 +69,8 @@ impl Graph {
         for (node, part, of) in types {
             let found = &mut self.nodes[node.index()].types;
             match part {
-                Part::Param(param) => found.params[param] = ParamType::Of(of.into()),
-                Part::Returns => found.makes = Some(of.into()),
+                Part::Param(param) => found.params[param] = ParamType::Of(of),
+                Part::Returns => found.makes = Some(of),
             }
         }
         for (node, param) in outside {
@@ -80,8 +79,8 @@ impl Graph {
         owners.sort_unstable();
         for (id, owner) in owners {
             let node = &mut self.nodes[id.index()];
-            node.types.owner = Some(owner.into());
-            if node.declaration.parent != Some(owner.into()) {
+            node.types.owner = Some(owner);
+            if node.declaration.parent != Some(owner) {
                 self.owned.entry(owner).or_default().push(id);
             }
         }
@@ -109,7 +108,7 @@ impl Graph {
     pub fn inside(&self, node: &Node) -> Vec<&Node> {
         let own = self.nodes_of(&self.files[node.file as usize]).iter();
         let own = own.filter(|inner| inner.declaration.parent == Some(node.id));
-        let elsewhere = self.owned.get(&Id::of(node)).into_iter().flatten();
+        let elsewhere = self.owned.get(&node.id).into_iter().flatten();
         own.chain(elsewhere.map(|at| &self.nodes[at.index()])).collect()
     }
 
@@ -126,7 +125,7 @@ impl Graph {
     /// What `node` is in, innermost first.
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
         let outer =
-            |node: &&Node| node.declaration.parent.map(|parent| &self.nodes[parent as usize]);
+            |node: &&Node| node.declaration.parent.map(|parent| &self.nodes[parent.index()]);
         std::iter::successors(outer(&node), outer)
     }
 }
