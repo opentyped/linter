@@ -70,16 +70,15 @@ impl Config {
     ///
     /// When it is not a `T`, or not there and has to be.
     pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
-        let value = self.props.get(key).map(|property| {
-            property.read.get_or_init(|| ());
-            serde_json::Value::from(&property.value)
-        });
-        let wrong = match value {
-            Some(_) => format!("`{}`: `{key}` is something else", self.name),
-            None => format!("`{}` takes `{key}=`", self.name),
+        let Some(property) = self.props.get(key) else {
+            // Only what may be left out takes nothing, as an `Option` is `None`: why else is not the
+            // person's to read, who cannot write nothing.
+            let absent = serde_json::from_value(serde_json::Value::Null).ok();
+            return absent.ok_or_else(|| format!("`{}` takes `{key}=`", self.name));
         };
-        serde_json::from_value(value.unwrap_or_default())
-            .map_err(|error| format!("{wrong}: {error}"))
+        property.read.get_or_init(|| ());
+        serde_json::from_value(serde_json::Value::from(&property.value))
+            .map_err(|error| format!("`{}`: `{key}` is something else: {error}", self.name))
     }
 
     /// Its arguments, all of them text.
@@ -144,5 +143,12 @@ mod tests {
         assert!(config.spent().is_err_and(|error| error.contains("`inner` takes no argument")));
         assert_eq!(inner.word().as_deref(), Ok("x"));
         assert_eq!(config.spent(), Ok(()));
+    }
+
+    #[test]
+    fn a_property_left_out_is_none_or_asked_for() {
+        let config = Config::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
+        assert_eq!(config.prop::<Option<u32>>("max"), Ok(None));
+        assert_eq!(config.prop::<u32>("max"), Err("`lines` takes `max=`".to_owned()));
     }
 }
