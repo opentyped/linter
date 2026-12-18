@@ -8,7 +8,8 @@ use anyhow::Result;
 use crate::pack::manifests;
 use crate::{Pack, Package, Settings, Tree, Workspace};
 use crate::{
-    ancestry::Ancestry, contract, manifests::ManifestMap, membership::Membership, resolve::resolve,
+    manifest::{self, Ancestry, Membership},
+    resolve::resolve,
 };
 
 /// The packages of a project, each filled in with what others say of it.
@@ -37,7 +38,7 @@ impl Packages {
             .collect();
         let (mut all, mut workspaces) = (Vec::new(), Vec::new());
         for pack in &packs {
-            let manifests = ManifestMap::read(tree, pack)?;
+            let manifests = manifest::Map::read(tree, pack)?;
             workspaces.extend(manifests.workspaces()?);
             let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
             for path in files {
@@ -56,7 +57,7 @@ impl Packages {
 /// The packages `manifests` are, with what they inherit from `workspaces` and are members of,
 /// and where what each takes is taken from, `pack` telling which versions fit.
 fn packages(
-    manifests: &ManifestMap,
+    manifests: &manifest::Map,
     workspaces: &[Workspace],
     pack: &Pack,
 ) -> Result<Vec<Package>> {
@@ -66,7 +67,7 @@ fn packages(
     let membership = Membership::of(&inherited, workspaces);
     let package = |(path, manifest): (&String, &manifests::Package)| {
         let mut manifest = manifest.clone();
-        for one in contract::stated(&mut manifest) {
+        for one in manifest.stated() {
             resolve(one, path, &membership, pack)?;
         }
         Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))

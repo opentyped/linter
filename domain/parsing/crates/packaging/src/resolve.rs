@@ -5,7 +5,7 @@ use word::path::parent;
 
 use crate::pack::manifests;
 use crate::{
-    Dependency, Name, Pack, Requirement, Source, Version, answer::Answer, membership::Membership,
+    Dependency, Name, Pack, Requirement, Source, Version, answer::Answer, manifest::Membership,
 };
 
 /// Has `one`, which the manifest at `path` states, be from where it is taken: a package of the

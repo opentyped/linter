@@ -2,18 +2,15 @@
 //! what one takes from another, and the names there are for its own files.
 
 mod alias;
-mod ancestry;
 mod answer;
 mod config;
-mod contract;
 mod coverage;
 mod dependency;
 mod exports;
 mod glob;
 mod location;
-mod manifests;
+mod manifest;
 mod members;
-mod membership;
 mod name;
 mod offers;
 mod pack;

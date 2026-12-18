@@ -4,11 +4,9 @@ use std::iter;
 
 use word::path::{parent, within};
 
+use super::Map;
 use crate::pack::manifests;
-use crate::{
-    Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace, contract,
-    manifests::ManifestMap,
-};
+use crate::{Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace};
 
 /// The workspaces a manifest may inherit from, the nearest first: the one it is, then those of
 /// its parents by their place, then the nearest above the last of them where it says so. Whether
@@ -22,7 +20,7 @@ pub(crate) struct Ancestry {
 
 impl Ancestry {
     /// What the manifest at `path`, of `manifests`, inherits from of `workspaces`.
-    pub(crate) fn of(path: &str, manifests: &ManifestMap, workspaces: &[Workspace]) -> Self {
+    pub(crate) fn of(path: &str, manifests: &Map, workspaces: &[Workspace]) -> Self {
         let above = manifests.above(path);
         let last = above.last().copied().unwrap_or(path);
         // What a manifest offers as a workspace it inherits itself.
@@ -52,7 +50,7 @@ impl Ancestry {
     ) -> manifests::Package {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
-        contract::stated(&mut manifest).for_each(|one| self.fill(one, &offers));
+        manifest.stated().for_each(|one| self.fill(one, &offers));
         manifest
     }
 
@@ -94,7 +92,7 @@ impl Ancestry {
 
 /// The workspaces of the family of `manifests` in the nearest directory above the manifest at
 /// `path` that has one, but its own.
-fn nearest(manifests: &ManifestMap, workspaces: &[Workspace], path: &str) -> Vec<usize> {
+fn nearest(manifests: &Map, workspaces: &[Workspace], path: &str) -> Vec<usize> {
     let around = |at: &usize| {
         let one = &workspaces[*at];
         one.path != path && manifests.speaks(one) && within(one.directory(), parent(path))

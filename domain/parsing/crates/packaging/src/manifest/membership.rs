@@ -4,12 +4,13 @@ use std::collections::BTreeMap;
 
 use pathfinding::prelude::dfs_reach;
 
-use crate::{Reach, Replacement, Workspace, answer::Answer, manifests::ManifestMap};
+use super::Map;
+use crate::{Reach, Replacement, Workspace, answer::Answer};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
 /// and those of a member that is a workspace itself, however deep.
 pub(crate) struct Membership<'a> {
-    manifests: &'a ManifestMap,
+    manifests: &'a Map,
     workspaces: &'a [Workspace],
     /// The workspaces each manifest is a member of, by their place in `workspaces`.
     of: BTreeMap<&'a str, Vec<usize>>,
@@ -17,7 +18,7 @@ pub(crate) struct Membership<'a> {
 
 impl<'a> Membership<'a> {
     /// Who of `manifests` is a member of which of `workspaces`.
-    pub(crate) fn of(manifests: &'a ManifestMap, workspaces: &'a [Workspace]) -> Self {
+    pub(crate) fn of(manifests: &'a Map, workspaces: &'a [Workspace]) -> Self {
         let takes = |at: usize| {
             let paths = manifests.into_iter().map(|(path, _)| path.as_str());
             paths
@@ -86,7 +87,7 @@ impl<'a> Membership<'a> {
     }
 
     /// The manifests of the family.
-    pub(crate) const fn manifests(&self) -> &'a ManifestMap {
+    pub(crate) const fn manifests(&self) -> &'a Map {
         self.manifests
     }
 }

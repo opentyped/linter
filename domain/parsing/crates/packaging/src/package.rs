@@ -7,7 +7,10 @@ use word::path::{join, parent, within};
 
 use crate::Name;
 use crate::pack::manifests;
-use crate::{ancestry::Ancestry, exports::Exports, membership::Membership};
+use crate::{
+    exports::Exports,
+    manifest::{Ancestry, Membership},
+};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
