@@ -16,6 +16,11 @@ impl Template {
         subject.fill(&self.0)
     }
 
+    /// Whether it says nothing.
+    pub(crate) fn is_blank(&self) -> bool {
+        self.0.trim().is_empty()
+    }
+
     /// It as a glob, as it is written: `{subject}` is one segment of it.
     pub(crate) fn glob(&self) -> Result<Glob, globset::Error> {
         Glob::new(&self.0)

@@ -45,7 +45,7 @@ impl FromStr for File {
         if !file.changes.is_empty() && file.done.is_empty() {
             return Err(Defect::NotDone(file.name));
         }
-        if file.task.to_string().trim().is_empty() {
+        if file.task.is_blank() {
             return Err(Defect::Idle(file.name));
         }
         for pattern in file.changes.iter().chain(file.reads.iter()) {
