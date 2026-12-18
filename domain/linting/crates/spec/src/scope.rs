@@ -1,6 +1,6 @@
 use setting::Setting;
 
-use crate::{document::Node, globs::Globs, line::Line, refusal::Refusal};
+use crate::{document::Node, globs::Globs, line::Line, mistake::Mistake};
 
 /// The files a line of paths names: an `ignore` line, what is not looked at; a `tests` line, what more is test
 /// code; or an `except` line of a check, where it does not hold.
@@ -16,7 +16,7 @@ impl Scope {
     /// # Errors
     ///
     /// When a path is no glob, or it has anything else.
-    pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
+    pub(crate) fn read(node: Node) -> Result<Self, Mistake> {
         node.read(|setting| Self::of(node, setting))
     }
 
@@ -25,7 +25,7 @@ impl Scope {
     /// # Errors
     ///
     /// When it has no path, one that is no glob, no reason, or anything else.
-    pub(crate) fn justified(node: Node) -> Result<Self, Refusal> {
+    pub(crate) fn justified(node: Node) -> Result<Self, Mistake> {
         node.read(|setting| {
             let scope = Self::of(node, setting)?;
             if scope.globs.iter().next().is_none() {
@@ -41,7 +41,7 @@ impl Scope {
     }
 
     /// The paths of `setting`, the line of `node`.
-    fn of(node: Node, setting: &Setting) -> Result<Self, Refusal> {
+    fn of(node: Node, setting: &Setting) -> Result<Self, Mistake> {
         let texts = setting.texts().map_err(|it| node.refuse(it))?;
         let globs = Globs::read(texts.iter().map(String::as_str));
         Ok(Self { globs: globs.map_err(|it| node.refuse(it))?, line: node.line() })

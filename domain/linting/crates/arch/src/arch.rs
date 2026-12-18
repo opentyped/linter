@@ -13,7 +13,7 @@ use source::{
     Cache, Entries, Repository, Root, Sha256,
     wasm::{Location, PinMap},
 };
-use spec::{Added, Digest, DigestMap, Lock, Module, Quoted, Spec, Stored, module::Address};
+use spec::{Added, Address, DigestMap, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -123,7 +123,7 @@ impl Arch {
     /// When `arch.lock` is there, and cannot be read.
     pub fn locked(&self) -> Result<Result<Lock, NoLock>> {
         let Some(lock) = self.read::<Lock>()? else { return Ok(Err(NoLock::Missing)) };
-        let same = lock.spec().to_string() == Sha256::of(self.text.as_bytes()).to_string();
+        let same = lock.spec() == Sha256::of(self.text.as_bytes());
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
@@ -139,12 +139,12 @@ impl Arch {
         for url in spec.modules().map(Module::address) {
             let Ok(address) = url.parse::<source::Address>() else { continue };
             let digest = match known.get(url) {
-                Some(digest) => digest.clone(),
-                None => self.cache.keep(&address.fetch()?)?.to_string().parse()?,
+                Some(digest) => digest,
+                None => self.cache.keep(&address.fetch()?)?,
             };
             digests.keep(url, digest);
         }
-        Ok(Lock::new(Sha256::of(self.text.as_bytes()).to_string().parse()?, digests))
+        Ok(Lock::new(Sha256::of(self.text.as_bytes()), digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.
@@ -224,9 +224,9 @@ impl Arch {
 ///
 /// When one of them is no address, or no SHA-256.
 pub(crate) fn pins<'a>(
-    digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
+    digests: impl IntoIterator<Item = (&'a String, &'a Sha256)>,
 ) -> Result<PinMap> {
-    let pin = |(url, digest): (&String, &Digest)| Ok((url.parse()?, digest.to_string().parse()?));
+    let pin = |(url, digest): (&String, &Sha256)| Ok((url.parse()?, *digest));
     digests.into_iter().map(pin).collect()
 }
 

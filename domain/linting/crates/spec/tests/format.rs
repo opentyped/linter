@@ -1,7 +1,7 @@
 //! A spec in the one form it has: the same spec, with its comments, and the same again when it is written so.
 
 use anyhow::Result;
-use spec::{Check, Spec};
+use spec::{Spec, rule::Check};
 
 const WRITTEN: &str = r#"// What it is held to.
 

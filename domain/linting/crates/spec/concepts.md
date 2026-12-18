@@ -4,16 +4,16 @@ Made from `requirements.md` alone, then brought to the code: this says the code 
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
 library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
 a line of the spec is read through `setting`, as its rules read theirs; a keyword is read from its word by
-`strum`: none of them is written here.
+`strum`: none of them is written here. A SHA-256 is parsing's `source::Sha256`, which serializes as its hex digits.
 
 ## 1. The concepts
 
 Each is a type of its own, in a file of its own named for it: `Line` in `line.rs`. `src/` has one file per concept
-and `lib.rs`, which only says what is in it. Four concepts are namespaces too, for what is of them: `layer::` (in
+and `lib.rs`, which only says what is in it. Three concepts are namespaces too, for what is of them: `layer::` (in
 `layer/`: `Level` and `UnknownLevel`, `Chain`, `Description`, `Claim`, `File`, `Files`, `Instance`, `Overlap`,
-`Vacancy`), `rule::` (`rule/permission.rs`), `module::` (`module/address.rs`) and, inside the crate, `document`
-(`document/node.rs`); `Layer`, `Rule` and `Module` are named at the top of the crate as well. The lock's `Digest`
-and `DigestMap` are in `lock/`, and named at the top.
+`Vacancy`), `rule::` (`rule/permission.rs`, `rule/check.rs`) and, inside the crate, `document` (`document/node.rs`);
+`Layer` and `Rule` are named at the top of the crate as well. The lock's `DigestMap` is in `lock/`, and named at
+the top.
 
 **Primitive values**
 
@@ -29,7 +29,6 @@ and `DigestMap` are in `lock/`, and named at the top.
 - `Section`: a kind of line at the top, in the order of the form: languages, rules, scopes, checks, layers.
 - `rule::Permission`: what a rule may run: a program and the words its arguments start with, as one text. Asked:
   `read(text)` (none when blank), `lets(program, arguments)`. The host runs a rule's commands by it.
-- `Digest`: a SHA-256, written as 64 lowercase hex digits. Asked: read from its text, shown as it.
 - `Quoted`: a text as KDL writes it, between quotes, with `"`, `\`, control characters, line breaks and what turns
   the direction of text escaped. Every place that writes a KDL string writes it so: a module's line, `arch.accepted`,
   and arch's `readdress`.
@@ -39,8 +38,8 @@ and `DigestMap` are in `lock/`, and named at the top.
 - `Keyword`: a word of the spec's own: `language`, `architect`, `rule`, `ignore`, `tests`, `layer`, `describe`,
   `model`; read from its word (`FromStr`; a word that is none is a check's rule) and shown as it (`Display`). Asked:
   `said_inside()` (in a layer), `section()`. The first word of any line, a rule's name too, is its word.
-- `Refusal`: why a spec does not read: what is wrong, said where it was found, at a `Line`. Asked: its text,
-  `arch.spec:2: …`. It is an error.
+- `Mistake`: what is wrong in the text of a spec, said where it was found, at a `Line`; a spec is refused at its
+  first. Asked: its text, `arch.spec:2: …`. It is an error.
 - `layer::Chain`: the address of a layer: the names of layers one inside the other, outermost first; the empty
   chain is the top. Asked: `plus(name)`, `around()` (the chain of the layer around its last), `is_top()`,
   `names()`, its text (`apps/api`); made of names (`FromIterator`).
@@ -59,16 +58,16 @@ and `DigestMap` are in `lock/`, and named at the top.
   after the last line), `last(keyword)`, `with_node(text, after)` (§4).
 - `layer::Description`: what a layer says of itself, its `describe` line: what it is for, the `Level` it says if any.
   Asked: `read(node)`, `what()`, `level()`.
-- `module::Address`: where a file the spec names is, as written (a URL, or a path from the root), at its `Line`. A
+- `Address`: where any file the spec names is, as written (a URL, or a path from the root), at its `Line`. A
   `language` and an `architect` line are each one; a rule has one. Asked: `read(node)`, its text, `line()`.
 - `Module`: a file of code the spec names by where it is, of one of two kinds (§5): a language (its address), a
   rule (its name and address). Answers for its own line. Asked: `keyword()`, `texts()`, `address()`, `anchors()`
   (the keywords after whose last line it goes, in turn), and its line as text: `rule "uses" "<url>"`, through
   `Quoted`.
 - `layer::File`: a file to place, of one of two kinds (§5): `Plain`, or `Stem` (one with the directory of its stem).
-  Answers for what may be claimed of it. Asked: `path()`, `claim(matches)` (the first of its claims, shortest
-  first, whose path to try `matches`), `within(claim)` (the same kind of file at the path below the claim's
-  instance).
+  Answers for what may be claimed of it. Asked: `path()`, `stem()` (the directory it is one with, when it is),
+  `claim(matches)` (the first of its claims, shortest first, whose path to try `matches`), `within(claim)` (the same
+  kind of file at the path below the claim's instance).
 - `layer::Instance`: an instance of a layer a file is in: the `Chain` around the layer, the layer's `Name`, the
   instance's `Path` from the root, the level it is. Asked: `chain()`, the layer's chain.
 - `layer::Overlap`: a file's `Path`, and two layers beside each other, as `Chain`s, that both claim it.
@@ -83,14 +82,14 @@ and `DigestMap` are in `lock/`, and named at the top.
 - `Scope`: the files a line of paths names, by its `Globs`, at its `Line`: an `ignore`, a `tests` or an `except` line
   (§5). Asked: `read(node)` (a `tests` line: paths alone), `justified(node)` (an `ignore` or `except` line: one path
   or more, and a reason that is demanded and not kept), `globs()`, `line()`.
-- `Check`: a line a rule judges. Holds the rule's `Name`; the line as the rule reads it, a `setting::Setting`, less its
-  own `except` lines (the lines inside those stay: they are the rule's); the `Chain` around it; its text as written;
-  its `except`s, as `Scope`s; its `Line`. Asked: `read(node, around)`, these.
+- `rule::Check`: a line a rule judges. Holds the rule's `Name`; the line as the rule reads it, a `setting::Setting`,
+  less its own `except` lines (the lines inside those stay: they are the rule's); the `Chain` around it; its text as
+  written; its `except`s, as `Scope`s; its `Line`. Asked: `read(node, around)`, these.
 - `Spec`: what `arch.spec` says, as read; its checks may still call rules it does not declare. Asked:
   `languages()`, `architects()` (each a list of `Address`), `rules()`, `layers()`, `checks()`, `ignores()`, `tests()`,
   `modules()` (the languages', then the rules'), `undeclared()` (the checks whose rule it does not declare),
   `finished()` (itself, refused at the first of those); read from its text (`FromStr`); its file, `arch/arch.spec`.
-- `Lock`: what the spec pins: the spec's `Digest`, and a `DigestMap`. Asked: `new(digest, digests)`, `spec()`,
+- `Lock`: what the spec pins: the spec's `source::Sha256`, and a `DigestMap`. Asked: `new(sha256, digests)`, `spec()`,
   `digests()`, read from its text (`FromStr`, else ``arch.lock does not read: run `linter lock` ``), its text
   (`Display`).
 - `Glossary`: what the spec's words mean, as points, kept in the package as the head of `glossary.rs`. Asked:
@@ -109,7 +108,7 @@ and `DigestMap` are in `lock/`, and named at the top.
   chains of those inside one, named from there).
 - `Rules`: the rules, in the order written, a list that is its rules. Asked: `add(rule)` (refused: the same name
   twice), `get(name)`, `contains(name)`.
-- `DigestMap`: the `Digest` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
+- `DigestMap`: the `source::Sha256` of what each URL answered, by URL, in the order of the URLs. Asked: `get(url)`,
   `keep(url, digest)` (unless it has one), `iter()`.
 
 **Interfaces**
@@ -119,10 +118,10 @@ and `DigestMap` are in `lock/`, and named at the top.
 
 **Processes, the verbs**
 
-- `text.parse::<Spec>() -> Spec | Refusal`, then, where every check must have its rule, `spec.finished() -> Spec |
-  Refusal`.
-- `format(text) -> text | Refusal`: the one form. Needs only KDL.
-- `add(text, module) -> Already | Now(text) | Refusal`: names a module.
+- `text.parse::<Spec>() -> Spec | Mistake`, then, where every check must have its rule, `spec.finished() -> Spec |
+  Mistake`.
+- `format(text) -> text | Mistake`: the one form. Needs only KDL.
+- `add(text, module) -> Already | Now(text) | Mistake`: names a module.
 
 ## 2. How the smaller make the larger
 
@@ -135,7 +134,7 @@ Spec
 ├─ Layers ─ Layer ─ Name, Description ─ Level; Level, Globs, Layer*
 └─ modules() ─ Module* ─ Keyword
 Layers.place(File ─ Path, Claim*) ─ Instance*     Layers.overlaps(Files) ─ Overlap*     Layers.vacancies(Files) ─ Vacancy*
-Document ─ Node ─ Line, Setting        Refusal ─ Line        Lock ─ Digest, DigestMap        Glossary
+Document ─ Node ─ Line, Setting        Mistake ─ Line        Lock ─ Sha256, DigestMap        Glossary
 ```
 
 ## 3. The order
@@ -144,13 +143,13 @@ Each layer uses only those below it; within a layer, none uses another. What eac
 
 | | concept (needs) |
 |-|-|
-| 0 | Line, Name, Path, Level, Section, Permission, Digest, Quoted, Stored: none |
-| 1 | Refusal (Line); Keyword (Section); Chain (Name); Glob (Path); Claim (Path); DigestMap (Digest); Glossary |
-| 2 | Node (Line, Refusal, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Digest, DigestMap, Stored) |
-| 3 | Document (Node, Line, Refusal, Keyword); Address (Node, Line, Refusal); Description (Level, Node, Refusal); Files (File, Glob, Path); Scope (Globs, Node, Line, Refusal) |
-| 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Refusal, Line); Check (Name, Node, Chain, Scope, Refusal, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Refusal, Line); format (Document, Keyword, Section, Refusal); add (Document, Module, Node, Refusal) |
-| 5 | Rules (Rule, Name, Refusal); Layers (Layer, Claim, File, Files, Path, Chain, Instance, Overlap, Vacancy) |
-| 6 | Spec (Address, Rules, Rule, Check, Scope, Layer, Layers, Level, Module, Document, Node, Keyword, Chain, Refusal) |
+| 0 | Line, Name, Path, Level, Section, Permission, Quoted, Stored: none |
+| 1 | Mistake (Line); Keyword (Section); Chain (Name); Glob (Path); Claim (Path); DigestMap (Sha256); Glossary |
+| 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Sha256, DigestMap, Stored) |
+| 3 | Document (Node, Line, Mistake, Keyword); Address (Node, Line, Mistake); Description (Level, Node, Mistake); Files (File, Glob, Path); Scope (Globs, Node, Line, Mistake) |
+| 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
+| 5 | Rules (Rule, Name, Mistake); Layers (Layer, Claim, File, Files, Path, Chain, Instance, Overlap, Vacancy) |
+| 6 | Spec (Address, Rules, Rule, Check, Scope, Layer, Layers, Level, Module, Document, Node, Keyword, Chain, Mistake) |
 
 Where a circle threatened, it was cut so:
 
@@ -159,21 +158,21 @@ Where a circle threatened, it was cut so:
 - A `Layer` holds the layers inside as a slice of `Layer`, and knows no `Layers`: who asks wraps that slice in one.
   The tree is one concept nested in itself, not two that need each other.
 - A `Keyword` knows its `Section`; the section knows no keyword. `format` asks the keyword.
-- A `Refusal` holds its message as text: it names no `Keyword`, no `Node`, nothing of what it is about.
+- A `Mistake` holds its message as text: it names no `Keyword`, no `Node`, nothing of what it is about.
 - A `File` gives `Claim`s that hold only paths, and makes the file below one itself (`within`).
 - A `Check`, an `Instance`, an `Overlap` and a `Vacancy` know layers by `Chain` or `Name`, never the `Layer`; who
   needs the layer asks `Layers.get(chain)`. A vacancy in `layer/` that held its `Layer` would be in a circle with
   `layer.rs`, which declares both.
 - `add` and `format` need only `Document`, never the spec.
-- A file that declares modules holds no type those modules use: `layer.rs`, `rule.rs`, `module.rs`, `document.rs`
-  and `lock.rs` declare theirs, which use their siblings and nothing of them (`Permission` knows no rule, `Address`
-  no module, `Node` no document); every other file is beside the others, declared by `lib.rs`.
+- A file that declares modules holds no type those modules use: `layer.rs`, `rule.rs`, `document.rs` and `lock.rs`
+  declare theirs, which use their siblings and nothing of them (`Permission` and `Check` know no rule, `Node` no
+  document); every other file is beside the others, declared by `lib.rs`.
 
 ## 4. The main flows
 
 ```
 Spec::from_str(text):
-    document = Document.read(text)                       -- else Refusal(no KDL, the line of its first mistake)
+    document = Document.read(text)                       -- else Mistake(no KDL, the line of its first mistake)
     spec = Spec::default()
     spec.layers = spec.read(document.nodes(), Chain::top, no level)
 read(nodes, around, level) -> list of Layer, those beside each other:
@@ -248,7 +247,7 @@ Layers.inside(chain): chain.is_top() ? all() : that of the layers get(chain) hol
 Layers.get(chain):    walk down the names, each found among the layers of the one before
 
 add(text, module):
-    document = Document.read(text)                      -- else Refusal(no KDL)
+    document = Document.read(text)                      -- else Mistake(no KDL)
     a top node of keyword module.keyword() whose setting's texts are exactly module.texts() -> Already
     anchor = document.last(keyword) for the first keyword of module.anchors() that has one, else none
     (new, line) = document.with_node(module's line, after = anchor)
@@ -259,7 +258,7 @@ Document.with_node(text, after):
               when only that is left there. A line break, then the text. Every other byte as it was.
 
 format(text):
-    document = Document.read(text)                      -- else Refusal(no KDL)
+    document = Document.read(text)                      -- else Mistake(no KDL)
     the text above the first node, up to its last blank line, is the header; the rest of it is above the first node
     each top node with its section (its keyword?.section() ?? checks) and what is above it; sorted stably by section
     Form.comments(header, then a blank line owed)
@@ -278,7 +277,7 @@ Form.node(node, above, depth):
 Form.start(line):  a blank line first when one is owed, but at the start of all or right after "{"; then nothing is
 
 Lock.text():  "# Written by `linter lock`." and its TOML: spec = digest; [modules] url = digest, by url sorted
-Lock.read(text):  TOML of exactly `spec`, a Digest, and an optional [modules] of URL = Digest; else unreadable
+Lock.read(text):  TOML of exactly `spec`, a Sha256, and an optional [modules] of URL = Sha256; else unreadable
 Glossary.about(word):  points = those that have `word` in backticks, alone or as it starts one; none -> nothing
                        else "`word` is a word of arch.spec itself; …" , a blank line, and the points, as written
 ```
@@ -292,14 +291,14 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
   of its stem, before itself, and its instance as itself is the stem. One more is a case with its `claims()`.
 - **`Scope`**: all hold `Globs` and a `Line`, asked the same. `ignore` (top, a path and a reason): not looked at.
   `tests` (top, no reason, no path needed): more test code. `except` (in a check, a path and a reason): where the
-  check does not hold. One more is a line of `read_node` (or of `Check.read`) that calls the reader it needs.
+  check does not hold. One more is a line of `Spec.read` (or of `Check.read`) that calls the reader it needs.
 - **`Keyword`**: each says whether it is said in a layer and its `Section`: `language` → languages; `rule`, `architect`
   → rules; `tests`, `ignore` → scopes; `layer` (also in layers) → layers; `describe` (in layers), `model` (nowhere) →
-  checks. One more keyword is a case with these two, and a line in `read_node` that calls its reader; the form does
+  checks. One more keyword is a case with these two, and a line in `Spec.read` that calls its reader; the form does
   not change.
 - **`Stored`**: `Lock` (`arch/arch.lock`) and arch's `Accepted` (`arch/arch.accepted`). One more is a type with its
   path, `FromStr` and `Display`.
-- **What a refusal says**: each is written where it is refused. `setting`'s, for a line of the spec's own read through
+- **What a mistake says**: each is written where it is refused. `setting`'s, for a line of the spec's own read through
   it: one text, a text where one is found, a property not read or of another kind, a line inside not read. The spec's
   own: no KDL; `model`, not said since 0.1.4; a keyword that belongs outside every layer; a line not as its keyword
   takes it (its usage); no path; no reason (blank or missing); no glob; no command (blank or missing); a line inside a
@@ -329,8 +328,8 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
   values a rule cannot read. They are refused so in a line of the spec's own too, which is made a `Setting` as a
   check is: `#null` there says nothing, a property written twice is said twice.
 - `run "a b c"` is one permission: program `a`, arguments starting `b c`; `run "a" "b"` is two.
-- A refusal of something twice names the line of the second; one about a value, the line of the node it is in; one
-  of an `except` or a `run`, the line of that line.
+- The mistake of something twice is at the line of the second; one in a value, at the line of the node it is in;
+  one in an `except` or a `run`, at that line.
 - The reason of an `ignore` or `except` is demanded, and not kept: nobody asks for it, and the requirements give
   each back with its paths and line.
 - Only the first overlap of a file is told.
@@ -351,17 +350,17 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 What the design said, and the code does not, and why:
 
 - **Modules of concepts** (`text`, `kdl`, `path`, `layer`, `spec`, `form`, `add`, `lock`, `words`): the crate is flat,
-  but for `layer::`, `rule::` and `module::`, the namespaces of what is of a layer, a rule and a module, `document`,
-  whose `Node` is a part of the KDL document, and `lock/`. A module file that holds a type its children use is in a
-  circle with them (`cycles "files"`), and a type named as its module (`path/path.rs`) is refused by the compiler's
-  lints: so `Layer` is in `layer.rs` with its namespace, and `Layers`, which uses a layer, is beside it, not in it.
+  but for `layer::` and `rule::`, the namespaces of what is of a layer and of a rule, `document`, whose `Node` is a
+  part of the KDL document, and `lock/`. A module file that holds a type its children use is in a circle with them
+  (`cycles "files"`), and a type named as its module (`path/path.rs`) is refused by the compiler's lints: so `Layer`
+  is in `layer.rs` with its namespace, and `Layers`, which uses a layer, is beside it, not in it.
 - **`Draft`, and a `Spec` made of it**: one `Spec`. `Draft` named a manner of reading, not a thing: what is read is
   the spec, and whether every check calls a rule it declares is a question of it (`undeclared()`) and a step who
   needs it takes (`finished()`). A spec is no longer a type apart from an unfinished one: who must refuse asks.
 - **`Url`, and `Source` of two kinds**: one text, an `Address`. Nothing here, and none of the crate's users, asks
   which kind an address is; `source` decides which are downloaded, by its own test.
 - **`Language`, `Architect`**: each is an `Address`, as is a rule's module: they were the same two fields and the same
-  reader. An architect's file is no module, and its address is a `module::Address` all the same: it is written and read
+  reader. An architect's file is no module, and its address is an `Address` all the same: it is written and read
   as a language's is, and nothing asks it apart. **`Ignore`, `Tests`, `Except`**: each is a `Scope`, with two readers,
   as nobody asks a reason.
 - **`Name.read` refusing a blank name, `Glob.read` refusing what `globset` takes, `Globs.holds` also matching
@@ -383,3 +382,7 @@ What the design said, and the code does not, and why:
   of a layer where no file is is a thing its users hold, and what a layer may claim of a file is not yet the `Instance`
   it is in. **`Keyword`** was the design's `Word`: the first word of any line, a rule's name too, is a word.
   **`Address`** was its `Source`, which in this crate was read as the spec's own text.
+- **`Digest`**: a SHA-256 is parsing's `source::Sha256`, which arch hands the cache and the pins as it is; two types
+  of one thing were turned into each other through their text. In a lock it is 64 lower-case hex digits, written and
+  read so, as before: `Sha256` deserializes only as it serializes, while its `FromStr` reads either case, for a
+  language's definition and the cache, which others write.

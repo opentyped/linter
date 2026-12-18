@@ -12,8 +12,8 @@ search and the page are made of.
     named from outside, whether it is test code, and how it is declared: parameters with their types as written,
     what it returns or a field's type, the type it is a member of wherever it is written (`func (w *Wallet) Save`),
     what it extends or implements as written, its attributes;
-  - its code in pieces (calls, branches, arms, loops, comments, literals), what its comments let off, and the line
-    of the first part that did not parse;
+  - its code in pieces (calls, branches, arms, loops, comments, literals), its comments with the lines each is
+    about, and the line of the first part that did not parse;
   - every name it writes: in which declaration, line and byte, the path as written with the member an import picks
     and whether it is from the root, what is wanted there (a value, a type, a member of the type around it, either
     of those, or the path of an import), whether it imports everything, whether it is test code, whether it is

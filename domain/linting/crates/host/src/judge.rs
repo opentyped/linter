@@ -6,7 +6,7 @@ mod allows;
 mod excepts;
 mod fault;
 
-use spec::Check;
+use spec::rule::Check;
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{
@@ -36,12 +36,12 @@ pub(crate) fn judge(
     ];
     let mut faults = Vec::new();
     let mut allows = Allows::default();
-    for file in &graph.files {
-        for made in file.allows.iter().map(|comment| Allow::new(file, comment, spec.rules())) {
-            match made {
-                Ok(allow) => allows.push(allow),
-                Err(fault) => faults.push(fault),
-            }
+    let comments =
+        graph.files.iter().flat_map(|file| file.comments.iter().map(move |it| (file, it)));
+    for allow in comments.filter_map(|(file, comment)| Allow::read(file, comment)) {
+        match allow.fault(spec.rules()) {
+            Some(fault) => faults.push(fault),
+            None => allows.push(allow),
         }
     }
     for (check, verdict) in verdicts {

@@ -6,7 +6,7 @@ pub(crate) use node::Node;
 
 use kdl::KdlDocument;
 
-use crate::{keyword::Keyword, line::Line, refusal::Refusal};
+use crate::{keyword::Keyword, line::Line, mistake::Mistake};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]
@@ -21,12 +21,12 @@ impl<'a> Document<'a> {
     /// # Errors
     ///
     /// When it is none, at its first mistake.
-    pub(crate) fn read(text: &'a str) -> Result<Self, Refusal> {
+    pub(crate) fn read(text: &'a str) -> Result<Self, Mistake> {
         let kdl = KdlDocument::parse(text).map_err(|error| {
             let problem = error.diagnostics.first();
             let line = Line::at(text, problem.map_or(0, |problem| problem.span.offset()));
             let said = problem.map_or_else(|| error.to_string(), ToString::to_string);
-            Refusal::new(line, said)
+            Mistake::new(line, said)
         })?;
         Ok(Self { kdl, text })
     }

@@ -28,7 +28,7 @@ page are made of.
 
 **What reading found**, `file.rs` and `unit.rs`:
 
-- `File` (entity, by path): one file as read: language, test, unparsed line, its declarations, pieces, allows,
+- `File` (entity, by path): one file as read: language, test, unparsed line, its declarations, pieces, comments,
   references.
 - `Units` (value, `unit.rs`): what reading found in every file, numbered and borrowed: the files, all declarations,
   and of each file what its unit names, gives its declarations of their own (parameters, locals), exports by

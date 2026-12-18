@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fmt::Display};
 use kdl::{KdlEntry, KdlNode, KdlValue};
 use setting::{Float, Setting, Value};
 
-use crate::{keyword::Keyword, line::Line, refusal::Refusal};
+use crate::{keyword::Keyword, line::Line, mistake::Mistake};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -51,8 +51,8 @@ impl<'a> Node<'a> {
     }
 
     /// That it is wrong so, at its line.
-    pub(crate) fn refuse(self, message: impl Display) -> Refusal {
-        Refusal::new(self.line(), message)
+    pub(crate) fn refuse(self, message: impl Display) -> Mistake {
+        Mistake::new(self.line(), message)
     }
 
     /// What `reader` reads of it as a `Setting`, with all that is inside it. What is written there and never read
@@ -63,8 +63,8 @@ impl<'a> Node<'a> {
     /// When it is no line a rule could read, when `reader` refuses it, and when something is left unread.
     pub(crate) fn read<T>(
         self,
-        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
-    ) -> Result<T, Refusal> {
+        reader: impl FnOnce(&Setting) -> Result<T, Mistake>,
+    ) -> Result<T, Mistake> {
         self.spend(&self.setting(&|_| true)?, reader)
     }
 
@@ -75,8 +75,8 @@ impl<'a> Node<'a> {
     /// When it is no line a rule could read, when `reader` refuses it, and when something is left unread.
     pub(crate) fn read_own<T>(
         self,
-        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
-    ) -> Result<T, Refusal> {
+        reader: impl FnOnce(&Setting) -> Result<T, Mistake>,
+    ) -> Result<T, Mistake> {
         self.spend(&self.setting(&|_| false)?, reader)
     }
 
@@ -84,8 +84,8 @@ impl<'a> Node<'a> {
     fn spend<T>(
         self,
         setting: &Setting,
-        reader: impl FnOnce(&Setting) -> Result<T, Refusal>,
-    ) -> Result<T, Refusal> {
+        reader: impl FnOnce(&Setting) -> Result<T, Mistake>,
+    ) -> Result<T, Mistake> {
         let read = reader(setting)?;
         setting.unread().map_or(Ok(read), |unread| Err(self.refuse(unread)))
     }
@@ -95,7 +95,7 @@ impl<'a> Node<'a> {
     /// # Errors
     ///
     /// When a value of it, or of a line inside, is none a rule reads, or a property is given twice.
-    pub(crate) fn setting(self, keep: &dyn Fn(Self) -> bool) -> Result<Setting, Refusal> {
+    pub(crate) fn setting(self, keep: &dyn Fn(Self) -> bool) -> Result<Setting, Mistake> {
         let (mut arguments, mut properties) = (Vec::new(), BTreeMap::new());
         for entry in self.kdl.entries() {
             let value = value(entry).map_err(|message| self.refuse(message))?;

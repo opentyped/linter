@@ -12,7 +12,7 @@ pub(crate) fn look(
     env: &Environment,
     site: Site,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
 ) -> Option<(Name, Resolution)> {
     let system = &site.language.definition.modules;
     let written = || Name::new(&path.text);
@@ -31,7 +31,7 @@ pub(crate) fn look(
 /// Where the import of `path` at `site` leads: a module; else what it is of when it is of no
 /// module, something in the file itself, as in `use Role::Name`, or a file that is no code, as
 /// in `import "./style.css"`.
-fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
+fn import(env: &Environment, site: Site, path: &lang::unit::Name) -> Resolution {
     let found = path::lead(env, site, Want::PATH, path, &[]);
     if !found.is_unknown() {
         return found;
@@ -46,7 +46,12 @@ fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
 /// The member of the type around `site` that `path`, wanted as `want`, is, or starts with where it
 /// may be a value too, when nothing local is. Where what a type inherits is its own, and is not
 /// known, that is unknown.
-fn member(env: &Environment, site: Site, want: Want, path: &lang::Name) -> Option<Resolution> {
+fn member(
+    env: &Environment,
+    site: Site,
+    want: Want,
+    path: &lang::unit::Name,
+) -> Option<Resolution> {
     let near = want.role == Role::Near;
     let parts = [if near { site.near(path)? } else { path.text.clone() }];
     first(env, site, want, &parts, Scope::members(site.from, near))
@@ -69,7 +74,7 @@ fn named(
     env: &Environment,
     site: Site,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
 ) -> Option<(Name, Resolution)> {
     let system = &site.language.definition.modules;
     let parts = system.split(&path.text, system.member());
@@ -119,8 +124,9 @@ fn settle(
 /// What they extend is looked up here too: it is in a file of their family, whose files are
 /// modules as theirs are.
 fn inherited(env: &Environment, site: Site, want: Want, name: &str) -> Option<Resolution> {
-    let look =
-        |site: Site, want: Want, path: &lang::Name| look(env, site, want, path)?.1.declaration();
+    let look = |site: Site, want: Want, path: &lang::unit::Name| {
+        look(env, site, want, path)?.1.declaration()
+    };
     let types = site.units.upward(site.from).filter(|one| one.syntax.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(env, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));

@@ -2,7 +2,7 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
-mod check;
+mod address;
 mod document;
 mod form;
 mod glob;
@@ -13,11 +13,11 @@ pub mod layer;
 mod layers;
 mod line;
 mod lock;
-pub mod module;
+mod mistake;
+mod module;
 mod name;
 mod path;
 mod quoted;
-mod refusal;
 pub mod rule;
 mod rules;
 mod scope;
@@ -26,7 +26,7 @@ mod spec;
 mod stored;
 
 pub use add::{Added, add};
-pub use check::Check;
+pub use address::Address;
 pub use form::format;
 pub use glob::Glob;
 pub use globs::Globs;
@@ -34,12 +34,12 @@ pub use glossary::Glossary;
 pub use layer::Layer;
 pub use layers::Layers;
 pub use line::Line;
-pub use lock::{Digest, DigestMap, Lock};
+pub use lock::{DigestMap, Lock};
+pub use mistake::Mistake;
 pub use module::Module;
 pub use name::Name;
 pub use path::Path;
 pub use quoted::Quoted;
-pub use refusal::Refusal;
 pub use rule::Rule;
 pub use rules::Rules;
 pub use scope::Scope;

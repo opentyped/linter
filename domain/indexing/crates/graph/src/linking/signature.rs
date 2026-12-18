@@ -82,7 +82,7 @@ fn type_named(env: &Environment, node: DeclarationId, name: &str) -> Option<Decl
     let language = units.file(node).language.as_ref()?;
     let site = Site::new(units, node, language);
     let (name, rooted) = site.language.definition.modules.unrooted(name);
-    let path = lang::Name { text: name.to_owned(), member: None, rooted };
+    let path = lang::unit::Name { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(env, site, Want::of(Role::Type), &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Declaration| {

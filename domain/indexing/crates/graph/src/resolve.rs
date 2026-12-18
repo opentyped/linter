@@ -34,7 +34,7 @@ pub(crate) fn look(
     env: &Environment,
     site: Site,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
 ) -> Option<(Name, Resolution)> {
     match site.language.definition.modules.home {
         Home::Nothing => global::look(env, site, want, path),

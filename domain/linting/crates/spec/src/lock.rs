@@ -1,7 +1,5 @@
-mod digest;
 mod digests;
 
-pub use digest::Digest;
 pub use digests::DigestMap;
 
 use std::{
@@ -11,6 +9,7 @@ use std::{
 
 use anyhow::{Context as _, Error};
 use serde::{Deserialize, Serialize};
+use source::Sha256;
 
 use crate::stored::Stored;
 
@@ -18,22 +17,22 @@ use crate::stored::Stored;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
-    spec: Digest,
+    spec: Sha256,
     #[serde(default, rename = "modules")]
     digests: DigestMap,
 }
 
 impl Lock {
-    /// That of a spec of digest `spec`, whose URLs answered `digests`.
+    /// That of a spec of SHA-256 `spec`, whose URLs answered `digests`.
     #[must_use]
-    pub fn new(spec: Digest, digests: DigestMap) -> Self {
+    pub fn new(spec: Sha256, digests: DigestMap) -> Self {
         Self { spec, digests }
     }
 
     /// The SHA-256 of the spec.
     #[must_use]
-    pub fn spec(&self) -> &Digest {
-        &self.spec
+    pub fn spec(&self) -> Sha256 {
+        self.spec
     }
 
     /// The SHA-256 of what each URL answered.
@@ -59,7 +58,7 @@ impl FromStr for Lock {
 /// Its text: TOML, under a line that says what writes it.
 impl Display for Lock {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        // A digest and a map of them are always TOML.
+        // A SHA-256 and a map of them are always TOML.
         let Ok(toml) = toml::to_string(self) else { return Err(fmt::Error) };
         write!(f, "# Written by `linter lock`.\n{toml}")
     }
@@ -79,6 +78,24 @@ mod tests {
         assert_eq!((lock.to_string(), lock.digests().iter().count()), (text, 1));
         let refused = "spec = \"0\"".parse::<Lock>().err().map(|error| error.to_string());
         assert_eq!(refused.as_deref(), Some("arch.lock does not read: run `linter lock`"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_digest_in_capitals_does_not_read() -> anyhow::Result<()> {
+        let (upper, lower) = ("A".repeat(64), "a".repeat(64));
+        let module = |digest: &str| {
+            format!("spec = \"{lower}\"\n[modules]\n\"https://a.b/c.wasm\" = \"{digest}\"\n")
+        };
+        for text in [format!("spec = \"{upper}\"\n"), module(&upper)] {
+            let refused = text.parse::<Lock>().err().map(|error| error.to_string());
+            assert_eq!(
+                refused.as_deref(),
+                Some("arch.lock does not read: run `linter lock`"),
+                "{text}"
+            );
+        }
+        module(&lower).parse::<Lock>()?;
         Ok(())
     }
 }

@@ -1,14 +1,14 @@
 use std::str::FromStr;
 
 use crate::{
-    check::Check,
+    address::Address,
     document::{Document, Node},
     keyword::Keyword,
     layer::{Chain, Layer, Level},
     layers::Layers,
-    module::{Address, Module},
-    refusal::Refusal,
-    rule::Rule,
+    mistake::Mistake,
+    module::Module,
+    rule::{Check, Rule},
     rules::Rules,
     scope::Scope,
 };
@@ -90,14 +90,14 @@ impl Spec {
     /// # Errors
     ///
     /// At the first check that does not: `` arch.spec:2: no `rule "names" "<url>"` is declared: linter add names ``.
-    pub fn finished(self) -> Result<Self, Refusal> {
-        let refusal = self.undeclared().next().map(|check| {
-            Refusal::new(
+    pub fn finished(self) -> Result<Self, Mistake> {
+        let mistake = self.undeclared().next().map(|check| {
+            Mistake::new(
                 check.line(),
                 format!("no `rule \"{0}\" \"<url>\"` is declared: linter add {0}", check.rule()),
             )
         });
-        refusal.map_or(Ok(self), Err)
+        mistake.map_or(Ok(self), Err)
     }
 
     /// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
@@ -107,7 +107,7 @@ impl Spec {
         nodes: &[Node],
         around: &Chain,
         level: Option<Level>,
-    ) -> Result<Vec<Layer>, Refusal> {
+    ) -> Result<Vec<Layer>, Mistake> {
         let mut layers: Vec<Layer> = Vec::new();
         for &node in nodes {
             match node.keyword() {
@@ -141,7 +141,7 @@ impl Spec {
 }
 
 /// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
-fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Refusal> {
+fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Mistake> {
     let address = Address::read(node)?;
     if all.iter().any(|known| known.as_str() == address.as_str()) {
         return Err(node.refuse(format!("{} `{address}` is given twice", node.word())));
@@ -151,7 +151,7 @@ fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Refusal> {
 }
 
 /// Adds `layer`, which `node` declares, to `layers`, those beside it, where none is called as it is.
-fn add_layer(layers: &mut Vec<Layer>, node: Node, layer: Layer) -> Result<(), Refusal> {
+fn add_layer(layers: &mut Vec<Layer>, node: Node, layer: Layer) -> Result<(), Mistake> {
     if layers.iter().any(|known| known.name() == layer.name()) {
         return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
     }
@@ -161,7 +161,7 @@ fn add_layer(layers: &mut Vec<Layer>, node: Node, layer: Layer) -> Result<(), Re
 
 /// A spec is read from its text.
 impl FromStr for Spec {
-    type Err = Refusal;
+    type Err = Mistake;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let document = Document::read(text)?;

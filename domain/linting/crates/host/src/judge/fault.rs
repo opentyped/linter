@@ -3,12 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{File, Graph};
+use graph::{Comment, File, Graph};
 use spec::{
-    Check, Globs, Layer, Path, Rule, Scope, Spec,
+    Address, Globs, Layer, Path, Rule, Scope, Spec,
     layer::{Chain, Vacancy},
-    module::Address,
-    rule::Permission,
+    rule::{Check, Permission},
 };
 
 use crate::{
@@ -36,13 +35,13 @@ pub(crate) enum Fault<'a> {
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
     /// A `linter:allow` comment that names no rule.
-    AllowWithoutRule(&'a File, &'a graph::Allow),
+    AllowWithoutRule(&'a File, &'a Comment),
     /// A `linter:allow` comment that names a rule arch.spec has not.
-    AllowUnknownRule(&'a File, &'a graph::Allow, &'a str),
+    AllowUnknownRule(&'a File, &'a Comment, &'a str),
     /// A `linter:allow` comment that does not say why.
-    AllowWithoutReason(&'a File, &'a graph::Allow),
+    AllowWithoutReason(&'a File, &'a Comment),
     /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    AllowLetsOffNothing(&'a File, &'a graph::Allow, &'a str),
+    AllowLetsOffNothing(&'a File, &'a Comment, &'a str),
 }
 
 impl<'a> Fault<'a> {
@@ -206,7 +205,7 @@ impl<'a> Fault<'a> {
 }
 
 /// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
-fn wrong(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
+fn wrong(file: &File, comment: &Comment, message: impl Into<String>) -> Finding {
     let line = Some(Line::from(comment.line));
     Finding::new("allow", &file.path, line, message)
         .hint("linter:allow <rule> -- <why>, or remove it")
