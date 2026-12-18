@@ -1,4 +1,4 @@
-//! The map of a repository, which the page reads once a load. `ui/src/model/map.ts` is written
+//! The map of a repository, which the page reads once a load. `ui/src/repo/map.ts` is written
 //! from its types.
 
 use graph::Ties;
@@ -94,14 +94,14 @@ mod tests {
 
     use super::{File, Map};
 
-    /// Writes `types` to the page's `model/{name}.ts`, and says whether they were so already.
+    /// Writes `types` to the page's `repo/{name}.ts`, and says whether they were so already.
     fn written(name: &str, types: &[String]) -> anyhow::Result<bool> {
         let types: Vec<String> = types.iter().map(|one| format!("\nexport {one}\n")).collect();
         let text = format!(
             "// Written by the tests of `linter`, from its Rust types.\n{}",
             types.concat()
         );
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("ui/src/model/{name}.ts"));
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("ui/src/repo/{name}.ts"));
         let before = fs::read_to_string(&path).unwrap_or_default();
         fs::write(&path, &text)?;
         Ok(before == text)

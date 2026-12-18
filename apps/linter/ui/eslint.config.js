@@ -4,7 +4,7 @@ import { configs } from "typescript-eslint";
 
 export default defineConfig(
   // Written from Rust types: tsc still reads them.
-  { ignores: ["src/model/map.ts", "src/model/report.ts"] },
+  { ignores: ["src/repo/map.ts", "src/repo/report.ts"] },
   configs.strictTypeChecked,
   configs.stylisticTypeChecked,
   hooks.configs.flat["recommended-latest"],

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import { strays } from "../../model/home";
-import type { File, Problem, Repo } from "../../model/repo";
+import { strays } from "../../repo/home";
+import type { File, Problem, Repo } from "../../repo/read";
 import { List } from "./list";
 import { Strays } from "./stray";
 

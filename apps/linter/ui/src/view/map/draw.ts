@@ -3,10 +3,10 @@
 
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import type { Box, Flow } from "../../model/box";
-import { type Cell, type Layout, TITLE } from "../../model/layout";
-import type { File, Link } from "../../model/repo";
-import type { Color, Theme } from "../../model/theme";
+import type { Box, Flow } from "../../repo/box";
+import { type Cell, type Layout, TITLE } from "../../repo/layout";
+import type { File, Link } from "../../repo/read";
+import type { Color, Theme } from "../../repo/theme";
 import { curve, type Point } from "./curve";
 
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */

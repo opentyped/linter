@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import type { Grouping } from "./model/box";
-import { arrange, type Layout } from "./model/layout";
-import { check, type File, load, type Problem, type Repo } from "./model/repo";
-import { hues, theme } from "./model/theme";
+import type { Grouping } from "./repo/box";
+import { arrange, type Layout } from "./repo/layout";
+import { check, type File, load, type Problem, type Repo } from "./repo/read";
+import { hues, theme } from "./repo/theme";
 import { Header } from "./view/header";
 import { Legend } from "./view/map/legend";
 import { Map, type Picked } from "./view/map/map";

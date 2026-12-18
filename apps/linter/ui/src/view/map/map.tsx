@@ -2,10 +2,10 @@ import { OrthographicView, type OrthographicViewState, type PickingInfo } from "
 import DeckGL from "@deck.gl/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Box } from "../../model/box";
-import type { Cell, Layout } from "../../model/layout";
-import type { File } from "../../model/repo";
-import type { Theme } from "../../model/theme";
+import type { Box } from "../../repo/box";
+import type { Cell, Layout } from "../../repo/layout";
+import type { File } from "../../repo/read";
+import type { Theme } from "../../repo/theme";
 import { draw } from "./draw";
 
 /** What is looked at: a file, a box, or all. */

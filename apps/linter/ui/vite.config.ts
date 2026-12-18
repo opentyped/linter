@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { MAP, PROBLEMS } from "./src/model/repo.ts";
+import { MAP, PROBLEMS } from "./src/repo/read.ts";
 
 // `npm run dev` shows what `linter-view` serves on its own port.
 export default defineConfig({

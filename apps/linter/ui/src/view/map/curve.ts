@@ -1,6 +1,6 @@
 // The way an arrow takes from one box to another: out of the bottom, into the top.
 
-import type { Flow } from "../../model/box";
+import type { Flow } from "../../repo/box";
 
 export type Point = [number, number];
 

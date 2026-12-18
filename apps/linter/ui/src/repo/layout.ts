@@ -4,7 +4,7 @@
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 
 import { type Box, type Flow, type Grouping, plain, type Tree, tree } from "./box";
-import type { File, Repo } from "./repo";
+import type { File, Repo } from "./read";
 
 export type Cell = { file: File; x: number; y: number; w: number; h: number };
 

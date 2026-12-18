@@ -2,7 +2,7 @@
 // the packages they reach into, and the files of each. And what a box has to do with the
 // packages around it.
 
-import type { File, Link, Repo } from "./repo";
+import type { File, Link, Repo } from "./read";
 
 export type Grouping = "package" | "cluster";
 

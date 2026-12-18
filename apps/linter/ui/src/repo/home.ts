@@ -1,7 +1,7 @@
 // Where a file belongs: the package it is in, or one that has more to do with it.
 
 import { tally } from "./box";
-import type { File, Repo } from "./repo";
+import type { File, Repo } from "./read";
 
 /** A file that another package uses more than its own has to do with it. */
 export type Stray = { file: File; by: string; count: number; own: number };
