@@ -45,3 +45,5 @@ the SHA-256 an address has now (arch's pin of a spec): cache.keep(address.fetch(
 - Hashing is of the field, not of downloads: the generic architect may give it a package of its own afterwards.
 - The directory and what is kept in it by SHA-256 are one `Cache`: every caller is given them together, and the
   index keeps its own files beside what is fetched.
+- `ureq` and `cacache` are used here and nowhere else: `arch/arch.spec` makes the crate a layer of parsing,
+  `download`, and confines them to it.
