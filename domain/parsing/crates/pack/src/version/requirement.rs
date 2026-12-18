@@ -1,8 +1,8 @@
 use crate::Requirement;
 
 impl Requirement {
-    /// What `text` says, without the blanks around it; none when nothing is left, or there is no
-    /// text: a reader never knows that a requirement is not known.
+    /// The one `text` says, without the blanks around it; none when nothing is left, or there is
+    /// no text.
     #[must_use]
     pub fn written(text: Option<&str>) -> Option<Self> {
         super::said(text).map(Self::Said)

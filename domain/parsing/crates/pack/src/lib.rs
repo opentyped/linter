@@ -21,7 +21,6 @@ mod dependency;
 pub mod guest;
 pub mod json;
 mod key;
-mod line;
 pub mod mapping;
 mod pack;
 mod package;
@@ -39,6 +38,5 @@ pub use guest::bindings::opentyped::packages::manifests::{
     Workspace,
 };
 pub use key::Key;
-pub use line::Line;
 pub use pack::Pack;
-pub use text::Text;
+pub use text::{Line, Text};
