@@ -27,7 +27,7 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
     let mut found = Vec::new();
     for path in &place.files {
         let own = repository.file(path).package;
-        let own = own.filter(|own| own.called_so && own.manifest == *path);
+        let own = own.filter(|own| own.says_import_names && own.manifest == *path);
         if own.is_none() {
             continue;
         }
