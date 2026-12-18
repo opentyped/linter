@@ -6,10 +6,13 @@ use tree_sitter::Node;
 
 use super::{Match, Matches, Text};
 use crate::{
-    Shape, Span,
+    Span,
     language::Capture,
     spans::Spans,
-    unit::declaration::{Param, WrittenType},
+    unit::{
+        declaration::{Param, WrittenType},
+        piece::Shape,
+    },
 };
 
 /// What a file writes of the types of its parameters: the one type each is of, and the literals

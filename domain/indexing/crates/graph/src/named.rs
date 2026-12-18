@@ -1,6 +1,13 @@
 //! A name a file writes, of those that are looked up.
 
-use lang::{Binding, DeclarationId, Import, Name, Names, Point, Reference, Role, Start};
+use lang::{
+    DeclarationId, Import, Name, Point, Reference,
+    unit::{
+        Names,
+        import::Binding,
+        reference::{Role, Start},
+    },
+};
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]

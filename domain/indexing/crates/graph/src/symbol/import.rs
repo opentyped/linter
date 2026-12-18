@@ -6,7 +6,7 @@ use std::{
     ops::Deref,
 };
 
-use lang::{Binding, DeclarationId};
+use lang::{DeclarationId, unit::import::Binding};
 
 use crate::file::Files;
 

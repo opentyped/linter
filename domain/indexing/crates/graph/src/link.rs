@@ -6,7 +6,7 @@ mod signatures;
 use std::{collections::HashMap, slice};
 
 use crate::{Declaration, Types};
-use lang::{DeclarationId, Language, Start};
+use lang::{DeclarationId, Language, unit::reference::Start};
 use packaging::{Dependency, Package, Purpose, Source, alias};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};

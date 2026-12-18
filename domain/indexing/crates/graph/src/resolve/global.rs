@@ -6,12 +6,12 @@ use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::{
-    Binding, DeclarationId,
+    DeclarationId,
     definition::{
         modules::Anchor,
         scope::{Inheritance, Nesting},
     },
-    unit::declaration::Kind,
+    unit::{declaration::Kind, import::Binding},
 };
 
 use super::sight::{self, Sight};

@@ -1,8 +1,9 @@
 //! Where a name is written, as far as looking it up goes.
 
 use lang::{
-    DeclarationId, Import, Language, Name, Space, Start, definition::modules::Home,
-    unit::declaration::Kind,
+    DeclarationId, Import, Language, Name,
+    definition::modules::Home,
+    unit::{declaration::Kind, locals::Space, reference::Start},
 };
 use word::path::{join, parent};
 

@@ -8,9 +8,10 @@ use std::{
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use crate::{
-    Role, Span,
+    Span,
     language::{Capture, Dialect},
     spans::Spans,
+    unit::reference::Role,
 };
 
 /// One match of the query: what each capture of its pattern captured.
@@ -122,7 +123,7 @@ impl<'t> Matches<'t> {
     /// Each name captured as a reference, what it stands for, and its match: in the order they
     /// start, and of one syntax that patterns see less and more of, the widest.
     pub(crate) fn references(&self) -> Vec<(Role, &Match<'t>, Node<'t>)> {
-        let roles = [Role::Value, Role::Type, Role::Member, Role::Near].into_iter();
+        let roles = [Role::Value, Role::Type, Role::Member, Role::MemberOrValue].into_iter();
         let captured = |role| {
             self.captured(Capture::Reference(role)).map(move |(one, node)| (role, one, node))
         };

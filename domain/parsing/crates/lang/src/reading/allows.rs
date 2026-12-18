@@ -3,7 +3,7 @@
 use tree_sitter::Node;
 
 use super::{Declarations, Matches, Text, row, siblings};
-use crate::{Allow, Lines, Shape, Span, language::Capture};
+use crate::{Allow, Lines, Span, language::Capture, unit::piece::Shape};
 
 /// What the comments of `text` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement

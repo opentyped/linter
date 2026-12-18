@@ -2,7 +2,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use lang::{DeclarationId, Language, LocalMap, Space};
+use lang::{
+    DeclarationId, Language,
+    unit::{LocalMap, locals::Space},
+};
 
 use crate::file::Files;
 

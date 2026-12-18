@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use anyhow::bail;
 
-use crate::{Role, Shape, Space, unit::declaration::Kind};
+use crate::unit::{declaration::Kind, locals::Space, piece::Shape, reference::Role};
 
 // linter:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.
@@ -137,7 +137,7 @@ const WORDS: [(&str, Capture); 40] = [
     ("arguments", Capture::Arguments),
     ("reference", Capture::Reference(Role::Value)),
     ("reference.member", Capture::Reference(Role::Member)),
-    ("reference.near", Capture::Reference(Role::Near)),
+    ("reference.near", Capture::Reference(Role::MemberOrValue)),
     ("reference.type", Capture::Reference(Role::Type)),
     ("tokens", Capture::Tokens),
     ("import", Capture::Import),

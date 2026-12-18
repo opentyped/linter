@@ -1,7 +1,7 @@
 //! What a file names.
 
 use super::{Declarations, Matches, Text, imports, references};
-use crate::{Include, Names, language::Capture, spans::Spans};
+use crate::{Include, language::Capture, spans::Spans, unit::Names};
 
 /// What `text` names, as `matches` capture it, in `declarations`; `test_code` is what is test code.
 pub(crate) fn names(

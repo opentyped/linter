@@ -5,7 +5,12 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches, Text};
-use crate::{Name, Reference, Role, Span, Start, language::Capture, spans::Spans};
+use crate::{
+    Name, Reference, Span,
+    language::Capture,
+    spans::Spans,
+    unit::reference::{Role, Start},
+};
 
 /// What the code of `text` that `matches` capture names, imports left out, and the paths in the
 /// tokens of macros, in the order they are written.

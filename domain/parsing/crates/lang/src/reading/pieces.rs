@@ -1,7 +1,7 @@
 //! The code in what a file declares.
 
 use super::{Declarations, Matches, Region, Text};
-use crate::{Lines, Piece, Shape, language::Capture};
+use crate::{Lines, Piece, language::Capture, unit::piece::Shape};
 
 /// The code of `text` that `matches` capture, in the order it starts, in `declarations`.
 pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {

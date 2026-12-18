@@ -5,7 +5,10 @@ use std::{ops::Range, path::Path};
 
 use crate::Declaration;
 use anyhow::Result;
-use lang::{DeclarationId, Lines, Shape, unit::declaration::Kind};
+use lang::{
+    DeclarationId, Lines,
+    unit::{declaration::Kind, piece::Shape},
+};
 
 use super::{Terms, read::read};
 use crate::{File, Graph};

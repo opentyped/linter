@@ -6,9 +6,12 @@ use tree_sitter::Node;
 
 use super::{Declared, Match, Matches, ParamTypes, Region, Text, marked, row};
 use crate::{
-    Declaration, DeclarationId, Lines, Shape, Span,
+    Declaration, DeclarationId, Lines, Span,
     language::Capture,
-    unit::declaration::{Kind, Param, Test},
+    unit::{
+        declaration::{Kind, Param, Test},
+        piece::Shape,
+    },
 };
 
 /// The declarations of a file, in the order they start, the file first, while what is said of

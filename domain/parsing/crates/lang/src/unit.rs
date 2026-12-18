@@ -1,26 +1,19 @@
 //! What one file says, in words that are the same for every language: a compiler's unit.
 
-mod binding;
 pub mod declaration;
 mod exports;
-mod import;
+pub mod import;
 mod include;
-mod locals;
+pub mod locals;
 mod names;
 mod numbered;
-mod piece;
-mod reference;
-mod role;
-mod shape;
-mod space;
-mod start;
+pub mod piece;
+pub mod reference;
 
 pub use self::{
-    binding::Binding, exports::ExportMap, import::Import, include::Include, locals::LocalMap,
-    names::Names, numbered::Numbered, piece::Piece, reference::Reference, role::Role, shape::Shape,
-    space::Space, start::Start,
+    exports::ExportMap, include::Include, locals::LocalMap, names::Names, numbered::Numbered,
 };
-use crate::{Allow, Declaration};
+use crate::{Allow, Declaration, Piece};
 
 /// What one file says. A declaration, a piece of code and what is named are known by their
 /// place in its lists: the file is its first declaration, 0.

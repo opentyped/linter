@@ -24,8 +24,11 @@ pub use declaration::{Declaration, ParamType, Types};
 pub use file::File;
 pub use graph::Graph;
 pub use lang::{
-    Allow, DeclarationId, Lines, Piece, Shape,
-    unit::declaration::{Kind, Param},
+    Allow, DeclarationId, Lines, Piece,
+    unit::{
+        declaration::{Kind, Param},
+        piece::Shape,
+    },
 };
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};

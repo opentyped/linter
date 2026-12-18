@@ -2,7 +2,7 @@
 //! means, make one unit of a file: its declarations, its code and what it names. What a name
 //! refers to is for who has all files.
 
-mod allow;
+pub mod allow;
 pub mod definition;
 mod language;
 mod lines;
@@ -14,7 +14,7 @@ mod span;
 mod spans;
 pub mod unit;
 
-pub use allow::{Allow, Reach};
+pub use allow::Allow;
 pub use definition::Definition;
 pub use language::Language;
 pub use lines::Lines;
@@ -23,7 +23,9 @@ pub use parser::Parser;
 pub use point::Point;
 pub use span::Span;
 pub use unit::{
-    Binding, ExportMap, Import, Include, LocalMap, Names, Numbered, Piece, Reference, Role, Shape,
-    Space, Start, Unit,
+    Include, Unit,
     declaration::{Declaration, DeclarationId},
+    import::Import,
+    piece::Piece,
+    reference::Reference,
 };
