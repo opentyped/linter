@@ -3,12 +3,12 @@
 
 mod counts;
 mod ending;
-mod files;
 mod fold;
 mod hole;
 mod imports;
 mod layers;
 mod section;
+mod unread;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -48,7 +48,7 @@ impl Gaps {
             Section::new("layers where no file is", layers::vacancies(&spec, &layout)),
             Section::new(
                 "in no language of arch.spec",
-                files::unread(placed.iter().map(|(file, _)| *file)),
+                unread::extensions(placed.iter().map(|(file, _)| *file)),
             ),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",
