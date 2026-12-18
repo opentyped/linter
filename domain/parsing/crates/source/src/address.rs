@@ -1,4 +1,4 @@
-//! Where a module is on the network.
+//! Where a file to fetch is on the network.
 
 use std::{
     fmt::{self, Display, Formatter},
@@ -8,15 +8,15 @@ use std::{
 
 use anyhow::{Context as _, Error, Result, ensure};
 
-use super::{Cache, Sha256};
+use crate::{Cache, Sha256};
 
-/// The largest module worth fetching.
+/// The largest file worth fetching.
 const LIMIT: u64 = 64 * 1024 * 1024;
 
 /// How long a fetch may take.
 const PATIENCE: Duration = Duration::from_mins(1);
 
-/// Where a module is on the network: an `https://` URL.
+/// Where a file to fetch is on the network: an `https://` URL.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Address(String);
 

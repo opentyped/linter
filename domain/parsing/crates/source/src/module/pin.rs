@@ -2,8 +2,8 @@
 
 use anyhow::{Result, ensure};
 
-use super::{Address, Cache, Location, Sha256};
-use crate::Root;
+use super::Location;
+use crate::{Address, Cache, Root, Sha256};
 
 /// A module, with the SHA-256 it must have.
 #[derive(Clone, Debug)]

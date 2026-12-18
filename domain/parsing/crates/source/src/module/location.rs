@@ -4,7 +4,7 @@ use std::fmt::{self, Display, Formatter};
 
 use word::path::parent;
 
-use super::Address;
+use crate::Address;
 
 /// Where a module is, as it is written.
 #[derive(Clone, Debug, PartialEq, Eq)]

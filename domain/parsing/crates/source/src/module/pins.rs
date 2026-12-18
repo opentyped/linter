@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context as _, Result};
 
-use super::{Address, Location, Pin, Sha256};
+use super::{Location, Pin};
+use crate::{Address, Sha256};
 
 /// The SHA-256 each address must have, as a lock says.
 #[derive(Clone, Debug, Default)]
