@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use host::{Finding, Findings};
+use host::{Finding, Report};
 
 /// What is wrong and was accepted: a check tells what is new since.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -38,39 +38,39 @@ impl Accepted {
     /// The file's name.
     pub const FILE: &str = "arch/arch.accepted";
 
-    /// All of `findings`, accepted.
+    /// All that `report` finds wrong, accepted.
     #[must_use]
-    pub fn new(findings: &Findings) -> Self {
-        let all = findings.all().filter(|found| is_kept(&found.rule));
+    pub fn new(report: &Report) -> Self {
+        let all = report.all().filter(|found| is_kept(&found.rule));
         let mut problems: Vec<Problem> = all.map(Problem::from).collect();
         problems.sort();
         Self { problems }
     }
 
-    /// Moves the problems of `findings` that were accepted to the known ones. One that was
+    /// Moves the problems of `report` that were accepted to the accepted ones. One that was
     /// accepted and is gone is a finding: what is kept has to be what is there.
     ///
     /// What does not parse, or is wrong in the spec itself, is never known: nothing was
     /// checked there. A comment that lets nothing off is not either: it only has to go.
-    pub fn know(&self, findings: &mut Findings) {
+    pub fn know(&self, report: &mut Report) {
         let mut seen: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
             *seen.entry(problem).or_default() += 1;
         }
         let mut left = Vec::new();
-        for found in std::mem::take(&mut findings.findings) {
+        for found in std::mem::take(&mut report.findings) {
             match seen.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
                 Some(times) => {
                     *times -= 1;
-                    findings.known.push(found);
+                    report.accepted.push(found);
                 }
                 None => left.push(found),
             }
         }
-        let asked = |problem: &Problem| !findings.unasked.contains(&problem.rule);
+        let asked = |problem: &Problem| !report.unasked.contains(&problem.rule);
         let gone = seen.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
         left.extend(gone.map(|(problem, _)| problem.gone()));
-        findings.findings = left;
+        report.findings = left;
     }
 }
 
@@ -81,14 +81,7 @@ fn is_kept(rule: &str) -> bool {
 
 /// That what is kept is not what there is.
 fn stale(message: String, hint: &str) -> Finding {
-    Finding {
-        path: Accepted::FILE.to_owned(),
-        line: None,
-        rule: "accepted".to_owned(),
-        message,
-        hint: Some(hint.to_owned()),
-        spec: 0,
-    }
+    Finding::new("accepted", Accepted::FILE, None, message).hint(hint)
 }
 
 #[cfg(test)]
@@ -96,8 +89,7 @@ mod tests {
     use super::*;
 
     fn found(message: &str, line: u32) -> Finding {
-        let (path, rule) = ("a.rs".to_owned(), "each".to_owned());
-        Finding { path, line: Some(line), rule, message: message.to_owned(), hint: None, spec: 1 }
+        Finding::new("each", "a.rs", Some(line.into()), message.to_owned())
     }
 
     #[test]
@@ -110,11 +102,11 @@ mod tests {
             again
         })?;
         let findings = vec![found("a \"quoted\" one", 9), found("twice", 3), found("twice", 4)];
-        let mut findings = Findings { findings, ..Findings::default() };
-        accepted.know(&mut findings);
+        let mut report = Report { findings, ..Report::default() };
+        accepted.know(&mut report);
         // One more of what was known twice, and one that is gone.
-        assert_eq!((findings.known.len(), findings.findings.len()), (2, 2));
-        assert_eq!(findings.findings[1].rule, "accepted");
+        assert_eq!((report.accepted.len(), report.findings.len()), (2, 2));
+        assert_eq!(report.findings[1].rule, "accepted");
         Ok(())
     }
 }

@@ -7,9 +7,8 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock};
+use arch::{Accepted, Arch, Lock, locate};
 use graph::{Graph, Target};
-use host::located;
 use spec::{Layer, Located, Spec, empty, place};
 
 /// A file, and where the spec has no place for it: in the layer of that name, or in none when that
@@ -18,13 +17,13 @@ type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
 pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
-    let project = arch.project(&arch.kept.locked()?)?;
-    let (spec, files) = (&project.spec, &project.graph.files);
+    let repository = arch.repository(&arch.kept.locked()?)?;
+    let (spec, files) = (&repository.spec, &repository.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
     let listed = || files.iter().filter(|file| !own.contains(&&*file.path));
     let placed: Vec<Placed> =
-        listed().map(|file| (file.path.as_str(), lost(&spec.layers, located(file)))).collect();
+        listed().map(|file| (file.path.as_str(), lost(&spec.layers, locate(file)))).collect();
     let mut parts = Vec::new();
     for (layer, found) in whole(&placed) {
         let title = if layer.is_empty() {
@@ -46,7 +45,7 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     });
     parts.push(("layers that do not `describe` what they are, or how general".to_owned(), unsaid));
     parts.push(("layers with no rule of their own".to_owned(), free));
-    let all: Vec<Located> = files.iter().map(located).collect();
+    let all: Vec<Located> = files.iter().map(locate).collect();
     let idle = empty(&spec.layers, &all).into_iter();
     let idle =
         idle.map(|(layer, path)| format!("{} {path} (arch.spec:{})", layer.name, layer.line));
@@ -56,11 +55,11 @@ pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
     if !unread.is_empty() {
         parts.push(("in no language of arch.spec".to_owned(), vec![endings(&unread)]));
     }
-    let lost = lost_imports(&project.graph);
+    let lost = lost_imports(&repository.graph);
     let title = "imported, and by that name neither here nor in a manifest";
     parts.push((title.to_owned(), lost));
     let title = "of a package here, and which file of it is not known: only its package is";
-    parts.push((title.to_owned(), unsure_imports(&project.graph)));
+    parts.push((title.to_owned(), unsure_imports(&repository.graph)));
     parts.retain(|(_, lines): &(String, Vec<String>)| !lines.is_empty());
     let said = parts.iter().map(|(title, lines)| section(title, lines, max));
     let said = said.collect::<String>();

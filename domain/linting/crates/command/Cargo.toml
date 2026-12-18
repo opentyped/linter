@@ -13,7 +13,6 @@ anyhow.workspace = true
 arch.workspace = true
 clap.workspace = true
 graph.workspace = true
-host.workspace = true
 schemars.workspace = true
 serde.workspace = true
 source.workspace = true

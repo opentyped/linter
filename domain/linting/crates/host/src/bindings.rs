@@ -1,7 +1,91 @@
-//! Made from `rule.wit`.
-#![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
+//! The types of `rule.wit`, and how those of the graph, the spec and manifests become them.
 
-wasmtime::component::bindgen!({
-    path: "../../rule.wit",
-    world: "opentyped:linter/rule",
-});
+use self::opentyped::linter::{
+    code::{Kind, Shape},
+    files::{Level, Place},
+    packages::{Dependency, Purpose, Source, Version},
+};
+
+/// Made from `rule.wit`.
+mod wit {
+    #![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
+
+    wasmtime::component::bindgen!({
+        path: "../../rule.wit",
+        world: "opentyped:linter/rule",
+    });
+}
+
+pub(crate) use wit::{Finding, Request, Rule, RulePre, opentyped};
+
+/// An enum of `rule.wit` made from its twin read here, case for case; with `<=>`, each from the
+/// other.
+macro_rules! twin {
+    ($home:ident::$from:ident => $to:ident: $($case:ident),+ $(,)?) => {
+        impl From<$home::$from> for $to {
+            fn from(one: $home::$from) -> Self {
+                match one { $($home::$from::$case => Self::$case),+ }
+            }
+        }
+    };
+    ($home:ident::$from:ident <=> $to:ident: $($case:ident),+ $(,)?) => {
+        twin!($home::$from => $to: $($case),+);
+        impl From<$to> for $home::$from {
+            fn from(one: $to) -> Self {
+                match one { $($to::$case => Self::$case),+ }
+            }
+        }
+    };
+}
+
+twin!(graph::Kind <=> Kind: File, Module, Class, Struct, Union, Interface, Trait, Impl, Enum,
+    EnumMember, TypeAlias, Function, Method, Field, Constant, Variable, Macro);
+twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Literal, Comment);
+twin!(spec::Level => Level: Std, External, Domain, Entrypoint);
+twin!(manifest::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
+
+impl From<spec::Place> for Place {
+    fn from(place: spec::Place) -> Self {
+        Self { layer: place.layer, instance: place.instance, level: place.level.map(Level::from) }
+    }
+}
+
+impl From<&manifest::Version> for Version {
+    fn from(version: &manifest::Version) -> Self {
+        match version {
+            manifest::Version::Unsaid => Self::Unsaid,
+            manifest::Version::Unknown => Self::Unknown,
+            manifest::Version::Is(version) => Self::Is(version.clone()),
+        }
+    }
+}
+
+impl From<&manifest::Source> for Source {
+    fn from(source: &manifest::Source) -> Self {
+        match source {
+            manifest::Source::Registry => Self::Registry,
+            manifest::Source::Project => Self::Project,
+            manifest::Source::Together => Self::Together,
+            manifest::Source::Directory(path) => Self::Directory(path.clone()),
+            manifest::Source::Address(address) => Self::Address(address.clone()),
+            manifest::Source::Inherited(name) => Self::Inherited(name.clone()),
+            manifest::Source::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl From<&manifest::Dependency> for Dependency {
+    fn from(one: &manifest::Dependency) -> Self {
+        Self {
+            called: one.called.clone(),
+            renamed: one.renamed,
+            package: one.package.clone(),
+            version: (&one.version).into(),
+            purpose: one.purpose.map(Purpose::from),
+            optional: one.optional,
+            source: (&one.source).into(),
+            inherited: one.inherited.clone(),
+            line: one.line,
+        }
+    }
+}

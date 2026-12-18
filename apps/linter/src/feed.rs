@@ -4,7 +4,7 @@ use graph::Links;
 use std::collections::HashMap;
 
 use anyhow::Result;
-use arch::{Arch, Project, located};
+use arch::{Arch, Repository, locate};
 use serde::Serialize;
 use spec::{Layer, place};
 use ts_rs::TS;
@@ -34,7 +34,7 @@ struct Told {
 impl Sent {
     /// What there is to tell of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Project { root, spec, graph, .. } = arch.project(&arch.kept.locked()?)?;
+        let Repository { root, spec, graph, .. } = arch.repository(&arch.kept.locked()?)?;
         let links = Links::of(&graph);
         let clusters = links.clusters(&graph)?;
         let mut cluster_of = HashMap::new();
@@ -48,7 +48,7 @@ impl Sent {
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let file = |file: &usize| {
             let file = &graph.files[*file];
-            let places = place(&spec.layers, located(file)).into_iter();
+            let places = place(&spec.layers, locate(file)).into_iter();
             Told {
                 path: file.path.clone(),
                 lines: graph.nodes_of(file)[0].span.lines(),
@@ -85,7 +85,7 @@ fn names(layers: &[Layer], around: &str) -> Vec<String> {
 mod tests {
     use std::{fs, path::Path};
 
-    use arch::{Finding, Findings};
+    use arch::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
     use super::{Sent, Told};
@@ -97,7 +97,7 @@ mod tests {
             Told::decl(&config),
             Sent::decl(&config),
             Finding::decl(&config),
-            Findings::decl(&config),
+            Report::decl(&config),
         ];
         let types = types.map(|one| format!("\nexport {one}\n")).concat();
         let text = format!("// Written by the tests of `linter`, from its Rust types.\n{types}");

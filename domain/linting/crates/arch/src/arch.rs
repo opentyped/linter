@@ -1,9 +1,9 @@
 use std::{fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Finding, Findings, Programs, Project, Runner};
+use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Files, Folder, Modules, engine};
-use spec::{Lock, Spec};
+use spec::{Lock, Rule, Spec};
 
 use crate::{Accepted, Equipment, draft::Draft, kept::Kept};
 
@@ -32,16 +32,16 @@ pub fn settle(directory: &Path) -> Result<bool> {
 /// A repository and what is wrong in it.
 pub struct Checked {
     /// What was checked.
-    pub project: Arc<Project>,
+    pub repository: Arc<Repository>,
     /// What was found.
-    pub findings: Findings,
+    pub report: Report,
 }
 
 impl Checked {
     /// All that is wrong, accepted.
     #[must_use]
     pub fn accepted(&self) -> Accepted {
-        Accepted::new(&self.findings)
+        Accepted::new(&self.report)
     }
 }
 
@@ -126,28 +126,28 @@ impl Arch {
     /// # Errors
     ///
     /// When the spec does not read, or a language is not what is locked.
-    pub fn project(&self, lock: &Lock) -> Result<Project> {
+    pub fn repository(&self, lock: &Lock) -> Result<Repository> {
         let equipment = self.equipment(lock)?;
         let Files { all, untracked } = Files::of(&self.folder.root)?;
         let graph = Arc::new(equipment.read(all)?);
-        Ok(Project { root: self.folder.root.clone(), spec: equipment.spec, graph, untracked })
+        let (root, spec, untracked) =
+            (self.folder.root.clone(), equipment.spec, untracked.into_iter().collect());
+        Ok(Repository { root, spec, graph, untracked })
     }
 
-    /// Runs every check, with the modules as they are in `lock`; those of rules that run
-    /// `programs` too, or not. Nothing is known yet: see [`Self::judge`].
+    /// Runs every check, with the modules as they are in `lock`, as far as `trust` lets.
+    /// Nothing is known yet: see [`Self::judge`].
     ///
     /// # Errors
     ///
     /// When the spec does not work, or a module is not what is locked.
-    pub fn check(&self, lock: &Lock, programs: Programs) -> Result<Checked> {
-        let project = Arc::new(self.project(lock)?);
-        let mut runner = Runner::new(engine()?, programs);
-        let modules = self.modules(lock);
-        for rule in &project.spec.rules {
-            runner.load(rule, &modules.module(&rule.module)?)?;
-        }
-        let findings = runner.check(&project)?;
-        Ok(Checked { project, findings })
+    pub fn check(&self, lock: &Lock, trust: Trust) -> Result<Checked> {
+        let repository = Arc::new(self.repository(lock)?);
+        let (engine, modules) = (engine()?, self.modules(lock));
+        let read = |rule: &Rule| modules.module(&rule.module);
+        let modules = ModuleMap::load(&engine, &repository.spec.rules, read)?;
+        let report = host::lint(&repository, &modules, trust)?;
+        Ok(Checked { repository, report })
     }
 
     /// Runs every check as it is locked, and sets aside what was known to be wrong.
@@ -155,20 +155,15 @@ impl Arch {
     /// # Errors
     ///
     /// When it is not locked, or a check or `arch.accepted` does not work.
-    pub fn judge(&self, programs: Programs) -> Result<Checked> {
-        let mut checked = self.check(&self.kept.locked()?, programs)?;
+    pub fn judge(&self, trust: Trust) -> Result<Checked> {
+        let mut checked = self.check(&self.kept.locked()?, trust)?;
         if let Some(accepted) = self.kept.accepted()? {
-            accepted.know(&mut checked.findings);
+            accepted.know(&mut checked.report);
         }
         if !self.kept.is_formatted()? {
-            checked.findings.findings.push(Finding {
-                path: Spec::FILE.to_owned(),
-                line: None,
-                rule: "spec".to_owned(),
-                message: "is not written as `linter fmt` writes it".to_owned(),
-                hint: Some("linter fmt".to_owned()),
-                spec: 0,
-            });
+            let message = "is not written as `linter fmt` writes it".to_owned();
+            let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
+            checked.report.findings.push(finding);
         }
         Ok(checked)
     }
