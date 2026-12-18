@@ -7,14 +7,6 @@ use crate::Path;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Unit(Path);
 
-impl Unit {
-    /// Where it is.
-    #[must_use]
-    pub const fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
 /// Its path; `.` for the root.
 impl fmt::Display for Unit {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {

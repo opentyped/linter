@@ -22,9 +22,9 @@ impl Kinds {
         self.kinds.contains(&kind)
     }
 
-    /// Each of them, as written.
-    pub fn iter(&self) -> std::slice::Iter<'_, Kind> {
-        self.kinds.iter()
+    /// Each of them, in the order written.
+    pub(crate) fn each(&self) -> impl Iterator<Item = Kind> {
+        self.kinds.iter().copied()
     }
 }
 
@@ -42,14 +42,5 @@ impl FromStr for Kinds {
     fn from_str(text: &str) -> Result<Self, Refusal> {
         let kinds = text.split('|').map(str::parse).collect::<Result<_, String>>()?;
         Ok(Self { written: text.to_owned(), kinds })
-    }
-}
-
-impl<'a> IntoIterator for &'a Kinds {
-    type Item = &'a Kind;
-    type IntoIter = std::slice::Iter<'a, Kind>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
     }
 }

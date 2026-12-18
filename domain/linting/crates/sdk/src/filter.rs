@@ -2,7 +2,7 @@ mod selection;
 
 pub use selection::Selection;
 
-use crate::{Finding, Glob, Path};
+use crate::{Finding, Path, glob::Glob};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them.
 #[derive(Clone, Debug, Default)]

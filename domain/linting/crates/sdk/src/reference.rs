@@ -33,7 +33,7 @@ impl Reference {
     /// Whether it is of something the project declares, by its name alone: an `exec` declared here is not
     /// the `exec` a spec denies.
     #[must_use]
-    pub fn is_own(&self) -> bool {
+    pub(crate) fn is_own(&self) -> bool {
         matches!(self.target, Target::File(_)) && self.name.prefixes().count() == 1
     }
 

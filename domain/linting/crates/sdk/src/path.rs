@@ -14,7 +14,7 @@ impl Path {
 
     /// Whether it is the root.
     #[must_use]
-    pub fn is_root(&self) -> bool {
+    pub(crate) fn is_root(&self) -> bool {
         self.0.is_empty()
     }
 

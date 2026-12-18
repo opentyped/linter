@@ -1,4 +1,4 @@
-use crate::{Command, Exit, Refusal, Root, bindings::opentyped::linter::process};
+use crate::{Command, Exit, Refusal, bindings::opentyped::linter::process, root::Root};
 
 /// The programs the spec lets a rule run, which the linter runs for it.
 #[derive(Clone, Debug)]

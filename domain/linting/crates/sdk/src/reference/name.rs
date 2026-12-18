@@ -25,14 +25,14 @@ impl Name {
 
     /// Whether `glob` is it, or something it is in: `std::process` is of `std::process::Command`.
     #[must_use]
-    pub fn is(&self, glob: &str) -> bool {
+    pub(crate) fn is(&self, glob: &str) -> bool {
         self.prefixes().any(|prefix| word::matches(glob, prefix))
     }
 
     /// Whether it is all of something, as `std::io::*`, that `glob` names some of: who reads a name that came
     /// so does not see where it is from.
     #[must_use]
-    pub fn opens(&self, glob: &str) -> bool {
+    pub(crate) fn opens(&self, glob: &str) -> bool {
         self.text.strip_suffix('*').is_some_and(|start| word::reaches(glob, start))
     }
 }

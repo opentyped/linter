@@ -21,19 +21,19 @@ impl Command {
 
     /// The program.
     #[must_use]
-    pub fn program(&self) -> &str {
+    pub(crate) fn program(&self) -> &str {
         &self.program
     }
 
     /// Its arguments.
     #[must_use]
-    pub fn args(&self) -> &[String] {
+    pub(crate) fn args(&self) -> &[String] {
         &self.args
     }
 
     /// Where it runs.
     #[must_use]
-    pub const fn directory(&self) -> &Path {
+    pub(crate) const fn directory(&self) -> &Path {
         &self.directory
     }
 }
@@ -41,12 +41,7 @@ impl Command {
 /// The program and its arguments, as they are written in a shell.
 impl fmt::Display for Command {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(
-            &[self.program.as_str()]
-                .into_iter()
-                .chain(self.args.iter().map(String::as_str))
-                .collect::<Vec<_>>()
-                .join(" "),
-        )
+        f.write_str(&self.program)?;
+        self.args.iter().try_for_each(|arg| write!(f, " {arg}"))
     }
 }

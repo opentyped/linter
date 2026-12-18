@@ -35,7 +35,7 @@ impl Target {
 
     /// Whether it leads into the project.
     #[must_use]
-    pub const fn in_project(&self) -> bool {
+    pub(crate) const fn in_project(&self) -> bool {
         matches!(self, Self::File(_) | Self::Namespace(_))
     }
 }

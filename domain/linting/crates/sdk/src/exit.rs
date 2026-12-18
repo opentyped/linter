@@ -1,4 +1,4 @@
-use crate::{Command, Finding, Path, Root, bindings::opentyped::linter::process::Output};
+use crate::{Command, Finding, Path, bindings::opentyped::linter::process::Output, root::Root};
 
 /// How a program that ran ended, and what it printed.
 #[derive(Clone, Debug)]
@@ -53,7 +53,7 @@ impl Exit {
 #[cfg(test)]
 mod tests {
     use super::Exit;
-    use crate::{Command, Finding, Path, Root, bindings::opentyped::linter::process::Output};
+    use crate::{Command, Finding, Path, bindings::opentyped::linter::process::Output, root::Root};
 
     /// How `program` ended in `app`, with `status`, having complained of `complained`.
     fn ended(status: i32, complained: &str) -> Exit {

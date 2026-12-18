@@ -2,7 +2,7 @@ mod location;
 
 use std::fmt;
 
-pub use location::Location;
+use location::Location;
 
 use crate::{Line, Path, bindings};
 

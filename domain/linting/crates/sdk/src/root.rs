@@ -3,13 +3,13 @@ use crate::Path;
 /// Where the repository is, as the programs that run in it see it: what the full paths they print start
 /// with.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Root(String);
+pub(crate) struct Root(String);
 
 impl Root {
     /// `printed`, a path a program that ran in `directory` printed, from the root: one that is relative is from
     /// `directory`, and one that is outside the repository is as it was printed.
     #[must_use]
-    pub fn locate(&self, printed: &str, directory: &Path) -> Path {
+    pub(crate) fn locate(&self, printed: &str, directory: &Path) -> Path {
         if !printed.starts_with('/') && !directory.is_root() {
             return Path::from(format!("{directory}/{printed}"));
         }
