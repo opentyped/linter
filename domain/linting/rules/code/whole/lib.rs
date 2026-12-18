@@ -1,62 +1,80 @@
-//! `whole`: a type is written whole in the file that declares it. What is written for it elsewhere in its package, an
-//! `impl` of it or a method with it as receiver, is in that file too: who reads the type reads all it can do there.
+//! `whole`: a type is written whole in the file that declares it: who reads the type reads all it can do there.
+//! An `impl` stands in the file that declares the type it is for, or, of a trait, in the file that declares the
+//! trait. One anywhere else is written apart from its type; one in a file below the directory of its type's
+//! declaration, nothing lets off: neither a `linter:allow` comment nor an `except`.
 //!
 //! ```kdl
-//! whole "struct|enum|union|trait" path="**/*.rs"
+//! whole path="**/*.rs"
 //! ```
 //!
-//! Its argument is the kinds of types it holds to it. A file that grows long by it is no fault: a type too large is
-//! several, each in a file of its own. What another package writes for it, as its own trait, cannot be moved, and is
-//! left.
+//! A type a macro makes is declared nowhere: its `impl` stands in the file the macro is called in, and names the
+//! type as it is made there. Where its name leads to another file, which passes it on or makes it, the `impl` is
+//! told apart, and never below: which file makes it, this cannot follow. Of a type whose name leads outside the
+//! project, or nowhere known, as a type parameter's does, nothing is said. A file that grows long by it is no
+//! fault: a type too large is several, each in a file of its own.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Programs, Repository, Setting, Verdict,
-    declaration::{Kind, Kinds},
+    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
+    declaration::{Kind, Kinds, Lead},
+    reference::Target,
 };
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, area)?;
+    let impls: Kinds = "impl".parse()?;
+    repository.languages().admit(&impls, area)?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
     let mut found = filter.faults(&area.sources);
     for path in filter.select(&area.sources) {
-        let types =
-            repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
-        for of in types {
-            found.extend(away(repository, &of).iter().map(|member| apart(&of, member)));
-        }
+        let declarations = repository.code(path).declarations().into_iter();
+        let impls = declarations.filter(|it| it.symbol.kind == Kind::Impl);
+        found.extend(impls.filter_map(|it| apart(path, &it)));
     }
     Ok(found)
 }
 
-/// What is written for `of` in another file of its package; of an `impl` there, the `impl` alone, and not each of
-/// its methods again.
-fn away(repository: &Repository, of: &Declaration) -> Vec<Declaration> {
-    let members = repository.members(of).into_iter();
-    let away: Vec<Declaration> = members
-        .filter(|member| {
-            member.symbol.path != of.symbol.path
-                && repository.file(&of.symbol.path).home()
-                    == repository.file(&member.symbol.path).home()
-        })
-        .collect();
-    let told = |member: &Declaration| {
-        member.parent.is_none_or(|parent| !away.iter().any(|it| it.id == parent))
+/// That `of`, an `impl` in the file at `path`, is written apart from the type it is for, when it is.
+fn apart(path: &Path, of: &Declaration) -> Option<Finding> {
+    let (lead, line) = (of.signature.named.as_ref()?, of.span.first);
+    if is_in(lead, path) || of.signature.implemented.iter().any(|it| is_in(it, path)) {
+        return None;
+    }
+    let name = lead.declared.as_ref().map_or(&of.symbol.name, |declared| &declared.name);
+    let message = format!("an `impl` of `{name}` is written apart from it");
+    let hint = match (&lead.declared, &lead.target) {
+        (Some(declared), _) if below(path, &declared.path) => {
+            let message = format!("an `impl` of `{name}` is written below its directory");
+            let hint =
+                format!("write it in {}, beside `{name}`: nothing lets this off", declared.path);
+            return Some(Finding::at(path, line, message).hint(hint).firm());
+        }
+        (Some(declared), _) => format!("write it in {}, beside `{name}`", declared.path),
+        (None, Target::File(file)) => {
+            format!(
+                "write it where `{name}` is made, named as it is made there: here it leads to {file}"
+            )
+        }
+        (None, Target::Namespace(files)) if !files.contains(path) => {
+            let files: Vec<&str> = files.iter().map(Path::text).collect();
+            format!("write it beside `{name}`, in one of {}", files.join(", "))
+        }
+        (None, _) => return None,
     };
-    away.iter().filter(|member| told(member)).cloned().collect()
+    Some(Finding::at(path, line, message).hint(hint))
 }
 
-/// That `member` is written apart from `of`.
-fn apart(of: &Declaration, member: &Declaration) -> Finding {
-    let what = if member.symbol.kind == Kind::Impl {
-        "an `impl`".to_owned()
-    } else {
-        format!("`{}`", member.symbol.name)
-    };
-    let message = format!("{what} of `{}` is written apart from it", of.symbol.name);
-    Finding::at(&member.symbol.path, member.span.first, message)
-        .hint(format!("write it in {}, beside `{}`", of.symbol.path, of.symbol.name))
+/// Whether `lead` leads to what the file at `path` declares or makes.
+fn is_in(lead: &Lead, path: &Path) -> bool {
+    match (&lead.declared, &lead.target) {
+        (Some(declared), _) => declared.path == *path,
+        (None, Target::File(file)) => file == path,
+        (None, _) => false,
+    }
+}
+
+/// Whether the file at `path` is below the directory of the file at `declared`.
+fn below(path: &Path, declared: &Path) -> bool {
+    path.parent().inside(&declared.parent()).is_some_and(|rest| !rest.is_empty())
 }
 
 sdk::rule!(check);

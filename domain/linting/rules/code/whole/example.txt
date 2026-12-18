@@ -2,20 +2,31 @@
 language "rust"
 rule "whole"
 
-whole "struct|enum"
+whole
 -- Cargo.toml --
 [package]
 name = "app"
 -- src/lib.rs --
-mod links;
 mod cluster;
+mod links;
+mod made;
+mod paint;
 mod show;
+mod view;
 -- src/links.rs --
+use std::fmt;
+
 pub struct Links(pub Vec<u32>);
 
 impl Links {
     pub fn count(&self) -> usize {
         self.0.len()
+    }
+}
+
+impl fmt::Display for Links {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.0.len())
     }
 }
 -- src/cluster.rs --
@@ -25,21 +36,68 @@ impl Links {
     pub fn clusters(&self) -> Vec<u32> {
         self.0.clone()
     }
-
-    pub fn largest(&self) -> u32 {
-        0
-    }
 }
 -- src/show.rs --
-use std::fmt;
+use crate::links::Links;
+
+pub trait Show {
+    fn show(&self) -> String;
+}
+
+impl Show for Links {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+-- src/paint.rs --
+mod brush;
 
 use crate::links::Links;
 
-impl fmt::Display for Links {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.0.len())
+pub struct Paint {
+    pub links: Links,
+}
+
+impl Paint {
+    pub fn of(links: Links) -> Self {
+        Self { links }
+    }
+}
+-- src/paint/brush.rs --
+use super::Paint;
+
+impl Paint {
+    pub fn stroke(&self) -> usize {
+        self.links.count()
+    }
+}
+-- src/made.rs --
+macro_rules! made {
+    () => {
+        pub mod parts {
+            pub struct Made;
+        }
+    };
+}
+
+made!();
+
+pub use self::parts::Made;
+
+impl Made {
+    pub fn new() -> Self {
+        Self
+    }
+}
+-- src/view.rs --
+use crate::made::Made;
+
+impl Made {
+    pub fn view(&self) -> &str {
+        "made"
     }
 }
 -- findings --
 src/cluster.rs:3: an `impl` of `Links` is written apart from it
-src/show.rs:5: an `impl` of `Links` is written apart from it
+src/paint/brush.rs:3: an `impl` of `Paint` is written below its directory
+src/view.rs:3: an `impl` of `Made` is written apart from it

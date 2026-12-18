@@ -79,8 +79,8 @@ cycles "files"
 // The modules of a crate too, whatever files they use each other through.
 cycles "modules" "domain/*/crates/*/src/*" "packages/*/src/*" "apps/*/src/*"
 siblings max=2
-// A type is read whole where it is declared: every impl of it is in its file.
-whole "struct|enum|union|trait" path="**/*.rs"
+// A type is read whole where it is declared: every impl of it is in its file, or in its trait's.
+whole path="**/*.rs"
 // Most functions of a package can be read at a glance.
 slim lines=15 decisions=3 most=80 path="domain/*/crates/**/*.rs|packages/**/*.rs|apps/**/*.rs"
 documented "domain/*/crates/*/src/lib.rs" "packages/*/src/lib.rs" "apps/*/src/main.rs" \
