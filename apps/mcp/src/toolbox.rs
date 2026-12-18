@@ -74,19 +74,21 @@ impl Toolbox {
 
     fn answer(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
         ensure!(!FOR_PEOPLE.contains(&name), "`{name}` is for the person to decide: ask them");
-        let directory = self.place(arguments.remove(DIRECTORY).as_ref())?;
+        let said = arguments.remove(DIRECTORY);
         let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);
         // As each of them is read: what it is by its name, and in that what it takes.
         let call = json!({ name: arguments });
+        if has(&Tool::of::<Command>()) {
+            // What is for the person is refused whatever repository it is asked of.
+            let command: Command = serde_json::from_value(call)?;
+            let anew = matches!(command, Command::Lock { update: true });
+            ensure!(!anew, "`lock --update` is for the person to decide: ask them");
+            return Ok(command.run(&self.place(said.as_ref())?, &self.cache)?.to_string());
+        }
+        let directory = self.place(said.as_ref())?;
         if has(&Tool::of::<Query>()) {
             let query: Query = serde_json::from_value(call)?;
             return Ok(query.answer(&*self.index(&directory)?)?.to_string());
-        }
-        if has(&Tool::of::<Command>()) {
-            let command: Command = serde_json::from_value(call)?;
-            let anew = matches!(command, Command::Lock { update: true });
-            ensure!(!anew, "what the spec names may be another then: that is for the person");
-            return Ok(command.run(&directory, &self.cache)?.to_string());
         }
         if has(&Tool::of::<Question>()) {
             return serde_json::from_value::<Question>(call)?.answer(&directory, &self.cache);
