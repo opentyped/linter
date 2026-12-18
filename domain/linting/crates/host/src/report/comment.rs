@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use graph::{Allow, File};
+use graph::{File, Suppression};
 
 use super::{fault::Fault, finding::Finding};
 
@@ -8,19 +8,20 @@ use super::{fault::Fault, finding::Finding};
 /// let one off.
 pub(crate) struct Comment<'a> {
     file: &'a File,
-    allow: &'a Allow,
+    allow: &'a Suppression,
     reached: BTreeSet<&'a str>,
 }
 
 impl<'a> Comment<'a> {
     /// `allow`, a comment of `file`.
-    pub(crate) fn new(file: &'a File, allow: &'a Allow) -> Self {
+    pub(crate) fn new(file: &'a File, allow: &'a Suppression) -> Self {
         Self { file, allow, reached: BTreeSet::new() }
     }
 
     /// Lets `finding` off when it is in its file, of a rule it names, and on its lines.
     pub(crate) fn let_off(&mut self, finding: &Finding) -> bool {
-        let here = finding.path == self.file.path && self.allow.covers(finding.line.map(u32::from));
+        let here =
+            finding.path == self.file.path && self.allow.reaches(finding.line.map(u32::from));
         let named = self.allow.rules.iter().find(|rule| **rule == finding.rule);
         let Some(rule) = named.filter(|_| here) else { return false };
         self.reached.insert(rule);

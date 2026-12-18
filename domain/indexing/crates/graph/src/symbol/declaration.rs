@@ -2,9 +2,9 @@
 
 use std::iter::successors;
 
-use lang::{Binding as Import, Gives, Names, Node, Space};
+use crate::Node;
+use lang::{DeclarationId, Given, Import, Names, Space};
 
-use super::Id;
 use crate::{File, file::Files};
 
 /// A declaration, as it is in the code: what is around it, and the names it has of its own.
@@ -16,13 +16,13 @@ pub(crate) struct Declaration<'a> {
 
 impl<'a> Declaration<'a> {
     /// The declaration `id` of `files`.
-    pub(crate) fn of(files: Files<'a>, id: Id) -> Self {
+    pub(crate) fn of(files: Files<'a>, id: DeclarationId) -> Self {
         Self { files, node: files.node(id) }
     }
 
     /// Its number across the project.
-    pub(crate) const fn id(self) -> Id {
-        Id::of(self.node)
+    pub(crate) const fn id(self) -> DeclarationId {
+        self.node.id
     }
 
     pub(crate) fn file(self) -> &'a File {
@@ -37,7 +37,7 @@ impl<'a> Declaration<'a> {
     /// It and those around it, the innermost first.
     pub(crate) fn upward(self) -> impl Iterator<Item = Self> {
         successors(Some(self), |one| {
-            one.node.parent.map(|parent| Self::of(one.files, parent.into()))
+            one.node.declaration.parent.map(|parent| Self::of(one.files, parent))
         })
     }
 
@@ -46,11 +46,9 @@ impl<'a> Declaration<'a> {
     pub(crate) fn is_local(self, space: Space, name: &str, at: usize) -> bool {
         let locals = &self.names().locals;
         self.upward().any(|Self { node, .. }| {
-            let mut params = node.signature.params.iter().filter(|_| space == Space::Value);
-            params.any(|param| param.name == name)
-                || locals
-                    .get(&(node.id, space, name.to_owned()))
-                    .is_some_and(|known| known.iter().any(|bytes| bytes.contains(&at)))
+            let mut params =
+                node.declaration.signature.params.iter().filter(|_| space == Space::Value);
+            params.any(|param| param.name == name) || locals.holds(node.id, space, name, at)
         })
     }
 
@@ -58,20 +56,21 @@ impl<'a> Declaration<'a> {
     /// a file exports without a name is not among all it has.
     pub(crate) fn opening(self, name: &str) -> impl Iterator<Item = &'a Import> {
         let language = self.file().language.as_ref();
-        let nameless = language.and_then(|one| one.imports().names.nameless.as_ref());
+        let nameless = language.and_then(|one| one.definition.imports.names.nameless.as_ref());
         let is = nameless.is_none_or(|nameless| nameless != name);
-        let around: Vec<Id> = self.upward().map(Self::id).collect();
+        let around: Vec<DeclarationId> = self.upward().map(Self::id).collect();
         let name = name.to_owned();
-        self.names().bindings.iter().filter(move |one| {
-            let opens = matches!(one.gives, Gives::All) && around.contains(&one.within.into());
-            opens && is && !one.but.contains(&name)
+        self.names().imports.iter().filter(move |one| {
+            let opens =
+                matches!(one.gives, Given::Everything(_)) && around.contains(&one.declaration);
+            opens && is && !one.but().contains(&name)
         })
     }
 
     /// It and what it is in inside its file, by their names, the outermost first; of a file, nothing.
     pub(crate) fn around(self) -> Vec<&'a str> {
-        let around = self.upward().filter(|one| one.node.parent.is_some());
-        let mut names: Vec<&str> = around.map(|one| one.node.name.as_str()).collect();
+        let around = self.upward().filter(|one| one.node.declaration.parent.is_some());
+        let mut names: Vec<&str> = around.map(|one| one.node.declaration.name.as_str()).collect();
         names.reverse();
         names
     }
@@ -79,6 +78,6 @@ impl<'a> Declaration<'a> {
     /// Its qualified name; of a file, that of its namespace.
     pub(crate) fn name(self) -> Vec<String> {
         let own = self.around().into_iter().map(str::to_owned);
-        self.names().namespace.clone().into_iter().chain(own).collect()
+        self.names().namespace().map(str::to_owned).into_iter().chain(own).collect()
     }
 }

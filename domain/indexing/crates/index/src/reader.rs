@@ -89,11 +89,12 @@ impl Reader<'_> {
         Ok(noted)
     }
 
-    /// The code of `one`, each line with its number; none of a whole file.
+    /// The code of `one`, with the comments and attributes right above it, each line with its
+    /// number; none of a whole file.
     pub(crate) fn code(self, one: &Declaration) -> Result<String> {
         if one.kind == Kind::File {
             return Ok(String::new());
         }
-        Ok(self.0.folder.numbered(&one.path, one.lines.into())? + "\n")
+        Ok(self.0.folder.numbered(&one.path, (one.lead.into(), one.lines.last.into()))? + "\n")
     }
 }

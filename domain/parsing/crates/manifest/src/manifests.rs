@@ -87,7 +87,7 @@ impl ManifestMap {
 
     /// Whether `workspace` is of the same family.
     pub(crate) fn speaks(&self, workspace: &Workspace) -> bool {
-        workspace.language.family() == self.language.family()
+        workspace.language.definition.family() == self.language.definition.family()
     }
 
     /// Those in `directory`.

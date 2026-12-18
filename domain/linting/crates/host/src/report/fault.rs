@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use graph::{Allow, File, Graph};
+use graph::{File, Graph, Suppression};
 use spec::{Chain, Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
 
 use super::{finding::Finding, line::Line};
@@ -28,13 +28,13 @@ pub(crate) enum Fault<'a> {
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Except, file: &'a str },
     /// A `linter:allow` comment that names no rule.
-    CommentWithoutRule(&'a File, &'a Allow),
+    CommentWithoutRule(&'a File, &'a Suppression),
     /// A `linter:allow` comment that names a rule arch.spec has not.
-    CommentUnknownRule(&'a File, &'a Allow, &'a str),
+    CommentUnknownRule(&'a File, &'a Suppression, &'a str),
     /// A `linter:allow` comment that does not say why.
-    CommentWithoutReason(&'a File, &'a Allow),
+    CommentWithoutReason(&'a File, &'a Suppression),
     /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    CommentLetsOffNothing(&'a File, &'a Allow, &'a str),
+    CommentLetsOffNothing(&'a File, &'a Suppression, &'a str),
 }
 
 impl<'a> Fault<'a> {
@@ -105,10 +105,10 @@ impl<'a> Fault<'a> {
         let is_used = |name: &str| {
             let files = graph.files.iter().filter_map(|file| file.language.as_deref());
             let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
-            all.any(|one| one.name() == name)
+            all.any(|one| one.definition.name == name)
         };
         // The graph has the spec's languages, in its order.
-        let names = graph.languages.iter().map(|language| language.name());
+        let names = graph.languages.iter().map(|language| language.definition.name.as_str());
         let unused = spec.languages().iter().zip(names).filter(|(_, name)| !is_used(name));
         unused.map(|(language, name)| Self::UnusedLanguage { name, language }).collect()
     }
@@ -201,7 +201,7 @@ impl<'a> Fault<'a> {
 }
 
 /// That `message` is wrong with `allow`, a comment of `file`.
-fn comment(file: &File, allow: &Allow, message: impl Into<String>) -> Finding {
+fn comment(file: &File, allow: &Suppression, message: impl Into<String>) -> Finding {
     let line = Some(Line::from(allow.line));
     Finding::new("allow", &file.path, line, message.into())
         .hint("linter:allow <rule> -- <why>, or remove it")

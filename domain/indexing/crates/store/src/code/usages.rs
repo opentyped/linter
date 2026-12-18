@@ -96,10 +96,10 @@ impl Usages<'_> {
             };
             let name = one.name.text.as_str();
             [
-                one.from.into(),
+                u32::from(one.from).into(),
                 one.line.into(),
                 name.into(),
-                one.to.into(),
+                one.to.map(u32::from).into(),
                 file.into(),
                 package.into(),
                 library.into(),

@@ -4,7 +4,6 @@ problems {
     "slim" "apps/architect/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "apps/linter/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "apps/search/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "domain/parsing/crates/lang/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "domain/parsing/crates/source/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "slim" "packages/word/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
     "whole" "domain/indexing/crates/index/src/answer.rs" "an `impl` of `Index` is written apart from it"
@@ -21,8 +20,4 @@ problems {
     "whole" "domain/indexing/crates/index/src/says.rs" "an `impl` of `Status` is written apart from it"
     "whole" "domain/indexing/crates/index/src/says.rs" "an `impl` of `Tests` is written apart from it"
     "whole" "domain/indexing/crates/index/src/says.rs" "an `impl` of `Use` is written apart from it"
-    "whole" "domain/parsing/crates/lang/src/about.rs" "an `impl` of `Definition` is written apart from it"
-    "whole" "domain/parsing/crates/lang/src/import.rs" "an `impl` of `Imports` is written apart from it"
-    "whole" "domain/parsing/crates/lang/src/language.rs" "an `impl` of `Definition` is written apart from it"
-    "whole" "domain/parsing/crates/lang/src/outline.rs" "an `impl` of `Span` is written apart from it"
 }

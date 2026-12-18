@@ -26,11 +26,11 @@ impl Borders {
         let bound = || all.iter().filter(|one| one.manifest.visibility == Visibility::Transitive);
         for one in bound() {
             let next = known.len();
-            known.entry((one.language.family(), one.directory())).or_insert(next);
+            known.entry((one.language.definition.family(), one.directory())).or_insert(next);
         }
         let mut direct = vec![Vec::new(); known.len()];
         for one in bound() {
-            let family = one.language.family();
+            let family = one.language.definition.family();
             let others = one.manifest.dependencies.iter().filter_map(|other| match &other.source {
                 Source::Local(directory) => known.get(&(family, directory.as_str())),
                 _ => None,
@@ -38,7 +38,7 @@ impl Borders {
             direct[known[&(family, one.directory())]].extend(others);
         }
         let bounds = files.map(|(path, language)| {
-            let family = language?.family();
+            let family = language?.definition.family();
             above(path).find_map(|directory| known.get(&(family, directory)).copied())
         });
         let sees = (0..direct.len()).map(|one| reached(&direct, one)).collect();

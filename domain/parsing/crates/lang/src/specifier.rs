@@ -1,10 +1,11 @@
-//! What an import's own text names.
+//! One thing an import's own text names.
 
-use crate::definition::Imports;
+use crate::definition::ModuleSystem;
 
-/// A path in an import, and the name the import gives it, if it gives one.
+/// One path an import's text names, groups spread, and the name the text gives it, if it gives
+/// one.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Import {
+pub(crate) struct Specifier {
     pub(crate) path: String,
     pub(crate) alias: Option<String>,
     /// Whether it is from the root: `::a`.
@@ -13,34 +14,36 @@ pub(crate) struct Import {
     pub(crate) all: bool,
 }
 
-impl Imports {
-    /// Every path `text` imports: `a::{b, c as d}` is `a::b` and `a::c`.
-    pub(crate) fn read(&self, text: &str) -> Vec<Import> {
-        let text = self
+impl Specifier {
+    /// Every one `text` imports, as `modules` writes them: `a::{b, c as d}` is `a::b` and `a::c`.
+    pub(crate) fn read(text: &str, modules: &ModuleSystem) -> Vec<Self> {
+        let text = modules
             .names
             .keyword
             .as_ref()
             .and_then(|word| text.strip_prefix(word.as_str()))
             .unwrap_or(text);
         let mut paths = Vec::new();
-        match self.names.groups {
+        match modules.names.groups {
             Some(marks) => apart(marks, text).for_each(|one| spread(marks, "", one, &mut paths)),
             None => paths.push(text.to_owned()),
         }
-        paths.iter().map(|path| self.one(path)).filter(|import| !import.path.is_empty()).collect()
+        let read = paths.iter().map(|path| Self::one(path, modules));
+        read.filter(|specifier| !specifier.path.is_empty()).collect()
     }
 
-    fn one(&self, text: &str) -> Import {
-        let aliased = self.names.alias.iter().find_map(|word| text.split_once(word.as_str()));
+    /// The one `text` is, without groups.
+    fn one(text: &str, modules: &ModuleSystem) -> Self {
+        let aliased = modules.names.alias.iter().find_map(|word| text.split_once(word.as_str()));
         let (path, alias) = aliased.map_or((text, None), |(path, alias)| (path, Some(alias)));
         let path: String = path.split_whitespace().collect();
-        let without = |end: &str| path.strip_suffix(end)?.strip_suffix(self.separator.as_str());
-        let whole = self.names.itself.as_deref().and_then(without);
-        let all = self.names.all.iter().find_map(|all| without(all));
-        let (path, rooted) = self.unrooted(all.or(whole).unwrap_or(&path));
+        let without = |end: &str| path.strip_suffix(end)?.strip_suffix(modules.separator.as_str());
+        let whole = modules.names.itself.as_deref().and_then(without);
+        let all = modules.names.all.iter().find_map(|all| without(all));
+        let (path, rooted) = modules.unrooted(all.or(whole).unwrap_or(&path));
         let path = path.to_owned();
         let alias = alias.map(|alias| alias.trim().to_owned());
-        Import { all: all.is_some(), path, rooted, alias }
+        Self { all: all.is_some(), path, rooted, alias }
     }
 }
 

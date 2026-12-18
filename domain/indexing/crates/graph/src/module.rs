@@ -28,9 +28,12 @@ impl<'a> Modules<'a> {
         let mut names = Vec::with_capacity(files.all.len());
         for (at, file) in files.all.iter().enumerate() {
             let module = file.language.as_ref().map(|language| {
-                let namespace = files.names[at].namespace.as_deref();
+                let namespace = files.names[at].namespace();
                 let module = name::of(language, &file.path, namespace);
-                by_family.entry(language.family()).or_default().insert(module.clone(), at as u32);
+                by_family
+                    .entry(language.definition.family())
+                    .or_default()
+                    .insert(module.clone(), at as u32);
                 module
             });
             names.push(module.unwrap_or_default());
@@ -39,7 +42,7 @@ impl<'a> Modules<'a> {
         for (at, file) in files.all.iter().enumerate() {
             let Some(language) = &file.language else { continue };
             let Some(module) = name::described(language, &file.path) else { continue };
-            let tree = by_family.entry(language.family()).or_default();
+            let tree = by_family.entry(language.definition.family()).or_default();
             if tree.get(&module).is_empty() {
                 tree.insert(module, at as u32);
             }
@@ -49,7 +52,7 @@ impl<'a> Modules<'a> {
 
     /// The modules of `language`'s family.
     pub(crate) fn of(&self, language: &Language) -> Option<&ModuleMap> {
-        self.by_family.get(language.family())
+        self.by_family.get(language.definition.family())
     }
 
     /// The module `file` is.
@@ -90,6 +93,6 @@ impl<'a> Modules<'a> {
             return Some(&files[at..=at]);
         }
         let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
-        modules.exact(language.imports(), "", &parts)
+        modules.exact(&language.definition.imports, "", &parts)
     }
 }

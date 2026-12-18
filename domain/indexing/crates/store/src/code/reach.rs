@@ -58,8 +58,8 @@ fn holders() -> SelectStatement {
     let holder = Alias::new("holder").into_iden();
     let holder_kind = Expr::col((holder.clone(), DeclarationColumn::Kind.into_iden()));
     let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
-    let is_member = kind.is_in(MEMBERS.map(graph::Kind::as_str));
-    let in_callable = holder_kind.is_in(CALLABLES.map(graph::Kind::as_str));
+    let is_member = kind.is_in(MEMBERS.map(<&str>::from));
+    let in_callable = holder_kind.is_in(CALLABLES.map(<&str>::from));
     Query::select()
         .column((DeclarationColumn::Table, DeclarationColumn::Parent))
         .from(DeclarationColumn::Table)
@@ -85,7 +85,7 @@ fn callers() -> SelectStatement {
         .from(DeclarationColumn::Table)
         .inner_join(ReachedColumn::Table, is_reached())
         .inner_join(MentionColumn::Table, same)
-        .and_where(kind.is_in(CALLABLES.map(graph::Kind::as_str)))
+        .and_where(kind.is_in(CALLABLES.map(<&str>::from)))
         .and_where(Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true))
         .take()
 }

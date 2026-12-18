@@ -3,7 +3,6 @@
 
 mod arity;
 mod declaration;
-mod id;
 mod import;
 mod member;
 mod namespace;
@@ -16,7 +15,6 @@ mod table;
 
 pub(crate) use arity::ArityMap;
 pub(crate) use declaration::Declaration;
-pub(crate) use id::Id;
 pub(crate) use import::{ImportMap, kept};
 pub(crate) use member::MemberMap;
 pub(crate) use namespace::{Namespace, NamespaceMap};

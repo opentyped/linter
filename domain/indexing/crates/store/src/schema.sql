@@ -19,6 +19,8 @@ create table if not exists declaration(
     signature text not null,
     first integer not null,
     last integer not null,
+    -- Where it starts with the comments and attributes right above it.
+    lead integer not null,
     test integer not null,
     implementing integer not null,
     digest blob
