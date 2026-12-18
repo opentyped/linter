@@ -37,9 +37,10 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = repository(directory)?;
-        let model = Model::fetch(&Definition::own()?, cache)?;
+        let definition = Definition::own()?;
+        let model = Model::fetch(&definition, cache)?;
         let location = Location::arch(&folder.root);
-        Self::of(folder, location, cache, OnceLock::from(model))
+        Self::of(folder, location, cache, definition, Some(model))
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -52,16 +53,17 @@ impl Index {
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let folder = repository(directory)?;
         let location = Location::of(&folder.root, cache);
-        Self::of(folder, location, cache, OnceLock::new())
+        Self::of(folder, location, cache, Definition::own()?, None)
     }
 
-    /// The one of the repository at `folder`, kept at `location`, as its code is now; `model` is the model, where
-    /// it was read already.
+    /// The one of the repository at `folder`, kept at `location`, as its code is now, searched with the model
+    /// `definition` says; `model` is that model, where it was read already.
     fn of(
         folder: Folder,
         location: Location,
         cache: &Cache,
-        model: OnceLock<Model>,
+        definition: Definition,
+        model: Option<Model>,
     ) -> Result<Self> {
         location.prepare()?;
         // Who makes one makes it alone.
@@ -73,7 +75,7 @@ impl Index {
         }
         let store = Store::open(&own)?;
         drop(lock);
-        let (cache, definition) = (cache.clone(), Definition::own()?);
+        let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
         let index = Self { folder, store, location, cache, definition, model };
         index.refresh()?;
         Ok(index)
