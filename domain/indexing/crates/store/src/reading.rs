@@ -1,8 +1,7 @@
-//! The code as it was read, given whole.
-
 use graph::{Document, Graph, Mention};
 
-/// One: what was read, and which state of the code it is.
+/// The code as it was read, given whole: what is declared, what uses what, the texts and the mentions, and
+/// which state of the code that is.
 pub struct Reading<'a> {
     /// Which state of the code it is, in the words of who read it.
     pub stamp: &'a str,

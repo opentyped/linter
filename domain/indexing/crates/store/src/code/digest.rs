@@ -1,10 +1,8 @@
-//! What the text of a declaration is known by: the same for the same text.
-
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use sea_query::Value;
 use sha2::{Digest as _, Sha256};
 
-/// One: the SHA-256 of the text.
+/// What the text of a declaration is known by: the SHA-256 of it, the same for the same text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Digest([u8; 32]);
 

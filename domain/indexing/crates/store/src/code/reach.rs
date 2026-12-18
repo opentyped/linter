@@ -1,5 +1,3 @@
-//! How far a change goes: what uses something, what uses that, and so on.
-
 use anyhow::Result;
 use sea_query::{
     Alias, CommonTableExpression, Expr, ExprTrait as _, Func, Iden, IntoIden as _, JoinType, Order,
@@ -29,7 +27,7 @@ impl ReachedColumn {
     }
 }
 
-/// What is reached, over all the code as last read.
+/// How far a change goes in the code as last read: what uses something, what uses that, and so on.
 pub struct Reach<'a> {
     database: &'a Database,
 }

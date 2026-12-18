@@ -1,8 +1,6 @@
-//! What depends on something, and how far it is.
-
 use super::Declaration;
 
-/// One.
+/// What depends on a declaration, and by how many uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dependent {
     /// What.

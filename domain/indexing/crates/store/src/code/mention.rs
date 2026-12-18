@@ -1,10 +1,8 @@
-//! A place where a name is written, and it is not known of what: it may be of anything of that name.
-
 use sea_query::Iden;
 
 use super::{Declaration, Line};
 
-/// One.
+/// A place where a name is written, and it is not known of what: it may be of anything of that name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mention {
     /// What it is in.

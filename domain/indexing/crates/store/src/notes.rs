@@ -1,5 +1,3 @@
-//! What was said of the code, by whom.
-
 use anyhow::Result;
 use sea_query::{Expr, ExprTrait as _, Order, Query};
 
@@ -9,7 +7,7 @@ use crate::{
     note::NoteColumn,
 };
 
-/// All of it.
+/// What was said of the code, by whom.
 pub struct Notes<'a> {
     database: &'a Database,
 }

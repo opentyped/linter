@@ -1,5 +1,3 @@
-//! A file of tables, open: several read while one writes.
-
 use std::{
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
@@ -17,7 +15,7 @@ use super::schema;
 /// How long it is waited for another program that writes.
 const PATIENCE: Duration = Duration::from_mins(1);
 
-/// One, open.
+/// A file of tables, open: several read while one writes.
 pub(crate) struct Database {
     connection: Mutex<Connection>,
 }

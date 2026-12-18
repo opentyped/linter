@@ -1,12 +1,10 @@
-//! The texts of the declarations that have one, each known by its digest.
-
 use std::collections::BTreeMap;
 
 use graph::Document;
 
 use super::Digest;
 
-/// Those of what was read.
+/// The texts of the declarations that have one, of what was read, each known by its digest.
 pub(crate) struct Texts<'a> {
     /// What the text of each declaration is known by, by its node.
     digests: BTreeMap<u32, Digest>,

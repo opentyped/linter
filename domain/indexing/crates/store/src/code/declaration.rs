@@ -1,12 +1,10 @@
-//! Something declared: a file, a type, a function.
-
 use graph::Kind;
 use rusqlite::{Row, types::Type};
 use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden};
 
 use super::{CALLABLES, FileColumn, Id, Span};
 
-/// One.
+/// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Declaration {
     /// What it is known by until the code is read again.

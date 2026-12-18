@@ -1,5 +1,3 @@
-//! What uses what in the code, as last read.
-
 use anyhow::Result;
 use graph::Reference;
 use rusqlite::Connection;

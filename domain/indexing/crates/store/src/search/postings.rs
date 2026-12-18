@@ -1,5 +1,3 @@
-//! The words of each declaration, as a full-text index has them: what has a word is found by it.
-
 use std::collections::BTreeSet;
 
 use anyhow::Result;
@@ -12,7 +10,7 @@ use crate::{
     db::{Database, fill, rows, run},
 };
 
-/// All of them.
+/// The words of each declaration, as a full-text index has them.
 pub(crate) struct Postings<'a> {
     database: &'a Database,
 }

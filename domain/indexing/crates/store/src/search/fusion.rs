@@ -1,5 +1,3 @@
-//! Rankings made one.
-
 use std::collections::{BTreeMap, HashSet};
 
 use crate::code::{Declaration, Id};

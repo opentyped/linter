@@ -1,5 +1,3 @@
-//! What is declared in the code, as last read.
-
 use anyhow::{Result, bail};
 use graph::{Graph, Kind, Node};
 use rusqlite::Connection;
@@ -14,7 +12,7 @@ use super::{
 };
 use crate::db::{Database, clear, fill, row, rows};
 
-/// All of it.
+/// What is declared in the code, as last read.
 pub struct Declarations<'a> {
     database: &'a Database,
 }
@@ -167,9 +165,10 @@ impl Declarations<'_> {
         self.find(&query)
     }
 
-    /// What is declared in `directory`, or in a file that is that, and neither used anywhere nor written by its
-    /// name, as declared: all of the code where it is empty. What a type has as it implements something,
-    /// others ask for.
+    /// What is declared in `directory`, as declared, that nothing else uses nor names: no other uses anything
+    /// called as it is, as which of two namesakes is meant may be for a system or a setting to say, and no other
+    /// writes its name. Never files, modules, impls, fields, enum members, test code or what is in a file of
+    /// tests, nor what is there as what holds it implements something: others ask for that.
     ///
     /// # Errors
     ///

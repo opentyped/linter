@@ -1,9 +1,7 @@
-//! A file of the code.
-
 use rusqlite::Row;
 use sea_query::Iden;
 
-/// One.
+/// A file of the code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {
     /// From the root.

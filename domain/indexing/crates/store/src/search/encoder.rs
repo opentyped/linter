@@ -1,6 +1,4 @@
-//! What makes a vector of a text: alike ones for what means the same.
-
-/// One, a model of meaning.
+/// A model of meaning: what makes a vector of a text, alike ones for what means the same.
 pub trait Encoder {
     /// What it is called: vectors of another are no use.
     fn name(&self) -> &str;

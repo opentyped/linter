@@ -1,5 +1,3 @@
-//! A directory of the code, with all that is below it.
-
 use sea_query::{Expr, ExprTrait as _, IntoColumnRef, extension::sqlite::SqliteBinOper};
 
 /// One, by its path from the root; the root, which is all of the code, is the default. Its path is taken as it

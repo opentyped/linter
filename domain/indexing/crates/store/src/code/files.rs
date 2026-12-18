@@ -1,5 +1,3 @@
-//! The files of the code, as last read.
-
 use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Order, Query};

@@ -9,7 +9,7 @@ use crate::{
     search::{Embeddings, Encoder, Fusion, Postings},
 };
 
-/// One, open.
+/// What is known of a codebase, in one file, open: the code as last read, and what was said of it.
 pub struct Store {
     database: Database,
 }

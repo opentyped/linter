@@ -1,11 +1,9 @@
-//! One declaration using something.
-
 use rusqlite::Row;
 use sea_query::Iden;
 
 use super::{Declaration, Id, Line, Target};
 
-/// One.
+/// One declaration using something, on a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Usage {
     /// What uses it.

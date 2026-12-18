@@ -1,5 +1,3 @@
-//! Where names are written, and it is not known of what, in the code as last read.
-
 use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Order, Query, SelectStatement};
@@ -7,7 +5,7 @@ use sea_query::{Expr, ExprTrait as _, Order, Query, SelectStatement};
 use super::{Declaration, DeclarationColumn, FileColumn, Mention, MentionColumn};
 use crate::db::{Database, clear, fill, rows};
 
-/// All of them.
+/// Where names are written, and it is not known of what, in the code as last read.
 pub struct Mentions<'a> {
     database: &'a Database,
 }
@@ -19,8 +17,8 @@ impl<'a> From<&'a Database> for Mentions<'a> {
 }
 
 impl Mentions<'_> {
-    /// Those that may be of `one`, by its name alone, by who: of what can be called, where it is called; and
-    /// where it never is, wherever that name is written. None are of a file, which is named by its path.
+    /// Those of the name of `one`, by others, in the order of who writes them. Of a function or a method only
+    /// where it is called, unless it is called nowhere; a file has none, as it is named by its path.
     ///
     /// # Errors
     ///
@@ -40,7 +38,7 @@ impl Mentions<'_> {
         self.find(&all)
     }
 
-    /// Those of the name of `one`, but by itself, by who.
+    /// Those of the name of `one`, by others, in the order of who writes them.
     fn named(one: &Declaration) -> SelectStatement {
         let by = Expr::col((DeclarationColumn::Table, DeclarationColumn::Id))
             .equals((MentionColumn::Table, MentionColumn::By));

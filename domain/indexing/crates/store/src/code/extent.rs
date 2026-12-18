@@ -1,5 +1,3 @@
-//! A declaration and all it holds, at any depth, as a query has them: a table of their ids.
-
 use sea_query::{
     CommonTableExpression, Expr, ExprTrait as _, Iden, IntoColumnRef, Query, SelectStatement,
     UnionType, WithClause,
@@ -7,7 +5,7 @@ use sea_query::{
 
 use super::{DeclarationColumn, Id};
 
-/// That of one declaration.
+/// A declaration and all it holds, at any depth, as a query has them.
 pub(crate) struct Extent(Id);
 
 impl Extent {

@@ -1,5 +1,3 @@
-//! What texts mean, as vectors a model made of them: the nearer two are, the more alike.
-
 use std::collections::HashSet;
 
 use anyhow::Result;
@@ -12,7 +10,7 @@ use crate::{
     db::{Database, fill, rows, run},
 };
 
-/// All of them, of the texts known by their digest.
+/// What the texts of the declarations mean, each a vector a model made, kept by the digest of the text.
 pub(crate) struct Embeddings<'a> {
     database: &'a Database,
 }

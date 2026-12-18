@@ -1,8 +1,6 @@
-//! The lines something is written on.
-
 use super::Line;
 
-/// The first of them, and the last.
+/// The lines something is written on: the first, and the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
     /// The first.

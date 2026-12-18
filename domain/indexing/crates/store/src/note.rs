@@ -1,9 +1,7 @@
-//! What somebody said of a place in the code. It stays when the code is read again.
-
 use rusqlite::Row;
 use sea_query::Iden;
 
-/// One.
+/// What somebody said of a file, or of what is declared in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     /// The path of the file it is of.

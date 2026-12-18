@@ -1,10 +1,8 @@
-//! A line of a file.
-
 use std::fmt;
 
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 
-/// One, counted from 1.
+/// A line of a file, counted from 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Line(u32);
 
