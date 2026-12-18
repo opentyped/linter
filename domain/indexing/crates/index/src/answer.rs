@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::Index;
 use anyhow::{Result, ensure};
-use index::Index;
 use store::{Note, Symbol, file, note, reach, symbol};
 
 use crate::{
-    Ask, Found,
+    Found, Query,
     explore::explore,
     found::{Around, Place, Reached, Shown, Status, Step, Tests},
     reader::Reader,
 };
 
-impl Ask {
+impl Query {
     /// What `index` has of it.
     ///
     /// # Errors
@@ -58,7 +58,7 @@ impl Ask {
             }
             Self::Notes {} => Found::Notes(reader.every_note()?),
             Self::Note { name, text, by } => noted(reader, &reader.one(name)?, text, by)?,
-            Self::Status {} => Found::Status(status(index)?),
+            Self::Status {} => Found::Status(index.status()?),
         })
     }
 }
@@ -107,18 +107,21 @@ fn tests(index: &Index, files: &[String]) -> Result<Tests> {
     Ok(Tests { sure, maybe })
 }
 
-fn status(index: &Index) -> Result<Status> {
-    let files = file::db::under(&index.store, "")?;
-    let mut languages = BTreeMap::new();
-    for language in files.iter().filter_map(|file| file.language.clone()) {
-        *languages.entry(language).or_default() += 1;
+impl Index {
+    /// What is indexed.
+    fn status(&self) -> Result<Status> {
+        let files = file::db::under(&self.store, "")?;
+        let mut languages = BTreeMap::new();
+        for language in files.iter().filter_map(|file| file.language.clone()) {
+            *languages.entry(language).or_default() += 1;
+        }
+        Ok(Status {
+            languages,
+            root: self.folder.root.display().to_string(),
+            files: files.len(),
+            tests: files.iter().filter(|file| file.test).count(),
+            declared: symbol::db::count(&self.store)?,
+            meaning: self.has_meaning()?,
+        })
     }
-    Ok(Status {
-        languages,
-        root: index.folder.root.display().to_string(),
-        files: files.len(),
-        tests: files.iter().filter(|file| file.test).count(),
-        declared: symbol::db::count(&index.store)?,
-        meaning: index.has_meaning()?,
-    })
 }

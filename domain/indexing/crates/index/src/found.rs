@@ -100,14 +100,14 @@ pub struct Shown {
 #[derive(Debug, Serialize)]
 pub struct Explored {
     /// By file, the most first.
-    pub files: Vec<Part>,
+    pub files: Vec<Excerpt>,
     /// Which of what is shown uses which.
     pub links: Vec<String>,
 }
 
 /// What is shown of a file.
 #[derive(Debug, Serialize)]
-pub struct Part {
+pub struct Excerpt {
     /// Its path.
     pub path: String,
     /// What in it, in its order.

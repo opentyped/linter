@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::toolbox::Toolbox;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     model::{
@@ -8,7 +9,6 @@ use rmcp::{
     },
     service::RequestContext,
 };
-use team::Toolbox;
 use tokio::task::spawn_blocking;
 
 /// What an agent is told of all this before it asks for anything.

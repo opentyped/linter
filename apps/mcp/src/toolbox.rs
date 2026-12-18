@@ -5,13 +5,14 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
-use ask::Ask;
 use command::{Command, FOR_PEOPLE};
-use index::Index;
+use index::{Index, Query};
 use serde_json::{Map, Value, json};
 use source::Cache;
 
-use crate::{Tool, judge::Judge};
+use agents::Judge;
+
+use crate::tool::Tool;
 
 /// What a tool can be told of where it is asked.
 const DIRECTORY: &str = "directory";
@@ -23,7 +24,7 @@ const MOST: usize = 40_000;
 /// As much of `answer` as an agent has room for, in whole lines, and how much more there is: what comes first
 /// matters most.
 #[must_use]
-pub fn fitting(answer: String) -> String {
+pub(crate) fn fitting(answer: String) -> String {
     if answer.len() <= MOST {
         return answer;
     }
@@ -37,7 +38,7 @@ pub fn fitting(answer: String) -> String {
 }
 
 /// All tools, for one repository or for any.
-pub struct Toolbox {
+pub(crate) struct Toolbox {
     /// Where the repository is; without it, each call has to say.
     directory: Option<PathBuf>,
     cache: Cache,
@@ -48,14 +49,14 @@ pub struct Toolbox {
 impl Toolbox {
     /// That of the repository `directory` is in, or of any. Downloads are kept in `cache`.
     #[must_use]
-    pub const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
+    pub(crate) const fn new(directory: Option<PathBuf>, cache: Cache) -> Self {
         Self { directory, cache, indexes: Mutex::new(BTreeMap::new()) }
     }
 
     /// Every tool.
     #[must_use]
-    pub fn tools(&self) -> Vec<Tool> {
-        let mut all = [Tool::of::<Ask>(), Tool::of::<Command>(), Tool::of::<Judge>()].concat();
+    pub(crate) fn tools(&self) -> Vec<Tool> {
+        let mut all = [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Judge>()].concat();
         all.retain(|tool| !FOR_PEOPLE.contains(&tool.name.as_str()));
         if self.directory.is_none() {
             all = all.into_iter().map(|tool| tool.with(DIRECTORY, WHERE)).collect();
@@ -68,7 +69,7 @@ impl Toolbox {
     /// # Errors
     ///
     /// When there is none, it does not take those, or it cannot do it.
-    pub fn call(&self, name: &str, arguments: Map<String, Value>) -> Result<String> {
+    pub(crate) fn call(&self, name: &str, arguments: Map<String, Value>) -> Result<String> {
         self.answer(name, arguments).map(fitting)
     }
 
@@ -78,9 +79,9 @@ impl Toolbox {
         let has = |tools: &[Tool]| tools.iter().any(|tool| tool.name == name);
         // As each of them is read: what it is by its name, and in that what it takes.
         let call = json!({ name: arguments });
-        if has(&Tool::of::<Ask>()) {
-            let ask: Ask = serde_json::from_value(call)?;
-            return Ok(ask.answer(&*self.index(&directory)?)?.to_string());
+        if has(&Tool::of::<Query>()) {
+            let query: Query = serde_json::from_value(call)?;
+            return Ok(query.answer(&*self.index(&directory)?)?.to_string());
         }
         if has(&Tool::of::<Command>()) {
             let command: Command = serde_json::from_value(call)?;

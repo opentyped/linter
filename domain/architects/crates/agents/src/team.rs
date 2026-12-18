@@ -1,15 +1,17 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, ensure};
 use arch::{Accepted, Arch, Programs};
 use include_dir::{Dir, include_dir};
-use source::Cache;
+use source::{Cache, Files};
 use spec::Spoken;
 
 use crate::{Architect, Definition, Done, Looks, ordered};
 
 /// The architects of a repository, in the order they work.
 pub struct Team {
+    /// Where its repository is.
+    root: PathBuf,
     arch: Option<Arch>,
     all: Vec<Architect>,
 }
@@ -56,7 +58,7 @@ impl Team {
             Looks::Notes => 2,
             Looks::Whole | Looks::Parts => 1,
         });
-        Ok(Self { arch, all })
+        Ok(Self { root: Files::root(directory)?, arch, all })
     }
 
     /// What its repository is held to, when it is held to something.
@@ -133,26 +135,19 @@ impl Team {
         let list =
             |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
         let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
-        parts.push(format!("Tools for this: {}.", list(&one.tools)));
+        parts.push(format!(
+            "The repository is at `{}`: give that as `directory` to each tool. You work with the tools of the \
+             MCP server `linter`: {}. Read the code with them, and with nothing else: they know what is declared \
+             where, what uses what, and what the spec says.",
+            self.root.display(),
+            list(&one.tools)
+        ));
         parts.extend(part.map(|part| {
             format!(
                 "Your part is {part}. Look at nothing else: others have the rest, at the same time."
             )
         }));
-        parts.push(if one.looks == Looks::Notes {
-            "You change nothing, and note nothing. Your answer is the report: for whoever has not seen this code, \
-             short, and what you say is in the notes."
-                .to_owned()
-        } else if one.writes.is_empty() {
-            "You change nothing. What you find you say with `note`, on the very thing it is about: what is wrong, why that \
-             matters, and how to fix it, in two or three sentences. Whoever works on that code next reads it there. Say only what \
-             you have looked at, and nothing twice. Notes of your own that are there already are from an earlier time, and go when you \
-             are done: say again what still holds."
-                .to_owned()
-        } else {
-            let own = list(&one.writes);
-            format!("You may change {own}, and nothing else. What else should change is a proposal, for the person.")
-        });
+        parts.push(one.ends());
         if !missing.is_empty() {
             parts.push(format!(
                 "The linter says when it is done. Until then:\n\n- {}",

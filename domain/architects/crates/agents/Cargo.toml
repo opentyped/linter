@@ -1,19 +1,24 @@
 [package]
-name = "ask"
+name = "agents"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What can be asked of an index, and how it is answered"
+description = "Agents that judge an architecture, as files"
 
 [lib]
 doctest = false
 
 [dependencies]
 anyhow.workspace = true
-clap.workspace = true
+arch.workspace = true
+globset.workspace = true
+include_dir.workspace = true
 index.workspace = true
 schemars.workspace = true
+serde-saphyr.workspace = true
 serde.workspace = true
+source.workspace = true
+spec.workspace = true
 store.workspace = true
 
 [lints]

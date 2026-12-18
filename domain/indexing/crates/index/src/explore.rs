@@ -4,7 +4,7 @@ use anyhow::Result;
 use store::{Symbol, Symbols, usage};
 
 use crate::{
-    found::{Explored, Part, Piece, Place},
+    found::{Excerpt, Explored, Piece, Place},
     reader::Reader,
 };
 
@@ -28,7 +28,7 @@ pub(crate) fn explore(reader: Reader, found: &Symbols) -> Result<Explored> {
         }
         files[at].1.insert(one.id, piece);
     }
-    let part = |(path, pieces): (&str, BTreeMap<u32, Piece>)| Part {
+    let part = |(path, pieces): (&str, BTreeMap<u32, Piece>)| Excerpt {
         path: path.to_owned(),
         pieces: pieces.into_values().collect(),
     };

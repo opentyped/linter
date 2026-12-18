@@ -6,9 +6,9 @@ use serde::Deserialize;
 /// so, as `path:name` or `path:line`.
 #[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum Ask {
+pub enum Query {
     /// Answer a question about the code in one go: the code it is about, by file, how that hangs
-    /// together, and what uses it. Ask this first, instead of searching and reading files one by one.
+    /// together, and what uses it. Query this first, instead of searching and reading files one by one.
     Explore {
         /// The question in plain words, or the names of what it is about.
         question: String,
@@ -69,7 +69,7 @@ pub enum Ask {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
     },
-    /// Say how far a change of something goes: what uses it, what uses that, and so on. Ask before
+    /// Say how far a change of something goes: what uses it, what uses that, and so on. Query before
     /// changing what others may use.
     Impact {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.

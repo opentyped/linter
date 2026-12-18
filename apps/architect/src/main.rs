@@ -7,12 +7,12 @@ use std::{
     process::ExitCode,
 };
 
+use agents::Team;
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
 use source::Cache;
 use store::{Note, note};
-use team::Team;
 
 #[derive(Parser)]
 #[command(version, about)]

@@ -85,6 +85,36 @@ pub struct Skill {
     pub text: String,
 }
 
+impl Definition {
+    /// What it does with what it finds, and what its answer is.
+    pub(crate) fn ends(&self) -> String {
+        let (one, name) = (self, &self.name);
+        let list =
+            |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
+        if one.looks == Looks::Notes {
+            "You change nothing, and note nothing. Your answer is the report: for whoever has not seen this code, \
+             short, and what you say is in the notes."
+                .to_owned()
+        } else if one.writes.is_empty() {
+            format!(
+                "You change nothing. What you find you say with `note`, signed `by` \"{name}\", on the very thing it is \
+                 about: what is wrong, why that matters, and how to fix it, in two or three sentences. Whoever works on \
+                 that code next reads it there. Say only what you have looked at, and nothing twice. Notes signed so that \
+                 are there already are from an earlier time: what of them still holds you need not say again.\n\nYour \
+                 answer, when you are done: how many notes you left, and the sentences your work ends with."
+            )
+        } else {
+            let own = list(&one.writes);
+            format!(
+                "You may change {own}, and nothing else. What else should change is a proposal, for the person. \
+                 Nobody answers questions while you work: where you would have to ask, take what is easiest to undo, \
+                 and say so.\n\nYour answer, when you are done: what you changed, line by line, what you would have \
+                 asked, and whether `check` is clean."
+            )
+        }
+    }
+}
+
 impl Architect {
     /// Reads the file that is `text`; `skill` has the text of each it names.
     ///

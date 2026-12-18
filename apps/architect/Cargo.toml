@@ -11,7 +11,7 @@ clap.workspace = true
 index.workspace = true
 source.workspace = true
 store.workspace = true
-team.workspace = true
+agents.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

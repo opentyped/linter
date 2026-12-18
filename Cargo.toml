@@ -10,7 +10,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 arch = { path = "domain/linting/crates/arch" }
-team = { path = "domain/architects/crates/team" }
+agents = { path = "domain/architects/crates/agents" }
 config = { path = "domain/linting/crates/config" }
 command = { path = "domain/linting/crates/command" }
 word = { path = "packages/word" }
@@ -20,7 +20,6 @@ graph = { path = "domain/indexing/crates/graph" }
 host = { path = "domain/linting/crates/host" }
 sdk = { path = "domain/linting/crates/sdk" }
 lang = { path = "domain/parsing/crates/lang" }
-ask = { path = "domain/indexing/crates/ask" }
 index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 pack = { path = "domain/parsing/crates/pack" }

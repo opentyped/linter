@@ -1,9 +1,17 @@
 //! What is known of a codebase, kept as its code is. It takes nothing but the code: whoever asks
-//! finds what is there now.
+//! finds what is there now. What can be asked of it is the same for who types it and for an agent.
 
+mod answer;
 mod definition;
+mod explore;
+mod found;
 mod index;
 mod model;
+mod query;
+mod reader;
+mod says;
 mod watch;
 
+pub use found::Found;
 pub use index::Index;
+pub use query::Query;

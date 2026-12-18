@@ -6,9 +6,8 @@ use std::{
 };
 
 use anyhow::Result;
-use ask::Ask;
 use clap::{Parser, Subcommand};
-use index::Index;
+use index::{Index, Query};
 use source::Cache;
 
 /// Finds its way in a codebase: what is about a question, what uses what, what was noted.
@@ -22,7 +21,7 @@ struct Arguments {
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
-    ask: Command,
+    query: Command,
 }
 
 #[derive(Subcommand)]
@@ -33,13 +32,13 @@ enum Command {
     /// Keep the index as the code is for as long as this runs: every answer is quick then.
     Watch,
     #[command(flatten)]
-    Ask(Ask),
+    Query(Query),
 }
 
 fn main() -> Result<()> {
-    let Arguments { directory, json, ask } = Arguments::parse();
+    let Arguments { directory, json, query } = Arguments::parse();
     let cache = Cache::own()?;
-    match ask {
+    match query {
         Command::Init => {
             let index = Index::init(&directory, &cache)?;
             line(&format!("{} is indexed", index.folder.root.display()));
@@ -49,8 +48,8 @@ fn main() -> Result<()> {
             line(&format!("{} is watched", index.folder.root.display()));
             index.watch(|| line("the code changed, and is indexed"))?;
         }
-        Command::Ask(ask) => {
-            let found = ask.answer(&Index::open(&directory, &cache)?)?;
+        Command::Query(query) => {
+            let found = query.answer(&Index::open(&directory, &cache)?)?;
             line(&if json { serde_json::to_string_pretty(&found)? } else { found.to_string() });
         }
     }

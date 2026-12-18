@@ -7,7 +7,6 @@ description = "Finds its way in a codebase: what is about a question, what uses 
 
 [dependencies]
 anyhow.workspace = true
-ask.workspace = true
 clap.workspace = true
 index.workspace = true
 serde_json.workspace = true

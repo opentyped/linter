@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::Index;
 use anyhow::{Result, ensure};
-use index::Index;
 use store::{Note, Symbol, Symbols, mention, note, symbol, usage};
 
 use crate::found::{Around, Noted, Use};

@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use crate::found::{
-    Around, Explored, Found, Noted, Part, Piece, Place, Reached, Shown, Status, Tests, Use,
+    Around, Excerpt, Explored, Found, Noted, Piece, Place, Reached, Shown, Status, Tests, Use,
 };
 
 /// Each of `all`, on a line of its own.
@@ -117,7 +117,7 @@ impl Display for Explored {
     }
 }
 
-impl Display for Part {
+impl Display for Excerpt {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         writeln!(f, "## {}", self.path)?;
         self.pieces.iter().try_for_each(|piece| piece.fmt(f))

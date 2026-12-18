@@ -3,19 +3,19 @@ use serde_json::{Map, Value, json};
 
 /// One, as an agent is told of it.
 #[derive(Clone, Debug)]
-pub struct Tool {
+pub(crate) struct Tool {
     /// What it is called by.
-    pub name: String,
+    pub(crate) name: String,
     /// What it is for, and when to call it.
-    pub description: String,
+    pub(crate) description: String,
     /// What it takes, as JSON Schema.
-    pub takes: Map<String, Value>,
+    pub(crate) takes: Map<String, Value>,
 }
 
 impl Tool {
     /// One for each variant of `T`, which says what it is for and what it takes.
     #[must_use]
-    pub fn of<T: JsonSchema>() -> Vec<Self> {
+    pub(crate) fn of<T: JsonSchema>() -> Vec<Self> {
         let schema: Schema = SchemaGenerator::default().into_root_schema_for::<T>();
         let variants = schema.get("oneOf").and_then(Value::as_array).into_iter().flatten();
         let one = |variant: &Value| {

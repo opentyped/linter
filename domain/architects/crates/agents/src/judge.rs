@@ -15,7 +15,7 @@ use crate::Team;
     clippy::empty_enum_variants_with_brackets,
     reason = "what a tool takes is an object, also when there is nothing in it"
 )]
-pub(crate) enum Judge {
+pub enum Judge {
     /// List the architects: agents that each judge one thing of an architecture, in the order they work, and
     /// whose work holds. The linter says so, and not who did it.
     Architects {},
@@ -34,7 +34,12 @@ pub(crate) enum Judge {
 }
 
 impl Judge {
-    pub(crate) fn run(&self, directory: &Path, cache: &Cache) -> Result<String> {
+    /// The answer, for the repository `directory` is in.
+    ///
+    /// # Errors
+    ///
+    /// When an architect is not ready, or the code or the spec does not read.
+    pub fn run(&self, directory: &Path, cache: &Cache) -> Result<String> {
         let team = Team::of(directory, cache)?;
         match self {
             Self::Architects {} => Ok(team.says()?.join("\n")),

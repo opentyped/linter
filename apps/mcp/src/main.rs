@@ -2,14 +2,16 @@
 //! tools of the Model Context Protocol.
 
 mod server;
+mod tool;
+mod toolbox;
 
 use std::path::PathBuf;
 
+use crate::toolbox::Toolbox;
 use anyhow::Result;
 use clap::Parser;
 use rmcp::{ServiceExt as _, transport::stdio};
 use source::Cache;
-use team::Toolbox;
 
 use crate::server::Server;
 
