@@ -1,8 +1,10 @@
+pub(crate) mod line;
+
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Check, Spec};
 use ts_rs::TS;
 
-use super::line::Line;
+use self::line::Line;
 use crate::contract;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order

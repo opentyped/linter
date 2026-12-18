@@ -5,6 +5,7 @@
 //! the person would run it.
 
 mod contract;
+mod finding;
 mod guest;
 mod judge;
 mod lint;
@@ -17,10 +18,11 @@ mod repository;
 mod trust;
 mod verdict;
 
+pub use finding::{Finding, line::Line};
 pub use lint::lint;
 pub use module::describe;
 pub use modules::ModuleMap;
 pub use places::Places;
-pub use report::{Report, finding::Finding, line::Line};
+pub use report::Report;
 pub use repository::Repository;
 pub use trust::Trust;

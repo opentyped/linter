@@ -11,8 +11,8 @@ use spec::{
 };
 
 use crate::{
+    finding::{Finding, line::Line},
     places::Places,
-    report::{finding::Finding, line::Line},
     verdict::Verdict,
 };
 

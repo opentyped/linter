@@ -10,10 +10,7 @@ use spec::Check;
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{
-    places::Places,
-    report::{Report, finding::Finding},
-    repository::Repository,
-    verdict::Verdict,
+    finding::Finding, places::Places, report::Report, repository::Repository, verdict::Verdict,
 };
 
 /// What the checks of `verdicts` found, as `linter:allow` comments and the spec's excepts let

@@ -1,5 +1,5 @@
 use super::{allow::Allow, fault::Fault};
-use crate::report::finding::Finding;
+use crate::finding::Finding;
 
 /// The `linter:allow` comments of the repository's files that let findings off, in the order
 /// of their files and lines.
