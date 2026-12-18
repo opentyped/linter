@@ -11,7 +11,7 @@ use crate::{Arch, definitions::definitions};
 /// When the spec, the lock or a language does not read.
 pub fn place(arch: &Arch, path: &str) -> Result<File> {
     let spec = arch.spec()?;
-    let modules = arch.modules(arch.read::<Lock>()?.as_ref());
+    let modules = arch.modules(arch.read::<Lock>()?.iter().flat_map(Lock::digests));
     for found in definitions(spec.languages(), &modules) {
         let (_, language) = found?;
         if language.reads(path) {

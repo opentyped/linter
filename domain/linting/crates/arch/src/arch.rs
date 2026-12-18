@@ -3,7 +3,7 @@ use std::{fs, io::ErrorKind, path::Path, sync::Arc};
 use anyhow::{Context as _, Result, ensure};
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Folder, Modules, digest, engine};
-use spec::{Lock, Rule, Spec, Stored};
+use spec::{Digest, Lock, Rule, Spec, Stored};
 
 use crate::{Accepted, Unlocked, read::read, upgrade::OLD_SPEC};
 
@@ -111,10 +111,13 @@ impl Arch {
         Ok(true)
     }
 
-    /// Where the modules its spec names are had from, as `lock` pins them: those at a URL only when it does.
-    pub(crate) fn modules(&self, lock: Option<&Lock>) -> Modules {
-        let digests = lock.into_iter().flat_map(Lock::digests);
-        let locked = digests.map(|(url, digest)| (url.clone(), digest.to_string())).collect();
+    /// Where the modules its spec names are had from, as `digests` pins them: those at a URL only when it does.
+    pub(crate) fn modules<'a>(
+        &self,
+        digests: impl IntoIterator<Item = (&'a String, &'a Digest)>,
+    ) -> Modules {
+        let locked =
+            digests.into_iter().map(|(url, digest)| (url.clone(), digest.to_string())).collect();
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
     }
 
@@ -124,7 +127,7 @@ impl Arch {
     ///
     /// When it is not locked, the spec does not read, or a language is not what is locked.
     pub fn project(&self) -> Result<Repository> {
-        let modules = self.modules(Some(&self.locked()??));
+        let modules = self.modules(self.locked()??.digests());
         read(self.spec()?, &modules)
     }
 
@@ -135,7 +138,7 @@ impl Arch {
     ///
     /// When it is not locked, the spec does not work, or a module is not what is locked.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
-        let modules = self.modules(Some(&self.locked()??));
+        let modules = self.modules(self.locked()??.digests());
         let project = Arc::new(read(self.spec()?, &modules)?);
         let read = |rule: &Rule| modules.module(rule.source().as_str());
         let rules = ModuleMap::load(&engine()?, project.spec.rules(), read)?;
