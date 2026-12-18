@@ -65,6 +65,7 @@ impl File {
     ///
     /// When it cannot be read.
     pub fn text(&self) -> Result<Option<String>, Refusal> {
+        // The linter gives a rule the repository at `/`, to read and no more.
         match fs::read_to_string(std::path::Path::new("/").join(self.path.text())) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == ErrorKind::InvalidData => Ok(None),

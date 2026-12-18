@@ -8,7 +8,7 @@ use crate::{Finding, Path};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
 /// takes nothing, and is a fault of the spec.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Filter(Option<Vec<Result<Glob, Finding>>>);
 
 impl Filter {
