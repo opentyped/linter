@@ -3,7 +3,7 @@
 
 mod counts;
 mod ending;
-mod entry;
+mod fold;
 mod hole;
 mod imports;
 mod layers;

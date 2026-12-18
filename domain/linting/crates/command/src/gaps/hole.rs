@@ -7,7 +7,7 @@ use std::{
 use graph::File;
 use spec::{Chain, Instance, Layers};
 
-use super::{entry::Entry, section::Section};
+use super::{fold::Fold, section::Section};
 
 /// Where the spec has no layer for a file: at the top, or in a layer that has layers inside it, but in none of
 /// them.
@@ -39,7 +39,7 @@ impl Hole {
         let all: Vec<&str> = files.iter().map(|(file, _)| file.path.as_str()).collect();
         holes
             .into_iter()
-            .map(|(hole, chosen)| Section::new(hole.to_string(), Entry::fold(&chosen, &all)))
+            .map(|(hole, chosen)| Section::new(hole.to_string(), Fold::all(&chosen, &all)))
             .collect()
     }
 }
