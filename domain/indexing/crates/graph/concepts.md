@@ -13,15 +13,18 @@ made of.
 - `Target` (`reference/target.rs`): where a name leads, one choice of cases: a `Declaration` (its id, the file it
   is reached in, its own or one that passes it on, and what a module passes on from outside), a `File` (and what it
   passes on), `Several` files, `External`, `Library`, `Unknown`. Asked `declaration()`, `file()`, `origins()`.
-- `Origin`, `Outside` (`reference/origin.rs`): what a name is outside the project where a file only passes it on: its
-  name there and where `Outside` it is from: a package, the language's library, or not known.
+- `Origin`, `Outside` (`reference/outside.rs`): what a name is outside the project where a file only passes it on:
+  its name there and where `Outside` it is from: a package, the language's library, or not known.
 - `Declaration` (`declaration.rs`): a declaration of the project: what its file says of it (`syntax`, lang's
-  `lang::Declaration`), its number (`DeclarationId`, lang's), its file, whether it is test code, and its `Types`
-  (what it makes, its owner, each parameter's `ParamType`). Every function of this crate that passes a declaration
-  passes a `DeclarationId`; a file is still a bare `u32`, its index in the graph's files.
-- `Occurrence` (`occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of the
-  parser, in the order written. The parser's `Kind`, `Span` and `Name` (a path as written) are taken as they are.
-  A language's rules of naming are `lang`'s `Language` and its `modules`.
+  `lang::Declaration`), its number (`DeclarationId`, lang's), its file, whether it is test code, and its `Types`.
+  Every function of this crate that passes a declaration passes a `DeclarationId`; a file is still a bare `u32`,
+  its index in the graph's files.
+- `Types`, `ParamType` (`declaration/signature.rs`): what the types a declaration's signature writes were found to
+  be: what it makes, its owner, each parameter's type. Beside them `signature::line`, the whole signature in one
+  line: `pub method save(conn: &Conn, count: u32): u32`.
+- `Occurrence` (`linking/occurrence.rs`): a name a file writes that is looked up: a `Reference` or an `Import` of
+  the parser, in the order written. The parser's `Kind`, `Span` and `Name` (a path as written) are taken as they
+  are. A language's rules of naming are `lang`'s `Language` and its `modules`.
 
 **What reading found**, `file.rs` and `unit.rs`:
 
@@ -110,53 +113,54 @@ made of.
 
 - `Graph` (`graph.rs`): files, declarations, references, packages, languages, workspaces, ignored paths, and what is
   written for a type elsewhere. Asked `file`, `declarations_of`, `references_of`, `package`, `path`, `inside`,
-  `around`, `signature(declaration)`: `pub method save(conn: &Conn, count: u32): u32`.
+  `around`, `signature(declaration)`, which asks `declaration::signature::line`.
 - `Reference` (`reference.rs`): a written name: the declaration it is in, line, `Name`, `Target`, test, imported.
-- `link::typing::of`: the `Types` of each declaration of a file, in their order: its owner (from those before
+- `linking::link` (`linking.rs`): what each name every file writes is, on every core; `linking::signature::of`
+  (`linking/signature.rs`): the `Types` of each declaration of a file, in their order: its owner (from those before
   it), what it makes, each parameter's type.
 
-**What search and the page are made of**, `search`, `mention.rs`, `read.rs` and `coupling.rs`:
+**What search and the page are made of**, `document.rs`, `mention.rs`, `text.rs` and `coupling.rs`:
 
-- `Document`: the searchable text of a declaration (`DeclarationId`): its title (its name with the one around) and
-  its lines; `terms()`.
-- `Terms`: the words of a text, a name by its parts and whole.
+- `Document` (`document.rs`): the searchable text of a declaration (`DeclarationId`): its title (its name with the
+  one around) and its lines. The store cuts it into words.
 - `Mention` (`mention.rs`, at the crate's root beside `Reference`): a declared name written in code with no
-  reference, from a `DeclarationId`. `read::read`: the files' text, read for documents and mentions.
-- `Tie`, `Ties`: how often one file names another, sure and unsure. `Ties::clusters`.
+  reference, from a `DeclarationId`.
+- `text::read` (`text.rs`): the files' text, read all at once for the documents and the mentions.
+- `Tie`, `Ties` (`coupling.rs`): how often one file names another, sure and unsure. `Ties::clusters`.
 
 ## 2. How the smaller make the larger
 
 ```
 Graph ─ File, Declaration (Types), Reference ─ Name, Target, Origin (Outside);  Package, Workspace
-  made by link ─ Environment ─┬─ Units ─ File, Declaration
-                              ├─ Table ─ Import, ImportMap, PreludeMap, NestedMap, QualifiedMap, MemberMap,
-                              │          NamespaceMap, Overloads, PartialMap, ArityMap
-                              ├─ Modules ─ ModuleMap ─ Place
-                              └─ Borders
+  made by linking ─ Environment ─┬─ Units ─ File, Declaration
+                                 ├─ Table ─ Import, ImportMap, PreludeMap, NestedMap, QualifiedMap, MemberMap,
+                                 │          NamespaceMap, Overloads, PartialMap, ArityMap
+                                 ├─ Modules ─ ModuleMap ─ Place
+                                 └─ Borders
            lookups ─ Occurrence → Site + Want;  look → modular (Scope → Binding → Resolution) | global
                      (qualified::View → qualified::Match, Chase);  Supertypes;  Relay, Trail
-search ─ Document ─ Terms;  Mention;  read;  coupling ─ Tie, Ties
+Document;  Mention;  text;  coupling ─ Tie, Ties
 ```
 
 ## 3. The order
 
 | Layer | Files                                                                  | Uses        |
 |-------|------------------------------------------------------------------------|-------------|
-| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration`, `file`, `unit`, `occurrence` | nothing |
+| 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration/signature`, `declaration`, `file`, `unit`, `linking/occurrence` | nothing |
 | 1     | `symbol/*` (the maps, `Import`, `Table`)                               | 0           |
 | 1     | `package`                                                              | 0           |
 | 2     | `module/*`                                                             | 0–1         |
 | 3     | `resolve/resolution`, `binding`, `site`, `want`, `environment`         | 0–2         |
 | 4     | `resolve/qualified`, `scope`, `supertypes`, `locator`                  | 0–3         |
 | 5     | `resolve/global`, `resolve/modular`, then `resolve.rs`'s `look`        | 0–4         |
-| 6     | `link`, `link/typing`, `signature`, `graph`                            | 0–5         |
-| 7     | `search/*`, `mention`, `read`, `coupling`                              | 0–6         |
+| 6     | `linking/signature`, `linking`, `graph`                                | 0–5         |
+| 7     | `text`, `document`, `mention`, `coupling`                              | 0–6         |
 
 No file uses one that uses it. Where two seemed to need each other:
 
 - The `Environment` knows nothing of the lookups: they are functions of a `Site`, a `Want` and the `Environment`,
   and the order in which it is made (borders, then the `ImportMap` with the imports that name themselves located,
-  then the `Table`) is `link::environment`'s, for locating a path is a lookup. The `Modules` are made before it,
+  then the `Table`) is `linking::environment`'s, for locating a path is a lookup. The `Modules` are made before it,
   by the `Graph`, which marks test code by them first.
 - Inheritance and binding: a type's supertypes are found by looking up the names it extends, and a name inside a type
   needs its supertypes. `Supertypes` is below both lookups and is given how a type name is found (`Look`, a function
@@ -174,11 +178,11 @@ No file uses one that uses it. Where two seemed to need each other:
 Graph::from(code)
   push each file and its declarations, numbered in path order
   Modules::new(files, namespaces); Modules::tests marks the files of test modules, and what they declare
-  link::link(units, modules, packages, aliases), on every core:
-    env = link::environment: Borders (the package of each file, its bound),
+  linking::link(units, modules, packages, aliases), on every core:
+    env = linking::environment: Borders (the package of each file, its bound),
           ImportMap (an import naming itself: locate its path, take the file's namespace), PreludeMap, Table
-    for each file: its Occurrences, gathered once; found = find(each); typing::of(occurrences, found): the Types
-                   of each declaration;
+    for each file: its Occurrences, gathered once; found = find(each); signature::of(occurrences, found): the
+                   Types of each declaration;
                    references(found, the files it names by path, or a manifest's dependencies)
   write the references and each declaration's Types; what is written for a type elsewhere, from their owners
 
@@ -274,12 +278,20 @@ Where the code is not as the first design was, and why:
 - What every file of a package imports is kept by the directory of the package each file is in.
 - `qualified.rs` (`View`, `Match`) is beside `global.rs` and `modular.rs` in `resolve/`, not under it: the layout
   of a crate holds one directory below `src`, and no deeper.
-- The `Types` of each declaration are found in `link/typing.rs`, not `link/types.rs`: the repository names no file
-  `types`, which says a kind of code.
+- A file under another is a part of it, which the other uses: the cycles rule counts `mod` as a use, so a child
+  that used its parent would be in a circle with it. So what is made from a declaration or from the files is not
+  below them: `Document` is `document.rs`, not `declaration/document.rs`, for it reads the `Graph`; the files' text
+  is `text.rs`, not `file/text.rs`, for it reads every `File`; and the `Types` are found in `linking/signature.rs`,
+  beside the pass that finds them, while the `Types` themselves are `declaration/signature.rs`, a part of the
+  `Declaration`: finding them looks names up in the `Environment`, which reads every `Declaration`.
+- `Occurrence` is `linking/occurrence.rs`, with the pass that looks it up, though the lookups below linking
+  (`Site`, `Want`) take it too: it uses nothing of the crate, so no circle is made.
+- The words of a document and of a question (`Terms`: a title counted three times, then the text) are the store's
+  (`store/src/search/terms.rs`): its full-text index is their only user.
 - The path aliases are held by `Borders` and asked `aliased(language, file, text, find)`: `locate` already takes five
   things, and the two that ask find different things by an alias (a module's files, a file by its path). A type of
   their own was taken out in an earlier round, having nothing of its own.
-- `Units` holds the files and declarations it was made of, not the `Graph`: the `Graph` is made by `link`, which
+- `Units` holds the files and declarations it was made of, not the `Graph`: the `Graph` is made by `linking`, which
   reads the `Units`, so a `Units` of the `Graph` would make a circle of files. `Graph::file` and
   `Units::get_by_path` are each one binary search of the files by path.
 - A file is a bare `u32`, its index in the graph's files, in this crate and in those that read the `Graph`.
