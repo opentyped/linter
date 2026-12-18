@@ -7,13 +7,12 @@ use std::collections::HashSet;
 use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
 
 use crate::{
-    Name, Target,
+    Name,
     ancestry::Ancestry,
     memo::{Memo, kept},
     name::Role,
     package::Packages,
-    scope::Meaning,
-    scope::Whole,
+    scope::{Lead, Whole},
     scope::{Site, only},
     sight::Sight,
     source::{Code, Declaration},
@@ -33,19 +32,19 @@ impl<'i> Anywhere<'i, '_> {
     }
 
     /// What `path` is at `site`, and its name in full; nothing when it is local.
-    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Meaning)> {
+    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Lead)> {
         let parts = split(site, path);
         let first = parts.first()?;
         if site.role.space().is_some_and(|space| site.from.is_local(space, first, site.at)) {
             return None;
         }
         let mut found = self.lead(site, &parts, &mut Vec::new());
-        if found.to.is_none() && found.target == Target::Unknown {
-            found.target = Target::of(self.sight(site).files(&found.name));
+        if matches!(found.lead, Lead::Unknown) {
+            found.lead = Lead::files(self.sight(site).files(&found.name));
         }
         let text = found.name.join(&site.language.imports().separator);
         let path = if site.role == Role::Path { text.len() } else { 0 };
-        Some((Name { text, path }, found.into()))
+        Some((Name { text, path }, found.lead))
     }
 
     /// Where `parts` leads from `site`; `used` are the imports that made it what it is.
@@ -71,7 +70,7 @@ impl<'i> Anywhere<'i, '_> {
                 return self.lead(site.of(binding), &path, used);
             }
             let Some(found) = self.inherited(site, around, first) else { continue };
-            if found.target != Target::Unknown {
+            if !matches!(found.lead, Lead::Unknown) {
                 return self.either(site, parts, found.inside(&parts[1..]), used);
             }
             unknown = true;
@@ -97,11 +96,14 @@ impl<'i> Anywhere<'i, '_> {
             let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
             node.kind == Kind::Field && node.name == parts[0] && last == Some(&node.name)
         };
-        if !imports.scope.types.either || parts.len() == 1 || !found.to.is_some_and(|id| is(&id)) {
+        if !imports.scope.types.either
+            || parts.len() == 1
+            || !found.lead.declaration().is_some_and(|id| is(&id.into()))
+        {
             return found;
         }
         let site = Site { role: Role::Type, arity: None, ..site };
-        let of = self.lead(site, &parts[..1], used).to;
+        let of = self.lead(site, &parts[..1], used).lead.declaration().map(u32::from);
         let of = of.filter(|of| nodes[*of as usize].kind == Kind::Enum);
         match of.map_or(&[][..], |of| self.code.declarations.members.has(of, &parts[1])) {
             [] => Whole::named(parts.to_vec()),
@@ -115,7 +117,9 @@ impl<'i> Anywhere<'i, '_> {
         if !inherits || site.role == Role::Path || !of.node.kind.is_type() {
             return None;
         }
-        let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
+        let look = |site: Site, path: &Path| {
+            self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
+        };
         let ancestry = Ancestry { code: self.code, site, look: &look };
         ancestry.inherits(of.node.id, name, &mut HashSet::new())
     }
@@ -136,8 +140,9 @@ impl<'i> Anywhere<'i, '_> {
         // Of two that give it, neither is certain.
         let given: Vec<Whole> =
             sources.iter().filter_map(|source| self.sight(site).one(source, parts)).collect();
-        if let Some(node) = only(given.iter().filter_map(|found| found.to)) {
-            let one = given.into_iter().find(|found| found.to == Some(node));
+        let declared = given.iter().filter_map(|found| found.lead.declaration());
+        if let Some(node) = only(declared.map(u32::from)) {
+            let one = given.into_iter().find(|found| found.lead.declaration() == Some(node.into()));
             return one.unwrap_or_else(|| Whole::found(self.code, &[node]));
         }
         let ours = |source: &Vec<String>| self.sight(site).has(source);
@@ -207,10 +212,13 @@ impl<'i> Anywhere<'i, '_> {
             // Of two that give it, neither is certain; one that is in several files has one name.
             let mut given = given.into_iter();
             let Some(first) = given.next() else { return Whole::named(parts.to_vec()) };
-            let same = |other: Whole| (other.to, other.name) == (first.to, first.name.clone());
+            let same = |other: Whole| {
+                (other.lead.declaration(), other.name)
+                    == (first.lead.declaration(), first.name.clone())
+            };
             return if given.all(same) { first } else { Whole::named(parts.to_vec()) };
         };
-        let same = given.iter().all(|found| found.to == near.to);
+        let same = given.iter().all(|found| found.lead.declaration() == near.lead.declaration());
         if inner && !same { Whole::named(parts.to_vec()) } else { near }
     }
 

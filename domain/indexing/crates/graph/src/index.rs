@@ -8,7 +8,7 @@ use manifest::{Dependency, Purpose, Source};
 use manifest::Settings;
 
 use crate::{
-    File, Name, Package, Reference, Target,
+    File, Name, Package, Reference,
     ancestry::Ancestry,
     anywhere::Anywhere,
     imported::{Imported, from},
@@ -16,7 +16,7 @@ use crate::{
     module::Modules,
     name::Role,
     package::{AliasMap, Packages},
-    scope::Meaning,
+    scope::Lead,
     scope::{Site, only},
     source::{ArityMap, Code, Declaration, Declarations, Files, Globals, PartMap},
 };
@@ -28,7 +28,7 @@ pub(crate) struct Index<'a> {
     packages: Packages<'a>,
     aliases: AliasMap<'a>,
     /// What names came to with everything of something.
-    opened: Memo<Opened, Option<Meaning>>,
+    opened: Memo<Opened, Option<Lead>>,
     /// What imports of everything are of, by where each is kept.
     sources: Memo<usize, Vec<String>>,
 }
@@ -138,18 +138,15 @@ impl<'a> Index<'a> {
     /// What is at `path` from the directory of `file`, which names it.
     fn beside_file(&self, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
         let at = self.imported().file_at(file, path);
-        let nodes = at.map(|at| &self.code.files.all[at as usize].nodes);
-        let text = from(&file.path, path);
+        // One in no known language has no node.
+        let lead = at.map_or(Lead::Unknown, |at| Lead::file(self.code.files, at));
+        let name = from(&file.path, path);
+        let reference =
+            Reference::new(from_node, line, Name::imported(name), lead, self.code.files);
         Reference {
-            from: from_node,
-            line,
-            name: Name { path: text.len(), text },
-            origins: Vec::new(),
-            target: at.map_or(Target::Unknown, Target::File),
-            // One in no known language has no node.
-            to: nodes.filter(|nodes| !nodes.is_empty()).map(|nodes| nodes.start),
             test: self.code.files.nodes[from_node as usize].test,
             imported: true,
+            ..reference
         }
     }
 
@@ -159,33 +156,22 @@ impl<'a> Index<'a> {
             let package = all.find(|one| one.directory() == directory);
             package.and_then(|package| self.modules.entry(package))
         };
-        let (target, file) = match &stated.source {
+        let lead = match &stated.source {
             Source::Directory(directory) => {
-                let file = here(directory);
-                (file.map_or(Target::Unknown, Target::File), file)
+                here(directory).map_or(Lead::Unknown, |file| Lead::file(self.code.files, file))
             }
             Source::Unknown
             | Source::Inherited(_)
             | Source::Project
             | Source::Together
             | Source::Registry
-            | Source::Address(_) => (Target::External(stated.package.clone()), None),
+            | Source::Address(_) => Lead::External(stated.package.clone()),
         };
-        let to = file.map(|file| self.code.files.all[file as usize].nodes.start);
         // What code calls it, so that both say the same; a manifest's own name where it cannot be.
         let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
-        let name = Name { path: text.len(), text };
-        let line = stated.line;
-        Reference {
-            from: node,
-            line,
-            name,
-            origins: Vec::new(),
-            target,
-            to,
-            test: false,
-            imported: true,
-        }
+        let reference =
+            Reference::new(node, stated.line, Name::imported(text), lead, self.code.files);
+        Reference { imported: true, ..reference }
     }
 
     /// What `named` is; `None` when there is nothing to say of it: a local variable.
@@ -198,31 +184,27 @@ impl<'a> Index<'a> {
             arity: named.arity,
             ..site
         };
-        let (mut name, found) = self.look(site, &named.path)?;
-        let found =
-            if named.stand == Stand::Given { Meaning::at(Target::Unknown, None) } else { found };
-        let Meaning { target, to, origins } = found;
+        let (mut name, lead) = self.look(site, &named.path)?;
+        let lead = if named.stand == Stand::Given { Lead::Unknown } else { lead };
         if named.all {
             name.text = [&name.text, site.language.imports().member(), "*"].concat();
         }
-        // Which part of one that is in several is meant nobody says.
-        let to = to.filter(|_| matches!(target, Target::File(_)));
-        let to = to.filter(|node| !self.code.declarations.overloads.contains(*node));
+        let lead = lead.told(self.code.files, &self.code.declarations.overloads);
         let from = &self.code.files.nodes[named.from as usize];
-        let (line, imported) = (named.line, named.space.is_none());
-        let hidden = from.test || named.test;
-        Some(Reference { from: from.id, line, name, origins, target, to, test: hidden, imported })
+        let reference = Reference::new(from.id, named.line, name, lead, self.code.files);
+        let (test, imported) = (from.test || named.test, named.space.is_none());
+        Some(Reference { test, imported, ..reference })
     }
 
     /// What `path` is at `site`, and its name in full.
-    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Meaning)> {
+    pub(crate) fn look(&self, site: Site, path: &Path) -> Option<(Name, Lead)> {
         let imports = &site.language.imports();
         if imports.here == Here::Anywhere {
             return self.anywhere().look(site, path);
         }
         let Some(space) = site.role.space() else {
             let mut found = self.imported().resolve(site, path, &[]);
-            if found.target == Target::Unknown {
+            if matches!(found, Lead::Unknown) {
                 found = self.imported().other(site, path).unwrap_or(found);
             }
             return Some((Name::of(imports, path, &[]), found));
@@ -230,7 +212,7 @@ impl<'a> Index<'a> {
         let written = || Name::new(&path.text);
         if space == Space::Member {
             let node = site.from.member(&path.text)?;
-            return Some((written(), Meaning::node(self.code.files, node)));
+            return Some((written(), Lead::Declaration(node.into())));
         }
         if path.rooted {
             return Some((written(), self.imported().resolve(site, path, &[])));
@@ -258,7 +240,7 @@ impl<'a> Index<'a> {
         }
         // Declared and imported nowhere: the language has it for everyone.
         if parts.len() == 1 {
-            return Some((written(), Meaning::at(Target::Unknown, None)));
+            return Some((written(), Lead::Unknown));
         }
         // What starts with no known name is named all the same: where it is, is unknown.
         Some((written(), self.imported().resolve(site, path, &[])))
@@ -266,26 +248,28 @@ impl<'a> Index<'a> {
 
     /// The member of the type around `site` that `path` starts with, when nothing local is.
     /// Where what a type inherits is its own, and is not known, that is unknown.
-    fn near(&self, site: Site, path: &Path) -> Option<Meaning> {
+    fn near(&self, site: Site, path: &Path) -> Option<Lead> {
         let names = site.language.imports();
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         if site.from.is_local(Space::Value, &first, site.at) {
             return None;
         }
-        let at = |node: u32| Meaning::node(self.code.files, node);
+        let at = |node: u32| Lead::Declaration(node.into());
         if let Some(own) = site.from.member(&first) {
             return Some(at(own));
         }
         if names.scope.inherited == Inherited::Nothing {
             return None;
         }
-        let look = |site: Site, path: &Path| self.look(site, path).and_then(|(_, found)| found.to);
+        let look = |site: Site, path: &Path| {
+            self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
+        };
         let ancestry = Ancestry { code: &self.code, site, look: &look };
-        ancestry.above(site.from.node.id, &first).map(Meaning::from)
+        ancestry.above(site.from.node.id, &first).map(|whole| whole.lead)
     }
 
     /// What `parts` are of what is opened around `site`: used there as if an import had named it.
-    fn opened(&self, site: Site, parts: &[String]) -> Option<Meaning> {
+    fn opened(&self, site: Site, parts: &[String]) -> Option<Lead> {
         let opens: Vec<&Binding> = site.from.opening(&parts[0]).collect();
         if opens.is_empty() {
             return None;
@@ -294,16 +278,16 @@ impl<'a> Index<'a> {
         self.opened.get_or(site.from.node.file, key, || self.open_in(site, &opens, parts))
     }
 
-    fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Meaning> {
+    fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Lead> {
         let opened =
             opens.iter().map(|open| self.imported().resolve(site.import(open), &open.path, parts));
-        let (known, rest): (Vec<Meaning>, Vec<Meaning>) =
-            opened.partition(|found| found.to.is_some());
+        let (known, rest): (Vec<Lead>, Vec<Lead>) =
+            opened.partition(|found| found.declaration().is_some());
         if !known.is_empty() {
-            only(known.iter().filter_map(|found| found.to))?;
+            only(known.iter().filter_map(|found| found.declaration().map(u32::from)))?;
             return known.into_iter().next();
         }
-        let mut passed = rest.into_iter().filter(|found| !found.origins.is_empty());
+        let mut passed = rest.into_iter().filter(|found| !found.origins().is_empty());
         passed.next().filter(|_| passed.next().is_none())
     }
 }

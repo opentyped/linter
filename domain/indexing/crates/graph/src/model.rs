@@ -7,6 +7,7 @@ use lang::{Language, Node};
 
 use crate::{
     Name, Origin, Package, Target, Workspace,
+    scope::Lead,
     source::{File, Files},
 };
 
@@ -29,6 +30,15 @@ pub struct Reference {
     pub test: bool,
     /// Whether an import says it.
     pub imported: bool,
+}
+
+impl Reference {
+    /// One in the declaration `from`, on `line`, that names `name`, which leads to `lead` among
+    /// `files`; neither test code nor an import yet.
+    pub(crate) fn new(from: u32, line: u32, name: Name, lead: Lead, files: Files) -> Self {
+        let (target, to, origins) = lead.split(files);
+        Self { from, line, name, origins, target, to, test: false, imported: false }
+    }
 }
 
 /// Every file, node and reference; those of one file are beside each other.

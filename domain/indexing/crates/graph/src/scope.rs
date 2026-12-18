@@ -1,11 +1,11 @@
 //! Where names mean something, and what they come to: a site, and where it leads.
 
-mod meaning;
+mod lead;
 mod site;
 mod target;
 mod whole;
 
-pub(crate) use meaning::Meaning;
+pub(crate) use lead::{Lead, Passed};
 pub(crate) use site::Site;
 pub use target::{Origin, Target};
 pub(crate) use whole::Whole;

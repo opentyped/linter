@@ -7,12 +7,12 @@ use lang::{Binding, Here, Kind, Path, Root};
 use word::path::{along, join, parent, within};
 
 use crate::{
-    File, Name, Origin, Target,
+    File, Name, Origin,
     memo::kept,
     module::{Modules, Place},
     name::Role,
     package::{AliasMap, Packages},
-    scope::Meaning,
+    scope::{Lead, Passed},
     scope::{Site, only},
     source::{Code, Declaration},
 };
@@ -88,7 +88,9 @@ impl<'i> Imported<'i, '_> {
                     Some(place) => self.passed(&place, trail),
                     None => vec![Origin {
                         name: Name::of(imports, &binding.path, rest),
-                        target: Target::outside(self.packages, site, &binding.path.text),
+                        target: Lead::outside(self.packages, site, &binding.path.text)
+                            .split(self.code.files)
+                            .0,
                     }],
                 }
             };
@@ -129,7 +131,7 @@ impl<'i> Imported<'i, '_> {
     /// What `parts` names around `from` in its file, or beside it in its module. Of what a function around it
     /// declares by that name, whether it is meant there or something outside, the block it is in and where it
     /// is written say: neither is known.
-    pub(crate) fn beside(&self, from: Declaration, parts: &[String]) -> Option<Meaning> {
+    pub(crate) fn beside(&self, from: Declaration, parts: &[String]) -> Option<Lead> {
         let file = from.node.file;
         // What is in a type is not called by its name alone.
         let around =
@@ -142,9 +144,9 @@ impl<'i> Imported<'i, '_> {
                 continue;
             };
             if one.node.kind == Kind::Module || one.node.parent.is_none() {
-                return Some(Meaning::node(self.code.files, node));
+                return Some(Lead::Declaration(node.into()));
             }
-            return Some(Meaning::at(Target::Unknown, None));
+            return Some(Lead::Unknown);
         }
         let language = from.file().language.as_ref()?;
         let files = self.modules.of(language)?.get(self.modules.home(file));
@@ -152,12 +154,12 @@ impl<'i> Imported<'i, '_> {
             language.imports().here == Here::Namespace && self.modules.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         let node = if nameless { None } else { self.within(&place) }?;
-        Some(Meaning::node(self.code.files, node))
+        Some(Lead::Declaration(node.into()))
     }
 
     /// What an import is of when it is of no module: something in the file itself, as in
     /// `use Role::Name`, or a file that is no code, as in `import "./style.css"`.
-    pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Meaning> {
+    pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Lead> {
         let imports = &site.language.imports();
         let parts = imports.split(&path.text, &imports.separator);
         if let Some(found) = self.beside(site.from, &parts) {
@@ -169,7 +171,7 @@ impl<'i> Imported<'i, '_> {
         } else {
             self.aliased(site, &path.text, |path| self.code.files.get_by_path(path))
         }?;
-        Some(Meaning::at(Target::File(file), None))
+        Some(Lead::File(file))
     }
 
     /// The file at `path` from the directory of `file`.
@@ -178,7 +180,7 @@ impl<'i> Imported<'i, '_> {
     }
 
     /// Where `path`, written at `site`, leads; then `more` inside it.
-    pub(crate) fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Meaning {
+    pub(crate) fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Lead {
         let imports = &site.language.imports();
         let Some(place) = self.locate(site, path, more) else {
             // Which package of the project it is of is certain, where what it names there is not:
@@ -186,36 +188,46 @@ impl<'i> Imported<'i, '_> {
             let Some(own) =
                 self.packages.find_by_name(site.language, &site.from.file().path, &path.text)
             else {
-                return Meaning::at(Target::outside(self.packages, site, &path.text), None);
+                return Lead::outside(self.packages, site, &path.text);
             };
             let file = self.code.files.get_by_path(&own.0.path);
-            let node = file.map(|file| self.code.files.all[file as usize].nodes.start);
-            return Meaning::at(file.map_or(Target::Unknown, Target::File), node);
+            return file.map_or(Lead::Unknown, |file| Lead::file(self.code.files, file));
         };
         if place.rest.is_empty() && imports.here != Here::Namespace {
             let file = place.file(site.from.node.file);
-            let node = self.code.files.all[file as usize].nodes.start;
             // A module of several files is none of them: the first only says where it is.
-            return Meaning::at(Target::File(file), Some(node).filter(|_| place.files.len() == 1));
+            let one = place.files.len() == 1;
+            return if one { Lead::file(self.code.files, file) } else { Lead::File(file) };
         }
         if let Some(node) = self.within(&place) {
             // A module in a file is as far as a name leads that the module only passes on.
             let module = self.code.files.nodes[node as usize].kind == Kind::Module;
             let origins =
                 if module { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-            return Meaning { origins, ..Meaning::node(self.code.files, node) };
+            let id = node.into();
+            return if origins.is_empty() {
+                Lead::Declaration(id)
+            } else {
+                Lead::Passes(id, origins)
+            };
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {
             // All of it is in each of them; something in it that none declares is not known.
-            let all = place.rest.is_empty().then(|| Target::Several(place.files.to_vec()));
-            return Meaning::at(all.unwrap_or(Target::Unknown), None);
+            let all = place.rest.is_empty().then(|| Lead::Files(place.files.to_vec()));
+            return all.unwrap_or(Lead::Unknown);
         }
         // What its files pass on from others, each looked at once.
-        let to = self.follow(&place, &mut Trail::default());
-        let origins =
-            if to.is_none() { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-        Meaning { origins, ..Meaning::at(Target::File(place.file(site.from.node.file)), to) }
+        let file = place.file(site.from.node.file);
+        if let Some(to) = self.follow(&place, &mut Trail::default()) {
+            return Lead::Reexport(file, Passed::Declaration(to.into()));
+        }
+        let origins = self.passed(&place, &mut Trail::default());
+        if origins.is_empty() {
+            Lead::File(file)
+        } else {
+            Lead::Reexport(file, Passed::Outside(origins))
+        }
     }
 
     /// The module `path` leads to from `site`, then `more` inside it.

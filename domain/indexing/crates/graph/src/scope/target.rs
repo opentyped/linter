@@ -1,10 +1,6 @@
 //! Where a name leads.
 
-use manifest::Source;
-use word::path::starts;
-
-use super::Site;
-use crate::{Name, package::Packages};
+use crate::Name;
 
 /// What a name is outside the project.
 #[derive(Clone, Debug)]
@@ -28,32 +24,4 @@ pub enum Target {
     Library(String),
     /// Not known: code that is generated, a mistake.
     Unknown,
-}
-
-impl Target {
-    /// Where something is that is declared in `files`: none, one, or all of them.
-    pub(crate) fn of(files: Vec<u32>) -> Self {
-        match files.as_slice() {
-            [] => Self::Unknown,
-            [file] => Self::File(*file),
-            _ => Self::Several(files),
-        }
-    }
-
-    /// Where `text`, named at `site`, leads when it is in no file here: the package from outside
-    /// that a manifest of `packages` around it needs, the root of the language's own library it
-    /// starts with, or nothing known.
-    pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Self {
-        let language = site.language;
-        if let Some(one) = packages.dependency(language, &site.from.file().path, text) {
-            return match one.source {
-                Source::Directory(_) => Self::Unknown,
-                _ => Self::External(one.package.clone()),
-            };
-        }
-        let separator = &language.imports().separator;
-        let library = language.definition.package.iter().flat_map(|package| &package.library);
-        let mut library = library.filter(|root| starts(text, root, separator));
-        library.next().map_or(Self::Unknown, |root| Self::Library(root.clone()))
-    }
 }

@@ -5,10 +5,9 @@ use std::collections::HashSet;
 use lang::{Inherited, Kind, Path};
 
 use crate::{
-    Target,
     name::Role,
     scope::Site,
-    scope::Whole,
+    scope::{Lead, Whole},
     source::{Code, Declaration},
 };
 
@@ -93,7 +92,7 @@ impl Ancestry<'_, '_> {
 fn surest(all: impl Iterator<Item = Option<Whole>>) -> Option<Whole> {
     let mut unknown = None;
     for found in all.flatten() {
-        if found.target != Target::Unknown {
+        if !matches!(found.lead, Lead::Unknown) {
             return Some(found);
         }
         unknown = Some(found);

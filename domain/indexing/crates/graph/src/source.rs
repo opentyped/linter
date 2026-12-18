@@ -11,7 +11,7 @@ mod parts;
 pub(crate) use arity::ArityMap;
 pub(crate) use code::Code;
 pub(crate) use declaration::Declaration;
-pub(crate) use declarations::{Declarations, Globals, Namespace, WholeMap};
+pub(crate) use declarations::{Declarations, Globals, Namespace, Overloads, WholeMap};
 pub use file::File;
 pub(crate) use files::Files;
 pub(crate) use parts::PartMap;

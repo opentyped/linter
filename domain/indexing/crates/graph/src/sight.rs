@@ -6,7 +6,7 @@ use crate::{
     name::Role,
     package::Packages,
     scope::Site,
-    scope::Whole,
+    scope::{Lead, Whole},
     source::{Declaration, Declarations, Namespace},
 };
 
@@ -94,7 +94,7 @@ impl<'i> Sight<'i> {
     pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Whole> {
         let code = self.site.from.code;
         self.longest(base, parts, |name, nodes| {
-            let is_one = Whole::of(code, nodes).to.is_some();
+            let is_one = Lead::declared(code, nodes).declaration().is_some();
             (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
         })
     }
@@ -133,18 +133,18 @@ impl<'i> Sight<'i> {
             let Some(nodes) = of(&name, &named) else {
                 let found = Whole::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
-                let Whole { target, .. } = Whole::of(site.from.code, &named);
-                return Some(if self.is_space(&name) { found } else { Whole { target, ..found } });
+                let lead = Lead::among(site.from.code, &named);
+                return Some(if self.is_space(&name) { found } else { Whole { lead, ..found } });
             };
-            let one = || Whole::of(site.from.code, &nodes).to;
+            let one = || Lead::declared(site.from.code, &nodes).declaration();
             if !left && !nodes.is_empty() && one().is_none() {
                 return Some(Whole::named(name));
             }
             let node = site.pick(&nodes, left)?;
             let found = Whole::named([base, parts].concat());
             let known = !left || site.role != Role::Type;
-            let Whole { target, to, .. } = Whole::of(site.from.code, &[node]);
-            Some(if known { Whole { target, to, ..found } } else { found })
+            let lead = Lead::declared(site.from.code, &[node]);
+            Some(if known { Whole { lead, ..found } } else { found })
         })
     }
 }
