@@ -2,15 +2,15 @@ use std::path::Path;
 
 use anyhow::Result;
 use arch::Catalog;
-use arch::{Accepted, Arch, Trust};
+use arch::{Arch, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, add::Addition, catalog, describe::Description, fmt, gaps, lock, overview, place,
-    upgrade,
+    Answer, Max, accept, add::Addition, catalog, check, describe::Description, fmt, forget, gaps,
+    lock, overview, place, upgrade,
 };
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
@@ -97,21 +97,16 @@ impl Command {
     pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Answer> {
         let open = || Arch::open(directory, cache);
         Ok(match self {
-            Self::Init {} => {
-                Answer::Text(arch::init(directory, &Catalog::released()?, cache)?.text().to_owned())
-            }
-            Self::Overview {} => Answer::Text(overview::answer(&open()?)?),
+            Self::Init {} => Answer::Message(
+                arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
+            ),
+            Self::Overview {} => Answer::Message(overview::answer(&open()?)?),
             Self::Place { path } => Answer::Placed(place::answer(&open()?, path)?),
             Self::Check { paths, no_run } => {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };
-                let arch = open()?;
-                let within = paths.iter().map(|path| arch.folder.existing(path));
-                let within = within.collect::<Result<Vec<_>>>()?;
-                let mut report = arch.check(trust)?;
-                report.narrow(&within);
-                Answer::Checked(report)
+                Answer::Report(check::check(&open()?, paths, trust)?)
             }
-            Self::Gaps { max } => Answer::Text(gaps::answer(&open()?, *max)?),
+            Self::Gaps { max } => Answer::Message(gaps::answer(&open()?, *max)?),
             Self::Catalog {} => Answer::Catalog(
                 Catalog::released()?.entries.iter().map(catalog::Line::from).collect(),
             ),
@@ -125,22 +120,12 @@ impl Command {
             Self::Lock { update } => {
                 let arch = open()?;
                 if *update { lock::update(&arch) } else { lock::relock(&arch) }?;
-                Answer::Text("locked".to_owned())
+                Answer::Message("locked".to_owned())
             }
-            Self::Accept {} => {
-                let arch = open()?;
-                let accepted: Accepted = arch.lint(Trust::Programs)?.all().collect();
-                arch.save(&accepted)?;
-                Answer::Text(format!("{} problems are accepted", accepted.len()))
-            }
-            Self::Forget {} => {
-                let arch = open()?;
-                let left: Accepted = arch.check(Trust::Programs)?.accepted.iter().collect();
-                arch.save(&left)?;
-                Answer::Text(format!("{} problems are still accepted", left.len()))
-            }
-            Self::Upgrade {} => Answer::Text(upgrade::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Text(fmt::fmt(&mut open()?)?),
+            Self::Accept {} => Answer::Message(accept::accept(&open()?)?),
+            Self::Forget {} => Answer::Message(forget::forget(&open()?)?),
+            Self::Upgrade {} => Answer::Message(upgrade::upgrade(directory, cache)?),
+            Self::Fmt {} => Answer::Message(fmt::fmt(&mut open()?)?),
         })
     }
 }
