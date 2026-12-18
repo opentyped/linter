@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use source::{Cache, Files, Folder, Modules, digest, is_remote};
-use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
+use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
@@ -133,7 +133,7 @@ impl Arch {
     pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
-        for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
+        for url in spec.modules().map(Module::address).filter(|module| is_remote(module)) {
             let digest = match known.get(url) {
                 Some(digest) => digest.clone(),
                 None => self.cache.download(url)?.parse()?,
@@ -175,7 +175,7 @@ impl Arch {
         let spec: Draft = text.parse()?;
         for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
             let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
-            for other in others.map(Source::as_str) {
+            for other in others.map(Address::as_str) {
                 let language = modules.definition(other)?;
                 ensure!(
                     language.name != entry.name,

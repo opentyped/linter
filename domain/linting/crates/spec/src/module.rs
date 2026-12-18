@@ -23,16 +23,16 @@ impl<'a> Module<'a> {
     /// The texts of its line, in order.
     pub(crate) fn texts(self) -> Vec<&'a str> {
         match self {
-            Self::Language(source) => vec![source],
-            Self::Rule(name, source) => vec![name, source],
+            Self::Language(address) => vec![address],
+            Self::Rule(name, address) => vec![name, address],
         }
     }
 
     /// Where its file is.
     #[must_use]
-    pub fn source(self) -> &'a str {
+    pub fn address(self) -> &'a str {
         match self {
-            Self::Language(source) | Self::Rule(_, source) => source,
+            Self::Language(address) | Self::Rule(_, address) => address,
         }
     }
 

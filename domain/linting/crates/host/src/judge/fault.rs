@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{File, Graph};
 use spec::{
-    Check, Globs, Layer, Path, Rule, Scope, Source, Spec,
+    Address, Check, Globs, Layer, Path, Rule, Scope, Spec,
     layer::{Chain, Vacancy},
     rule::Permission,
 };
@@ -27,7 +27,7 @@ pub(crate) enum Fault<'a> {
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
     UnusedGlob { line: spec::Line, glob: &'a str },
     /// A language no file is in: its name, and where the spec names it.
-    UnusedLanguage { name: &'a str, language: &'a Source },
+    UnusedLanguage { name: &'a str, language: &'a Address },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
     /// A permission a rule has to run a command, and never uses.

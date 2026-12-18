@@ -5,15 +5,15 @@ mod permission;
 pub use permission::Permission;
 
 use crate::{
-    keyword::Keyword, line::Line, module::Module, name::Name, node::Node, refusal::Refusal,
-    source::Source,
+    address::Address, keyword::Keyword, line::Line, module::Module, name::Name, node::Node,
+    refusal::Refusal,
 };
 
 /// What judges checks: the name they call it by, where its module is, and what it may run.
 #[derive(Clone, Debug)]
 pub struct Rule {
     name: Name,
-    source: Source,
+    address: Address,
     permissions: Vec<Permission>,
 }
 
@@ -25,7 +25,7 @@ impl Rule {
     /// When it is not two texts, the first a word of the spec, or has a property or a line inside but `run`.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
         // The lines inside are its `run`s, each read at its own line.
-        let [name, source] = node.read(&|_| false, |setting| {
+        let [name, address] = node.read(&|_| false, |setting| {
             let texts = setting.texts().map_err(|it| node.refuse(it))?;
             let Ok(texts) = <[String; 2]>::try_from(texts) else {
                 return Err(node.refuse("rule \"<name>\" \"<url>\""));
@@ -39,8 +39,8 @@ impl Rule {
         })?;
         let permissions =
             node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
-        let (name, source) = (Name::from(name.as_str()), Source::new(source, node.line()));
-        Ok(Self { name, source, permissions: permissions.concat() })
+        let (name, address) = (Name::from(name.as_str()), Address::new(address, node.line()));
+        Ok(Self { name, address, permissions: permissions.concat() })
     }
 
     /// The permissions of `node`, a `run` line inside a rule.
@@ -66,8 +66,8 @@ impl Rule {
 
     /// Where its module is.
     #[must_use]
-    pub fn source(&self) -> &Source {
-        &self.source
+    pub fn address(&self) -> &Address {
+        &self.address
     }
 
     /// What it may run.
@@ -79,12 +79,12 @@ impl Rule {
     /// It as a module the spec names.
     #[must_use]
     pub fn module(&self) -> Module<'_> {
-        Module::Rule(self.name.as_str(), self.source.as_str())
+        Module::Rule(self.name.as_str(), self.address.as_str())
     }
 
-    /// Its line in the spec, where its source is written.
+    /// Its line in the spec, where its address is written.
     #[must_use]
     pub fn line(&self) -> Line {
-        self.source.line()
+        self.address.line()
     }
 }

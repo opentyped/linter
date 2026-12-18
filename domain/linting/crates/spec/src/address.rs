@@ -4,12 +4,12 @@ use crate::{line::Line, node::Node, refusal::Refusal};
 
 /// Where a file the spec names is, as written at its line: a URL, or a path from the root.
 #[derive(Clone, Debug)]
-pub struct Source {
+pub struct Address {
     text: String,
     line: Line,
 }
 
-impl Source {
+impl Address {
     /// What `node`, a `language` or `architect` line, names.
     ///
     /// # Errors
@@ -39,7 +39,7 @@ impl Source {
     }
 }
 
-impl Display for Source {
+impl Display for Address {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(&self.text)
     }

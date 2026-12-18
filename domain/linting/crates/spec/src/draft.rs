@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use crate::{
+    address::Address,
     check::Check,
     document::Document,
     keyword::Keyword,
@@ -12,14 +13,13 @@ use crate::{
     rule::Rule,
     rules::Rules,
     scope::Scope,
-    source::Source,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
 #[derive(Clone, Debug, Default)]
 pub struct Draft {
-    languages: Vec<Source>,
-    architects: Vec<Source>,
+    languages: Vec<Address>,
+    architects: Vec<Address>,
     rules: Rules,
     layers: Vec<Layer>,
     checks: Vec<Check>,
@@ -30,13 +30,13 @@ pub struct Draft {
 impl Draft {
     /// The languages, in the order written.
     #[must_use]
-    pub fn languages(&self) -> &[Source] {
+    pub fn languages(&self) -> &[Address] {
         &self.languages
     }
 
     /// The architects of the repository's own, in the order written.
     #[must_use]
-    pub fn architects(&self) -> &[Source] {
+    pub fn architects(&self) -> &[Address] {
         &self.architects
     }
 
@@ -130,8 +130,8 @@ impl Draft {
                 }
                 layers.push(layer.holding(inner));
             }
-            Some(Keyword::Language) => add_source(&mut self.languages, node)?,
-            Some(Keyword::Architect) => add_source(&mut self.architects, node)?,
+            Some(Keyword::Language) => add_address(&mut self.languages, node)?,
+            Some(Keyword::Architect) => add_address(&mut self.architects, node)?,
             Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
             Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
             Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
@@ -142,13 +142,13 @@ impl Draft {
     }
 }
 
-/// Adds the source that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
-fn add_source(all: &mut Vec<Source>, node: Node) -> Result<(), Refusal> {
-    let source = Source::read(node)?;
-    if all.iter().any(|known| known.as_str() == source.as_str()) {
-        return Err(node.refuse(format!("{} `{source}` is given twice", node.word())));
+/// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
+fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Refusal> {
+    let address = Address::read(node)?;
+    if all.iter().any(|known| known.as_str() == address.as_str()) {
+        return Err(node.refuse(format!("{} `{address}` is given twice", node.word())));
     }
-    all.push(source);
+    all.push(address);
     Ok(())
 }
 

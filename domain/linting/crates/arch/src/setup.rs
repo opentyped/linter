@@ -67,7 +67,7 @@ impl<'a> Setup<'a> {
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
-        let module = |rule: &Rule| self.modules.module(rule.source().as_str());
+        let module = |rule: &Rule| self.modules.module(rule.address().as_str());
         let rules = ModuleMap::load(&engine()?, repository.spec.rules(), module)?;
         host::lint(&repository, &rules, trust)
     }
@@ -99,7 +99,7 @@ impl<'a> Setup<'a> {
     /// When what it names cannot be had, or does not read.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
-            let wasm = self.modules.module(rule.source().as_str())?;
+            let wasm = self.modules.module(rule.address().as_str())?;
             return host::describe(&engine()?, &wasm).map(Some);
         }
         for found in self.definitions() {

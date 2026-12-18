@@ -30,7 +30,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
 /// that one has no more, that it stays.
 fn counterparts(spec: &Spec, catalog: &Catalog) -> (BTreeMap<String, String>, BTreeSet<String>) {
     let (mut addresses, mut gone) = (BTreeMap::new(), BTreeSet::new());
-    for url in spec.modules().map(Module::source) {
+    for url in spec.modules().map(Module::address) {
         let Some((to, file)) = counterpart(url, catalog) else { continue };
         if catalog.entries.iter().any(|entry| entry.url == to) {
             addresses.insert(url.to_owned(), to);

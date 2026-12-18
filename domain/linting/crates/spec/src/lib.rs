@@ -2,6 +2,7 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
+mod address;
 mod check;
 mod document;
 mod draft;
@@ -24,11 +25,11 @@ pub mod rule;
 mod rules;
 mod scope;
 mod section;
-mod source;
 mod spec;
 mod stored;
 
 pub use add::{Added, add};
+pub use address::Address;
 pub use check::Check;
 pub use draft::Draft;
 pub use form::format;
@@ -47,6 +48,5 @@ pub use refusal::Refusal;
 pub use rule::Rule;
 pub use rules::Rules;
 pub use scope::Scope;
-pub use source::Source;
 pub use spec::Spec;
 pub use stored::Stored;

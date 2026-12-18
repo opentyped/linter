@@ -84,7 +84,7 @@ mod tests {
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
         let more = added("", Module::Rule("a\0b", "\"x\".wasm"))?;
         let draft = more.parse::<Draft>()?;
-        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.source().as_str()));
+        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.address().as_str()));
         assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");
         Ok(())
     }
