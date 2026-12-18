@@ -36,16 +36,6 @@ impl Shell {
         self.used.push(permission.clone());
         Ok(())
     }
-
-    /// `program` asked for in `directory`, both from the root, where both stay in the
-    /// repository: a program with a `/` is a file of it.
-    fn find(&self, program: &str, directory: &str) -> Result<(Program, PathBuf), Refusal> {
-        let directory = self.root.join(inside(directory)?);
-        if program.contains('/') {
-            inside(program)?;
-        }
-        Ok((Program::find(program, &directory, &self.root)?, directory))
-    }
 }
 
 impl Host for Shell {
@@ -60,8 +50,12 @@ impl Host for Shell {
         directory: String,
     ) -> Result<Output, String> {
         let ran = self.permit(&program, &args).and_then(|()| {
-            let (program, directory) = self.find(&program, &directory)?;
-            program.run(&args, &directory)
+            let directory = self.root.join(inside(&directory)?);
+            // A program with a `/` is a file of the repository.
+            if program.contains('/') {
+                inside(&program)?;
+            }
+            Program::find(&program, &directory, &self.root)?.run(&args, &directory)
         });
         ran.map_err(|refusal| refusal.to_string())
     }
