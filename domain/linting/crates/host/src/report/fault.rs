@@ -9,7 +9,8 @@ use std::{
 use graph::{Allow, File, Graph};
 use spec::{Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
 
-use crate::{finding::Finding, layout::locate, line::Line, outcome::Run};
+use super::{finding::Finding, line::Line};
+use crate::{guest::layout::locate, outcome::Run};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {

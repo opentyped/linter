@@ -3,7 +3,7 @@
 use graph::Graph;
 use spec::{Check, Path, Spec};
 
-use crate::{fault::Fault, finding::Finding, report::Report};
+use super::{Report, fault::Fault, finding::Finding};
 
 /// Puts what `check` found in `report`: what its `except` globs cover is let stand, and each glob
 /// that covers nothing of it is told.

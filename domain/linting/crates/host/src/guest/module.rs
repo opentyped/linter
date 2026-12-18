@@ -6,13 +6,13 @@ use wasmtime::{
 };
 use wasmtime_wasi::p2::add_to_linker_sync;
 
-use crate::{
+use super::{
+    Guest,
     bindings::{Request, Rule, RulePre},
     codebase::Codebase,
-    guest::Guest,
-    outcome::Run,
     rejection::Rejection,
 };
+use crate::outcome::Run;
 
 /// A rule's module, as the lock has it, made ready to run.
 pub(crate) struct Module(RulePre<Guest>);

@@ -3,7 +3,8 @@ use std::{
     process::Command,
 };
 
-use crate::{bindings::opentyped::linter::process::Output, refusal::Refusal};
+use super::refusal::Refusal;
+use crate::guest::bindings::opentyped::linter::process::Output;
 
 /// What a command runs.
 pub(crate) enum Program {

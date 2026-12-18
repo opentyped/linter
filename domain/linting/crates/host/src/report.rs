@@ -1,9 +1,15 @@
+pub(crate) mod allows;
+pub(crate) mod excepts;
+pub(crate) mod fault;
+pub(crate) mod finding;
+pub(crate) mod line;
+
 use serde::Serialize;
 use spec::Spec;
 use ts_rs::TS;
 use word::path::within;
 
-use crate::finding::Finding;
+use self::finding::Finding;
 
 /// All that a lint of the repository says.
 #[derive(Debug, Default, Serialize, TS)]

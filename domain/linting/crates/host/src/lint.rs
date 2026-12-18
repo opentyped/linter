@@ -5,15 +5,9 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::Check;
 
 use crate::{
-    allows,
-    bindings::Request,
-    codebase::Codebase,
-    excepts,
-    fault::Fault,
-    finding::Finding,
-    modules::ModuleMap,
+    guest::{bindings::Request, codebase::Codebase, modules::ModuleMap},
     outcome::{Outcome, Run},
-    report::Report,
+    report::{Report, allows, excepts, fault::Fault, finding::Finding},
     repository::Repository,
     trust::Trust,
 };

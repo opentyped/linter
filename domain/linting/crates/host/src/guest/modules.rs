@@ -4,7 +4,7 @@ use anyhow::Result;
 use spec::Rule;
 use wasmtime::Engine;
 
-use crate::module::Module;
+use super::module::Module;
 
 /// The module of each rule, by the rule's name.
 pub struct ModuleMap(HashMap<String, Module>);

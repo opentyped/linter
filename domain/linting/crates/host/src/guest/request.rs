@@ -4,7 +4,8 @@ use anyhow::Result;
 use graph::File;
 use spec::{Chain, Check, Name};
 
-use crate::{bindings::Request, codebase::Codebase, repository::Repository};
+use super::{bindings::Request, codebase::Codebase};
+use crate::repository::Repository;
 
 impl Request {
     /// What `check` covers in `codebase`: the files of its layer, or all.

@@ -1,8 +1,19 @@
+//! A rule's module, run as a guest for one check, and what answers it.
+
+pub(crate) mod bindings;
+pub(crate) mod codebase;
+pub(crate) mod layout;
+pub(crate) mod module;
+pub(crate) mod modules;
+mod rejection;
+mod request;
+
 use spec::Command;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
-use crate::{bindings::opentyped::linter, codebase::Codebase, shell::Shell};
+use self::{bindings::opentyped::linter, codebase::Codebase};
+use crate::shell::Shell;
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. Its codebase and its shell

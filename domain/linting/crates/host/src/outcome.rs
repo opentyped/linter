@@ -1,6 +1,6 @@
 use spec::Command;
 
-use crate::bindings;
+use crate::guest::bindings;
 
 /// What one check came to.
 pub(crate) enum Outcome {

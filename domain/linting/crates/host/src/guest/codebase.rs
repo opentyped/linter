@@ -2,14 +2,14 @@ use std::{collections::HashSet, sync::Arc};
 
 use graph::{Graph, Node, Syntax};
 
-use crate::{
+use super::{
     bindings::opentyped::linter::{
         code::{self, Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Target},
         packages::{self, Dependency, Offer, Package},
     },
     layout::Layout,
-    repository::Repository,
 };
+use crate::repository::Repository;
 
 /// The code and manifests of the repository as rules may see them: test code is left out, and
 /// needs that are only indirect.

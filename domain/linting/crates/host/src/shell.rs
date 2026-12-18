@@ -1,12 +1,15 @@
+mod program;
+mod refusal;
+
 use std::path::PathBuf;
 
 use spec::Command;
 
-use crate::{
-    bindings::opentyped::linter::process::{Host, Output},
+use self::{
     program::{Program, is_inside},
     refusal::Refusal,
 };
+use crate::guest::bindings::opentyped::linter::process::{Host, Output};
 
 /// Where the commands of one check run: in the repository, as far as arch.spec lets its rule.
 pub(crate) struct Shell {

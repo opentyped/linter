@@ -3,10 +3,8 @@ use std::sync::Arc;
 use graph::File;
 use spec::{Path, Place};
 
-use crate::{
-    bindings::opentyped::linter::files::{self, Host},
-    repository::Repository,
-};
+use super::bindings::opentyped::linter::files::{self, Host};
+use crate::repository::Repository;
 
 /// The repository's files laid out in the spec's layers.
 pub(crate) struct Layout {

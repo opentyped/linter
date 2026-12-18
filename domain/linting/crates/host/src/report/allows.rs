@@ -3,7 +3,7 @@
 use graph::{Allow, File};
 use spec::{Name, Rules};
 
-use crate::{fault::Fault, finding::Finding, report::Report};
+use super::{Report, fault::Fault, finding::Finding};
 
 /// Lets off in `report` what the comments of `file` cover. One that names no rule, a rule not of
 /// `rules`, or no reason lets nothing off; that, or a rule of it that finds nothing there, is told.
