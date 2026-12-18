@@ -7,6 +7,20 @@ The path is read whole, as a URL is: from the top of the repository down to the 
 order/line.rs`, and in the code as it is written where it is used, `shop::order::Line`. Each must make sense at the
 first look, as one address of one thing.
 
+Every part of a path is a sub-concept of the part before it, in the parent's own words. A concept known to the field
+brings its own vocabulary, and a child is one of its words, in one of four ways:
+
+- a part of it: an index has entries; an order has lines;
+- a kind of it: a hash index is an index; a refund is a payment;
+- what is done with it, in its field's word: an index is queried; an order is paid;
+- what it gives: a query gives results; a payment gives a receipt.
+
+A child that is none of these comes from another world, and the reader has to invent the bridge: `index/answer`
+joins a lookup structure to a conversation, though nobody says an index has answers; `index/query` and
+`index/result` need no bridge. Where the word comes from shows where it belongs: question and answer, request and
+reply are how a caller talks to the program, words of its surface, and live in the app that speaks them; inside the
+domain a thing is named for what it does, not for who calls it.
+
 A path that reads well:
 
 - Reads as a phrase, from the outside in, and the phrase is true: `shop/order/line.rs` is a line of an order of the
