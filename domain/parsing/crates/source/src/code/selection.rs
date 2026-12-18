@@ -13,12 +13,12 @@ pub struct Selection {
 }
 
 impl Selection {
-    /// `entries`, with those that `leaves` holds left out, and every repository inside: none of
-    /// its files is of the code.
-    pub fn split(entries: Vec<Entry>, leaves: impl Fn(&Entry) -> bool) -> Self {
+    /// `entries`, with those `left_out` holds left out, and every repository inside: none of its
+    /// files is of the code.
+    pub fn split(entries: Vec<Entry>, left_out: impl Fn(&Entry) -> bool) -> Self {
         let mut selection = Self::default();
         for entry in entries {
-            let left = leaves(&entry);
+            let left = left_out(&entry);
             match entry {
                 Entry::File(path) if !left => selection.read.push(path),
                 entry => selection.left_out.push(entry),

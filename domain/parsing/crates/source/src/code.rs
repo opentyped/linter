@@ -49,10 +49,10 @@ impl Code {
         let files: Vec<String> = entries.iter().map(ToString::to_string).collect();
         let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
         let installed = Installation::find(root, &files, &languages);
-        let leaves = |entry: &Entry| {
+        let left_out = |entry: &Entry| {
             entry.file().is_some_and(|path| installed.iter().any(|one| one.holds(path)))
         };
-        let selection = Selection::split(entries, leaves);
+        let selection = Selection::split(entries, left_out);
         Self::read(root, &languages, selection, &|_| false)
     }
 
