@@ -6,9 +6,9 @@
 //!
 //! `*` is one name, or part of one. The other may be a file that is ignored.
 
-use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let (words, hint) = (setting.texts()?, setting.property::<Option<String>>("hint")?);
     let [one, other] = words.as_slice() else {
         return Err("`pair` takes a path, and the path of what belongs to it".into());
@@ -23,7 +23,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         let name = path.text().strip_prefix(start)?.strip_suffix(end)?;
         Some(name.to_owned()).filter(|name| !name.is_empty() && !name.contains('/'))
     };
-    let named = place.files.iter().filter_map(|path| Some((path, name(path)?)));
+    let named = area.files.iter().filter_map(|path| Some((path, name(path)?)));
     let named: Vec<(&Path, String)> = named.collect();
     if named.is_empty() {
         return Ok(vec![Finding::unmatched(one)]);

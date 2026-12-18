@@ -1,18 +1,16 @@
 //! A name written in a file, and where it leads.
 
-mod name;
 mod origin;
 mod origins;
 mod target;
 
 use std::fmt;
 
-pub use name::Name;
 pub use origin::Origin;
 pub use origins::Origins;
 pub use target::Target;
 
-use crate::{Line, Path, contract::opentyped::linter::code, pattern::Subject};
+use crate::{Line, Name, Path, contract::opentyped::linter::code, name::Bearer};
 
 /// A name written in a file, that means something declared elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,7 +44,7 @@ impl Reference {
 
 /// A glob names what it is or is in, the package it leads to, some of all it opens when that is outside the
 /// project, or what it stands for. Nothing names what the project declares itself.
-impl Subject for Reference {
+impl Bearer for Reference {
     fn is_named(&self, glob: &str) -> bool {
         let opens = !self.target.in_project() && self.name.opens(glob);
         let named = self.name.is_named(glob) || self.target.is_named(glob) || opens;

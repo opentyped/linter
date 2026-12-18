@@ -1,6 +1,6 @@
 //! Which of some files a rule looks at.
 
-use crate::{Finding, Path, glob::Glob};
+use crate::{Finding, Path, path::Glob};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
 /// takes nothing, and is a fault of the spec.
@@ -16,7 +16,7 @@ impl Filter {
     /// Whether one of its globs takes `path`, or it has none.
     fn takes(&self, path: &Path) -> bool {
         let Some(globs) = &self.0 else { return true };
-        globs.iter().flatten().any(|glob| glob.matches(path))
+        globs.iter().flatten().any(|glob| glob.matches(path.text()))
     }
 
     /// What is wrong with the spec, in the order written: each of its globs that is no path, or takes none of
@@ -36,12 +36,12 @@ impl Filter {
 /// That `glob` takes none of `paths`, when so: where it would take some in every directory, that is what was
 /// meant.
 fn unmatched(glob: &Glob, paths: &[Path]) -> Option<Finding> {
-    if paths.iter().any(|path| glob.matches(path)) {
+    if paths.iter().any(|path| glob.matches(path.text())) {
         return None;
     }
     let found = Finding::unmatched(&glob.to_string());
     let anywhere =
-        glob.anywhere().filter(|anywhere| paths.iter().any(|path| anywhere.matches(path)));
+        glob.anywhere().filter(|anywhere| paths.iter().any(|path| anywhere.matches(path.text())));
     Some(match anywhere {
         Some(anywhere) => found.hint(format!("`{anywhere}` is in every directory")),
         None => found,

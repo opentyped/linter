@@ -10,11 +10,10 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict,
-    code::Shape,
+    Area, Filter, Finding, Line, Path, Programs, Refusal, Repository, Setting, Verdict, code::Shape,
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let terms = setting.texts()?;
     let path: Option<String> = setting.property("path")?;
     let hint: Option<String> = setting.property("hint")?;
@@ -22,8 +21,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         return Err("`unsaid` takes the words that are not said".into());
     }
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.files);
-    for path in filter.select(&place.files) {
+    let mut found = filter.faults(&area.files);
+    for path in filter.select(&area.files) {
         let mut said = BTreeSet::new();
         for (line, written) in texts(repository, path)? {
             said.extend(terms.iter().filter(|it| text::says(&written, it)).map(|it| (line, it)));

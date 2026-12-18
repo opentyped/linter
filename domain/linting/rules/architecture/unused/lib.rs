@@ -14,18 +14,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Finding, Path, Place, Programs, Reference, Repository, Setting, Verdict, code::Shape};
+use sdk::{Area, Finding, Path, Programs, Reference, Repository, Setting, Verdict, code::Shape};
 
-fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(_: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
-    for path in &place.sources {
+    for path in &area.sources {
         let Some(package) = repository.file(path).package else { continue };
         let names = repository.code(path).references().into_iter();
         let names = names.flat_map(|named| what(repository, &named));
         used.entry(package.manifest).or_default().extend(names);
     }
     let mut found = Vec::new();
-    for path in &place.files {
+    for path in &area.files {
         let own = repository.file(path).package;
         let own = own.filter(|own| own.says_import_names && own.manifest == *path);
         if own.is_none() {
@@ -42,7 +42,7 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
         if unused.is_empty() {
             continue;
         }
-        let texts = written(place, repository, path);
+        let texts = written(area, repository, path);
         // A text names the package, or something in it: `left/preset` is of `left`.
         let named =
             |one: &&Reference| texts.iter().any(|said| text::starts(said, one.name.text(), "/"));
@@ -58,10 +58,10 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
 }
 
 /// The texts in the code of the package with this `manifest`, without what is around them.
-fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<String> {
+fn written(area: &Area, repository: &Repository, manifest: &Path) -> Vec<String> {
     let of =
         |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
-    let pieces = place.sources.iter().filter(of).flat_map(|path| repository.code(path).pieces());
+    let pieces = area.sources.iter().filter(of).flat_map(|path| repository.code(path).pieces());
     let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }

@@ -28,13 +28,13 @@ pub struct File {
     pub exists: bool,
     /// Whether it is in a language the linter reads: of another there is nothing to ask but its text.
     pub is_code: bool,
-    /// The directory it is one with, where its language has it so: `src/a` of `src/a.rs`, which is what
-    /// `src/a/` holds.
-    pub stem: Option<Path>,
     /// The instances of the layers it is in, the outermost first.
     pub instances: Instances,
     /// The package it is in, when a manifest above it says.
     pub package: Option<Package>,
+    /// The directory it is one with, where its language has it so: `src/a` of `src/a.rs`, which is what
+    /// `src/a/` holds.
+    stem: Option<Path>,
 }
 
 impl File {
@@ -45,9 +45,9 @@ impl File {
             path: path.clone(),
             exists: files::exists(text),
             is_code: files::is_known(text),
-            stem: files::stem(text).map(Path::from),
             instances: Instances::from(files::instances(text)),
             package: packages::packaged(text).map(Package::from),
+            stem: files::stem(text).map(Path::from),
         }
     }
 

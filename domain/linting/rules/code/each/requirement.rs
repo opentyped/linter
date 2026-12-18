@@ -1,4 +1,4 @@
-use sdk::{Declaration, Finding, Place, Refusal, Repository, Setting, declaration::Kind};
+use sdk::{Area, Declaration, Finding, Refusal, Repository, Setting, declaration::Kind};
 
 use crate::{
     expect::Expect,
@@ -18,24 +18,24 @@ pub(crate) struct Requirement {
 impl Requirement {
     pub(crate) fn read(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Self::of(setting, place, repository, Select::read(setting, place, repository)?)
+        Self::of(setting, area, repository, Select::read(setting, area, repository)?)
     }
 
     /// The same, inside another.
     pub(crate) fn inner(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
-        Self::of(setting, place, repository, Select::inner(setting, place, repository)?)
+        Self::of(setting, area, repository, Select::inner(setting, area, repository)?)
     }
 
     fn of(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
         (select, asked): (Select, Asked),
     ) -> Result<Self, Refusal> {
@@ -46,9 +46,9 @@ impl Requirement {
         let (mut expects, mut members) = (Vec::new(), Vec::new());
         for one in setting.inside() {
             if one.name() == "each" {
-                members.push(Self::inner(one, place, repository)?);
+                members.push(Self::inner(one, area, repository)?);
             } else {
-                expects.push(Expect::read(one, place, repository)?);
+                expects.push(Expect::read(one, area, repository)?);
             }
         }
         if expects.is_empty() && members.is_empty() {

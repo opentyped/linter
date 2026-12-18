@@ -12,18 +12,18 @@
 //! of the project is functions about that one, and they are its.
 
 use sdk::{
-    Declaration, Filter, Finding, Place, Programs, Reference, Repository, Setting, Verdict,
+    Area, Declaration, Filter, Finding, Programs, Reference, Repository, Setting, Verdict,
     declaration::{Id, Kind, Kinds},
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, area)?;
     let path: Option<String> = setting.property("path")?;
     let own = setting.property::<Option<bool>>("own")?.unwrap_or_default();
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.sources);
-    for path in filter.select(&place.sources) {
+    let mut found = filter.faults(&area.sources);
+    for path in filter.select(&area.sources) {
         let all = repository.code(path).declarations();
         let declarations =
             all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();

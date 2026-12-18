@@ -5,11 +5,11 @@
 //! rustfmt
 //! ```
 
-use sdk::{Finding, Place, Programs, Repository, Setting, Verdict, programs::Command};
+use sdk::{Area, Finding, Programs, Repository, Setting, Verdict, programs::Command};
 
-fn check(_: &Setting, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
+fn check(_: &Setting, area: &Area, _: &Repository, programs: &Programs) -> Verdict {
     let mut found = Vec::new();
-    for directory in &place.instances {
+    for directory in &area.instances {
         let args = ["fmt", "--all", "--check", "--", "--files-with-diff"];
         let run = programs.run(Command::new("cargo", &args, directory))?;
         let files: Vec<&str> = run.printed.lines().filter(|line| !line.is_empty()).collect();
