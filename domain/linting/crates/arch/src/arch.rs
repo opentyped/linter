@@ -73,7 +73,7 @@ impl Arch {
         let text = beginning(&all, catalog)?;
         let folder = Folder { root: directory.clone(), directory };
         let arch = Self { folder, text, cache: cache.clone() };
-        arch.lock(&catalog.digests())?;
+        arch.save(&arch.pin(&catalog.digests())?)?;
         write(&arch.folder.root, Spec::FILE, &arch.text)?;
         Ok(arch)
     }
@@ -118,12 +118,13 @@ impl Arch {
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
-    /// Locks its spec as it is: each URL it names as `known` has it, and only the others as they answer now.
+    /// Pins its spec as it is: the lock of its text, with each URL it names as `known` has it, and only the others
+    /// as they answer now. [`Self::save`] keeps it.
     ///
     /// # Errors
     ///
-    /// When the spec does not read, a URL does not answer, or `arch.lock` cannot be written.
-    pub fn lock(&self, known: &DigestMap) -> Result<()> {
+    /// When the spec does not read, or a URL does not answer.
+    pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
@@ -133,7 +134,7 @@ impl Arch {
             };
             digests.keep(url, digest);
         }
-        self.save(&Lock::new(digest(self.text.as_bytes()).parse()?, digests))
+        Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.

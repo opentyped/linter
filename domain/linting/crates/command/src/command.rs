@@ -125,7 +125,11 @@ impl Command {
             Self::Lock { update } => {
                 let arch = open()?;
                 // Updated, nothing known is trusted: every module is fetched again.
-                if *update { arch.lock(&DigestMap::default()) } else { lock::relock(&arch) }?;
+                if *update {
+                    arch.save(&arch.pin(&DigestMap::default())?)
+                } else {
+                    lock::relock(&arch)
+                }?;
                 Answer::Message("locked".to_owned())
             }
             Self::Accept {} => Answer::Message(accept::accept(&open()?)?),

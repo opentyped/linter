@@ -16,7 +16,7 @@ The architecture below is not designed here. This crate asks it for these:
   (`check`). `rewrite` writes a new text of the spec. `folder.path` takes a path as who asks writes it from where
   they are, and fails outside the root; `folder.existing` also fails where nothing is.
 - Functions of `arch` that change a repository: `init`, `add`, `readdress`, `upgrade` (moves a spec from before
-  0.1.4 into `arch/`) and `lock` (locks to what is known, a `DigestMap`). `arch::place` places a path as the last
+  0.1.4 into `arch/`) and `pin` (the lock of the spec, as what is known has it, a `DigestMap`; `save` keeps it). `arch::place` places a path as the last
   lock has its languages; `arch::describe` gives what a rule or language the spec names says of itself.
 - `arch::Catalog`: the release's rules and languages (`Entry`: name, kind, address, summary, `about`, `Example`).
   `Catalog::own` is none in a program built by hand, `Catalog::released` fails there.
@@ -237,7 +237,7 @@ add(names):
   Addition.of(the names new, locked, the spec as written)  -- lacking: what its checks use it does not name;
                                                             -- idle: added rules no check uses
 
-lock: update ? arch.lock(nothing known) : lock.relock(arch)     -- "locked"
+lock: update ? arch.save(arch.pin(nothing known)) : lock.relock(arch)     -- "locked"
 fmt:  form.write: arch.rewrite(spec.format(text)) is nothing new → "it is written so already";
       else relock → "written in its form, and locked"
 init: arch.init(dir, Catalog.released(), cache) → the text it wrote
