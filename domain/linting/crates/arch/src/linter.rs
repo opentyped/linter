@@ -24,7 +24,7 @@ const LISTED: usize = 10;
 /// The linter of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
 /// the repository, says what a rule or language of the spec is, and how its languages see a file.
 pub struct Linter<'a> {
-    /// Whose it is.
+    /// What is kept of the repository it lints.
     arch: &'a Arch,
     /// Its spec, read strictly.
     spec: Spec,

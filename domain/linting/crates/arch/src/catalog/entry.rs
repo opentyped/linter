@@ -10,7 +10,7 @@ use spec::{Digest, Module};
 
 use super::{
     example::Example,
-    release::{self, REFUSED},
+    release::{self, REFUSAL},
     subject::Subject,
 };
 
@@ -97,9 +97,9 @@ impl TryFrom<release::Record> for Entry {
             (_, None, Some(example)) => {
                 let subject: Result<Subject, value::Error> =
                     Subject::deserialize(subject.as_str().into_deserializer());
-                Kind::Rule { subject: subject.context(REFUSED)?, about, example }
+                Kind::Rule { subject: subject.context(REFUSAL)?, about, example }
             }
-            _ => bail!("{REFUSED}: `{name}` is neither a rule with an example nor a language"),
+            _ => bail!("{REFUSAL}: `{name}` is neither a rule with an example nor a language"),
         };
         Ok(Self { name, kind, url, sha256 })
     }

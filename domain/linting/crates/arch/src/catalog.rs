@@ -14,7 +14,7 @@ use std::str::FromStr;
 use anyhow::{Context as _, Error, Result};
 use spec::DigestMap;
 
-use release::REFUSED;
+use release::REFUSAL;
 
 /// All there is in a release: its rules and languages.
 #[derive(Debug)]
@@ -76,7 +76,7 @@ impl FromStr for Catalog {
     type Err = Error;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let release::Release { version, entries } = serde_json::from_str(text).context(REFUSED)?;
+        let release::Release { version, entries } = serde_json::from_str(text).context(REFUSAL)?;
         let entries = entries.into_iter().map(Entry::try_from).collect::<Result<_>>()?;
         Ok(Self { version, entries })
     }

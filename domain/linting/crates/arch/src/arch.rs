@@ -273,8 +273,8 @@ fn write(root: &Path, name: &str, text: &str) -> Result<()> {
 /// What holds in any repository, whatever its layers are: a rule, and the line that checks it.
 const RULES: [(&str, &str); 2] = [("cycles", "cycles \"files\""), ("versions", "versions")];
 
-/// What a person does next, written below what holds already.
-const NEXT: &str = "\
+/// What a person does next, as comments below what holds already.
+const STEPS: &str = "\
 // Layers come next, after `linter add uses`: the most generic first, and each says what it may use.
 //
 //     layer \"packages\" \"packages/*\" { uses }
@@ -301,5 +301,5 @@ fn beginning(files: &[source::Entry], catalog: &Catalog) -> Result<String> {
     let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = RULES.map(|(_, check)| check).join("\n");
     let (languages, rules) = (languages.join("\n"), rules.join("\n"));
-    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{NEXT}"))
+    Ok(format!("{languages}\n\n{rules}\n\n{checks}\n\n{STEPS}"))
 }
