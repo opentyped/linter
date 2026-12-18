@@ -68,7 +68,8 @@ impl Entry {
         let about = self.about();
         let first =
             about.split_once("\n\n").map_or(about.as_str(), |(first, _)| first).replace('\n', " ");
-        let said = first.split_once("`: ").map_or(first.as_str(), |(_, said)| said);
+        let named = format!("`{}`: ", self.name);
+        let said = first.strip_prefix(&named).unwrap_or(&first);
         let end = said.find(". ").map_or(said, |at| &said[..at]);
         end.trim_end_matches('.').to_owned()
     }
@@ -119,19 +120,28 @@ mod tests {
     use super::{Entry, Kind};
     use crate::catalog::{example::Example, subject::Subject};
 
-    #[test]
-    fn says_it_on_one_line() {
-        let about =
-            "`uses`: the layers this one may\ndepend on. And more.\n\nA paragraph.".to_owned();
+    /// The rule `uses`, that says `about` of itself.
+    fn uses(about: &str) -> Entry {
         let example = Example { spec: String::new(), findings: String::new() };
-        let entry = Entry {
+        Entry {
             name: "uses".to_owned(),
-            kind: Kind::Rule { subject: Subject::Architecture, about, example },
+            kind: Kind::Rule { subject: Subject::Architecture, about: about.to_owned(), example },
             url: "https://x.y/uses.wasm".to_owned(),
             sha256: None,
-        };
+        }
+    }
+
+    #[test]
+    fn says_it_on_one_line() {
+        let entry = uses("`uses`: the layers this one may\ndepend on. And more.\n\nA paragraph.");
         assert_eq!(entry.summary(), "the layers this one may depend on");
         assert_eq!(entry.module().to_string(), "rule \"uses\" \"https://x.y/uses.wasm\"");
         assert_eq!(entry.kind.to_string(), "architecture");
+    }
+
+    #[test]
+    fn its_name_is_cut_and_nothing_else() {
+        let entry = uses("What `uses`: and `may` say. And more.");
+        assert_eq!(entry.summary(), "What `uses`: and `may` say");
     }
 }

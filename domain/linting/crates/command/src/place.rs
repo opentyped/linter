@@ -11,18 +11,18 @@ use spec::{Chain, Check, Instance, Path, Spec};
 pub struct Placement {
     /// Its path from the root.
     path: String,
-    /// The layers it is in, outermost first.
-    layers: Vec<Layer>,
+    /// The layers it is in, outermost first, each as it encloses it.
+    layers: Vec<Enclosure>,
     /// The checks every file is held to, as the spec writes them.
     everywhere: Vec<String>,
-    /// What else there is to know of it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    note: Option<Note>,
+    /// Why most rules leave it out, when they do.
+    #[serde(rename = "note", skip_serializing_if = "Option::is_none")]
+    exemption: Option<Exemption>,
 }
 
-/// A layer a file is in.
+/// A layer as it encloses a file: its name, the instance of it the file is in, and what it holds the file to.
 #[derive(Debug, Serialize)]
-pub(crate) struct Layer {
+pub(crate) struct Enclosure {
     /// Its name, and how general it is when it says so: `low [std]`.
     #[serde(rename = "layer")]
     name: String,
@@ -33,9 +33,9 @@ pub(crate) struct Layer {
     checks: Vec<String>,
 }
 
-/// What else there is to know of a file, beside its layers.
+/// Why rules leave a file out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Note {
+pub(crate) enum Exemption {
     /// The spec ignores it.
     Ignored,
     /// It is test code.
@@ -51,7 +51,7 @@ impl Placement {
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
         let (spec, path) = (arch.text().parse::<Spec>()?, arch.folder.path(path)?);
         let places = spec.layers().place(&Setup::last_locked(arch)?.file(&path)?);
-        let layer = |instance: &Instance| Layer {
+        let enclosure = |instance: &Instance| Enclosure {
             name: instance.level.map_or_else(
                 || instance.layer.to_string(),
                 |level| format!("{} [{level}]", instance.layer),
@@ -59,9 +59,9 @@ impl Placement {
             within: instance.path.to_string(),
             checks: checks(&spec, &instance.chain()),
         };
-        let layers = places.iter().map(layer).collect();
-        let note = Note::of(&spec, &Path::from(&*path));
-        Ok(Self { layers, everywhere: checks(&spec, &Chain::default()), note, path })
+        let layers = places.iter().map(enclosure).collect();
+        let exemption = Exemption::of(&spec, &Path::from(&*path));
+        Ok(Self { layers, everywhere: checks(&spec, &Chain::default()), exemption, path })
     }
 }
 
@@ -71,15 +71,15 @@ fn checks(spec: &Spec, chain: &Chain) -> Vec<String> {
     spec.checks().iter().filter(here).map(|check| check.text().to_owned()).collect()
 }
 
-/// Its path, what else there is to know, each layer it is in with its checks below it, and those of every file.
+/// Its path, why rules leave it out, each layer it is in with its checks below it, and those of every file.
 impl Display for Placement {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         writeln!(f, "{}", self.path)?;
-        self.note.map_or(Ok(()), |note| writeln!(f, "{note}"))?;
+        self.exemption.map_or(Ok(()), |exemption| writeln!(f, "{exemption}"))?;
         if self.layers.is_empty() {
             writeln!(f, "no layer has it")?;
         }
-        for Layer { name, within, checks } in &self.layers {
+        for Enclosure { name, within, checks } in &self.layers {
             writeln!(f, "in {name}, as {within}:")?;
             checks.iter().try_for_each(|check| writeln!(f, "  {check}"))?;
         }
@@ -88,9 +88,9 @@ impl Display for Placement {
     }
 }
 
-impl Note {
-    /// What there is to know of the file at `path`, as `spec` has it: that no rule looks at it, or else that it
-    /// is test code; nothing when neither is so.
+impl Exemption {
+    /// Why rules leave the file at `path` out, as `spec` has it: no rule looks at it, or else it is test code;
+    /// nothing when neither is so.
     fn of(spec: &Spec, path: &Path) -> Option<Self> {
         if spec.ignores().iter().any(|ignore| ignore.globs().holds(path)) {
             return Some(Self::Ignored);
@@ -99,7 +99,7 @@ impl Note {
     }
 }
 
-impl Display for Note {
+impl Display for Exemption {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(match self {
             Self::Ignored => "no rule looks at it",
@@ -109,7 +109,7 @@ impl Display for Note {
 }
 
 /// As it is said.
-impl Serialize for Note {
+impl Serialize for Exemption {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }

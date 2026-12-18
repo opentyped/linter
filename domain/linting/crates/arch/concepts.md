@@ -32,8 +32,9 @@ own: a location is the text the spec writes, as `Source::as_str` and `Module::so
   architect judges, `team::Subject`.
 - **Example** (`catalog::Example`): a spec and what it finds, as an entry of the catalog shows it.
 - **Problem** (`accepted::Problem`): a finding without its line: its rule, its path, its message. A problem that
-  moved is the same problem. It reads from its line of `arch/arch.accepted` (`TryFrom<&KdlNode>`) and writes as it
-  (`Display`): the rule, the path and the message, each in `Quoted` form. Nobody but `Accepted` asks for it.
+  moved is the same problem. It reads from its line of `arch/arch.accepted` (`TryFrom<&KdlNode>`), a line that says
+  no more than it, and writes as it (`Display`): the rule, the path and the message, each in `Quoted` form. Nobody
+  but `Accepted` asks for it.
 - **NoLock**: that there is no lock of a spec's very text, and why: `Missing`, there is no lock; `Changed`, the
   lock is of another text. It is what `Arch::locked` answers, and lives beside `Arch`, in `arch.rs`. It shows as
   what who asks is told (``there is no arch.lock: run `linter lock` ``, ``arch.spec changed since it was locked:
@@ -50,8 +51,9 @@ own: a location is the text the spec writes, as `Source::as_str` and `Module::so
   `Accepted`), each a `Stored`, and writing makes `arch/` when it is not there. A file that is not there is none;
   one that cannot be read is an error naming it. Asked: `find(here)`, the nearest above with `arch/arch.spec`, none,
   or the error of one of 0.1.3; `open(here)`, the same where there must be one; `init(here, catalog, cache)`, a new
-  one; `text()`; `locked()`, the lock of this very text, or why there is none (`NoLock`), and an error only when
-  the lock cannot be read; `lock(known)`; `rewrite(text)`, whether the spec was another; `add(entries)`, the
+  one, where none is here or above; `text()`; `locked()`, the lock of this very text, or why there is none
+  (`NoLock`), and an error only when the lock cannot be read; `pin(known)`, the lock of the spec as it is, which
+  `save` keeps; `rewrite(text)`, whether the spec was another; `add(entries)`, the
   entries it added; `replace(addresses)`. `modules(digests)` is where what the spec names is had, as those
   digests pin it. The spec is read from `text()` by who needs it, strictly (`Spec`) or leniently (`Draft`).
 - **Setup**: the spec of an `Arch`, read strictly, with the modules it names as a lock pins them: what checking
@@ -68,7 +70,8 @@ own: a location is the text the spec writes, as `Source::as_str` and `Module::so
   (`FromStr`) through `json::Release` and `json::Record`, the form a release writes, in `catalog/json.rs`.
 - **Entry** (`catalog::Entry`): a rule or language of the catalog: its name, its `Kind`, its URL, and its SHA-256
   when who built the program built the release too. It is made of a `json::Record` (`TryFrom`). Asked: `about()`,
-  `example()`, `summary()` (the first sentence, after its name, line breaks as spaces, the period dropped),
+  `example()`, `summary()` (the first sentence, after `` `<name>`: `` where it begins so, line breaks as spaces, the
+  period dropped),
   `module()` (the line that names it in a spec).
 - **Kind** (`catalog::Kind`): `Rule { subject, about, example }` or `Language(Definition)`. Shown as its subject.
 - **Accepted**: what was accepted, each problem as often as it was found, kept in `arch/arch.accepted`. Asked:
@@ -109,7 +112,8 @@ problem is taken by at most as many findings as it counts. An entry has one kind
 ### Processes
 
 `upgrade` is a function of its own file: it works where there is no `Arch` yet. Beginning (`Arch::init`), locking
-(`Arch::lock`), adding (`Arch::add`) and replacing addresses (`Arch::replace`) write the files of `arch/`, and are
+(`Arch::pin`, kept by `save`), adding (`Arch::add`) and replacing addresses (`Arch::replace`) write the files of
+`arch/`, and are
 `Arch`'s; reading the project (`Setup::repository`), linting and checking are `Setup`'s. Formatting is
 `arch.rewrite(spec::format(arch.text())?)`, written where `linter fmt` is. None is a fixpoint: finding the
 repository walks up a finite chain of directories.
@@ -146,7 +150,7 @@ No circle: each uses only those of the layers before it. Where two seemed to nee
 - Arch and Setup: a setup borrows its arch and is made from it (`Setup::locked(&arch)`); Arch knows nothing of
   Setup. What both need, where the spec's modules are had, is `Arch::modules(digests)`.
 - Accepted and Problem: the finding of a problem that is gone is made where they are counted.
-- Spec and Lock: `Arch::lock` digests the spec's text into a lock; neither knows the other.
+- Spec and Lock: `Arch::pin` digests the spec's text into a lock; neither knows the other.
 
 ## 4. The main flows
 
@@ -158,20 +162,22 @@ Arch::find(here):
 
 upgrade(here):
   the nearest directory with arch.spec and no arch/arch.spec, or false
+    -- one called `arch` below the top of Git is the arch/ of a root, and passed over: its arch.spec is of 0.1.4
   arch.spec, arch.lock, arch.view → arch/arch.spec, arch/arch.lock, arch/arch.accepted, those that are there; true
 
 Arch::init(here, catalog, cache):
-  arch/arch.spec there → "there is an arch/arch.spec already"
+  arch/arch.spec here → "there is an arch/arch.spec already"
+  arch/arch.spec above, up to the top of Git → "there is an arch/arch.spec above, in <root>"
   the line of each language of the catalog that reads a file Git lists here  -- none → "no file here is in a language of <version>"
   the lines of `cycles` and `versions`, and their checks    -- one not there → "no rule or language is called `<name>`"
   the comments of what comes next: layers after `linter add uses`, and `linter accept`, as a person decides
-  lock it with catalog.digests()    -- one that cannot be had: nothing is written, not even arch/
-  write the spec
+  pin it with catalog.digests()    -- one that cannot be had: nothing is written, not even arch/
+  write the spec, then save the lock     -- a spec that cannot be written leaves no lock
 
-arch.lock(known):
+arch.pin(known):
   for each URL the spec (strict) names: known's digest, else the SHA-256 of what it answers now
-  save Lock(SHA-256 of the text, those)
-  -- `linter lock`: known = the last lock's, then the release's; `--update`: none
+  Lock(SHA-256 of the text, those)
+  -- `linter lock`: save(pin(the last lock's, then the release's)); `--update`: save(pin(none))
 
 arch.locked():
   arch.lock there and unreadable → the error, naming it
@@ -186,7 +192,7 @@ setup.repository():
   the first repository inside that the spec does not ignore → "<inner>/ is a Git repository of its own, …"
   the spec's languages, each read
   the outermost directories a language marks installed, among what is not ignored → "this is installed or built,
-    …:\n  node_modules: 2 files …", at most ten, then "and N more", and the mending once
+    …:\n  node_modules: 2 files …" (one is "1 file"), at most ten, then "and N more", and the mending once
   the project: its root, its spec, the graph of its code (ignored not read, tests as tests), its untracked files
 
 setup.lint(trust):
@@ -242,10 +248,15 @@ setup.file(path):       -- Setup::last_locked
 
 - The cache downloads as well as keeps. This package never opens the network itself.
 - `find` looks for `arch/arch.spec` first, and only then for `arch.spec`; `upgrade` moves the nearest whose
-  `arch.spec` is not beside an `arch/arch.spec`, byte for byte, making `arch/`.
+  `arch.spec` is not beside an `arch/arch.spec`, byte for byte, making `arch/`. A directory called `arch` below the
+  top of Git is the `arch/` of the root above it, which `find` finds there: `upgrade` passes it over, from wherever it
+  is asked. The top itself may be called `arch` and be of 0.1.3: the walk does not go above it.
 - A lock is taken from the spec read strictly, as checking reads it: a spec that names an undeclared rule is not
   locked. Writing it (`add`, `replace`) reads it leniently, and formatting needs KDL only.
-- `init` takes the digests of the release alone: a new spec has no lock before it.
+- `init` takes the digests of the release alone: a new spec has no lock before it. It looks for a spec as far up as
+  `find` does, and refuses one here or above; it asks whether an `arch/arch.spec` is there at all, as it always
+  asked of its own directory, where `find` asks for a file. What the spec names is had before anything is written;
+  the spec is written, and then its lock.
 - `describe` and `file` read the spec strictly, and the modules as last locked, or none: `Setup::last_locked`.
   Nothing but who asks keeps such a setup from being checked; every check is made from `Setup::locked`.
 - A check reads the lock once, before the spec, and refuses one that is not of the spec's very text.
@@ -255,9 +266,11 @@ setup.file(path):       -- Setup::last_locked
   told after, the outermost of each, with how many files Git lists in it that the spec does not ignore.
 - `run` is given only the rules asked, and a report says which were not; what was accepted of a rule not asked is
   never gone.
-- `arch/arch.accepted`: a line is three quoted texts, the rule, the path, the message, none empty, in `Quoted` form;
-  sorted, a problem found twice is two equal lines. Its block is matched once: `problems` is read, `layers` passed
-  over whole, any other refused, with lines or without.
+- `arch/arch.accepted`: a line is three quoted texts, the rule, the path, the message, in `Quoted` form, and no
+  more: another value, a property or lines below it are refused, showing the line. An empty text reads as it is
+  written: the requirements refuse a line without a path or a message, and leave an empty one open, so the code
+  kept its answer. Sorted, a problem found twice is two equal lines. Its block is matched once: `problems` is read,
+  `layers` passed over whole, any other refused, with lines or without.
 - The spec's own problem when it is not formatted says ``is not written as `linter fmt` writes it``, hinted
   `linter fmt`.
 - A language of the catalog whose name the spec has at another location is refused, and nothing is written. A

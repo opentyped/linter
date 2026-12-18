@@ -21,4 +21,7 @@ brief: |
      again: what goes to the thing it belongs to, and what is left.
   6. `note` each, on the file or the thing it is about: what the path promised, what it holds, and the path and names
      that would have been guessed right, with what moves with it.
-  7. End with the tree as it should read, directories and files, each with the sentence a newcomer would then guess.
+  7. Every path you propose is one the spec allows: ask `place` for it before you write it down. Where the spec
+     refuses a deeper directory, the parts go in the file of their owner (`answer/exploration.rs` holding `Piece`),
+     and the name still reads true from outside.
+  8. End with the tree as it should read, directories and files, each with the sentence a newcomer would then guess.

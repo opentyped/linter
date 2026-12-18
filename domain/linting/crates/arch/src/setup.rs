@@ -168,7 +168,10 @@ impl<'a> Setup<'a> {
 fn refuse(found: &[Installed]) -> Result<()> {
     let more = found.len().saturating_sub(LISTED);
     let more = if more > 0 { format!("\n  and {more} more") } else { String::new() };
-    let tell = |one: &Installed| format!("  {}: {} files", one.directory, one.count);
+    let tell = |one: &Installed| {
+        let files = if one.count == 1 { "file" } else { "files" };
+        format!("  {}: {} {files}", one.directory, one.count)
+    };
     ensure!(
         found.is_empty(),
         "this is installed or built, not written here, so nothing was checked:\n{}{more}\n\

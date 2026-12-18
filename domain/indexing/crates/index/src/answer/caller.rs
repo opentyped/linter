@@ -3,9 +3,9 @@ use std::fmt::{self, Display, Formatter};
 use serde::Serialize;
 use store::{Declaration, Line, Mention, Usage};
 
-use super::split::Item;
+use super::User;
 
-/// What uses something, and where: `bank.py:8  method pay`.
+/// A declaration that uses something, and where the use is written: `bank.py:8  method pay`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Caller {
     /// Where the use is written: a path and a line.
@@ -33,7 +33,7 @@ impl From<&Mention> for Caller {
     }
 }
 
-impl Item for Caller {
+impl User for Caller {
     const NONE: &str = "nothing";
     const MAYBE: &str = "maybe, by the name alone:";
     const HIDES_NO_MAYBE: bool = true;

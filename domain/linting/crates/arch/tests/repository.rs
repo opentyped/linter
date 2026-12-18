@@ -28,7 +28,7 @@ fn installed_code_is_refused() -> Result<()> {
         fs::create_dir_all(place.join("arch"))?;
         fs::write(place.join("arch/arch.spec"), spec)?;
         let arch = Arch::open(&place, &cache)?;
-        arch.lock(&DigestMap::default())?;
+        arch.save(&arch.pin(&DigestMap::default())?)?;
         Setup::locked(&arch)?.lint(Trust::Programs).map(drop)
     };
 
@@ -45,7 +45,7 @@ fn installed_code_is_refused() -> Result<()> {
     fs::write(place.join("env/site.js"), "var x\n")?;
     let python =
         format!("{spec}language \"{}/domain/parsing/languages/python.toml\"\n", root.display());
-    assert!(check(&python).is_err_and(|error| format!("{error:#}").contains("env: 1 files")));
+    assert!(check(&python).is_err_and(|error| format!("{error:#}").contains("  env: 1 file\n")));
     fs::remove_dir_all(place.join("env"))?;
 
     // A repository inside is listed by Git as one thing: nothing in it would be seen.

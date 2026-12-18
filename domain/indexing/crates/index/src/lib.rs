@@ -2,7 +2,6 @@
 //! finds what is there now. What can be asked of it is the same for who types it and for an agent.
 
 pub mod answer;
-mod debounce;
 mod embedding;
 mod fingerprint;
 mod index;

@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use source::{Cache, Files, Folder, Modules, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
@@ -64,17 +64,23 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When there is one, no file is in a language of `catalog`, or what it names cannot be had.
+    /// When there is one here or above, no file is in a language of `catalog`, or what it names cannot be had.
     pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
-        ensure!(!directory.join(Spec::FILE).exists(), "there is an {} already", Spec::FILE);
+        let has_spec = |above: &Path| above.join(Spec::FILE).exists();
+        if let Some(Folder { root, .. }) = Folder::find(&directory, has_spec)? {
+            ensure!(root != directory, "there is an {} already", Spec::FILE);
+            bail!("there is an {} above, in {}", Spec::FILE, root.display());
+        }
         let Files { all, .. } = Files::of(&directory)?;
         let text = beginning(&all, catalog)?;
         let folder = Folder { root: directory.clone(), directory };
         let arch = Self { folder, text, cache: cache.clone() };
-        arch.lock(&catalog.digests())?;
+        // What it names is had before anything is written, and its lock kept after it: no lock is of no spec.
+        let lock = arch.pin(&catalog.digests())?;
         write(&arch.folder.root, Spec::FILE, &arch.text)?;
+        arch.save(&lock)?;
         Ok(arch)
     }
 
@@ -118,12 +124,13 @@ impl Arch {
         Ok(if same { Ok(lock) } else { Err(NoLock::Changed) })
     }
 
-    /// Locks its spec as it is: each URL it names as `known` has it, and only the others as they answer now.
+    /// Pins its spec as it is: the lock of its text, with each URL it names as `known` has it, and only the others
+    /// as they answer now. [`Self::save`] keeps it.
     ///
     /// # Errors
     ///
-    /// When the spec does not read, a URL does not answer, or `arch.lock` cannot be written.
-    pub fn lock(&self, known: &DigestMap) -> Result<()> {
+    /// When the spec does not read, or a URL does not answer.
+    pub fn pin(&self, known: &DigestMap) -> Result<Lock> {
         let spec: Spec = self.text.parse()?;
         let mut digests = DigestMap::default();
         for url in spec.modules().map(Module::source).filter(|module| is_remote(module)) {
@@ -133,7 +140,7 @@ impl Arch {
             };
             digests.keep(url, digest);
         }
-        self.save(&Lock::new(digest(self.text.as_bytes()).parse()?, digests))
+        Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.

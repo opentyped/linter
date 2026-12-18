@@ -5,19 +5,23 @@ use std::{
 
 use super::{counts::CountMap, ending::Ending};
 
-/// One line of files in a section of the gaps: a directory that stands for its files, or a file.
+/// Files of a section of the gaps as one line, folded: a directory that stands for all its files, or a file alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Entry<'a> {
+pub(super) enum Fold<'a> {
     /// A directory, `new/`, and how many of its files end in what.
     Directory(&'a str, CountMap<Ending<'a>>),
     /// A file, `a.sh`.
     File(&'a str),
 }
 
-impl<'a> Entry<'a> {
-    /// The entries of `chosen`, files of `all`, by their paths: each directory as large as it can be, not the
+impl<'a> Fold<'a> {
+    /// The folds of `chosen`, files of `all`, by their paths: each directory as large as it can be, not the
     /// root, of which every file in `all` is chosen; and each chosen file in none such.
-    pub(super) fn fold(chosen: &[&'a str], all: &[&'a str]) -> Vec<Self> {
+    pub(super) fn all(chosen: &[&'a str], all: &[&'a str]) -> Vec<Self> {
+        // How many of them each directory has, at any depth.
+        let directories = |paths: &[&'a str]| -> CountMap<&'a str> {
+            paths.iter().flat_map(|path| above(path)).collect()
+        };
         let (of_chosen, of_all) = (directories(chosen), directories(all));
         // A file is told by the largest directory it is in of which every file is chosen, or else by itself.
         let told_by = |path: &'a str| {
@@ -31,7 +35,7 @@ impl<'a> Entry<'a> {
         groups.into_iter().map(|(path, paths)| Self::of(path, &paths)).collect()
     }
 
-    /// The entry of `path`, a directory when it ends in `/`, that tells of `paths`.
+    /// The fold of `paths` at `path`, a directory when it ends in `/`.
     fn of(path: &'a str, paths: &[&'a str]) -> Self {
         if path.ends_with('/') {
             Self::Directory(path, paths.iter().copied().map(Ending::from).collect())
@@ -41,22 +45,13 @@ impl<'a> Entry<'a> {
     }
 }
 
-/// How many of `paths` each directory has, at any depth.
-fn directories<'a>(paths: &[&'a str]) -> BTreeMap<&'a str, usize> {
-    let mut counts = BTreeMap::new();
-    for directory in paths.iter().flat_map(|path| above(path)) {
-        *counts.entry(directory).or_default() += 1;
-    }
-    counts
-}
-
 /// The directories `path` is in, the outermost first, each with its `/`: `new/`, `new/deep/`.
 fn above(path: &str) -> impl Iterator<Item = &str> {
     path.match_indices('/').map(move |(at, _)| &path[..=at])
 }
 
 /// `new/: 2 .ts, 1 .sql`, or `a.sh`.
-impl Display for Entry<'_> {
+impl Display for Fold<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
             Self::Directory(path, endings) => write!(f, "{path}: {endings}"),
@@ -67,7 +62,7 @@ impl Display for Entry<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::Entry;
+    use super::Fold;
 
     #[test]
     fn a_directory_stands_for_its_files_when_all_are_chosen() {
@@ -79,15 +74,12 @@ mod tests {
             "sdk/graph/new/a.rs",
             "sdk/lost/a.rs",
         ];
-        let entries = |chosen: &[&str]| -> Vec<String> {
-            Entry::fold(chosen, &all).iter().map(ToString::to_string).collect()
+        let folds = |chosen: &[&str]| -> Vec<String> {
+            Fold::all(chosen, &all).iter().map(ToString::to_string).collect()
         };
+        assert_eq!(folds(&["a.sh", "new/deep/a.ts", "new/b.sql"]), ["a.sh", "new/: 1 .sql, 1 .ts"]);
         assert_eq!(
-            entries(&["a.sh", "new/deep/a.ts", "new/b.sql"]),
-            ["a.sh", "new/: 1 .sql, 1 .ts"]
-        );
-        assert_eq!(
-            entries(&["sdk/graph/new/a.rs", "sdk/lost/a.rs"]),
+            folds(&["sdk/graph/new/a.rs", "sdk/lost/a.rs"]),
             ["sdk/graph/new/: 1 .rs", "sdk/lost/: 1 .rs"]
         );
     }

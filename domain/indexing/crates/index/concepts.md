@@ -29,12 +29,12 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 
 - **Fingerprint**: what the code was as of one reading. · Whether to read it again. · The SHA-256 of: the linter's
   version, the Reader's, whether the model is there, and each file's path, size and time. · `of(root, files,
-  meaning)`, its text. · Nothing.
-- **Debounce**: when a burst of changes on disk is over. · Quiet 200 ms, at most 1 s from the first change. · The
-  two durations (`CODE`). · `settle(changes)`: what else comes until then, or none when nothing says what changes
-  any more. · Nothing.
-- **Budget**: the room left for code in one answer. · The 24 000 of `explore`, counted in bytes. · Bytes left. ·
-  `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
+  model)`, its text. · Nothing.
+- **Debounce** (`watcher::Debounce`): when a burst of changes on disk is over. · Quiet 200 ms, at most 1 s from
+  the first change. · The two durations (`DISK`). · `settle(changes)`: what else comes until then, or none when
+  nothing says what changes any more. · Nothing.
+- **Budget** (explore's own): the room left for code in an exploration. · The 24 000 (`ROOM`), counted in
+  characters. · Characters left. · `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
 - **Part** (`embedding::Part`): one of the model's three files. · Whether that file is the one meant. · Address,
   SHA-256. · `is_kept(cache)`, `fetch(cache)`. · Cache.
 
@@ -42,7 +42,7 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 
 - **Location**: where the index of a repository is kept, of two kinds (§5). · Which file is the index, and which
   files of the repository are its own. · Its directory. · `of(root, cache)`, `arch(root)`, `cache(root, cache)`,
-  `is_claimed(directory)` (its `arch/` holds `arch.spec` or an index), `directory`, `file`, `holds(path)`,
+  `has_arch(directory)` (its `arch/` holds `arch.spec` or an index), `directory`, `file`, `holds(path)`,
   `prepare()` (makes the directory and a `.gitignore` of `arch.db*`, unless there is one). · Cache, Store.
 - **Lock**: the right to write the index at one Location. · Only one writes at a time; the others wait. · The
   directory, locked, as `SQLite` has locks of its own on the file. · `take(location)`, given up when dropped. ·
@@ -55,37 +55,43 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 - **Index**: the store of one repository's code, kept as the code is. · Being as the code is. · Folder, Store,
   Location, Cache, Definition, the Model once read. · Its users: `open(dir, cache)`, `init(dir, cache)`,
   `refresh() -> bool` (whether it read the code), `has_moved()`, `root()`, `store()`; the crate: `about(text, n)`,
-  `has_meaning()`, `status()`. · Folder, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store.
+  `has_model()`, `status()`. · Folder, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store.
 - **Subject**: what a name stands for in an Index: a declaration, of a file or what is in one. · What notes are on
   and questions about one thing ask. · The Index, the Declaration. · `named(index, name)`, `new(index,
-  declaration)`, `declaration`, `notes() -> [Remark]` (of a file: also on what is in it), `callers() ->
-  Split<Caller>`, `callees() -> [Callee]`, `code()` (from its lead line, numbered; none of a file), `like(n)`,
+  declaration)`, `declaration`, `notes() -> [Note]` (of a file: also on what is in it), `callers() ->
+  Users<Caller>`, `callees() -> [Callee]`, `code()` (from its lead line, numbered; none of a file), `like(n)`,
   `detail()`, `impact(depth)`, `note(text, author)`. · Index, the answers.
 - **Watcher**: a watch of a repository's files that keeps its Index as the code is. · When to bring the Index up
   to date, and whom to tell. · The Index, the Changes. · `new(index)` (watches from then on), `run(listener)`. ·
   Index, Location, Debounce.
-- **Question**: what can be asked, one kind each (§5). · How each is answered. · Its arguments. · `answer(index)
-  -> Answer`. · Index, Subject, Budget, the answers.
+- **Question**: what can be asked, one kind each (§5). · How each is answered. · Its arguments, and what each is
+  where it is not given (`question/default.rs`). · `answer(index) -> Answer`. · Index, Subject, Budget, the
+  answers.
 
 ### Answers
 
 **Answer** is what a question is answered with, of a kind each (§5); every kind gives JSON (`Serialize`) and a
-text (`Display`), each kind in its file of `answer/`. Their parts:
+text (`Display`), each kind in its file of `answer/`, with the parts only it holds. Their parts:
 
-- **Place**: a declaration in one line: `bank.py:12  pub function save(amount)`. `From<&Declaration>`.
-- **Places**: Places, the first of more where more were found than asked for (`first(found, n)`); its text says
-  `nothing` of none and `these are the first n: there are more`; its JSON is a list, or `{places, more}`.
-- **Caller** (`bank.py:8  method pay`: who uses, where) from a Usage or a Mention; **Callee** (where what is used is
-  declared, or its package or library) from a Usage, none where that is not known.
-- **Split<T>** of **Item**s (Caller, **Test**: a file of tests): what is certain, then what may be by a name alone,
-  without what is certain (`new`). What differs is said by `Item`: the text of none, the heading of the maybes,
-  whether JSON leaves out none of them.
-- **Remark**: a note as shown with what it is on: `ada on save: rounds down`, `ada: …` on a file.
-- **Detail** (`show`): Place, Remarks, code, Split of Callers, Callees.
-- **Exploration** (`explore`): **Excerpt**s (a path, its **Piece**s: Place, Remarks, counts of callers, **Code**:
-  `Whole`, `Parts`, `NoRoom`) and **Link**s (`pay uses save at bank.py:8`).
-- **Impact**: **Step**s (depth, Place; `From<&Dependent>`), and the maybes.
-- **Note** (`notes`): what of, who, what, whether that is there no more. **Status**.
+- **Declaration** (`answer::Declaration`; the store's is written `store::Declaration` where both are meant):
+  something declared, in one line: `bank.py:12  pub function save(amount)`. `From<&store::Declaration>`.
+- **Declarations**: Declarations, the first of more where more were found than asked for (`first(found, n)`);
+  its text says `nothing` of none and `these are the first n: there are more`; its JSON is a list, or `{places,
+  more}`.
+- **Users<T: User>**: what uses something, certain first, then what may by a name alone, without what is certain
+  (`new`). Two kinds of **User**: **Caller** (`bank.py:8  method pay`: a declaration that uses, and where; from a
+  Usage or a Mention) and **Suite** (a file of tests that reaches the files a change is of). What differs is said
+  by `User`: the text of none, the heading of the maybes, whether JSON leaves out none of them.
+- **Callee**: where what is used is declared, or its package or library; from a Usage, none where that is not
+  known.
+- **Note**: a store::Note and whether what it is of is there no more by that name (`new(note, declared)`, from
+  what is declared in its file now). `notes` lists it: what of, who, what, whether gone. Show and explore give
+  each as its `line()`: `ada on save: rounds down`, `ada: …` on a file, in JSON too.
+- **Detail** (`show`): Declaration, Notes, code, Users of Callers, Callees.
+- **Exploration** (`explore`, `answer::exploration`): **File**s (a path, its **Piece**s: Declaration, Notes,
+  counts of users, **Code**: `Whole`, `Parts`, `NoRoom`) and **Usage**s (`pay uses save at bank.py:8`).
+- **Impact** (`answer::impact`): **Step**s (depth, Declaration; `From<&Dependent>`), and the maybes.
+- **Status**.
 
 ### Processes
 
@@ -105,9 +111,9 @@ Index
 ├── Definition ─── Part ─── Cache
 ├── Model ─── Definition
 └── Store (store)
-Subject ─── Index, Remark, Caller, Callee, Split, Detail, Impact, Step, Place
+Subject ─── Index, Note, Caller, Callee, Users, Detail, Impact, Step, Declaration
 Question ─── Index, Subject, Budget, Answer
-Answer ─── Places, Detail, Exploration, Split<Caller>, Callee, Impact, Split<Test>, Note, Status
+Answer ─── Declarations, Detail, Exploration, Users<Caller>, Callee, Impact, Users<Suite>, Note, Status
 Watcher ─── Index, Debounce
 ```
 
@@ -126,21 +132,22 @@ Watcher ─── Index, Debounce
 No circle. Where two seemed to need each other, this is how it was undone:
 
 - A repository is found by an index in `arch/`, and an index is kept by its repository: both ask
-  `Location::is_claimed`, which knows only a directory.
+  `Location::has_arch`, which knows only a directory.
 - Files of the code leave out the index's own: the Index asks its Location, which knows no Index.
 - Whether the index moved: the Index asks `Location::of` anew.
 - Watcher tells what refresh found: `refresh` says whether it read the code; the Index knows no Watcher.
 - The answers know no Index: what is asked of one thing is in Subject, of several in `question/`.
 
 Modules: `embedding` (Definition, Part, Model), `location`, `lock`, `fingerprint`, `index`, `subject`, `answer`
-(a file for each kind and part), `question` (Question; `question/`: `explore`, `find`, `affected`, `notes`,
-`budget`), `watcher`, `debounce`.
+(a file for each kind, with the parts only it holds: `exploration`, `impact`; and one for each part several
+hold), `question` (Question; `question/`: `default`, `explore` with its Budget, `find`, `affected`, `notes`),
+`watcher` (`watcher/debounce`). A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them.
 
 ## 4. The main flows
 
 ```
 Index.open(dir, cache):
-  folder = the nearest directory from dir up to the Git top that Location.is_claimed, else that top
+  folder = the nearest directory from dir up to the Git top that Location.has_arch, else that top
   return Index.of(folder, Location.of(root, cache), cache, no model yet)
 
 Index.init(dir, cache):
@@ -156,11 +163,11 @@ Index.of(folder, location, cache, model):
 
 Index.refresh():
   files = Git's files of root, without those location.holds
-  now = Fingerprint.of(root, files, has_meaning())
+  now = Fingerprint.of(root, files, has_model())
   if store.is_of(now): return false
   with Lock.take(location):                            -- the others wait here
     if store.is_of(now): return false                  -- another read it while we waited
-    store.keep(Reading(now, the code read), the Model where has_meaning())
+    store.keep(Reading(now, the code read), the Model where has_model())
   return true
 
 Index.has_moved():  location != Location.of(root, cache)
@@ -171,20 +178,21 @@ Subject.named(index, name):
 
 Question.answer(index):
   explore(text, n):  found = index.about(text, n) or "ask in other words"
-    each found: whole = under 60 lines apart, or holding none of found
+    each found: whole = under 60 lines, or holding none of found
     left out: what a whole one of found holds; the rest, the most first: Budget.take(code) where whole, else Parts
+      (Budget: 24 000 characters)
     by file (where the first given of it comes), each file in declaration order
-    links: for each `to` of found, each use of it: the first of found that is or holds the user, and does not
+    usages: for each `to` of found, each use of it: the first of found that is or holds the user, and does not
       hold `to`; as `user uses to at place`, each text once, in the order of the text
-  about(text, n):  Places of index.about, or "ask in other words"
-  find(name, n):   store.find_called(name, n + 1): Places.first(n); none, and a `.` or `:` in it: Subject.named
+  about(text, n):  Declarations of index.about, or "ask in other words"
+  find(name, n):   store.find_called(name, n + 1): Declarations.first(n); none, and a `.` or `:` in it: Subject.named
   like(name, n):   index.about(its code, all), of its kind (function and method one), not it, not holding or held
   show(name):      Subject.detail()
   outline(file), files(dir = "."), unused(dir = "."): the store's, of the asker's path
   callers, callees, impact(depth = 3): the Subject's
-  affected(files): Split of store.reach().find_tests, find_tests_calling
+  affected(files): Users of Suites: store.reach().find_tests, find_tests_calling
   note(name, text, by): Subject.note, `noted on` its place
-  notes(dir = "."): every note under it, and whether its whole name is still declared in its file
+  notes(dir = "."): every note under it, as a Note: whether its whole name is still declared in its file
   status(): index.status()
 
 Watcher.new(index): watch root
@@ -192,7 +200,7 @@ Watcher.run(listener):
   if index.refresh() and not listener(): stop
   loop:
     first = the next change                            or stop: nothing says what changes any more
-    more = Debounce.CODE.settle(changes)               or stop
+    more = Debounce.DISK.settle(changes)               or stop
     if one of them may be of the code (none in `.git`, none location.holds; one not said is one)
       and index.refresh() and not listener(): stop
 ```
@@ -205,18 +213,18 @@ not know), schemars says each to an agent. One more: a variant, and its arm in `
 | kind | arguments | answer |
 |---|---|---|
 | `explore` | question, `max` 12 | Exploration |
-| `about` | question, `max` 12 | Places |
-| `find` | name, `max` 30 | Places |
-| `like` | name, `max` 12 | Places |
+| `about` | question, `max` 12 | Declarations |
+| `find` | name, `max` 30 | Declarations |
+| `like` | name, `max` 12 | Declarations |
 | `show` | name | Detail |
-| `outline` | file | Places |
+| `outline` | file | Declarations |
 | `files` | `within` `.` | Paths |
-| `callers` | name | Users: Split of Callers |
+| `callers` | name | Users of Callers |
 | `callees` | name | Uses: Callees |
 | `impact` | name, `depth` 3 | Impact |
-| `affected` | files | Tests: Split of Tests |
-| `unused` | `within` `.` | Places |
-| `note` | name, text, `by` (`me` on a command line, `an agent` from a tool) | Note: where |
+| `affected` | files | Tests: Users of Suites |
+| `unused` | `within` `.` | Declarations |
+| `note` | name, text, `by` (`me` on a command line, `an agent` from a tool) | Noted: where |
 | `notes` | `within` `.` | Notes |
 | `status` | none | Status |
 
@@ -246,8 +254,16 @@ as it was; or the design is not built, for the reason given.
   old one stays. The lock is on the directory. `has_moved` asks only where the index of the same root would be
   now, not whether the root itself would be found elsewhere.
 - `refresh` says whether it read the code; answers do not carry it.
-- `explore` gives what a whole one holds with it even where the whole one had no room; it tells a link by the
+- `explore` gives what a whole one holds with it even where the whole one had no room; it tells a usage by the
   first of found that is or holds the user, not the innermost, each text once in the order of the text, not each
   pair once in the order of places.
 - `like` of a file finds nothing like it (a file is no answer of `about`), and says so.
 - The `.gitignore` is written beside an index in the cache too; it hides `arch.db*`.
+- A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them: the parts of an exploration and
+  the step of an impact are in `answer/exploration.rs` and `answer/impact.rs` (`answer::exploration::Piece`,
+  `answer::impact::Step`), and explore's Budget in `question/explore.rs`, not in a directory of their own.
+- A note is one `answer::Note` whatever answer gives it: show and explore also say of each whether what it is of
+  is there no more, from what is declared in its file (one more read of the store for each thing shown), though
+  only `notes` prints it. Show and explore give each note as its line, in JSON too, as before.
+- The JSON keeps its words where the code has new ones: `sure` (certain), `used_by` (users), `links` (usages),
+  `meaning` (whether there is the model), `is` (a header), `noted` (where a note went), `places` (a cut list).

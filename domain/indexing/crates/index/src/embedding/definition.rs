@@ -12,8 +12,8 @@ pub(crate) struct Definition {
     pub(crate) name: String,
     /// The vectors of its pieces.
     pub(crate) weights: Part,
-    /// How a text is taken apart.
-    pub(crate) words: Part,
+    /// How a text is cut into pieces: its tokenizer.
+    pub(crate) tokenizer: Part,
     /// How the two are used.
     pub(crate) config: Part,
 }
@@ -33,6 +33,6 @@ impl Definition {
 
     /// Whether all its files are in `cache`: then it can be read without fetching anything.
     pub(crate) fn is_kept(&self, cache: &Cache) -> bool {
-        [&self.weights, &self.words, &self.config].iter().all(|part| part.is_kept(cache))
+        [&self.weights, &self.tokenizer, &self.config].iter().all(|part| part.is_kept(cache))
     }
 }

@@ -10,14 +10,8 @@ use source::Cache;
 use spec::DigestMap;
 
 use crate::{
-    Answer, accept, add, catalog, check,
-    describe::Descriptions,
-    forget, form,
-    gaps::{Gaps, Max},
-    lock,
-    overview::Overview,
-    place::Placement,
-    upgrade,
+    Answer, accept, add, catalog, check, describe::Descriptions, forget, form, gaps::Gaps, lock,
+    overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
@@ -52,9 +46,9 @@ pub enum Command {
     /// and what it says of nothing. What Git ignores is left out.
     Gaps {
         /// The most of each kind.
-        #[arg(long, default_value_t)]
-        #[serde(default)]
-        max: Max,
+        #[arg(long, default_value_t = most())]
+        #[serde(default = "most")]
+        max: usize,
     },
     /// List the rules and languages there are, each on one line.
     Catalog {},
@@ -98,6 +92,11 @@ const fn leave_programs() -> bool {
     true
 }
 
+/// How many lines of each kind of gap are shown at most: as many as are read at a glance.
+const fn most() -> usize {
+    100
+}
+
 impl Command {
     /// Does it in the repository `directory` is in. Downloads are kept in `cache`.
     ///
@@ -125,7 +124,11 @@ impl Command {
             Self::Lock { update } => {
                 let arch = open()?;
                 // Updated, nothing known is trusted: every module is fetched again.
-                if *update { arch.lock(&DigestMap::default()) } else { lock::relock(&arch) }?;
+                if *update {
+                    arch.save(&arch.pin(&DigestMap::default())?)
+                } else {
+                    lock::relock(&arch)
+                }?;
                 Answer::Message("locked".to_owned())
             }
             Self::Accept {} => Answer::Message(accept::accept(&open()?)?),

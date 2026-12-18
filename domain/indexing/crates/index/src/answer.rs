@@ -2,71 +2,61 @@
 
 mod callee;
 mod caller;
-mod code;
+mod declaration;
+mod declarations;
 mod detail;
-mod excerpt;
-mod exploration;
-mod impact;
-mod link;
+pub mod exploration;
+pub mod impact;
 mod note;
-mod piece;
-mod place;
-mod places;
-mod remark;
-mod split;
 mod status;
-mod step;
-mod test;
+mod suite;
+mod user;
+mod users;
 
 use std::fmt::{self, Display, Formatter};
 
 pub use callee::Callee;
 pub use caller::Caller;
-pub use code::Code;
+pub use declaration::Declaration;
+pub use declarations::Declarations;
 pub use detail::Detail;
-pub use excerpt::Excerpt;
 pub use exploration::Exploration;
 pub use impact::Impact;
-pub use link::Link;
 pub use note::Note;
-pub use piece::Piece;
-pub use place::Place;
-pub use places::Places;
-pub use remark::Remark;
 use serde::Serialize;
-pub use split::{Item, Split};
 pub use status::Status;
-pub use step::Step;
-pub use test::Test;
+pub use suite::Suite;
+pub use user::User;
+pub use users::Users;
 
 /// What a question is answered with.
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub enum Answer {
     /// Declarations, each in one line: of `about`, `find`, `like`, `outline` and `unused`.
-    Places(Places),
+    Declarations(Declarations),
     /// One thing in full: of `show`.
     Detail(Box<Detail>),
     /// What a question is about, with its code: of `explore`.
     Exploration(Exploration),
     /// What uses something: of `callers`.
-    Users(Split<Caller>),
+    Users(Users<Caller>),
     /// What something uses: of `callees`.
     Uses {
-        /// Each.
+        /// What it uses, where that is known.
         #[serde(rename = "sure")]
         callees: Vec<Callee>,
     },
     /// How far a change goes: of `impact`.
     Impact(Impact),
     /// The files with tests that a change may break: of `affected`.
-    Tests(Split<Test>),
+    Tests(Users<Suite>),
     /// The paths of files: of `files`.
     Paths(Vec<String>),
     /// All that was noted: of `notes`.
     Notes(Vec<Note>),
     /// What a note was kept on: of `note`.
-    Note {
+    Noted {
         /// Where that is.
         #[serde(rename = "noted")]
         on: String,
@@ -78,7 +68,7 @@ pub enum Answer {
 impl Display for Answer {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Places(places) => places.fmt(f),
+            Self::Declarations(declarations) => declarations.fmt(f),
             Self::Detail(detail) => detail.fmt(f),
             Self::Exploration(exploration) => exploration.fmt(f),
             Self::Users(users) => users.fmt(f),
@@ -87,7 +77,7 @@ impl Display for Answer {
             Self::Tests(tests) => tests.fmt(f),
             Self::Paths(paths) => paths.iter().try_for_each(|path| writeln!(f, "{path}")),
             Self::Notes(notes) => lines(f, notes),
-            Self::Note { on } => writeln!(f, "noted on {on}"),
+            Self::Noted { on } => writeln!(f, "noted on {on}"),
             Self::Status(status) => status.fmt(f),
         }
     }

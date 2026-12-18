@@ -21,7 +21,7 @@ fn examples_are_found_wrong() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules"))? {
         let (place, expected) = apart("examples", &rule).with_context(|| rule.clone())?;
         let arch = Arch::open(&place, &cache)?;
-        arch.lock(&DigestMap::default())?;
+        arch.save(&arch.pin(&DigestMap::default())?)?;
         let found =
             Setup::locked(&arch)?.lint(Trust::Programs).with_context(|| rule.clone())?.findings;
         let found = found.iter().map(|one| {
@@ -44,7 +44,7 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules/language"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
-        arch.lock(&DigestMap::default())?;
+        arch.save(&arch.pin(&DigestMap::default())?)?;
         let found = Setup::locked(&arch)?.lint(Trust::Nothing)?;
         let name = rule.rsplit('/').next().unwrap_or_default();
         assert_eq!(found.unasked, [name]);

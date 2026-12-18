@@ -3,14 +3,12 @@
 
 mod counts;
 mod ending;
-mod entry;
+mod files;
+mod fold;
 mod hole;
 mod imports;
 mod layers;
-mod max;
 mod section;
-
-pub(crate) use max::Max;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -20,7 +18,7 @@ use graph::File;
 use host::{Layout, Repository};
 use spec::{Instance, Lock, Spec, Stored};
 
-use self::{counts::CountMap, ending::Ending, hole::Hole, section::Section};
+use self::{hole::Hole, section::Section};
 
 /// What is left to describe, in sections: those that say nothing are left out, and each is cut.
 #[derive(Debug)]
@@ -32,7 +30,7 @@ impl Gaps {
     /// # Errors
     ///
     /// When it is not locked, or cannot be read.
-    pub(crate) fn of(arch: &Arch, max: Max) -> Result<Self> {
+    pub(crate) fn of(arch: &Arch, max: usize) -> Result<Self> {
         let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
@@ -40,7 +38,6 @@ impl Gaps {
         let placed = graph.files.iter().zip(&layout);
         let placed: Vec<(&File, &Vec<Instance>)> =
             placed.filter(|(file, _)| !own.contains(&&*file.path)).collect();
-        let files: Vec<&File> = placed.iter().map(|(file, _)| *file).collect();
         let mut sections = Hole::sections(spec.layers(), &placed);
         sections.extend([
             Section::new(
@@ -49,7 +46,10 @@ impl Gaps {
             ),
             Section::new("layers with no rule of their own", layers::unchecked(&spec)),
             Section::new("layers where no file is", layers::vacancies(&spec, &layout)),
-            Section::new("in no language of arch.spec", unread(&files)),
+            Section::new(
+                "in no language of arch.spec",
+                files::unread(placed.iter().map(|(file, _)| *file)),
+            ),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",
                 imports::unresolved(&graph),
@@ -62,13 +62,6 @@ impl Gaps {
         sections.retain(|section| !section.is_empty());
         Ok(Self(sections.into_iter().map(|section| section.cut(max)).collect()))
     }
-}
-
-/// The endings of `files` that no language of the spec reads, on one line; none when there is none.
-fn unread<'a>(files: &[&'a File]) -> Option<CountMap<Ending<'a>>> {
-    let unread = files.iter().filter(|file| file.language.is_none());
-    let endings: CountMap<Ending> = unread.map(|file| Ending::from(file.path.as_str())).collect();
-    (!endings.is_empty()).then_some(endings)
 }
 
 /// Each section; when there is none, that the spec has a place for all.

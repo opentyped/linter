@@ -7,14 +7,14 @@ use std::{
 use graph::File;
 use spec::{Chain, Instance, Layers};
 
-use super::{entry::Entry, section::Section};
+use super::{fold::Fold, section::Section};
 
-/// Where the spec has no layer for a file: at the top, or in a layer that has layers inside it, but in none of
-/// them.
+/// Where the spec has no layer for a file: outside all layers, or in a layer that has layers inside it, but in
+/// none of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Hole {
-    /// In no layer.
-    Top,
+    /// In no layer at all.
+    Outside,
     /// In the layer of this chain, and in none inside it.
     Inside(Chain),
 }
@@ -22,12 +22,12 @@ pub(super) enum Hole {
 impl Hole {
     /// Where `layers` have no place for a file in `places`; nothing when they have one.
     fn of(layers: Layers, places: &[Instance]) -> Option<Self> {
-        let Some(chain) = places.last().map(Instance::chain) else { return Some(Self::Top) };
+        let Some(chain) = places.last().map(Instance::chain) else { return Some(Self::Outside) };
         let layer = layers.get(&chain)?;
         (!layer.inner().is_empty()).then_some(Self::Inside(chain))
     }
 
-    /// A section for each hole in `layers` that some of `files` are in, each with its places, the top first: those
+    /// A section for each hole in `layers` that some of `files` are in, each with its places, outside first: those
     /// files, a directory standing for its files where all of them are in that hole.
     pub(super) fn sections(layers: Layers, files: &[(&File, &Vec<Instance>)]) -> Vec<Section> {
         let mut holes: BTreeMap<Self, Vec<&str>> = BTreeMap::new();
@@ -39,19 +39,17 @@ impl Hole {
         let all: Vec<&str> = files.iter().map(|(file, _)| file.path.as_str()).collect();
         holes
             .into_iter()
-            .map(|(hole, chosen)| Section::new(hole.to_string(), Entry::fold(&chosen, &all)))
+            .map(|(hole, chosen)| Section::new(hole.to_string(), Fold::all(&chosen, &all)))
             .collect()
     }
 }
 
-/// The top first, and then by the names of the layers, as they are written: `apps/page`.
+/// Outside first, and then by the names of the layers as they are written: `apps/page`.
 impl Ord for Hole {
     fn cmp(&self, other: &Self) -> Ordering {
         match (self, other) {
-            (Self::Top, Self::Top) => Ordering::Equal,
-            (Self::Top, Self::Inside(_)) => Ordering::Less,
-            (Self::Inside(_), Self::Top) => Ordering::Greater,
-            (Self::Inside(one), Self::Inside(other)) => one.to_string().cmp(&other.to_string()),
+            (Self::Inside(one), Self::Inside(other)) => written(one).cmp(written(other)),
+            _ => matches!(self, Self::Inside(_)).cmp(&matches!(other, Self::Inside(_))),
         }
     }
 }
@@ -66,8 +64,38 @@ impl PartialOrd for Hole {
 impl Display for Hole {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Top => f.write_str("in no layer"),
+            Self::Outside => f.write_str("in no layer"),
             Self::Inside(chain) => write!(f, "in `{chain}`, and in no layer inside it"),
         }
+    }
+}
+
+/// The characters of `chain` as it is written, `apps/page`, one at a time: its text, without making one.
+fn written(chain: &Chain) -> impl Iterator<Item = char> {
+    let names = chain.names().iter().enumerate();
+    names.flat_map(|(at, name)| (at > 0).then_some('/').into_iter().chain(name.as_str().chars()))
+}
+
+#[cfg(test)]
+mod tests {
+    use spec::Name;
+
+    use super::Hole;
+
+    #[test]
+    fn outside_first_then_by_the_names_as_written() {
+        let inside = |names: &[&str]| Hole::Inside(names.iter().copied().map(Name::from).collect());
+        let mut holes =
+            [inside(&["ui", "x"]), inside(&["ui-kit"]), Hole::Outside, inside(&["api"])];
+        holes.sort();
+        assert_eq!(
+            holes.map(|hole| hole.to_string()),
+            [
+                "in no layer",
+                "in `api`, and in no layer inside it",
+                "in `ui-kit`, and in no layer inside it",
+                "in `ui/x`, and in no layer inside it",
+            ]
+        );
     }
 }

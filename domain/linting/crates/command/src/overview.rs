@@ -1,8 +1,8 @@
 //! The whole project at once: its layers, what each is for, how large it is and what it uses.
 
+mod directory;
 mod extent;
 mod size;
-mod top;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,12 +13,12 @@ use anyhow::Result;
 use arch::{Arch, Setup};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use host::{Layout, Repository};
-use spec::{Chain, Description, Glob, Instance, Layer, Spec};
+use spec::{Chain, Glob, Instance, Layer, Spec};
 
-use self::{extent::Extent, size::Size, top::Top};
+use self::{directory::Directory, extent::Extent, size::Size};
 
 /// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
-/// what is in no layer, by where it is at the top; and how much the spec ignores.
+/// what is in no layer, by its top directory; and how much the spec ignores.
 #[derive(Debug)]
 pub struct Overview {
     /// The spec, whose layers are told as it nests them.
@@ -27,8 +27,8 @@ pub struct Overview {
     extents: BTreeMap<Chain, Extent>,
     /// The layers each uses, by its chain: where the layers of a file of it and of one it uses part.
     uses: BTreeMap<Chain, BTreeSet<Chain>>,
-    /// How large what is in no layer is, by where it is at the top.
-    tops: BTreeMap<Top, Size>,
+    /// How large what is in no layer is, by its top directory.
+    unlayered: BTreeMap<Directory, Size>,
     /// How many files the spec ignores.
     ignored: usize,
 }
@@ -46,7 +46,7 @@ impl Overview {
             spec,
             extents: BTreeMap::new(),
             uses: BTreeMap::new(),
-            tops: BTreeMap::new(),
+            unlayered: BTreeMap::new(),
             ignored: graph.ignored.len(),
         };
         for (file, places) in graph.files.iter().zip(&layout) {
@@ -60,10 +60,10 @@ impl Overview {
         Ok(overview)
     }
 
-    /// Counts the file at `path`, of `lines`, in each layer of `places`, or at its top when it is in none.
+    /// Counts the file at `path`, of `lines`, in each layer of `places`, or in its top directory when it is in none.
     fn add(&mut self, path: &str, places: &[Instance], lines: usize) {
         if places.is_empty() {
-            self.tops.entry(Top::from(path)).or_default().add(lines);
+            self.unlayered.entry(Directory::from(path)).or_default().add(lines);
         }
         for instance in places {
             self.extents.entry(instance.chain()).or_default().add(&instance.path, lines);
@@ -80,11 +80,11 @@ impl Overview {
         if paths != [name] {
             write!(f, " {}", paths.join(" "))?;
         }
-        // Only where it says so: a layer inside it is as general, and does not say it again.
-        if let Some(level) = layer.description().and_then(Description::level) {
-            write!(f, " [{level}]")?;
-        }
         if let Some(description) = layer.description() {
+            // Only where it says so: a layer inside it is as general, and does not say it again.
+            if let Some(level) = description.level() {
+                write!(f, " [{level}]")?;
+            }
             write!(f, ": {}", description.what())?;
         }
         let several = paths.iter().any(|path| path.contains('*'));
@@ -134,7 +134,8 @@ fn uses<'a>(
 }
 
 /// Where the layers of a file, `from`, and of one it uses, `to`, part: the chain of the layer of each there. Nothing
-/// when either is in no layer there, as within one layer, or in none.
+/// where they do not part: both are within one layer, the layer of one is inside that of the other, or one is in
+/// no layer.
 fn parting(from: &[Instance], to: &[Instance]) -> Option<(Chain, Chain)> {
     let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
     Some((from.get(same)?.chain(), to.get(same)?.chain()))
@@ -146,11 +147,11 @@ impl Display for Overview {
         for (chain, layer) in self.spec.layers().all() {
             self.line(f, &chain, layer)?;
         }
-        if !self.tops.is_empty() {
+        if !self.unlayered.is_empty() {
             writeln!(f, "in no layer:")?;
         }
-        for (top, size) in &self.tops {
-            writeln!(f, "  {top} ({size})")?;
+        for (directory, size) in &self.unlayered {
+            writeln!(f, "  {directory} ({size})")?;
         }
         if self.ignored > 0 {
             writeln!(f, "not looked at, as arch.spec says: {} files", self.ignored)?;
