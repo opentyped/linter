@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Setup};
+use arch::{Arch, Linter};
 use git2::Repository;
 use host::{Finding, Line, Trust};
 use source::Cache;
@@ -1243,7 +1243,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         }
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;
-        let report = Setup::locked(&arch)?.lint(Trust::Programs)?;
+        let report = Linter::locked(&arch)?.lint(Trust::Programs)?;
         let about = report.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
         if about.clone().map(at).ne(expected.iter().copied()) {

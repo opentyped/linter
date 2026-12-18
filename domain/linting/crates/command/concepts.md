@@ -16,7 +16,7 @@ The architecture below is not designed here. This crate asks it for these:
 - What of `arch` changes a repository: `Arch::init`, `add`, `replace` (other addresses for modules the spec names),
   `pin` (the lock of the spec, as what is known has it, a `DigestMap`; `save` keeps it) and `arch::upgrade` (moves a
   spec from before 0.1.4 into `arch/`).
-- `arch::Setup`: the spec read with what it names, as it is locked (`locked`) or as it was last locked
+- `arch::Linter`: the spec read with what it names, as it is locked (`locked`) or as it was last locked
   (`last_locked`). It reads the project (`repository`: a `host::Repository`, the `Spec` and its `graph::Graph`),
   gives what every check finds (`lint`) and that with what was accepted set aside and the spec held to its form
   (`check`), what a rule or language the spec names says of itself (`describe`), and a path as the languages see it
@@ -27,11 +27,11 @@ The architecture below is not designed here. This crate asks it for these:
   `narrow(paths)` keeps what is about the paths asked, and always what is about `arch/arch.spec`. `Trust` says
   whether rules that run programs are asked. `Layout`: the layers each file of the graph is in, in the graph's
   order (`of(file)`, and iterated), with the files as layers see them (`files`).
-- `spec`: `Spec` (its layers, checks, ignores, tests, modules), `Layers` with `place(file)` (the `layer::Instance`s of
-  a file, outermost first: layer, path, level, and its `chain`), `get(chain)`, `all()` (each layer with its chain, those
-  inside it right after it) and `vacancies(files)` (each `layer::Vacancy`: a path of a layer no file is in, with its
-  layer's chain); `Layer`, `layer::Chain` (names of layers one inside the other), `Check`, `Draft` (a spec as written,
-  read without its modules), `Glossary` (what arch.spec's own words say).
+- `spec`: `Spec` (its layers, checks, ignores, tests, modules; `finished()` where each check must name a rule it
+  declares), `Layers` with `place(file)` (the `layer::Instance`s of a file, outermost first: layer, path, level, and its
+  `chain`), `get(chain)`, `all()` (each layer with its chain, those inside it right after it) and `vacancies(files)`
+  (each `layer::Vacancy`: a path of a layer no file is in, with its layer's chain); `Layer`, `layer::Chain` (names of
+  layers one inside the other), `Check`, `Glossary` (what arch.spec's own words say).
 - `graph::Graph`: the files (each with its language, if one reads it), their nodes and references, the packages
   and what was ignored.
 
@@ -154,7 +154,7 @@ Ending ─→ CountMap ─→ Fold ─→ Hole ─→ Section
 Size ─→ Extent;  Size, Directory ─→ Overview ←─ Layout*, Spec*, Graph*               │
 Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                       ├─→ Answer
 Entry* ─→ catalog::Line ─→ catalog::Lines;  Example*, Origin ─→ Description ─→ Descriptions
-Draft* ─→ Addition;  Report* ─→ check::text;  Message                                ┘
+Spec* ─→ Addition;   Report* ─→ check::text;  Message                                ┘
 lock::relock ←─ add, form, upgrade
 Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/mcp (Agent)   (* = from below)
 ```
@@ -217,11 +217,11 @@ agent (tool, arguments, cache):                       -- apps/mcp
 check(paths, trust):
   arch ← Arch.open(dir)                                  -- no spec
   within ← each path p: arch.folder.existing(p)          -- outside, or not there
-  report ← Setup.locked(arch).check(trust); report.narrow(within)   -- not locked
+  report ← Linter.locked(arch).check(trust); report.narrow(within)   -- not locked
   Report(report)
 
 Overview.of(arch):
-  repository ← Setup.locked(arch).repository()           -- not locked
+  repository ← Linter.locked(arch).repository()           -- not locked
   layout ← Layout(spec, graph)                           -- each file placed once
   for each file f with its places, of lines(f):
     no places → unlayered[Directory(f)].add(lines)
@@ -231,14 +231,14 @@ Overview.of(arch):
   ignored ← how many files the spec ignores
 
 Gaps.of(arch, max):
-  repository ← Setup.locked(arch).repository(); layout ← Layout(spec, graph)
+  repository ← Linter.locked(arch).repository(); layout ← Layout(spec, graph)
   placed ← each file with its places, but the spec's three
   sections ← Hole.sections(layers, placed)               -- by hole, outside first; Fold.all(chosen, placed)
            + [undescribed, unchecked, vacancies, files.unread, unresolved imports, unlocated imports]
   Gaps(sections not empty, each cut(max))
 
 Placement.of(arch, written):
-  path ← arch.folder.path(written); places ← spec.layers.place(Setup.last_locked(arch).file(path))
+  path ← arch.folder.path(written); places ← spec.layers.place(Linter.last_locked(arch).file(path))
   layers ← each place p, an Enclosure: (name [level], p.path, checks of exactly p.chain)
   Placement(path, layers, checks of the top, Exemption: ignored, else test, else none)
 
@@ -246,7 +246,7 @@ Descriptions.of(dir, names):
   arch ← Arch.find(dir), or none; catalog ← Catalog.own(), or none
   each name n:
     n is "arch.spec"                   → glossary text, Origin Spec
-    Setup.last_locked(arch) describes n as words → words, the release's example, Spec
+    Linter.last_locked(arch) describes n as words → words, the release's example, Spec
     arch names nothing called n, release has n → release's words and example, Release(none)
     reading what arch names fails (why), release has n → release's words and example, Release(why)
     it fails, and the release has nothing → the error
@@ -264,8 +264,8 @@ lock: update ? arch.save(arch.pin(nothing known)) : lock.relock(arch)     -- "lo
 fmt:  form.write: arch.rewrite(spec.format(text)) is nothing new → "it is written so already";
       else relock → "written in its form, and locked"
 init: arch.init(dir, Catalog.released(), cache) → the text it wrote
-accept: accepted ← all Setup.locked(arch).lint(programs) finds; save it → "n problems are accepted"
-forget: left ← what Setup.locked(arch).check(programs) knows as accepted; save it → "n problems are still accepted"
+accept: accepted ← all Linter.locked(arch).lint(programs) finds; save it → "n problems are accepted"
+forget: left ← what Linter.locked(arch).check(programs) knows as accepted; save it → "n problems are still accepted"
 
 upgrade(dir):
   moved ← arch.upgrade(dir); arch ← Arch.open(dir); arch.locked()

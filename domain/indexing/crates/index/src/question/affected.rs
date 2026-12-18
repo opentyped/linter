@@ -9,7 +9,10 @@ use crate::{
 /// of a name alone.
 pub(crate) fn answer(index: &Index, files: &[String]) -> Result<Users<Suite>> {
     let paths = files.iter().map(|file| index.root.existing(file)).collect::<Result<Vec<_>>>()?;
-    let reach = index.store.reach();
+    let dependents = index.store.dependents();
     let suites = |paths: Vec<String>| paths.into_iter().map(Suite::from).collect();
-    Ok(Users::new(suites(reach.find_tests(&paths)?), suites(reach.find_tests_mentioning(&paths)?)))
+    Ok(Users::new(
+        suites(dependents.find_tests(&paths)?),
+        suites(dependents.find_tests_mentioning(&paths)?),
+    ))
 }

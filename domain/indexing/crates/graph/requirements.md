@@ -51,8 +51,7 @@ search and the page are made of.
 - **One line of a declaration**: `pub method save(conn: &Conn, count: u32): u32`, `pub class Shop is Store { id: u32 }`.
 - **Texts**: one for each declaration that is no test, no field, member of an enum or variable, and in no function;
   its name with the one around it, and its file's path with its lines and the attributes and comments right above,
-  less the lines of those inside it that have their own and of test code. Its words: those of the name, three times,
-  then those of the text; `save_wallet` is `save_wallet`, `save` and `wallet`. Questions are cut into words alike.
+  less the lines of those inside it that have their own and of test code.
 - **Mentions**: each name of a declaration written in code outside comments, where no declaration starts by that
   name on that line and no reference there leads to one of that name; one by innermost declaration and name, called
   where any is followed by `(` (`println!(` too).

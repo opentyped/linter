@@ -47,8 +47,8 @@ pub struct Dependent {
     pub(crate) declaration: Declaration,
 }
 
-impl From<&store::reach::Dependent> for Dependent {
-    fn from(dependent: &store::reach::Dependent) -> Self {
+impl From<&store::dependents::Dependent> for Dependent {
+    fn from(dependent: &store::dependents::Dependent) -> Self {
         Self { depth: dependent.depth, declaration: Declaration::from(&dependent.declaration) }
     }
 }

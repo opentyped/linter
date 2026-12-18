@@ -6,23 +6,22 @@
 
 mod coupling;
 mod declaration;
+mod document;
 mod file;
 mod graph;
-mod link;
+mod linking;
 mod mention;
 mod module;
-mod occurrence;
 mod package;
-mod read;
 mod reference;
 mod resolve;
-mod search;
-mod signature;
 mod symbol;
+mod text;
 mod unit;
 
 pub use coupling::{Tie, Ties};
 pub use declaration::{Declaration, ParamType, Types};
+pub use document::Document;
 pub use file::File;
 pub use graph::Graph;
 pub use lang::{
@@ -35,4 +34,3 @@ pub use lang::{
 pub use mention::Mention;
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};
-pub use search::{Document, Terms};

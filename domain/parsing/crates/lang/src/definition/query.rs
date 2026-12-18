@@ -12,23 +12,23 @@ use crate::unit::declaration::Kind;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Query {
     /// Its patterns, as written.
-    pub text: String,
+    pub(crate) text: String,
     /// The kinds and shapes it has no syntax for. Every other has to be in the query.
     #[serde(default)]
-    pub without: Vec<String>,
+    pub(crate) without: Vec<String>,
     /// The kinds it has, but not each of by syntax alone: a field may be whatever some
     /// method gives the object. What counts them, or asks for none, has no answer.
     #[serde(default)]
-    pub partial: Vec<Kind>,
+    pub(crate) partial: Vec<Kind>,
     /// Whether a function may be written in parts, one right after another: those of one name that
     /// take as many parameters are one.
     #[serde(default)]
-    pub clauses: bool,
+    pub(crate) clauses: bool,
     /// What a name or an import may be written between that is no part of it: `:` of `total: 0`.
     #[serde(default)]
-    pub marks: String,
+    pub(crate) marks: String,
     /// What ends a comment that has an end of its own.
-    pub closing: Option<String>,
+    pub(crate) closing: Option<String>,
 }
 
 impl fmt::Display for Query {

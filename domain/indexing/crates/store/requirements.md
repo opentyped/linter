@@ -20,7 +20,7 @@ the architects, which read and forget notes and list the files of a directory.
     or unknown. A use may name a file and nothing in it: `import bank`, `./wallet`.
   - Mentions: where a name is written and it is not known of what (`w.pay()` of a value nobody types), by whom, on
     which line, and whether it is called there.
-  - Texts: of each declaration, its text, and its words as often as each counts.
+  - Texts: of each declaration, its name with the one around it, and its text.
 - Optionally, a model of meaning: a name, and for texts a vector each.
 - Questions, as below; a question in words, of which the model, when there is one, makes the vector.
 - Notes: of a file, the whole name in it (`Wallet.save`; none for the file itself), who wrote it, and the text.
@@ -84,12 +84,13 @@ left out: `Wallet.save`; a file's is empty.
   all that is declared in them, and at who uses one of them as a whole (`import bank`). A test is test code, or
   anything in a file of tests; a file of tests given is among them. Asked to, it also goes from a function or a
   method to where its name is called and it is not known of what.
-- **About** a question (at most so many): declarations by their words and, with a vector, by meaning. A declaration
-  that has any word of the question is found, whatever form the word has (`keeping` finds `keeps`); nothing in a
-  question tells the search what to do: `OR` and `NOT` are words. One where those words count more ranks higher; by
-  meaning, the nearest rank higher. What both rank high comes first, and one rises with others in its file that
-  are found; ties as declared. Files and impls are not given: what is in them is. A question of no words finds
-  nothing by words; nothing kept finds nothing.
+- **About** a question (at most so many): declarations by their words and, with a vector, by meaning. A declaration's
+  words are those of its name, three times, then those of its text; `save_wallet` is `save_wallet`, `save` and `wallet`;
+  a question is cut into words alike. A declaration that has any word of the question is found, whatever form the word
+  has (`keeping` finds `keeps`); nothing in a question tells the search what to do: `OR` and `NOT` are words. One where
+  those words count more ranks higher; by meaning, the nearest rank higher. What both rank high comes first, and one
+  rises with others in its file that are found; ties as declared. Files and impls are not given: what is in them is. A
+  question of no words finds nothing by words; nothing kept finds nothing.
 - **Notes**: of a file, in the order noted; every note on a file under a directory (none is all), by path, then as
   noted; or those of one who wrote them. Where one is: `bank.py:Wallet.save`, or the path alone. Forgetting those
   of one writer on some files forgets all theirs there, and nobody else's.

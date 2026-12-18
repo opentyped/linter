@@ -1,6 +1,6 @@
 use setting::Setting;
 
-use crate::{layer::Chain, line::Line, name::Name, node::Node, refusal::Refusal, scope::Scope};
+use crate::{document::Node, layer::Chain, line::Line, name::Name, refusal::Refusal, scope::Scope};
 
 /// A line a rule judges: the rule's name, what the line gives it, the layers around it, and where it does not hold.
 #[derive(Clone, Debug)]

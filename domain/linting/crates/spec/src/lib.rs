@@ -2,10 +2,8 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
-mod address;
 mod check;
 mod document;
-mod draft;
 mod form;
 mod glob;
 mod globs;
@@ -15,9 +13,8 @@ pub mod layer;
 mod layers;
 mod line;
 mod lock;
-mod module;
+pub mod module;
 mod name;
-mod node;
 mod path;
 mod quoted;
 mod refusal;
@@ -29,9 +26,7 @@ mod spec;
 mod stored;
 
 pub use add::{Added, add};
-pub use address::Address;
 pub use check::Check;
-pub use draft::Draft;
 pub use form::format;
 pub use glob::Glob;
 pub use globs::Globs;

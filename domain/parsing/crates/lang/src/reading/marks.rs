@@ -26,8 +26,7 @@ pub(crate) fn marked(mark: Node<'_>, declares: impl Fn(Node) -> bool) -> Option<
 /// The test code of a file, as `matches` mark it, `declares` telling which syntax is a
 /// declaration: what a test mark is said `@of`, else what it is written on.
 pub(crate) fn test_code(matches: &Matches, declares: impl Fn(Node) -> bool + Copy) -> Spans {
-    let said = matches.said().into_iter();
-    let marks = said.filter(|(_, capture, _)| *capture == Capture::Test);
+    let marks = matches.said().filter(|(_, capture, _)| *capture == Capture::Test);
     let marked =
         marks.filter_map(|(one, _, mark)| one.get(Capture::Of).or_else(|| marked(mark, declares)));
     marked.map(|node| node.byte_range().into()).collect()
