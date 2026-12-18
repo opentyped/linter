@@ -32,11 +32,6 @@ fn query() -> SelectStatement {
         .take()
 }
 
-/// Whether a declaration is of a kind that `is` says.
-fn is_kind(is: impl Fn(Kind) -> bool + 'static) -> Expr {
-    Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind)).is_in(declaration::kinds(is))
-}
-
 /// Whether a declaration is in the file at `path`.
 fn is_in(path: &str) -> Expr {
     Expr::col((FileColumn::Table, FileColumn::Path)).eq(path)
@@ -85,7 +80,9 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(own().binary(SqliteBinOper::Glob, glob))
-            .and_where(is_kind(|kind| kind == Kind::Impl).not())
+            .and_where(
+                declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::Impl).not(),
+            )
             .order_by_expr(own().ne(name), Order::Asc)
             .order_by_expr(Expr::SubQuery(None, Box::new(times.into())), Order::Desc)
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc)
@@ -101,7 +98,8 @@ impl Declarations<'_> {
     /// When there is none, or several.
     pub fn get_named(&self, name: &str) -> Result<Declaration> {
         let mut file = query();
-        file.and_where(is_in(name)).and_where(is_kind(|kind| kind == Kind::File));
+        file.and_where(is_in(name))
+            .and_where(declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File));
         if let Some(file) = self.find(&file)?.pop() {
             return Ok(file);
         }
@@ -117,7 +115,12 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(is_called)
-            .and_where(is_kind(|kind| Self::CONTAINERS.contains(&kind)).not())
+            .and_where(
+                declaration::is_kind(DeclarationColumn::Table, |kind| {
+                    Self::CONTAINERS.contains(&kind)
+                })
+                .not(),
+            )
             .and_where_option((!path.is_empty()).then(|| is_in(path)))
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
         let mut found = self.find(&query)?;
@@ -149,8 +152,10 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(is_in(path))
-            .and_where(is_kind(|kind| kind == Kind::File).not())
-            .and_where(is_kind(Kind::is_member).not())
+            .and_where(
+                declaration::is_kind(DeclarationColumn::Table, |kind| kind == Kind::File).not(),
+            )
+            .and_where(declaration::is_kind(DeclarationColumn::Table, Kind::is_member).not())
             .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
         self.find(&query)
     }
@@ -216,7 +221,7 @@ impl Declarations<'_> {
         let mut query = query();
         query
             .and_where(directory.has((FileColumn::Table, FileColumn::Path)))
-            .and_where(is_kind(left_out).not())
+            .and_where(declaration::is_kind(DeclarationColumn::Table, left_out).not())
             .and_where(is(DeclarationColumn::Test).not())
             .and_where(Expr::col((FileColumn::Table, FileColumn::Test)).eq(false))
             .and_where(is(DeclarationColumn::Implementing).not())

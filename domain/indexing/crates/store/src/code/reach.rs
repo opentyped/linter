@@ -74,10 +74,8 @@ fn users() -> SelectStatement {
 /// What holds what is reached as a part: a type its field, a function what is in it.
 fn holders() -> SelectStatement {
     let holder = Alias::new("holder").into_iden();
-    let holder_kind = Expr::col((holder.clone(), DeclarationColumn::Kind.into_iden()));
-    let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
-    let is_member = kind.is_in(declaration::kinds(Kind::is_member));
-    let in_callable = holder_kind.is_in(declaration::kinds(Kind::is_callable));
+    let is_member = declaration::is_kind(DeclarationColumn::Table, Kind::is_member);
+    let in_callable = declaration::is_kind(holder.clone(), Kind::is_callable);
     Query::select()
         .column((DeclarationColumn::Table, DeclarationColumn::Parent))
         .from(DeclarationColumn::Table)
@@ -96,7 +94,6 @@ fn holders() -> SelectStatement {
 /// Who mentions a function or a method that is reached: calls it by its name alone, on a value nobody says the
 /// type of.
 fn mentioners() -> SelectStatement {
-    let kind = Expr::col((DeclarationColumn::Table, DeclarationColumn::Kind));
     let same = Expr::col((MentionColumn::Table, MentionColumn::Name))
         .equals((DeclarationColumn::Table, DeclarationColumn::Name));
     Query::select()
@@ -104,7 +101,7 @@ fn mentioners() -> SelectStatement {
         .from(DeclarationColumn::Table)
         .inner_join(ReachedColumn::Table, is_reached())
         .inner_join(MentionColumn::Table, same)
-        .and_where(kind.is_in(declaration::kinds(Kind::is_callable)))
+        .and_where(declaration::is_kind(DeclarationColumn::Table, Kind::is_callable))
         .and_where(Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true))
         .take()
 }

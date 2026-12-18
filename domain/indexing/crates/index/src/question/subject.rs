@@ -106,7 +106,7 @@ impl<'a> Subject<'a> {
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {
-            let same = other.kind == one.kind || one.is_callable() && other.is_callable();
+            let same = other.kind == one.kind || one.kind.is_callable() && other.kind.is_callable();
             same && other.id != one.id && !one.holds(other) && !other.holds(one)
         });
         let found: Vec<Declaration> = found.take(max).collect();

@@ -28,7 +28,7 @@ impl Mentions<'_> {
             return Ok(Vec::new());
         }
         let all = Self::named(one);
-        if one.is_callable() {
+        if one.kind.is_callable() {
             let is_called = Expr::col((MentionColumn::Table, MentionColumn::Called)).eq(true);
             let called = self.find(&all.clone().and_where(is_called).take())?;
             if !called.is_empty() {

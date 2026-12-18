@@ -47,12 +47,6 @@ impl Declaration {
         format!("{}:{}", self.path, self.span.first)
     }
 
-    /// Whether it can be called: a function or a method.
-    #[must_use]
-    pub fn is_callable(&self) -> bool {
-        self.kind.is_callable()
-    }
-
     /// Whether `other` is in it.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
@@ -118,9 +112,10 @@ impl From<Id> for Value {
     }
 }
 
-/// The kinds that `is` says, as a query writes them.
-pub(crate) fn kinds(is: impl Fn(Kind) -> bool) -> impl Iterator<Item = &'static str> {
-    Kind::VARIANTS.iter().copied().filter(move |kind| is(*kind)).map(<&str>::from)
+/// Whether the declaration that `table` stands for in a query is of a kind that `is` says.
+pub(crate) fn is_kind(table: impl IntoIden, is: impl Fn(Kind) -> bool) -> Expr {
+    let kinds = Kind::VARIANTS.iter().copied().filter(|kind| is(*kind)).map(<&str>::from);
+    Expr::col((table.into_iden(), DeclarationColumn::Kind.into_iden())).is_in(kinds)
 }
 
 /// The table declarations are kept in, and its columns.
