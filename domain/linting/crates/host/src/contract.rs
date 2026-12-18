@@ -1,4 +1,5 @@
-//! The types of `rule.wit`, and how those of the graph, the spec and manifests become them.
+//! The contract a rule is built for: the types of `rule.wit`, and how those of the graph, the
+//! spec and manifests become them.
 
 use spec::layer;
 

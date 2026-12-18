@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::{Check, Rule};
 
 use crate::{
-    bindings::Request, judge::judge, layout::Layout, module::map::ModuleMap, report::Report,
+    contract::Request, judge::judge, layout::Layout, module::map::ModuleMap, report::Report,
     repository::Repository, trust::Trust, verdict::Verdict,
 };
 

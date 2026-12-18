@@ -4,7 +4,7 @@
 //! itself: no writing, no network, no environment. A program it runs is the system's, run as
 //! the person would run it.
 
-mod bindings;
+mod contract;
 mod guest;
 mod judge;
 mod layout;

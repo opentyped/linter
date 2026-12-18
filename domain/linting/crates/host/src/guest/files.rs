@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    bindings::opentyped::linter::files::{Host, Place},
+    contract::opentyped::linter::files::{Host, Place},
     layout::Layout,
     repository::Repository,
 };

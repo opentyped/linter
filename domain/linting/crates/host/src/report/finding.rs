@@ -3,7 +3,7 @@ use spec::{Check, Spec};
 use ts_rs::TS;
 
 use super::line::Line;
-use crate::bindings;
+use crate::contract;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
 /// they are told in.
@@ -47,7 +47,7 @@ impl Finding {
 
     /// What `check` found, as its rule says it: of no path is of the whole repository, and of
     /// arch.spec is at the check's line.
-    pub(crate) fn placed(found: bindings::Finding, check: &Check) -> Self {
+    pub(crate) fn placed(found: contract::Finding, check: &Check) -> Self {
         let line = Line::from(check.line());
         let of_spec = found.path == Spec::FILE;
         let path = if found.path.is_empty() { ".".to_owned() } else { found.path };

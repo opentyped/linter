@@ -1,6 +1,6 @@
 use spec::rule::Permission;
 
-use crate::bindings::Finding;
+use crate::contract::Finding;
 
 /// What a check's rule found on its request, and the commands it asked for.
 pub(crate) struct Verdict {

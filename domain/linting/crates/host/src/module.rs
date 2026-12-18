@@ -13,7 +13,7 @@ use wasmtime_wasi::p2::add_to_linker_sync;
 
 use self::rejection::Rejection;
 use crate::{
-    bindings::{Request, Rule, RulePre},
+    contract::{Request, Rule, RulePre},
     guest::Guest,
     layout::Layout,
     repository::Repository,

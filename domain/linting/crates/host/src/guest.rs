@@ -14,7 +14,7 @@ use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
 use self::{code::Code, files::Files, packages::Packages, process::Process};
-use crate::{bindings::opentyped::linter, layout::Layout, repository::Repository};
+use crate::{contract::opentyped::linter, layout::Layout, repository::Repository};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface
