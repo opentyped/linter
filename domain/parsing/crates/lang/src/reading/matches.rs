@@ -1,7 +1,11 @@
 //! What a dialect's query found in a tree.
 
-use std::{cmp::Reverse, collections::HashMap};
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+};
 
+use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use crate::{
@@ -111,19 +115,30 @@ impl<'t> Matches<'t> {
         said
     }
 
-    /// Each name captured as a reference, what it stands for, and its match: in the order they
-    /// start, and of one syntax that patterns see less and more of, the widest.
+    /// Each name captured as a reference, what it stands for, and its match, in the order they
+    /// start: of a syntax that patterns see less and more of, the widest, and of as wide the first
+    /// role `Role` declares; and no part of a wider one captured too.
     pub(crate) fn references(&self) -> Vec<(Role, &Match<'t>, Node<'t>)> {
-        let roles = [Role::Value, Role::Type, Role::Member, Role::MemberOrValue].into_iter();
-        let captured = |role| {
+        let each = |&role| {
             self.captured(Capture::Reference(role)).map(move |(one, node)| (role, one, node))
         };
-        let mut all: Vec<_> = roles.flat_map(captured).collect();
-        all.sort_by_key(|(_, one, node)| {
+        let mut all: Vec<_> = Role::VARIANTS.iter().flat_map(each).collect();
+        let captured: HashSet<usize> = all.iter().map(|(.., node)| node.id()).collect();
+        // What holds another comes before it: the same syntax again, or a part of it, is after.
+        all.sort_by_key(|(role, one, node)| {
             let bytes = one.bytes(*node);
-            (bytes.start, Reverse(bytes.end))
+            (bytes.start, Reverse(bytes.end), *role)
         });
         all.dedup_by_key(|(.., node)| node.id());
+        // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking up is
+        // slow, so only from inside another.
+        let mut end = 0;
+        all.retain(|(_, one, node)| {
+            let bytes = one.bytes(*node);
+            let inside = bytes.end <= end;
+            end = end.max(bytes.end);
+            !inside || !node.parent().is_some_and(|outer| captured.contains(&outer.id()))
+        });
         all
     }
 

@@ -28,31 +28,21 @@ pub(crate) fn references(
     references
 }
 
-/// What code names: not a name being given, a part of a wider name, or what is in an import.
+/// What code names, the widest of each syntax: not a name being given, or what is in an import.
 fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Reference> {
-    let references = matches.references();
-    let captured: HashSet<usize> = references.iter().map(|(.., node)| node.id()).collect();
     let given = matches.captures().filter(|(_, capture, _)| matches!(capture, Capture::Local(_)));
     let given: HashSet<usize> = given.map(|(.., node)| node.id()).collect();
     let imports = matches.spans(Capture::Import);
-    // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking up is slow,
-    // so only from inside another.
-    let mut end = 0;
-    let mut is_part = |node: Node, bytes: Span| {
-        let inside = bytes.end <= end;
-        end = end.max(bytes.end);
-        inside && node.parent().is_some_and(|outer| captured.contains(&outer.id()))
-    };
-    let used = references.into_iter().filter(|(_, one, node)| {
-        let bytes = one.bytes(*node);
-        !given.contains(&node.id()) && !is_part(*node, bytes) && !imports.hold(bytes)
-    });
     let (extended, receivers) =
         (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
     let reference = |(role, one, node): (Role, &Match, Node)| {
         let start = start(role, one.bytes(node), &extended, &receivers);
         Reference { start, ..reference(text, role, one, node, declarations) }
     };
+    let used = matches
+        .references()
+        .into_iter()
+        .filter(|(_, one, node)| !given.contains(&node.id()) && !imports.hold(one.bytes(*node)));
     used.map(reference).collect()
 }
 

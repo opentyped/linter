@@ -1,5 +1,7 @@
 //! A name a file uses, and how it is looked up.
 
+use strum::VariantArray;
+
 use super::Numbered;
 use crate::{DeclarationId, Name, Point};
 
@@ -27,8 +29,9 @@ impl Numbered for Reference {
 }
 
 /// What a name stands for where it is written, and so what it is looked for as. A parameter
-/// `wallet` hides no type `wallet`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// `wallet` hides no type `wallet`. Where one syntax is captured as two, the one first here
+/// counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, VariantArray)]
 pub enum Role {
     /// A value: a function, a variable, a constant.
     Value,
