@@ -1,4 +1,10 @@
-use crate::{Dependency, Offer, Path, bindings::opentyped::linter::packages};
+//! What a package needs, as a file says it.
+
+mod offer;
+
+pub use offer::Offer;
+
+use crate::{Dependency, Path, bindings::opentyped::linter::packages};
 
 /// A file that says what a package needs: nothing, when the file is none.
 #[derive(Clone, Debug, PartialEq, Eq)]

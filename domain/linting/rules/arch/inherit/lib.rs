@@ -9,7 +9,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Dependency, Finding, Offer, Place, Programs, Repository, Verdict, dependency};
+use sdk::{
+    Config, Dependency, Finding, Place, Programs, Repository, Verdict, dependency, manifest,
+};
 
 fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
@@ -38,7 +40,7 @@ fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Ve
 }
 
 /// The one of `offers` that `one` is, or could be.
-fn has<'a>(offers: &'a [Offer], one: &Dependency) -> Option<&'a Offer> {
+fn has<'a>(offers: &'a [manifest::Offer], one: &Dependency) -> Option<&'a manifest::Offer> {
     offers.iter().find(|offer| match &one.inherited {
         Some(name) => offer.name == *name,
         // What will do for who takes it is a range of its own.
