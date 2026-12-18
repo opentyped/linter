@@ -35,12 +35,16 @@ fn import(
     let (out, read): (Vec<_>, Vec<_>) = Specifier::read(&text, modules)
         .into_iter()
         .partition(|one| one.alias.as_ref().is_some_and(|name| modules.names.all.contains(name)));
-    let said = Said::of(source, one, &out);
+    let selection = Selection::of(source, one, &out);
     let import = |specifier: Specifier| Import {
         declaration: declarations.around(node),
         point: node.into(),
-        gives: said.gives(source, &specifier),
-        path: Path { text: specifier.path, member: said.member.clone(), rooted: specifier.rooted },
+        gives: selection.gives(source, &specifier),
+        path: Path {
+            text: specifier.path,
+            member: selection.member.clone(),
+            rooted: specifier.rooted,
+        },
         test: tested.holds(node),
         passed: modules.passes_on || one.has(Capture::Passed),
         shared: one.has(Capture::Shared),
@@ -48,8 +52,8 @@ fn import(
     read.into_iter().map(import).collect()
 }
 
-/// What an import's match says beside its text.
-struct Said {
+/// What an import selects beside the paths its text names, as its match says.
+struct Selection {
     /// What it picks out of the module: its `@name`, or the one thing it exports without one.
     member: Option<String>,
     /// The name it gives.
@@ -60,7 +64,7 @@ struct Said {
     but: Vec<String>,
 }
 
-impl Said {
+impl Selection {
     /// What `one` says, in `source`; `out` are what its text leaves out.
     fn of(source: Source, one: &Match, out: &[Specifier]) -> Self {
         let modules = &source.language.definition.imports;
@@ -78,7 +82,7 @@ impl Said {
         }
     }
 
-    /// What `specifier`, of an import that says this, makes known, and by which name.
+    /// What `specifier`, of an import that selects this, makes known, and by which name.
     fn gives(&self, source: Source, specifier: &Specifier) -> Given {
         let modules = &source.language.definition.imports;
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);

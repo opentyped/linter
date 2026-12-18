@@ -1,12 +1,10 @@
 //! The code in what a file declares.
 
-use std::ops::Range;
-
 use tree_sitter::Node;
 
 use super::{Declarations, Nested, Source};
 use crate::{
-    Lines, Piece, Shape,
+    Lines, Piece, Shape, Span,
     language::{Capture, Matches},
 };
 
@@ -50,7 +48,7 @@ fn text(source: Source, one: &Nested<Shape>) -> String {
 
 /// Whether `node` is in one of `attributes`: what an attribute says is said of a declaration,
 /// and not by its code.
-fn within(attributes: &[Range<usize>], node: Node) -> bool {
+fn within(attributes: &[Span], node: Node) -> bool {
     let before = attributes.partition_point(|bytes| bytes.start <= node.start_byte());
     before.checked_sub(1).is_some_and(|at| node.end_byte() <= attributes[at].end)
 }

@@ -1,7 +1,5 @@
 //! The names a file's declarations give of their own.
 
-use std::ops::Range;
-
 use super::{Declarations, Source};
 use crate::{
     LocalMap, Span,
@@ -16,9 +14,9 @@ pub(crate) fn locals(source: Source, matches: &Matches, declarations: &Declarati
     let scope = |one: &Match| {
         let (since, until) = (one.get(Capture::Since)?, one.get(Capture::Until)?);
         let known = Span::from(since.end_byte()..until.end_byte());
-        Some((one.get(Capture::Locals)?.byte_range(), known))
+        Some((Span::from(one.get(Capture::Locals)?.byte_range()), known))
     };
-    let mut scopes: Vec<(Range<usize>, Span)> = matches.into_iter().filter_map(scope).collect();
+    let mut scopes: Vec<(Span, Span)> = matches.into_iter().filter_map(scope).collect();
     scopes.sort_by_key(|(names, _)| names.start);
     let mut locals = LocalMap::default();
     for (capture, name) in matches.into_iter().flat_map(|one| &one.captures) {

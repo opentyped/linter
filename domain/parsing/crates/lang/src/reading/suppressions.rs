@@ -1,12 +1,10 @@
 //! The comments of a file that let findings off.
 
-use std::ops::Range;
-
 use tree_sitter::Node;
 
 use super::{Declarations, Source, row, siblings};
 use crate::{
-    Lines, Shape, Suppression,
+    Lines, Shape, Span, Suppression,
     language::{Capture, Matches},
 };
 
@@ -42,8 +40,8 @@ fn about(
     }
     let attributes = matches.spans(Capture::Attribute);
     let is_attribute = |node: &Node| {
-        let bytes = node.byte_range();
-        let within = |it: &Range<usize>| bytes.start <= it.start && it.end <= bytes.end;
+        let span = Span::from(node.byte_range());
+        let within = |attribute: &Span| span.contains(*attribute);
         // What is declared has its attributes inside it in some languages.
         attributes.iter().any(within) && declarations.around(*node) == declarations.around(comment)
     };

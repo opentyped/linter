@@ -1,11 +1,11 @@
 //! What a dialect's query found in a tree.
 
-use std::{cmp::Reverse, collections::HashSet, ops::Range};
+use std::{cmp::Reverse, collections::HashSet};
 
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use super::{Capture, Dialect};
-use crate::Sought;
+use crate::{Sought, Span};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {
@@ -35,8 +35,8 @@ impl<'t> Match<'t> {
     }
 
     /// The bytes from `node` to the end of what it ends with.
-    pub(crate) fn bytes(&self, node: Node) -> Range<usize> {
-        node.start_byte()..self.last(node).end_byte()
+    pub(crate) fn bytes(&self, node: Node) -> Span {
+        Span { start: node.start_byte(), end: self.last(node).end_byte() }
     }
 }
 
@@ -113,8 +113,8 @@ impl<'t> Matches<'t> {
     }
 
     /// The bytes of each node `captured` as `capture`.
-    pub(crate) fn spans(&self, capture: Capture) -> Vec<Range<usize>> {
-        self.captured(capture).map(|(_, node)| node.byte_range()).collect()
+    pub(crate) fn spans(&self, capture: Capture) -> Vec<Span> {
+        self.captured(capture).map(|(_, node)| node.byte_range().into()).collect()
     }
 }
 

@@ -1,12 +1,12 @@
 //! What a file's code names.
 
-use std::{collections::HashSet, ops::Range};
+use std::collections::HashSet;
 
 use tree_sitter::Node;
 
 use super::{Declarations, Source};
 use crate::{
-    Path, Reference, Sought, Start,
+    Path, Reference, Sought, Span, Start,
     language::{Capture, Match, Matches},
 };
 
@@ -48,10 +48,10 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
         let inside = bytes.end <= end;
         end = end.max(bytes.end);
         let part = || node.parent().is_some_and(|outer| captured.contains(&outer.id()));
-        if (inside && part()) || within.imports.iter().any(|import| holds(import, &bytes)) {
+        if (inside && part()) || within.imports.iter().any(|import| import.contains(bytes)) {
             continue;
         }
-        let start = within.start(sought, &bytes);
+        let start = within.start(sought, bytes);
         used.push(Reference { start, ..reference(source, sought, one, node, declarations) });
     }
     used
@@ -59,15 +59,15 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
 
 /// What a name may be written in that says where looking it up starts.
 struct Within {
-    imports: Vec<Range<usize>>,
-    given: Vec<Range<usize>>,
-    extended: Vec<Range<usize>>,
+    imports: Vec<Span>,
+    given: Vec<Span>,
+    extended: Vec<Span>,
 }
 
 impl Within {
     /// Where looking up what is `sought` on `bytes` starts.
-    fn start(&self, sought: Sought, bytes: &Range<usize>) -> Start {
-        let any = |all: &[Range<usize>]| all.iter().any(|one| holds(one, bytes));
+    fn start(&self, sought: Sought, bytes: Span) -> Start {
+        let any = |all: &[Span]| all.iter().any(|one| one.contains(bytes));
         match sought {
             _ if any(&self.extended) => Start::Outside,
             Sought::Type => Start::Inside,
@@ -75,11 +75,6 @@ impl Within {
             _ => Start::Inside,
         }
     }
-}
-
-/// Whether `outer` holds all of `bytes`.
-fn holds(outer: &Range<usize>, bytes: &Range<usize>) -> bool {
-    outer.start <= bytes.start && bytes.end <= outer.end
 }
 
 /// The name `one` captures as `node`, `sought` so, in `source`: `Wallet.open()` names
@@ -92,7 +87,7 @@ fn reference(
     declarations: &Declarations,
 ) -> Reference {
     let text = match one.get(Capture::Arguments) {
-        None if one.has(Capture::Rest) => source.text[one.bytes(node)].to_owned(),
+        None if one.has(Capture::Rest) => source.text[one.bytes(node).range()].to_owned(),
         arguments => source.called(node, arguments),
     };
     let imports = &source.language.definition.imports;
