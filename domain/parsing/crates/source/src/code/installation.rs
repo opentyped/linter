@@ -49,25 +49,36 @@ impl Installation {
 
 /// What marks a directory as installed, as a language writes it: `deps` is one of that name,
 /// `deps/list.txt` one of that name with that file in it, `*/deps.txt` any with that file.
-struct Mark<'a> {
-    /// The name of the directory; none for any.
-    name: Option<&'a str>,
-    /// The file in it; none when it needs none.
-    file: Option<&'a str>,
+enum Mark<'a> {
+    /// A directory of that name.
+    Name(&'a str),
+    /// A directory with a file in it.
+    File {
+        /// The name of the directory; none for any.
+        name: Option<&'a str>,
+        /// The file.
+        file: &'a str,
+    },
 }
 
 impl<'a> Mark<'a> {
     /// The one `text` writes.
     fn parse(text: &'a str) -> Self {
-        let (name, file) =
-            text.split_once('/').map_or((text, None), |(name, file)| (name, Some(file)));
-        Self { name: Some(name).filter(|name| *name != "*"), file }
+        match text.split_once('/') {
+            None => Self::Name(text),
+            Some((name, file)) => Self::File { name: Some(name).filter(|name| *name != "*"), file },
+        }
     }
 
     /// Whether it marks `directory`, from `root`. The file is looked for on disk: Git may ignore
     /// it.
     fn marks(&self, root: &Path, directory: &str) -> bool {
-        let named = self.name.is_none_or(|name| directory.rsplit('/').next() == Some(name));
-        named && self.file.is_none_or(|file| root.join(directory).join(file).is_file())
+        let named = |name: &str| directory.rsplit('/').next() == Some(name);
+        match *self {
+            Self::Name(name) => named(name),
+            Self::File { name, file } => {
+                name.is_none_or(named) && root.join(directory).join(file).is_file()
+            }
+        }
     }
 }
