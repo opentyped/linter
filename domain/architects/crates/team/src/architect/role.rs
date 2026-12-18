@@ -1,9 +1,9 @@
 use crate::{
     Subject,
     architect::{After, Contradiction, Defect, Globs, Name, Phase, Sight},
-    done::{Conditions, Status},
     repository::Repository,
     spec::Spec,
+    work::{Conditions, Status},
 };
 
 /// The kind of work an architect does: where architects differ.
