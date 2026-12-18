@@ -1,8 +1,10 @@
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Refusal, Value, fault::Fault};
+use crate::{
+    Refusal, Value, arguments::Arguments, fault::Fault, mark::Mark, properties::PropertyMap,
+};
 
 /// A node of the spec: `name arg… key=value… { children }`. It remembers what was read of
 /// it, so that what nobody read can be refused.
@@ -10,27 +12,11 @@ use crate::{Refusal, Value, fault::Fault};
 pub struct Config {
     /// The node's name; the outermost is the rule's.
     pub name: String,
-    args: Vec<Value>,
-    props: BTreeMap<String, Property>,
+    args: Arguments,
+    props: PropertyMap,
     children: Vec<Self>,
     #[serde(skip)]
-    read: Read,
-}
-
-/// The value of `key=value`, and whether it was asked for.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(transparent)]
-struct Property {
-    value: Value,
-    #[serde(skip)]
-    read: OnceLock<()>,
-}
-
-/// Which parts of a node were asked for.
-#[derive(Clone, Debug, Default)]
-struct Read {
-    args: OnceLock<()>,
-    children: OnceLock<()>,
+    asked: Mark,
 }
 
 impl Config {
@@ -42,22 +28,20 @@ impl Config {
         props: BTreeMap<String, Value>,
         children: Vec<Self>,
     ) -> Self {
-        let property = |(key, value)| (key, Property { value, read: OnceLock::new() });
-        let props = props.into_iter().map(property).collect();
-        Self { name: name.to_owned(), args, props, children, read: Read::default() }
+        let (args, props) = (Arguments::from(args), PropertyMap::from(props));
+        Self { name: name.to_owned(), args, props, children, asked: Mark::default() }
     }
 
     /// Its arguments, in order.
     #[must_use]
     pub fn args(&self) -> &[Value] {
-        self.read.args.get_or_init(|| ());
-        &self.args
+        self.args.values()
     }
 
     /// The nodes inside its braces.
     #[must_use]
     pub fn children(&self) -> &[Self] {
-        self.read.children.get_or_init(|| ());
+        self.asked.set();
         &self.children
     }
 
@@ -67,15 +51,7 @@ impl Config {
     ///
     /// When it is not a `T`, or not there and has to be.
     pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T, Refusal> {
-        let Some(property) = self.props.get(key) else {
-            // Only what may be left out takes nothing, as an `Option` is `None`: why else is not the
-            // person's to read, who cannot write nothing.
-            let absent = serde_json::from_value(serde_json::Value::Null).ok();
-            return absent.ok_or_else(|| self.refuse(Fault::MissingProperty(key.to_owned())));
-        };
-        property.read.get_or_init(|| ());
-        serde_json::from_value(serde_json::Value::from(&property.value))
-            .map_err(|error| self.refuse(Fault::WrongKind { key: key.to_owned(), error }))
+        self.props.get(key).map_err(|fault| self.refuse(fault))
     }
 
     /// Its arguments, all of them text.
@@ -84,11 +60,7 @@ impl Config {
     ///
     /// When one is not.
     pub fn words(&self) -> Result<Vec<String>, Refusal> {
-        let word = |value: &Value| match value {
-            Value::Text(text) => Ok(text.clone()),
-            other => Err(self.refuse(Fault::NotText(other.clone()))),
-        };
-        self.args().iter().map(word).collect()
+        self.args.texts().map_err(|fault| self.refuse(fault))
     }
 
     /// Its only argument.
@@ -97,9 +69,7 @@ impl Config {
     ///
     /// When there is none, more than one, or it is not text.
     pub fn word(&self) -> Result<String, Refusal> {
-        let word = self.words()?.try_into().ok();
-        let [word] = word.ok_or_else(|| self.refuse(Fault::NotOne))?;
-        Ok(word)
+        self.args.text().map_err(|fault| self.refuse(fault))
     }
 
     /// Nothing, when all that is written was asked for: nothing is ignored in silence.
@@ -108,15 +78,13 @@ impl Config {
     ///
     /// With the first part of it, or of a node inside, that was not.
     pub fn spent(&self) -> Result<(), Refusal> {
-        let read = &self.read;
-        if read.args.get().is_none() && !self.args.is_empty() {
-            return Err(self.refuse(Fault::UnreadArgument(self.args[0].clone())));
+        if let Some(value) = self.args.unread() {
+            return Err(self.refuse(Fault::UnreadArgument(value.clone())));
         }
-        let mut props = self.props.iter();
-        if let Some((key, _)) = props.find(|(_, property)| property.read.get().is_none()) {
-            return Err(self.refuse(Fault::UnreadProperty(key.clone())));
+        if let Some(key) = self.props.unread() {
+            return Err(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
-        if let Some(child) = self.children.first().filter(|_| read.children.get().is_none()) {
+        if let Some(child) = self.children.first().filter(|_| !self.asked.is_set()) {
             return Err(self.refuse(Fault::UnreadInside(child.name.clone())));
         }
         self.children.iter().try_for_each(Self::spent)
