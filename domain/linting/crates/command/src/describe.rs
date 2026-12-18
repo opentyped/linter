@@ -105,8 +105,8 @@ impl Description {
         Self { name: name.to_owned(), about, example: None, origin: Origin::Spec }
     }
 
-    /// What there is to know of whose words these are.
-    fn note(&self) -> Option<String> {
+    /// What to do, or why the words are the release's, when they are.
+    fn hint(&self) -> Option<String> {
         match &self.origin {
             Origin::Spec => None,
             Origin::Release(None) => Some(format!("to have it: linter add {}", self.name)),
@@ -125,18 +125,18 @@ impl Display for Description {
             let findings = findings.trim();
             writeln!(f, "\nHeld against its example:\n\n{spec}\n\nit finds:\n\n{findings}")?;
         }
-        self.note().map_or(Ok(()), |note| writeln!(f, "\n{note}"))
+        self.hint().map_or(Ok(()), |hint| writeln!(f, "\n{hint}"))
     }
 }
 
-/// As it is sent: whose words these are is the note that says so.
+/// As it is sent: whose words these are is said by its hint, under `note`.
 impl Serialize for Description {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sent = serializer.serialize_struct("Description", 4)?;
         sent.serialize_field("name", &self.name)?;
         sent.serialize_field("about", &self.about)?;
         sent.serialize_field("example", &self.example)?;
-        sent.serialize_field("note", &self.note())?;
+        sent.serialize_field("note", &self.hint())?;
         sent.end()
     }
 }

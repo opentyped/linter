@@ -55,8 +55,8 @@ impl Addition {
         Self { added, locked, lacking, idle }
     }
 
-    /// What is to be done next: name what it lacks, or else lock it, when it is not.
-    fn next(&self) -> Option<String> {
+    /// What to do next: name what it lacks, or else lock it, when it is not.
+    fn hint(&self) -> Option<String> {
         if !self.lacking.is_empty() {
             let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
             return Some(format!(
@@ -80,7 +80,7 @@ impl Display for Addition {
             let idle = self.idle.join(" ");
             says.push(format!("no line uses it yet, and how one does: linter describe {idle}"));
         }
-        says.extend(self.next());
+        says.extend(self.hint());
         f.write_str(&says.join("\n"))
     }
 }
