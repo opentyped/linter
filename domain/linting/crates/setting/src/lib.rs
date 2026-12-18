@@ -1,5 +1,5 @@
-//! A line of the spec as its rule reads it, which refuses what was written and never read. A rule is compiled
-//! with it, so it knows nothing else of the spec.
+//! A line of the spec as its reader reads it, a rule or the spec itself, which refuses what was written and never
+//! read. A rule is compiled with it, so it knows nothing else of the spec.
 
 mod arguments;
 mod fault;

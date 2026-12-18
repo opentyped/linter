@@ -3,7 +3,7 @@ name = "doc"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "What a file of code says of itself"
+description = "What a file of code says of itself: the `//!` lines it begins with"
 
 [lib]
 doctest = false

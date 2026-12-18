@@ -1,8 +1,7 @@
 # Requirements: what a line of the spec says to whoever reads it
 
 It holds one line of `arch.spec`, as the person wrote it, and hands it to who reads it: the spec itself for its own
-words (`layer`, `rule`, `language`, `ignore`, `tests`, `describe`, `except`), and each rule for the line that asks
-it to check (`names case="snake"`). Whatever was written and was never read is refused, so that no setting is
+words (`layer`, `describe`), and each rule for the line that asks it to check (`names case="snake"`). Whatever was written and was never read is refused, so that no setting is
 ignored in silence.
 
 ## What it is given

@@ -31,7 +31,7 @@ impl Setting {
         Self { name: name.to_owned(), arguments, properties, inside, inside_read: Tick::default() }
     }
 
-    /// Its first word: the outermost line's is its rule's.
+    /// Its first word: `names`, `each`, `layer`.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
