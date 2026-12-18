@@ -1,24 +1,54 @@
 use std::fmt::{self, Display, Formatter};
 
-use serde::Serialize;
+use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 
-/// Something that was noted, and whether what it is of is still there.
-#[derive(Debug, Serialize)]
+/// A note on a file or on what is in it, and whether that is there no more by the name it was noted on.
+#[derive(Debug)]
 pub struct Note {
-    /// What it is of: a path, and what in that file: `two.py:One.run`.
-    pub(crate) of: String,
-    /// Who said it.
-    pub(crate) author: String,
-    /// What.
-    pub(crate) text: String,
+    /// What was said, by whom, and of what.
+    note: store::Note,
     /// Whether what it is of is there no more, by that name.
-    pub(crate) gone: bool,
+    gone: bool,
+}
+
+impl Note {
+    /// `note`, where `declared` is all that is declared in its file now.
+    pub(crate) fn new(note: store::Note, declared: &[store::Declaration]) -> Self {
+        let gone = !declared.iter().any(|one| one.qualified == note.qualified);
+        Self { note, gone }
+    }
+
+    /// It, as it is shown with what it is on: `ada on save: rounds down`, or `ada: …` on a file.
+    pub(crate) fn line(&self) -> String {
+        let store::Note { qualified, author, text, .. } = &self.note;
+        match qualified.as_str() {
+            "" => format!("{author}: {text}"),
+            _ => format!("{author} on {qualified}: {text}"),
+        }
+    }
+
+    /// Each of `notes` as its line, as they are given with what they are on.
+    pub(crate) fn lines<S: Serializer>(notes: &[Self], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(notes.iter().map(Self::line))
+    }
+}
+
+impl Serialize for Note {
+    /// What it is of, who said it, what, and whether that is there no more.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut note = serializer.serialize_struct("Note", 4)?;
+        note.serialize_field("of", &self.note.anchor())?;
+        note.serialize_field("author", &self.note.author)?;
+        note.serialize_field("text", &self.note.text)?;
+        note.serialize_field("gone", &self.gone)?;
+        note.end()
+    }
 }
 
 impl Display for Note {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let Self { of, author, text, gone } = self;
-        let gone = if *gone { " (it is there no more)" } else { "" };
-        write!(f, "{of}{gone}\n  {author}: {text}")
+        let store::Note { author, text, .. } = &self.note;
+        let gone = if self.gone { " (it is there no more)" } else { "" };
+        write!(f, "{}{gone}\n  {author}: {text}", self.note.anchor())
     }
 }

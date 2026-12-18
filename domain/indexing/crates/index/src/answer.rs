@@ -8,7 +8,6 @@ mod detail;
 pub mod exploration;
 pub mod impact;
 mod note;
-mod remark;
 mod status;
 mod suite;
 mod user;
@@ -24,7 +23,6 @@ pub use detail::Detail;
 pub use exploration::Exploration;
 pub use impact::Impact;
 pub use note::Note;
-pub use remark::Remark;
 use serde::Serialize;
 pub use status::Status;
 pub use suite::Suite;
@@ -58,7 +56,7 @@ pub enum Answer {
     /// All that was noted: of `notes`.
     Notes(Vec<Note>),
     /// What a note was kept on: of `note`.
-    Note {
+    Noted {
         /// Where that is.
         #[serde(rename = "noted")]
         on: String,
@@ -79,7 +77,7 @@ impl Display for Answer {
             Self::Tests(tests) => tests.fmt(f),
             Self::Paths(paths) => paths.iter().try_for_each(|path| writeln!(f, "{path}")),
             Self::Notes(notes) => lines(f, notes),
-            Self::Note { on } => writeln!(f, "noted on {on}"),
+            Self::Noted { on } => writeln!(f, "noted on {on}"),
             Self::Status(status) => status.fmt(f),
         }
     }

@@ -169,7 +169,7 @@ impl Question {
             Self::Note { name, text, by } => {
                 let subject = named(name)?;
                 subject.note(text, by)?;
-                Answer::Note { on: subject.declaration().place() }
+                Answer::Noted { on: subject.declaration().place() }
             }
             Self::Status {} => Answer::Status(index.status()?),
         })
