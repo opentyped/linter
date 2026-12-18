@@ -19,12 +19,12 @@ pub struct Allow {
     /// Why; empty when it does not say.
     pub why: String,
     /// Where it lets them off.
-    pub reach: Reach,
+    pub(crate) reach: Reach,
 }
 
 /// Where a `linter:allow` comment holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reach {
+pub(crate) enum Reach {
     /// In the whole file.
     File,
     /// On these lines.

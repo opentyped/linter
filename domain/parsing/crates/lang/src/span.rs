@@ -17,7 +17,7 @@ impl Span {
 
     /// Whether `byte` is one of them.
     #[must_use]
-    pub const fn holds(self, byte: usize) -> bool {
+    pub(crate) const fn holds(self, byte: usize) -> bool {
         self.start <= byte && byte < self.end
     }
 }

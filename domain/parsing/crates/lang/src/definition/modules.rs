@@ -26,7 +26,7 @@ pub struct ModuleSystem {
     pub submodules: bool,
     /// Whether what a file imports can be imported from it.
     #[serde(default)]
-    pub passes_on: bool,
+    pub(crate) passes_on: bool,
     /// What a path may end in and still be the module without it: `./wallet.js`.
     #[serde(default)]
     pub endings: Vec<String>,
@@ -144,23 +144,23 @@ pub struct Spelling {
     /// What comes between an imported name and what is inside it; the separator if not said.
     pub(crate) member: Option<String>,
     /// What an import's own text starts with, when that has no syntax of its own: `import `.
-    pub keyword: Option<String>,
+    pub(crate) keyword: Option<String>,
     /// What comes between a path and its alias inside an import's own text.
     #[serde(default)]
-    pub alias: Vec<String>,
+    pub(crate) alias: Vec<String>,
     /// What opens, parts and closes several in one import: `a::{b, c}`.
-    pub groups: Option<[char; 3]>,
+    pub(crate) groups: Option<[char; 3]>,
     /// The last part of a path that stands for everything in what is before it, and, as an alias,
     /// for nothing.
     #[serde(default)]
-    pub all: Vec<String>,
+    pub(crate) all: Vec<String>,
     /// What starts the arguments of a generic name: `Wallet<T>` is `Wallet`.
-    pub generics: Option<String>,
+    pub(crate) generics: Option<String>,
     /// The last part of a path that stands for what is before it.
-    pub itself: Option<String>,
+    pub(crate) itself: Option<String>,
     /// What an import without an alias is called.
     #[serde(default)]
-    pub default: Naming,
+    pub(crate) default: Naming,
     /// What the one thing a file may export without a name is known as.
     pub nameless: Option<String>,
 }
@@ -168,7 +168,7 @@ pub struct Spelling {
 /// The name an import is known by where its text gives none: no alias, no group.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Naming {
+pub(crate) enum Naming {
     /// The last part of its path.
     #[default]
     Last,
