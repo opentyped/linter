@@ -31,7 +31,7 @@ impl Answer {
     /// Whether nothing is wrong.
     #[must_use]
     pub const fn is_well(&self) -> bool {
-        !matches!(self, Self::Checked(report) if !report.to_fix.is_empty())
+        !matches!(self, Self::Checked(report) if !report.findings.is_empty())
     }
 }
 
@@ -51,17 +51,17 @@ impl Display for Answer {
 }
 
 fn checked(f: &mut Formatter, found: &Report) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec } in &found.to_fix {
+    for Finding { path, line, rule, message, hint, spec } in &found.findings {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
         writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", Line::number(*spec))?;
         if let Some(hint) = hint {
             writeln!(f, "    {hint}")?;
         }
     }
-    let (new, known, excepted) = (found.to_fix.len(), found.accepted.len(), found.let_stand.len());
+    let (new, known, excepted) = (found.findings.len(), found.accepted.len(), found.excepted.len());
     writeln!(f, "{new} findings, {known} known, {excepted} excepted")?;
-    if !found.not_asked.is_empty() {
-        writeln!(f, "not asked, as they run programs: {}", found.not_asked.join(", "))?;
+    if !found.unasked.is_empty() {
+        writeln!(f, "not asked, as they run programs: {}", found.unasked.join(", "))?;
     }
     Ok(())
 }

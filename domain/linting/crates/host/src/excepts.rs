@@ -1,6 +1,7 @@
-//! What a check's `except` globs let stand.
+//! What the `except` globs of checks let stand.
 
-use spec::Check;
+use graph::Graph;
+use spec::{Check, Spec};
 
 use crate::{fault::Fault, finding::Finding, report::Report};
 
@@ -10,9 +11,20 @@ pub(crate) fn let_stand(check: &Check, found: Vec<Finding>, report: &mut Report)
     let covers = |found: &Finding| check.except.iter().any(|paths| paths.has(&found.path));
     let (covered, left): (Vec<_>, Vec<_>) = found.into_iter().partition(covers);
     for paths in &check.except {
-        let covered = || covered.iter().map(|found| found.path.as_str());
-        report.to_fix.extend(Fault::unused_globs(paths, covered).into_iter().map(Fault::finding));
+        let paths_covered = covered.iter().map(|found| found.path.as_str());
+        let unused = Fault::unused_globs(paths, &paths_covered);
+        report.findings.extend(unused.into_iter().map(Fault::finding));
     }
-    report.to_fix.extend(left);
-    report.let_stand.extend(covered);
+    report.findings.extend(left);
+    report.excepted.extend(covered);
+}
+
+/// The `except` globs of `spec` that name a code file of `graph`, which can say so itself.
+pub(crate) fn code_files<'a>(spec: &'a Spec, graph: &'a Graph) -> impl Iterator<Item = Fault<'a>> {
+    let code = graph.files.iter().filter(|file| file.language.is_some());
+    code.flat_map(move |file| {
+        let excepts = spec.checks.iter().flat_map(|check| &check.except);
+        let named = excepts.filter(|paths| paths.names(&file.path));
+        named.map(|paths| Fault::ExceptNamesCodeFile { paths, file: &file.path })
+    })
 }

@@ -130,7 +130,9 @@ impl Arch {
         let equipment = self.equipment(lock)?;
         let Files { all, untracked } = Files::of(&self.folder.root)?;
         let graph = Arc::new(equipment.read(all)?);
-        Ok(Repository { root: self.folder.root.clone(), spec: equipment.spec, graph, untracked })
+        let (root, spec, untracked) =
+            (self.folder.root.clone(), equipment.spec, untracked.into_iter().collect());
+        Ok(Repository { root, spec, graph, untracked })
     }
 
     /// Runs every check, with the modules as they are in `lock`, as far as `trust` lets.
@@ -161,7 +163,7 @@ impl Arch {
         if !self.kept.is_formatted()? {
             let message = "is not written as `linter fmt` writes it".to_owned();
             let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
-            checked.report.to_fix.push(finding);
+            checked.report.findings.push(finding);
         }
         Ok(checked)
     }

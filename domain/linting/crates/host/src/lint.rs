@@ -12,7 +12,7 @@ use crate::{
     fault::Fault,
     finding::Finding,
     modules::ModuleMap,
-    outcome::{Outcome, Ran},
+    outcome::{Outcome, Run},
     report::Report,
     repository::Repository,
     trust::Trust,
@@ -32,13 +32,13 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
     let mut ran = Vec::new();
     for (check, outcome) in spec.checks.iter().zip(outcomes) {
         match outcome {
-            Outcome::Ran(one) => ran.push((check, one)),
+            Outcome::Ran(run) => ran.push((check, run)),
             Outcome::Failed(error) => return Err(error),
             Outcome::NotAsked | Outcome::Empty => {}
         }
     }
-    let not_asked = spec.rules.iter().filter(|rule| !trust.asks(rule));
-    Ok(judge(repository, ran, not_asked.map(|rule| rule.name.clone()).collect()))
+    let unasked = spec.rules.iter().filter(|rule| !trust.lets(rule));
+    Ok(judge(repository, ran, unasked.map(|rule| rule.name.clone()).collect()))
 }
 
 /// What `check` comes to. One that fails stops no other.
@@ -46,7 +46,7 @@ fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust
     let tried = || -> Result<Outcome> {
         let rules = &codebase.repository.spec.rules;
         let rule = rules.iter().find(|rule| rule.name == check.config.name);
-        if rule.is_some_and(|rule| !trust.asks(rule)) {
+        if rule.is_some_and(|rule| !trust.lets(rule)) {
             return Ok(Outcome::NotAsked);
         }
         let request = Request::new(check, codebase)?;
@@ -65,23 +65,25 @@ fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust
 }
 
 /// What the checks that `ran` found, as the spec and comments of `repository` let it stand, and
-/// what the host finds itself; `not_asked` are the rules that were not.
-fn judge(repository: &Repository, ran: Vec<(&Check, Ran)>, not_asked: Vec<String>) -> Report {
+/// what the host finds itself; `unasked` are the rules that were not.
+fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
-    let mut report = Report { not_asked, ..Report::default() };
+    let mut report = Report { unasked, ..Report::default() };
     let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
     let faults =
         faults.chain(Fault::unused(spec, graph)).chain(Fault::unused_permissions(spec, &ran));
-    report.to_fix.extend(faults.map(Fault::finding));
-    for (check, Ran { found, .. }) in ran {
+    // Before comments let findings off: one that names a rule the spec calls `parse` or `spec`
+    // lets the host's off as well.
+    report.findings.extend(faults.map(Fault::finding));
+    for (check, Run { found, .. }) in ran {
         let found = found.into_iter().map(|found| Finding::placed(found, check)).collect();
         excepts::let_stand(check, found, &mut report);
     }
     for file in &graph.files {
         allows::let_off(file, &spec.rules, &mut report);
     }
-    report.to_fix.extend(Fault::except_code_files(spec, graph).map(Fault::finding));
-    report.to_fix.sort();
-    report.to_fix.dedup();
+    report.findings.extend(excepts::code_files(spec, graph).map(Fault::finding));
+    report.findings.sort();
+    report.findings.dedup();
     report
 }

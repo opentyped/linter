@@ -9,7 +9,7 @@ use std::{
 use graph::{Allow, File, Graph};
 use spec::{Check, Layer, Paths, Rule, Spec, Spoken, empty, overlap};
 
-use crate::{finding::Finding, layout::locate, line::Line, outcome::Ran, permission::Permission};
+use crate::{finding::Finding, layout::locate, line::Line, outcome::Run, permission::Permission};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -46,24 +46,32 @@ impl<'a> Fault<'a> {
     }
 
     /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
-    /// one mistake.
+    /// one mistake, with the first of those files.
     pub(crate) fn overlaps(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let mut both: BTreeMap<(usize, usize), Self> = BTreeMap::new();
+        let mut both = BTreeMap::new();
         for file in &graph.files {
             let Some((first, later)) = overlap(&spec.layers, locate(file)) else { continue };
-            let fault = || Self::Overlap { first, later, file: &file.path, more: 0 };
-            both.entry((later.line, first.line)).and_modify(Self::one_more).or_insert_with(fault);
+            let pair =
+                both.entry((first.line, later.line)).or_insert((first, later, &file.path, 0));
+            pair.3 += 1;
         }
-        both.into_values().collect()
+        let fault = |(first, later, file, files): (_, _, &'a String, usize)| Self::Overlap {
+            first,
+            later,
+            file,
+            more: files - 1,
+        };
+        both.into_values().map(fault).collect()
     }
 
     /// What `spec` says of nothing in `graph`: globs, layer paths, languages and rules.
     pub(crate) fn unused(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let files = || graph.files.iter().map(|file| file.path.as_str());
-        let ignored = || graph.ignored.iter().map(String::as_str);
-        let mut faults: Vec<Self> =
-            spec.ignore.iter().flat_map(|paths| Self::unused_globs(paths, ignored)).collect();
-        faults.extend(spec.tests.iter().flat_map(|paths| Self::unused_globs(paths, files)));
+        let files = graph.files.iter().map(|file| file.path.as_str());
+        let ignored = graph.ignored.iter().map(String::as_str);
+        let unused = |paths| Self::unused_globs(paths, &ignored);
+        let mut faults: Vec<Self> = spec.ignore.iter().flat_map(unused).collect();
+        let unused = |paths| Self::unused_globs(paths, &files);
+        faults.extend(spec.tests.iter().flat_map(unused));
         let all: Vec<_> = graph.files.iter().map(locate).collect();
         let empty = empty(&spec.layers, &all).into_iter();
         faults.extend(empty.map(|(layer, path)| Self::EmptyLayerPath { layer, path }));
@@ -75,17 +83,17 @@ impl<'a> Fault<'a> {
 
     /// The commands a rule may run, and none of its checks that `ran` asked for. A rule none
     /// of whose checks ran is not judged so.
-    pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Ran)]) -> Vec<Self> {
+    pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Run)]) -> Vec<Self> {
         let mut faults = Vec::new();
         for rule in &spec.rules {
             let of_rule = ran.iter().filter(|(check, _)| check.config.name == rule.name);
-            let runs: Vec<&Ran> = of_rule.map(|(_, ran)| ran).collect();
+            let runs: Vec<&Run> = of_rule.map(|(_, run)| run).collect();
             if runs.is_empty() {
                 continue;
             }
             let is_used = |words: &&String| {
                 let permission = Permission::from(words.as_str());
-                runs.iter().any(|ran| ran.used.contains(&permission))
+                runs.iter().any(|run| run.used.contains(&permission))
             };
             let unused = rule.run.iter().filter(|words| !is_used(words));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
@@ -93,25 +101,12 @@ impl<'a> Fault<'a> {
         faults
     }
 
-    /// The `except` globs of `spec` that name a code file of `graph`.
-    pub(crate) fn except_code_files(
-        spec: &'a Spec,
-        graph: &'a Graph,
-    ) -> impl Iterator<Item = Self> {
-        let code = graph.files.iter().filter(|file| file.language.is_some());
-        code.flat_map(move |file| {
-            let excepts = spec.checks.iter().flat_map(|check| &check.except);
-            let named = excepts.filter(|paths| paths.names(&file.path));
-            named.map(|paths| Self::ExceptNamesCodeFile { paths, file: &file.path })
-        })
-    }
-
-    /// The globs of `paths` that are none of the paths `all` gives.
-    pub(crate) fn unused_globs<I>(paths: &'a Paths, all: impl Fn() -> I) -> Vec<Self>
-    where
-        I: Iterator<Item = &'a str> + Clone,
-    {
-        paths.idle(&all()).into_iter().map(|glob| Self::UnusedGlob { paths, glob }).collect()
+    /// The globs of `paths` that are none of `all`.
+    pub(crate) fn unused_globs(
+        paths: &'a Paths,
+        all: &(impl Iterator<Item = &'a str> + Clone),
+    ) -> Vec<Self> {
+        paths.idle(all).into_iter().map(|glob| Self::UnusedGlob { paths, glob }).collect()
     }
 
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
@@ -122,6 +117,7 @@ impl<'a> Fault<'a> {
             let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
             all.any(|one| one.name() == name)
         };
+        // The graph has the spec's languages, in its order.
         let names = graph.languages.iter().map(|language| language.name());
         let unused = spec.languages.iter().zip(names).filter(move |(_, name)| !is_used(name));
         unused.map(|(spoken, name)| Self::UnusedLanguage { name, spoken })
@@ -157,13 +153,6 @@ impl<'a> Fault<'a> {
             }
         };
         finding.hint(hint)
-    }
-
-    /// The same, with one more file.
-    fn one_more(&mut self) {
-        if let Self::Overlap { more, .. } = self {
-            *more += 1;
-        }
     }
 
     /// How to fix it.

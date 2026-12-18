@@ -132,7 +132,7 @@ impl Command {
             Self::Forget {} => {
                 let arch = open()?;
                 let mut checked = arch.judge(Trust::Programs)?;
-                checked.report.to_fix.clear();
+                checked.report.findings.clear();
                 let left = checked.accepted();
                 arch.kept.accept(&left)?;
                 Answer::Text(format!("{} problems are still accepted", left.problems.len()))

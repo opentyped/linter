@@ -1,6 +1,7 @@
-//! Runs rules. A rule is a WASM component that reads the repository and the graph, runs
-//! the programs the spec names, and answers findings. It can do nothing else: no writing,
-//! no network, no environment.
+//! Lints a repository: runs each check of its arch.spec with its rule, a WASM module, and
+//! judges what they find into one report. A rule reads the repository, asks what it may of its
+//! code, runs the programs the spec lets it, and answers findings. It can do nothing else: no
+//! writing, no network, no environment.
 
 mod allows;
 mod bindings;
@@ -21,7 +22,7 @@ mod refusal;
 mod rejection;
 mod report;
 mod repository;
-mod scope;
+mod request;
 mod shell;
 mod trust;
 

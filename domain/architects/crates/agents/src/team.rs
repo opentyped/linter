@@ -103,9 +103,9 @@ impl Team {
         }
         if done.clean {
             match arch.judge(Trust::Nothing) {
-                Ok(checked) if checked.report.to_fix.is_empty() => {}
+                Ok(checked) if checked.report.findings.is_empty() => {}
                 Ok(checked) => {
-                    missing.push(format!("`check` finds {}", checked.report.to_fix.len()));
+                    missing.push(format!("`check` finds {}", checked.report.findings.len()));
                 }
                 Err(error) => missing.push(format!("{error:#}")),
             }

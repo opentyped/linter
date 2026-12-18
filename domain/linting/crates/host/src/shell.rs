@@ -27,8 +27,8 @@ impl Shell {
         self.used
     }
 
-    /// Whether a permission lets `program` run with `args`; the first that does is used.
-    fn allow(&mut self, program: &str, args: &[String]) -> Result<(), Refusal> {
+    /// Uses the first permission that lets `program` run with `args`; refuses when none does.
+    fn permit(&mut self, program: &str, args: &[String]) -> Result<(), Refusal> {
         let Some(permission) = self.permissions.iter().find(|one| one.lets(program, args)) else {
             let words = [&[program.to_owned()], args].concat().join(" ");
             return Err(Refusal::NotLet(words));
@@ -57,7 +57,7 @@ impl Host for Shell {
         args: Vec<String>,
         directory: String,
     ) -> Result<Output, String> {
-        let ran = self.allow(&program, &args).and_then(|()| {
+        let ran = self.permit(&program, &args).and_then(|()| {
             let directory = self.directory(&directory)?;
             Program::find(&program, &directory, &self.root)?.run(&args, &directory)
         });

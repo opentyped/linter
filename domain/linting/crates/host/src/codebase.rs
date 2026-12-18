@@ -1,10 +1,10 @@
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use graph::{Graph, Node, Syntax};
 
 use crate::{
     bindings::opentyped::linter::{
-        code::{self, Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference},
+        code::{self, Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Target},
         packages::{self, Dependency, Offer, Package},
     },
     layout::Layout,
@@ -33,7 +33,7 @@ impl Codebase {
             |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let origin = |origin: &graph::Origin| Origin {
             name: name(&origin.name),
-            target: self.layout.target(&origin.target),
+            target: target(graph, &self.layout, &origin.target),
         };
         let declared = reference.to.map(|to| graph.path(&graph.nodes[to as usize]).to_owned());
         Reference {
@@ -41,7 +41,7 @@ impl Codebase {
             line: reference.line,
             name: name(&reference.name),
             origins: reference.origins.iter().map(origin).collect(),
-            target: self.layout.target(&reference.target),
+            target: target(graph, &self.layout, &reference.target),
             imported: reference.imported,
             declared,
         }
@@ -53,14 +53,14 @@ impl code::Host for Codebase {
         let graph = &self.repository.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let nodes = graph.nodes_of(file).iter().filter(|node| !node.test);
-        nodes.map(|node| declaration(graph, node)).collect()
+        nodes.map(|node| describe(graph, node)).collect()
     }
 
     fn members(&mut self, declaration: u32) -> Vec<Declaration> {
         let graph = &self.repository.graph;
         let Some(node) = graph.nodes.get(declaration as usize) else { return Vec::new() };
         let nodes = graph.inside(node).into_iter().filter(|node| !node.test);
-        nodes.map(|node| self::declaration(graph, node)).collect()
+        nodes.map(|node| describe(graph, node)).collect()
     }
 
     fn pieces(&mut self, path: String) -> Vec<Piece> {
@@ -125,18 +125,21 @@ impl packages::Host for Codebase {
     fn offered(&mut self, manifest: String) -> Vec<(String, Offer)> {
         let graph = &self.repository.graph;
         let package = package(graph, &manifest);
-        let around = package.into_iter().flat_map(|package| &package.inherits);
-        let around = around.map(|at| &graph.workspaces[*at]);
-        let offer = |one: &graph::Workspace, offer: &manifest::Offer| {
-            let what = Dependency::from(&offer.what);
-            (one.path.clone(), Offer { name: offer.name.clone(), what })
+        let inherited = package.into_iter().flat_map(|package| &package.inherits);
+        let workspaces = inherited.map(|at| &graph.workspaces[*at]);
+        let offers = |workspace: &graph::Workspace| {
+            let offer = |offer: &manifest::Offer| {
+                let what = Dependency::from(&offer.what);
+                (workspace.path.clone(), Offer { name: offer.name.clone(), what })
+            };
+            workspace.says.offers.iter().map(offer).collect::<Vec<_>>()
         };
-        around.flat_map(|one| one.says.offers.iter().map(move |it| offer(one, it))).collect()
+        workspaces.flat_map(offers).collect()
     }
 }
 
 /// What `node` of `graph` is, as rules are told.
-fn declaration(graph: &Graph, node: &Node) -> Declaration {
+fn describe(graph: &Graph, node: &Node) -> Declaration {
     let around = graph.around(node).filter(|node| node.kind == graph::Kind::Module);
     let mut scope: Vec<String> = around.map(|node| node.name.clone()).collect();
     scope.reverse();
@@ -164,6 +167,24 @@ fn declaration(graph: &Graph, node: &Node) -> Declaration {
         implements: signature.implements.clone(),
         attributes: signature.attributes.clone(),
         scope,
+    }
+}
+
+/// Where a name leads, as rules are told: of what several files write together, the first file
+/// of `graph` in each innermost instance of a layer of `layout`, and the first in none.
+fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
+    let path = |file: &u32| graph.files[*file as usize].path.clone();
+    match target {
+        graph::Target::File(file) => Target::File(path(file)),
+        graph::Target::Several(files) => {
+            let mut seen = HashSet::new();
+            let innermost = |file: &u32| layout.of(*file).last().map(|place| &place.instance);
+            let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
+            Target::Several(one_each.map(path).collect())
+        }
+        graph::Target::External(name) => Target::External(name.clone()),
+        graph::Target::Library(name) => Target::Library(name.clone()),
+        graph::Target::Unknown => Target::Unknown,
     }
 }
 

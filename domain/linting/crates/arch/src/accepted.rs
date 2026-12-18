@@ -58,7 +58,7 @@ impl Accepted {
             *seen.entry(problem).or_default() += 1;
         }
         let mut left = Vec::new();
-        for found in std::mem::take(&mut report.to_fix) {
+        for found in std::mem::take(&mut report.findings) {
             match seen.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
                 Some(times) => {
                     *times -= 1;
@@ -67,10 +67,10 @@ impl Accepted {
                 None => left.push(found),
             }
         }
-        let asked = |problem: &Problem| !report.not_asked.contains(&problem.rule);
+        let asked = |problem: &Problem| !report.unasked.contains(&problem.rule);
         let gone = seen.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
         left.extend(gone.map(|(problem, _)| problem.gone()));
-        report.to_fix = left;
+        report.findings = left;
     }
 }
 
@@ -102,11 +102,11 @@ mod tests {
             again
         })?;
         let findings = vec![found("a \"quoted\" one", 9), found("twice", 3), found("twice", 4)];
-        let mut report = Report { to_fix: findings, ..Report::default() };
+        let mut report = Report { findings, ..Report::default() };
         accepted.know(&mut report);
         // One more of what was known twice, and one that is gone.
-        assert_eq!((report.accepted.len(), report.to_fix.len()), (2, 2));
-        assert_eq!(report.to_fix[1].rule, "accepted");
+        assert_eq!((report.accepted.len(), report.findings.len()), (2, 2));
+        assert_eq!(report.findings[1].rule, "accepted");
         Ok(())
     }
 }

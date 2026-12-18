@@ -1,4 +1,4 @@
-//! The types of `rule.wit`, and what is read here as them.
+//! The types of `rule.wit`, and how those of the graph, the spec and manifests become them.
 
 use self::opentyped::linter::{
     code::{Kind, Shape},
@@ -7,7 +7,7 @@ use self::opentyped::linter::{
 };
 
 /// Made from `rule.wit`.
-mod made {
+mod wit {
     #![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
 
     wasmtime::component::bindgen!({
@@ -16,7 +16,7 @@ mod made {
     });
 }
 
-pub(crate) use made::{Finding, Request, Rule, RulePre, opentyped};
+pub(crate) use wit::{Finding, Request, Rule, RulePre, opentyped};
 
 /// An enum of `rule.wit` made from its twin read here, case for case; with `<=>`, each from the
 /// other.

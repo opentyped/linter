@@ -26,7 +26,8 @@ impl Request {
             let places = codebase.layout.of(at);
             if places.iter().map(|place| &place.layer).take(depth).eq(&check.layers) {
                 // At the top, the instance is the root.
-                let instance = depth.checked_sub(1).map_or("", |at| &places[at].instance);
+                let instance =
+                    depth.checked_sub(1).map_or("", |innermost| &places[innermost].instance);
                 request.add(file, instance, repository);
             }
         }
@@ -39,7 +40,7 @@ impl Request {
             self.instances.push(instance.to_owned());
         }
         self.files.push(file.path.clone());
-        if repository.untracked.binary_search(&file.path).is_ok() {
+        if repository.untracked.contains(&file.path) {
             self.untracked.push(file.path.clone());
         }
         if file.language.is_some() && !file.test {

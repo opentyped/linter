@@ -1242,7 +1242,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
         }
         let arch = Arch::open(&place, &cache)?;
         let checked = arch.check(&arch.current(&Lock::default())?, Trust::Programs)?;
-        let about = checked.report.to_fix.iter().filter(|one| one.path != "arch/arch.spec");
+        let about = checked.report.findings.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
         if about.clone().map(at).ne(expected.iter().copied()) {
             let all = about.map(|one| format!("  {}: {}\n", at(one), one.message));

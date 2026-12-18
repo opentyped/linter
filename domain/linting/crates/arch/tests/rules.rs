@@ -24,7 +24,7 @@ fn examples_are_found_wrong() -> Result<()> {
             .check(&arch.current(&Lock::default())?, Trust::Programs)
             .with_context(|| rule.clone())?
             .report
-            .to_fix;
+            .findings;
         let found = found.iter().map(|one| {
             let line = one.line.map(|line| format!(":{line}")).unwrap_or_default();
             format!("{}{line}: {}\n", one.path, one.message)
@@ -47,7 +47,7 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
         let arch = Arch::open(&place, &cache)?;
         let found = arch.check(&arch.current(&Lock::default())?, Trust::Nothing)?.report;
         let name = rule.rsplit('/').next().unwrap_or_default();
-        assert_eq!(found.not_asked, [name]);
+        assert_eq!(found.unasked, [name]);
         assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");
     }
     Ok(())

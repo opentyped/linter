@@ -1,19 +1,16 @@
-use std::{collections::HashSet, sync::Arc};
+use std::sync::Arc;
 
 use graph::File;
 use spec::{Located, Place, place};
 
 use crate::{
-    bindings::opentyped::linter::{
-        code::Target,
-        files::{self, Host},
-    },
+    bindings::opentyped::linter::files::{self, Host},
     repository::Repository,
 };
 
 /// The repository's files laid out in the spec's layers.
 pub(crate) struct Layout {
-    pub(crate) repository: Arc<Repository>,
+    repository: Arc<Repository>,
     /// The layers each of its files is in, outermost first, in the order of its files.
     placements: Vec<Vec<Place>>,
 }
@@ -29,24 +26,6 @@ impl Layout {
     /// The layers the file at `at` among the repository's files is in.
     pub(crate) fn of(&self, at: u32) -> &[Place] {
         &self.placements[at as usize]
-    }
-
-    /// Where a name leads, as rules are told: of what several files write together, the first
-    /// file in each innermost instance of a layer, and the first in none.
-    pub(crate) fn target(&self, target: &graph::Target) -> Target {
-        let path = |file: &u32| self.repository.graph.files[*file as usize].path.clone();
-        match target {
-            graph::Target::File(file) => Target::File(path(file)),
-            graph::Target::Several(files) => {
-                let mut seen = HashSet::new();
-                let innermost = |file: &u32| self.of(*file).last().map(|place| &place.instance);
-                let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
-                Target::Several(one_each.map(path).collect())
-            }
-            graph::Target::External(name) => Target::External(name.clone()),
-            graph::Target::Library(name) => Target::Library(name.clone()),
-            graph::Target::Unknown => Target::Unknown,
-        }
     }
 }
 

@@ -9,7 +9,7 @@ use crate::{
     bindings::{Request, Rule, RulePre},
     codebase::Codebase,
     guest::Guest,
-    outcome::Ran,
+    outcome::Run,
     rejection::Rejection,
 };
 
@@ -23,7 +23,7 @@ impl Module {
     ///
     /// When it is not a rule: not a component, or not of this version's contract.
     pub(crate) fn load(engine: &Engine, rule: &str, wasm: &[u8]) -> Result<Self> {
-        let component = Component::new(engine, wasm).map_err(|error| anyhow!("{error:#}"));
+        let component = Component::new(engine, wasm).map_err(|error| told(&error));
         let component = component.with_context(|| Rejection::NotAComponent(rule.to_owned()))?;
         let link = || -> wasmtime::Result<RulePre<Guest>> {
             let mut linker = Linker::new(engine);
@@ -31,7 +31,7 @@ impl Module {
             Guest::link(&mut linker)?;
             RulePre::new(linker.instantiate_pre(&component)?)
         };
-        let ready = link().map_err(|error| anyhow!("{error:#}"));
+        let ready = link().map_err(|error| told(&error));
         Ok(Self(ready.with_context(|| Rejection::OtherVersion(rule.to_owned()))?))
     }
 
@@ -42,13 +42,13 @@ impl Module {
         codebase: &Codebase,
         permissions: &[String],
         request: &Request,
-    ) -> Result<Ran> {
+    ) -> Result<Run> {
         let run = || -> wasmtime::Result<_> {
             let mut store = Store::new(self.0.engine(), Guest::new(codebase.clone(), permissions)?);
             let found = self.0.instantiate(&mut store)?.call_check(&mut store, request)?;
-            Ok(found.map(|found| Ran { found, used: store.into_data().used() }))
+            Ok(found.map(|found| Run { found, used: store.into_data().used() }))
         };
-        run().map_err(|error| anyhow!("{error:#}"))?.map_err(|error| anyhow!(error))
+        run().map_err(|error| told(&error))?.map_err(|error| anyhow!(error))
     }
 }
 
@@ -66,5 +66,11 @@ pub fn describe(engine: &Engine, wasm: &[u8]) -> Result<String> {
         let mut store = Store::new(engine, ());
         Rule::instantiate(&mut store, &component, &linker)?.call_about(&mut store)
     };
-    ask().map_err(|error| anyhow!("{error:#}")).context(Rejection::NotARule)
+    ask().map_err(|error| told(&error)).context(Rejection::NotARule)
+}
+
+/// `error` of the runtime told as one message, what it was in and all: under what the host
+/// says of it, a person reads all of it.
+fn told(error: &wasmtime::Error) -> anyhow::Error {
+    anyhow!("{error:#}")
 }

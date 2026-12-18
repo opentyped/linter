@@ -4,7 +4,8 @@ use ts_rs::TS;
 
 use crate::{bindings, line::Line};
 
-/// One thing that is wrong.
+/// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
+/// they are told in.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, TS)]
 pub struct Finding {
     /// Where: a file or directory, from the root.
