@@ -14,6 +14,7 @@ use graph::{Graph, Target};
 use spec::{Chain, Description, Layer, Path, Pattern, Place, Spec};
 
 use self::{size::Size, top::Top};
+use crate::chains;
 
 /// The whole project at once: the layers as the spec nests them, with how large each is and which others it uses;
 /// what is in no layer, by where it is at the top; and how much the spec ignores.
@@ -68,9 +69,7 @@ impl Overview {
         if places.is_empty() {
             self.tops.entry(Top::from(path)).or_default().add(lines);
         }
-        let mut chain = Chain::default();
-        for place in places {
-            chain = chain.plus(&place.layer);
+        for (place, chain) in places.iter().zip(chains::of_places(places)) {
             self.sizes.entry(chain.clone()).or_default().add(lines);
             self.instances.entry(chain.clone()).or_default().insert(place.instance.clone());
         }
@@ -134,18 +133,13 @@ fn uses(graph: &Graph) -> BTreeSet<(u32, u32)> {
 /// when either is in no layer there, as within one layer, or in none.
 fn parting(from: &[Place], to: &[Place]) -> Option<(Chain, Chain)> {
     let same = from.iter().zip(to).take_while(|(from, to)| from.layer == to.layer).count();
-    let chain = |places: &[Place]| -> Option<Chain> {
-        Some(places.get(..=same)?.iter().map(|place| place.layer.clone()).collect())
-    };
-    Some((chain(from)?, chain(to)?))
+    Some((chains::of_places(from).nth(same)?, chains::of_places(to).nth(same)?))
 }
 
 /// Each layer, those inside it further in; then what is in no layer, and how many files the spec ignores.
 impl Display for Overview {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let layers = self.spec.layers();
-        for chain in layers.inside(&Chain::default()) {
-            let Some(layer) = layers.get(&chain) else { continue };
+        for (chain, layer) in chains::of_layers(self.spec.layers()) {
             self.line(f, &chain, layer)?;
         }
         if !self.tops.is_empty() {

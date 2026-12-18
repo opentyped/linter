@@ -4,6 +4,7 @@ mod accept;
 mod add;
 mod answer;
 mod catalog;
+mod chains;
 mod check;
 mod command;
 mod describe;

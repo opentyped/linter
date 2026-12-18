@@ -3,7 +3,9 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::Arch;
 use serde::{Serialize, Serializer};
-use spec::{Check, Name, Path, Place, Spec};
+use spec::{Chain, Check, Path, Place, Spec};
+
+use crate::chains;
 
 /// Where a file is, or would be: the layers it is in, and what it is held to there. It is asked before the file is
 /// written, and need not be there.
@@ -51,24 +53,23 @@ impl Placement {
     pub(crate) fn of(arch: &Arch, path: &str) -> Result<Self> {
         let (spec, path) = (arch.spec()?, arch.folder.path(path)?);
         let places = spec.layers().place(&arch::place(arch, &path)?);
-        let names: Vec<&Name> = places.iter().map(|place| &place.layer).collect();
-        let layer = |(place, depth): (&Place, usize)| Layer {
+        let layer = |(place, chain): (&Place, Chain)| Layer {
             name: place.level.map_or_else(
                 || place.layer.to_string(),
                 |level| format!("{} [{level}]", place.layer),
             ),
             within: place.instance.to_string(),
-            checks: checks(&spec, &names[..depth]),
+            checks: checks(&spec, &chain),
         };
-        let layers = places.iter().zip(1..).map(layer).collect();
+        let layers = places.iter().zip(chains::of_places(&places)).map(layer).collect();
         let note = Note::of(&spec, &Path::from(&*path));
-        Ok(Self { layers, everywhere: checks(&spec, &[]), note, path })
+        Ok(Self { layers, everywhere: checks(&spec, &Chain::default()), note, path })
     }
 }
 
-/// The checks `spec` writes in exactly the layer of `names`, as it writes them: those of no layer for none.
-fn checks(spec: &Spec, names: &[&Name]) -> Vec<String> {
-    let here = |check: &&Check| check.chain().names().iter().eq(names.iter().copied());
+/// The checks `spec` writes in exactly the layer of `chain`, as it writes them: those of no layer for the top.
+fn checks(spec: &Spec, chain: &Chain) -> Vec<String> {
+    let here = |check: &&Check| check.chain() == chain;
     spec.checks().iter().filter(here).map(|check| check.text().to_owned()).collect()
 }
 

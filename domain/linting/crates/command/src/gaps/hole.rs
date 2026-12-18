@@ -9,6 +9,7 @@ use graph::File;
 use spec::{Chain, Layers};
 
 use super::{entry::Entry, section::Section};
+use crate::chains;
 
 /// Where the spec has no layer for a file: at the top, or in a layer that has layers inside it, but in none of
 /// them.
@@ -23,11 +24,8 @@ pub(super) enum Hole {
 impl Hole {
     /// Where `layers` have no place for `file`; nothing when they have one.
     fn of(layers: Layers, file: &File) -> Option<Self> {
-        let chain: Chain =
-            layers.place(&locate(file)).into_iter().map(|place| place.layer).collect();
-        if chain.names().is_empty() {
-            return Some(Self::Top);
-        }
+        let places = layers.place(&locate(file));
+        let Some(chain) = chains::of_places(&places).last() else { return Some(Self::Top) };
         let layer = layers.get(&chain)?;
         (!layer.inner().is_empty()).then_some(Self::Inside(chain))
     }
