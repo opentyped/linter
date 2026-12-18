@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use anyhow::Result;
 use arch::{Arch, Linter};
 use graph::Ties;
-use host::{Layout, Repository};
+use host::{Places, Repository};
 use serde::Serialize;
 use spec::{Layers, Name, layer::Instance};
 use ts_rs::TS;
@@ -61,7 +61,7 @@ impl Map {
         let shown: Vec<usize> = (0..graph.files.len()).filter(code).collect();
         let number: HashMap<u32, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
-        let layout = Layout::new(&spec, &graph);
+        let places = Places::new(&spec, &graph);
         let place = |instance: &Instance| Place {
             layer: title(instance.around.names().iter().chain([&instance.layer])),
             instance: instance.path.to_string(),
@@ -72,7 +72,7 @@ impl Map {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
-                places: layout.of(*at as u32).iter().map(place).collect(),
+                places: places.of(*at as u32).iter().map(place).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };

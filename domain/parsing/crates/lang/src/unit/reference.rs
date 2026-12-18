@@ -2,8 +2,8 @@
 
 use strum::VariantArray;
 
-use super::Numbered;
-use crate::{DeclarationId, Name, Point};
+use super::Renumber;
+use crate::{DeclarationId, Name, text::Point};
 
 /// One place where a name is used.
 #[derive(Clone, Debug)]
@@ -23,7 +23,7 @@ pub struct Reference {
     pub arity: Option<usize>,
 }
 
-impl Numbered for Reference {
+impl Renumber for Reference {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }

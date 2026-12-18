@@ -1,4 +1,4 @@
-package opentyped:linter@0.3.0;
+package opentyped:linter@0.4.0;
 
 /// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
 interface files {
@@ -23,6 +23,9 @@ interface files {
     /// What a file is one module with: its directory, where a language has all files of one be that; itself
     /// otherwise.
     unit: func(path: string) -> string;
+    /// The directory a file is one with, where its language has it so: its path without what it ends in, as
+    /// `src/a` of `src/a.rs`, which is what `src/a/` holds. Nothing where it is only itself.
+    stem: func(path: string) -> option<string>;
     /// The instances of the layers a file is in, outermost first.
     instances: func(path: string) -> list<instance>;
 }

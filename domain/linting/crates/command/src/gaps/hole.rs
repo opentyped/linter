@@ -14,7 +14,7 @@ use super::{fold::Fold, section::Section};
 
 /// Where the spec has no layer for a file: outside all layers, or in a layer that has layers inside it, but in
 /// none of them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) enum Hole {
     /// In no layer at all.
     Outside,
@@ -31,18 +31,21 @@ impl Hole {
     }
 
     /// A section for each hole in `layers` that some of `files` are in, each with its places, outside first: those
-    /// files, a directory standing for its files where all of them are in that hole.
-    pub(super) fn sections(layers: Layers, files: &[(&File, &Vec<Instance>)]) -> Vec<Section> {
+    /// files, a directory standing for its files where every one of `all` in it is in that hole.
+    pub(super) fn sections(
+        layers: Layers,
+        files: &[(&File, &[Instance])],
+        all: &[&str],
+    ) -> Vec<Section> {
         let mut holes: BTreeMap<Self, Vec<&str>> = BTreeMap::new();
         for (file, places) in files {
             if let Some(hole) = Self::of(layers, places) {
                 holes.entry(hole).or_default().push(&file.path);
             }
         }
-        let all: Vec<&str> = files.iter().map(|(file, _)| file.path.as_str()).collect();
         holes
             .into_iter()
-            .map(|(hole, chosen)| Section::new(hole.to_string(), Fold::all(&chosen, &all)))
+            .map(|(hole, chosen)| Section::new(hole.to_string(), Fold::all(&chosen, all)))
             .collect()
     }
 }

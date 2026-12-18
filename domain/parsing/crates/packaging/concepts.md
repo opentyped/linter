@@ -25,7 +25,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   text (`FromStr`), which refuses what is no glob. Asked: `matches(path)`, `text()`.
 - **Wildcard** (`wildcard.rs`): a name with at most one `*`. Asked: `fit(text)` gives a **Match**: how much of the
   text it fixes before its `*` (all of it, without one) and what the `*` stands for.
-- **Alias** and **Aliases** (`alias/aliases.rs`): a name (a Wildcard) and the paths from the root it leads to, none
+- **Alias** and **Aliases** (`aliases.rs`): a name (a Wildcard) and the paths from the root it leads to, none
   when it leads nowhere; and a list of them. Asked of the list: `paths(text)`, those of the one that fixes most of
   the text with the capture put for `*`, the first on a tie, or none when no alias is for it (which is not an
   empty list). What a package offers after its own name and what an alias file names are both Aliases.
@@ -136,7 +136,7 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 
 | Layer | Concepts | Module |
 |---|---|---|
-| 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `alias/aliases`, `alias/coverage` |
+| 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `aliases`, `alias/coverage` |
 | 1 from outside | Tree | `tree` |
 | 2 packs | Pack, Wasi, the contract | `pack`, `pack/contract` |
 | 3 what a file says | the record's root and stated, Dependency, Name, Offers, Fit · alias::Path · Members, Workspace, Workspaces, Exports | `manifest/record`, `manifest/dependency`, `manifest/name`, `workspace/offers`, `version/fit`, `alias/path`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
@@ -306,9 +306,10 @@ alias::Files::resolve(file, text, find):
   `workspaces.rs`, and their type, which wraps a map by path, is ManifestMap. `pack/contract.rs` stays:
   contract is the word for a WIT agreement. `source.rs` stays: Cargo's word for where a dependency comes from.
   `pack.rs` stays until the word changes in every package at once.
-- Alias and Aliases stay in `alias/aliases.rs`, and the record in `manifest/record.rs`, not in `alias.rs` and
-  `manifest.rs` as the paths review asked: alias::File builds Aliases and Ancestry calls the record's `stated`,
-  so either in its parent file would be a circle between that file and its children.
+- Alias and Aliases are `aliases.rs`, below both `alias/` and `package/`: a package's Exports are Aliases, and
+  alias Files ask Packages, so in `alias/` they made the modules `alias`, `packages` and `package` a circle. The
+  record stays in `manifest/record.rs`, not in `manifest.rs` as the paths review asked: Ancestry calls the
+  record's `stated`, so in its parent file it would be a circle between that file and its children.
 - alias::Kind is named for the kind of alias file it holds the files of, though it wraps a map by directory.
 - `File::speakers` keeps its name (`covering` was asked): the requirements say a file is spoken for, and when
   no reference covers a file its speakers are the file itself, or all its references though none covers it.

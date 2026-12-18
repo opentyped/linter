@@ -31,6 +31,6 @@ impl Parser {
         let dialect = language.dialect(extension).context("it is in another language")?;
         self.0.set_language(&dialect.grammar)?;
         let tree = self.0.parse(text, None).context("parsing was given up")?;
-        Ok(reading::read(language, dialect, &tree, text, stem))
+        Ok(reading::read(&language.definition, dialect, &tree, text, stem))
     }
 }

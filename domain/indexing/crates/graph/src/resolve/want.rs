@@ -5,7 +5,8 @@ use lang::{
     unit::{declaration::Kind, locals::Space, reference},
 };
 
-use crate::{Declaration, linking::Occurrence, symbol::ArityMap, unit::Units};
+use super::Occurrence;
+use crate::{Declaration, symbol::ArityMap, unit::Units};
 
 /// What a name is wanted as where it is written: what a declaration must be to be named there.
 #[derive(Clone, Copy)]

@@ -1,7 +1,6 @@
 //! Linking: what each name a file writes is, and what the types its signatures write are, found
 //! from all that is known of the code as it was read.
 
-mod occurrence;
 mod signature;
 
 use std::collections::HashMap;
@@ -16,12 +15,10 @@ use crate::{
     file::File,
     module::Modules,
     package::Borders,
-    resolve::{Environment, Resolution, Site, Want, locate, look},
+    resolve::{Environment, Occurrence, Resolution, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
     unit::Units,
 };
-
-pub(crate) use occurrence::Occurrence;
 
 /// Of each of `units`, whose packages are `all` with `aliases` for their paths, what it names
 /// and what the types the signatures of its declarations write are, on every core.

@@ -1,7 +1,7 @@
 //! One thing a file imports, and what that binds.
 
-use super::Numbered;
-use crate::{DeclarationId, Name, Point};
+use super::Renumber;
+use crate::{DeclarationId, Name, text::Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]
@@ -14,7 +14,7 @@ pub struct Import {
     pub name: Name,
     /// What that makes known, and by which name.
     pub binds: Binding,
-    /// Whether it is test code: in what a test mark is written on.
+    /// Whether it is test code: in what a test annotation is written on.
     pub test: bool,
     /// Whether who imports the file has it too.
     pub passed: bool,
@@ -33,7 +33,7 @@ impl Import {
     }
 }
 
-impl Numbered for Import {
+impl Renumber for Import {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }

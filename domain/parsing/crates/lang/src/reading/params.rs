@@ -4,11 +4,10 @@ use std::collections::HashMap;
 
 use tree_sitter::Node;
 
-use super::{Match, Matches, Text};
+use super::{Match, Matches};
 use crate::{
-    Span,
-    language::Capture,
-    spans::Spans,
+    definition::Capture,
+    text::{Span, Spans, Text},
     unit::{
         declaration::{Param, WrittenType},
         piece::Shape,

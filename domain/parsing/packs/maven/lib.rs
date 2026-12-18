@@ -1,7 +1,7 @@
 //! What a `pom.xml` says: <https://maven.apache.org/pom.html>.
 
 mod chain;
-mod tag;
+mod pom;
 
 // linter:allow-file once -- each manager has words of its own, and some are the same
 use anyhow::Result;
@@ -10,8 +10,8 @@ use pack::{
     Dependency, Fit, Line, Members, Name, Pack, Package, Parent, Pattern, Place, Purpose,
     Requirement, Source, Text, Version, Workspace,
 };
+use pom::Pom;
 use roxmltree::{Document, Node};
-use tag::Tag;
 
 /// Maven, as its projects say.
 struct Maven;
@@ -25,7 +25,7 @@ impl Pack for Maven {
         let project = documents[0].root_element();
         // What a profile adds is there when it is on: who reads this cannot know that it is not.
         let parts: Vec<Node> = std::iter::once(project).chain(project.profiles()).collect();
-        let needed = parts.iter().flat_map(Tag::needed);
+        let needed = parts.iter().flat_map(Pom::needed);
         let modules = parts.iter().flat_map(|part| {
             // Maven 4 calls them so.
             [part.listed("modules", "module"), part.listed("subprojects", "subproject")].concat()

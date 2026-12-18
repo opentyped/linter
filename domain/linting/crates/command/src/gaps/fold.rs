@@ -3,13 +3,13 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use super::{counts::CountMap, ending::Ending};
+use super::{counts::CountMap, extension::Extension};
 
 /// Files of a section of the gaps as one line, folded: a directory that stands for all its files, or a file alone.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(super) enum Fold<'a> {
-    /// A directory, `new/`, and how many of its files end in what.
-    Directory(&'a str, CountMap<Ending<'a>>),
+    /// A directory, `new/`, and how many of its files have each extension.
+    Directory(&'a str, CountMap<Extension<'a>>),
     /// A file, `a.sh`.
     File(&'a str),
 }
@@ -38,7 +38,7 @@ impl<'a> Fold<'a> {
     /// The fold of `paths` at `path`, a directory when it ends in `/`.
     fn of(path: &'a str, paths: &[&'a str]) -> Self {
         if path.ends_with('/') {
-            Self::Directory(path, paths.iter().copied().map(Ending::from).collect())
+            Self::Directory(path, paths.iter().copied().map(Extension::from).collect())
         } else {
             Self::File(path)
         }
@@ -54,7 +54,7 @@ fn above(path: &str) -> impl Iterator<Item = &str> {
 impl Display for Fold<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Directory(path, endings) => write!(f, "{path}: {endings}"),
+            Self::Directory(path, extensions) => write!(f, "{path}: {extensions}"),
             Self::File(path) => f.write_str(path),
         }
     }

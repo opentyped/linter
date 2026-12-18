@@ -5,7 +5,8 @@ use std::{ops::Range, path::Path};
 
 use anyhow::Result;
 use lang::{
-    DeclarationId, Lines,
+    DeclarationId,
+    text::Lines,
     unit::{declaration::Kind, piece::Shape},
 };
 

@@ -25,7 +25,8 @@ pub use document::Document;
 pub use file::File;
 pub use graph::Graph;
 pub use lang::{
-    Allow, DeclarationId, Lines, Piece,
+    Allow, DeclarationId, Piece,
+    text::Lines,
     unit::{
         declaration::{Kind, Param},
         piece::Shape,

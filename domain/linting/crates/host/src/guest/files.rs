@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::{
-    bindings::opentyped::linter::files::{Host, Instance},
-    layout::Layout,
+    contract::opentyped::linter::files::{Host, Instance},
+    places::Places,
     repository::Repository,
 };
 
@@ -10,13 +10,13 @@ use crate::{
 /// what module it is part of, and where it is in the layers.
 pub(crate) struct Files {
     repository: Arc<Repository>,
-    layout: Arc<Layout>,
+    places: Arc<Places>,
 }
 
 impl Files {
-    /// Those of `repository`, laid out in `layout`.
-    pub(crate) fn new(repository: Arc<Repository>, layout: Arc<Layout>) -> Self {
-        Self { repository, layout }
+    /// Those of `repository`, its files placed by `places`.
+    pub(crate) fn new(repository: Arc<Repository>, places: Arc<Places>) -> Self {
+        Self { repository, places }
     }
 }
 
@@ -31,11 +31,8 @@ impl Host for Files {
     }
 
     fn unit(&mut self, path: String) -> String {
-        let file = self.repository.graph.file(&path);
-        if !file
-            .and_then(|file| file.language.as_ref())
-            .is_some_and(|language| language.definition.modules.has_directory_modules())
-        {
+        let language = self.repository.graph.file(&path).and_then(|file| file.language.as_ref());
+        if !language.is_some_and(|language| language.definition.modules.has_directory_modules()) {
             return path;
         }
         // The root is `.` to rules.
@@ -45,9 +42,14 @@ impl Host for Files {
         }
     }
 
+    fn stem(&mut self, path: String) -> Option<String> {
+        let file = self.places.file(&self.repository.graph, &path)?;
+        file.stem().map(String::from)
+    }
+
     fn instances(&mut self, path: String) -> Vec<Instance> {
         let Repository { spec, graph, .. } = &*self.repository;
-        let instances = self.layout.place(spec, graph, &path).into_iter();
+        let instances = self.places.place(spec, graph, &path).into_iter();
         instances.map(Instance::from).collect()
     }
 }

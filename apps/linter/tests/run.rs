@@ -155,6 +155,20 @@ fn says_what_there_is_and_where_things_go() -> Result<()> {
 }
 
 #[test]
+fn a_directory_stands_for_its_files_only_where_it_has_no_other() -> Result<()> {
+    let place = made("folded")?;
+    run(&place, &["lock"])?;
+    write(place.join("arch/notes.md"), "")?;
+    create_dir_all(place.join("new"))?;
+    write(place.join("new/a.py"), "")?;
+    write(place.join("new/b.sql"), "")?;
+    let (_, says) = run(&place, &["gaps"])?;
+    // The spec beside it is no gap, and yet it is in `arch/`: the directory does not stand for the note alone.
+    assert!(says.contains("in no layer:\n  arch/notes.md\n  new/: 1 .py, 1 .sql\n"), "{says}");
+    Ok(())
+}
+
+#[test]
 fn shows_it_as_a_page() -> Result<()> {
     let place = made("shown")?;
     run(&place, &["fmt"])?;

@@ -9,9 +9,9 @@ use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use crate::{
-    Span,
-    language::{Capture, Dialect},
-    spans::Spans,
+    definition::Capture,
+    language::Dialect,
+    text::{Span, Spans},
     unit::reference::Role,
 };
 

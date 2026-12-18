@@ -76,6 +76,8 @@ untracked max=20
 unused
 resolved
 cycles "files"
+// The modules of a crate too, whatever files they use each other through.
+cycles "modules" "domain/*/crates/*/src/*" "packages/*/src/*" "apps/*/src/*"
 siblings max=2
 // A type is read whole where it is declared: every impl of it is in its file.
 whole "struct|enum|union|trait" path="**/*.rs"

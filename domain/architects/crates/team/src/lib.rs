@@ -5,9 +5,7 @@
 
 mod architect;
 mod brief;
-mod builtin;
-mod code;
-mod done;
+mod codebase;
 mod plan;
 mod question;
 mod refusal;
@@ -17,6 +15,7 @@ mod spec;
 mod subject;
 mod team;
 mod template;
+mod work;
 
 pub use architect::{Architect, Name};
 pub(crate) use brief::Brief;

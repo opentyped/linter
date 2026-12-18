@@ -26,10 +26,14 @@ impl From<&Catalog> for Lines {
     }
 }
 
-/// Each, one below the other.
+/// Each, one below the other, in columns as wide as the widest of each: its subject, its name, and what it is for.
 impl Display for Lines {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        self.0.iter().try_for_each(|line| writeln!(f, "{line}"))
+        let widest = |width: fn(&Line) -> usize| self.0.iter().map(width).max().unwrap_or_default();
+        let (subjects, names) = (widest(|line| line.subject.len()), widest(|line| line.name.len()));
+        self.0.iter().try_for_each(|Line { name, subject, summary }| {
+            writeln!(f, "{subject:<subjects$}  {name:<names$}  {summary}")
+        })
     }
 }
 
@@ -39,9 +43,21 @@ impl From<&Entry> for Line {
     }
 }
 
-/// In columns: its subject, its name, and what it is for.
-impl Display for Line {
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        write!(f, "{:<13} {:<11} {}", self.subject, self.name, self.summary)
+#[cfg(test)]
+mod tests {
+    use super::{Line, Lines};
+
+    #[test]
+    fn its_columns_are_as_wide_as_the_widest() {
+        let line = |subject: &str, name: &str| Line {
+            name: name.to_owned(),
+            subject: subject.to_owned(),
+            summary: "what it is for".to_owned(),
+        };
+        let lines = Lines(vec![line("architecture", "uses"), line("code", "documented")]);
+        assert_eq!(
+            lines.to_string(),
+            "architecture  uses        what it is for\ncode          documented  what it is for\n"
+        );
     }
 }

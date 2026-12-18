@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 /// A part of the gaps: a title, and the lines below it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(super) struct Section {
     /// What its lines are.
     title: String,

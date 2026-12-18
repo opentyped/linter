@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, ensure};
-use lang::Lines;
+use lang::text::Lines;
 
 use crate::{Excerpt, Repository};
 

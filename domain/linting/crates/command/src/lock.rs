@@ -6,6 +6,10 @@ use spec::Lock;
 
 /// Locks the spec of `arch` as it is: what was locked already stays so, and what is of the release is as it was
 /// released.
+///
+/// # Errors
+///
+/// When the last lock cannot be read, a module cannot be had, or the lock cannot be kept.
 pub(crate) fn relock(arch: &Arch) -> Result<()> {
     let last = arch.read::<Lock>()?;
     let mut known = last.map(|lock| lock.digests().clone()).unwrap_or_default();

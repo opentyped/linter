@@ -3,19 +3,20 @@ language "rust"
 rule "cycles"
 
 cycles "files"
-layer "parts" "src/*" { cycles "instances" }
--- Cargo.toml --
+cycles "modules" "crates/*/src/*"
+layer "parts" "app/src/*" { cycles "instances" }
+-- app/Cargo.toml --
 [package]
 name = "app"
--- src/a.rs --
+-- app/src/a.rs --
 use crate::b::Two;
 
 pub struct One;
--- src/b.rs --
+-- app/src/b.rs --
 use crate::c::Three;
 
 pub struct Two;
--- src/c.rs --
+-- app/src/c.rs --
 use crate::One;
 
 pub struct Three;
@@ -24,16 +25,68 @@ pub struct Three;
 mod tests {
     use crate::b::Two;
 }
--- src/lib.rs --
+-- app/src/lib.rs --
 mod a;
 mod b;
 mod c;
 
 pub use a::One;
+-- crates/index/Cargo.toml --
+[package]
+name = "index"
+-- crates/index/src/lib.rs --
+mod linking;
+mod resolve;
+-- crates/index/src/linking.rs --
+mod occurrence;
+
+pub use occurrence::Occurrence;
+-- crates/index/src/linking/occurrence.rs --
+use crate::resolve::Site;
+
+pub struct Occurrence {
+    site: Site,
+}
+-- crates/index/src/resolve.rs --
+mod site;
+mod want;
+
+pub use site::Site;
+-- crates/index/src/resolve/site.rs --
+pub struct Site;
+-- crates/index/src/resolve/want.rs --
+use crate::linking::Occurrence;
+
+pub struct Want {
+    of: Occurrence,
+}
+-- crates/search/Cargo.toml --
+[package]
+name = "search"
+-- crates/search/src/lib.rs --
+mod linking;
+mod resolve;
+mod site;
+-- crates/search/src/linking.rs --
+use crate::site::Site;
+
+pub struct Occurrence {
+    site: Site,
+}
+-- crates/search/src/resolve.rs --
+use crate::linking::Occurrence;
+
+pub struct Want {
+    of: Occurrence,
+}
+-- crates/search/src/site.rs --
+pub struct Site;
 -- findings --
-src/a: is in a circle: src/a → src/b → src/c → src/a
-src/a.rs: is in a circle: src/a.rs → src/b.rs → src/c.rs → src/a.rs
-src/b: is in a circle: src/b → src/c → src/a → src/b
-src/b.rs: is in a circle: src/b.rs → src/c.rs → src/a.rs → src/b.rs
-src/c: is in a circle: src/c → src/a → src/b → src/c
-src/c.rs: is in a circle: src/c.rs → src/a.rs → src/b.rs → src/c.rs
+app/src/a: is in a circle: app/src/a → app/src/b → app/src/c → app/src/a
+app/src/a.rs: is in a circle: app/src/a.rs → app/src/b.rs → app/src/c.rs → app/src/a.rs
+app/src/b: is in a circle: app/src/b → app/src/c → app/src/a → app/src/b
+app/src/b.rs: is in a circle: app/src/b.rs → app/src/c.rs → app/src/a.rs → app/src/b.rs
+app/src/c: is in a circle: app/src/c → app/src/a → app/src/b → app/src/c
+app/src/c.rs: is in a circle: app/src/c.rs → app/src/a.rs → app/src/b.rs → app/src/c.rs
+crates/index/src/linking: is in a circle: crates/index/src/linking → crates/index/src/resolve → crates/index/src/linking
+crates/index/src/resolve: is in a circle: crates/index/src/resolve → crates/index/src/linking → crates/index/src/resolve
