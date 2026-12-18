@@ -1,4 +1,12 @@
+//! A layer of the spec, and the instances of layers a path is in.
+
+mod instance;
+mod instances;
+
 use std::fmt;
+
+pub use instance::Instance;
+pub use instances::Instances;
 
 /// A layer of the spec, named by the names of the layers it is in and its own, the outermost first:
 /// `runtime/host`. The top of the spec has no name.
@@ -47,6 +55,13 @@ impl From<&str> for Layer {
 impl FromIterator<String> for Layer {
     fn from_iter<T: IntoIterator<Item = String>>(iter: T) -> Self {
         Self(iter.into_iter().collect())
+    }
+}
+
+/// The layer of the innermost of `instances`, named by the layers of all of them: `runtime/host`.
+impl From<&Instances> for Layer {
+    fn from(instances: &Instances) -> Self {
+        Self(instances.iter().map(|instance| instance.layer.clone()).collect())
     }
 }
 

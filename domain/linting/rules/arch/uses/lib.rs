@@ -77,7 +77,7 @@ fn used(place: &Place, repository: &Repository, path: &Path) -> Vec<(Vec<There>,
         let there = repository.file(to).instances;
         let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
-        Some((there.layer().below(depth), there.innermost()?.path.clone()))
+        Some((Layer::from(&there).below(depth), there.innermost()?.path.clone()))
     };
     let all = |reference: Reference| {
         let all: Option<Vec<There>> = reference.target.files().iter().map(other).collect();

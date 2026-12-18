@@ -1,18 +1,15 @@
-mod instance;
-mod instances;
 mod package;
 mod unit;
 
 use std::{fs, io::ErrorKind};
 
-pub use instance::Instance;
-pub use instances::Instances;
 pub use package::Package;
 pub use unit::Unit;
 
 use crate::{
     Path, Refusal,
     bindings::opentyped::linter::{files, packages},
+    layer::{Instance, Instances},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.

@@ -1,18 +1,12 @@
 use std::ops::Deref;
 
-use crate::{Instance, Layer};
+use super::Instance;
 
-/// The instances a path is in, the outermost first.
+/// The instances of layers a path is in, the outermost first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Instances(Vec<Instance>);
 
 impl Instances {
-    /// The layer they are of, named by their layers: `runtime/host`.
-    #[must_use]
-    pub fn layer(&self) -> Layer {
-        self.0.iter().map(|instance| instance.layer.clone()).collect()
-    }
-
     /// The innermost.
     #[must_use]
     pub fn innermost(&self) -> Option<&Instance> {
