@@ -186,7 +186,7 @@ impl Team {
     pub fn says(&self) -> Result<Vec<String>> {
         let mut lines = Vec::new();
         for Architect { definition: one, .. } in &self.all {
-            let missing = self.missing(&one.done);
+            let missing = self.missing(&one.of(None).done);
             let state = match (one.writes.is_empty(), missing.is_empty()) {
                 _ if one.is_last() => "sums up what the others said, last",
                 (true, _) => "says what is wrong",
