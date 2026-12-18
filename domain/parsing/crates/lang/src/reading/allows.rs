@@ -2,8 +2,8 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Matches, Text, row, siblings};
-use crate::{Allow, Lines, Span, language::Capture, unit::piece::Shape};
+use super::{Declarations, Matches, Text, siblings};
+use crate::{Allow, Lines, Point, Span, language::Capture, unit::piece::Shape};
 
 /// What the comments of `text` let off, as `matches` capture them, in `declarations`. A comment
 /// beside code is about its line, one on a line of its own about the declaration or statement
@@ -12,10 +12,10 @@ pub(crate) fn allows(text: Text, matches: &Matches, declarations: &Declarations)
     let closing = text.language.definition.query.closing.as_deref().unwrap_or_default();
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
-        let lines = || {
-            about(text, comment, matches, declarations).unwrap_or_else(|| Lines::one(row(comment)))
-        };
-        Allow::read(text.text(comment), closing, row(comment), lines)
+        let line = Point::from(comment).line;
+        let lines =
+            || about(text, comment, matches, declarations).unwrap_or_else(|| Lines::one(line));
+        Allow::read(text.text(comment), closing, line, lines)
     };
     comments.filter_map(read).collect()
 }
@@ -37,5 +37,5 @@ fn about(
         attributes.inside(span) && declarations.around(*node) == declarations.around(comment)
     };
     let next = siblings(comment).find(|next| !is_attribute(next))?;
-    Some(Lines { first: row(comment), last: next.end_position().row as u32 + 1 })
+    Some(Lines { first: Point::from(comment).line, last: next.end_position().row as u32 + 1 })
 }

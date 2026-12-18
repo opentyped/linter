@@ -1,8 +1,8 @@
-//! What a mark is written on: an attribute, a derive, a test mark.
+//! What a mark is written on, an attribute, a derive or a test mark, and the test code it marks.
 
 use tree_sitter::Node;
 
-use super::{Matches, siblings};
+use super::{Matches, Text};
 use crate::{language::Capture, spans::Spans};
 
 /// What the mark at `mark` is written on, `declares` telling which syntax is a declaration: the
@@ -31,4 +31,19 @@ pub(crate) fn test_code(matches: &Matches, declares: impl Fn(Node) -> bool + Cop
     let marked =
         marks.filter_map(|(one, _, mark)| one.get(Capture::Of).or_else(|| marked(mark, declares)));
     marked.map(|node| node.byte_range().into()).collect()
+}
+
+/// The modules right below `text` in files of their own that are test code, by their names, as
+/// `matches` capture them; `test_code` is what is test code.
+pub(crate) fn test_modules(text: Text, matches: &Matches, test_code: &Spans) -> Vec<String> {
+    let modules = matches
+        .captured(Capture::TestModule)
+        .filter(|(_, name)| test_code.hold(name.byte_range().into()));
+    modules.map(|(_, name)| text.line(name)).collect()
+}
+
+/// The named siblings after `node`, but extras: what the grammar puts anywhere, as comments.
+pub(crate) fn siblings(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+    let all = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
+    all.filter(|next| !next.is_extra())
 }

@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Match, Matches, ParamTypes, Region, Text, marked, row};
+use super::{Match, Matches, ParamTypes, Region, Text, marked};
 use crate::{
-    Declaration, DeclarationId, Lines, Span,
+    Declaration, DeclarationId, Lines, Point, Span,
     language::Capture,
     unit::{
         declaration::{Kind, Param, Test},
@@ -105,7 +105,7 @@ impl Declarations {
             };
             let declaration = &mut self.all[at.index()].declaration;
             if capture.marks() {
-                declaration.lead = declaration.lead.min(row(node));
+                declaration.lead = declaration.lead.min(Point::from(node).line);
             }
             say(declaration, capture, text.line(node), || types.param(text, one, node));
         }
@@ -220,6 +220,12 @@ impl Declarations {
             outer = declaration.parent;
         }
     }
+}
+
+/// A declaration being read, and the bytes it is on: what it holds is in them.
+struct Declared {
+    declaration: Declaration,
+    span: Span,
 }
 
 impl From<Declarations> for Vec<Declaration> {

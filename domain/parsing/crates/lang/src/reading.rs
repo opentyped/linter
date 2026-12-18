@@ -4,15 +4,13 @@
 mod allows;
 mod broken;
 mod declarations;
-mod declared;
 mod exports;
 mod imports;
 mod locals;
 mod marks;
 mod matches;
-mod modules;
 mod names;
-mod node;
+mod namespaces;
 mod params;
 mod pieces;
 mod references;
@@ -26,15 +24,13 @@ use self::{
     allows::allows,
     broken::broken,
     declarations::Declarations,
-    declared::Declared,
     exports::exports,
     imports::imports,
     locals::locals,
-    marks::{marked, test_code},
+    marks::{marked, siblings, test_code, test_modules},
     matches::{Match, Matches},
-    modules::{namespaces, test_modules},
     names::names,
-    node::{row, siblings},
+    namespaces::namespaces,
     params::ParamTypes,
     pieces::pieces,
     references::references,
