@@ -25,7 +25,7 @@ impl Specifier {
             .unwrap_or(text);
         let mut paths = Vec::new();
         match modules.spelling.groups {
-            Some(marks) => apart(marks, text).for_each(|one| spread(marks, "", one, &mut paths)),
+            Some(marks) => spread(marks, "", text, &mut paths),
             None => paths.push(text.to_owned()),
         }
         let read = paths.iter().map(|path| Self::one(path, modules));
@@ -47,36 +47,28 @@ impl Specifier {
     }
 }
 
-/// The imports in `text` that are beside each other: `a.{b, c}, d` is two.
+/// The parts of `text` that `next` parts outside every group: `a.{b, c}, d` is two.
 fn apart([open, next, close]: [char; 3], text: &str) -> impl Iterator<Item = &str> {
     let mut depth = 0;
     text.split(move |letter| {
+        let parts = letter == next && depth == 0;
         depth += i32::from(letter == open) - i32::from(letter == close);
-        letter == next && depth == 0
+        parts
     })
 }
 
-/// Adds every path of `text` after `before`, its groups opened.
-fn spread([open, next, close]: [char; 3], before: &str, text: &str, paths: &mut Vec<String>) {
-    let Some((prefix, group)) = text.split_once(open) else {
-        if !text.trim().is_empty() {
-            paths.push(format!("{before}{}", text.trim()));
-        }
-        return;
-    };
-    let before = format!("{before}{}", prefix.trim());
-    let (mut depth, mut start) = (0, 0);
-    for (at, letter) in group.char_indices() {
-        if letter == open {
-            depth += 1;
-        } else if letter == close && depth > 0 {
-            depth -= 1;
-        } else if depth == 0 && (letter == next || letter == close) {
-            spread([open, next, close], &before, &group[start..at], paths);
-            start = at + letter.len_utf8();
-        }
-        if letter == close && start == at + letter.len_utf8() {
-            return;
+/// Adds every path of `text` after `before`, its groups opened: each part beside the others is
+/// `before` and itself, or, where it opens a group, what is in the group after its prefix.
+fn spread(marks @ [open, _, close]: [char; 3], before: &str, text: &str, paths: &mut Vec<String>) {
+    for part in apart(marks, text) {
+        match part.split_once(open) {
+            Some((prefix, group)) => {
+                // What the group holds ends at the close that is not of a group inside it.
+                let inside = apart([open, close, close], group).next().unwrap_or_default();
+                spread(marks, &format!("{before}{}", prefix.trim()), inside, paths);
+            }
+            None if part.trim().is_empty() => {}
+            None => paths.push(format!("{before}{}", part.trim())),
         }
     }
 }
