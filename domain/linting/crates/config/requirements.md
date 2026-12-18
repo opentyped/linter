@@ -3,8 +3,7 @@
 It holds one line of `arch.spec`, as the person wrote it, and hands it to who reads it: the spec itself for its own
 words (`layer`, `rule`, `language`, `ignore`, `tests`, `describe`, `except`), and each rule for the line that asks
 it to check (`names case="snake"`). Whatever was written and was never read is refused, so that no setting is
-ignored in silence. It also names the four levels a layer may be described at, and gives what a rule or the spec
-says of itself.
+ignored in silence. It also gives what a rule or the spec says of itself.
 
 ## What it is given
 
@@ -15,7 +14,6 @@ says of itself.
 - **That same line as text**, when a rule runs apart from the linter: what was given, written out by the linter
   and read back by the rule.
 - **The text of a source file**, of which only its first lines matter.
-- **A word** that should name a level: `domain`.
 
 Nothing else: no disk, no clock, no setting of its own.
 
@@ -25,7 +23,6 @@ Nothing else: no disk, no clock, no setting of its own.
   key, as whatever the reader wants it to be, or none when the reader allows none; the lines inside it.
 - Whether all that was written was read, or what was not.
 - The line written out as text, and read back, the same: name, arguments in order, properties, lines inside.
-- The level a word names, or why it names none; the word of a level.
 - What a source file says of itself.
 
 A refusal is a sentence for the person who wrote the spec, and names the line it is of by its name (`names`,
@@ -68,16 +65,6 @@ first, then its properties, then the lines inside: the first fault is the one to
 What was read is not carried with the line as text: a rule that receives a line has read nothing of it yet, and
 answers for all of it.
 
-**Levels.** A layer is described at one of four levels, the most general first:
-- `std`: it would mean the same in any project, next to a standard library;
-- `external`: another project of a like domain could use it as it is;
-- `domain`: what this project is about;
-- `entrypoint`: where it is started, and all is put together.
-
-Each is written as that word, in small letters, and that word names it: `describe domain "what it is about"`. Any
-other word is refused with the four listed in this order: `core` is "no level: std, external, domain,
-entrypoint, the most general first". A level is shown as its word: ` [domain]`.
-
 **What a file says of itself.** It is the lines a file begins with that begin `//!`, the `//!` taken off and one
 space after it, any further indentation kept, joined by line breaks. The first line that does not begin so ends
 it, an empty line too; what comes after says nothing.
@@ -87,8 +74,7 @@ does not begin so says nothing. A rule says what it is so, from its own source, 
 ## No requirements
 
 No line written back as spec text: the spec writes itself. No defaults for properties, and no check that a
-property is one of a list: that is the reader's. No lines compared, copied or changed once given. No level written
-in capitals (`Domain`) or any other way. No line numbers: the spec has them. No check of a line read back from
-text: the linter wrote it. No `#null`, and no number too large:
-the spec refuses those before a line is made. No choice of which lines inside the reader is given: the spec keeps
-`except` away from rules before the line is made.
+property is one of a list: that is the reader's. No lines compared, copied or changed once given. No line
+numbers: the spec has them. No check of a line read back from text: the linter wrote it. No `#null`, and no number
+too large: the spec refuses those before a line is made. No choice of which lines inside the reader is given: the
+spec keeps `except` away from rules before the line is made.

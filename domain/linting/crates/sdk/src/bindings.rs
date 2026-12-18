@@ -9,3 +9,15 @@ wit_bindgen::generate!({
     pub_export_macro: true,
     default_bindings_module: "sdk::bindings",
 });
+
+/// A level as the spec writes it: `domain`.
+impl std::fmt::Display for opentyped::linter::files::Level {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Std => "std",
+            Self::External => "external",
+            Self::Domain => "domain",
+            Self::Entrypoint => "entrypoint",
+        })
+    }
+}

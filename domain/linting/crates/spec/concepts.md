@@ -19,8 +19,8 @@ in the directory of that one: `layer/description.rs`, `lock/digest.rs`, `lock/di
 - `Path`: a place in the repository from the root, its names apart by `/`; the empty path is the root. Asked:
   `directories()` (those it is in, shortest first), `below(directory)`, `join(path)`, `stem()` (the last name less
   its last ending; `.gitignore` has none, `a.tar.gz` gives `a.tar`), `is_root()`.
-- `Level`: how general a layer is: `std`, `external`, `domain`, `entrypoint`, the most general first. It is the
-  `config` crate's, which rules are compiled with; this crate gives it on.
+- `Level`: how general a layer is: `std`, `external`, `domain`, `entrypoint`, the most general first, each
+  read from and shown as that word. It is the spec's own: a rule is given the contract's twin of it.
 - `Section`: a kind of line at the top, in the order of the form: languages, rules, scopes, checks, layers.
 - `Permission`: what a rule may run: a program and the words its arguments start with, as one text. Asked:
   `read(text)` (none when blank), `lets(program, arguments)`. The host runs a rule's commands by it.

@@ -32,7 +32,8 @@ is listed in section 3.
 - **Verdict**: what a rule answers for one line on one place: its Findings, or a Refusal.
 - **Config** (the `config` crate's): one line of the spec, its name, arguments, properties and the lines inside,
   and which of them were read. It is the same type for who reads the spec and for the rule.
-- **Level** (the `config` crate's): how general an instance is: `std < external < domain < entrypoint`.
+- **Level** (the contract's, `files::Level`, given on as `layer::Level`): how general an instance is:
+  `std < external < domain < entrypoint`, shown as its word.
 - **Place**: the part of the spec where the line is. *Holds*: its `layer`; `beside`, the layers beside it, itself
   among them, each followed by those inside it, in spec order; `inside`, the layers inside it the same way (all at
   the top); its `instances`; and the Paths of its `files` (Git ignoring none), `code` (in a language the linter
@@ -337,8 +338,8 @@ rustfmt:
   check. A `Rule` that only carried them to two methods would be a name more to read.
 - The linter answers every question. The two answers that are the rule's to pass on are a text that cannot be read
   and a run that did not happen (the linter's why).
-- How general an instance is, is the spec's own **Level**, the `config` crate's, converted from the contract by
-  name.
+- How general an instance is, is the contract's own **Level**: the spec's is not linked here, and the contract's
+  orders its cases as written, std first. Its word is written in `bindings.rs`, one arm each.
 - **Kind** and **Shape** are the contract's enums: a copy of the SDK's would be the same seventeen kinds and nine
   shapes as the parsing crate's, twice. Their words are written in `declaration/kind.rs`, one arm each.
 - A **Declaration** holds its **Symbol**, the kind, name and file other code names it by. Its **Signature** is one

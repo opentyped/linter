@@ -2,11 +2,9 @@ mod description;
 
 pub use description::Description;
 
-use config::Level;
-
 use crate::{
-    claim::Claim, file::File, globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal,
-    word::Word,
+    claim::Claim, file::File, globs::Globs, level::Level, line::Line, name::Name, node::Node,
+    refusal::Refusal, word::Word,
 };
 
 /// A part of the repository, named, and the layers inside it.
