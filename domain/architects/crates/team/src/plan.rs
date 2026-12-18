@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use itertools::Itertools as _;
 use source::Repository;
 
 use crate::{
@@ -35,8 +36,7 @@ impl<'a> Plan<'a> {
 /// What an agent is told to do with them, the steps numbered.
 impl fmt::Display for Plan<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let steps: Vec<String> =
-            self.0.iter().enumerate().map(|(at, step)| format!("{}. {step}", at + 1)).collect();
+        let mut steps = self.0.iter().enumerate().map(|(at, step)| format!("{}. {step}", at + 1));
         write!(
             f,
             "Have the architects judge this repository with agents of your own, in these steps: each that is \
@@ -70,10 +70,8 @@ impl fmt::Display for Step<'_> {
                 )
             }
             Self::Reviewing(all) => {
-                let all: Vec<String> = all
-                    .iter()
-                    .map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name))
-                    .collect();
+                let mut all =
+                    all.iter().map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name));
                 write!(f, "All at once, one agent each:\n{}", all.join("\n"))
             }
             Self::Summing(one) => write!(

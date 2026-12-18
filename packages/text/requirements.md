@@ -1,8 +1,9 @@
 # Requirements: text
 
 What Rust's `str` and Go's `strings` would have, and have not, for text as code writes it: the words of a name, how
-a name is written, the names in a text, a term said by itself, a name inside another, and a text cut outside its
-groups. The rules that judge names ask it, and so do reading imports, linking code and search.
+a name is written, the names in a text, a term said by itself, a name inside another, a text cut outside its
+groups, and a text shortened to whole lines. The rules that judge names ask it, and so do reading imports, linking
+code, search, and an answer too long for an agent.
 
 ## What it is given
 
@@ -13,6 +14,7 @@ Text, and nothing else: no disk, no clock, no setting. The same question has the
 - **A text and a term** looked for in it: a line of code, `git`, `.json`.
 - **A qualified name**, a name, and the separator of their language: `serde::de`, `serde`, `::`.
 - **A text with groups**: `a::{b, c as d}`, with the marks that open, part and close them.
+- **A text and a number of bytes** it is to fit in: an answer, and 40,000.
 
 ## What it gives back
 
@@ -22,6 +24,7 @@ Text, and nothing else: no disk, no clock, no setting. The same question has the
 - Whether a text says a term by itself.
 - Whether a qualified name is a name or something in it.
 - The parts of a text between its marks outside every group.
+- The longest head of a text in whole lines within a number of bytes, and how many lines are left after it.
 
 ## Rules
 
@@ -47,6 +50,11 @@ not in `package.json`. Capitals count.
 
 **Groups.** A text is cut at each mark that parts, where it is outside every group: `a.{b, c}, d` at `,` with `{`
 and `}` is `a.{b, c}` and ` d`. What a group holds is what is before its close, cut so at the close itself.
+
+**Shortening.** A text within its bytes is all of it, with no line left. One longer is cut at the end of its last
+line within them, the end of the line not kept, and the lines left after it that are not empty are counted:
+`ab\ncd\n\nef` within 6 is `ab\ncd`, and 1 left. When the first line alone is longer, it is cut where the last
+character within them ends, so that no character is cut in two (as Python's `textwrap.shorten` cuts at words).
 
 **A name in another.** A text is a name, or something in it, when it is that name, or starts with it and the
 separator: `serde::de` is in `serde` by `::`, `serde_json` is not. Nothing is in the empty name.

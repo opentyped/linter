@@ -2,6 +2,7 @@ use std::fmt;
 
 use anyhow::Result;
 use arch::Accepted;
+use itertools::Itertools as _;
 use source::Repository;
 use spec::{Name, Stored as _};
 
@@ -50,8 +51,7 @@ impl fmt::Display for Roster<'_> {
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         if !self.running.is_empty() {
-            let running: Vec<String> = self.running.iter().map(ToString::to_string).collect();
-            let running = running.join(", ");
+            let running = self.running.iter().join(", ");
             lines.push(format!("not asked, as they run programs: {running}; `linter check` does"));
         }
         // It holds because somebody said that it may: who reads this is to know.

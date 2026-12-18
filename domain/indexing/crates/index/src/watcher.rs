@@ -44,10 +44,10 @@ impl<'a> Watcher<'a> {
     ///
     /// # Errors
     ///
-    /// When the code cannot be read.
-    pub fn run(&self, mut listener: impl FnMut() -> bool) -> Result<()> {
+    /// When the code cannot be read, or `listener` fails.
+    pub fn run(&self, mut listener: impl FnMut() -> Result<bool>) -> Result<()> {
         // What changed before anybody watched.
-        if self.index.refresh()? && !listener() {
+        if self.index.refresh()? && !listener()? {
             return Ok(());
         }
         loop {
@@ -55,7 +55,7 @@ impl<'a> Watcher<'a> {
             let Some(more) = settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
-            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener() {
+            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener()? {
                 return Ok(());
             }
         }

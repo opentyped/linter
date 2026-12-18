@@ -5,6 +5,8 @@ use std::slice;
 
 use anyhow::Result;
 use download::Cache;
+use pathfinding::prelude::{bfs_loop, strongly_connected_components};
+use strum::IntoEnumIterator as _;
 
 pub(crate) use flaw::Flaw;
 
@@ -78,37 +80,34 @@ impl Team {
                 return Err(Flaw::Unknown { who: one.name.clone(), after: after.clone() });
             }
         }
-        if let Some(edges) =
-            given.0.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
-        {
+        if let Some(edges) = given.circle() {
             return Err(Flaw::Circle(edges));
         }
         Ok(given.ordered())
     }
 
-    /// The first circle of those that wait for each other, walking from `one` along `path` to those it waits for,
-    /// and not again to those `finished`, which are in none: each who waits, and for whom.
-    fn circle(
-        &self,
-        one: &Architect,
-        path: &mut Vec<Name>,
-        finished: &mut Vec<Name>,
-    ) -> Option<Vec<(Name, Name)>> {
-        if let Some(at) = path.iter().position(|it| *it == one.name) {
-            let ring = &path[at..];
-            let next = ring.iter().skip(1).chain([&one.name]);
-            return Some(ring.iter().cloned().zip(next.cloned()).collect());
-        }
-        if finished.contains(&one.name) {
-            return None;
-        }
-        path.push(one.name.clone());
-        let found = self
-            .find_before(one)
-            .into_iter()
-            .find_map(|before| self.circle(before, path, finished));
-        finished.extend(path.pop());
-        found
+    /// A circle of those that wait for each other, if some do: the shortest from the first of them in their order
+    /// back to it, each who waits, and for whom.
+    fn circle(&self) -> Option<Vec<(Name, Name)>> {
+        let names: Vec<&Name> = self.names().collect();
+        let next = |name: &&Name| {
+            let one = self.0.iter().filter(|one| one.name == **name);
+            one.flat_map(|one| self.find_before(one)).map(|before| &before.name).collect::<Vec<_>>()
+        };
+        // Those that wait for each other are a knot of several; one alone is in a circle when it waits for itself.
+        let knots = strongly_connected_components(&names, next);
+        let waits =
+            |knot: &Vec<&Name>| knot.len() > 1 || knot.iter().any(|it| next(it).contains(it));
+        let circled: Vec<&Name> = knots.into_iter().filter(waits).flatten().collect();
+        let first = names.into_iter().find(|name| circled.contains(name))?;
+        // It ends where it starts.
+        let way = bfs_loop(&first, next)?;
+        Some(
+            way.iter()
+                .zip(way.iter().skip(1))
+                .map(|(who, after)| ((*who).clone(), (*after).clone()))
+                .collect(),
+        )
     }
 
     /// The same in the order they work: by phase, and within each, again and again the first all of whose
@@ -118,7 +117,7 @@ impl Team {
         let is_ready = |one: &Architect, left: &[Architect]| {
             !one.after.names().iter().any(|name| left.iter().any(|it| it.name == *name))
         };
-        for phase in Phase::ORDER {
+        for phase in Phase::iter() {
             let mut left: Vec<Architect>;
             (left, all) = all.into_iter().partition(|one| one.role.phase() == phase);
             while let Some(next) = left.iter().position(|one| is_ready(one, &left)) {
@@ -194,10 +193,25 @@ mod tests {
         let wrong = |own| Team::assemble(own, Vec::new()).err().as_ref().map(Flaw::to_string);
         let circle = wrong(vec![one("a", "b")?, one("b", "a")?]);
         assert_eq!(circle.as_deref(), Some("`a` after `b`, and `b` after `a`"));
+        let itself = wrong(vec![one("a", "a")?]);
+        assert_eq!(itself.as_deref(), Some("`a` after `a`"));
+        // `a` waits on `b`, and `b` and `c` for each other: a circle, of those who wait, and only of them.
+        let knot = wrong(vec![one("a", "b")?, one("b", "c")?, one("c", "b")?]);
+        assert_eq!(knot.as_deref(), Some("`b` after `c`, and `c` after `b`"));
         assert!(
             wrong(vec![one("a", "lost")?])
                 .is_some_and(|it| it.contains("no architect is called so"))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn each_phase_keeps_its_architects() -> anyhow::Result<()> {
+        let said = |text: &str| Architect::read(text, |name| Ok(name.to_owned()));
+        let sums = said("name: s\nabout: x\nafter: [\"*\"]\nbrief: x\n")?;
+        let notes = said("name: r\nabout: x\nafter: [a]\nbrief: x\n")?;
+        let all = Team::assemble(vec![sums, notes, one("a", "")?], Vec::new())?;
+        assert_eq!(all.names().map(ToString::to_string).collect::<Vec<_>>(), ["a", "r", "s"]);
         Ok(())
     }
 }

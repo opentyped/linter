@@ -103,7 +103,8 @@ text (`Display`), each kind in its file of `answer/`, with the parts only it hol
 ### Processes
 
 - **refresh** (Index): read the code again when, and only when, the Fingerprint changed.
-- **run** (Watcher): keep an Index as the code is while the disk changes, telling the listener.
+- **run** (Watcher): keep an Index as the code is while the disk changes, telling the listener; its failure
+  is the run's.
 - **init** (Index): fetch the Model, then open the Index in `arch/`.
 - **answer** (Question): from the Index as last refreshed.
 

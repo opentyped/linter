@@ -16,22 +16,20 @@ use crate::tool::Tool;
 const DIRECTORY: &str = "directory";
 const WHERE: &str = "The repository, or a directory in it: an absolute path";
 
-/// How many letters an answer has at most: an agent has room for so much, and pays for it each time.
-const MOST: usize = 40_000;
+/// How many bytes of UTF-8 an answer has at most, not letters: an agent has room for so much, and pays for it each
+/// time.
+const MOST_BYTES: usize = 40_000;
 
 /// As much of `answer` as an agent has room for, in whole lines, and how much more there is: what comes first
 /// matters most.
 #[must_use]
 pub(crate) fn fitting(answer: String) -> String {
-    if answer.len() <= MOST {
+    let (head, more) = text::shorten(&answer, MOST_BYTES);
+    if head.len() == answer.len() {
         return answer;
     }
-    let end = answer.floor_char_boundary(MOST);
-    let end = answer[..end].rfind('\n').unwrap_or(end);
-    let more = answer[end..].lines().filter(|line| !line.is_empty()).count();
     format!(
-        "{}\n… and {more} lines more: ask for less, as of one directory, or a smaller `depth`",
-        &answer[..end]
+        "{head}\n… and {more} lines more: ask for less, as of one directory, or a smaller `depth`"
     )
 }
 
@@ -123,5 +121,20 @@ impl Toolbox {
         let said = PathBuf::from(said.as_str().context("`directory` is a path")?);
         ensure!(said.is_absolute(), "`{}` is not an absolute path", said.display());
         Ok(said)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MOST_BYTES, fitting};
+
+    #[test]
+    fn an_answer_is_cut_at_its_bytes_not_its_letters() {
+        // 25,250 letters of two bytes, and the ends of lines: fewer letters than the most, more bytes.
+        let answer = format!("{}\n", "é".repeat(100)).repeat(250);
+        let fit = fitting(answer);
+        let (head, said) = fit.rsplit_once('\n').unwrap_or_default();
+        assert!(head.len() <= MOST_BYTES && head.lines().count() == 199);
+        assert!(said.starts_with("… and 51 lines more"));
     }
 }

@@ -1,5 +1,6 @@
 use std::{error::Error, fmt};
 
+use itertools::Itertools as _;
 use relative_path::RelativePathBuf;
 
 use crate::{architect::Name, work::Lack};
@@ -21,8 +22,7 @@ impl fmt::Display for Refusal {
             Self::NoCode(path) => write!(f, "there is no code in `{path}`"),
             Self::Nobody(name) => write!(f, "no architect is called `{name}`"),
             Self::NotYet(name, lacks) => {
-                let lacks: Vec<String> = lacks.iter().map(ToString::to_string).collect();
-                write!(f, "`{name}` comes first: {}", lacks.join("; "))
+                write!(f, "`{name}` comes first: {}", lacks.iter().join("; "))
             }
         }
     }

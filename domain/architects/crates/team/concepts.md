@@ -80,7 +80,8 @@ holds: the module `work`, which knows no architect.
 
 ### The architect
 
-- **`Phase`**: the part of the team's work an architect takes, in this order: `Writing`, `Reviewing`, `Summing`.
+- **`Phase`**: the part of the team's work an architect takes, in the order they are declared, as strum's `EnumIter`
+  gives them: `Writing`, `Reviewing`, `Summing`.
 - **`After`**: whom an architect comes after: `Named([Name])` or `All` (`*`). `After::read(Name, [Name])`.
   Asked `names()`, and `phrase()`: "after a, b", or nothing for `Named([])`.
 - **`Sight`**: how an architect sees the code: `Tools` (every tool of the MCP server, the root as their
@@ -241,9 +242,9 @@ Team::of(spec?):                               # each refusal here is a Flaw
 Team::assemble(named, builtin):
   given = named ++ (builtin without those whose name the spec gave)
   each a of given, each n of a.after.names(): if given has no n: Unknown { a.name, n }
-  walk from each a of given, in order, depth first through find_before(a) in team order, never again from one
-    walked before and in no circle:
-    the first architect met twice on the path closes a circle: Circle(its edges, in walk order)   # a after a too
+  knots = pathfinding's strongly_connected_components of given through find_before
+  the first of given in a knot of several, or that waits for itself, is in a circle:
+    Circle(the edges of bfs_loop from it through find_before, the shortest way back)          # a after a too
   order = each phase of Writing, Reviewing, Summing:
             again and again, take the first in given order of this phase whose named ones of this phase
             are all taken                                     # those of other phases are not looked at
@@ -346,9 +347,10 @@ answer is the report, given to the person as it is.
 - The spec is the one found from the directory the question is asked in, so that the three questions always
   speak of one team; the subject of `architect` is a path from the root, judged under that spec. A subject
   outside the repository has no code in it.
-- Of several circles, the first met walking in given order is said, all its edges. The walk does not go again from
-  one it has finished: a chain of architects that each come after the two before would be walked a number of times
-  that doubles with each. A name nobody has is looked for first, one architect at a time, the first of its names
+- Of several circles, one through the first in given order that is in any is said, all its edges: the shortest
+  back to it, which may be another of its knot than a walk would meet first, and is as true. The knots are found
+  by pathfinding, each architect once: a chain of architects that each come after the two before is not walked a
+  number of times that doubles with each. A name nobody has is looked for first, one architect at a time, the first of its names
   that nobody has.
 - A writer that waits on a reviewer is placed before it all the same: a reviewer always holds, so the wait is
   kept. A writer or a reviewer that waits on a summarizer is a circle, as the summarizer waits on it. Reviewers

@@ -2,7 +2,7 @@
 //! wrong with them. Each load looks at the code anew. The map of the repository it reads once a load is
 //! here too, and `page/src/repo/map.ts` is written from its types.
 
-use std::{collections::HashMap, net::Ipv4Addr, path::Path};
+use std::{collections::HashMap, io::Write, net::Ipv4Addr, path::Path};
 
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
@@ -10,6 +10,7 @@ use download::Cache;
 use graph::Ties;
 use host::{Places, Repository, Trust};
 use include_dir::{Dir, include_dir};
+use itertools::Itertools as _;
 use serde::Serialize;
 use spec::{Layers, Name, layer::Instance};
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -18,14 +19,20 @@ use ts_rs::TS;
 /// The page, as `npm run build` in `page` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/page/dist");
 
-/// Serves it on `port`, of the repository `directory` is in, until the program ends; `say` tells where.
-pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -> Result<()> {
+/// Serves it on `port`, of the repository `directory` is in, until the program ends; where is told to `out`, and
+/// served all the same when nobody reads it any more.
+pub(crate) fn serve(
+    directory: &Path,
+    cache: &Cache,
+    port: u16,
+    out: &mut impl Write,
+) -> Result<()> {
     Arch::open(directory, cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     // Port 0 is any that is free.
     let port = server.server_addr().to_ip().context("it has no IP address")?.port();
-    say(&format!("http://localhost:{port}"));
+    io::line(out, &format!("http://localhost:{port}"))?;
     for request in server.incoming_requests() {
         let open = || Arch::open(directory, cache);
         let answer = match request.url() {
@@ -53,19 +60,20 @@ fn is_own(request: &Request, port: u16) -> bool {
 }
 
 struct Answer {
-    kind: &'static str,
+    kind: String,
     status: u16,
     body: Vec<u8>,
 }
 
 impl Answer {
     fn text(status: u16, text: &str) -> Self {
-        Self { kind: "text/plain; charset=utf-8", status, body: text.as_bytes().to_vec() }
+        let kind = "text/plain; charset=utf-8".to_owned();
+        Self { kind, status, body: text.as_bytes().to_vec() }
     }
 
     fn json(value: Result<impl Serialize>) -> Self {
         match value.and_then(|value| Ok(serde_json::to_vec(&value)?)) {
-            Ok(body) => Self { kind: "application/json", status: 200, body },
+            Ok(body) => Self { kind: "application/json".to_owned(), status: 200, body },
             Err(error) => Self::text(500, &format!("{error:#}")),
         }
     }
@@ -74,14 +82,8 @@ impl Answer {
     fn page(url: &str) -> Self {
         let path = url.trim_start_matches('/');
         let path = if path.is_empty() { "index.html" } else { path };
-        let kind = match path.rsplit('.').next() {
-            Some("html") => "text/html; charset=utf-8",
-            Some("css") => "text/css; charset=utf-8",
-            Some("js") => "text/javascript; charset=utf-8",
-            _ => "application/octet-stream",
-        };
         match PAGE.get_file(path) {
-            Some(file) => Self { kind, status: 200, body: file.contents().to_vec() },
+            Some(file) => Self { kind: kind(path), status: 200, body: file.contents().to_vec() },
             None if path == "index.html" => {
                 Self::text(500, "the page is not built: run `npm run build` in apps/linter/page")
             }
@@ -90,7 +92,7 @@ impl Answer {
     }
 
     fn send(self, request: Request) -> Result<()> {
-        let header = Header::from_bytes("Content-Type", self.kind);
+        let header = Header::from_bytes("Content-Type", self.kind.as_bytes());
         let header = header.map_err(|()| anyhow!("{} is no header", self.kind))?;
         let response = Response::from_data(self.body).with_status_code(self.status);
         Ok(request.respond(response.with_header(header))?)
@@ -183,7 +185,17 @@ fn names(layers: Layers) -> Vec<String> {
 
 /// The name the page has for a layer: its own, after those of the layers around it.
 fn title<'a>(chain: impl IntoIterator<Item = &'a Name>) -> String {
-    chain.into_iter().map(Name::as_str).collect::<Vec<_>>().join(" / ")
+    chain.into_iter().map(Name::as_str).join(" / ")
+}
+
+/// The media type of the file at `path`, as its extension says: of text, in UTF-8, as the page is written.
+fn kind(path: &str) -> String {
+    let kind = mime_guess::from_path(path).first_or_octet_stream();
+    if kind.type_() == mime_guess::mime::TEXT {
+        format!("{kind}; charset=utf-8")
+    } else {
+        kind.to_string()
+    }
 }
 
 #[cfg(test)]
@@ -193,7 +205,7 @@ mod tests {
     use host::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
-    use super::{File, Map, Place};
+    use super::{File, Map, Place, kind};
 
     /// Writes `types` to the page's `repo/{name}.ts`, and says whether they were so already.
     fn written(name: &str, types: &[String]) -> anyhow::Result<bool> {
@@ -215,5 +227,14 @@ mod tests {
         let report = written("report", &[Finding::decl(&config), Report::decl(&config)])?;
         assert!(map && report, "they were old, and are written anew: build the page again");
         Ok(())
+    }
+
+    #[test]
+    fn each_file_is_sent_as_what_it_is() {
+        assert_eq!(kind("index.html"), "text/html; charset=utf-8");
+        assert_eq!(kind("assets/index.js"), "text/javascript; charset=utf-8");
+        assert_eq!(kind("assets/icon.svg"), "image/svg+xml");
+        assert_eq!(kind("assets/font.woff2"), "font/woff2");
+        assert_eq!(kind("assets/unknown.zzz"), "application/octet-stream");
     }
 }

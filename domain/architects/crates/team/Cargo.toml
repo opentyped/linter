@@ -17,6 +17,8 @@ globset.workspace = true
 host.workspace = true
 include_dir.workspace = true
 index.workspace = true
+itertools.workspace = true
+pathfinding.workspace = true
 relative-path.workspace = true
 schemars.workspace = true
 serde-saphyr.workspace = true
@@ -24,6 +26,7 @@ serde.workspace = true
 source.workspace = true
 spec.workspace = true
 store.workspace = true
+strum.workspace = true
 
 [lints]
 workspace = true

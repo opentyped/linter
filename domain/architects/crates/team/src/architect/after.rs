@@ -1,5 +1,7 @@
 use std::fmt;
 
+use itertools::Itertools as _;
+
 use crate::architect::{Contradiction, Defect, Name};
 
 /// What `after` says of one that comes after all the others.
@@ -46,11 +48,22 @@ impl After {
 impl fmt::Display for After {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Named(names) => {
-                let names: Vec<String> = names.iter().map(ToString::to_string).collect();
-                f.write_str(&names.join(", "))
-            }
+            Self::Named(names) => f.write_str(&names.iter().join(", ")),
             Self::All => f.write_str(ALL),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::After;
+
+    #[test]
+    fn it_is_said_as_written() {
+        let named = After::Named(vec!["a".to_owned().into(), "b".to_owned().into()]);
+        assert_eq!(
+            (named.to_string(), After::All.to_string()),
+            ("a, b".to_owned(), "*".to_owned())
+        );
     }
 }

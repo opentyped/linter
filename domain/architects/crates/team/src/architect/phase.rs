@@ -1,5 +1,7 @@
-/// The part of the team's work an architect takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use strum::EnumIter;
+
+/// The part of the team's work an architect takes; they come in the order they are declared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter)]
 pub(crate) enum Phase {
     /// Changing files, one after another.
     Writing,
@@ -7,9 +9,4 @@ pub(crate) enum Phase {
     Reviewing,
     /// Summing up what the others said, last.
     Summing,
-}
-
-impl Phase {
-    /// Each, in the order they come.
-    pub(crate) const ORDER: [Self; 3] = [Self::Writing, Self::Reviewing, Self::Summing];
 }

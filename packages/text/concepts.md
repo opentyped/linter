@@ -18,6 +18,7 @@ Every concept is a function of text, or a value read from it; none holds state.
 | `starts` | a name inside another | where a qualified name's outer ends | — | `starts(text, name, separator)` | — |
 | `Line` | a line of a text, counted from 1 | that it counts from 1, and is told as its number | the number | made from and turned into a `u32`; shown and sent as it | — |
 | `parts` | a text cut outside its groups | at which marks a text parts | — | `parts(text, [open, next, close])` → the parts | — |
+| `shorten` | a text cut to whole lines | where a text that is too long ends, and how much is left | — | `shorten(text, bytes)` → the head, and how many lines are left | — |
 
 The five names of the cases come from strum (`VariantNames`), so that a sixth is said once, where it is declared.
 
@@ -30,7 +31,7 @@ characters around each place of the term. The rest stand alone.
 
 | Layer | Modules | Uses |
 |---|---|---|
-| 0 | `words`, `names`, `starts`, `parts`, `line` | nothing |
+| 0 | `words`, `names`, `starts`, `parts`, `shorten`, `line` | nothing |
 | 1 | `case`, `says` | `words`; `names` |
 
 No module uses one of its own layer or above it, so there is no circle.
@@ -51,6 +52,8 @@ names(text):       from each character that may be in a name, after one that may
 says(text, term):  some place of term in text with no character of a name right before or after it
 starts(text, name, separator): name is not empty, and text is name or starts with name, then separator
 parts(text, [open, next, close]): text cut at each next where as many opens as closes are before it
+shorten(text, bytes): text, 0 when it fits; else the head up to the last end of a line within bytes, or to the
+                   last character's end there, and the lines that are not empty after it
 ```
 
 ## 5. Where the cases differ

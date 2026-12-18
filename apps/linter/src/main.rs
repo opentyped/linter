@@ -52,15 +52,14 @@ fn run() -> Result<ExitCode> {
     let command = match task {
         Task::Command(command) => command,
         Task::Ui { port } => {
-            return page::serve(&directory, &cache, port, line).map(|()| ExitCode::SUCCESS);
+            return page::serve(&directory, &cache, port, &mut stdout())
+                .map(|()| ExitCode::SUCCESS);
         }
     };
     let output = command.run(&directory, &cache)?;
-    line(&if json { serde_json::to_string_pretty(&output)? } else { output.to_string() });
+    io::line(
+        &mut stdout(),
+        &if json { serde_json::to_string_pretty(&output)? } else { output.to_string() },
+    )?;
     Ok(ExitCode::from(u8::from(output.has_findings())))
-}
-
-/// Says `text`. That nobody reads it any more (`| head`) is no error.
-fn line(text: &str) {
-    drop(writeln!(stdout(), "{}", text.trim_end()));
 }
