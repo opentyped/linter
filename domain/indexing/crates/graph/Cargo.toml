@@ -18,7 +18,7 @@ pathfinding.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
 source.workspace = true
-word.workspace = true
+text.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

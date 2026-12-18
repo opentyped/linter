@@ -26,7 +26,7 @@ A name and a key are their text: nobody asks more of them, and each refusal writ
 ### What a reader may want a value to be
 
 The kind a reader wants is its own type, read through serde's `Deserialize`: `u32`, `usize`, `String`, `bool`, and
-what reads itself from a text, as `word::Case` and the `each` rule's `Pattern` do by their `FromStr`. What may be
+what reads itself from a text, as `text::Case` and the `each` rule's `Pattern` do by their `FromStr`. What may be
 left out is an `Option` of it. Whether a value is of the kind is the type's answer, in serde's words. A new kind is
 a new type that is `Deserialize`; nothing here changes.
 

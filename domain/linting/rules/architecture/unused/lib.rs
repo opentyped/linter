@@ -44,9 +44,8 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
         }
         let texts = written(place, repository, path);
         // A text names the package, or something in it: `left/preset` is of `left`.
-        let named = |one: &&Reference| {
-            texts.iter().any(|text| word::path::starts(text, one.name.text(), "/"))
-        };
+        let named =
+            |one: &&Reference| texts.iter().any(|said| text::starts(said, one.name.text(), "/"));
         let left = unused.iter().filter(|one| !named(one));
         found.extend(left.map(|stated| {
             let message =

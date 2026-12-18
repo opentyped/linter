@@ -15,9 +15,9 @@ itertools.workspace = true
 lang.workspace = true
 pathfinding.workspace = true
 relative-path.workspace = true
+text.workspace = true
 wasmtime-wasi.workspace = true
 wasmtime.workspace = true
-word.workspace = true
 
 [dev-dependencies]
 wit-component.workspace = true

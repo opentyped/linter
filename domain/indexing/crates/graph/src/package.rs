@@ -11,7 +11,7 @@ use lang::Language;
 use packaging::{Dependency, Linking, Package, Source, Visibility, alias};
 use pathfinding::directed::dfs::dfs_reach;
 use relative_path::RelativePath;
-use word::path::starts;
+use text::starts;
 
 use crate::{File, Outside};
 

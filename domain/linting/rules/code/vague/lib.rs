@@ -23,10 +23,10 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if words.is_empty() {
         return Err("`vague` takes the words that say nothing".into());
     }
-    if let Some(odd) = words.iter().find(|word| word::split(word) != [word.as_str()]) {
+    if let Some(odd) = words.iter().find(|word| text::words(word) != [word.as_str()]) {
         return Err(format!("`{odd}` is not one word in lower case").into());
     }
-    let vague = |name: &str| word::split(name).into_iter().find(|word| words.contains(word));
+    let vague = |name: &str| text::words(name).into_iter().find(|word| words.contains(word));
     let tell = |path: &Path, line: Option<Line>, name: &str, word: &str| {
         let message = format!("`{name}` is called `{word}`, which says nothing of it");
         Finding::at(path, line, message).hinted(hint.clone())

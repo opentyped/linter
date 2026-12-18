@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use sdk::Refusal;
 use serde::{Deserialize, Deserializer, de};
-use word::Case;
+use text::Case;
 
 /// A glob over names that may speak of the file or the declaration around it:
 /// `{file}`, `{name.pascal}s`.

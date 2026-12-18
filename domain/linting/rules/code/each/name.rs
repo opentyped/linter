@@ -1,5 +1,5 @@
 use sdk::{Declaration, Refusal, Setting, pattern::Subject};
-use word::Case;
+use text::Case;
 
 use crate::pattern::Pattern;
 
@@ -39,7 +39,7 @@ impl Name {
         if let Some(case) = self.case.filter(|case| !case.is(name)) {
             return Some(format!("{what} not named `{}`", case.of(name)));
         }
-        let count = word::split(name).len();
+        let count = text::words(name).len();
         let words = self.words.filter(|words| count > *words)?;
         Some(format!("{what} named with {count} words, more than {words}"))
     }

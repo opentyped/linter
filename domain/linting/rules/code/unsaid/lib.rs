@@ -26,7 +26,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     for path in filter.select(&place.files) {
         let mut said = BTreeSet::new();
         for (line, text) in texts(repository, path)? {
-            said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));
+            said.extend(words.iter().filter(|it| text::says(&text, it)).map(|it| (line, it)));
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");

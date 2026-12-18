@@ -1,5 +1,5 @@
 use sdk::{Refusal, Setting};
-use word::Case;
+use text::Case;
 
 /// What may be in a directory.
 #[derive(Default)]
@@ -90,7 +90,7 @@ impl Entry {
         if let Some(case) = self.case.filter(|case| !case.is(star)) {
             return Some(format!("`{star}` is not called `{}`", case.of(star)));
         }
-        let count = word::split(star).len();
+        let count = text::words(star).len();
         let most = self.words.filter(|most| count > *most)?;
         Some(format!("`{star}` is {count} words, more than {most}"))
     }

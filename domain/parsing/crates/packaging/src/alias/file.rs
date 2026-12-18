@@ -4,7 +4,7 @@ use std::iter;
 
 use anyhow::{Context as _, Result};
 use relative_path::RelativePath;
-use word::path::starts;
+use text::starts;
 
 use super::{Coverage, Path};
 use crate::pack::aliases;

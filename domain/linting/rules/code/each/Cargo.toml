@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 sdk.workspace = true
 serde.workspace = true
-word.workspace = true
+text.workspace = true
 
 [lints]
 workspace = true

@@ -10,7 +10,7 @@ use std::{
 use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
 
-use word::is_letter;
+use ::text::is_letter;
 
 use crate::{File, Graph, text};
 

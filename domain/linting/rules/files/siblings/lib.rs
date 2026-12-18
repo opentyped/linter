@@ -15,7 +15,7 @@ fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verd
     for path in &place.sources {
         let (directory, name) = (path.parent(), path.name());
         let stem = name.split('.').next().unwrap_or_default();
-        if let Some(first) = word::split(stem).into_iter().next() {
+        if let Some(first) = text::words(stem).into_iter().next() {
             families.entry((directory, first)).or_default().push(name);
         }
     }

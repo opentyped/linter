@@ -1,5 +1,3 @@
-//! Names with the separator of their language: `serde::de`, `java.util`, `@acme/wallet/lib`.
-
 /// Whether `text` is `name`, or something in it.
 #[must_use]
 pub fn starts(text: &str, name: &str, separator: &str) -> bool {

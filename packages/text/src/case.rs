@@ -1,6 +1,8 @@
 use serde::{Deserialize, Deserializer, de};
 use strum::EnumString;
 
+use crate::words;
+
 /// How the words of a name are joined.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumString)]
 #[strum(serialize_all = "lowercase", parse_err_ty = String, parse_err_fn = unknown)]
@@ -32,20 +34,14 @@ impl Case {
     /// `name` written in this case.
     #[must_use]
     pub fn of(self, name: &str) -> String {
-        let words = split(name);
-        let capital = |word: &String| {
-            let mut letters = word.chars();
-            letters
-                .next()
-                .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
-        };
+        let words = words(name);
         match self {
             Self::Snake => words.join("_"),
             Self::Kebab => words.join("-"),
             Self::Upper => words.join("_").to_uppercase(),
-            Self::Pascal => words.iter().map(capital).collect(),
+            Self::Pascal => words.iter().map(|word| capital(word)).collect(),
             Self::Camel => {
-                let rest = words.iter().skip(1).map(capital);
+                let rest = words.iter().skip(1).map(|word| capital(word));
                 words.first().cloned().into_iter().chain(rest).collect()
             }
         }
@@ -54,23 +50,26 @@ impl Case {
     /// Whether `name` is in this case. One word in capitals (`HTTP`, `T`) is Pascal.
     #[must_use]
     pub fn is(self, name: &str) -> bool {
-        let letters = || name.chars().filter(|c| c.is_alphabetic());
+        // Only `mark` beside letters and digits, and no letter `wrong`.
+        let only = |mark: char, wrong: fn(char) -> bool| {
+            name.chars().all(|c| c == mark || (c.is_alphanumeric() && !wrong(c)))
+        };
         let plain = name.chars().all(char::is_alphanumeric);
-        let first = letters().next();
+        let first = name.chars().find(|c| c.is_alphabetic());
         match self {
-            Self::Snake => {
-                name.chars().all(|c| c == '_' || (c.is_alphanumeric() && !c.is_uppercase()))
-            }
-            Self::Kebab => {
-                name.chars().all(|c| c == '-' || (c.is_alphanumeric() && !c.is_uppercase()))
-            }
-            Self::Upper => {
-                name.chars().all(|c| c == '_' || (c.is_alphanumeric() && !c.is_lowercase()))
-            }
+            Self::Snake => only('_', char::is_uppercase),
+            Self::Kebab => only('-', char::is_uppercase),
+            Self::Upper => only('_', char::is_lowercase),
             Self::Camel => plain && first.is_none_or(char::is_lowercase),
             Self::Pascal => plain && first.is_none_or(char::is_uppercase),
         }
     }
+}
+
+/// `word` with its first letter a capital: `1h` stays `1h`.
+fn capital(word: &str) -> String {
+    let mut letters = word.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 /// Whether `letter` may be in a name: a letter, a digit or `_`.
@@ -79,37 +78,12 @@ pub fn is_letter(letter: char) -> bool {
     letter.is_alphanumeric() || letter == '_'
 }
 
-/// The words of `name`, in lower case. Digits stay with the letters before them.
-#[must_use]
-pub fn split(name: &str) -> Vec<String> {
-    let mut spaced = String::with_capacity(name.len() + 4);
-    let mut before = ' ';
-    let mut letters = name.chars().peekable();
-    while let Some(letter) = letters.next() {
-        // `twoWords`, and the last capital of `HTTPServer`.
-        let last = letters.peek().is_some_and(|after| after.is_lowercase());
-        if letter.is_uppercase() && (!before.is_uppercase() || last) {
-            spaced.push(' ');
-        }
-        if letter.is_alphanumeric() {
-            spaced.extend(letter.to_lowercase());
-        } else {
-            spaced.push(' ');
-        }
-        before = letter;
-    }
-    spaced.split_whitespace().map(str::to_owned).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn words_and_cases() {
-        assert_eq!(split("HTTPServer"), ["http", "server"]);
-        assert_eq!(split("market_candle_1h"), ["market", "candle", "1h"]);
-        assert_eq!(split("User2fa"), ["user2fa"]);
+    fn writes_and_holds_names() {
         assert_eq!(Case::Pascal.of("wallet_index"), "WalletIndex");
         assert_eq!(Case::Camel.of("wallet-index"), "walletIndex");
         assert!(Case::Snake.is("wallet_index") && !Case::Snake.is("walletIndex"));

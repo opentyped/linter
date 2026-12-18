@@ -50,7 +50,7 @@ fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verd
         if files.is_empty() {
             // A layer may have files of its own, beside its directories: the instance is one, with or
             // without what it ends in.
-            let is = |path: &Path| word::path::starts(path.text(), root.text(), ".");
+            let is = |path: &Path| text::starts(path.text(), root.text(), ".");
             let is_file = below.is_empty() && place.files.iter().any(is);
             if !is_file {
                 found.push(Finding::unmatched(root.text()));
