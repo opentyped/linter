@@ -71,7 +71,7 @@ impl Code {
     pub fn read(root: &Path, languages: &Languages, paths: Paths) -> Result<Self> {
         let Paths { all, ignore, tests } = paths;
         let (paths, ignored): (Vec<String>, _) = all.into_iter().partition(|path| !ignore(path));
-        let packages = Packages::read(Project { root, paths: &paths }, &languages.ecosystems)?;
+        let packages = Packages::read(Project { root, paths: &paths }, &languages.packs)?;
         let known = Tests::of(&languages.all, &paths)?;
         let tests = |path: &str| tests(path) || known.has(path);
         // A grammar takes longer to load than most files to read: each thread loads it once.

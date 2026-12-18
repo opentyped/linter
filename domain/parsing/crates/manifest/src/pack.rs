@@ -2,14 +2,17 @@
 
 mod bindings;
 
+use std::sync::Arc;
+
 use anyhow::{Context as _, Result, anyhow};
+use lang::{Language, Packaging};
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker, ResourceTable},
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
-use crate::answer::Answer;
+use crate::{answer::Answer, pattern::Pattern};
 use bindings::{
     Packager, PackagerPre,
     aliaser::{
@@ -21,8 +24,11 @@ use bindings::{
 
 pub(crate) use bindings::{aliaser, opentyped};
 
-/// A pack, loaded: it is given texts, and reaches nothing else.
+/// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
+/// else.
 pub struct Pack {
+    /// The language.
+    pub language: Arc<Language>,
     engine: Engine,
     module: PackagerPre<Wasi>,
     /// The same, when it reads alias files too.
@@ -42,12 +48,12 @@ impl WasiView for Wasi {
 }
 
 impl Pack {
-    /// The one that is `wasm`.
+    /// The one that is `wasm`, for `language`.
     ///
     /// # Errors
     ///
     /// When it is none.
-    pub fn load(engine: &Engine, wasm: &[u8]) -> Result<Self> {
+    pub fn load(engine: &Engine, wasm: &[u8], language: Arc<Language>) -> Result<Self> {
         let load = || -> wasmtime::Result<_> {
             let component = Component::new(engine, wasm)?;
             let mut linker = Linker::new(engine);
@@ -57,7 +63,26 @@ impl Pack {
         };
         let (module, aliaser) =
             load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
-        Ok(Self { engine: engine.clone(), module, aliaser })
+        Ok(Self { language, engine: engine.clone(), module, aliaser })
+    }
+
+    /// What its manifests are called, when it has them.
+    pub(crate) fn manifests(&self) -> Option<Pattern> {
+        self.packaging()?.manifest.as_deref().map(Pattern::from)
+    }
+
+    /// What its files are called that only say what a workspace is, when it has them.
+    pub(crate) fn workspaces(&self) -> Option<Pattern> {
+        self.packaging()?.workspace.as_deref().map(Pattern::from)
+    }
+
+    /// The kinds of its alias files, in order: each the names of which one stands for the next.
+    pub(crate) fn kinds(&self) -> &[Vec<String>] {
+        self.packaging().map_or(&[], |packaging| &packaging.aliases)
+    }
+
+    fn packaging(&self) -> Option<&Packaging> {
+        self.language.definition.package.as_ref()
     }
 
     /// What the manifest that is `text` says, with the texts of those it inherits from `above`,

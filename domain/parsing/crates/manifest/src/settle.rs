@@ -8,7 +8,7 @@ use word::path::within;
 
 use crate::answer::Answer;
 use crate::{Dependency, Manifest, Offer, Pack, Parent, Purpose, Replacement, Source, Version};
-use crate::{Ecosystem, Package, Workspace};
+use crate::{Package, Workspace};
 
 /// Fills in what each of `packages` has from others and from `workspaces`. After it each
 /// [`Source`] is one that is certain, or [`Source::Unknown`]; only what nobody says is
@@ -16,7 +16,7 @@ use crate::{Ecosystem, Package, Workspace};
 pub(crate) fn settle(
     packages: &mut [Package],
     workspaces: &[Workspace],
-    ecosystems: &[Ecosystem],
+    packs: &[&Pack],
 ) -> Result<()> {
     let inherited: Vec<Inherited> =
         (0..packages.len()).map(|at| Inherited::of(packages, workspaces, at)).collect();
@@ -27,8 +27,8 @@ pub(crate) fn settle(
     group(packages, workspaces)?;
     let known = packages.to_vec();
     for (package, own) in packages.iter_mut().zip(&known) {
-        let of = ecosystems.iter().find(|one| package.speaks(&one.language));
-        let reader = &of.context("nothing knows its packages")?.pack;
+        let of = packs.iter().find(|one| package.speaks(&one.language));
+        let reader = of.context("nothing knows its packages")?;
         let others = known.iter().filter(|one| one.speaks(&package.language)).collect();
         let instead = instead(own, &known, workspaces);
         let others = Neighbors { own, packages: others, instead, pack: reader };

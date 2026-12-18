@@ -4,7 +4,6 @@
 mod answer;
 mod config;
 mod coverage;
-mod ecosystem;
 mod exports;
 mod glob;
 mod lead;
@@ -21,7 +20,6 @@ mod settings;
 mod settle;
 mod workspace;
 
-pub use ecosystem::Ecosystem;
 pub use pack::Pack;
 pub use pack::{
     aliaser::opentyped::packages::aliases::{Alias as Said, Aliasing, Covers, Other, Spot},
