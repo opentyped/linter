@@ -86,7 +86,7 @@ fn code_is_found_again() -> Result<()> {
     store.keep(&reading("first", &graph, &texts), Some(&Letters))?;
     assert!(store.is_of("first")? && !store.is_of("second")?);
     let save = store.declarations().get_named("save")?;
-    assert_eq!((save.path.as_str(), save.lines.into()), ("bank.x", (2, 2)));
+    assert_eq!((save.path.as_str(), save.span.into()), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
         let found = store.declarations().find_called(name, 9)?;
         assert_eq!(found, std::slice::from_ref(&save), "{name}");

@@ -24,8 +24,8 @@ pub struct Declaration {
     pub qualified: String,
     /// It in one line: what it takes and returns.
     pub signature: String,
-    /// Its lines.
-    pub lines: Span,
+    /// Its first and last line.
+    pub span: Span,
     /// The line it starts on with the comments and attributes right above it; its first where
     /// there are none.
     pub lead: Line,
@@ -40,7 +40,7 @@ impl Declaration {
     /// Where it is: its path, and its first line.
     #[must_use]
     pub fn place(&self) -> String {
-        format!("{}:{}", self.path, self.lines.first)
+        format!("{}:{}", self.path, self.span.first)
     }
 
     /// Whether it can be called: a function or a method.
@@ -53,7 +53,7 @@ impl Declaration {
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
         // Of two on the same lines, the one that comes later is in the other.
-        self.id < other.id && self.path == other.path && self.lines.holds(other.lines)
+        self.id < other.id && self.path == other.path && self.span.holds(other.span)
     }
 
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
@@ -90,7 +90,7 @@ impl Declaration {
             name: row.get(at + 3)?,
             qualified: row.get(at + 4)?,
             signature: row.get(at + 5)?,
-            lines: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
+            span: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
             test: row.get(at + 8)?,
             lead: row.get(at + 9)?,
         })
