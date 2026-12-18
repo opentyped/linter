@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Shape, Verdict};
+use sdk::{Config, Finding, Path, Place, Programs, Reference, Repository, Verdict, code};
 
 fn check(_: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let mut used: BTreeMap<Path, BTreeSet<String>> = BTreeMap::new();
@@ -60,7 +60,7 @@ fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<Strin
     let of =
         |path: &&Path| repository.file(path).package.is_some_and(|it| it.manifest == *manifest);
     let nodes = place.code.iter().filter(of).flat_map(|path| repository.code(path).nodes());
-    let literals = nodes.filter(|node| node.shape == Shape::Literal);
+    let literals = nodes.filter(|node| node.shape == code::Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
 }
 

@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Shape, Verdict,
+    Config, Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Verdict, code,
     filter,
 };
 
@@ -43,9 +43,9 @@ fn texts(repository: &Repository, path: &Path) -> Result<Vec<(Line, String)>, Re
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).map(Line::from).zip(text.lines().map(str::to_owned)).collect());
     }
-    let code = repository.code(path).nodes().into_iter();
-    let code = code.filter(|it| matches!(it.shape, Shape::Literal | Shape::Comment));
-    Ok(code.map(|it| (it.line, it.text)).collect())
+    let nodes = repository.code(path).nodes().into_iter();
+    let said = nodes.filter(|it| matches!(it.shape, code::Shape::Literal | code::Shape::Comment));
+    Ok(said.map(|it| (it.line, it.text)).collect())
 }
 
 sdk::rule!(check);

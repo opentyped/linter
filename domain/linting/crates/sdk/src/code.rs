@@ -1,5 +1,16 @@
+//! What a file in a language declares, names and is made of.
+
+mod languages;
+mod node;
+mod nodes;
+
+pub use languages::Languages;
+pub use node::Node;
+pub use nodes::Nodes;
+
+pub use crate::bindings::opentyped::linter::code::Shape;
 use crate::{
-    Declaration, Node, Nodes, Path, Reference, Refusal,
+    Declaration, Path, Reference, Refusal,
     bindings::opentyped::linter::code::{self, Kind},
 };
 

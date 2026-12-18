@@ -18,14 +18,14 @@ pub struct Node {
     pub last: Line,
     /// Whether an attribute says it: it is of a declaration, and not in its code.
     pub attribute: bool,
-    /// The node around it, by where it is in its file's.
-    around: Option<usize>,
+    /// The node it is in, by where that is among its file's.
+    parent: Option<usize>,
 }
 
 impl Node {
-    /// Where the node around it is in its file's.
-    pub(crate) const fn around(&self) -> Option<usize> {
-        self.around
+    /// Where the node it is in is among its file's.
+    pub(crate) const fn parent(&self) -> Option<usize> {
+        self.parent
     }
 }
 
@@ -39,7 +39,7 @@ impl From<Piece> for Node {
             line: Line::from(line),
             last: Line::from(last),
             attribute,
-            around: parent.map(|at| at as usize),
+            parent: parent.map(|at| at as usize),
         }
     }
 }

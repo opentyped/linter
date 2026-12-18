@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Shape, Verdict};
+use sdk::{Config, Finding, Line, Path, Place, Programs, Repository, Verdict, code};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let length: usize = config.prop("length")?;
@@ -14,7 +14,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     for path in &place.code {
         let literals = repository.code(path).nodes().into_iter().filter(|node| {
             // An attribute takes a literal, and no name for one.
-            let is = node.shape == Shape::Literal && !node.attribute;
+            let is = node.shape == code::Shape::Literal && !node.attribute;
             is && node.text.chars().count() >= length
         });
         for literal in literals {

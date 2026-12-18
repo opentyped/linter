@@ -22,7 +22,7 @@
 
 #[doc(hidden)]
 pub mod bindings;
-mod code;
+pub mod code;
 mod declaration;
 pub mod dependency;
 pub mod file;
@@ -30,12 +30,9 @@ pub mod filter;
 mod finding;
 mod kind;
 mod kinds;
-mod languages;
 pub mod layer;
 mod line;
 pub mod manifest;
-mod node;
-mod nodes;
 mod path;
 mod pattern;
 mod place;
@@ -48,7 +45,7 @@ mod span;
 mod symbol;
 mod verdict;
 
-pub use bindings::opentyped::linter::code::{Kind, Shape};
+pub use bindings::opentyped::linter::code::Kind;
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
@@ -59,12 +56,9 @@ pub use file::File;
 pub use filter::Filter;
 pub use finding::Finding;
 pub use kinds::Kinds;
-pub use languages::Languages;
 pub use layer::Layer;
 pub use line::Line;
 pub use manifest::Manifest;
-pub use node::Node;
-pub use nodes::Nodes;
 pub use path::Path;
 pub use pattern::Pattern;
 pub use place::Place;
