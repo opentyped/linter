@@ -2,7 +2,11 @@ use std::str::FromStr;
 
 use serde::Deserialize;
 
-use crate::architect::{Conditions, Defect, Name, Template};
+use crate::{
+    Template,
+    architect::{Defect, Name},
+    done::Conditions,
+};
 
 /// An architect's file, as it is written.
 #[derive(Deserialize)]
@@ -42,10 +46,10 @@ impl FromStr for File {
         let file: Self =
             serde_saphyr::from_str(text).map_err(|error| Defect::Unreadable(error.into()))?;
         if !file.writes.is_empty() && file.done.is_empty() {
-            return Err(Defect::NotDone(file.name));
+            return Err(Defect::NoConditions(file.name));
         }
         if file.task.is_blank() {
-            return Err(Defect::Idle(file.name));
+            return Err(Defect::NoTask(file.name));
         }
         Ok(file)
     }

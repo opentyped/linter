@@ -1,17 +1,13 @@
 use std::path;
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Architect, Brief, Plan, Refusal, Roster, Subject, Team,
-    architect::{Name, Status},
-    index::Index,
-    repository::Repository,
-    spec::Spec,
+    Brief, Plan, Roster, Team, architect::Name, code::Code, repository::Repository, spec::Spec,
 };
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.
@@ -45,55 +41,20 @@ impl Question {
     /// When it is refused, or the code or the spec does not read.
     pub fn answer(&self, directory: &path::Path, cache: &Cache) -> Result<String> {
         let spec = Spec::find(directory, cache)?;
-        let (team, repository) = (Team::of(spec.as_ref())?, Repository::of(directory)?);
         let spec = spec.as_ref();
+        let (team, repository) = (Team::of(spec)?, Repository::of(directory)?);
         match self {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),
             Self::Architect { name, subject } => {
-                let index = Index::open(directory, cache)?;
-                let subject = subject_in(&index, subject.as_deref())?;
-                let one = team.get(&Name::from(name.clone()))?;
-                let brief = tell(&team, one, &subject, &repository, spec)?;
+                let code = Code::open(directory, cache)?;
+                let subject = code.subject(subject.as_deref())?;
+                let name = Name::from(name.clone());
+                let brief = Brief::of(&team, &name, &subject, &repository, spec)?.to_string();
                 // Who looks again says it again: what it noted before, there, is forgotten.
-                index.forget(&one.name, &subject)?;
+                code.forget(&name, &subject)?;
                 Ok(brief)
             }
         }
     }
-}
-
-/// The subject at `path`, from the root: all of the code without one.
-///
-/// # Errors
-///
-/// When it is a directory with no code in it.
-fn subject_in(index: &Index, path: Option<&str>) -> Result<Subject> {
-    let subject = Subject::of(path);
-    if let Subject::Directory(path) = &subject {
-        ensure!(index.has_code(path)?, Refusal::NoCode(path.clone()));
-    }
-    Ok(subject)
-}
-
-/// All that `one` of `team` is told of `subject`, in `repository` and by `spec`.
-///
-/// # Errors
-///
-/// While one it comes after does not hold.
-fn tell(
-    team: &Team,
-    one: &Architect,
-    subject: &Subject,
-    repository: &Repository,
-    spec: Option<&Spec>,
-) -> Result<String, Refusal> {
-    let status = |one: &Architect| one.role.status(subject, repository, spec);
-    for before in team.find_before(one) {
-        if let Status::ToDo(lacks) = status(before) {
-            return Err(Refusal::NotYet(before.name.clone(), lacks));
-        }
-    }
-    let root = repository.root();
-    Ok(Brief { architect: one, subject, status: status(one), root }.to_string())
 }

@@ -15,16 +15,16 @@ impl<'a> Plan<'a> {
     /// That of `team`, in `repository` and by `spec`: those that change files one after another, those that note
     /// all at once, and each that sums up last. A step with nobody in it is left out.
     pub(crate) fn of(team: &'a Team, repository: &Repository, spec: Option<&Spec>) -> Self {
-        let alone = |one: &'a Architect| {
+        let writing = |one: &'a Architect| {
             let writes = one.role.writes()?;
-            Some(Step::Alone(one, one.role.status(&Subject::Whole, repository, spec), writes))
+            Some(Step::Writing(one, one.role.status(&Subject::Whole, repository, spec), writes))
         };
-        let mut steps: Vec<Step<'a>> = team.into_iter().filter_map(alone).collect();
-        let together: Vec<&Architect> = team.find_by_phase(Phase::Reviewing).collect();
-        if !together.is_empty() {
-            steps.push(Step::Together(together));
+        let mut steps: Vec<Step<'a>> = team.into_iter().filter_map(writing).collect();
+        let reviewers: Vec<&Architect> = team.find_by_phase(Phase::Reviewing).collect();
+        if !reviewers.is_empty() {
+            steps.push(Step::Reviewing(reviewers));
         }
-        steps.extend(team.find_by_phase(Phase::Summing).map(Step::Last));
+        steps.extend(team.find_by_phase(Phase::Summing).map(Step::Summing));
         Self(steps)
     }
 }

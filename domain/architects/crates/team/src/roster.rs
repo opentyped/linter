@@ -6,7 +6,7 @@ use spec::Stored as _;
 
 use crate::{
     Architect, Subject, Team,
-    architect::Status,
+    done::Status,
     repository::Repository,
     spec::{Rule, Spec},
 };
@@ -49,8 +49,8 @@ impl fmt::Display for Roster<'_> {
         let mut lines = Vec::new();
         for (one, status) in &self.rows {
             let after = one.after.phrase().map(|after| format!(", {after}")).unwrap_or_default();
-            let state = one.role.state(status);
-            lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
+            let role = one.role.phrase(status);
+            lines.push(format!("{} ({role}{after}): {}", one.name, one.about));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
         if !self.running.is_empty() {

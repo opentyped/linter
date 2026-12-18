@@ -2,7 +2,7 @@ use std::fmt;
 
 /// How what one architect says does not fit together.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Clash {
+pub(crate) enum Contradiction {
     /// It comes after all the others, and after some by name.
     AllAndNamed,
     /// It comes after all the others, and says what only an author says: files it writes or reads, or when it is
@@ -12,7 +12,7 @@ pub(crate) enum Clash {
     AuthorWithoutWrites,
 }
 
-impl fmt::Display for Clash {
+impl fmt::Display for Contradiction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::AllAndNamed => "comes after all the others, and after some by name",
