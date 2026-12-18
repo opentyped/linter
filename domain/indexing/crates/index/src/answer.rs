@@ -2,12 +2,12 @@
 
 mod callee;
 mod caller;
+mod declaration;
+mod declarations;
 mod detail;
 pub mod exploration;
 pub mod impact;
 mod note;
-mod place;
-mod places;
 mod remark;
 mod split;
 mod status;
@@ -17,12 +17,12 @@ use std::fmt::{self, Display, Formatter};
 
 pub use callee::Callee;
 pub use caller::Caller;
+pub use declaration::Declaration;
+pub use declarations::Declarations;
 pub use detail::Detail;
 pub use exploration::Exploration;
 pub use impact::Impact;
 pub use note::Note;
-pub use place::Place;
-pub use places::Places;
 pub use remark::Remark;
 use serde::Serialize;
 pub use split::{Item, Split};
@@ -34,7 +34,7 @@ pub use test::Test;
 #[serde(untagged)]
 pub enum Answer {
     /// Declarations, each in one line: of `about`, `find`, `like`, `outline` and `unused`.
-    Places(Places),
+    Declarations(Declarations),
     /// One thing in full: of `show`.
     Detail(Box<Detail>),
     /// What a question is about, with its code: of `explore`.
@@ -68,7 +68,7 @@ pub enum Answer {
 impl Display for Answer {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Places(places) => places.fmt(f),
+            Self::Declarations(declarations) => declarations.fmt(f),
             Self::Detail(detail) => detail.fmt(f),
             Self::Exploration(exploration) => exploration.fmt(f),
             Self::Users(users) => users.fmt(f),

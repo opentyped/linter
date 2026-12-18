@@ -5,7 +5,7 @@ use std::fmt::{self, Display, Formatter};
 use serde::Serialize;
 use store::Dependent;
 
-use super::{Caller, Item as _, Place};
+use super::{Caller, Declaration, Item as _};
 
 /// How far a change of something goes.
 #[derive(Debug, Serialize)]
@@ -46,17 +46,17 @@ pub struct Step {
     pub(crate) depth: u32,
     /// What.
     #[serde(flatten)]
-    pub(crate) place: Place,
+    pub(crate) declaration: Declaration,
 }
 
 impl From<&Dependent> for Step {
     fn from(dependent: &Dependent) -> Self {
-        Self { depth: dependent.depth, place: Place::from(&dependent.declaration) }
+        Self { depth: dependent.depth, declaration: Declaration::from(&dependent.declaration) }
     }
 }
 
 impl Display for Step {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        write!(f, "{}  {}", self.depth, self.place)
+        write!(f, "{}  {}", self.depth, self.declaration)
     }
 }

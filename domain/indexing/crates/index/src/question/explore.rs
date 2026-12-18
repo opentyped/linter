@@ -7,7 +7,7 @@ use super::budget::Budget;
 use crate::{
     Index,
     answer::{
-        Place,
+        self,
         exploration::{Code, Exploration, File, Piece, Usage},
     },
     subject::Subject,
@@ -55,7 +55,7 @@ fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
 fn piece(subject: &Subject, code: Code) -> Result<Piece> {
     let callers = subject.callers()?;
     Ok(Piece {
-        place: Place::from(subject.declaration()),
+        declaration: answer::Declaration::from(subject.declaration()),
         notes: subject.notes()?,
         users: callers.certain().len(),
         maybe: callers.maybe().len(),

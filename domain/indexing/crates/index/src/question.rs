@@ -12,11 +12,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use store::{Declaration, Directory};
 
-use crate::{
-    Index,
-    answer::{Answer, Places},
-    subject::Subject,
-};
+use crate::{Index, answer::Answer, subject::Subject};
 
 /// What can be asked. Something is called by its name or its path, or, where several are called
 /// so, as `path:name` or `path:line`.
@@ -144,21 +140,21 @@ impl Question {
     /// When nothing is, or several things are, called as is asked; or the index cannot be read.
     pub fn answer(&self, index: &Index) -> Result<Answer> {
         let named = |name: &str| Subject::named(index, name);
-        let places = |found: &[Declaration]| Answer::Places(Places::from(found));
+        let list = |found: &[Declaration]| Answer::Declarations(found.into());
         let directory = |path: &str| index.folder.existing(path).map(Directory::from);
         let declarations = index.store.declarations();
         Ok(match self {
             Self::Explore { question, max } => {
                 Answer::Exploration(explore::answer(index, &about(index, question, *max)?)?)
             }
-            Self::About { question, max } => places(&about(index, question, *max)?),
-            Self::Find { name, max } => Answer::Places(find::answer(index, name, *max)?),
-            Self::Like { name, max } => places(&named(name)?.like(*max as usize)?),
+            Self::About { question, max } => list(&about(index, question, *max)?),
+            Self::Find { name, max } => Answer::Declarations(find::answer(index, name, *max)?),
+            Self::Like { name, max } => list(&named(name)?.like(*max as usize)?),
             Self::Show { name } => Answer::Detail(Box::new(named(name)?.detail()?)),
             Self::Outline { file } => {
                 let found = declarations.find_outline(&index.folder.existing(file)?)?;
                 ensure!(!found.is_empty(), "nothing is declared in {file}");
-                places(&found)
+                list(&found)
             }
             Self::Files { within } => {
                 let found = index.store.files().find_under(&directory(within)?)?;
@@ -168,7 +164,7 @@ impl Question {
             Self::Callees { name } => Answer::Uses { callees: named(name)?.callees()? },
             Self::Impact { name, depth } => Answer::Impact(named(name)?.impact(*depth)?),
             Self::Affected { files } => Answer::Tests(affected::answer(index, files)?),
-            Self::Unused { within } => places(&declarations.find_unused(&directory(within)?)?),
+            Self::Unused { within } => list(&declarations.find_unused(&directory(within)?)?),
             Self::Notes { within } => Answer::Notes(notes::answer(index, within)?),
             Self::Note { name, text, by } => {
                 let subject = named(name)?;

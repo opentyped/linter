@@ -4,7 +4,7 @@ use std::fmt::{self, Display, Formatter};
 
 use serde::{Serialize, Serializer, ser::SerializeMap as _};
 
-use super::{Place, Remark};
+use super::{Declaration, Remark};
 
 /// What a question is about, with its code, by file, and how that hangs together.
 #[derive(Debug, Serialize)]
@@ -47,7 +47,7 @@ impl Display for File {
 pub struct Piece {
     /// What it is.
     #[serde(flatten)]
-    pub(crate) place: Place,
+    pub(crate) declaration: Declaration,
     /// What was noted on it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) notes: Vec<Remark>,
@@ -62,9 +62,9 @@ pub struct Piece {
 
 impl Display for Piece {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let Self { place, users, maybe, .. } = self;
+        let Self { declaration, users, maybe, .. } = self;
         let maybe = if *maybe > 0 { format!(", maybe {maybe} more") } else { String::new() };
-        writeln!(f, "{place}  (used in {users} places{maybe})")?;
+        writeln!(f, "{declaration}  (used in {users} places{maybe})")?;
         self.notes.iter().try_for_each(|note| writeln!(f, "{note}"))?;
         self.code.fmt(f)
     }

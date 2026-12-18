@@ -1,23 +1,21 @@
 use std::fmt::{self, Display, Formatter};
 
+use super::Declaration;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
-use store::Declaration;
-
-use super::Place;
 
 /// Declarations, each in one line; the first of more, where more were found than were asked for.
 #[derive(Debug)]
-pub struct Places {
-    all: Vec<Place>,
+pub struct Declarations {
+    all: Vec<Declaration>,
     /// Whether it is cut at what was asked for: more were found.
     cut: bool,
 }
 
-impl Places {
+impl Declarations {
     /// The first `max` of `found`, and whether there are more.
     #[must_use]
-    pub(crate) fn first(found: &[Declaration], max: usize) -> Self {
-        let all = found.iter().take(max).map(Place::from).collect();
+    pub(crate) fn first(found: &[store::Declaration], max: usize) -> Self {
+        let all = found.iter().take(max).map(Declaration::from).collect();
         Self { all, cut: found.len() > max }
     }
 
@@ -28,19 +26,19 @@ impl Places {
     }
 }
 
-impl From<&[Declaration]> for Places {
-    fn from(found: &[Declaration]) -> Self {
-        Self { all: found.iter().map(Place::from).collect(), cut: false }
+impl From<&[store::Declaration]> for Declarations {
+    fn from(found: &[store::Declaration]) -> Self {
+        Self { all: found.iter().map(Declaration::from).collect(), cut: false }
     }
 }
 
-impl From<Place> for Places {
-    fn from(one: Place) -> Self {
+impl From<Declaration> for Declarations {
+    fn from(one: Declaration) -> Self {
         Self { all: vec![one], cut: false }
     }
 }
 
-impl Serialize for Places {
+impl Serialize for Declarations {
     /// A list, and where there are more, the list with what says so.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let Some(more) = self.more() else { return self.all.serialize(serializer) };
@@ -51,7 +49,7 @@ impl Serialize for Places {
     }
 }
 
-impl Display for Places {
+impl Display for Declarations {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         if self.all.is_empty() {
             return writeln!(f, "nothing");

@@ -4,7 +4,7 @@ use store::{Declaration, Note};
 
 use crate::{
     Index,
-    answer::{Callee, Caller, Detail, Impact, Place, Remark, Split, impact::Step},
+    answer::{self, Callee, Caller, Detail, Impact, Remark, Split, impact::Step},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -120,7 +120,7 @@ impl<'a> Subject<'a> {
     /// When the index or its file cannot be read.
     pub(crate) fn detail(&self) -> Result<Detail> {
         Ok(Detail {
-            place: Place::from(&self.declaration),
+            declaration: answer::Declaration::from(&self.declaration),
             notes: self.notes()?,
             used_by: self.callers()?,
             uses: self.callees()?,
