@@ -1,5 +1,6 @@
 use anyhow::{Context as _, Result, bail};
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
+use spec::Quoted;
 
 use crate::accepted::{Accepted, Problem};
 
@@ -42,21 +43,8 @@ impl Accepted {
 }
 
 fn line(name: &str, words: &[&str]) -> String {
-    let words: Vec<String> = words.iter().map(|word| quoted(word)).collect();
+    let words: Vec<String> = words.iter().map(|word| Quoted(word).to_string()).collect();
     format!("    {name} {}\n", words.join(" "))
-}
-
-fn quoted(text: &str) -> String {
-    let escape = |letter: char| match letter {
-        '"' => "\\\"".to_owned(),
-        '\\' => "\\\\".to_owned(),
-        '\n' => "\\n".to_owned(),
-        '\t' => "\\t".to_owned(),
-        '\r' => "\\r".to_owned(),
-        letter if letter.is_control() => format!("\\u{{{:x}}}", u32::from(letter)),
-        letter => letter.to_string(),
-    };
-    format!("\"{}\"", text.chars().map(escape).collect::<String>())
 }
 
 fn words(node: &KdlNode) -> Vec<String> {

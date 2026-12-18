@@ -3,6 +3,7 @@
 
 mod about;
 mod format;
+mod kdl;
 mod layer;
 mod lock;
 mod named;
@@ -10,6 +11,7 @@ mod node;
 mod parse;
 mod spec;
 
+pub use self::kdl::Quoted;
 pub use about::{about, word};
 pub use config::Level;
 pub use layer::{Layer, Located, Place, empty, inside, overlap, place};

@@ -3,7 +3,7 @@ use std::fmt;
 use anyhow::{Result, ensure};
 use kdl::KdlNode;
 
-use crate::parse::document;
+use crate::{kdl::Quoted, parse::document};
 
 /// A module, as a spec names it.
 #[derive(Clone, Copy, Debug)]
@@ -18,8 +18,8 @@ impl fmt::Display for Named<'_> {
     /// Its line.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::Language(url) => write!(f, "language {url:?}"),
-            Self::Rule(name, url) => write!(f, "rule {name:?} {url:?}"),
+            Self::Language(url) => write!(f, "language {}", Quoted(url)),
+            Self::Rule(name, url) => write!(f, "rule {} {}", Quoted(name), Quoted(url)),
         }
     }
 }
@@ -102,6 +102,14 @@ mod tests {
             assert_eq!(after.rules.last().map(|rule| &*rule.name), Some("uses"), "{more}");
             assert!(uses.within(&more)?.is_none(), "{more}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
+        let more = Named::Rule("a\0b", "\"x\".wasm").within("")?.unwrap_or_default();
+        let rule = Spec::draft(&more)?.rules.pop().map(|rule| (rule.name, rule.module));
+        assert_eq!(rule, Some(("a\0b".to_owned(), "\"x\".wasm".to_owned())), "{more}");
         Ok(())
     }
 

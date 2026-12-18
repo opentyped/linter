@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::catalog::{Entry, Subject};
 use anyhow::{Result, ensure};
 use source::Modules;
-use spec::Spec;
+use spec::{Quoted, Spec};
 
 use crate::kept::Kept;
 
@@ -48,7 +48,7 @@ impl Draft<'_> {
     ///
     /// When it does not read then, or cannot be written.
     pub fn replace(&mut self, pairs: &[(String, String)]) -> Result<()> {
-        let quoted = |path: &str| format!("\"{path}\"");
+        let quoted = |path: &str| Quoted(path).to_string();
         let text = pairs.iter().fold(self.kept.text.clone(), |text, (from, to)| {
             text.replace(&quoted(from), &quoted(to))
         });
