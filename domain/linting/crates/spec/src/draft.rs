@@ -3,17 +3,16 @@ use std::str::FromStr;
 use config::Level;
 
 use crate::{
-    architect::Architect, chain::Chain, check::Check, checks::Checks, document::Document,
-    ignore::Ignore, language::Language, layer::Layer, layers::Layers, location::Location,
-    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, tests::Tests,
-    word::Word,
+    chain::Chain, check::Check, checks::Checks, document::Document, ignore::Ignore, layer::Layer,
+    layers::Layers, module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules,
+    source::Source, tests::Tests, word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
 #[derive(Clone, Debug, Default)]
 pub struct Draft {
-    languages: Vec<Language>,
-    architects: Vec<Architect>,
+    languages: Vec<Source>,
+    architects: Vec<Source>,
     rules: Rules,
     layers: Vec<Layer>,
     checks: Checks,
@@ -24,13 +23,13 @@ pub struct Draft {
 impl Draft {
     /// The languages, in the order written.
     #[must_use]
-    pub fn languages(&self) -> &[Language] {
+    pub fn languages(&self) -> &[Source] {
         &self.languages
     }
 
     /// The architects of the repository's own, in the order written.
     #[must_use]
-    pub fn architects(&self) -> &[Architect] {
+    pub fn architects(&self) -> &[Source] {
         &self.architects
     }
 
@@ -67,7 +66,8 @@ impl Draft {
     /// Where every module it names is: the languages', then the rules'.
     pub fn modules(&self) -> impl Iterator<Item = Module<'_>> {
         let rules = self.rules.iter().map(Rule::module);
-        self.languages.iter().map(Language::module).chain(rules)
+        let languages = self.languages.iter().map(|language| Module::Language(language.as_str()));
+        languages.chain(rules)
     }
 
     /// The checks whose rule it does not declare.
@@ -119,12 +119,8 @@ impl Draft {
                 let inner = self.read_lines(&inner, &around.plus(layer.name()), layer.level())?;
                 return Ok(Some(layer.holding(inner)));
             }
-            Some(Word::Language) => {
-                add_new(&mut self.languages, Language::read(node)?, Language::location, node)?;
-            }
-            Some(Word::Architect) => {
-                add_new(&mut self.architects, Architect::read(node)?, Architect::location, node)?;
-            }
+            Some(Word::Language) => add_source(&mut self.languages, node)?,
+            Some(Word::Architect) => add_source(&mut self.architects, node)?,
             Some(Word::Rule) => self.rules.add(Rule::read(node)?)?,
             Some(Word::Ignore) => self.ignores.push(Ignore::read(node)?),
             Some(Word::Tests) => self.tests.push(Tests::read(node)?),
@@ -135,17 +131,13 @@ impl Draft {
     }
 }
 
-/// Adds `one`, a language or an architect that `node` names, to `all`, where none is at its location yet.
-fn add_new<T>(
-    all: &mut Vec<T>,
-    one: T,
-    location: fn(&T) -> &Location,
-    node: Node,
-) -> Result<(), Refusal> {
-    if all.iter().any(|known| location(known) == location(&one)) {
-        return Err(node.refuse(format!("{} `{}` is given twice", node.word(), location(&one))));
+/// Adds the source that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
+fn add_source(all: &mut Vec<Source>, node: Node) -> Result<(), Refusal> {
+    let source = Source::read(node)?;
+    if all.iter().any(|known| known.as_str() == source.as_str()) {
+        return Err(node.refuse(format!("{} `{source}` is given twice", node.word())));
     }
-    all.push(one);
+    all.push(source);
     Ok(())
 }
 

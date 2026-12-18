@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{Allow, File, Graph};
-use spec::{Chain, Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
+use spec::{Chain, Check, Command, Except, Files, Layer, Path, Patterns, Rule, Source, Spec};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -20,7 +20,7 @@ pub(crate) enum Fault<'a> {
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
     UnusedGlob { line: spec::Line, glob: &'a str },
     /// A language no file is in: its name, and where the spec names it.
-    UnusedLanguage { name: &'a str, language: &'a Language },
+    UnusedLanguage { name: &'a str, language: &'a Source },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
     /// A command a rule may run, and never asks for.
