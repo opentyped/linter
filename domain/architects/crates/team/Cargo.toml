@@ -12,6 +12,7 @@ doctest = false
 anyhow.workspace = true
 arch.workspace = true
 clap.workspace = true
+download.workspace = true
 globset.workspace = true
 host.workspace = true
 include_dir.workspace = true

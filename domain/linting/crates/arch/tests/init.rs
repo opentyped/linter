@@ -8,9 +8,9 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, Catalog};
+use download::Cache;
 use git2::Repository;
 use serde_json::{Value, json};
-use source::Cache;
 
 /// A Git repository of its own at `name`, with a file of JavaScript in it.
 fn repository(name: &str) -> Result<PathBuf> {

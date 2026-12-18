@@ -4,8 +4,8 @@ use std::sync::OnceLock;
 
 use anyhow::Result;
 use arch::{Accepted, Arch, Linter};
+use download::Cache;
 use host::Trust;
-use source::Cache;
 
 pub(crate) use rule::Rule;
 

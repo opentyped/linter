@@ -2,9 +2,8 @@
 
 use std::fmt::{self, Display, Formatter};
 
+use download::Address;
 use relative_path::RelativePath;
-
-use crate::Address;
 
 /// Where a module is, as it is written.
 #[derive(Debug)]

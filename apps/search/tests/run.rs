@@ -9,9 +9,9 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, ensure};
+use download::Cache;
 use git2::Repository;
 use serde_json::Value;
-use source::Cache;
 
 const BANK: &str = "def save(amount):
     \"\"\"Keeps what is left for later.\"\"\"

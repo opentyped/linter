@@ -8,8 +8,8 @@ use arch::{
     Arch, Catalog, Linter,
     catalog::{Entry, Example},
 };
+use download::Cache;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
-use source::Cache;
 use spec::Glossary;
 
 /// What each name asked says of itself, in the order asked.

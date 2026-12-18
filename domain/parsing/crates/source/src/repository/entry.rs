@@ -20,7 +20,7 @@ impl Entry {
     pub(super) fn listed(directory: &Path, below: &Path, path: &[u8]) -> Option<Self> {
         let path = Path::new(str::from_utf8(path).ok()?).strip_prefix(below).ok()?;
         let path = path.to_str()?.trim_end_matches('/');
-        // What is tracked may be gone. Git lists all file by file, but for a repository inside this one.
+        // What is tracked may be gone. Git lists each file, but a repository inside this one as itself.
         let is_inner = directory.join(path).symlink_metadata().ok()?.is_dir();
         let path = path.to_owned();
         Some(if is_inner { Self::Repository(path) } else { Self::File(path) })

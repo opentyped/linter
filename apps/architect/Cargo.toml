@@ -8,8 +8,8 @@ description = "Says how to have agents judge and describe a codebase"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+download.workspace = true
 index.workspace = true
-source.workspace = true
 store.workspace = true
 team.workspace = true
 

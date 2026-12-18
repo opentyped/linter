@@ -4,7 +4,8 @@
 use std::{fmt::Write as _, path::Path, time::UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
-use source::{Entry, Languages, Sha256};
+use download::Sha256;
+use source::{Entry, Languages};
 use store::Fingerprint;
 
 /// The one of `files`, by their paths from `root`, as they are now, and of whether the model is there (`model`).

@@ -1,11 +1,11 @@
 //! A module, with what it must be; and what a lock says each must be.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
+use download::{Address, Cache, Sha256};
 
 use super::Location;
-use crate::{Address, Cache, Root, Sha256};
 
 /// A module, with the SHA-256 it must have.
 #[derive(Debug)]
@@ -37,17 +37,18 @@ impl Pin {
         }
     }
 
-    /// Its bytes: a file's from under `root`, and what is at an address as `cache` keeps it.
+    /// Its bytes: a file's from under the directory `root`, and what is at an address as `cache`
+    /// keeps it.
     ///
     /// # Errors
     ///
     /// When they cannot be had, or are not what they must be.
-    pub fn load(&self, root: &Root, cache: &Cache) -> Result<Vec<u8>> {
+    pub fn load(&self, root: &Path, cache: &Cache) -> Result<Vec<u8>> {
         let (path, sha256) = match self {
             Self::File { path, sha256 } => (path, sha256),
             Self::Address { address, sha256 } => return address.load(*sha256, cache),
         };
-        let bytes = root.read(path)?;
+        let bytes = fs::read(root.join(path)).with_context(|| path.clone())?;
         if let Some(given) = sha256 {
             let found = Sha256::of(&bytes);
             ensure!(*given == found, "{path} is not {given}, but {found}");

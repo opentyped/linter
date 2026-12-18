@@ -2,8 +2,8 @@
 //! word, and no more to run than their mean. It is a ranking, and nothing is judged by it.
 
 use anyhow::Result;
+use download::Cache;
 use model2vec_rs::model::StaticModel;
-use source::Cache;
 use store::Encoder;
 
 use super::Definition;

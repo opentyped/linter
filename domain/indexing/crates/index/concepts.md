@@ -10,7 +10,7 @@ Given from below, not designed here; only what is asked of them is named:
   none ignored.
 - **Root** (`source::Root`): the root of a repository and the directory who asks is in; a path as written
   there, from the root (`path`, `existing`), and an `Excerpt` of a file's lines, shown numbered, or its text.
-- **Cache** (`source::Cache`): whether it holds a blob by its SHA-256; an `Address` loads one, fetched where it is
+- **Cache** (`download::Cache`): whether it holds a blob by its SHA-256; an `Address` loads one, fetched where it is
   not there.
 - **Reader** (`source::Code`, `graph`): reads files into code: declarations, uses, texts, mentions. Its version
   is `Builtins::fingerprint`.

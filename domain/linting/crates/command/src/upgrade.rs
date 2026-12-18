@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, Catalog};
-use source::Cache;
+use download::Cache;
 use spec::{Module, Spec};
 
 use crate::lock;

@@ -8,9 +8,9 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use arch::{Arch, Linter};
+use download::Cache;
 use git2::Repository;
 use host::{Finding, Line, Trust};
-use source::Cache;
 use spec::DigestMap;
 
 /// Languages, spec lines, files as `path: text`, and what is found.

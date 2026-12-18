@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+download.workspace = true
 graph.workspace = true
 model2vec-rs.workspace = true
 notify.workspace = true
@@ -18,6 +19,7 @@ schemars.workspace = true
 serde.workspace = true
 source.workspace = true
 store.workspace = true
+wasm.workspace = true
 
 [lints]
 workspace = true
