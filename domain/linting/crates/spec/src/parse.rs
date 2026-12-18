@@ -7,6 +7,7 @@ use crate::{
     layer::Layer,
     node,
     spec::{Check, Paths, Rule, Spec, Spoken},
+    text::Line,
 };
 
 /// The spec's own nodes that are not about a layer.
@@ -55,7 +56,7 @@ impl Spec {
 pub(crate) fn document(text: &str) -> Result<KdlDocument> {
     KdlDocument::parse(text).map_err(|error| {
         let problem = error.diagnostics.first();
-        let line = problem.map_or(1, |problem| line(text, problem.span.offset()));
+        let line = Line::at(text, problem.map_or(0, |problem| problem.span.offset()));
         let what = problem.map_or_else(|| error.to_string(), ToString::to_string);
         anyhow::anyhow!("arch.spec:{line}: {what}")
     })
@@ -73,7 +74,7 @@ impl Reader<'_> {
     fn nodes(&mut self, nodes: &[KdlNode]) -> Result<Vec<Layer>> {
         let mut layers: Vec<Layer> = Vec::new();
         for node in nodes {
-            let at = line_of(self.text, node);
+            let at = Line::at(self.text, node.span().offset());
             let layer = self.node(node, at).with_context(|| format!("arch.spec:{at}"))?;
             let Some(layer) = layer else { continue };
             let twice = layers.iter().any(|known| known.name == layer.name);
@@ -83,7 +84,7 @@ impl Reader<'_> {
         Ok(layers)
     }
 
-    fn node(&mut self, node: &KdlNode, line: usize) -> Result<Option<Layer>> {
+    fn node(&mut self, node: &KdlNode, line: Line) -> Result<Option<Layer>> {
         let name = node.name().value();
         ensure!(
             self.around.is_empty() || !OUTSIDE.contains(&name),
@@ -126,7 +127,7 @@ impl Reader<'_> {
     }
 
     /// A file that the node called `word` names.
-    fn named(&mut self, word: &str, config: &Config, line: usize) -> Result<()> {
+    fn named(&mut self, word: &str, config: &Config, line: Line) -> Result<()> {
         let path = config.word().map_err(Error::msg)?;
         let spec = &mut self.spec;
         let known = match word {
@@ -138,10 +139,10 @@ impl Reader<'_> {
         Ok(())
     }
 
-    fn check(&self, node: &KdlNode, config: Config, line: usize) -> Result<Check> {
+    fn check(&self, node: &KdlNode, config: Config, line: Line) -> Result<Check> {
         let excepts = node.iter_children().filter(|child| child.name().value() == "except");
         let excepts = excepts.map(|child| {
-            let line = line_of(self.text, child);
+            let line = Line::at(self.text, child.span().offset());
             let config = node::config(child, &|_| true);
             let paths = config.and_then(|config| excused(&config, line));
             paths.with_context(|| format!("line {line}"))
@@ -164,7 +165,7 @@ impl Reader<'_> {
         self.around.push(name.clone());
         let layers = self.nodes(&inside);
         self.around.pop();
-        let line = line_of(self.text, node);
+        let line = Line::at(self.text, node.span().offset());
         Ok(Layer {
             name,
             description,
@@ -188,7 +189,7 @@ fn described(node: &KdlNode) -> Result<(Option<Level>, String)> {
     Ok((level, said))
 }
 
-fn rule(config: &Config, line: usize) -> config::Result<Rule> {
+fn rule(config: &Config, line: Line) -> config::Result<Rule> {
     let words = config.words()?.try_into().ok();
     let [name, module]: [String; 2] = words.ok_or("rule \"<name>\" \"<url>\"")?;
     if name == "layer" || name == DESCRIBE || OUTSIDE.contains(&name.as_str()) {
@@ -210,7 +211,7 @@ fn rule(config: &Config, line: usize) -> config::Result<Rule> {
 
 /// The paths of a node that lets them off. It has to say why; only who reviews the spec
 /// reads it.
-fn excused(config: &Config, line: usize) -> Result<Paths> {
+fn excused(config: &Config, line: Line) -> Result<Paths> {
     let words = config.words().map_err(Error::msg)?;
     let reason: String = config.prop("reason").map_err(Error::msg)?;
     ensure!(!reason.trim().is_empty(), "`{}` needs a reason", config.name);
@@ -225,15 +226,6 @@ fn globs(paths: &[String]) -> Result<Vec<GlobMatcher>> {
         Ok(glob.with_context(|| format!("`{path}` is not a path pattern"))?.compile_matcher())
     };
     paths.iter().map(build).collect()
-}
-
-fn line_of(text: &str, node: &KdlNode) -> usize {
-    line(text, node.span().offset())
-}
-
-/// The line `offset` is on, from 1.
-fn line(text: &str, offset: usize) -> usize {
-    text.as_bytes()[..offset.min(text.len())].split(|byte| *byte == b'\n').count()
 }
 
 #[cfg(test)]
@@ -261,7 +253,10 @@ mod tests {
         let text = "rule \"r\" \"r.wasm\"\nlayer \"a\" \"a\" {\n layer \"b\" \"b\" {\n  r 1 x=#true { y }\n }\n}";
         let spec = Spec::parse(text)?;
         let check = &spec.checks[0];
-        assert_eq!((check.layers.as_slice(), check.line), (&["a".into(), "b".into()][..], 4));
+        assert_eq!(
+            (check.layers.as_slice(), check.line.number()),
+            (&["a".into(), "b".into()][..], 4)
+        );
         assert_eq!(check.config.children()[0].name, "y");
         let described = |inside: &str| format!("layer \"a\" \"a\" {{ {inside} }}");
         for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {

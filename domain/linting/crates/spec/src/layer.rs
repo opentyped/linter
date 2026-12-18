@@ -4,6 +4,8 @@ use globset::GlobMatcher;
 
 use config::Level;
 
+use crate::text::Line;
+
 /// A name for a set of paths, and the layers inside it.
 pub struct Layer {
     /// What the spec calls it.
@@ -17,7 +19,7 @@ pub struct Layer {
     /// The layers inside it.
     pub layers: Vec<Self>,
     /// Its line in the spec.
-    pub line: usize,
+    pub line: Line,
 }
 
 /// Where a file belongs, at one depth.

@@ -1,7 +1,7 @@
 use config::Config;
 use globset::GlobMatcher;
 
-use crate::layer::Layer;
+use crate::{layer::Layer, text::Line};
 
 /// What `arch.spec` says.
 #[derive(Default)]
@@ -31,7 +31,7 @@ pub struct Rule {
     /// The commands it may run: a program, and what its arguments start with.
     pub run: Vec<String>,
     /// Its line in the spec.
-    pub line: usize,
+    pub line: Line,
 }
 
 /// One use of a rule.
@@ -41,7 +41,7 @@ pub struct Check {
     /// The layers around it, outermost first.
     pub layers: Vec<String>,
     /// Its line in the spec.
-    pub line: usize,
+    pub line: Line,
     /// It as the spec has it.
     pub text: String,
     /// Where it is not held against the code.
@@ -54,7 +54,7 @@ pub struct Spoken {
     /// Its file: a URL, or a path from the root.
     pub path: String,
     /// Its line in the spec.
-    pub line: usize,
+    pub line: Line,
 }
 
 /// Paths the spec says something of.
@@ -62,7 +62,7 @@ pub struct Paths {
     /// Globs, from the root.
     pub globs: Vec<GlobMatcher>,
     /// Its line in the spec.
-    pub line: usize,
+    pub line: Line,
 }
 
 impl Paths {
