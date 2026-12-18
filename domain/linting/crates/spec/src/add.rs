@@ -19,7 +19,7 @@ pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
         let texts = node.setting(&|_| false).ok().and_then(|setting| setting.texts().ok());
-        node.word() == module.keyword().as_str()
+        node.keyword() == Some(module.keyword())
             && texts.is_some_and(|texts| texts == module.texts())
     };
     if document.nodes().iter().any(names) {

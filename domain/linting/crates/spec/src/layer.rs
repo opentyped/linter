@@ -55,7 +55,7 @@ impl Layer {
         let describes: Vec<Node> = node
             .inside()
             .into_iter()
-            .filter(|inner| inner.word() == Keyword::Describe.as_str())
+            .filter(|inner| inner.keyword() == Some(Keyword::Describe))
             .collect();
         if let [_, second, ..] = describes[..] {
             return Err(second.refuse(format!("`{name}` is described twice")));

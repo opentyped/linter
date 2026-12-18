@@ -25,7 +25,7 @@ pub fn format(text: &str) -> Result<String, Refusal> {
     let (header, own) = first.rsplit_once("\n\n").unwrap_or(("", first));
     // What starts with no keyword is a check.
     let section =
-        |node: &KdlNode| Keyword::of(node.name().value()).map_or(Section::Checks, Keyword::section);
+        |node: &KdlNode| node.name().value().parse().map_or(Section::Checks, Keyword::section);
     let mut nodes: Vec<(Section, &str, &KdlNode)> = (nodes.iter().enumerate())
         .map(|(at, node)| (section(node), if at == 0 { own } else { leading(node) }, *node))
         .collect();

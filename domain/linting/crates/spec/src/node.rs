@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, fmt::Display};
 use kdl::{KdlEntry, KdlNode, KdlValue};
 use setting::{Float, Setting, Value};
 
-use crate::{line::Line, refusal::Refusal};
+use crate::{keyword::Keyword, line::Line, refusal::Refusal};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +18,11 @@ impl<'a> Node<'a> {
     /// The word it starts with.
     pub(crate) fn word(self) -> &'a str {
         self.kdl.name().value()
+    }
+
+    /// The keyword it starts with; none when it is a rule's name.
+    pub(crate) fn keyword(self) -> Option<Keyword> {
+        self.word().parse().ok()
     }
 
     /// Its line.

@@ -48,7 +48,7 @@ impl<'a> Module<'a> {
 /// Its line: `rule "uses" "<url>"`.
 impl Display for Module<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str(self.keyword().as_str())?;
+        write!(f, "{}", self.keyword())?;
         self.texts().into_iter().try_for_each(|text| write!(f, " {}", Quoted(text)))
     }
 }

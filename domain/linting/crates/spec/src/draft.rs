@@ -105,16 +105,14 @@ impl Draft {
         level: Option<Level>,
         layers: &mut Vec<Layer>,
     ) -> Result<(), Refusal> {
-        match Keyword::of(node.word()) {
+        match node.keyword() {
             Some(Keyword::Model) => {
                 return Err(node.refuse(
                     "`model` is not said here since 0.1.4, as `search` has its own: remove it",
                 ));
             }
             Some(keyword) if !around.names().is_empty() && !keyword.said_inside() => {
-                return Err(
-                    node.refuse(format!("`{}` belongs outside every layer", keyword.as_str()))
-                );
+                return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
             }
             Some(Keyword::Layer) => {
                 let layer = Layer::read(node, level)?;
@@ -122,7 +120,7 @@ impl Draft {
                 let inner: Vec<Node> = node
                     .inside()
                     .into_iter()
-                    .filter(|inner| inner.word() != Keyword::Describe.as_str())
+                    .filter(|inner| inner.keyword() != Some(Keyword::Describe))
                     .collect();
                 let inner = self.read_nodes(&inner, &around.plus(layer.name()), layer.level())?;
                 if layers.iter().any(|known| known.name() == layer.name()) {

@@ -37,7 +37,7 @@ impl<'a> Document<'a> {
 
     /// Its last line at the top that starts with `keyword`.
     pub(crate) fn last(&self, keyword: Keyword) -> Option<Node<'_>> {
-        self.nodes().into_iter().rfind(|node| node.word() == keyword.as_str())
+        self.nodes().into_iter().rfind(|node| node.keyword() == Some(keyword))
     }
 
     /// Its text with `node`, a node as text, after `after`, or first; and the line it is on. It goes after the whole
