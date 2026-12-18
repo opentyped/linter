@@ -1,34 +1,37 @@
-//! The `linter:allow` comments of a file.
+//! The comments of a file, and what each is about.
 
 use tree_sitter::Node;
 
 use super::{Declarations, Matches, siblings};
 use crate::{
-    Allow, Definition,
+    Definition,
     definition::Capture,
     text::{Lines, Point, Span, Spans, Text},
-    unit::piece::Shape,
+    unit::{Comment, piece::Shape},
 };
 
-/// What the comments of `text` let off, as `matches` capture them, in `declarations`; `definition`
-/// says how a comment closes. A comment beside code is about its line, one on a line of its own
-/// about the declaration or statement after it.
-pub(crate) fn allows(
+/// The comments of `text`, as `matches` capture them, in `declarations`; `definition` says how a
+/// comment closes. A comment beside code is about its line, one on a line of its own about the
+/// declaration or statement after it.
+pub(crate) fn comments(
     definition: &Definition,
     text: Text,
     matches: &Matches,
     declarations: &Declarations,
-) -> Vec<Allow> {
+) -> Vec<Comment> {
     let closing = definition.query.closing.as_deref().unwrap_or_default();
     let attributes = matches.spans(Capture::Attribute);
-    let comments = matches.captured(Capture::Shape(Shape::Comment));
-    let read = |(_, comment)| {
-        let line = Point::from(comment).line;
-        let lines =
-            || about(text, comment, &attributes, declarations).unwrap_or_else(|| Lines::one(line));
-        Allow::read(text.text(comment), closing, line, lines)
+    let comment = |(_, node)| {
+        let line = Point::from(node).line;
+        let written = text.text(node).trim();
+        let about = about(text, node, &attributes, declarations);
+        Comment {
+            line,
+            text: written.strip_suffix(closing).unwrap_or(written).to_owned(),
+            about: about.unwrap_or_else(|| Lines::one(line)),
+        }
     };
-    comments.filter_map(read).collect()
+    matches.captured(Capture::Shape(Shape::Comment)).map(comment).collect()
 }
 
 /// The lines of what `comment` stands before, when it is on a line of its own; `attributes` are

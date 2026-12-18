@@ -131,17 +131,17 @@ impl From<Code> for Graph {
         let Project { packages, workspaces, aliases } = project;
         let ignored = left_out.iter().map(ToString::to_string).collect();
         let mut graph = Self { languages, ignored, ..Self::default() };
-        let (mut names, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut links, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
         let (mut namespaces, mut test_modules) = (Vec::new(), Vec::new());
         for source::File { path, language, test, unit } in files {
             let unit = unit.after(graph.declarations.len() as u32);
-            names.push(unit.names);
+            links.push(unit.links);
             locals.push(unit.locals);
             exports.push(unit.exports);
             namespaces.push(unit.namespaces);
             test_modules.push(unit.test_modules);
-            let (pieces, allows, broken) = (unit.pieces, unit.allows, unit.broken);
-            let file = File { path, language, test, broken, pieces, allows, ..File::default() };
+            let (pieces, comments, broken) = (unit.pieces, unit.comments, unit.error);
+            let file = File { path, language, test, broken, pieces, comments, ..File::default() };
             graph.push(file, unit.declarations);
         }
         let modules = Modules::new(&graph.files, &namespaces);
@@ -149,7 +149,7 @@ impl From<Code> for Graph {
         let units = Units {
             files: &graph.files,
             declarations: &graph.declarations,
-            names: &names,
+            links: &links,
             locals: &locals,
             exports: &exports,
             namespaces: &namespaces,

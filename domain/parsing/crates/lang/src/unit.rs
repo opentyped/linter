@@ -1,19 +1,20 @@
 //! What one file says, in words that are the same for every language: a compiler's unit.
 
-mod allow;
+mod comment;
 pub mod declaration;
 mod exports;
 pub mod import;
 mod include;
+mod links;
 pub mod locals;
-mod names;
+mod name;
 pub mod piece;
 pub mod reference;
 mod renumber;
 
 pub use self::{
-    allow::Allow, exports::ExportMap, include::Include, locals::LocalMap, names::Names,
-    renumber::Renumber,
+    comment::Comment, exports::ExportMap, include::Include, links::Links, locals::LocalMap,
+    name::Name, renumber::Renumber,
 };
 use crate::{Declaration, Piece};
 
@@ -25,8 +26,8 @@ pub struct Unit {
     pub declarations: Vec<Declaration>,
     /// Its code, in the order it starts.
     pub pieces: Vec<Piece>,
-    /// What it names.
-    pub names: Names,
+    /// What it links to.
+    pub links: Links,
     /// The names its declarations give of their own.
     pub locals: LocalMap,
     /// What it exports by another name.
@@ -35,10 +36,10 @@ pub struct Unit {
     pub namespaces: Vec<String>,
     /// Its modules in files of their own that are test code, by their names.
     pub test_modules: Vec<String>,
-    /// Its `linter:allow` comments.
-    pub allows: Vec<Allow>,
+    /// Its comments, in the order they start.
+    pub comments: Vec<Comment>,
     /// The line of the first part of it that did not parse.
-    pub broken: Option<u32>,
+    pub error: Option<u32>,
 }
 
 impl Renumber for Unit {
@@ -46,7 +47,7 @@ impl Renumber for Unit {
         Self {
             declarations: self.declarations.after(first),
             pieces: self.pieces.after(first),
-            names: self.names.after(first),
+            links: self.links.after(first),
             locals: self.locals.after(first),
             ..self
         }

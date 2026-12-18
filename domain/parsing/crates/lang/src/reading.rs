@@ -1,40 +1,40 @@
 //! Reading a file into a unit: what its language's query captures in its syntax tree, put in
 //! words that are the same for every language.
 
-mod allows;
-mod broken;
+mod annotation;
+mod comments;
 mod declarations;
+mod error;
 mod exports;
 mod imports;
+mod links;
 mod locals;
 mod matches;
-mod names;
 mod namespaces;
 mod params;
 mod pieces;
 mod references;
 mod region;
-mod specifier;
 mod test;
 
 use tree_sitter::Tree;
 
 use self::{
-    allows::allows,
-    broken::broken,
+    annotation::{siblings, written_on},
+    comments::comments,
     declarations::Declarations,
+    error::error,
     exports::exports,
     imports::imports,
+    links::links,
     locals::locals,
     matches::{Match, Matches},
-    names::names,
     namespaces::namespaces,
     params::ParamTypes,
     pieces::pieces,
     references::references,
     region::Region,
-    specifier::Specifier,
-    test::{siblings, test_code, test_modules, written_on},
+    test::{test_code, test_modules},
 };
 use crate::{Definition, Unit, language::Dialect, text::Text};
 
@@ -54,13 +54,13 @@ pub(crate) fn read(
     let test_code = test_code(&matches, |node| declarations.declares(node));
     Unit {
         pieces: pieces(definition, text, &matches, &declarations),
-        names: names(definition, text, &matches, &declarations, &test_code),
+        links: links(definition, text, &matches, &declarations, &test_code),
         locals: locals(text, &matches, &declarations),
         exports: exports(definition, text, &matches),
         namespaces: namespaces(definition, text, &matches),
         test_modules: test_modules(text, &matches, &test_code),
-        allows: allows(definition, text, &matches, &declarations),
-        broken: broken(tree, &matches),
+        comments: comments(definition, text, &matches, &declarations),
+        error: error(tree, &matches),
         declarations: declarations.into(),
     }
 }

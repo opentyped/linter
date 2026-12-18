@@ -36,7 +36,7 @@ pub(crate) fn look(
     env: &Environment,
     site: Site,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
 ) -> Option<(Name, Resolution)> {
     let mut found = find(env, &SourceMap::default(), site, want, path)?;
     if found.resolution.is_unknown() {
@@ -54,7 +54,7 @@ fn find<'a>(
     sources: &SourceMap<'a>,
     site: Site<'a>,
     want: Want,
-    path: &lang::Name,
+    path: &lang::unit::Name,
 ) -> Option<qualified::Match> {
     let parts = split(site, path);
     let first = parts.first()?;
@@ -156,7 +156,7 @@ fn inherited<'a>(
     let language = env.units.file(of.id).language.as_deref()?;
     let inherits = language.definition.modules.scope.inheritance != Inheritance::Nothing;
     let types = inherits && want.role != Role::Path && of.syntax.kind.is_type();
-    let look = |site: Site<'a>, want: Want, path: &lang::Name| {
+    let look = |site: Site<'a>, want: Want, path: &lang::unit::Name| {
         find(env, sources, site, want, path)?.resolution.declaration()
     };
     let member = types.then(|| Supertypes::of(env, of.id, &look).member(want, language, name));
@@ -304,7 +304,7 @@ fn gives<'a>(env: &Environment<'a>, from: &Declaration, name: &str) -> Option<Im
 }
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.
-fn split(site: Site, path: &lang::Name) -> Vec<String> {
+fn split(site: Site, path: &lang::unit::Name) -> Vec<String> {
     let system = &site.language.definition.modules;
     let parts = system.split(&path.text, &system.separator).into_iter();
     parts.chain(path.member.clone()).collect()

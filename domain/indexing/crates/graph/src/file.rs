@@ -2,7 +2,7 @@
 
 use std::{ops::Range, sync::Arc};
 
-use lang::{Allow, Language, Piece};
+use lang::{Comment, Language, Piece};
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
@@ -20,8 +20,8 @@ pub struct File {
     pub declarations: Range<u32>,
     /// Its code, in source order.
     pub pieces: Vec<Piece>,
-    /// Its `linter:allow` comments.
-    pub allows: Vec<Allow>,
+    /// Its comments, each with the lines it is about.
+    pub comments: Vec<Comment>,
     /// Its references; a package's manifest has its dependencies.
     pub references: Range<u32>,
 }
