@@ -2,7 +2,7 @@
 
 use word::path::along;
 
-use crate::pack::mappings;
+use crate::pack::aliases;
 
 /// A path an alias file writes, as it is written: from the file that writes it, or from the file
 /// that asks, which may be one that extends it.
@@ -14,12 +14,12 @@ pub(crate) enum Location {
 
 impl Location {
     /// What `location` says, written in a file in `directory`.
-    pub(crate) fn new(directory: &str, location: &mappings::Location) -> Self {
+    pub(crate) fn new(directory: &str, location: &aliases::Location) -> Self {
         match location {
-            mappings::Location::Writer(text) => {
+            aliases::Location::Writer(text) => {
                 Self::Writer { directory: directory.into(), text: text.clone() }
             }
-            mappings::Location::Asker(text) => Self::Asker(text.clone()),
+            aliases::Location::Asker(text) => Self::Asker(text.clone()),
         }
     }
 

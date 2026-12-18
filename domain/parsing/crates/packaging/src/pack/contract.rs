@@ -8,10 +8,10 @@ wasmtime::component::bindgen!({
     additional_derives: [PartialEq, Eq],
 });
 
-pub(crate) mod mapper {
+pub(crate) mod aliaser {
     wasmtime::component::bindgen!({
         path: "../../package.wit",
-        world: "mapper",
+        world: "aliaser",
         additional_derives: [PartialEq, Eq],
     });
 }

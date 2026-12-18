@@ -6,7 +6,7 @@ use anyhow::{Context as _, Result};
 use word::path::{along, parent, starts};
 
 use super::{Alias, Aliases, Coverage, Location};
-use crate::pack::mappings;
+use crate::pack::aliases;
 use crate::{Pack, Packages, Tree, glob::Glob};
 
 /// An alias file, with what it extends: what holds for the files below it. Paths are from the
@@ -26,7 +26,7 @@ pub(crate) struct File {
 /// One of the files an alias file is made of, itself the first: where it is, and what it says.
 struct Part {
     path: String,
-    said: mappings::Mapping,
+    said: aliases::Settings,
 }
 
 impl File {
@@ -50,7 +50,7 @@ impl File {
     fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
         let directory = parent(path);
         let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
-        let at = |(part, all): (&Part, &Vec<mappings::Location>)| -> Vec<String> {
+        let at = |(part, all): (&Part, &Vec<aliases::Location>)| -> Vec<String> {
             part.locate(all).iter().map(|one| one.at(directory)).collect()
         };
         let globs = |found| {
@@ -64,8 +64,8 @@ impl File {
             include: first(&parts, |said| said.coverage.include.as_ref()).map(globs).transpose()?,
             exclude: first(&parts, |said| said.coverage.exclude.as_ref()).map(globs).transpose()?,
         };
-        let aliases = first(&parts, |said| said.aliases.as_ref());
-        let aliases = aliases.map(|found| Self::aliases(found, directory, base.as_deref()));
+        let written = first(&parts, |said| said.aliases.as_ref());
+        let aliases = written.map(|found| Self::aliases(found, directory, base.as_deref()));
         let (directory, references) = (directory.to_owned(), Vec::new());
         Ok(Self { directory, base, aliases: aliases.unwrap_or_default(), coverage, references })
     }
@@ -73,17 +73,17 @@ impl File {
     /// The aliases `part` writes, asked from `directory`: what they lead to is from `base`, when
     /// there is one.
     fn aliases(
-        (part, aliases): (&Part, &Vec<mappings::Alias>),
+        (part, written): (&Part, &Vec<aliases::Alias>),
         directory: &str,
         base: Option<&str>,
     ) -> Aliases {
         let path = |one: &Location| {
             base.map_or_else(|| one.at(directory), |base| one.from(base, directory))
         };
-        let alias = |alias: &mappings::Alias| {
-            Alias::new(&alias.name, part.locate(&alias.targets).iter().map(path).collect())
+        let alias = |one: &aliases::Alias| {
+            Alias::new(&one.name, part.locate(&one.targets).iter().map(path).collect())
         };
-        aliases.iter().map(alias).collect()
+        written.iter().map(alias).collect()
     }
 
     /// Who speaks for the file at `path`. One that none covers may be part of any all the same: what
@@ -116,7 +116,7 @@ impl Part {
     /// What the alias file at `path` says.
     fn read(pack: &Pack, tree: Tree, path: &str) -> Result<Self> {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let said = pack.mapping(name, &tree.text(path)?).with_context(|| path.to_owned())?;
+        let said = pack.alias_file(name, &tree.text(path)?).with_context(|| path.to_owned())?;
         Ok(Self { path: path.to_owned(), said })
     }
 
@@ -150,7 +150,7 @@ impl Part {
     }
 
     /// Where `locations`, written in this file, are.
-    fn locate(&self, locations: &[mappings::Location]) -> Vec<Location> {
+    fn locate(&self, locations: &[aliases::Location]) -> Vec<Location> {
         locations.iter().map(|one| Location::new(self.directory(), one)).collect()
     }
 }
@@ -158,20 +158,18 @@ impl Part {
 /// The first of `parts` that says what `said` finds in what it says, with that.
 fn first<'a, T>(
     parts: &[&'a Part],
-    said: impl Fn(&'a mappings::Mapping) -> Option<&'a T>,
+    said: impl Fn(&'a aliases::Settings) -> Option<&'a T>,
 ) -> Option<(&'a Part, &'a T)> {
     parts.iter().find_map(|part| Some((*part, said(&part.said)?)))
 }
 
 /// The file of `tree` that the alias file at `path` means by `file`. One of a package from
 /// outside is not there.
-fn meant(tree: Tree, packages: &Packages, path: &str, file: &mappings::File) -> Option<String> {
+fn meant(tree: Tree, packages: &Packages, path: &str, file: &aliases::File) -> Option<String> {
     let here = |path: &String| tree.has(path);
     match file {
-        mappings::File::Beside(paths) => {
-            paths.iter().map(|one| along(parent(path), one)).find(here)
-        }
-        mappings::File::Package(names) => names.iter().find_map(|name| {
+        aliases::File::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
+        aliases::File::Package(names) => names.iter().find_map(|name| {
             let of = packages.iter().filter(|one| starts(name, one.called(), "/"));
             let of = of.max_by_key(|one| one.called().len())?;
             let rest = &name[of.called().len()..];

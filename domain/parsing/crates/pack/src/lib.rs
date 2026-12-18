@@ -13,15 +13,15 @@
 //! pack::guest!(Shelf);
 //! ```
 //!
-//! What it does not answer is answered for it: `workspace`, `mapping` and `fits` as much as
+//! What it does not answer is answered for it: `workspace`, `alias_file` and `fits` as much as
 //! `manifest`.
 
+pub mod alias;
 mod dependency;
 #[doc(hidden)]
 pub mod guest;
 pub mod json;
 mod key;
-pub mod mapping;
 mod pack;
 mod package;
 mod replacement;

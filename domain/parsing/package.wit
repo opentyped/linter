@@ -246,9 +246,9 @@ interface manifests {
     }
 }
 
-/// The names a project gives its own files, as a file says them.
-interface mappings {
-    /// A path a mapping file writes, with the directory it is from.
+/// The names a project gives its own files, as an alias file says them.
+interface aliases {
+    /// A path an alias file writes, with the directory it is from.
     variant location {
         /// From the directory of the file that writes it.
         writer(string),
@@ -256,7 +256,7 @@ interface mappings {
         asker(string),
     }
 
-    /// Another mapping file, by the names it may have: the first that is there is the one.
+    /// Another alias file, by the names it may have: the first that is there is the one.
     variant file {
         /// Beside the file that names it, from its directory.
         beside(list<string>),
@@ -273,7 +273,7 @@ interface mappings {
         targets: list<location>,
     }
 
-    /// Which files a mapping file is for: those it names, and those `include` takes that
+    /// Which files an alias file is for: those it names, and those `include` takes that
     /// `exclude` does not; all that is below it when it says neither `files` nor `include`.
     record coverage {
         /// Files it names, when it names some.
@@ -284,8 +284,8 @@ interface mappings {
         exclude: option<list<location>>,
     }
 
-    /// What a file says of names it gives to paths.
-    record mapping {
+    /// What an alias file says of names it gives to paths.
+    record settings {
         /// The files it takes what it does not say itself from, the last before the others.
         extends: list<file>,
         /// The files that speak for parts of what is below it.
@@ -301,17 +301,17 @@ interface mappings {
 }
 
 /// Reads what gives files of a project names of its own.
-world mapper {
-    use mappings.{mapping};
+world aliaser {
+    use aliases.{settings};
 
-    /// What the file called `name`, that is `text`, says. An error is a mistake in it.
-    export mapping: func(name: string, text: string) -> result<mapping, string>;
+    /// What the alias file called `name`, that is `text`, says. An error is a mistake in it.
+    export alias-file: func(name: string, text: string) -> result<settings, string>;
 }
 
 /// All that a pack may answer.
 world pack {
     include packager;
-    include mapper;
+    include aliaser;
 }
 
 /// Reads one kind of manifest. It is given the text, and can do nothing else. Another question,

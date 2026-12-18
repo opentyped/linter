@@ -4,7 +4,7 @@
 use anyhow::Result;
 use pack::{
     Pack, Text,
-    mapping::{Alias, Location, Mapping},
+    alias::{Alias, Location, Settings},
     toml::{Item, Root},
 };
 
@@ -14,11 +14,11 @@ struct Foundry;
 impl Pack for Foundry {
     /// What the file called `name`, that is `text`, says. A line is `<start of a path>=<what is there
     /// instead>`.
-    fn mapping(name: &str, text: &Text) -> Result<Mapping> {
-        let settings = name == "foundry.toml";
-        let lines: Vec<String> = if settings {
-            let settings = Root::read(text)?;
-            let own = settings.item().at(&["profile", "default", "remappings"]);
+    fn alias_file(name: &str, text: &Text) -> Result<Settings> {
+        let toml = name == "foundry.toml";
+        let lines: Vec<String> = if toml {
+            let root = Root::read(text)?;
+            let own = root.item().at(&["profile", "default", "remappings"]);
             own.into_iter().flat_map(Item::texts).map(str::to_owned).collect()
         } else {
             text.content().lines().map(str::to_owned).collect()
@@ -38,12 +38,12 @@ impl Pack for Foundry {
                 Vec::new()
             },
         });
-        Ok(Mapping {
+        Ok(Settings {
             // Every other path is from where the project is.
-            base: settings.then(|| Location::Writer(".".to_owned())),
+            base: toml.then(|| Location::Writer(".".to_owned())),
             // Of two that say as much, the compiler takes the last.
             aliases: Some(aliases.rev().collect()),
-            ..Mapping::default()
+            ..Settings::default()
         })
     }
 }
@@ -54,13 +54,13 @@ pack::guest!(Foundry);
 mod tests {
     use pack::{
         Pack as _, Text,
-        mapping::{Alias, Location},
+        alias::{Alias, Location},
     };
 
     use super::Foundry;
 
     fn mapped(name: &str, text: &str) -> anyhow::Result<Vec<String>> {
-        let aliases = Foundry::mapping(name, &Text::from(text))?.aliases.unwrap_or_default();
+        let aliases = Foundry::alias_file(name, &Text::from(text))?.aliases.unwrap_or_default();
         let path = |target: &Location| match target {
             Location::Writer(path) | Location::Asker(path) => path.clone(),
         };
