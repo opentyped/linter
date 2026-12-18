@@ -10,6 +10,7 @@ mod packages;
 mod project;
 mod source;
 mod tree;
+mod version;
 mod wildcard;
 mod workspace;
 mod workspaces;

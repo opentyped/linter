@@ -2,7 +2,6 @@
 
 mod ancestry;
 mod dependency;
-mod fit;
 mod map;
 mod membership;
 mod name;
