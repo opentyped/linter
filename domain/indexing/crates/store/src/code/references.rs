@@ -73,15 +73,20 @@ impl References<'_> {
         self.find(one, is_in(ReferenceColumn::Declaration).and(is_in(ReferenceColumn::By).not()))
     }
 
-    /// What `one`, or something in it, uses outside it.
+    /// What `one`, or something in it, uses outside it: what is declared, or else in a package from outside or in
+    /// the language's own library. A use of what is not known for certain is left out.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
     pub fn find_by(&self, one: &Declaration) -> Result<Vec<Reference>> {
         let is_in = |column| declaration::Subtree::has((ReferenceColumn::Table, column));
+        let has = |column| Expr::col((ReferenceColumn::Table, column)).is_not_null();
         let target = Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
-        let outside = target.is_null().or(is_in(ReferenceColumn::Declaration).not());
+        let outside = target
+            .is_null()
+            .and(has(ReferenceColumn::External).or(has(ReferenceColumn::Library)))
+            .or(is_in(ReferenceColumn::Declaration).not());
         self.find(one, is_in(ReferenceColumn::By).and(outside))
     }
 

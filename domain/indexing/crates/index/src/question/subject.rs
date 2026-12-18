@@ -77,7 +77,7 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn callees(&self) -> Result<Vec<Callee>> {
         let used = self.index.store.references().find_by(&self.declaration)?;
-        Ok(used.iter().filter_map(Callee::of).collect())
+        Ok(used.iter().map(Callee::from).collect())
     }
 
     /// Its code, with the comments and attributes right above it, each line with its number; none of a file.

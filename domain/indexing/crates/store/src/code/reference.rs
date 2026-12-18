@@ -40,14 +40,13 @@ impl Reference {
     /// The one whose [`Reference::columns`] are `row`.
     pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
         let after = Declaration::WIDTH;
-        let (external, library): (Option<String>, Option<String>) =
-            (row.get(after + 2)?, row.get(after + 3)?);
         let of = after + 4;
-        let target = match (row.get::<_, Option<declaration::Id>>(of)?, external, library) {
-            (Some(_), ..) => Target::Declaration(Declaration::read(row, of)?),
-            (None, Some(external), _) => Target::External(external),
-            (None, None, Some(library)) => Target::Library(library),
-            (None, None, None) => Target::Unresolved,
+        // What is neither declared here nor in a package is in the library: a use of what is not known for certain
+        // is never asked for.
+        let target = match (row.get::<_, Option<declaration::Id>>(of)?, row.get(after + 2)?) {
+            (Some(_), _) => Target::Declaration(Declaration::read(row, of)?),
+            (None, Some(external)) => Target::External(external),
+            (None, None) => Target::Library(row.get(after + 3)?),
         };
         Ok(Self {
             by: Declaration::read(row, 0)?,
@@ -67,8 +66,6 @@ pub enum Target {
     External(String),
     /// The language's own library: `std`.
     Library(String),
-    /// One of several, a file but not what in it, or unknown: nobody asks which.
-    Unresolved,
 }
 
 /// The table uses are kept in, and its columns.
