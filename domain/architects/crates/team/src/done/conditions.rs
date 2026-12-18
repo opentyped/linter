@@ -45,7 +45,7 @@ struct Section {
 
 impl From<Section> for Conditions {
     fn from(Section { files, rules, clean }: Section) -> Self {
-        let files = files.into_iter().map(Condition::File);
+        let files = files.into_iter().map(Condition::Path);
         let rules = rules.into_iter().map(Condition::Checked);
         Self(files.chain(rules).chain(clean.then_some(Condition::Clean)).collect())
     }
