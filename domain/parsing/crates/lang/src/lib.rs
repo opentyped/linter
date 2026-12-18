@@ -2,6 +2,7 @@
 //! means, make one tree of declarations, code and names. What a name refers to is for who has
 //! all files.
 
+mod about;
 mod allow;
 mod clause;
 mod definition;
