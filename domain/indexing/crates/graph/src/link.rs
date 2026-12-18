@@ -31,12 +31,13 @@ pub(crate) fn link(
     aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
     let env = environment(units, modules, all, aliases);
-    let look = |file: u32| {
-        let found = found(&env, file);
-        let types = typing::of(&env, file, &found);
+    let each = |file: u32| {
+        let occurrences = Occurrence::all(&env.units.names[file as usize]);
+        let found = found(&env, file, &occurrences);
+        let types = typing::of(&env, file, &occurrences, &found);
         (references(&env, file, found), types)
     };
-    (0..units.files.len() as u32).into_par_iter().map(look).collect()
+    (0..units.files.len() as u32).into_par_iter().map(each).collect()
 }
 
 /// What is known of `units`, whose packages are `all`, and which have `aliases` for their paths,
@@ -69,12 +70,11 @@ fn nameless<'a>(
     units.namespace(place.files[0])
 }
 
-/// What each name the file at `at` writes is in `env`; `None` where there is nothing
-/// to say of it: a local variable.
-fn found(env: &Environment, at: u32) -> Vec<Option<Reference>> {
+/// What each of `occurrences`, the names the file at `at` writes, is in `env`; `None` where there
+/// is nothing to say of it: a local variable.
+fn found(env: &Environment, at: u32, occurrences: &[Occurrence]) -> Vec<Option<Reference>> {
     let Some(language) = &env.units.files[at as usize].language else { return Vec::new() };
-    let all = Occurrence::all(&env.units.names[at as usize]);
-    all.into_iter().map(|occurrence| find(env, language, occurrence)).collect()
+    occurrences.iter().map(|occurrence| find(env, language, *occurrence)).collect()
 }
 
 /// What `occurrence`, written in `language`, is; `None` when there is nothing to say of it.

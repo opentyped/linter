@@ -15,16 +15,20 @@ use crate::{
 
 /// What each name a file writes was found to be, in the order written.
 struct Found<'f, 'a> {
-    occurrences: Vec<Occurrence<'a>>,
+    occurrences: &'f [Occurrence<'a>],
     found: &'f [Option<Reference>],
 }
 
-/// The types of each declaration of the file at `at`, in their order, in `env`;
-/// `found` is what each name the file writes is.
-pub(crate) fn of(env: &Environment, at: u32, found: &[Option<Reference>]) -> Vec<Types> {
+/// The types of each declaration of the file at `at`, in their order, in `env`; `found` is what
+/// each of `occurrences`, the names the file writes, is.
+pub(crate) fn of(
+    env: &Environment,
+    at: u32,
+    occurrences: &[Occurrence],
+    found: &[Option<Reference>],
+) -> Vec<Types> {
     let units = env.units;
-    let (file, occurrences) =
-        (&units.files[at as usize], Occurrence::all(&units.names[at as usize]));
+    let file = &units.files[at as usize];
     let found = Found { occurrences, found };
     let mut all: Vec<Types> = Vec::new();
     for declaration in units.declarations_of(file) {
