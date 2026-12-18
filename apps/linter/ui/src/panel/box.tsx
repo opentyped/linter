@@ -1,5 +1,5 @@
-import { type Box, type Tie, ties } from "../../repo/box";
-import type { File } from "../../repo/read";
+import { type Box, type Tie, ties } from "../repo/box";
+import type { File } from "../repo/read";
 import { Files } from "./file";
 import { Head } from "./head";
 import { Swatch } from "./swatch";

@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { Header } from "./header";
+import type { Picked } from "./map/draw";
+import { Legend } from "./map/legend";
+import { Map } from "./map/map";
+import { Inside } from "./panel/box";
+import { Clusters } from "./panel/cluster";
+import { About } from "./panel/file";
+import { Layers } from "./panel/layer";
+import { Problems } from "./panel/problem";
+import { Search } from "./panel/search";
+import { Strays } from "./panel/stray";
 import type { Grouping, Tie } from "./repo/box";
+import * as home from "./repo/home";
 import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
-import * as home from "./repo/home";
 import { hues, theme } from "./repo/theme";
-import { Header } from "./view/header";
-import type { Picked } from "./view/map/draw";
-import { Legend } from "./view/map/legend";
-import { Map } from "./view/map/map";
-import { Inside } from "./view/panel/box";
-import { Clusters } from "./view/panel/cluster";
-import { About } from "./view/panel/file";
-import { Layers } from "./view/panel/layer";
-import { Problems } from "./view/panel/problem";
-import { Search } from "./view/panel/search";
-import { Strays } from "./view/panel/stray";
 
 export function App() {
   const [repo, setRepo] = useState<Repo | null>(null);

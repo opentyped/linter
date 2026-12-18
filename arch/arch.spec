@@ -286,12 +286,12 @@ layer "apps" "apps/*" {
             describe "what is shown, and asking the server for it"
             uses
         }
-        // One directory, one part of what is seen: none knows another.
-        layer "view" "src/view/*" {
+        // One part of what is seen: none knows another.
+        layer "view" "src/header.tsx" "src/map" "src/panel" {
             describe "shows something of it"
             uses "model"
         }
-        layer "root" "src/*.tsx" "*.ts" "*.js" {
+        layer "root" "src/app.tsx" "src/main.tsx" "*.ts" "*.js" {
             describe "puts the page together"
             uses "root" "model" "view"
         }

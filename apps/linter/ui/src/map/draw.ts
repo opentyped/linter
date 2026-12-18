@@ -4,10 +4,10 @@
 import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import type { Box, Flow } from "../../repo/box";
-import { type Cell, type Layout, type Rect, TITLE } from "../../repo/layout";
-import type { File, Link } from "../../repo/read";
-import type { Color, Theme } from "../../repo/theme";
+import type { Box, Flow } from "../repo/box";
+import { type Cell, type Layout, type Rect, TITLE } from "../repo/layout";
+import type { File, Link } from "../repo/read";
+import type { Color, Theme } from "../repo/theme";
 import { curve, type Point } from "./curve";
 
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */

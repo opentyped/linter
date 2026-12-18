@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import * as home from "../../repo/home";
-import type { File, Repo } from "../../repo/read";
+import * as home from "../repo/home";
+import type { File, Repo } from "../repo/read";
 import { List } from "./list";
 
 type Props = { repo: Repo; onSelect: (file: File) => void };
