@@ -2,9 +2,13 @@ use std::{fs, io::ErrorKind, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use source::{Cache, Folder, Modules, digest, is_remote};
-use spec::{Digest, DigestMap, Lock, Module, Spec, Stored};
+use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Source, Spec, Stored};
 
-use crate::{Unlocked, upgrade::OLD_SPEC};
+use crate::{
+    Unlocked,
+    catalog::{Entry, Kind},
+    upgrade::OLD_SPEC,
+};
 
 /// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
 pub struct Arch {
@@ -117,6 +121,38 @@ impl Arch {
         write(&self.folder.root, Spec::FILE, &text)?;
         self.text = text;
         Ok(true)
+    }
+
+    /// Has its spec name each of `entries`, beside what it names already; whether each was not named yet. It may
+    /// use them before, and others it still lacks. All are named, or none.
+    ///
+    /// # Errors
+    ///
+    /// When the spec does not read with them, names another language of one's name, or cannot be written.
+    pub fn add(&mut self, entries: &[&Entry]) -> Result<Vec<bool>> {
+        let modules = self.modules(self.read::<Lock>()?.iter().flat_map(Lock::digests));
+        let (mut text, mut added) = (self.text.clone(), Vec::new());
+        for entry in entries {
+            let now = spec::add(&text, entry.module())?;
+            added.push(matches!(now, Added::Now(_)));
+            if let Added::Now(more) = now {
+                text = more;
+            }
+        }
+        let spec: Draft = text.parse()?;
+        for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
+            let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
+            for other in others.map(Source::as_str) {
+                let language = modules.definition(other)?;
+                ensure!(
+                    language.name != entry.name,
+                    "arch.spec has `{}` already: {other}",
+                    entry.name
+                );
+            }
+        }
+        self.rewrite(text)?;
+        Ok(added)
     }
 
     /// Where the modules its spec names are had from, as `digests` pins them: those at a URL only when it does.

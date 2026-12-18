@@ -2,7 +2,6 @@
 //! accepted; and the repository held to it.
 
 mod accepted;
-mod add;
 mod arch;
 pub mod catalog;
 mod init;
@@ -12,7 +11,6 @@ mod unlocked;
 mod upgrade;
 
 pub use accepted::Accepted;
-pub use add::add;
 pub use arch::Arch;
 pub use catalog::Catalog;
 pub use host::{Finding, Line, Report, Repository, Trust, locate};
