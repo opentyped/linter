@@ -20,12 +20,6 @@ impl Span {
     pub const fn holds(self, byte: usize) -> bool {
         self.start <= byte && byte < self.end
     }
-
-    /// Whether all of `other` is in it.
-    #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
-        self.start <= other.start && other.end <= self.end
-    }
 }
 
 impl From<Range<usize>> for Span {
