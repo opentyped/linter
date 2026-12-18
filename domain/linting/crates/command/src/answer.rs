@@ -41,7 +41,7 @@ impl Display for Answer {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
             Self::Message(text) => f.write_str(text),
-            Self::Report(report) => check::write(f, report),
+            Self::Report(report) => check::text(f, report),
             Self::Overview(overview) => overview.fmt(f),
             Self::Gaps(gaps) => gaps.fmt(f),
             Self::Placement(placement) => placement.fmt(f),
