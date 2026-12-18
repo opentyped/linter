@@ -8,7 +8,7 @@ use std::{
 use anyhow::Result;
 use graph::{DeclarationId, Document, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
 use rusqlite::Connection;
-use store::{Declaration, Directory, Encoder, Fingerprint, Note, Reading, Store};
+use store::{Declaration, Directory, Encoder, Fingerprint, Note, Snapshot, Store};
 
 /// A vector that says how often a text has the letter `a`, and how often `b`.
 struct Letters;
@@ -69,12 +69,12 @@ fn fingerprint(text: &str) -> Fingerprint {
 }
 
 /// What was read as `fingerprint`, of which nothing is mentioned.
-fn reading<'a>(
+fn snapshot<'a>(
     fingerprint: &'a Fingerprint,
     graph: &'a Graph,
     documents: &'a [Document],
-) -> Reading<'a> {
-    Reading { fingerprint, graph, documents, mentions: &[] }
+) -> Snapshot<'a> {
+    Snapshot { fingerprint, graph, documents, mentions: &[] }
 }
 
 fn store(name: &str) -> Result<(PathBuf, Store)> {
@@ -92,7 +92,7 @@ fn code_is_found_again() -> Result<()> {
     let (place, store) = store("code")?;
     let (graph, texts) = code();
     assert!(!store.is_of(&fingerprint("first"))?);
-    store.keep(&reading(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
     assert!(store.is_of(&fingerprint("first"))? && !store.is_of(&fingerprint("second"))?);
     let save = store.declarations().get_named("save")?;
     assert_eq!((save.path.as_str(), save.span.into()), ("bank.x", (2, 2)));
@@ -123,7 +123,7 @@ fn code_is_found_again() -> Result<()> {
         text: "slow".into(),
     };
     store.notes().add(&says)?;
-    store.keep(&reading(&fingerprint("second"), &Graph::default(), &[]), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("second"), &Graph::default(), &[]), Some(&Letters))?;
     assert!(
         store.declarations().get_named("save").is_err()
             && store.about("keeping", Some(&Letters), 9)?.is_empty()
@@ -141,7 +141,7 @@ fn code_is_found_again() -> Result<()> {
 fn what_was_said_outlives_the_tables() -> Result<()> {
     let (place, store) = store("outlived")?;
     let (graph, texts) = code();
-    store.keep(&reading(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&Letters))?;
     drop(store);
     let path = place.join("a.db");
     let before = Connection::open(&path)?;
@@ -183,13 +183,13 @@ fn what_is_asked_is_answered() -> Result<()> {
     // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
     graph.files[0].test = true;
     let mentions = [Mention { from: 1.into(), line: 2, name: "pay".to_owned(), called: true }];
-    let reading = Reading {
+    let snapshot = Snapshot {
         fingerprint: &fingerprint("first"),
         graph: &graph,
         documents: &texts,
         mentions: &mentions,
     };
-    store.keep(&reading, None::<&Letters>)?;
+    store.keep(&snapshot, None::<&Letters>)?;
     let declarations = store.declarations();
     let (save, pay) = (declarations.get_named("save")?, declarations.get_named("pay")?);
     let names =

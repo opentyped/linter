@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{Declaration, Declarations, Files, Fingerprint, Mentions, Reach, Reading, References},
+    code::{Declaration, Declarations, Files, Fingerprint, Mentions, Reach, References, Snapshot},
     database::Database,
     search::{DigestMap, Embeddings, Encoder, Fusion, Postings, TextMap},
 };
@@ -45,14 +45,14 @@ impl Store {
         self.database.read(|on| fingerprint.is_kept(on))
     }
 
-    /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
+    /// Keeps the code as `snapshot` has it: what was read before goes, but for what `encoder` made of a text that
     /// is still there.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
-    pub fn keep(&self, reading: &Reading, encoder: Option<&impl Encoder>) -> Result<()> {
-        let Reading { fingerprint, graph, documents, mentions } = *reading;
+    pub fn keep(&self, snapshot: &Snapshot, encoder: Option<&impl Encoder>) -> Result<()> {
+        let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
         let digests = DigestMap::from(documents);
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;

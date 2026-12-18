@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder};
-use store::{Declaration, Directory, Reading, Store};
+use store::{Declaration, Directory, Snapshot, Store};
 
 use crate::{
     answer::Status,
@@ -103,13 +103,13 @@ impl Index {
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
-        let reading = Reading {
+        let snapshot = Snapshot {
             fingerprint: &fingerprint,
             graph: &graph,
             documents: &texts,
             mentions: &mentions,
         };
-        self.store.keep(&reading, self.model()?)?;
+        self.store.keep(&snapshot, self.model()?)?;
         Ok(true)
     }
 
