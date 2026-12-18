@@ -166,9 +166,3 @@ impl Lead {
         }
     }
 }
-
-/// The node all of `found` are: when they differ, none is certain.
-pub(crate) fn only(mut found: impl Iterator<Item = u32>) -> Option<u32> {
-    let first = found.next()?;
-    found.all(|node| node == first).then_some(first)
-}

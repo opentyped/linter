@@ -15,7 +15,7 @@ mod site;
 mod supertypes;
 
 pub(crate) use binding::Binding;
-pub(crate) use lead::{Export, Lead, only};
+pub(crate) use lead::{Export, Lead};
 pub(crate) use locator::locate;
 pub(crate) use look::look;
 pub(crate) use memo::{GlobKey, Memo, kept};

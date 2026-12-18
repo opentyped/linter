@@ -1223,6 +1223,7 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "git2",
+ "itertools",
  "lang",
  "leiden-rs",
  "manifest",

@@ -2,9 +2,10 @@
 //! it is written, beside it, and where an import gives it that. They are looked up from the
 //! inside out: what is nearer hides what is further.
 
+use itertools::Itertools as _;
 use lang::{Around, Binding, Gives, Inherited, Kind, Path, Root};
 
-use super::{Lead, Resolution, Resolver, Role, Site, Supertypes, kept, only, sight};
+use super::{Lead, Resolution, Resolver, Role, Site, Supertypes, kept, sight};
 use crate::{Name, symbol::Declaration};
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
@@ -126,7 +127,7 @@ fn elsewhere(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) 
     let given: Vec<Resolution> =
         sources.iter().filter_map(|source| sight::one(resolver, site, source, parts)).collect();
     let declared = given.iter().filter_map(|found| found.lead.declaration());
-    if let Some(node) = only(declared.map(u32::from)) {
+    if let Ok(node) = declared.map(u32::from).all_equal_value() {
         let one = given.into_iter().find(|found| found.lead.declaration() == Some(node.into()));
         let found = || Resolution::found(resolver.files, &resolver.table.partial, &[node]);
         return one.unwrap_or_else(found);
@@ -195,12 +196,9 @@ fn nested(resolver: &Resolver, site: Site, parts: &[String], used: &[usize]) -> 
     }
     let Some((_, near)) = near else {
         // Of two that give it, neither is certain; one that is in several files has one name.
-        let mut given = given.into_iter();
-        let Some(first) = given.next() else { return Resolution::named(parts.to_vec()) };
-        let same = |other: Resolution| {
-            (other.lead.declaration(), other.path) == (first.lead.declaration(), first.path.clone())
-        };
-        return if given.all(same) { first } else { Resolution::named(parts.to_vec()) };
+        let one = given.iter().map(|found| (found.lead.declaration(), &found.path)).all_equal();
+        let first = given.into_iter().next().filter(|_| one);
+        return first.unwrap_or_else(|| Resolution::named(parts.to_vec()));
     };
     let same = given.iter().all(|found| found.lead.declaration() == near.lead.declaration());
     if inner && !same { Resolution::named(parts.to_vec()) } else { near }

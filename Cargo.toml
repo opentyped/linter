@@ -34,6 +34,7 @@ globset = "0.4"
 # Its queue is still called alpha: only `store` knows it. It says which `rusqlite` there can be.
 include_dir = "0.7"
 jsonc-parser = { version = "0.34.2", default-features = false }
+itertools = "0.14"
 kdl = "6.7"
 leiden-rs = { version = "0.8.1", default-features = false }
 pathfinding = "4.17"

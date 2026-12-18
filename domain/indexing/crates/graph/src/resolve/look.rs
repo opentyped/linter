@@ -1,11 +1,10 @@
 //! What a name written in the code means: looked for through the scopes around it where files are
 //! modules, and by its qualified name where none is.
 
+use itertools::Itertools as _;
 use lang::{Binding as Import, Here, Path};
 
-use super::{
-    Binding, Lead, Resolver, Role, Scope, Site, Supertypes, kept, locator, namespace, only,
-};
+use super::{Binding, Lead, Resolver, Role, Scope, Site, Supertypes, kept, locator, namespace};
 use crate::{Name, Target};
 
 /// What `path` is at `site`, and its name in full; nothing when it is local.
@@ -123,9 +122,8 @@ fn open_in(resolver: &Resolver, site: Site, opens: &[&Import], parts: &[String])
     let (known, rest): (Vec<Lead>, Vec<Lead>) =
         opened.partition(|found| found.declaration().is_some());
     if !known.is_empty() {
-        only(known.iter().filter_map(|found| found.declaration().map(u32::from)))?;
+        known.iter().map(Lead::declaration).all_equal_value().ok()?;
         return known.into_iter().next();
     }
-    let mut passed = rest.into_iter().filter(|found| !found.origins().is_empty());
-    passed.next().filter(|_| passed.next().is_none())
+    rest.into_iter().filter(|found| !found.origins().is_empty()).exactly_one().ok()
 }

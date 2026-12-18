@@ -3,10 +3,11 @@
 
 use std::collections::HashSet;
 
+use itertools::Itertools as _;
 use lang::{Binding, Here, Kind, Path, Root};
 use word::path::{parent, within};
 
-use super::{Export, Lead, Resolver, Role, Site, kept, only};
+use super::{Export, Lead, Resolver, Role, Site, kept};
 use crate::{
     Name, Origin, Target,
     module::{Modules, Place},
@@ -122,7 +123,7 @@ impl Trail {
             } else {
                 bindings.into_iter().filter_map(|one| to(one, &names[1..], self)).collect()
             };
-            let found = only(found.into_iter());
+            let found = found.into_iter().all_equal_value().ok();
             if found.is_some() {
                 return found;
             }
@@ -162,8 +163,8 @@ impl Trail {
             let opened = Declaration::of(files, root).opening(&rest[0]).filter(|one| one.passed);
             let opened =
                 opened.map(|one| if self.open(one) { from(one, rest, self) } else { Vec::new() });
-            let mut opened = opened.filter(|origins| !origins.is_empty());
-            if let (Some(one), None) = (opened.next(), opened.next()) {
+            let opened = opened.filter(|origins| !origins.is_empty());
+            if let Ok(one) = opened.exactly_one() {
                 return one;
             }
         }
@@ -260,10 +261,9 @@ fn packaged<'a>(
         return near.or_else(|| {
             let sources = packages.of(site.language);
             let sources = sources.flat_map(|one| one.manifest.roots.iter().map(String::as_str));
-            let mut found: Vec<Place> = sources.chain([""]).filter_map(under).collect();
-            found.dedup_by(|a, b| a.files == b.files);
+            let found = sources.chain([""]).filter_map(under);
             // When several have it, which is meant is for who runs it to know.
-            found.pop().filter(|_| found.is_empty())
+            found.dedup_by(|a, b| a.files == b.files).exactly_one().ok()
         });
     }
     let text = parts.join(&imports.separator);

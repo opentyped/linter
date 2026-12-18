@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
+itertools.workspace = true
 lang.workspace = true
 leiden-rs.workspace = true
 manifest.workspace = true

@@ -2,6 +2,7 @@
 
 use std::{cmp::Reverse, collections::HashMap};
 
+use itertools::Itertools as _;
 use lang::Language;
 use manifest::{Dependency, Package, Reach, Settings, Source};
 use word::path::starts;
@@ -90,9 +91,9 @@ impl<'a> Packages<'a> {
         let named = named.filter(|one| starts(text, one.called(), separator));
         let named: Vec<&Package> = named.collect();
         let longest = named.iter().map(|package| package.called().len()).max()?;
-        let mut named = named.into_iter().filter(|package| package.called().len() == longest);
+        let named = named.into_iter().filter(|package| package.called().len() == longest);
         // When several share a name, the name does not say which.
-        named.next().filter(|_| named.next().is_none()).map(|package| (package, longest))
+        named.exactly_one().ok().map(|package| (package, longest))
     }
 
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the
