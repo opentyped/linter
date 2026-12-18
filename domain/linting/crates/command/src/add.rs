@@ -33,12 +33,10 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
     let catalog = Catalog::released()?;
     let entries = names.iter().map(|name| catalog.get(name)).collect::<Result<Vec<_>>>()?;
     let locked = arch.locked()?.is_ok();
-    let new = arch.add(&entries)?;
+    let added = arch.add(&entries)?.iter().map(|entry| entry.name.clone()).collect();
     if locked {
         lock::relock(arch)?;
     }
-    let added = names.iter().zip(new).filter(|(_, new)| *new);
-    let added = added.map(|(name, _)| name.clone()).collect();
     Ok(Addition::of(added, locked, &arch.text().parse()?))
 }
 
