@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use anyhow::Result;
-use arch::Catalog;
-use arch::{Arch, Trust};
+use arch::{Arch, Catalog, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -13,7 +12,7 @@ use crate::{
     forget, gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
 };
 
-/// What can be done.
+/// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON.
 #[derive(Clone, Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
@@ -36,7 +35,7 @@ pub enum Command {
         paths: Vec<String>,
         /// Ask no rule that runs a program: nothing of a repository nobody trusts yet runs.
         #[arg(long)]
-        #[serde(default = "yes")]
+        #[serde(default = "leave_programs")]
         no_run: bool,
     },
     /// Show what is left to describe: files that arch.spec has no place for, as whole directories,
@@ -80,7 +79,8 @@ pub enum Command {
     Upgrade {},
 }
 
-const fn yes() -> bool {
+/// An agent's check asks no rule that runs a program, unless it says so: the agent may have written that program.
+const fn leave_programs() -> bool {
     true
 }
 

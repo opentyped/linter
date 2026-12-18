@@ -8,7 +8,7 @@ use crate::{
     place::Placement,
 };
 
-/// What came of it.
+/// What a command gives back: what it says, and as JSON its own data, where it has some.
 #[derive(Debug)]
 pub enum Answer {
     /// What was done, in words.
@@ -30,10 +30,10 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// Whether nothing is wrong.
+    /// Whether it is a check that found something new: what a person's exit code says.
     #[must_use]
-    pub const fn is_well(&self) -> bool {
-        !matches!(self, Self::Report(report) if !report.findings.is_empty())
+    pub const fn has_findings(&self) -> bool {
+        matches!(self, Self::Report(report) if !report.findings.is_empty())
     }
 }
 
