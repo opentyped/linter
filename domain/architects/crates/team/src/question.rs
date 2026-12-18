@@ -1,6 +1,6 @@
 use std::path;
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -9,7 +9,7 @@ use source::Cache;
 use crate::{
     Architect, Brief, Plan, Refusal, Roster, Subject, Team,
     architect::{Name, Status},
-    index::Index,
+    code::Code,
     repository::Repository,
     spec::Spec,
 };
@@ -51,29 +51,16 @@ impl Question {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),
             Self::Architect { name, subject } => {
-                let index = Index::open(directory, cache)?;
-                let subject = subject_in(&index, subject.as_deref())?;
+                let code = Code::open(directory, cache)?;
+                let subject = code.subject(subject.as_deref())?;
                 let one = team.get(&Name::from(name.clone()))?;
                 let brief = tell(&team, one, &subject, &repository, spec)?;
                 // Who looks again says it again: what it noted before, there, is forgotten.
-                index.forget(&one.name, &subject)?;
+                code.forget(&one.name, &subject)?;
                 Ok(brief)
             }
         }
     }
-}
-
-/// The subject at `path`, from the root: all of the code without one.
-///
-/// # Errors
-///
-/// When it is a directory with no code in it.
-fn subject_in(index: &Index, path: Option<&str>) -> Result<Subject> {
-    let subject = Subject::of(path);
-    if let Subject::Directory(path) = &subject {
-        ensure!(index.has_code(path)?, Refusal::NoCode(path.clone()));
-    }
-    Ok(subject)
 }
 
 /// All that `one` of `team` is told of `subject`, in `repository` and by `spec`.
