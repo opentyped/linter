@@ -1,287 +1,298 @@
 # Pack: concepts
 
 A pack is one package manager taught to the linter. This crate holds what every pack shares: the texts it is given,
-the answers it gives, what those answers are when it says nothing, the readers of JSON and TOML, and the module the
+the readers of JSON and TOML, the answers it gives and how they are made where it says nothing, and the guest the
 linter runs. Each pack is a kind of `Pack`, and says only what is its own manager's.
+
+The answers are the records of `domain/parsing/package.wit`, the contract between a pack and the linter, in the
+words of this crate: the bindings made from it (`guest/bindings.rs`) declare them, and this crate gives each the
+makers and defaults a pack builds it with, in a file named for it. There is no second set of types to translate
+into: what a pack builds is what is sent, and what the linter reads.
 
 ## 1. The concepts
 
 ### Primitive values
 
-- **`Line`**: a line number in a text, counted from 1.
-- **`Text`**: the content of a file, without a byte order mark at its start. It alone strips the mark, once, when it
-  is made, and it alone knows where its lines start. Holds the content and the line starts. Asked: `content`;
-  `line_of(byte place) -> Line` (by line feeds; a place past the end is on the last line). Byte places count in the
-  content without the mark, which is the content every reader parses.
-- **`Path`**: a path, `/`-separated, relative to the directory of the file asked about. Holds the path as text. It
-  has this one meaning everywhere: in a `File`, a source, a layout, an alias, an `extends`, an inheritance. A pack
-  turns a path written relative to anything else (tsconfig's `baseUrl`, Cargo's `workspace = "../.."`) into this.
-- **`Pattern`**: a glob that takes files or directories in or leaves them out. Holds the glob and whether it
-  excludes. Made by `include(glob)`, `exclude(glob)`, or `written(text)`, where a leading `!` excludes.
-- **`Key`**: a key of a JSON object or TOML table as written. Holds its name and the `Line` it is on.
-- **`File`**: a file the linter gives a pack. Holds its `Path` and its `Text`. The file asked about has its own name
-  as its path (`package.json`); a manifest above it has its place from there (`../../package.json`). Asked: `name`
-  (the last step of its path), which is how a pack tells `tsconfig.json` from `remappings.txt`.
-- **`Why`**: the reason something is not known, as a sentence. Every "not known" holds one.
-- **`Refusal`**: a question a pack has no answer to, because the linter should not have asked it: `NoSuchFile`
-  ("this manager has no such file"), `NoNames` ("nothing here has such names"), `NoManifest` ("there is no manifest
-  to read"). It alone says its sentence.
-- **`Error`**: why a question about a file has no answer. One of `Unreadable(causes)`, the causes outermost first,
-  or `Refused(Refusal)`. It alone says itself: the causes joined by `: ` ("invalid table header: expected `]` at
-  line 3"). Asked: `within(cause)` puts a cause in front; the linter uses it to put the file's path before the rest.
+- **`Line`** (`text/line.rs`): a line number in a text, counted from 1.
+- **`Text`** (`text.rs`): the content of a file, without a byte order mark at its start. It alone strips the mark,
+  once, when it is made, and it alone knows where its lines start. Asked: `content`; `line_of(byte place) ->
+  Line` (by line feeds; a place past the end is on the last line). Byte places count in the content without the
+  mark, which is the content every reader parses.
+- **`Key`** (`key.rs`): a key of a JSON object or TOML table as written, escapes read. Holds its name and the
+  `Line` it is on.
+- A path is text, `/`-separated, from the directory of the file that writes it; a pack turns one written from
+  anywhere else (tsconfig's `baseUrl`, Cargo's `workspace = "../.."`) into that, or says where it is from (a
+  mapping's `Location`). A glob is text too, `*` any name and `**` any number of them.
+- What cannot be read is an `anyhow` error whose causes are said outermost first, joined by `: ` ("invalid table
+  header: expected `]` at line 3"); the linter puts the file's path before it. A question a pack has no answer to
+  is refused in `Pack`'s default for it, with its sentence. The linter is sent text, so it tells neither apart,
+  and nothing here gives them types.
 
 ### Versions
 
-- **`Version`**: the version a package says it is, as written. Holds the text, blanks around it removed, never
-  empty. Made only by `written(text?) -> Version?`: `" 1.2.0 "` is `1.2.0`; `""` or nothing is no version.
-- **`Range`**: the versions a dependency accepts, as written (`^1.2`, `>=1, <2`). Holds the text, made as a
-  `Version` is: `written(text?) -> Range?`, blanks around it removed, empty or missing is no range. This crate never
-  compares a version with a range: that is each pack's, by its manager's rules.
-- **`Fit`**: whether a version is in a range: `Yes`, `No` or `Unknown(Why)`.
-- **`Requirement`**: what a dependency needs of its package's version: `Unsaid` (the default), `Said(Range)`, or
-  `Unknown(Why)`. A reader never gives `Unknown`: only a pack does, as Cargo does of a version that is not text. It
-  alone answers `fit(compare: Range -> Fit) -> Fit`: `Unsaid` is `Yes`, since nothing is asked of the version;
-  `Said` is what `compare` answers of its range; `Unknown` is not known, with its reason.
+- **`Version`** (`version.rs`): a version a manifest says, the one its package is or the one a replacement
+  replaces: `Unsaid` (the default: what the package inherits from may say it; a replacement replaces every one),
+  `Unknown` (it depends on what is not in the texts given), or `Said(text)`. Made by `written(text?) ->
+  Version?`: `" 1.2.0 "` is `Said("1.2.0")`; `""` or nothing is none, which the pack makes the default, or
+  `Unknown` where its manager says that nothing written is not known (Maven, .NET). A reader never says
+  `Unknown`: only a pack does, as Cargo does of a version that is not text.
+- **`Requirement`** (`version/requirement.rs`): the versions a dependency takes, as written (`^1.2`, `>=1, <2`):
+  `Unsaid` (the default: what the dependency inherits from may say them), `Unknown`, or `Said(text)`. Made as a
+  `Version` is: `written(text?) -> Requirement?`. This crate never compares a version with a requirement: that is
+  each pack's, by its manager's rules.
+- **`Fit`** (`version/fit.rs`): whether a version is one a requirement takes: `Yes`, `No` or `Unknown`, and from
+  a `bool`.
 
 ### Dependencies
 
-- **`Purpose`**: what a dependency is for: `Use`, `Build`, `Development`, `Peer` or `Indirect`.
-- **`Source`**: where a dependency's package comes from: `Registry` (the default), `Local(Path)` or
-  `Repository(url)`.
-- **`Dependency`**: a package a manifest names as needed, at a line. Holds `package` (the package's name), `called`
-  (the name code calls it by), `Line`, `Requirement`, `Purpose?` (none until the pack says), `optional`, `Source`,
-  `inherited` (taken from the workspace its package inherits from). Made by `on(package, line)` with every default:
-  called by the package's name, `Unsaid`, no purpose, not optional, `Registry`, not inherited. Asked: `is_renamed`
-  (`called` is not `package`: Cargo's `foo = { package = "bar" }`).
-- **`Replacement`**: a package put in place of another wherever it is needed. Holds `replaced` (the name of the
-  package replaced) and `by` (the `Dependency` used in its place, with its line: npm's `"foo": "1.0.0"` is `foo` by
-  `foo` at `1.0.0`; Go's `replace a => b v1.2.0` is `a` by `b` at `v1.2.0`). Made by `of(replaced, by)`. It alone
-  answers `replaces(package) -> bool`: true for every version of the package replaced, whether or not that version
-  fits what is needed.
+- **`Purpose`**: what a dependency is for: `Use`, `Build`, `Peer`, `Development` or `Indirect`.
+- **`Source`**: where a dependency's package is taken from: `Registry` (the default); `Member`, the package of the
+  project that has its name, one of its workspace first, whatever its version; `Linked`, the one of its
+  workspace that has its name where its version fits and the workspace links it, else the registry; `Local(path)`;
+  `Address(text)`, a repository or a file elsewhere; `Inherited(name)`, where the workspace its package inherits
+  from says, which calls it `name`; `Unknown`, which the linter says where it cannot tell.
+- **`Name`**: the name code calls a dependency by: `Own(text)`, its package's own name as code writes it (Cargo's
+  `-` as `_`, pub's `package:`); `Given(text)`, a name its manifest gives it whatever its package's is (Cargo's
+  `foo = { package = "bar" }`); or `Namespaced`, none, where code names what is in packages and not packages.
+- **`Dependency`** (`dependency.rs`): a package a manifest names as needed, at a line. Holds `package` (what
+  manifests call it), `called` (a `Name`), `line`, `requirement`, `purpose?` (none until the pack says),
+  `optional`, `source`, and `inherited?`, what the workspace it was inherited from calls it, which only the
+  linter says. Made by `on(package, line)` with every default: called by its own name, `Unsaid`, no purpose, not
+  optional, `Registry`, inherited from nothing.
+- **`Replacement`** (`replacement.rs`): a package taken in place of another wherever that one is needed. Holds
+  `version` (which version of the package it replaces), `when_fits` (whether it is taken only where its own
+  version fits what is needed) and `by` (the `Dependency` taken in its place: the replaced package, from elsewhere
+  or of another version; npm's `"foo": "1.0.0"` is `foo` at `1.0.0`; Go's `replace a => b v1.2.0` is `a` from
+  `b` at `v1.2.0`). Made by `of(by)`: every version, whether or not its own fits. Whether it replaces what a
+  package needs is the linter's to say, since it alone knows the others.
 
 ### Workspaces
 
-- **`Members`**: which directories a workspace has as packages. Holds whether its own directory is one, and the
-  `Pattern`s in order. Made by `of(patterns)`: its own directory is a member, before the patterns. A pack whose
-  manager says otherwise asks `without_own()` (`go.work` has only what `use` names). Matching patterns to
-  directories is the linter's: a pack never sees the disk.
+- **`Pattern`** (`workspace/pattern.rs`): a glob that takes directories in, `Include(glob)`, or leaves them out,
+  `Exclude(glob)`. Made by `written(text)`, where a leading `!` leaves out.
+- **`Members`** (`workspace/members.rs`): which directories a workspace has as packages. Holds `root` (whether its
+  own directory is one) and the `Pattern`s in order, a later one overruling an earlier. Made by `of(patterns)`:
+  its own directory is one, before the patterns. A pack whose manager says otherwise asks `without_root()`
+  (`go.work` has only what `use` names). Matching patterns to directories is the linter's: a pack never sees the
+  disk.
 - **`Linking`**: when a workspace uses its own member for what another member needs: `WhenFits` (the default),
-  `Always` (Go's workspace), `Never`, or `Unknown(Why)` (pnpm's `linkWorkspacePackages`, set where the pack cannot
-  read). It alone answers `decide(Fit) -> Fit`: `WhenFits` passes the fit on, `Always` is yes, `Never` is no,
-  `Unknown` is not known, with its reason.
-- **`Offer`**: what a workspace offers its members to inherit: `Known(Dependency*)` or `Unknown(Why)`. Default:
-  known and empty.
-- **`Reach`**: whom a member's replacements are for: `Own` (that member alone, the default) or `Shared` (every
-  member, as Go's workspace).
-- **`Workspace`**: packages developed together. Holds `Members`, `Linking`, `Offer`, `replacements` (its own
-  `Replacement`s, in order, each for every member), and the `Reach` of its members' replacements. Made by
-  `of(members)` with every default: it offers nothing and replaces nothing. One concept for both places it is said:
-  a workspace file (`go.work`, `pnpm-workspace.yaml`) and a manifest that is a workspace root.
+  `Never`, or `Unknown` (pnpm's `linkWorkspacePackages`, where what it does depends on which pnpm it is).
+- **`Offer`**: what a workspace has for its members to inherit, by the `name` they ask for it with, and the
+  `dependency` they then need. **`Offers`**: `Known(Offer*)`, all of them, or `Partial(Offer*)`, these and maybe
+  more that are said elsewhere (Bun's catalogs in a `package.json`). A workspace offers none, known, until its
+  pack says.
+- **`Reach`**: whom what a member of a workspace replaces is for: `Member` (that member alone, the default) or
+  `Workspace` (every member, as in Go's workspace).
+- **`Workspace`** (`workspace.rs`): packages worked on together. Holds `members`, `linking`, `offers`,
+  `replacements` (its own, in order, each for every member) and the `reach` of what its members replace. Made by
+  `of(members)` with every default. One concept for both places it is said: a workspace file (`go.work`,
+  `pnpm-workspace.yaml`) and a manifest that is a workspace's root.
 
 ### Packages
 
-- **`Layout`**: where a package's code is: source roots, programs and entry points, each a list of `Path`; all
-  empty unless the pack says.
-- **`Visibility`**: what code of a package can reach: `Declared` (only what it needs, the default) or `Installed`
-  (also what is installed in directories above, as Node's `node_modules`).
-- **`Package`**: what a manifest says. Holds: `name?`, `called?` (the name code calls it by; Cargo's `[lib] name`),
-  `Version?`, `Layout`, `dependencies` (`Dependency`s, in the order written), `replacements` (its own
-  `Replacement`s, in order, for itself alone), `inherits?` (the `Path` of the manifest whose workspace it inherits
-  from), `workspace?` (the `Workspace` it is the root of), `Visibility`. Made by `named(name?)`: called by its name;
-  no version, layout, dependency or replacement; inherits from none and is the root of none; `Declared`.
-  What it replaces is its own, root or not: the linter gives what a workspace's root replaces to every member,
-  as it does what the workspace replaces (Cargo's `[patch]` in a root, `overrides` in a root `package.json`). The
-  workspace it inherits from is not the one it says: a member's replacements stay its own, unless that workspace's
-  `Reach` is `Shared`, which the linter applies, since it alone knows which packages are members.
+- **`Entry`**: a file code gets by a name in the package: the `name` after the package's (empty for the package
+  itself, `*` any text once) and the `path`, empty where nothing is offered by that name.
+- **`Layout`** (`package/layout.rs`): where a package's code is: `roots` (the directories its modules start in),
+  `programs` (the directories where each file or directory is a program) and `entries`; all empty by default.
+- **`Visibility`**: what packages code of a package can name besides its own: `Declared` (those its manifest
+  needs, the default), `Transitive` (and what they need: .NET), `Workspace` (and those of its workspace: Go) or
+  `Installed` (and those installed in directories above, as Node's `node_modules`).
+- **`Parent`**: what a package inherits from: `Nearest` (the nearest workspace around it), `At(Place)` (the
+  package of another manifest, its workspace and what that inherits: Maven's `<parent>`, Cargo's `workspace =
+  "../.."`) or `Elsewhere` (not in the project, so not known). A **`Place`** holds the manifest's `path`, or its
+  directory's, and the `name` and `version?` the package there must have.
+- **`Package`** (`package.rs`): what a manifest says. Holds `name?`, `called?` (the name code of others calls it
+  by, when that is known: Cargo's `[lib] name`), `version`, `inherits?`, `workspace?` (the one it is the root
+  of), `layout`, `dependencies` (in the order written), `visibility` and `replacements` (its own, in order). Made
+  by `named(name?)`: called by its name, `Unsaid`, inheriting from nothing, the root of nothing, with an empty
+  layout, no dependency or replacement, and `Declared`. What it replaces is its own, root or not: the linter gives
+  what a workspace's root replaces to every member, as it does what the workspace replaces.
 
 ### Names for paths
 
-- **`Alias`**: a name a file gives to paths. Holds the name (`@app/*`, `@oz/`, `#util`), its target `Path`s in
-  order, and the `Line` it is written on.
-- **`Coverage`**: which files a names file is for, as `Pattern`s in order. Made by `everything()` (the default: all
-  under the directory of the file, `include("**")`) or `of(patterns)`.
-- **`Mapping`**: what a file says of names for paths. Holds its `Alias`es in the order written, the `Path`s of the
-  files it extends in order, and its `Coverage`. Made by `empty()`: no alias, extends nothing, covers everything.
+These are under `pack::mapping`, so that a `Location` or a `File` is read as one of a mapping.
+
+- **`Location`**: a path a mapping file writes, with the directory it is from: `File(path)`, the file that writes
+  it, or `Asker(path)`, the file that extends that one and asks (tsconfig's `${configDir}`).
+- **`File`**: another mapping file, by the names it may have, the first that is there being the one:
+  `Beside(paths)`, from the directory of the file that names it, or `Package(names)`, in a package, by its name
+  and the path in it.
+- **`Alias`**: a name a file gives to paths (`@app/*`, `@oz/`, `#util`), and its `targets`, `Location`s of which
+  the first that is there counts; none where it is nothing of the project.
+- **`Coverage`** (`mapping/coverage.rs`): which files a mapping file is for: `files?`, `include?` and `exclude?`,
+  each `Location`s. The default says none of them: all that is below the file.
+- **`Mapping`** (`mapping.rs`): what a file says of names for paths: the `File`s it `extends` (the last before
+  the others), the `references` that speak for parts of what is below it, a `base?` `Location` that targets are
+  from and where a name no alias is for is looked for, its `aliases?` in the order written, and its `coverage`.
+  The default extends nothing, has no aliases and covers everything.
 
 ### Readers
 
-- **`json::Document`**: a JSON text, read. Made by `strict(Text) -> Document or Error` (as npm and Composer read:
-  no comments, trailing commas, unquoted keys, single quotes, hexadecimal, leading `+`, bare `.5`, `NaN`,
-  `Infinity`) or `settings(Text) -> Document or Error` (as TypeScript reads `tsconfig.json`: the same, with comments
-  and trailing commas). Two makers, not one with a mode: each is a grammar. In both an empty text is an error.
-  Escapes are decoded, a surrogate pair as one character; a lone surrogate is an error, since it is no character.
-  Asked: `root -> json::Value`.
+- **`json::Document`**: a JSON text, read. Made by `strict(Text)` (as npm and Composer read: no comments, trailing
+  commas, unquoted keys, single quotes, hexadecimal, leading `+`, bare `.5`, `NaN`, `Infinity`) or `jsonc(Text)`
+  (as TypeScript reads `tsconfig.json`: the same, with comments and trailing commas), each failing as an error.
+  Two makers, not one with a mode: each is a grammar. In both an empty text is an error. Escapes are decoded, a
+  surrogate pair as one character. Asked: `root -> json::Value`.
 - **`json::Value`**: a value in a JSON document. Asked: `text?` (only of a string: `"version": 1` gives none),
-  `keys` (of an object, each `Key` once, where its last stands, with the line of that last; empty for anything
-  else), `at(name) -> Value?` (the last of a key said twice), `items` (of a list, in order; empty for anything else).
-- **`toml::Document`**: a TOML text, read. Made by `read(Text) -> Document or Error`. Asked: `root -> toml::Value`.
-- **`toml::Value`**: a value in a TOML document. Asked: `at(steps) -> Value?` (a path of keys, as `[package,
-  version]`; a step on what is not a table finds nothing), `text?` (only of a string), `texts` (the strings of a
-  list, in order: `["a", 1]` is `a`; empty for anything else), `keys` (of a table, each `Key` with its line; empty
-  for anything else).
+  `at(name) -> Value?` (the last of a key said twice), `entries` (of an object, each `Key` once, where its last
+  stands, with the line of that last, and what is under it; none of anything else), `items` (of a list, in order;
+  none of anything else), `line`.
+- **`toml::Root`**: a TOML text, read: the table at its top, which TOML calls its root. Made by `read(Text)`.
+  Asked: `item -> toml::Item`.
+- **`toml::Item`**: a value in a TOML document. Asked: `at(steps) -> Item?` (a path of keys, as `["package",
+  "version"]`; a step on what is not a table finds nothing), `text?` (only of a string), `boolean?`, `items`,
+  `texts` (the strings of a list, in order: `["a", 1]` is `a`), `entries` (of a table, each `Key` with its line,
+  and what is under it), `line`.
 
-Both readers stand on a parser library that gives the byte place of each key and of each fault; the reader turns a
-place into a `Line` through the `Text`, and a fault into `Error::Unreadable` whose causes are the library's,
-outermost first.
+Both readers stand on a parser library that gives the byte place of each key and of each fault (`jsonc-parser`,
+`toml`); the reader turns a place into a `Line` through the `Text`, and a fault into an error whose causes are the
+library's.
 
-### The pack and its module
+### The pack and its guest
 
-- **`Pack`**: one package manager as the linter knows it. It alone answers the four questions, each from the files
-  given. A pack answers those its manager has; each other one is answered for it, once, here:
+- **`Pack`** (`pack.rs`): one package manager as the linter knows it. It alone answers the four questions. A pack
+  answers those its manager has; each other one is answered for it, once, here:
 
-  | Question                       | Answer                   | Given for a pack that does not answer                  |
-  |--------------------------------|--------------------------|--------------------------------------------------------|
-  | `manifest(file, above)`        | `Package`, or `Error`    | `Refused(NoManifest)`                                  |
-  | `workspace(file)`              | `Workspace`, or `Error`  | `Refused(NoSuchFile)`                                  |
-  | `names(file)`                  | `Mapping`, or `Error`    | `Refused(NoNames)`                                     |
-  | `fits(version?, range)`        | `Fit`                    | `Unknown("this manager's versions are not compared")`  |
+  | Question                       | Answer                   | Given for a pack that does not answer              |
+  |--------------------------------|--------------------------|----------------------------------------------------|
+  | `manifest(text, above)`        | `Package`, or an error   | "there is no manifest to read"                     |
+  | `workspace(text)`              | `Workspace`, or an error | "this manager has no such file"                    |
+  | `mapping(name, text)`          | `Mapping`, or an error   | "nothing here has such names"                      |
+  | `fits(version?, requirement)`  | `Fit`                    | `Unknown`                                          |
 
-  `file` is a `File`; `above` are the `File`s of the manifests it is under, nearest first, as the linter found them.
-- **`Module`**: the sandboxed module the linter runs, made of one `Pack`. It is given texts, never the disk or the
-  network. It has four entry points, one per question and no fifth: each decodes what the linter gives, asks its
-  pack, and encodes the answer. The linter and the module share this crate's types and one encoding of them, the
-  same for all four questions. It is the only concept that knows the sandbox's boundary.
+  `text` is a `Text`; `above` are the `Text`s of the manifests it is under, nearest first, as the linter found
+  them; `name` is the file's name, which is how a pack tells `tsconfig.json` from `remappings.txt`. `fits` takes
+  the texts of a `Version` and a `Requirement` that the pack said.
+- **The guest** (`guest.rs`): what the linter runs in its sandbox, made of one `Pack` by `pack::guest!(Pack)`.
+  It is given texts, never the disk or the network. It has the four entry points of `package.wit`, one per
+  question and named as it is: each makes the `Text`s, asks its pack, and sends the answer, an error as its text
+  with every cause. It is the only part that knows the sandbox's boundary.
 
 ## 2. From the smaller to the larger
 
 ```
-Module ── Pack ──answers──▶ Package │ Workspace │ Mapping │ Fit │ Error
+guest ── Pack ──answers──▶ Package │ Workspace │ Mapping │ Fit │ error
 Package
-├── name?, called?, Version?, inherits: Path?, Visibility
-├── Layout ── Path*
-├── Dependency* ── Line, Requirement(Range | Why), Purpose?, Source(Path), optional, inherited
-├── Replacement* ── replaced, by: Dependency
+├── name?, called?, Version, inherits: Parent? ── Place, Visibility
+├── Layout ── roots, programs, Entry*
+├── Dependency* ── Name, line, Requirement, Purpose?, Source, inherited?
+├── Replacement* ── Version, when_fits, by: Dependency
 └── Workspace?
     ├── Members ── Pattern*
-    ├── Linking ── Fit, Why
-    ├── Offer ── Dependency* | Why
+    ├── Linking
+    ├── Offers ── Offer* ── Dependency
     ├── Replacement*
     └── Reach
-Mapping ── Alias* ── Path*, Line;  extends: Path*;  Coverage ── Pattern*
-Requirement ── Range, Fit, Why;  Fit ── Why
-Error ── causes | Refusal
-File ── Path, Text ── Line
-json::Document, toml::Document ── Value ── Key ── Line;  from Text;  fail with Error
+Mapping ── File*, Location?, Alias* ── Location*;  Coverage ── Location*
+Text ── Line
+json::Document, toml::Root ── Value, Item ── Key ── Line;  from Text;  fail as an error
 ```
 
 ## 3. The order
 
 What each concept needs:
 
-| Concept                              | Needs                                                            |
-|--------------------------------------|------------------------------------------------------------------|
-| Line, Path, Pattern, Why, Refusal    | nothing                                                          |
-| Text, Key                            | Line                                                             |
-| File                                 | Path, Text                                                       |
-| Error                                | Refusal                                                          |
-| Version, Range                       | nothing                                                          |
-| Fit                                  | Why                                                              |
-| Requirement                          | Range, Fit, Why                                                  |
-| json/toml Document, Value            | Text, Key, Error                                                 |
-| Alias                                | Path, Line                                                       |
-| Coverage                             | Pattern                                                          |
-| Mapping                              | Alias, Path, Coverage                                            |
-| Purpose                              | nothing                                                          |
-| Source                               | Path                                                             |
-| Dependency                           | Line, Requirement, Purpose, Source                               |
-| Replacement                          | Dependency                                                       |
-| Members                              | Pattern                                                          |
-| Linking                              | Fit, Why                                                         |
-| Offer                                | Dependency, Why                                                  |
-| Reach                                | nothing                                                          |
-| Workspace                            | Members, Linking, Offer, Replacement, Reach                      |
-| Layout                               | Path                                                             |
-| Visibility                           | nothing                                                          |
-| Package                              | Version, Layout, Dependency, Replacement, Path, Workspace, Visibility |
-| Pack                                 | File, Package, Workspace, Mapping, Version, Range, Fit, Error, Refusal |
-| Module                               | Pack                                                             |
+| Concept                                        | Needs                                                  |
+|------------------------------------------------|--------------------------------------------------------|
+| Line                                           | nothing                                                |
+| Text, Key                                      | Line                                                   |
+| the records of `package.wit`                   | nothing of this crate                                  |
+| Version, Requirement, Fit                      | their records                                          |
+| Dependency                                     | Line, Name, Requirement, Source                        |
+| Replacement                                    | Dependency, Version                                    |
+| Pattern, Members                               | their records                                          |
+| Workspace                                      | Members, Linking, Offers, Reach                        |
+| Layout, Package                                | Layout, Version, Visibility                            |
+| Coverage, Mapping                              | their records                                          |
+| json/toml readers                              | Text, Key, Line                                        |
+| Pack                                           | Text, Package, Workspace, Mapping, Fit                 |
+| guest                                          | Pack, Text, the records                                |
 
 The modules, each using only those in rows above it:
 
-| Layer | Module         | Concepts                                              | Uses                                              |
-|-------|----------------|-------------------------------------------------------|---------------------------------------------------|
-| 0     | `text`         | Line, Text, Key, Path, Pattern, File                  | nothing                                           |
-| 0     | `reason`       | Why, Refusal, Error                                   | nothing                                           |
-| 1     | `version`      | Version, Range, Fit, Requirement                      | reason                                            |
-| 1     | `json`, `toml` | Document, Value                                       | text, reason                                      |
-| 1     | `mapping`      | Alias, Coverage, Mapping                              | text                                              |
-| 2     | `dependency`   | Purpose, Source, Dependency, Replacement              | text, version                                     |
-| 3     | `workspace`    | Members, Linking, Offer, Reach, Workspace             | text, reason, version, dependency                 |
-| 4     | `package`      | Layout, Visibility, Package                           | text, version, dependency, workspace              |
-| 5     | `pack`         | Pack                                                  | text, reason, version, mapping, package, workspace |
-| 6     | `module`       | Module                                                | pack                                              |
+| Layer | Module                        | Concepts                                         | Uses                    |
+|-------|-------------------------------|--------------------------------------------------|-------------------------|
+| 0     | `text`                        | Text, Line                                       | nothing                 |
+| 0     | `guest::bindings`             | the records, made from `package.wit`             | nothing                 |
+| 1     | `key`                         | Key                                              | text                    |
+| 1     | `version`                     | Version, Requirement, Fit                        | bindings                |
+| 1     | `dependency`, `replacement`   | Dependency, Replacement                          | text, bindings          |
+| 1     | `workspace`                   | Pattern, Members, Workspace                      | bindings                |
+| 1     | `package`                     | Layout, Package                                  | bindings                |
+| 1     | `mapping`                     | Coverage, Mapping                                | bindings                |
+| 2     | `json`, `toml`                | Document, Value, Root, Item                      | text, key               |
+| 3     | `pack`                        | Pack                                             | text, bindings, mapping |
+| 4     | `guest`                       | the guest                                        | pack, text, bindings    |
 
 Every arrow points down a row; none points along one, and within a module none points back. The places a circle
 could hide:
 
 - `Package` holds a `Workspace`; a `Workspace` holds no package. Its members are patterns, not packages, so nothing
   in it knows what uses it.
-- `Requirement.fit` and `Linking.decide` take a range comparison and a `Fit`; neither asks the `Pack` that compares.
-  The pack's `fits` is handed in by whoever asks, so `Pack` stays above and `version` and `workspace` below.
+- No record asks the `Pack` that compares versions: whether a dependency takes a member, and whether a replacement
+  holds, the linter decides with the pack's `fits`, so `Pack` stays above and the records below.
 - A `Replacement` is made of a `Dependency`, and no dependency knows its replacement.
 - The readers and the answers do not know each other: a pack (outside this crate) reads with one and builds the
   other. `Pack` itself uses no reader.
-- `Module` is the only one that knows the sandbox; nothing below knows it is run.
+- The bindings are made together, the records with the `Guest` trait they are sent through, and so live under
+  `guest`; but the records need nothing of this crate, and `guest.rs`, the one that implements `Guest`, is the
+  last row. Nothing below it knows it is run.
 
-Each row is a module of its own; `json` and `toml` are one each. All stay one crate: every pack needs every layer,
-and no part has a user of its own.
+All stay one crate: every pack needs every layer, and no part has a user of its own.
 
 ## 4. The main flows
 
-The linter asks one question of the module:
+The linter asks one question of the guest:
 
 ```
-module.manifest(encoded file, above)  -> encode(pack.manifest(file, above))     -- or Refused(NoManifest)
-module.workspace(encoded file)        -> encode(pack.workspace(file))           -- or Refused(NoSuchFile)
-module.names(encoded file)            -> encode(pack.names(file))               -- or Refused(NoNames)
-module.fits(encoded version?, range)  -> encode(pack.fits(version, range))      -- or Unknown(why)
-the linter, on an Error:  error.within(file's path on disk)
+guest.manifest(text, above)      -> pack.manifest(Text(text), above as Texts)      -- or "there is no manifest to read"
+guest.workspace(text)            -> pack.workspace(Text(text))                     -- or "this manager has no such file"
+guest.mapping(name, text)        -> pack.mapping(name, Text(text))                 -- or "nothing here has such names"
+guest.fits(version?, range)      -> pack.fits(version, range)                      -- or Unknown
+an error is sent as its text, every cause after the outermost; the linter puts the file's path before it
 ```
 
 A pack reads a TOML manifest (Cargo, in its concepts only):
 
 ```
-document = toml.read(file.text)                       -- a fault: Error, causes outermost first
-root     = document.root
+root     = toml.Root.read(text).item                  -- a fault: an error, causes outermost first
 package  = Package.named(root.at([package, name]).text)
-package.version = Version.written(root.at([package, version]).text)
-for key in root.at([dependencies]).keys:
-    package.dependencies.add(dependency(root.at([dependencies, key.name]), key))
+package.version = Version.written(root.at([package, version]).text) or Unsaid
+for key, entry in root.at([dependencies]).entries:
+    package.dependencies.add(dependency(key, entry))
 if root.at([workspace]) is said:
-    patterns = root.at([workspace, members]).texts as Pattern.include
-             + root.at([workspace, exclude]).texts as Pattern.exclude
+    patterns = root.at([workspace, members]).texts as Pattern.Include
+             + root.at([workspace, exclude]).texts as Pattern.Exclude
     package.workspace = Workspace.of(Members.of(patterns))
-for source in root.at([patch]).keys:
-    for key in root.at([patch, source.name]).keys:
-        package.replacements.add(Replacement.of(key.name, dependency(root.at([patch, source.name, key.name]), key)))
+for source, table in root.at([patch]).entries:
+    for key, entry in table.entries:
+        package.replacements.add(Replacement.of(dependency(key, entry)))
 return package
 
-dependency(entry, key):
+dependency(key, entry):
     renamed    = entry.at([package]).text
     dependency = Dependency.on(renamed or key.name, key.line)
-    if renamed is said: dependency.called = key.name
+    if renamed is said: dependency.called = Name.Given(key.name)
     value      = entry if entry.text is said, else entry.at([version])
     dependency.requirement =
-        Unsaid                                if value is none
-        Unknown("the version is not text")    if value.text is none
-        Unsaid                                if Range.written(value.text) is none   -- `""`
-        Said(Range.written(value.text))       else
+        Requirement.written(value.text) or Unsaid     if entry.at([workspace]) is true   -- it has one from above
+        Requirement.written(value.text) or Unknown    else                               -- none is any version
     return dependency
 ```
 
 A key said twice in JSON:
 
 ```
-value = json.strict(text).root                        -- { "c": "1", "d": "2", "c": "3" }
-value.keys                                            -- d (its line), c (the line of the second c)
+value = json.Document.strict(text).root               -- { "c": "1", "d": "2", "c": "3" }
+value.entries                                         -- d (its line), c (the line of the second c)
 value.at("c").text                                    -- 3
 ```
 
 Whether a workspace member is used for what another member needs (the linter):
 
 ```
-fit = dependency.requirement.fit(range -> pack.fits(member.version, range))
-use = workspace.linking.decide(fit)
+fit = pack.fits(member.version, dependency.requirement)    -- Unknown where either is not Said
+use = fit and workspace.linking                            -- WhenFits is yes, Never no, Unknown not known
 ```
 
 Whom replacements are for (the linter):
@@ -290,25 +301,62 @@ Whom replacements are for (the linter):
 package.replacements                                  -- for that package alone; of a root, for every member
 package.workspace.replacements                        -- for every member of the workspace it is the root of
 workspace.replacements                                -- of a workspace file: for every member
-for each member of a workspace whose reach is Shared:
+for each member of a workspace whose reach is Workspace:
     member.replacements are for every member          -- Go
 ```
 
 ## 5. Where the cases differ
 
-- **Packs.** All share the four questions, the answers' types, their defaults, the readers and `Module`. Each
-  differs in the files it reads and what it finds there. One more manager is one more `Pack`: it answers the
-  questions its manager has, and leaves the others to the defaults. Nothing here changes for it.
-- **Formats.** JSON, settings JSON and TOML share `Text`, `Key`, `Line` and `Error`; each has its own grammar and its
-  own way to find a value (`at(name)` or `at(steps)`). One more format is one more module beside them, using the same
-  four; no other module changes.
-- **Answers not given.** Each question has one default, written once in `Pack`. A refusal is a `Refusal`, so the
-  linter can tell a question that was a mistake from a file that is broken.
-- **Kinds within an answer.** `Requirement`, `Purpose`, `Source`, `Linking`, `Offer`, `Reach`, `Visibility` and
-  `Fit` are each one closed set of kinds, chosen once. One more kind is one more case of that set, and only those
-  who decide by it (as `Requirement.fit` and `Linking.decide`) learn it.
+- **Packs.** All share the four questions, the answers' records, their makers and defaults, the readers and the
+  guest. Each differs in the files it reads and what it finds there. One more manager is one more `Pack`: it
+  answers the questions its manager has, and leaves the others to the defaults. Nothing here changes for it.
+- **Formats.** JSON, JSON with comments and TOML share `Text`, `Key` and `Line`; each has its own grammar and its
+  own way to find a value (`at(name)` or `at(steps)`). One more format is one more module beside them, using the
+  same three; no other module changes. The two readers' types have names of their own (`toml::Root` and
+  `toml::Item`, not a second `Document` and `Value`): in one crate one name is one type.
+- **Answers not given.** Each question has one default, written once in `Pack`.
+- **Kinds within an answer.** `Version`, `Requirement`, `Name`, `Purpose`, `Source`, `Linking`, `Offers`,
+  `Reach`, `Visibility`, `Parent`, `Location`, `File` and `Fit` are each one closed set of kinds, chosen once in
+  `package.wit`. One more kind is one more case there, and only those who decide by it, the packs that say it
+  and the linter that reads it, learn it.
 
 There is no fixpoint here: every answer is read from the texts given, once, and nothing is resolved across
-packages; which packages are a workspace's members, and what that makes of their replacements, is the linter's.
-Comparing versions, reading YAML or XML, a TOML key with a dot found by a path, the line of a value, and JSON looser
-than settings JSON are not here, since nobody asks for them.
+packages; which packages are a workspace's members, what they inherit, and what that makes of their replacements,
+is the linter's. Comparing versions, reading YAML or XML, a TOML key with a dot found by a path, the line of a
+value, and JSON looser than JSON with comments are not here, since nobody asks for them.
+
+## Where the code departs from the first design, and why
+
+- **One vocabulary.** The design had the crate's own types, encoded by the module into the contract's. Every
+  answer was then said twice, in words that crossed; the contract now takes the crate's words, so the records
+  are the types and the translation is gone. Their declarations are generated in `guest/bindings.rs`; each
+  record's makers and defaults are in the file named for it.
+- **No `Why`.** The design gave every "not known" a reason. The contract carries none, and nobody reads one: the
+  linter's own unknowns have none either.
+- **No `File`, `Error` or `Refusal`.** A pack is given the `Text`, and for a mapping the file's name, which is all
+  it asks of a file. An error is an `anyhow` error, sent as its text; since the linter only has that text, a
+  refusal is its sentence in the default and not a type the linter could not tell from a broken file.
+- **No `Path` type.** Paths and globs are text in the records; what they are from is said where it varies
+  (`Location`).
+- **`Version` is said, unsaid or not known**, as a `Requirement` is: Cargo's `version.workspace = true`, Maven's
+  `${…}` and .NET's `$(…)` are not known, and a replacement may replace one version (Go). The design's
+  `Requirement.fit` and `Linking.decide` are the linter's: it alone has both versions and the linking, and asks
+  the pack's `fits`. The design's `Linking::Always` is no kind: a manager that always links (Go, pub, Composer)
+  answers `fits` with yes.
+- **A `Dependency`'s name is a `Name`**, its source can be a `Member`, `Linked`, an `Address` or `Inherited` by
+  name, and the linter may say it is `Unknown`, as managers need. Who it was inherited from is the linter's to
+  fill in (`inherited`).
+- **A `Replacement`** holds the `Version` it replaces and whether it is taken only where it fits (Cargo's
+  `[patch]`), and what it replaces is its `by`'s package; the design's `replaced` and `replaces(package)` are
+  the linter's question.
+- **Offers are by name**, as members ask for them (Cargo's `workspace = true`, npm's catalogs), and may be partial
+  rather than not known: what is said here is still offered.
+- **A `Package`** inherits from a `Parent`, not a path: the nearest workspace, a manifest at a `Place` whose
+  package must be the one named, or something elsewhere. Its `Visibility` has four kinds, as Node, Go and .NET
+  differ. The design's `replace` and `root_of`, which moved a root's replacements into its workspace, are gone
+  with the requirement that asked for them: the linter already gives them to every member.
+- **A `Mapping`** is what tsconfig and Foundry say: the files it extends and refers to, each by the names it may
+  have, a base, aliases whose targets may be from the asking file, and a coverage of files and globs. The design's
+  `Alias` had a line and its `Coverage` patterns; no caller asks for either.
+- **The readers' names**: `json::Document::jsonc`, not `settings`, names its grammar; TOML's are `Root` and
+  `Item`, since one crate has one type of a name.
