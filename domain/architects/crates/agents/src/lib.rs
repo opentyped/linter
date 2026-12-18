@@ -3,13 +3,24 @@
 //! own, as the plan says, with the tools of this server.
 
 mod architect;
+mod name;
 mod order;
+mod path;
 mod plan;
 mod question;
+mod rule;
+mod skill;
 mod subject;
 mod team;
+mod template;
 
 pub(crate) use architect::{Architect, Definition, Done};
+pub use name::Name;
 pub(crate) use order::ordered;
+pub(crate) use path::Path;
 pub use question::{Question, order};
+pub(crate) use rule::Rule;
+pub(crate) use skill::Skill;
+pub(crate) use subject::Subject;
 pub(crate) use team::Team;
+pub(crate) use template::Template;

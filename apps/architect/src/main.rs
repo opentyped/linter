@@ -7,7 +7,7 @@ use std::{
     process::ExitCode,
 };
 
-use agents::{Question, order};
+use agents::{Name, Question, order};
 use anyhow::{Context as _, Result};
 use clap::{Parser, Subcommand};
 use index::Index;
@@ -56,8 +56,9 @@ fn main() -> Result<ExitCode> {
         Command::Told { name, subject } => Question::Architect { name, subject },
         Command::Notes { names } => {
             let (all, index) = (order(&directory, &cache)?, Index::open(&directory, &cache)?);
-            for name in all.iter().filter(|name| names.is_empty() || names.contains(name)) {
-                for note in note::db::by(&index.store, name)?.iter() {
+            let asked = |name: &&Name| names.is_empty() || names.contains(&name.to_string());
+            for name in all.iter().filter(asked) {
+                for note in note::db::by(&index.store, name.as_ref())?.iter() {
                     line(&noted(note));
                 }
             }

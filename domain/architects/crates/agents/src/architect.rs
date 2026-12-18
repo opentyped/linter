@@ -1,32 +1,30 @@
 use anyhow::{Context as _, Result, ensure};
-use globset::GlobBuilder;
 use include_dir::{Dir, File};
 use serde::Deserialize;
 
+use crate::{Name, Rule, Skill, Subject, Template};
+
 /// What `after` says of one that comes after all the others.
 pub(crate) const ALL: &str = "*";
-
-/// What stands for the directory it is given to judge, in what it reads, writes and leaves.
-const SUBJECT: &str = "{subject}";
 
 /// One, as written in its file.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Definition {
     /// What it is called.
-    pub(crate) name: String,
+    pub(crate) name: Name,
     /// What it is for, in a few words.
     pub(crate) about: String,
     /// Those whose work has to hold before it starts; `*` is all the others, and it sums up what they said.
     #[serde(default)]
-    pub(crate) after: Vec<String>,
+    pub(crate) after: Vec<Name>,
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default)]
-    pub(crate) writes: Vec<String>,
+    pub(crate) writes: Vec<Template>,
     /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
     /// that is to design from what is asked, and not from what there is, reads only what is asked.
     #[serde(default)]
-    pub(crate) reads: Vec<String>,
+    pub(crate) reads: Vec<Template>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     skills: Vec<String>,
@@ -34,7 +32,7 @@ pub(crate) struct Definition {
     #[serde(default)]
     pub(crate) done: Done,
     /// What it is to do.
-    pub(crate) brief: String,
+    pub(crate) brief: Template,
 }
 
 /// What has to hold for the work of one to be done. It is for the linter to say, and not for who
@@ -44,10 +42,10 @@ pub(crate) struct Definition {
 pub(crate) struct Done {
     /// Files that are there.
     #[serde(default)]
-    pub(crate) files: Vec<String>,
+    pub(crate) files: Vec<Template>,
     /// Rules the spec has a check of.
     #[serde(default)]
-    pub(crate) rules: Vec<String>,
+    pub(crate) rules: Vec<Rule>,
     /// Whether nothing may be found.
     #[serde(default)]
     pub(crate) clean: bool,
@@ -69,33 +67,11 @@ pub(crate) struct Architect {
     pub(crate) knows: Vec<Skill>,
 }
 
-/// Something an architect should know.
-#[derive(Clone, Debug)]
-pub(crate) struct Skill {
-    /// All of it, in Markdown.
-    pub(crate) text: String,
-}
-
 impl Definition {
-    /// The same, for the directory `subject` of the code, or all of it.
-    #[must_use]
-    pub(crate) fn of(&self, subject: Option<&str>) -> Self {
-        let fill = |text: &String| match subject {
-            Some(subject) => text.replace(SUBJECT, subject),
-            None => text.replace(&format!("{SUBJECT}/"), "").replace(SUBJECT, "."),
-        };
-        let all = |texts: &[String]| texts.iter().map(fill).collect();
-        let mut one = self.clone();
-        (one.writes, one.reads, one.done.files) =
-            (all(&self.writes), all(&self.reads), all(&self.done.files));
-        one.brief = fill(&self.brief);
-        one
-    }
-
     /// Whether it comes after all the others, and sums up what they said.
     #[must_use]
     pub(crate) fn is_last(&self) -> bool {
-        self.after.iter().any(|one| one == ALL)
+        self.after.iter().any(|one| one.as_ref() == ALL)
     }
 
     /// Where it is in the work: those that change files first, those that note next, those that sum up last.
@@ -109,11 +85,12 @@ impl Definition {
         }
     }
 
-    /// What it does with what it finds, and what its answer is.
-    pub(crate) fn ends(&self) -> String {
+    /// What it does with what it finds, and what its answer is, of `subject`.
+    pub(crate) fn ends(&self, subject: &Subject) -> String {
         let (one, name) = (self, &self.name);
-        let list =
-            |all: &[String]| all.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
+        let list = |all: &[Template]| {
+            all.iter().map(|it| format!("`{}`", it.render(subject))).collect::<Vec<_>>().join(", ")
+        };
         if one.is_last() {
             "You change nothing, and note nothing. Your answer is the report: for whoever has not seen this code, \
              short, and what you say is in the notes."
@@ -154,14 +131,15 @@ impl Architect {
         let definition: Definition = serde_saphyr::from_str(text)?;
         let Definition { name, done, brief, writes, reads, skills, after, .. } = &definition;
         let held = done.is_held() || writes.is_empty();
+        let name = name.as_ref();
         ensure!(held, "`{name}` changes files, and does not say when it is done");
-        ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
+        ensure!(!brief.to_string().trim().is_empty(), "`{name}` has nothing to do");
         for path in writes.iter().chain(reads) {
-            GlobBuilder::new(path).literal_separator(true).build()?;
+            path.glob()?;
         }
         let read = |name: &String| {
             let text = skill(name).with_context(|| format!("the skill `{name}`"))?;
-            Ok(Skill { text })
+            Ok(Skill::from(text.as_str()))
         };
         let knows = skills.iter().map(read).collect::<Result<_>>()?;
         let last = definition.is_last();

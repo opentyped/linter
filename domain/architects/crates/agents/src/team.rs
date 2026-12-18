@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{self, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, ensure};
 use arch::{Accepted, Arch, Programs};
@@ -6,7 +6,7 @@ use include_dir::{Dir, include_dir};
 use source::{Cache, Files};
 use spec::Spoken;
 
-use crate::{Architect, Definition, Done, ordered, subject::Subject};
+use crate::{Architect, Definition, Done, Name, Path, Rule, Subject, Template, ordered};
 
 /// The architects of a repository, in the order they work.
 pub(crate) struct Team {
@@ -22,12 +22,8 @@ static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
 /// The one the file at `path` of `arch` is: its skills are in `skills`, beside the directory it is in.
 fn own(arch: &Arch, path: &str) -> Result<Architect> {
-    // Of one at the root, they are at the root too.
-    let skills = Path::new(path).parent().and_then(Path::parent).unwrap_or_else(|| Path::new(""));
-    let skill = |name: &str| {
-        let path = skills.join("skills").join(format!("{name}.md"));
-        arch.folder.text(path.to_str().context("it is not UTF-8")?)
-    };
+    let skills = Path::from(path).parent().parent().join("skills");
+    let skill = |name: &str| arch.folder.text(&skills.join(&format!("{name}.md")).to_string());
     Architect::parse(&arch.folder.text(path)?, skill).with_context(|| path.to_owned())
 }
 
@@ -38,7 +34,7 @@ impl Team {
     /// # Errors
     ///
     /// When one does not read.
-    pub(crate) fn of(directory: &Path, cache: &Cache) -> Result<Self> {
+    pub(crate) fn of(directory: &path::Path, cache: &Cache) -> Result<Self> {
         let arch = Arch::find(directory, cache)?;
         let mut all = Vec::new();
         if let Some(arch) = &arch {
@@ -72,18 +68,19 @@ impl Team {
     /// # Errors
     ///
     /// When there is none.
-    pub(crate) fn find(&self, name: &str) -> Result<&Architect> {
-        let found = self.all.iter().find(|one| one.definition.name == name);
+    pub(crate) fn find(&self, name: &Name) -> Result<&Architect> {
+        let found = self.all.iter().find(|one| one.definition.name == *name);
         found.with_context(|| format!("no architect is called `{name}`"))
     }
 
-    /// What `done` asks for and is not so.
+    /// What `done` asks for of `subject` and is not so.
     #[must_use]
-    pub(crate) fn missing(&self, done: &Done) -> Vec<String> {
+    pub(crate) fn missing(&self, done: &Done, subject: &Subject) -> Vec<String> {
         if !done.is_held() {
             return Vec::new();
         }
-        let files = done.files.iter().filter(|file| !self.root.join(file).exists());
+        let files = done.files.iter().map(|file| file.render(subject));
+        let files = files.filter(|file| !self.root.join(file).exists());
         let mut missing: Vec<String> = files.map(|file| format!("there is no {file}")).collect();
         // What only has to be there needs no spec.
         if done.rules.is_empty() && !done.clean {
@@ -95,7 +92,9 @@ impl Team {
         };
         match arch.kept.spec() {
             Ok(spec) => {
-                let is_used = |rule: &str| spec.checks.iter().any(|it| it.config.name == rule);
+                let is_used = |rule: &Rule| {
+                    spec.checks.iter().any(|it| Rule::from(&*it.config.name) == *rule)
+                };
                 let rules = done.rules.iter().filter(|rule| !is_used(rule));
                 missing.extend(rules.map(|rule| format!("nothing is checked with `{rule}`")));
             }
@@ -118,7 +117,7 @@ impl Team {
     /// # Errors
     ///
     /// When there is none, or another comes first.
-    pub(crate) fn ready(&self, name: &str, subject: Option<&str>) -> Result<&Architect> {
+    pub(crate) fn ready(&self, name: &Name, subject: &Subject) -> Result<&Architect> {
         let one = self.find(name)?;
         let named = one.definition.after.iter().map(|before| self.find(before));
         let mut before: Vec<&Architect> =
@@ -127,8 +126,8 @@ impl Team {
             before.extend(self.all.iter().filter(|other| !other.definition.is_last()));
         }
         for before in before {
-            let Definition { name: before, done, .. } = &before.definition.of(subject);
-            let missing = self.missing(done);
+            let Definition { name: before, done, .. } = &before.definition;
+            let missing = self.missing(done, subject);
             ensure!(missing.is_empty(), "`{before}` comes first: {}", missing.join("; "));
         }
         Ok(one)
@@ -136,11 +135,11 @@ impl Team {
 
     /// All that `one` is told, of `subject` or of all the code.
     #[must_use]
-    pub(crate) fn told(&self, one: &Architect, subject: Option<&Subject>) -> String {
+    pub(crate) fn told(&self, one: &Architect, subject: &Subject) -> String {
         let Architect { definition: one, knows } = one;
-        let one = &one.of(subject.map(|subject| subject.directory.as_str()));
-        let missing = self.missing(&one.done);
-        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, one.brief.trim())];
+        let missing = self.missing(&one.done, subject);
+        let brief = one.brief.render(subject);
+        let mut parts = vec![format!("# {}\n\n{}\n\n{}", one.name, one.about, brief.trim())];
         let root = self.root.display();
         parts.push(if one.reads.is_empty() {
             format!(
@@ -149,22 +148,23 @@ impl Team {
                  what is declared where, what uses what, and what the spec says."
             )
         } else {
-            let reads = one.reads.iter().map(|it| format!("`{it}`")).collect::<Vec<_>>().join(", ");
+            let reads = one.reads.iter().map(|it: &Template| format!("`{}`", it.render(subject)));
+            let reads = reads.collect::<Vec<_>>().join(", ");
             format!(
                 "You do not look at the code: what you make is to follow from what is asked, and not from what there \
                  is. Of the repository at `{root}` you read {reads}, and nothing else; you use no tool of the MCP \
                  server `linter`, and no other way to see the code."
             )
         });
-        parts.extend(subject.map(|subject| {
+        if let Subject::Directory(path) = subject {
             let around = if one.reads.is_empty() {
                 " Look anywhere else that helps you understand it."
             } else {
                 ""
             };
-            format!("Your subject is what is in `{}`: judge that.{around}", subject.directory)
-        }));
-        parts.push(one.ends());
+            parts.push(format!("Your subject is what is in `{path}`: judge that.{around}"));
+        }
+        parts.push(one.ends(subject));
         if !missing.is_empty() {
             parts.push(format!(
                 "The linter says when it is done. Until then:\n\n- {}",
@@ -174,7 +174,7 @@ impl Team {
             let well = "It is done, as far as the linter can tell: look whether it still is right.";
             parts.push(well.to_owned());
         }
-        parts.extend(knows.iter().map(|skill| skill.text.trim().to_owned()));
+        parts.extend(knows.iter().map(ToString::to_string));
         parts.join("\n\n")
     }
 
@@ -186,14 +186,14 @@ impl Team {
     pub(crate) fn says(&self) -> Result<Vec<String>> {
         let mut lines = Vec::new();
         for Architect { definition: one, .. } in &self.all {
-            let missing = self.missing(&one.of(None).done);
+            let missing = self.missing(&one.done, &Subject::Whole);
             let state = match (one.writes.is_empty(), missing.is_empty()) {
                 _ if one.is_last() => "sums up what the others said, last",
                 (true, _) => "says what is wrong",
                 (_, true) => "holds",
                 _ => "to do",
             };
-            let after = one.after.join(", ");
+            let after = one.after.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
             let after = if after.is_empty() { after } else { format!(", after {after}") };
             lines.push(format!("{} ({state}{after}): {}", one.name, one.about));
             lines.extend(missing.iter().map(|missing| format!("  {missing}")));

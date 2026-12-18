@@ -1,6 +1,6 @@
 use anyhow::{Result, bail, ensure};
 
-use crate::{Architect, architect::ALL};
+use crate::{Architect, Name, architect::ALL};
 
 /// Those of `all` that `one` waits for: those it names, and for one after all the others, each of those.
 fn awaited<'a>(one: &Architect, all: &'a [Architect]) -> Vec<&'a Architect> {
@@ -17,7 +17,7 @@ fn circle<'a>(
     all: &'a [Architect],
     path: &mut Vec<&'a Architect>,
 ) -> Option<Vec<(&'a str, &'a str)>> {
-    let name = |one: &'a Architect| one.definition.name.as_str();
+    let name = |one: &'a Architect| one.definition.name.as_ref();
     if let Some(at) = path.iter().position(|it| name(it) == name(one)) {
         let ring = &path[at..];
         let next = ring.iter().skip(1).copied().chain([one]);
@@ -37,7 +37,7 @@ fn circle<'a>(
 /// When one waits for another that is not there, or they wait for each other.
 pub(crate) fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>> {
     for one in all.iter().map(|one| &one.definition) {
-        for before in one.after.iter().filter(|before| *before != ALL) {
+        for before in one.after.iter().filter(|before| before.as_ref() != ALL) {
             let known = all.iter().any(|other| other.definition.name == *before);
             ensure!(known, "`{}` comes after `{before}`, and no architect is called so", one.name);
         }
@@ -52,7 +52,7 @@ pub(crate) fn ordered(all: Vec<Architect>) -> Result<Vec<Architect>> {
     }
     // Ready is who waits for none of those of its phase that are left.
     let is_ready = |one: &Architect, left: &[Architect]| {
-        let waits = |name: &String| left.iter().any(|it| it.definition.name == *name);
+        let waits = |name: &Name| left.iter().any(|it| it.definition.name == *name);
         !one.definition.after.iter().any(waits)
     };
     let mut ordered = Vec::new();
@@ -83,10 +83,10 @@ mod tests {
     fn each_comes_after_those_it_waits_for() -> anyhow::Result<()> {
         let all = ordered(vec![one("c", "b")?, one("b", "a")?, one("a", "")?])?;
         assert_eq!(
-            all.iter().map(|one| &*one.definition.name).collect::<Vec<_>>(),
+            all.iter().map(|one| one.definition.name.to_string()).collect::<Vec<_>>(),
             ["a", "b", "c"]
         );
-        assert_eq!(all[0].knows[0].text, "all of a");
+        assert_eq!(all[0].knows[0].to_string(), "all of a");
         let wrong = |all| ordered(all).err().map(|error| error.to_string()).unwrap_or_default();
         assert_eq!(wrong(vec![one("a", "b")?, one("b", "a")?]), "`a` after `b`, and `b` after `a`");
         assert!(wrong(vec![one("a", "lost")?]).contains("no architect is called so"));

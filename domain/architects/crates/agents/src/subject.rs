@@ -1,30 +1,32 @@
-//! What an architect is asked to judge, when it is not all of the code.
+use crate::Path;
 
-use anyhow::{Context as _, Result};
-use index::Index;
-use store::file;
+/// What stands for the subject in a text: what an architect changes, reads, must have there, and is to do.
+const SUBJECT: &str = "{subject}";
 
-/// A directory of the code, and the files of code in it.
-pub(crate) struct Subject {
-    /// Where it is, from the root.
-    pub(crate) directory: String,
-    /// The paths of its files of code, tests aside.
-    pub(crate) files: Vec<String>,
+/// What an architect judges: a directory of the code, or all of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Subject {
+    /// The code in a directory, from the root.
+    Directory(Path),
+    /// All of the code.
+    Whole,
 }
 
 impl Subject {
-    /// The code in `directory`.
-    ///
-    /// # Errors
-    ///
-    /// When there is none.
-    pub(crate) fn of(index: &Index, directory: &str) -> Result<Self> {
-        let directory = directory.trim_end_matches('/');
-        let files = file::db::under(&index.store, directory)?;
-        let code = files.iter().filter(|file| !file.test && file.language.is_some());
-        let files: Vec<String> = code.map(|file| file.path.clone()).collect();
-        (!files.is_empty())
-            .then(|| Self { directory: directory.to_owned(), files })
-            .with_context(|| format!("there is no code in `{directory}`"))
+    /// The directory `path` is, from the root; all of the code for none, and for the root.
+    pub(crate) fn of(path: Option<&str>) -> Self {
+        match path.map(Path::from) {
+            Some(path) if !path.is_root() => Self::Directory(path),
+            _ => Self::Whole,
+        }
+    }
+
+    /// `text`, with it where `{subject}` stands: `{subject}/` is nothing for all of the code, and `{subject}`
+    /// alone the root.
+    pub(crate) fn fill(&self, text: &str) -> String {
+        match self {
+            Self::Directory(path) => text.replace(SUBJECT, &path.to_string()),
+            Self::Whole => text.replace(&format!("{SUBJECT}/"), "").replace(SUBJECT, "."),
+        }
     }
 }
