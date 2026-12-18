@@ -5,7 +5,7 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{
-    Code, Files, Installed, Languages, Location, Paths, PinMap, Store,
+    Code, Files, Installation, Languages, Location, PinMap, Selection, Store,
     runtime::{self, Engine},
 };
 use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
@@ -176,17 +176,16 @@ impl<'a> Setup<'a> {
             Languages::load(definitions, root, store, &self.runtime).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
         let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
-        refuse(&Installed::among(&root.directory, &seen, &languages.all))?;
-        let paths = Paths { all, ignore: &ignore, tests: &tests };
-        Ok(Code::read(root, &languages, paths)?.into())
+        refuse(&Installation::find(root, &seen, &languages))?;
+        Ok(Code::read(root, &languages, Selection::split(all, ignore), &tests)?.into())
     }
 }
 
 /// Refuses a repository that has `found` among its files: reading it would take the time of all of it.
-fn refuse(found: &[Installed]) -> Result<()> {
+fn refuse(found: &[Installation]) -> Result<()> {
     let more = found.len().saturating_sub(LISTED);
     let more = if more > 0 { format!("\n  and {more} more") } else { String::new() };
-    let tell = |one: &Installed| {
+    let tell = |one: &Installation| {
         let files = if one.count == 1 { "file" } else { "files" };
         format!("  {}: {} {files}", one.directory, one.count)
     };

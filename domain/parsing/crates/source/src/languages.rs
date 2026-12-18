@@ -2,7 +2,7 @@
 
 mod builtins;
 
-use std::sync::Arc;
+use std::{slice, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
 use lang::{Definition, Language, Packaging};
@@ -12,11 +12,12 @@ use wasmtime::Engine;
 pub use self::builtins::Builtins;
 use crate::{Location, Pin, Root, Store};
 
-/// The languages a codebase is read in, and what knows their packages.
+/// The languages code is read in, in their order, and what reads their packages.
 #[derive(Clone)]
 pub struct Languages {
     /// Each of them.
-    pub all: Vec<Arc<Language>>,
+    all: Vec<Arc<Language>>,
+    /// What reads the manifests of those that have packages.
     pub(crate) packs: Vec<Arc<Pack>>,
     /// The runtime they were loaded in, which reads with them.
     pub(crate) runtime: Engine,
@@ -69,5 +70,26 @@ impl Languages {
         }
         self.all.push(language);
         Ok(())
+    }
+
+    /// Each of them, in their order.
+    pub fn iter(&self) -> slice::Iter<'_, Arc<Language>> {
+        self.all.iter()
+    }
+
+    /// The one that reads the file at `path`: the first that does.
+    #[must_use]
+    pub fn reading(&self, path: &str) -> Option<&Arc<Language>> {
+        self.all.iter().find(|language| language.definition.reads(path))
+    }
+}
+
+/// Each of them, in their order.
+impl<'a> IntoIterator for &'a Languages {
+    type Item = &'a Arc<Language>;
+    type IntoIter = slice::Iter<'a, Arc<Language>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }

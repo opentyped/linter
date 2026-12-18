@@ -101,7 +101,12 @@ impl Index {
         if self.store.is_of(stamp)? {
             return Ok(false);
         }
-        let graph = Graph::from(Code::of(&self.root, files, &self.cache, &runtime::start()?)?);
+        let graph = Graph::from(Code::builtin(
+            &self.root,
+            files,
+            &source::Store::from(&self.cache),
+            &runtime::start()?,
+        )?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
         let reading = Reading { stamp, graph: &graph, documents: &texts, mentions: &mentions };

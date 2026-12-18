@@ -4,7 +4,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use lang::{DeclarationId, Kind, Language, Numbered as _};
 use packaging::Project;
-use source::{Code, Parsed};
+use source::Code;
 
 use crate::{
     Declaration, Package, Packages, Reference, Workspaces,
@@ -117,12 +117,12 @@ impl Graph {
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
     fn from(code: Code) -> Self {
-        let Code { files, project, languages, ignored } = code;
+        let Code { files, project, languages, left_out } = code;
         let Project { packages, workspaces, aliases } = project;
-        let mut graph = Self { languages, ignored, ..Self::default() };
+        let mut graph = Self { languages, ignored: left_out, ..Self::default() };
         let (mut names, mut locals, mut exports) = (Vec::new(), Vec::new(), Vec::new());
         let (mut namespaces, mut test_modules) = (Vec::new(), Vec::new());
-        for Parsed { path, language, test, unit } in files {
+        for source::File { path, language, test, unit } in files {
             let unit = unit.after(graph.declarations.len() as u32);
             names.push(unit.names);
             locals.push(unit.locals);
