@@ -3,7 +3,6 @@
 use lang::DeclarationId;
 
 use super::Resolution;
-use crate::Target;
 use crate::{
     file::Files,
     symbol::{PartialMap, QualifiedMap},
@@ -27,7 +26,7 @@ impl Qualified {
 
     /// What is called `path`, and nothing else is known of.
     pub(crate) const fn named(path: Vec<String>) -> Self {
-        Self { path, resolution: Resolution::Target(Target::Unknown) }
+        Self { path, resolution: Resolution::UNKNOWN }
     }
 
     /// Something inside it, by the parts `rest`.

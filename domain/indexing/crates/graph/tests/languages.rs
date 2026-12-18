@@ -54,7 +54,8 @@ fn dependencies<'a>(graph: &'a Graph, node: &Declaration) -> Vec<&'a Reference> 
     }
     let mut seen = HashSet::new();
     let named = graph.references_of(file).iter().filter(|one| inside.contains(&one.from));
-    let outside = named.filter(|one| !one.to.is_some_and(|to| inside.contains(&to)));
+    let outside =
+        named.filter(|one| !one.target.declaration().is_some_and(|to| inside.contains(&to)));
     outside.filter(|one| seen.insert((one.from, one.name.text.as_str()))).collect()
 }
 
@@ -143,14 +144,10 @@ fn references_are_the_same() -> Result<()> {
             }
             let to = node(&graph, to)?;
             let found = dependencies(&graph, node(&graph, from)?);
-            let found = found.iter().find(|reference| reference.to == Some(to.id));
-            let target = found.map(|reference| reference.target.clone());
-            assert_eq!(
-                target,
-                Some(Target::File(to.file)),
-                "{language}: {from} uses {}",
-                to.syntax.name
-            );
+            let found =
+                found.iter().find(|reference| reference.target.declaration() == Some(to.id));
+            let target = found.map(|reference| reference.target.file());
+            assert_eq!(target, Some(Some(to.file)), "{language}: {from} uses {}", to.syntax.name);
         }
     }
     Ok(())
@@ -166,7 +163,8 @@ fn a_name_hides_from_where_it_is_given() -> Result<()> {
         let open = node(&graph, "open")?;
         for (from, uses) in [("again", true), ("never", false)] {
             let found = dependencies(&graph, node(&graph, from)?);
-            let found = found.iter().any(|reference| reference.to == Some(open.id));
+            let found =
+                found.iter().any(|reference| reference.target.declaration() == Some(open.id));
             assert_eq!(found, uses, "{language}: {from}");
         }
     }
@@ -182,7 +180,8 @@ fn a_type_is_meant_where_one_is_expected() -> Result<()> {
     assert_eq!(size.syntax.kind, Kind::Class);
     for from in [node(&graph, "pool")?, node(&graph, "room")?] {
         let found = dependencies(&graph, from);
-        let found: Vec<Option<DeclarationId>> = found.iter().map(|it| it.to).collect();
+        let found: Vec<Option<DeclarationId>> =
+            found.iter().map(|it| it.target.declaration()).collect();
         assert_eq!(found, [Some(size.id)], "{}", from.syntax.name);
     }
     Ok(())
@@ -202,7 +201,7 @@ fn a_type_is_one_thing() -> Result<()> {
         let found = dependencies(&graph, node(&graph, from)?);
         Ok(found
             .iter()
-            .map(|it| match (&it.target, it.to) {
+            .map(|it| match (&it.target, it.target.declaration()) {
                 (_, Some(to)) => place(to),
                 (Target::Several(files), _) => format!("{} in {} files", it.name.text, files.len()),
                 _ => it.name.text.clone(),
@@ -230,7 +229,10 @@ fn what_is_taken_apart_is_declared() -> Result<()> {
                 given.syntax.public && given.syntax.kind == Kind::Constant,
                 "{language}: {name}"
             );
-            assert!(found.iter().any(|it| it.to == Some(given.id)), "{language}: {name}");
+            assert!(
+                found.iter().any(|it| it.target.declaration() == Some(given.id)),
+                "{language}: {name}"
+            );
         }
     }
     Ok(())
@@ -244,7 +246,7 @@ fn a_name_is_open_where_something_is_given() -> Result<()> {
     let note = node(&graph, "note")?;
     for (from, uses) in [("sure", true), ("lambda", false), ("receiver", false)] {
         let found = dependencies(&graph, node(&graph, from)?);
-        assert_eq!(found.iter().any(|it| it.to == Some(note.id)), uses, "{from}");
+        assert_eq!(found.iter().any(|it| it.target.declaration() == Some(note.id)), uses, "{from}");
         assert!(found.iter().any(|it| it.name.text.ends_with("note")), "{from}");
     }
     Ok(())
@@ -288,7 +290,8 @@ fn a_test_is_known_by_its_mark() -> Result<()> {
     for (test, plain) in [("sells", "pay"), ("buys", "give"), ("Lends", "Keep")] {
         let (test, plain) = (node(&graph, test)?, node(&graph, plain)?);
         assert!(test.test && !plain.test, "{}", test.syntax.name);
-        let mut named = graph.references.iter().filter(|one| one.to == Some(plain.id));
+        let mut named =
+            graph.references.iter().filter(|one| one.target.declaration() == Some(plain.id));
         assert!(named.all(|one| one.test), "{}", plain.syntax.name);
     }
     Ok(())
@@ -301,7 +304,10 @@ fn every_branch_is_read() -> Result<()> {
     let graph = graph("branches", &[("Shop.cs", csharp)])?;
     for name in ["One", "Two", "Three"] {
         let one = node(&graph, name)?;
-        assert!(graph.references.iter().any(|it| it.to == Some(one.id)), "{name}");
+        assert!(
+            graph.references.iter().any(|it| it.target.declaration() == Some(one.id)),
+            "{name}"
+        );
     }
     Ok(())
 }
@@ -394,8 +400,8 @@ fn what_is_in_a_function_is_taken_for_nothing_else() -> Result<()> {
     }
     let one = graph.file("one.rs").context("no file")?;
     assert_eq!(
-        used("one.rs", 9, "One")?,
-        Target::File(graph.files.iter().position(|it| std::ptr::eq(it, one)).context("")? as u32)
+        used("one.rs", 9, "One")?.file(),
+        Some(graph.files.iter().position(|it| std::ptr::eq(it, one)).context("")? as u32)
     );
     Ok(())
 }
@@ -407,8 +413,13 @@ fn an_overload_is_not_guessed() -> Result<()> {
     let kotlin =
         "fun area(x: Int): Int = x\nfun area(x: Double): Double = x\nfun use() = area(2.0)\n";
     let graph = graph("overloaded", &[("Util.java", java), ("two.kt", kotlin)])?;
-    let to =
-        |name: &str| graph.references.iter().find(|one| one.name.text == name).map(|one| one.to);
+    let to = |name: &str| {
+        graph
+            .references
+            .iter()
+            .find(|one| one.name.text == name)
+            .map(|one| one.target.declaration())
+    };
     assert_eq!((to("max"), to("area")), (Some(None), Some(None)));
     assert!(to("once").flatten().is_some());
     Ok(())

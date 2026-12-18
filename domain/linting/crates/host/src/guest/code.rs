@@ -31,15 +31,17 @@ impl Code {
             |name: &graph::Name| Name { text: name.text.clone(), parts: name.cuts(language) };
         let origin = |origin: &graph::Origin| Origin {
             name: name(&origin.name),
-            target: target(graph, &self.layout, &origin.target),
+            target: target(graph, &self.layout, &origin.outside.clone().into()),
         };
-        let declared =
-            reference.to.map(|to| graph.path(&graph.declarations[to.index()]).to_owned());
+        let declared = reference
+            .target
+            .declaration()
+            .map(|to| graph.path(&graph.declarations[to.index()]).to_owned());
         Reference {
             path: file.path.clone(),
             line: reference.line,
             name: name(&reference.name),
-            origins: reference.origins.iter().map(origin).collect(),
+            origins: reference.target.origins().iter().map(origin).collect(),
             target: target(graph, &self.layout, &reference.target),
             imported: reference.imported,
             declared,
@@ -137,7 +139,9 @@ fn declaration(graph: &Graph, node: &graph::Declaration) -> Declaration {
 fn target(graph: &Graph, layout: &Layout, target: &graph::Target) -> Target {
     let path = |file: &u32| graph.files[*file as usize].path.clone();
     match target {
-        graph::Target::File(file) => Target::File(path(file)),
+        graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
+            Target::File(path(file))
+        }
         graph::Target::Several(files) => {
             let mut seen = HashSet::new();
             let innermost = |file: &u32| layout.of(*file).last().map(|instance| &instance.path);

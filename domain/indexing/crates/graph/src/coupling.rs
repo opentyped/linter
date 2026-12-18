@@ -41,10 +41,10 @@ impl Ties {
         let mut ties = BTreeMap::new();
         for reference in graph.references.iter().filter(|reference| !reference.test) {
             let from = graph.declarations[reference.from.index()].file;
-            let (to, sure) = match (reference.to, &reference.target) {
+            let (to, sure) = match &reference.target {
                 // Through a re-export, the file that declares it is the one meant.
-                (Some(node), _) => (graph.declarations[node.index()].file, true),
-                (None, Target::File(file)) => (*file, false),
+                Target::Declaration { id, .. } => (graph.declarations[id.index()].file, true),
+                Target::File { file, .. } => (*file, false),
                 _ => continue,
             };
             let known = |file: u32| graph.files[file as usize].language.is_some();

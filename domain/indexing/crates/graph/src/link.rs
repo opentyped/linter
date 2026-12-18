@@ -12,7 +12,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
 
 use crate::{
-    Name, Reference, Target,
+    Name, Outside, Reference,
     border::Borders,
     file::{File, Files},
     module::{self, Modules},
@@ -111,18 +111,16 @@ fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Refere
     let site = Site::named(resolver.files, language, named);
     let from = resolver.files.declaration(named.declaration());
     let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
-    let lead =
-        if named.start() == Start::Given { Resolution::Target(Target::Unknown) } else { lead };
+    let lead = if named.start() == Start::Given { Resolution::UNKNOWN } else { lead };
     if named.is_open() {
         name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
     }
-    let lead = lead.told(resolver.files, &resolver.table.overloads);
-    let reference = Reference::new(from.id, named.point().line, name, lead, resolver.files);
+    let target = lead.told(resolver.files, &resolver.table.overloads).target(resolver.files);
     let (test, imported) = match named {
         Named::Import(import) => (from.test || import.test, true),
         Named::Reference(_) => (from.test, false),
     };
-    Some(Reference { test, imported, ..reference })
+    Some(Reference { from: from.id, line: named.point().line, name, target, test, imported })
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
@@ -161,10 +159,11 @@ fn beside_file(
     let files = resolver.files;
     let at = files.beside(file, path);
     // One in no known language has no node.
-    let lead = at.map_or(Resolution::Target(Target::Unknown), |at| Resolution::file(files, at));
+    let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(files, at));
     let name = along(parent(&file.path), path);
-    let reference = Reference::new(from_node, line, Name::imported(name), lead, files);
-    Reference { test: files.declarations[from_node.index()].test, imported: true, ..reference }
+    let (name, target) = (Name::imported(name), lead.target(files));
+    let test = files.declaration(from_node).test;
+    Reference { from: from_node, line, name, target, test, imported: true }
 }
 
 fn depends(
@@ -180,17 +179,18 @@ fn depends(
         package.and_then(|package| resolver.modules.entry(package))
     };
     let lead = match &stated.source {
-        Source::Local(directory) => here(directory)
-            .map_or(Resolution::Target(Target::Unknown), |file| Resolution::file(files, file)),
+        Source::Local(directory) => {
+            here(directory).map_or(Resolution::UNKNOWN, |file| Resolution::file(files, file))
+        }
         Source::Unknown
         | Source::Inherited(_)
         | Source::Member
         | Source::Linked
         | Source::Registry
-        | Source::Address(_) => Resolution::Target(Target::External(stated.package.clone())),
+        | Source::Address(_) => Resolution::Outside(Outside::External(stated.package.clone())),
     };
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.text().unwrap_or(&stated.package).to_owned();
-    let reference = Reference::new(node, stated.line, Name::imported(text), lead, files);
-    Reference { imported: true, ..reference }
+    let (name, target) = (Name::imported(text), lead.target(files));
+    Reference { from: node, line: stated.line, name, target, test: false, imported: true }
 }

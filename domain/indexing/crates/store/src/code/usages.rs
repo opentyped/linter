@@ -89,7 +89,9 @@ impl Usages<'_> {
         clear(on, UsageColumn::Table)?;
         let row = |one: &Reference| {
             let (file, package, library) = match &one.target {
-                graph::Target::File(file) => (Some(*file), None, None),
+                graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
+                    (Some(*file), None, None)
+                }
                 graph::Target::External(name) => (None, Some(name.as_str()), None),
                 graph::Target::Library(name) => (None, None, Some(name.as_str())),
                 graph::Target::Several(_) | graph::Target::Unknown => (None, None, None),
@@ -99,7 +101,7 @@ impl Usages<'_> {
                 u32::from(one.from).into(),
                 one.line.into(),
                 name.into(),
-                one.to.map(u32::from).into(),
+                one.target.declaration().map(u32::from).into(),
                 file.into(),
                 package.into(),
                 library.into(),

@@ -6,7 +6,7 @@ use packaging::Source;
 use word::path::starts;
 
 use super::Site;
-use crate::{Origin, Target};
+use crate::{Origin, Outside, Target};
 use crate::{
     file::Files,
     package::Packages,
@@ -24,9 +24,13 @@ pub(crate) enum Resolution {
     Reexport(u32, Export),
     /// A module declared in a file, which passes on these from outside.
     Passes(DeclarationId, Vec<Origin>),
-    /// Where it is, as the project says it, and no declaration: a file, files, a package from
-    /// outside, the language's own library, or nothing known.
-    Target(Target),
+    /// A file of the project, and no declaration in it.
+    File(u32),
+    /// All of something that is in these files: which of them, the name does not say.
+    Several(Vec<u32>),
+    /// Nothing of the project: a package from outside, the language's own library, or nothing
+    /// known.
+    Outside(Outside),
 }
 
 /// What a file passes on.
@@ -39,12 +43,15 @@ pub(crate) enum Export {
 }
 
 impl Resolution {
+    /// Nothing known of where it is.
+    pub(crate) const UNKNOWN: Self = Self::Outside(Outside::Unknown);
+
     /// Somewhere in `files`: none, one, or all of them.
     pub(crate) fn files(files: Vec<u32>) -> Self {
         match files.as_slice() {
-            [] => Self::Target(Target::Unknown),
-            [file] => Self::Target(Target::File(*file)),
-            _ => Self::Target(Target::Several(files)),
+            [] => Self::UNKNOWN,
+            [file] => Self::File(*file),
+            _ => Self::Several(files),
         }
     }
 
@@ -68,30 +75,7 @@ impl Resolution {
     /// The file at `file` of `files`, by the declaration that is the file itself where it has one.
     pub(crate) fn file(files: Files, file: u32) -> Self {
         let nodes = &files.all[file as usize].declarations;
-        if nodes.is_empty() {
-            Self::Target(Target::File(file))
-        } else {
-            Self::Declaration(files.root(file))
-        }
-    }
-
-    /// Where `text`, named at `site`, leads when it is in no file here: the package from outside
-    /// that a manifest of `packages` around it needs, the root of the language's own library it
-    /// starts with, or nothing known.
-    pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Self {
-        let language = site.language;
-        if let Some(one) = packages.dependency(language, &site.file().path, text) {
-            return match one.source {
-                Source::Local(_) => Self::Target(Target::Unknown),
-                _ => Self::Target(Target::External(one.package.clone())),
-            };
-        }
-        let separator = &language.definition.imports.separator;
-        let library = language.definition.package.iter().flat_map(|package| &package.library);
-        let mut library = library.filter(|root| starts(text, root, separator));
-        library.next().map_or(Self::Target(Target::Unknown), |root| {
-            Self::Target(Target::Library(root.clone()))
-        })
+        if nodes.is_empty() { Self::File(file) } else { Self::Declaration(files.root(file)) }
     }
 
     /// The module `id`, which passes on `origins` from outside: the declaration where it passes on
@@ -104,7 +88,7 @@ impl Resolution {
     /// nothing.
     pub(crate) fn reexport(file: u32, origins: Vec<Origin>) -> Self {
         if origins.is_empty() {
-            Self::Target(Target::File(file))
+            Self::File(file)
         } else {
             Self::Reexport(file, Export::Outside(origins))
         }
@@ -112,7 +96,7 @@ impl Resolution {
 
     /// Whether nothing is known of where it is.
     pub(crate) const fn is_unknown(&self) -> bool {
-        matches!(self, Self::Target(Target::Unknown))
+        matches!(self, Self::Outside(Outside::Unknown))
     }
 
     /// The declaration it is, wherever that is written.
@@ -140,10 +124,8 @@ impl Resolution {
         let file = |id: DeclarationId| files.file_of(id);
         let overload = |id: DeclarationId| overloads.contains(id);
         match self {
-            Self::Declaration(id) if overload(id) => Self::Target(Target::File(file(id))),
-            Self::Reexport(at, Export::Declaration(id)) if overload(id) => {
-                Self::Target(Target::File(at))
-            }
+            Self::Declaration(id) if overload(id) => Self::File(file(id)),
+            Self::Reexport(at, Export::Declaration(id)) if overload(id) => Self::File(at),
             Self::Passes(id, origins) if overload(id) => {
                 Self::Reexport(file(id), Export::Outside(origins))
             }
@@ -151,17 +133,36 @@ impl Resolution {
         }
     }
 
-    /// What the project says of it, in `files`: where it is, the declaration when it is one in one
-    /// file, and what it is outside.
-    pub(crate) fn split(self, files: Files) -> (Target, Option<DeclarationId>, Vec<Origin>) {
+    /// Where it leads, as the project says it, in `files`: the declaration only where it is one in
+    /// one file.
+    pub(crate) fn target(self, files: Files) -> Target {
         let file = |id: DeclarationId| files.file_of(id);
+        let declared = |id, file, origins| Target::Declaration { id, file, origins };
         match self {
-            Self::Declaration(id) => (Target::File(file(id)), Some(id), Vec::new()),
-            Self::Parts(_, files) => (Target::Several(files), None, Vec::new()),
-            Self::Reexport(at, Export::Declaration(id)) => (Target::File(at), Some(id), Vec::new()),
-            Self::Reexport(at, Export::Outside(origins)) => (Target::File(at), None, origins),
-            Self::Passes(id, origins) => (Target::File(file(id)), Some(id), origins),
-            Self::Target(target) => (target, None, Vec::new()),
+            Self::Declaration(id) => declared(id, file(id), Vec::new()),
+            Self::Parts(_, files) | Self::Several(files) => Target::Several(files),
+            Self::Reexport(at, Export::Declaration(id)) => declared(id, at, Vec::new()),
+            Self::Reexport(file, Export::Outside(origins)) => Target::File { file, origins },
+            Self::Passes(id, origins) => declared(id, file(id), origins),
+            Self::File(file) => Target::File { file, origins: Vec::new() },
+            Self::Outside(outside) => outside.into(),
         }
     }
+}
+
+/// Where `text`, named at `site`, leads when it is in no file here: the package from outside that a
+/// manifest of `packages` around it needs, the root of the language's own library it starts with,
+/// or nothing known.
+pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Outside {
+    let language = site.language;
+    if let Some(one) = packages.dependency(language, &site.file().path, text) {
+        return match one.source {
+            Source::Local(_) => Outside::Unknown,
+            _ => Outside::External(one.package.clone()),
+        };
+    }
+    let separator = &language.definition.imports.separator;
+    let library = language.definition.package.iter().flat_map(|package| &package.library);
+    let mut library = library.filter(|root| starts(text, root, separator));
+    library.next().map_or(Outside::Unknown, |root| Outside::Library(root.clone()))
 }

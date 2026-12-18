@@ -1,6 +1,6 @@
 //! The words of code, as it is looked for by them.
 
-use crate::name::is_letter;
+use crate::reference::is_letter;
 
 /// The words of a text, as they are looked for: a name by its parts, and as a whole.
 /// `save_wallet` is `save_wallet`, `save` and `wallet`; a question is cut alike.

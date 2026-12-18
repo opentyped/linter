@@ -18,7 +18,7 @@ pub(crate) use binding::Binding;
 pub(crate) use locator::locate;
 pub(crate) use look::look;
 pub(crate) use qualified::Qualified;
-pub(crate) use resolution::{Export, Resolution};
+pub(crate) use resolution::{Export, Resolution, outside};
 pub(crate) use resolver::Resolver;
 pub(crate) use scope::Scope;
 pub(crate) use site::Site;

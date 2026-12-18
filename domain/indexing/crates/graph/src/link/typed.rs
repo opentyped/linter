@@ -7,8 +7,8 @@ use lang::{DeclarationId, Kind, Path, Span};
 
 use crate::{
     Declaration, Name, Reference, Target,
-    name::is_letter,
     named::Named,
+    reference::is_letter,
     resolve::{Resolver, Role, Site, Want, look},
 };
 
@@ -61,7 +61,7 @@ fn outside(
         let imports = &language.definition.imports;
         let start = imports.split(&found.name.text, &imports.separator);
         let rooted = start.first().is_some_and(|start| roots.contains_key(start));
-        matches!(found.target, Target::File(_)) || (found.target == Target::Unknown && rooted)
+        found.target.file().is_some() || (found.target == Target::Unknown && rooted)
     };
     let outside = |span: &Span| {
         let first = named.partition_point(|named| named.point().byte < span.start);

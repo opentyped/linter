@@ -5,7 +5,7 @@ use itertools::Itertools as _;
 use lang::{DeclarationId, Here, Import, Path};
 
 use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
-use crate::{Name, Target};
+use crate::Name;
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(
@@ -45,8 +45,7 @@ fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
     let bound =
         |scope: &Scope| settle(resolver, site, Want::PATH, &parts, scope.bind(resolver, &parts));
     let near = beside.iter().find_map(bound);
-    let file =
-        || locator::file(resolver, site, path).map(|file| Resolution::Target(Target::File(file)));
+    let file = || locator::file(resolver, site, path).map(Resolution::File);
     near.or_else(file).unwrap_or(found)
 }
 
@@ -82,11 +81,8 @@ fn named(resolver: &Resolver, site: Site, want: Want, path: &Path) -> Option<(Na
     // Declared and imported nowhere, the language has it for everyone; what starts with no
     // known name is named all the same, and where it is, is unknown.
     let one = parts.len() == 1;
-    let lead = if one {
-        Resolution::Target(Target::Unknown)
-    } else {
-        locator::lead(resolver, site, want, path, &[])
-    };
+    let lead =
+        if one { Resolution::UNKNOWN } else { locator::lead(resolver, site, want, path, &[]) };
     Some((written(), lead))
 }
 
@@ -101,7 +97,7 @@ fn settle(
 ) -> Option<Resolution> {
     match binding {
         Binding::Unbound => None,
-        Binding::Unknown => Some(Resolution::Target(Target::Unknown)),
+        Binding::Unknown => Some(Resolution::UNKNOWN),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
             Some(locator::lead(resolver, site.import(one), Want::PATH, one.bound(), &parts[1..]))

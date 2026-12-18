@@ -41,9 +41,7 @@ fn code() -> (Graph, Vec<Document>) {
         from: 3.into(),
         line: 7,
         name: Name::new("bank.save"),
-        origins: Vec::new(),
-        target: Target::File(0),
-        to: Some(1.into()),
+        target: Target::Declaration { id: 1.into(), file: 0, origins: Vec::new() },
         test: false,
         imported: false,
     };

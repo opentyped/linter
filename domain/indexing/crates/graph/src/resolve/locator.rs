@@ -7,9 +7,9 @@ use itertools::Itertools as _;
 use lang::{DeclarationId, Here, Import, Kind, Path, Root};
 use word::path::{parent, within};
 
-use super::{Export, Resolution, Resolver, Role, Site, Want};
+use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
 use crate::{
-    Name, Origin, Target,
+    Name, Origin,
     module::{Modules, Place},
     package::Packages,
     symbol::{ImportMap, kept},
@@ -33,11 +33,7 @@ pub(crate) fn lead(
     let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
         // A module of several files is none of them: the first only says where it is.
         let one = place.files.len() == 1;
-        if one {
-            Resolution::file(resolver.files, own)
-        } else {
-            Resolution::Target(Target::File(own))
-        }
+        if one { Resolution::file(resolver.files, own) } else { Resolution::File(own) }
     });
     let declared = || {
         let node = place.declared(resolver.files, &resolver.table.nested)?;
@@ -48,9 +44,9 @@ pub(crate) fn lead(
     let spread = || {
         (here == Here::Namespace && place.files.len() > 1).then(|| {
             if place.rest.is_empty() {
-                Resolution::Target(Target::Several(place.files.to_vec()))
+                Resolution::Several(place.files.to_vec())
             } else {
-                Resolution::Target(Target::Unknown)
+                Resolution::UNKNOWN
             }
         })
     };
@@ -63,10 +59,10 @@ pub(crate) fn lead(
 fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
     let (packages, file) = (&resolver.packages, &site.file().path);
     let Some((own, _)) = packages.longest(site.language, file, &path.text) else {
-        return Resolution::outside(packages, site, &path.text);
+        return Resolution::Outside(outside(packages, site, &path.text));
     };
     let file = resolver.files.get_by_path(&own.path);
-    file.map_or(Resolution::Target(Target::Unknown), |file| Resolution::file(resolver.files, file))
+    file.map_or(Resolution::UNKNOWN, |file| Resolution::file(resolver.files, file))
 }
 
 /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
@@ -164,9 +160,7 @@ impl Trail {
                     Some(place) => trail.passed(resolver, &place),
                     None => vec![Origin {
                         name: Name::of(naming, import.bound(), rest),
-                        target: Resolution::outside(packages, site, &import.bound().text)
-                            .split(files)
-                            .0,
+                        outside: outside(packages, site, &import.bound().text),
                     }],
                 }
             };

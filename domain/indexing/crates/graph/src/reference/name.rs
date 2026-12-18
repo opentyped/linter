@@ -4,7 +4,7 @@ use itertools::Itertools as _;
 use lang::{Language, ModuleSystem, Path};
 
 /// A name in full.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Name {
     /// All of it.
     pub text: String,

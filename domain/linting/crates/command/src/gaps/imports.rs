@@ -19,9 +19,9 @@ pub(super) fn unresolved(graph: &Graph) -> Vec<String> {
 pub(super) fn unlocated(graph: &Graph) -> Vec<String> {
     let manifests: BTreeSet<&str> =
         graph.packages.iter().map(|package| package.path.as_str()).collect();
-    let of_manifest = |reference: &Reference| match reference.target {
-        Target::File(to) => manifests.contains(graph.files[to as usize].path.as_str()),
-        _ => false,
+    let of_manifest = |reference: &Reference| {
+        let to = reference.target.file();
+        to.is_some_and(|to| manifests.contains(graph.files[to as usize].path.as_str()))
     };
     let names: CountMap<&str> = imports(graph)
         .filter(|(_, reference)| of_manifest(reference))

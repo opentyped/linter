@@ -11,7 +11,7 @@ use anyhow::Result;
 use lang::Shape;
 
 use super::read::read;
-use crate::{File, Graph, name::is_letter};
+use crate::{File, Graph, reference::is_letter};
 
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,7 +48,9 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     for node in graph.declarations_of(file) {
         known.insert((node.syntax.lines.first, &node.syntax.name));
     }
-    for (line, to) in graph.references_of(file).iter().filter_map(|it| Some((it.line, it.to?))) {
+    for (line, to) in
+        graph.references_of(file).iter().filter_map(|it| Some((it.line, it.target.declaration()?)))
+    {
         known.insert((line, &graph.declarations[to.index()].syntax.name));
     }
     let text = uncommented(file, text);

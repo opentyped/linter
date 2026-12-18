@@ -123,9 +123,9 @@ fn uses<'a>(
 ) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
     let file = |node: DeclarationId| graph.declarations[node.index()].file;
     let named = move |reference: &Reference| {
-        let to = match (reference.to, &reference.target) {
-            (Some(node), _) => file(node),
-            (None, Target::File(to)) => *to,
+        let to = match &reference.target {
+            Target::Declaration { id, .. } => file(*id),
+            Target::File { file, .. } => *file,
             _ => return None,
         };
         Some((layout.of(file(reference.from)), layout.of(to)))
