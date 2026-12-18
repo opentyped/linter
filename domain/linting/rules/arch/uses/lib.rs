@@ -13,9 +13,11 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, File, Place, Project, Reference, Result};
+use sdk::{
+    Allowed, Config, File, Finding, Line, Path, Place, Project, Reference, Refusal, Verdict,
+};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
     let layer = project.layer.names.last().ok_or("`uses` belongs in a layer")?;
     order(&allowed.names, layer, &project.layer.beside)?;
@@ -35,7 +37,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let any: BTreeSet<String> = all.iter().map(|to| format!("`{}`", names(to))).collect();
             let any = any.into_iter().collect::<Vec<_>>().join(" or ");
             let message = format!("`{layer}` uses {any}: `{}`", reference.name.text);
-            found.push(file.finding(reference.line, message).hint(&hint));
+            found.push(Finding::at(file.path, Line::from(reference.line), message).hint(&hint));
         }
     }
     Ok(found)
@@ -48,16 +50,17 @@ fn is_allowed(allowed: &Allowed, all: &[Vec<Place>]) -> bool {
 
 /// Layers are written the most generic first, so what one may use is above it: the spec reads
 /// bottom up, and cannot allow a circle.
-fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<()> {
+fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refusal> {
     let at = |name: &str| beside.iter().position(|one| one == name);
     for name in allowed {
         if at(name).is_none() {
-            return Err(format!("there is no layer `{name}` beside `{layer}`"));
+            return Err(format!("there is no layer `{name}` beside `{layer}`").into());
         }
         if at(name) > at(layer) {
             return Err(format!(
                 "`{name}` is written after `{layer}`: a layer uses those before it"
-            ));
+            )
+            .into());
         }
     }
     Ok(())
@@ -72,7 +75,7 @@ fn names(places: &[Place]) -> String {
 fn used(project: &Project, file: File) -> Vec<(Vec<Vec<Place>>, Reference)> {
     let (here, depth) = (file.places(), project.layer.names.len() - 1);
     let other = |to: &String| {
-        let there = project.file(to).places();
+        let there = project.file(&Path::from(to.as_str())).places();
         let same = |at: usize| there.get(at).map(|it| &it.instance) == Some(&here[at].instance);
         there.get(depth).filter(|_| (0..depth).all(same) && !same(depth))?;
         Some(there[depth..].to_vec())

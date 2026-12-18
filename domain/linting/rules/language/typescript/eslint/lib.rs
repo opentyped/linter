@@ -5,7 +5,7 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Line, Path, Project, Verdict};
 use serde_json::Value;
 
 /// What it ends with when all it has to say is what it found.
@@ -14,10 +14,10 @@ const FOUND: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/eslint";
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let paths = config.words()?;
     if paths.is_empty() {
-        return Err("`eslint` takes what it is to look at".to_owned());
+        return Err("`eslint` takes what it is to look at".into());
     }
     let paths = paths.iter().map(String::as_str);
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
@@ -40,10 +40,10 @@ fn check(config: &Config, project: &Project) -> Result {
     Ok(found)
 }
 
-fn read(path: &str, message: &Value) -> Option<Finding> {
+fn read(path: &Path, message: &Value) -> Option<Finding> {
     let rule = message["ruleId"].as_str().map(|rule| format!(" ({rule})")).unwrap_or_default();
     let line = message["line"].as_u64().and_then(|line| u32::try_from(line).ok());
-    Some(Finding::new(path, line, format!("{}{rule}", message["message"].as_str()?)))
+    Some(Finding::at(path, line.map(Line::from), format!("{}{rule}", message["message"].as_str()?)))
 }
 
 sdk::rule!(check);

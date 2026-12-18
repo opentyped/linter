@@ -9,9 +9,9 @@
 //!
 //! What is not is a mistake, generated code, or a package nobody declared.
 
-use sdk::{Allowed, Config, File, Project, Reference, Result, Target};
+use sdk::{Allowed, Config, File, Finding, Line, Project, Reference, Target, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let own = Allowed::from(config.words()?);
     let mut found = Vec::new();
     for file in project.code() {
@@ -21,7 +21,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let name = &named.name.text;
             let message = format!("imports `{name}`, which is neither here nor declared");
             let hint = "declare its package by that name, or fix the path";
-            file.finding(named.line, message).hint(hint)
+            Finding::at(file.path, Line::from(named.line), message).hint(hint)
         }));
     }
     Ok(found)

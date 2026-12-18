@@ -1,4 +1,4 @@
-use sdk::{Config, Result};
+use sdk::{Config, Refusal};
 use word::Case;
 
 /// What may be in a directory.
@@ -24,7 +24,7 @@ pub(crate) struct Entry {
 
 impl Contents {
     /// What is inside the braces of `config`.
-    pub(crate) fn read(config: &Config) -> Result<Self> {
+    pub(crate) fn read(config: &Config) -> Result<Self, Refusal> {
         let mut contents = Self { entries: Vec::new(), again: false, any: false };
         for child in config.children() {
             match child.name.as_str() {
@@ -32,25 +32,29 @@ impl Contents {
                 "any" => contents.any = true,
                 "file" | "directory" => contents.entries.push(Entry::read(child)?),
                 other => {
-                    return Err(format!("a directory has a `file` or `directory`, not `{other}`"));
+                    return Err(
+                        format!("a directory has a `file` or `directory`, not `{other}`").into()
+                    );
                 }
             }
         }
         if contents.entries.is_empty() && !contents.again && !contents.any {
-            return Err(format!("`{}` does not say what is in it: `any` is anything", config.name));
+            return Err(
+                format!("`{}` does not say what is in it: `any` is anything", config.name).into()
+            );
         }
         Ok(contents)
     }
 }
 
 impl Entry {
-    fn read(config: &Config) -> Result<Self> {
+    fn read(config: &Config) -> Result<Self, Refusal> {
         let (directory, names) = (config.name == "directory", config.words()?);
         if names.is_empty() {
-            return Err(format!("`{}` takes the names it may have", config.name));
+            return Err(format!("`{}` takes the names it may have", config.name).into());
         }
         if let Some(odd) = names.iter().find(|name| name.matches('*').count() > 1) {
-            return Err(format!("`{odd}` has more than one `*`"));
+            return Err(format!("`{odd}` has more than one `*`").into());
         }
         let contents = if directory {
             Contents::read(config)?
@@ -61,7 +65,9 @@ impl Entry {
         let case = case.map(|case| case.parse()).transpose()?;
         let words: Option<usize> = config.prop("words")?;
         if (case.is_some() || words.is_some()) && !names.iter().any(|name| name.contains('*')) {
-            return Err(format!("`{}` has no `*` for `case=` or `words=` to be of", names[0]));
+            return Err(
+                format!("`{}` has no `*` for `case=` or `words=` to be of", names[0]).into()
+            );
         }
         let required: Option<bool> = config.prop("required")?;
         Ok(Self { directory, names, case, words, required: required.unwrap_or_default(), contents })

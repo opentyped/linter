@@ -7,14 +7,14 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, File, Project, Result, Shape};
+use sdk::{Config, File, Finding, Project, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let globs = config.words()?;
     let max: u32 = config.prop("max")?;
     let hint: Option<String> = config.prop("hint")?;
     if globs.is_empty() {
-        return Err("`documented` takes the files that say what something is".to_owned());
+        return Err("`documented` takes the files that say what something is".into());
     }
     let (files, mut found) = project.matching(project.code(), Some(&globs.join("|")));
     for file in files {
@@ -23,7 +23,7 @@ fn check(config: &Config, project: &Project) -> Result {
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
             _ => continue,
         };
-        found.push(file.finding(None, wrong).hinted(hint.clone()));
+        found.push(Finding::at(file.path, None, wrong).hinted(hint.clone()));
     }
     Ok(found)
 }

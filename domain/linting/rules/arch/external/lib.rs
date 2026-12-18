@@ -8,13 +8,13 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Allowed, Config, File, Project, Result};
+use sdk::{Allowed, Config, File, Finding, Line, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
     let lost = project.code().find(|file| file.package().is_none());
     if let Some(lost) = lost {
-        return Err(format!("no manifest says what `{}` has from outside", lost.path));
+        return Err(format!("no manifest says what `{}` has from outside", lost.path).into());
     }
     let hint = format!("allowed here: {}", allowed.listed());
     let mut found = Vec::new();
@@ -22,7 +22,8 @@ fn check(config: &Config, project: &Project) -> Result {
         let outside = outside(file).into_iter();
         let wrong = outside.filter(|(name, _)| !allowed.has(|glob| word::matches(glob, name)));
         found.extend(wrong.map(|(name, line)| {
-            file.finding(line, format!("uses the package `{name}`")).hint(&hint)
+            Finding::at(file.path, Line::from(line), format!("uses the package `{name}`"))
+                .hint(&hint)
         }));
     }
     Ok(found)

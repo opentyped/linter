@@ -27,19 +27,20 @@ mod declaration;
 mod file;
 mod finding;
 mod known;
+mod line;
 mod package;
+mod path;
 mod place;
 mod program;
 mod project;
 mod reference;
+mod refusal;
+mod verdict;
 
-pub use bindings::{
-    Finding,
-    opentyped::linter::{
-        code::{Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Shape, Target},
-        files::{Level, Place},
-        packages::{Dependency, Offer, Package, Purpose, Source, Version},
-    },
+pub use bindings::opentyped::linter::{
+    code::{Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Shape, Target},
+    files::{Level, Place},
+    packages::{Dependency, Offer, Package, Purpose, Source, Version},
 };
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
@@ -47,13 +48,17 @@ pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
 pub use file::File;
-pub use finding::Result;
+pub use finding::{Finding, Location};
+pub use line::Line;
 pub use package::Manifest;
+pub use path::Path;
 pub use place::Allowed;
 pub use program::Output;
 #[doc(hidden)]
 pub use project::run;
 pub use project::{Layer, Project};
+pub use refusal::Refusal;
+pub use verdict::Verdict;
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.
 #[macro_export]
@@ -66,7 +71,7 @@ macro_rules! rule {
                 $crate::about(include_str!("lib.rs"))
             }
 
-            fn check(request: $crate::Request) -> $crate::Result {
+            fn check(request: $crate::Request) -> Result<Vec<$crate::bindings::Finding>, String> {
                 $crate::run($check, request)
             }
         }

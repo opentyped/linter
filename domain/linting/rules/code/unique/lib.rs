@@ -6,11 +6,11 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Finding, Line, Path, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let kinds = project.kinds(config.word()?)?;
-    let mut first: BTreeMap<(String, String), (&str, u32)> = BTreeMap::new();
+    let mut first: BTreeMap<(String, String), (&Path, u32)> = BTreeMap::new();
     let mut found = Vec::new();
     for file in project.code() {
         // What no manifest has is together in what is checked.
@@ -24,7 +24,8 @@ fn check(config: &Config, project: &Project) -> Result {
             }
             let message = format!("`{}` is in {there} too", node.name);
             found.push(
-                file.finding(node.line, message).hint("name each for what it is, or make them one"),
+                Finding::at(file.path, Line::from(node.line), message)
+                    .hint("name each for what it is, or make them one"),
             );
         }
     }

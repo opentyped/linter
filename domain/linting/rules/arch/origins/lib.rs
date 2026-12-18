@@ -5,14 +5,14 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Allowed, Config, Dependency, File, Project, Result, Source};
+use sdk::{Allowed, Config, Dependency, File, Finding, Line, Project, Source, Verdict};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let allowed = Allowed::from(config.words()?);
     if let Some(odd) = allowed.names.iter().find(|origin| !ALL.contains(&origin.as_str())) {
-        return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")));
+        return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());
     }
     let mut found = Vec::new();
     for (file, one) in project.files().flat_map(taken) {
@@ -20,7 +20,7 @@ fn check(config: &Config, project: &Project) -> Result {
         if !allowed.has(|allowed| allowed == origin) {
             let message = format!("takes `{}` from {place}", one.package);
             let hint = format!("from here: {}", allowed.listed());
-            found.push(file.finding(one.line, message).hint(hint));
+            found.push(Finding::at(file.path, Line::from(one.line), message).hint(hint));
         }
     }
     Ok(found)

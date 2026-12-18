@@ -6,13 +6,13 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Project, Result};
+use sdk::{Config, Finding, Line, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let denied = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
-        return Err("`deny` denies nothing".to_owned());
+        return Err("`deny` denies nothing".into());
     }
     let mut found = Vec::new();
     for file in project.files() {
@@ -24,7 +24,9 @@ fn check(config: &Config, project: &Project) -> Result {
                 continue;
             }
             let message = format!("names {}, denied as `{glob}`", reference.said());
-            found.push(file.finding(reference.line, message).hinted(hint.clone()));
+            found.push(
+                Finding::at(file.path, Line::from(reference.line), message).hinted(hint.clone()),
+            );
         }
     }
     Ok(found)

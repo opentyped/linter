@@ -9,14 +9,14 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, File, Project, Result, Shape};
+use sdk::{Config, File, Finding, Line, Project, Refusal, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let words = config.words()?;
     let path: Option<String> = config.prop("path")?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
-        return Err("`unsaid` takes the words that are not said".to_owned());
+        return Err("`unsaid` takes the words that are not said".into());
     }
     let (files, mut found) = project.matching(project.files(), path.as_deref());
     for file in files {
@@ -26,7 +26,7 @@ fn check(config: &Config, project: &Project) -> Result {
         }
         found.extend(said.into_iter().map(|(line, word)| {
             let message = format!("speaks of `{word}`");
-            file.finding(line, message).hinted(hint.clone())
+            Finding::at(file.path, Line::from(line), message).hinted(hint.clone())
         }));
     }
     Ok(found)
@@ -34,7 +34,7 @@ fn check(config: &Config, project: &Project) -> Result {
 
 /// Each text in `file` and its line: what code says and writes beside itself, test
 /// code left out; every line of what is no code.
-fn texts(file: File) -> Result<Vec<(u32, String)>> {
+fn texts(file: File) -> Result<Vec<(u32, String)>, Refusal> {
     if !file.is_code() {
         let text = file.text()?.unwrap_or_default();
         return Ok((1..).zip(text.lines().map(str::to_owned)).collect());

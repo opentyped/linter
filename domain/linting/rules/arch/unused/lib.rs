@@ -14,9 +14,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, File, Project, Reference, Result, Shape, Target};
+use sdk::{Config, File, Finding, Line, Path, Project, Reference, Shape, Target, Verdict};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, project: &Project) -> Verdict {
     let mut used: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for file in project.code() {
         let Some(package) = file.package() else { continue };
@@ -26,12 +26,12 @@ fn check(_: &Config, project: &Project) -> Result {
     }
     let mut found = Vec::new();
     for file in project.files() {
-        let own = file.package().filter(|own| own.called_so && own.manifest == file.path);
+        let own = file.package().filter(|own| own.called_so && own.manifest == file.path.text());
         if own.is_none() {
             continue;
         }
         let none = BTreeSet::new();
-        let used = used.get(file.path).unwrap_or(&none);
+        let used = used.get(file.path.text()).unwrap_or(&none);
         let unused = file
             .references()
             .into_iter()
@@ -40,13 +40,13 @@ fn check(_: &Config, project: &Project) -> Result {
         if unused.is_empty() {
             continue;
         }
-        let texts = written(project, file.path);
+        let texts = written(project, file.path.text());
         let left =
             unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, &one.name.text)));
         found.extend(left.map(|stated| {
             let message =
                 format!("needs `{}`, which no code here names, tests aside", stated.name.text);
-            file.finding(stated.line, message)
+            Finding::at(file.path, Line::from(stated.line), message)
                 .hint("remove it, need it for tests alone, or by the name code uses")
         }));
     }
@@ -73,7 +73,9 @@ fn what(project: &Project, reference: &Reference) -> Vec<String> {
         return vec![name.clone()];
     }
     let files = reference.target.files().iter();
-    files.filter_map(|path| Some(project.file(path).package()?.manifest)).collect()
+    files
+        .filter_map(|path| Some(project.file(&Path::from(path.as_str())).package()?.manifest))
+        .collect()
 }
 
 sdk::rule!(check);

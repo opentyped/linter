@@ -5,7 +5,7 @@
 //! layer "page" "ui" { prettier "src" }
 //! ```
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Project, Verdict};
 
 /// What Prettier ends with when all it has to say is which files differ.
 const DIFFER: i32 = 1;
@@ -13,10 +13,10 @@ const DIFFER: i32 = 1;
 /// What npm installs it as.
 const PROGRAM: &str = "node_modules/.bin/prettier";
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let paths = config.words()?;
     if paths.is_empty() {
-        return Err("`prettier` takes what it is to look at".to_owned());
+        return Err("`prettier` takes what it is to look at".into());
     }
     let paths = paths.iter().map(String::as_str);
     let args: Vec<&str> = std::iter::once("--list-different").chain(paths).collect();

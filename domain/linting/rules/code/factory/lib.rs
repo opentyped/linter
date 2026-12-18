@@ -9,20 +9,23 @@
 //! an error are all one `T`. What takes something of the project turns one thing into another, and
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
-use sdk::{Config, Declaration, Declared, Kind, Project, Result};
+use sdk::{Config, Declaration, Declared, Finding, Kind, Line, Path, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let kinds = project.kinds(config.word()?)?;
     let path: Option<String> = config.prop("path")?;
     let (files, mut found) = project.matching(project.code(), path.as_deref());
     for file in files {
         for function in file.declarations().iter().filter(|it| it.kind == Kind::Function) {
             let of = made(function).filter(|of| word::matches(&kinds, of.kind.word()));
-            let Some(of) = of.filter(|of| project.joins(file.path, &of.path)) else { continue };
+            let Some(of) = of.filter(|of| project.joins(file.path, &Path::from(of.path.as_str())))
+            else {
+                continue;
+            };
             let message =
                 format!("`{}` makes a `{}` out of nothing else here", function.name, of.name);
             let hint = format!("make it a constructor of `{}`, in {}", of.name, of.path);
-            found.push(file.finding(function.line, message).hint(hint));
+            found.push(Finding::at(file.path, Line::from(function.line), message).hint(hint));
         }
     }
     Ok(found)

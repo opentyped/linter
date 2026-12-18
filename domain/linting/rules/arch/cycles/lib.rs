@@ -11,21 +11,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pathfinding::prelude::{bfs_loop, strongly_connected_components};
-use sdk::{Config, Finding, Project, Reference, Result, Target};
+use sdk::{Config, Finding, Path, Project, Reference, Target, Verdict};
 
 type Uses = BTreeMap<String, BTreeSet<String>>;
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let instances = match config.word()?.as_str() {
         "files" => false,
         "instances" if project.layer.names.is_empty() => {
-            return Err("only a layer has instances".to_owned());
+            return Err("only a layer has instances".into());
         }
         "instances" => true,
-        _ => return Err("`cycles` is of \"files\" or of \"instances\"".to_owned()),
+        _ => return Err("`cycles` is of \"files\" or of \"instances\"".into()),
     };
     let depth = project.layer.names.len();
-    let name = |path: &str| {
+    let name = |path: &Path| {
         let file = project.file(path);
         let place = depth.checked_sub(1).and_then(|at| file.places().into_iter().nth(at));
         place.filter(|_| instances).map_or_else(|| file.unit(), |place| place.instance)
@@ -34,7 +34,7 @@ fn check(config: &Config, project: &Project) -> Result {
     for file in project.code() {
         let from = name(file.path);
         let to = file.references().into_iter().filter_map(|named| declares(project, named));
-        let to = to.map(|to| name(&to)).filter(|to| *to != from);
+        let to = to.map(|to| name(&Path::from(to))).filter(|to| *to != from);
         uses.entry(from.clone()).or_default().extend(to);
     }
     // Only what is checked here: the rest is another check's.
@@ -44,7 +44,8 @@ fn check(config: &Config, project: &Project) -> Result {
     }
     let tell = |circle: Vec<String>| {
         let message = format!("is in a circle: {} → {}", circle.join(" → "), circle[0]);
-        Finding::new(&circle[0], None, message).hint("move what both need to a place below them")
+        Finding::at(&Path::from(circle[0].as_str()), None, message)
+            .hint("move what both need to a place below them")
     };
     Ok(circles(&uses).into_iter().map(tell).collect())
 }
@@ -53,7 +54,7 @@ fn check(config: &Config, project: &Project) -> Result {
 /// what others do, it is not known which.
 fn declares(project: &Project, reference: Reference) -> Option<String> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &String| project.file(path).declarations().len() > 1;
+    let says = |path: &String| project.file(&Path::from(path.as_str())).declarations().len() > 1;
     reference.declared.or_else(|| Some(target).filter(says))
 }
 

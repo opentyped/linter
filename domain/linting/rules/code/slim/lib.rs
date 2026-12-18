@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Declaration, File, Finding, Kind, Piece, Project, Result, Shape};
+use sdk::{Config, Declaration, File, Finding, Kind, Path, Piece, Project, Shape, Verdict};
 
 /// How many of the heaviest are named.
 const NAMED: usize = 5;
@@ -24,7 +24,7 @@ struct Weight {
     decisions: usize,
 }
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let (lines, decisions, most): (u32, usize, usize) =
         (config.prop("lines")?, config.prop("decisions")?, config.prop("most")?);
     let path: Option<String> = config.prop("path")?;
@@ -50,7 +50,7 @@ fn check(config: &Config, project: &Project) -> Result {
             all.len(),
             heaviest.collect::<Vec<_>>().join("; ")
         );
-        found.push(Finding::new(&manifest, None, message).hint(hint));
+        found.push(Finding::at(&Path::from(manifest), None, message).hint(hint));
     }
     Ok(found)
 }
@@ -65,7 +65,7 @@ fn weights(file: File) -> Vec<Weight> {
 }
 
 /// How heavy `function` is, of the `pieces` of its file at `path`.
-fn weight(function: &Declaration, pieces: &[Piece], path: &str) -> Weight {
+fn weight(function: &Declaration, pieces: &[Piece], path: &Path) -> Weight {
     let decides = |piece: &&Piece| {
         piece.node == function.id
             && matches!(piece.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)

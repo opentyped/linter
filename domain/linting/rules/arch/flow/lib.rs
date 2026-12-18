@@ -18,9 +18,9 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Config, Finding, Place, Project, Result};
+use sdk::{Config, Finding, Line, Path, Place, Project, Verdict};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, project: &Project) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
     for file in project.files() {
         let places = file.places();
@@ -32,7 +32,11 @@ fn check(_: &Config, project: &Project) -> Result {
         let mut told = BTreeSet::new();
         for reference in file.references() {
             // Of all that it may be, the most general.
-            let all = reference.target.files().iter().map(|to| project.file(to).places());
+            let all = reference
+                .target
+                .files()
+                .iter()
+                .map(|to| project.file(&Path::from(to.as_str())).places());
             let all = all.map(|there| Some((there.last()?.level?, there)));
             let Some(all) = all.collect::<Option<Vec<_>>>() else { continue };
             let least = all.into_iter().min_by_key(|(level, _)| *level);
@@ -41,7 +45,7 @@ fn check(_: &Config, project: &Project) -> Result {
                 let (name, there) = (&reference.name.text, names(&there));
                 let message = format!("is {own}, and uses `{name}` of `{there}`, which is {level}");
                 let hint = format!("move what both need to where {own} may use it, or pass it in");
-                found.push(file.finding(reference.line, message).hint(hint));
+                found.push(Finding::at(file.path, Line::from(reference.line), message).hint(hint));
             }
         }
     }

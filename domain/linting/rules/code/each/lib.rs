@@ -15,9 +15,9 @@ mod pattern;
 mod select;
 
 use each::Each;
-use sdk::{Config, Kind, Project, Result};
+use sdk::{Config, Kind, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let each = Each::read(config, project)?;
     let (paths, mut found) = project.matching(project.code(), each.select.path.as_deref());
     for file in paths {

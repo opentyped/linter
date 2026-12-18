@@ -9,9 +9,9 @@
 //! several, each in a file of its own. What another package writes for it, as its own trait, cannot be moved, and is
 //! left.
 
-use sdk::{Config, Declaration, Finding, Kind, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let kinds = project.kinds(config.word()?)?;
     let path: Option<String> = config.prop("path")?;
     let (files, mut found) = project.matching(project.code(), path.as_deref());
@@ -30,7 +30,10 @@ fn check(config: &Config, project: &Project) -> Result {
 fn away(project: &Project, of: &Declaration) -> Vec<Declaration> {
     let members = of.members().into_iter();
     let away: Vec<Declaration> = members
-        .filter(|member| member.path != of.path && project.joins(&of.path, &member.path))
+        .filter(|member| {
+            let (of, member) = (Path::from(of.path.as_str()), Path::from(member.path.as_str()));
+            member != of && project.joins(&of, &member)
+        })
         .collect();
     let told = |member: &Declaration| {
         member.parent.is_none_or(|parent| !away.iter().any(|it| it.id == parent))
@@ -46,7 +49,7 @@ fn apart(of: &Declaration, member: &Declaration) -> Finding {
         format!("`{}`", member.name)
     };
     let message = format!("{what} of `{}` is written apart from it", of.name);
-    Finding::new(&member.path, member.line, message)
+    Finding::at(&Path::from(member.path.as_str()), Line::from(member.line), message)
         .hint(format!("write it in {}, beside `{}`", of.path, of.name))
 }
 

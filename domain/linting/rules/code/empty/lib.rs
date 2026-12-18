@@ -11,9 +11,9 @@
 //! `own=#true` asks for something of its own: one that has nothing but a reference to another type
 //! of the project is functions about that one, and they are its.
 
-use sdk::{Config, Declaration, Kind, Project, Reference, Result};
+use sdk::{Config, Declaration, Finding, Kind, Line, Project, Reference, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let kinds = project.kinds(config.word()?)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
@@ -33,7 +33,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let message = format!("`{}` has nothing but a reference to `{other}`", node.name);
             let hint =
                 format!("what it does is for `{other}` to do, or give it something of its own");
-            file.finding(node.line, message).hint(hint)
+            Finding::at(file.path, Line::from(node.line), message).hint(hint)
         }));
         // What is written for one in a function is not known of it.
         let functions = all.iter().filter(|one| matches!(one.kind, Kind::Function | Kind::Method));
@@ -43,7 +43,8 @@ fn check(config: &Config, project: &Project) -> Result {
         let empty = nodes.iter().filter(|node| !in_function(node) && is_empty(node));
         found.extend(empty.map(|node| {
             let message = format!("`{}` holds nothing, and is made for nothing", node.name);
-            file.finding(node.line, message).hint("make its functions a module's, or remove it")
+            Finding::at(file.path, Line::from(node.line), message)
+                .hint("make its functions a module's, or remove it")
         }));
     }
     Ok(found)

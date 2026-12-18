@@ -5,9 +5,9 @@
 //! rustfmt
 //! ```
 
-use sdk::{Config, Finding, Project, Result};
+use sdk::{Config, Finding, Project, Verdict};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, project: &Project) -> Verdict {
     let mut found = Vec::new();
     for directory in &project.layer.instances {
         let args = ["fmt", "--all", "--check", "--", "--files-with-diff"];

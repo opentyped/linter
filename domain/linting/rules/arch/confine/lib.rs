@@ -11,18 +11,18 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Allowed, Config, File, Place, Project, Result};
+use sdk::{Allowed, Config, File, Finding, Line, Place, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let globs = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
-    let [to] = config.children() else { return Err(SHAPE.to_owned()) };
+    let [to] = config.children() else { return Err(SHAPE.into()) };
     let layers = Allowed::from(to.words()?);
     if globs.is_empty() || to.name != "to" || layers.names.is_empty() {
-        return Err(SHAPE.to_owned());
+        return Err(SHAPE.into());
     }
     if let Some(odd) = layers.names.iter().find(|layer| !project.layer.within.contains(layer)) {
-        return Err(format!("there is no layer `{odd}` here"));
+        return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();
     for file in project.files() {
@@ -34,7 +34,7 @@ fn check(config: &Config, project: &Project) -> Result {
         }
         found.extend(uses.into_iter().map(|(line, text)| {
             let message = format!("uses {text}: only {} may", layers.listed());
-            file.finding(line, message).hinted(hint.clone())
+            Finding::at(file.path, Line::from(line), message).hinted(hint.clone())
         }));
     }
     Ok(found)

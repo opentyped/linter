@@ -9,9 +9,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Dependency, Finding, Offer, Project, Purpose, Result, Source};
+use sdk::{Config, Dependency, Finding, Line, Offer, Path, Project, Purpose, Source, Verdict};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, project: &Project) -> Verdict {
     let (mut found, mut offered) = (Vec::new(), BTreeMap::new());
     let mut taken = BTreeSet::new();
     for file in project.files() {
@@ -24,14 +24,16 @@ fn check(_: &Config, project: &Project) -> Result {
                 continue;
             }
             let message = format!("says for itself what `{}` is, which {root} has", one.package);
-            found.push(file.finding(one.line, message).hint("inherit it from there"));
+            found.push(
+                Finding::at(file.path, Line::from(one.line), message).hint("inherit it from there"),
+            );
         }
         offered.extend(offers.into_iter().map(|(root, it)| ((root, it.name), it.what)));
     }
     let idle = offered.into_iter().filter(|(offer, _)| !taken.contains(offer));
     found.extend(idle.map(|((root, _), what)| {
         let message = format!("has `{}`, which no package takes", what.package);
-        Finding::new(&root, what.line, message).hint("remove it")
+        Finding::at(&Path::from(root), Line::from(what.line), message).hint("remove it")
     }));
     Ok(found)
 }

@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Project, Result};
+use sdk::{Config, Declaration, Project, Refusal};
 use word::Case;
 
 use crate::{
@@ -33,7 +33,7 @@ pub(crate) enum Expect {
 }
 
 impl Expect {
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self> {
+    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self, Refusal> {
         Ok(match config.name.as_str() {
             "each" => Self::Each(Each::inner(config, project)?),
             "has" => Self::has(config, project)?,
@@ -43,10 +43,13 @@ impl Expect {
                 let globs = config.words()?;
                 let words: Option<usize> = config.prop("words")?;
                 if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
-                    return Err("`name` says nothing of what a name is to be".to_owned());
+                    return Err("`name` says nothing of what a name is to be".into());
                 }
                 Self::Name {
-                    globs: globs.iter().map(|glob| Pattern::read(glob)).collect::<Result<_>>()?,
+                    globs: globs
+                        .iter()
+                        .map(|glob| Pattern::read(glob))
+                        .collect::<Result<_, _>>()?,
                     not: not.as_deref().map(Pattern::read).transpose()?,
                     case: case.map(|case| case.parse()).transpose()?,
                     words,
@@ -69,15 +72,17 @@ impl Expect {
             "attribute" => Self::Attribute(config.word()?),
             "public" => match config.args() {
                 [public] => Self::Public(public.as_bool().ok_or("`public` takes #true or #false")?),
-                _ => return Err("`public` takes #true or #false".to_owned()),
+                _ => return Err("`public` takes #true or #false".into()),
             },
             other => {
-                return Err(format!("`{other}` is nothing a declaration can be expected to be"));
+                return Err(
+                    format!("`{other}` is nothing a declaration can be expected to be").into()
+                );
             }
         })
     }
 
-    fn has(config: &Config, project: &Project) -> Result<Self> {
+    fn has(config: &Config, project: &Project) -> Result<Self, Refusal> {
         let (select, Asked { min, max, hint }) = Select::inner(config, project)?;
 
         Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })

@@ -4,9 +4,9 @@
 //! nesting max=3
 //! ```
 
-use sdk::{Config, Piece, Project, Result, Shape};
+use sdk::{Config, Finding, Line, Piece, Project, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let max: usize = config.prop("max")?;
     let mut found = Vec::new();
     for file in project.code() {
@@ -14,7 +14,8 @@ fn check(config: &Config, project: &Project) -> Result {
         // Told where it first goes too deep, not again for all that is inside.
         let deep = code.iter().filter(|piece| nests(piece) && depth(&code, piece) == max + 1);
         found.extend(deep.map(|piece| {
-            let found = file.finding(piece.line, format!("nests deeper than {max}"));
+            let found =
+                Finding::at(file.path, Line::from(piece.line), format!("nests deeper than {max}"));
             found.hint("return early, or give the inner part a name")
         }));
     }

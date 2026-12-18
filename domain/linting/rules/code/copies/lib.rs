@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, File, Finding, Kind, Project, Result, Shape};
+use sdk::{Config, File, Finding, Kind, Line, Project, Refusal, Shape, Verdict};
 
 /// The lines of one function, each with its number.
 #[derive(Clone)]
@@ -23,7 +23,7 @@ impl Body<'_> {
     fn tell(&self, at: usize, length: usize, other: &Self) -> Finding {
         let message =
             format!("has the same {length} lines as `{}` in {}", other.name, other.file.path);
-        let found = self.file.finding(self.lines[at].0, message);
+        let found = Finding::at(self.file.path, Line::from(self.lines[at].0), message);
         found.hint("have it once, and use it in both")
     }
 }
@@ -31,13 +31,13 @@ impl Body<'_> {
 /// A body, and a place in it.
 type Start = (usize, usize);
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let least: usize = config.prop("lines")?;
     if least < 2 {
-        return Err("`copies` takes how many lines are a copy: 2 or more".to_owned());
+        return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
     let bodies = project.code().map(bodies);
-    let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>>>()?.concat();
+    let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();
     for (own, body) in bodies.iter().enumerate() {
@@ -65,7 +65,7 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
 }
 
 /// The functions in `file` that are in no other.
-fn bodies(file: File) -> Result<Vec<Body>> {
+fn bodies(file: File) -> Result<Vec<Body>, Refusal> {
     let text = file.text()?.unwrap_or_default();
     let comments = file.pieces().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.

@@ -1,4 +1,4 @@
-use sdk::{Config, Declaration, Project, Result};
+use sdk::{Config, Declaration, Project, Refusal};
 
 use crate::pattern::Pattern;
 
@@ -23,7 +23,7 @@ pub(crate) struct Asked {
 
 impl Select {
     /// Reads the argument and the properties of `config`.
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<(Self, Asked)> {
+    pub(crate) fn read(config: &Config, project: &Project) -> Result<(Self, Asked), Refusal> {
         // `*` is any.
         let kind = config.word()?;
         let kind = if kind == "*" { kind } else { project.kinds(kind)? };
@@ -44,10 +44,10 @@ impl Select {
     }
 
     /// The same, of what is inside something, and so in the file of that.
-    pub(crate) fn inner(config: &Config, project: &Project) -> Result<(Self, Asked)> {
+    pub(crate) fn inner(config: &Config, project: &Project) -> Result<(Self, Asked), Refusal> {
         let (select, asked) = Self::read(config, project)?;
         if select.path.is_some() {
-            return Err("`path=` is for the outermost `each`".to_owned());
+            return Err("`path=` is for the outermost `each`".into());
         }
         Ok((select, asked))
     }

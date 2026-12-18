@@ -13,9 +13,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, Kind, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Refusal, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let but: Option<String> = config.prop("but")?;
     let path: Option<String> = config.prop("path")?;
     let (files, mut found) = project.matching(project.code(), path.as_deref());
@@ -30,7 +30,7 @@ fn check(config: &Config, project: &Project) -> Result {
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
             let message = format!("`{}` is {} types: {}", node.name, parts.len(), parts.join("; "));
             found.push(
-                file.finding(node.line, message)
+                Finding::at(file.path, Line::from(node.line), message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -61,7 +61,7 @@ impl Group {
 }
 
 /// The groups the functions of `node` are in, of those that make one.
-fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>> {
+fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>, Refusal> {
     let inside = node.members();
     let names = |kind: Kind| inside.iter().filter(move |one| one.kind == kind);
     let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.name.as_str()).collect();
@@ -81,7 +81,8 @@ fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Ve
     let mut groups: Vec<Group> = Vec::new();
     for one in &own {
         if !texts.contains_key(one.path.as_str()) {
-            texts.insert(&one.path, project.file(&one.path).text()?);
+            let path = Path::from(one.path.as_str());
+            texts.insert(&one.path, project.file(&path).text()?);
         }
         let Some(Some(text)) = texts.get(one.path.as_str()) else { continue };
         let lines = text.lines().skip(one.line as usize - 1).take(one.lines as usize);

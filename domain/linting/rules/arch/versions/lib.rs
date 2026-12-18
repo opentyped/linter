@@ -9,14 +9,14 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Project, Result, Version};
+use sdk::{Config, Finding, Line, Path, Project, Verdict, Version};
 
-fn check(_: &Config, project: &Project) -> Result {
+fn check(_: &Config, project: &Project) -> Verdict {
     // A name is of one registry: manifests called the same share theirs.
-    let mut first: BTreeMap<(&str, String), (String, &str)> = BTreeMap::new();
+    let mut first: BTreeMap<(&str, String), (String, &Path)> = BTreeMap::new();
     let mut found = Vec::new();
     for file in project.files() {
-        let kind = file.path.rsplit('/').next().unwrap_or_default();
+        let kind = file.path.name();
         for one in file.manifest().dependencies() {
             if !one.is_published() {
                 continue;
@@ -29,7 +29,7 @@ fn check(_: &Config, project: &Project) -> Result {
             }
             let message = format!("needs `{}` {version}, and {there} needs {other}", one.package);
             found.push(
-                file.finding(one.line, message)
+                Finding::at(file.path, Line::from(one.line), message)
                     .hint("ask for one version, in one place if the language has one"),
             );
         }

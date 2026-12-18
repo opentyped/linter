@@ -8,13 +8,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, File, Finding, Kind, Project, Result};
+use sdk::{Config, Declaration, File, Finding, Kind, Line, Path, Project, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let fields: Option<usize> = config.prop("fields")?;
     let members: Option<usize> = config.prop("members")?;
     if fields.or(members).is_none() {
-        return Err("`twins` takes fields=, members= or both".to_owned());
+        return Err("`twins` takes fields=, members= or both".into());
     }
     let nodes: Vec<Declaration> = project.code().flat_map(File::declarations).collect();
     let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
@@ -47,7 +47,7 @@ fn twins(nodes: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
         let parts = if kind == Kind::Field { "fields" } else { "members" };
         let message =
             format!("`{}` has {count} {parts} of `{}` in {}", other.name, one.name, one.path);
-        Finding::new(&other.path, other.line, message)
+        Finding::at(&Path::from(other.path.as_str()), Line::from(other.line), message)
             .hint("keep one, or put what they share in a type both have")
     };
     twins.map(tell).collect()

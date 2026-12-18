@@ -6,13 +6,13 @@
 //!
 //! Where a language has macros, a call inside a macro's arguments is not seen.
 
-use sdk::{Config, Project, Result, Shape};
+use sdk::{Config, Finding, Line, Project, Shape, Verdict};
 
-fn check(config: &Config, project: &Project) -> Result {
+fn check(config: &Config, project: &Project) -> Verdict {
     let denied = config.words()?;
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
-        return Err("`calls` denies nothing".to_owned());
+        return Err("`calls` denies nothing".into());
     }
     let mut found = Vec::new();
     for file in project.code() {
@@ -22,7 +22,7 @@ fn check(config: &Config, project: &Project) -> Result {
                 continue;
             };
             let message = format!("calls `{}`, denied as `{glob}`", last(&call.text));
-            found.push(file.finding(call.line, message).hinted(hint.clone()));
+            found.push(Finding::at(file.path, Line::from(call.line), message).hinted(hint.clone()));
         }
     }
     Ok(found)

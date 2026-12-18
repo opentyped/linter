@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Project, Result};
+use sdk::{Config, Declaration, Finding, Kind, Line, Path, Project, Refusal};
 
 use crate::{
     expect::Expect,
@@ -15,27 +15,31 @@ pub(crate) struct Each {
 }
 
 impl Each {
-    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self> {
+    pub(crate) fn read(config: &Config, project: &Project) -> Result<Self, Refusal> {
         Self::of(config, project, Select::read(config, project)?)
     }
 
     /// The same, inside another.
-    pub(crate) fn inner(config: &Config, project: &Project) -> Result<Self> {
+    pub(crate) fn inner(config: &Config, project: &Project) -> Result<Self, Refusal> {
         Self::of(config, project, Select::inner(config, project)?)
     }
 
-    fn of(config: &Config, project: &Project, (select, asked): (Select, Asked)) -> Result<Self> {
+    fn of(
+        config: &Config,
+        project: &Project,
+        (select, asked): (Select, Asked),
+    ) -> Result<Self, Refusal> {
         let Asked { min, max, hint } = asked;
         if min.or(max).is_some() {
-            return Err("`each` looks at every one; `has` counts them".to_owned());
+            return Err("`each` looks at every one; `has` counts them".into());
         }
         let expects = config
             .children()
             .iter()
             .map(|one| Expect::read(one, project))
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
-            return Err(format!("`{}` expects nothing of what it finds", config.name));
+            return Err(format!("`{}` expects nothing of what it finds", config.name).into());
         }
         Ok(Self { select, expects, hint })
     }
@@ -63,7 +67,8 @@ impl Each {
             }
             found.extend(expect.fails(file, node).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                Finding::new(&node.path, node.line, message).hinted(hint)
+                Finding::at(&Path::from(node.path.as_str()), Line::from(node.line), message)
+                    .hinted(hint)
             }));
         }
     }
