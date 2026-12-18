@@ -1,15 +1,19 @@
 //! What is at a path of the repository.
 
 mod home;
+mod instance;
+mod instances;
 mod package;
 
 use std::{fs, io::ErrorKind};
 
 pub use home::Home;
+pub use instance::Instance;
+pub use instances::Instances;
 pub use package::Package;
 
 use crate::{
-    Instances, Path, Refusal,
+    Path, Refusal,
     contract::opentyped::linter::{files, packages},
 };
 
@@ -36,7 +40,7 @@ impl File {
             path: path.clone(),
             exists: files::exists(text),
             is_code: files::is_known(text),
-            instances: Instances::from(files::places(text)),
+            instances: Instances::from(files::instances(text)),
             package: packages::packaged(text).map(Package::from),
         }
     }

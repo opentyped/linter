@@ -3,7 +3,7 @@ use crate::{
     contract::opentyped::linter::files::{self, Level},
 };
 
-/// An instance of a layer that a path is in: the directory or file the layer's path matched.
+/// An instance of a layer that a file is in: the directory or file the layer's path matched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Instance {
     /// The layer, named from the top: `runtime/host`.
@@ -16,9 +16,9 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// The one the linter tells as `place`, of a layer inside `around`.
-    pub(crate) fn told(around: &Layer, place: files::Place) -> Self {
-        let files::Place { layer, instance, level } = place;
-        Self { layer: around.join(&layer), path: Path::from(instance), level }
+    /// The one the linter tells, of a layer inside `around`.
+    pub(crate) fn told(around: &Layer, instance: files::Instance) -> Self {
+        let files::Instance { layer, path, level } = instance;
+        Self { layer: around.join(&layer), path: Path::from(path), level }
     }
 }
