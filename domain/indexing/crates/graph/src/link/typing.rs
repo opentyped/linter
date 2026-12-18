@@ -9,7 +9,6 @@ use lang::{
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,
     occurrence::Occurrence,
-    reference::is_letter,
     resolve::{Environment, Role, Site, Want, look},
 };
 
@@ -88,7 +87,7 @@ fn type_named(env: &Environment, node: DeclarationId, name: &str) -> Option<Decl
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Declaration| {
         let rest = text.strip_suffix(node.syntax.name.as_str());
-        rest.is_some_and(|rest| !rest.ends_with(is_letter))
+        rest.is_some_and(|rest| !rest.ends_with(word::is_letter))
     };
     let id = lead.declaration()?;
     let node = units.declaration(id);

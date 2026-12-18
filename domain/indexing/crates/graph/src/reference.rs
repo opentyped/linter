@@ -7,7 +7,6 @@ mod target;
 use lang::DeclarationId;
 
 pub use name::Name;
-pub(crate) use name::is_letter;
 pub use origin::{Origin, Outside};
 pub use target::Target;
 

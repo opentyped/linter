@@ -4,5 +4,5 @@ mod case;
 mod glob;
 pub mod path;
 
-pub use case::{Case, split};
+pub use case::{Case, is_letter, split};
 pub use glob::{matches, reaches, says};

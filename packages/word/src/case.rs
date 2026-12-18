@@ -73,6 +73,12 @@ impl Case {
     }
 }
 
+/// Whether `letter` may be in a name: a letter, a digit or `_`.
+#[must_use]
+pub fn is_letter(letter: char) -> bool {
+    letter.is_alphanumeric() || letter == '_'
+}
+
 /// The words of `name`, in lower case. Digits stay with the letters before them.
 #[must_use]
 pub fn split(name: &str) -> Vec<String> {

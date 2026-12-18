@@ -10,7 +10,9 @@ use std::{
 use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
 
-use crate::{File, Graph, read::read, reference::is_letter};
+use word::is_letter;
+
+use crate::{File, Graph, read::read};
 
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
