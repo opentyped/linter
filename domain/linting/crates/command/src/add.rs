@@ -6,7 +6,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Catalog};
 use serde::Serialize;
-use spec::{Draft, Name};
+use spec::{Name, Spec};
 
 use crate::lock;
 
@@ -43,7 +43,7 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
 impl Addition {
     /// That `added` were named in `spec`, which is `locked` or not: what it still lacks, and which of them it
     /// has no line of.
-    fn of(added: Vec<String>, locked: bool, spec: &Draft) -> Self {
+    fn of(added: Vec<String>, locked: bool, spec: &Spec) -> Self {
         let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
         // A rule no line uses looks at nothing yet.
         let idle = |name: &&String| {

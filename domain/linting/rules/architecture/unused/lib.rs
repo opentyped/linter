@@ -43,8 +43,11 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
             continue;
         }
         let texts = written(place, repository, path);
-        let left =
-            unused.iter().filter(|one| !texts.iter().any(|text| is_of(text, one.name.text())));
+        // A text names the package, or something in it: `left/preset` is of `left`.
+        let named = |one: &&Reference| {
+            texts.iter().any(|text| word::path::starts(text, one.name.text(), "/"))
+        };
+        let left = unused.iter().filter(|one| !named(one));
         found.extend(left.map(|stated| {
             let message =
                 format!("needs `{}`, which no code here names, tests aside", stated.name.text());
@@ -62,11 +65,6 @@ fn written(place: &Place, repository: &Repository, manifest: &Path) -> Vec<Strin
     let pieces = place.sources.iter().filter(of).flat_map(|path| repository.code(path).pieces());
     let literals = pieces.filter(|piece| piece.shape == Shape::Literal);
     literals.map(|it| it.text.trim_matches(['"', '\'', '`']).to_owned()).collect()
-}
-
-/// Whether `text` is `package`, or something in it: `left/preset` is of `left`.
-fn is_of(text: &str, package: &str) -> bool {
-    text.strip_prefix(package).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// The package that is named: one from outside by its name, one of the project by its manifest. Of

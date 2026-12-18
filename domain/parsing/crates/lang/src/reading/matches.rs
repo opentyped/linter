@@ -5,6 +5,7 @@ use std::{
     collections::{HashMap, HashSet},
 };
 
+use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use crate::{
@@ -100,15 +101,9 @@ impl<'t> Matches<'t> {
         all.map(|(one, &(capture, node))| (one, capture, node))
     }
 
-    /// The nodes captured as `capture` by any match, by their ids.
-    pub(crate) fn ids(&self, capture: Capture) -> HashSet<usize> {
-        let all = self.captures().filter(|(_, one, _)| *one == capture);
-        all.map(|(.., node)| node.id()).collect()
-    }
-
     /// What is said of declarations, in the order it is written, each with its match: what a
     /// parameter that is a function takes left out.
-    pub(crate) fn said(&self) -> Vec<(&Match<'t>, Capture, Node<'t>)> {
+    pub(crate) fn said(&self) -> impl Iterator<Item = (&Match<'t>, Capture, Node<'t>)> {
         let mut said: Vec<_> = self.captures().filter(|(_, capture, _)| capture.says()).collect();
         said.sort_by_key(|(.., node)| node.start_byte());
         let mut end = 0;
@@ -117,23 +112,34 @@ impl<'t> Matches<'t> {
             end = if *capture == Capture::Param { end.max(node.end_byte()) } else { end };
             !inner
         });
-        said
+        said.into_iter()
     }
 
-    /// Each name captured as a reference, what it stands for, and its match: in the order they
-    /// start, and of one syntax that patterns see less and more of, the widest.
-    pub(crate) fn references(&self) -> Vec<(Role, &Match<'t>, Node<'t>)> {
-        let roles = [Role::Value, Role::Type, Role::Member, Role::MemberOrValue].into_iter();
-        let captured = |role| {
+    /// Each name captured as a reference, what it stands for, and its match, in the order they
+    /// start: of a syntax that patterns see less and more of, the widest, and of as wide the first
+    /// role `Role` declares; and no part of a wider one captured too.
+    pub(crate) fn references(&self) -> impl Iterator<Item = (Role, &Match<'t>, Node<'t>)> {
+        let each = |&role| {
             self.captured(Capture::Reference(role)).map(move |(one, node)| (role, one, node))
         };
-        let mut all: Vec<_> = roles.flat_map(captured).collect();
-        all.sort_by_key(|(_, one, node)| {
+        let mut all: Vec<_> = Role::VARIANTS.iter().flat_map(each).collect();
+        let captured: HashSet<usize> = all.iter().map(|(.., node)| node.id()).collect();
+        // What holds another comes before it: the same syntax again, or a part of it, is after.
+        all.sort_by_key(|(role, one, node)| {
             let bytes = one.bytes(*node);
-            (bytes.start, Reverse(bytes.end))
+            (bytes.start, Reverse(bytes.end), *role)
         });
         all.dedup_by_key(|(.., node)| node.id());
-        all
+        // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking up is
+        // slow, so only from inside another.
+        let mut end = 0;
+        all.retain(|(_, one, node)| {
+            let bytes = one.bytes(*node);
+            let inside = bytes.end <= end;
+            end = end.max(bytes.end);
+            !inside || !node.parent().is_some_and(|outer| captured.contains(&outer.id()))
+        });
+        all.into_iter()
     }
 
     /// The bytes of each node `captured` as `capture`.

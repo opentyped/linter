@@ -3,7 +3,7 @@ mod rule;
 use std::sync::OnceLock;
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Setup};
+use arch::{Accepted, Arch, Linter};
 use host::Trust;
 use source::Cache;
 
@@ -32,7 +32,7 @@ impl Spec {
     /// When it does not read.
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
-        let spec: spec::Spec = arch.text().parse()?;
+        let spec = arch.text().parse::<spec::Spec>()?.finished()?;
         let architects = spec.architects().iter().map(|it| Path::from(it.as_str()));
         let architects = architects.collect();
         let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
@@ -78,11 +78,11 @@ impl Spec {
     /// How many problems `check` finds without the rules that run programs, those accepted not counted, and one
     /// more when the spec is not written as `linter fmt` writes it; or why it cannot tell. It is asked once.
     pub(crate) fn problems(&self) -> Result<usize, String> {
-        let found = || match Setup::locked(&self.arch).and_then(|setup| setup.check(Trust::Nothing))
-        {
-            Ok(report) => Ok(report.findings.len()),
-            Err(error) => Err(format!("{error:#}")),
-        };
+        let found =
+            || match Linter::locked(&self.arch).and_then(|linter| linter.check(Trust::Nothing)) {
+                Ok(report) => Ok(report.findings.len()),
+                Err(error) => Err(format!("{error:#}")),
+            };
         self.problems.get_or_init(found).clone()
     }
 

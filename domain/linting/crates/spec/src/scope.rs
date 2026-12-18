@@ -1,6 +1,6 @@
 use setting::Setting;
 
-use crate::{globs::Globs, line::Line, node::Node, refusal::Refusal};
+use crate::{document::Node, globs::Globs, line::Line, refusal::Refusal};
 
 /// The files a line of paths names: an `ignore` line, what is not looked at; a `tests` line, what more is test
 /// code; or an `except` line of a check, where it does not hold.

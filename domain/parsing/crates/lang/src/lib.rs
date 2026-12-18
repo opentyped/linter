@@ -2,7 +2,7 @@
 //! means, make one unit of a file: its declarations, its code and what it names. What a name
 //! refers to is for who has all files.
 
-pub mod allow;
+mod allow;
 pub mod definition;
 mod language;
 mod lines;

@@ -17,19 +17,8 @@ impl Span {
 
     /// Whether `byte` is one of them.
     #[must_use]
-    pub const fn holds(self, byte: usize) -> bool {
+    pub(crate) const fn holds(self, byte: usize) -> bool {
         self.start <= byte && byte < self.end
-    }
-
-    /// Whether all of `other` is in it.
-    #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
-        self.start <= other.start && other.end <= self.end
-    }
-
-    /// The same, as the standard library has it.
-    pub(crate) const fn range(self) -> Range<usize> {
-        self.start..self.end
     }
 }
 

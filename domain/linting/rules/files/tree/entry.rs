@@ -2,6 +2,7 @@ use sdk::{Refusal, Setting};
 use word::Case;
 
 /// What may be in a directory.
+#[derive(Default)]
 pub(crate) struct Contents {
     pub(crate) entries: Vec<Entry>,
     /// And what the directory around may have.
@@ -12,20 +13,19 @@ pub(crate) struct Contents {
 
 /// A file or directory that may be there.
 pub(crate) struct Entry {
-    directory: bool,
     /// Names, with at most one `*`.
     names: Vec<String>,
     case: Option<Case>,
     words: Option<usize>,
     pub(crate) required: bool,
-    /// What may be in it, when it is a directory.
-    pub(crate) contents: Contents,
+    /// What may be in it: a directory has this, a file nothing.
+    pub(crate) contents: Option<Contents>,
 }
 
 impl Contents {
     /// What is inside the braces of `setting`.
     pub(crate) fn read(setting: &Setting) -> Result<Self, Refusal> {
-        let mut contents = Self { entries: Vec::new(), again: false, any: false };
+        let mut contents = Self::default();
         for inner in setting.inside() {
             match inner.name() {
                 "again" => contents.again = true,
@@ -58,11 +58,7 @@ impl Entry {
         if let Some(odd) = names.iter().find(|name| name.matches('*').count() > 1) {
             return Err(format!("`{odd}` has more than one `*`").into());
         }
-        let contents = if directory {
-            Contents::read(setting)?
-        } else {
-            Contents { entries: Vec::new(), again: false, any: false }
-        };
+        let contents = if directory { Some(Contents::read(setting)?) } else { None };
         let case: Option<Case> = setting.property("case")?;
         let words: Option<usize> = setting.property("words")?;
         if (case.is_some() || words.is_some()) && !names.iter().any(|name| name.contains('*')) {
@@ -71,12 +67,12 @@ impl Entry {
             );
         }
         let required: Option<bool> = setting.property("required")?;
-        Ok(Self { directory, names, case, words, required: required.unwrap_or_default(), contents })
+        Ok(Self { names, case, words, required: required.unwrap_or_default(), contents })
     }
 
     /// Whether `name` is one of its, and how much of it is as written, without what `*` is.
     pub(crate) fn is(&self, name: &str, directory: bool) -> Option<usize> {
-        if directory != self.directory {
+        if directory != self.contents.is_some() {
             return None;
         }
         let stars = self.names.iter().filter_map(|one| star(one, name));
@@ -88,7 +84,7 @@ impl Entry {
         let stars = self.names.iter().filter_map(|one| star(one, name));
         let star = stars.min_by_key(|star| star.len()).filter(|star| !star.is_empty())?;
         // A file that `*` is all of is called what it is before its extension: `lib` is `lib.rs`.
-        let whole = !self.directory && self.names.iter().any(|one| one.ends_with('*'));
+        let whole = self.contents.is_none() && self.names.iter().any(|one| one.ends_with('*'));
         let end = star.rsplit_once('.').filter(|(stem, _)| whole && !stem.is_empty());
         let star = end.map_or(star, |(stem, _)| stem);
         if let Some(case) = self.case.filter(|case| !case.is(star)) {
@@ -101,7 +97,7 @@ impl Entry {
 
     /// Its names, for a message: a directory's end in `/`.
     pub(crate) fn said(&self) -> String {
-        let end = if self.directory { "/" } else { "" };
+        let end = if self.contents.is_some() { "/" } else { "" };
         self.names.iter().map(|name| format!("`{name}{end}`")).collect::<Vec<_>>().join(", ")
     }
 }

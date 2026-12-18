@@ -1,31 +1,162 @@
-use std::{ops::Deref, str::FromStr};
+use std::str::FromStr;
 
-use crate::{draft::Draft, refusal::Refusal};
+use crate::{
+    check::Check,
+    document::{Document, Node},
+    keyword::Keyword,
+    layer::{Chain, Layer, Level},
+    layers::Layers,
+    module::{Address, Module},
+    refusal::Refusal,
+    rule::Rule,
+    rules::Rules,
+    scope::Scope,
+};
 
-/// What `arch.spec` says: a draft whose every check calls a rule it declares.
-#[derive(Clone, Debug)]
-pub struct Spec(Draft);
+/// What `arch.spec` says, as read: the modules it names, its layers, its checks, and what is left out. A check may
+/// call a rule it does not declare, until it is [`finished`](Spec::finished).
+#[derive(Clone, Debug, Default)]
+pub struct Spec {
+    languages: Vec<Address>,
+    architects: Vec<Address>,
+    rules: Rules,
+    layers: Vec<Layer>,
+    checks: Vec<Check>,
+    ignores: Vec<Scope>,
+    tests: Vec<Scope>,
+}
 
 impl Spec {
     /// Its path, from the root.
     // linter:allow once -- a rule is compiled apart, and knows nothing of this
     pub const FILE: &str = "arch/arch.spec";
-}
 
-impl TryFrom<Draft> for Spec {
-    type Error = Refusal;
+    /// The languages, in the order written.
+    #[must_use]
+    pub fn languages(&self) -> &[Address] {
+        &self.languages
+    }
 
-    /// `draft`, when it declares every rule its checks call.
-    fn try_from(draft: Draft) -> Result<Self, Self::Error> {
-        let undeclared = draft.undeclared().next();
-        let refusal = undeclared.map(|check| {
+    /// The architects of the repository's own, in the order written.
+    #[must_use]
+    pub fn architects(&self) -> &[Address] {
+        &self.architects
+    }
+
+    /// The rules.
+    #[must_use]
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// The outermost layers.
+    #[must_use]
+    pub fn layers(&self) -> Layers<'_> {
+        Layers(&self.layers)
+    }
+
+    /// Every check, at any depth, in the order written.
+    #[must_use]
+    pub fn checks(&self) -> &[Check] {
+        &self.checks
+    }
+
+    /// What is not looked at.
+    #[must_use]
+    pub fn ignores(&self) -> &[Scope] {
+        &self.ignores
+    }
+
+    /// What more is test code.
+    #[must_use]
+    pub fn tests(&self) -> &[Scope] {
+        &self.tests
+    }
+
+    /// Where every module it names is: the languages', then the rules'.
+    pub fn modules(&self) -> impl Iterator<Item = Module<'_>> {
+        let rules = self.rules.iter().map(Rule::module);
+        let languages = self.languages.iter().map(|language| Module::Language(language.as_str()));
+        languages.chain(rules)
+    }
+
+    /// The checks whose rule it does not declare.
+    pub fn undeclared(&self) -> impl Iterator<Item = &Check> {
+        self.checks.iter().filter(|check| !self.rules.contains(check.rule()))
+    }
+
+    /// It, finished: every check calls a rule it declares.
+    ///
+    /// # Errors
+    ///
+    /// At the first check that does not: `` arch.spec:2: no `rule "names" "<url>"` is declared: linter add names ``.
+    pub fn finished(self) -> Result<Self, Refusal> {
+        let refusal = self.undeclared().next().map(|check| {
             Refusal::new(
                 check.line(),
                 format!("no `rule \"{0}\" \"<url>\"` is declared: linter add {0}", check.rule()),
             )
         });
-        refusal.map_or(Ok(Self(draft)), Err)
+        refusal.map_or(Ok(self), Err)
     }
+
+    /// Reads `nodes`, inside the layers of `around`, the innermost of which that says one is as general as
+    /// `level`; gives the layers among them, beside each other.
+    fn read(
+        &mut self,
+        nodes: &[Node],
+        around: &Chain,
+        level: Option<Level>,
+    ) -> Result<Vec<Layer>, Refusal> {
+        let mut layers: Vec<Layer> = Vec::new();
+        for &node in nodes {
+            match node.keyword() {
+                Some(Keyword::Model) => {
+                    return Err(node.refuse(
+                        "`model` is not said here since 0.1.4, as `search` has its own: remove it",
+                    ));
+                }
+                Some(keyword) if !around.is_top() && !keyword.said_inside() => {
+                    return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
+                }
+                Some(Keyword::Layer) => {
+                    let layer = Layer::read(node, level)?;
+                    let inner =
+                        self.read(&node.inside(), &around.plus(layer.name()), layer.level())?;
+                    add_layer(&mut layers, node, layer.holding(inner))?;
+                }
+                Some(Keyword::Language) => add_address(&mut self.languages, node)?,
+                Some(Keyword::Architect) => add_address(&mut self.architects, node)?,
+                Some(Keyword::Rule) => self.rules.add(Rule::read(node)?)?,
+                Some(Keyword::Ignore) => self.ignores.push(Scope::justified(node)?),
+                Some(Keyword::Tests) => self.tests.push(Scope::read(node)?),
+                // In a layer, `describe` is what the layer says of itself, and the layer has read it.
+                Some(Keyword::Describe) if !around.is_top() => {}
+                // At the top, `describe` is a check, of a rule nobody declares.
+                Some(Keyword::Describe) | None => self.checks.push(Check::read(node, around)?),
+            }
+        }
+        Ok(layers)
+    }
+}
+
+/// Adds the address that `node`, a `language` or `architect` line, names to `all`, where it is not yet.
+fn add_address(all: &mut Vec<Address>, node: Node) -> Result<(), Refusal> {
+    let address = Address::read(node)?;
+    if all.iter().any(|known| known.as_str() == address.as_str()) {
+        return Err(node.refuse(format!("{} `{address}` is given twice", node.word())));
+    }
+    all.push(address);
+    Ok(())
+}
+
+/// Adds `layer`, which `node` declares, to `layers`, those beside it, where none is called as it is.
+fn add_layer(layers: &mut Vec<Layer>, node: Node, layer: Layer) -> Result<(), Refusal> {
+    if layers.iter().any(|known| known.name() == layer.name()) {
+        return Err(node.refuse(format!("layer `{}` is defined twice", layer.name())));
+    }
+    layers.push(layer);
+    Ok(())
 }
 
 /// A spec is read from its text.
@@ -33,15 +164,9 @@ impl FromStr for Spec {
     type Err = Refusal;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        text.parse::<Draft>()?.try_into()
-    }
-}
-
-/// A spec is a draft that is finished: it is asked the same.
-impl Deref for Spec {
-    type Target = Draft;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
+        let document = Document::read(text)?;
+        let mut spec = Self::default();
+        spec.layers = spec.read(&document.nodes(), &Chain::default(), None)?;
+        Ok(spec)
     }
 }

@@ -1,4 +1,4 @@
-//! The catalog as a release writes it, in JSON, before its entries are read.
+//! The catalog as a release writes it, before its entries are read: in JSON.
 
 use serde::Deserialize;
 use spec::Digest;
@@ -6,7 +6,7 @@ use spec::Digest;
 use super::example::Example;
 
 /// What is said of a text that is no catalog.
-pub(super) const REFUSED: &str = "is no catalog";
+pub(super) const REFUSAL: &str = "is no catalog";
 
 /// A release, as its catalog writes it: its version and what it has.
 #[derive(Deserialize)]

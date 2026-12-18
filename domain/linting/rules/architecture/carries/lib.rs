@@ -13,9 +13,9 @@ use sdk::{
     dependency::{Purpose, Source},
 };
 
-/// What a manifest needs, by way of others: the line that starts it, and the way.
+/// How a manifest comes to need a package: the line of it that starts the way, and the packages of the project the
+/// way goes through.
 struct Way {
-    manifest: Path,
     line: Option<Line>,
     through: Vec<String>,
 }
@@ -39,25 +39,26 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
 
 /// Each package from outside that the manifest at `path` brings, by the first way there is.
 fn carried(repository: &Repository, path: &Path) -> Vec<(String, Way)> {
-    let (mut all, mut seen) = (Vec::new(), BTreeSet::from([path.text().to_owned()]));
-    let mut next = vec![Way { manifest: path.clone(), line: None, through: Vec::new() }];
-    while let Some(way) = next.pop() {
-        let name = way.manifest.name().to_owned();
-        let needed = repository.manifest(&way.manifest).dependencies().into_iter();
+    let (mut all, mut told, mut seen) =
+        (Vec::new(), BTreeSet::new(), BTreeSet::from([path.clone()]));
+    let mut next = vec![(path.clone(), Way { line: None, through: Vec::new() })];
+    while let Some((manifest, way)) = next.pop() {
+        let name = manifest.name().to_owned();
+        let needed = repository.manifest(&manifest).dependencies().into_iter();
         let used = needed.filter(|one| matches!(one.purpose, Purpose::Unsaid | Purpose::Use));
         let used = used.filter(|one| way.through.is_empty() || !one.optional);
         for one in used {
             let line = Some(way.line.unwrap_or(one.line));
             let mut through = way.through.clone();
             let Source::Directory(directory) = &one.source else {
-                let way = Way { line, manifest: Path::default(), through };
-                all.extend(seen.insert(format!("{} ", one.name)).then_some((one.name, way)));
+                let new = told.insert(one.name.clone());
+                all.extend(new.then_some((one.name, Way { line, through })));
                 continue;
             };
             let manifest = directory.join(&name);
             through.push(one.name);
-            let new = seen.insert(manifest.text().to_owned());
-            next.extend(new.then_some(Way { manifest, line, through }));
+            let new = seen.insert(manifest.clone());
+            next.extend(new.then_some((manifest, Way { line, through })));
         }
     }
     all

@@ -10,7 +10,7 @@ use spec::{Digest, Module};
 
 use super::{
     example::Example,
-    json::{self, REFUSED},
+    release::{self, REFUSAL},
     subject::Subject,
 };
 
@@ -85,11 +85,11 @@ impl Entry {
 }
 
 /// One is read from its form in a release: a language's definition is named when it does not read.
-impl TryFrom<json::Record> for Entry {
+impl TryFrom<release::Record> for Entry {
     type Error = Error;
 
-    fn try_from(record: json::Record) -> Result<Self> {
-        let json::Record { name, subject, about, example, definition, url, sha256 } = record;
+    fn try_from(record: release::Record) -> Result<Self> {
+        let release::Record { name, subject, about, example, definition, url, sha256 } = record;
         let kind = match (subject.as_str(), definition, example) {
             ("language", Some(text), None) => {
                 Kind::Language(Box::new(text.parse::<Definition>().with_context(|| name.clone())?))
@@ -97,9 +97,9 @@ impl TryFrom<json::Record> for Entry {
             (_, None, Some(example)) => {
                 let subject: Result<Subject, value::Error> =
                     Subject::deserialize(subject.as_str().into_deserializer());
-                Kind::Rule { subject: subject.context(REFUSED)?, about, example }
+                Kind::Rule { subject: subject.context(REFUSAL)?, about, example }
             }
-            _ => bail!("{REFUSED}: `{name}` is neither a rule with an example nor a language"),
+            _ => bail!("{REFUSAL}: `{name}` is neither a rule with an example nor a language"),
         };
         Ok(Self { name, kind, url, sha256 })
     }
