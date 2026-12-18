@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fmt::Display};
 
 use config::{Config, Fraction, Value};
-use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
+use kdl::{KdlEntry, KdlNode, KdlValue};
 
 use crate::{line::Line, refusal::Refusal};
 
@@ -50,71 +50,20 @@ impl<'a> Node<'a> {
         Refusal::new(self.line(), message)
     }
 
-    /// Its arguments, all of them texts.
+    /// What `reader` reads of it as a line of `config`, with the lines inside that `keep` keeps. What is written
+    /// there and never read is refused, as `config` says it.
     ///
     /// # Errors
     ///
-    /// When one is not.
-    pub(crate) fn texts(self) -> Result<Vec<&'a str>, Refusal> {
-        let arguments = self.kdl.entries().iter().filter(|entry| entry.name().is_none());
-        let text = |entry: &'a KdlEntry| {
-            let value = entry.value().to_string();
-            entry.value().as_string().ok_or_else(|| {
-                self.refuse(format!("`{}`: expected text, found {value}", self.word()))
-            })
-        };
-        arguments.map(text).collect()
-    }
-
-    /// Its arguments, texts, one at least.
-    ///
-    /// # Errors
-    ///
-    /// When one is not a text, or there is none.
-    pub(crate) fn paths(self) -> Result<Vec<&'a str>, Refusal> {
-        let texts = self.texts()?;
-        if texts.is_empty() {
-            return Err(self.refuse(format!("`{}` names no path", self.word())));
-        }
-        Ok(texts)
-    }
-
-    /// The text of its property `reason`, which is not blank.
-    ///
-    /// # Errors
-    ///
-    /// When it has none, or one that is no text or blank.
-    pub(crate) fn reason(self) -> Result<String, Refusal> {
-        let reason = self.kdl.get("reason").and_then(KdlValue::as_string);
-        let reason = reason.filter(|reason| !reason.trim().is_empty()).map(str::to_owned);
-        reason.ok_or_else(|| self.refuse(format!("`{}` needs a reason", self.word())))
-    }
-
-    /// Nothing, when it has no property but of `keys`.
-    ///
-    /// # Errors
-    ///
-    /// With the first that is not.
-    pub(crate) fn properties_only(self, keys: &[&str]) -> Result<(), Refusal> {
-        let mut named = self.kdl.entries().iter().filter_map(KdlEntry::name);
-        let other = named.find(|key| !keys.contains(&key.value()));
-        let refuse = |key: &KdlIdentifier| {
-            self.refuse(format!("`{}` has no property `{}`", self.word(), key.value()))
-        };
-        other.map_or(Ok(()), |key| Err(refuse(key)))
-    }
-
-    /// Nothing, when it has no property but of `keys`, and no line inside.
-    ///
-    /// # Errors
-    ///
-    /// With the first property that is not, or the first line inside.
-    pub(crate) fn only(self, keys: &[&str]) -> Result<(), Refusal> {
-        self.properties_only(keys)?;
-        let inner = self.kdl.iter_children().next().map(|inner| inner.name().value().to_owned());
-        inner.map_or(Ok(()), |inner| {
-            Err(self.refuse(format!("`{}` has nothing inside it, not `{inner}`", self.word())))
-        })
+    /// When it is no line a rule could read, when `reader` refuses it, and when something is left unread.
+    pub(crate) fn read<T>(
+        self,
+        keep: &dyn Fn(Self) -> bool,
+        reader: impl FnOnce(&Config) -> Result<T, Refusal>,
+    ) -> Result<T, Refusal> {
+        let config = self.config(keep)?;
+        let read = reader(&config)?;
+        config.unread().map_or(Ok(read), |unread| Err(self.refuse(unread)))
     }
 
     /// It as a rule reads it, with the lines inside it that `keep` keeps, and all inside those.

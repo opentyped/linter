@@ -16,16 +16,13 @@ impl Source {
     ///
     /// When it is not one text, and nothing else.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let [text] = node.texts()?[..] else {
-            return Err(node.refuse(format!("`{}` takes one name", node.word())));
-        };
-        node.only(&[])?;
+        let text = node.read(&|_| true, |config| config.text().map_err(|it| node.refuse(it)))?;
         Ok(Self::new(text, node.line()))
     }
 
     /// `text`, written at `line`.
-    pub(crate) fn new(text: &str, line: Line) -> Self {
-        Self { text: text.to_owned(), line }
+    pub(crate) fn new(text: String, line: Line) -> Self {
+        Self { text, line }
     }
 
     /// It as written.

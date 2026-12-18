@@ -18,8 +18,8 @@ pub enum Added {
 pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
-        node.word() == module.word().as_str()
-            && node.texts().is_ok_and(|texts| texts == module.texts())
+        let texts = node.config(&|_| false).ok().and_then(|config| config.texts().ok());
+        node.word() == module.word().as_str() && texts.is_some_and(|texts| texts == module.texts())
     };
     if document.nodes().iter().any(names) {
         return Ok(Added::Already);

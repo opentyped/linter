@@ -24,13 +24,16 @@ impl Layer {
     ///
     /// When it has no name and paths, a path that is no pattern, a property, or does not describe itself well.
     pub(crate) fn read(node: Node, around: Option<Level>) -> Result<Self, Refusal> {
-        let texts = node.texts()?;
-        let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty()) else {
-            return Err(node.refuse("layer \"<name>\" \"<path>\"…"));
-        };
-        node.properties_only(&[])?;
-        let patterns = Patterns::read(paths.iter().copied());
-        let patterns = patterns.map_err(|it| node.refuse(it))?;
+        // The lines inside are read apart: its `describe` here, and the rest by the draft.
+        let (name, patterns) = node.read(&|_| false, |config| {
+            let texts = config.texts().map_err(|it| node.refuse(it))?;
+            let Some((name, paths)) = texts.split_first().filter(|(_, paths)| !paths.is_empty())
+            else {
+                return Err(node.refuse("layer \"<name>\" \"<path>\"…"));
+            };
+            let patterns = Patterns::read(paths.iter().map(String::as_str));
+            Ok((name.clone(), patterns.map_err(|it| node.refuse(it))?))
+        })?;
         let describes: Vec<Node> =
             node.inside().into_iter().filter(|inner| inner.word() == "describe").collect();
         if let [_, second, ..] = describes[..] {
@@ -39,7 +42,7 @@ impl Layer {
         let description =
             describes.first().map(|describe| Description::read(*describe)).transpose()?;
         let level = description.as_ref().and_then(Description::level).or(around);
-        let name = Name::from(*name);
+        let name = Name::from(name.as_str());
         Ok(Self { name, description, level, patterns, inner: Vec::new(), line: node.line() })
     }
 

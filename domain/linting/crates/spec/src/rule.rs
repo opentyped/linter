@@ -18,16 +18,22 @@ impl Rule {
     ///
     /// When it is not two texts, the first a word of the spec, or has a property or a line inside but `run`.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let texts = node.texts()?.try_into().ok();
-        let [name, source]: [&str; 2] =
-            texts.ok_or_else(|| node.refuse("rule \"<name>\" \"<url>\""))?;
-        if Word::of(name).is_some() {
-            return Err(node.refuse(format!("`{name}` is the spec's own word")));
-        }
-        node.properties_only(&[])?;
+        // The lines inside are its `run`s, each read at its own line.
+        let [name, source] = node.read(&|_| false, |config| {
+            let texts = config.texts().map_err(|it| node.refuse(it))?;
+            let Ok(texts) = <[String; 2]>::try_from(texts) else {
+                return Err(node.refuse("rule \"<name>\" \"<url>\""));
+            };
+            match Word::of(&texts[0]) {
+                Some(word) => {
+                    Err(node.refuse(format!("`{}` is the spec's own word", word.as_str())))
+                }
+                None => Ok(texts),
+            }
+        })?;
         let permissions =
             node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
-        let (name, source) = (Name::from(name), Source::new(source, node.line()));
+        let (name, source) = (Name::from(name.as_str()), Source::new(source, node.line()));
         Ok(Self { name, source, permissions: permissions.concat() })
     }
 
@@ -38,12 +44,12 @@ impl Rule {
                 node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))
             );
         }
-        let permissions = node.texts()?.into_iter().map(Permission::read);
-        let permissions = permissions.collect::<Option<Vec<_>>>().filter(|all| !all.is_empty());
-        let permissions =
-            permissions.ok_or_else(|| node.refuse("`run` takes the commands the rule may run"))?;
-        node.only(&[])?;
-        Ok(permissions)
+        node.read(&|_| true, |config| {
+            let texts = config.texts().map_err(|it| node.refuse(it))?;
+            let permissions = texts.iter().map(|text| Permission::read(text));
+            let permissions = permissions.collect::<Option<Vec<_>>>().filter(|all| !all.is_empty());
+            permissions.ok_or_else(|| node.refuse("`run` takes the commands the rule may run"))
+        })
     }
 
     /// What checks call it.

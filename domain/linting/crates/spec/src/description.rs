@@ -17,19 +17,19 @@ impl Description {
     /// When what it is for is not last, blank, or a level; when what goes before is more than one level, or no
     /// level; when it has a property or a line inside.
     pub(crate) fn read(node: Node) -> Result<Self, Refusal> {
-        let mut texts = node.texts()?;
-        node.only(&[])?;
-        let what =
-            texts.pop().filter(|what| !what.trim().is_empty() && what.parse::<Level>().is_err());
-        let what = what.ok_or_else(|| node.refuse("describe <level> \"<what it is for>\""))?;
-        let level = match texts[..] {
-            [] => None,
-            [level] => Some(level.parse().map_err(|no| node.refuse(no))?),
-            _ => {
-                return Err(node.refuse("`describe` takes a level, and what it is for"));
-            }
-        };
-        Ok(Self { what: what.to_owned(), level })
+        node.read(&|_| true, |config| {
+            let mut texts = config.texts().map_err(|it| node.refuse(it))?;
+            let what = texts
+                .pop()
+                .filter(|what| !what.trim().is_empty() && what.parse::<Level>().is_err());
+            let what = what.ok_or_else(|| node.refuse("describe <level> \"<what it is for>\""))?;
+            let level = match &texts[..] {
+                [] => None,
+                [level] => Some(level.parse().map_err(|no| node.refuse(no))?),
+                _ => return Err(node.refuse("`describe` takes a level, and what it is for")),
+            };
+            Ok(Self { what, level })
+        })
     }
 
     /// What the layer is for.
