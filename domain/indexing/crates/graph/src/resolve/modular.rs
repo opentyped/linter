@@ -4,7 +4,9 @@
 use itertools::Itertools as _;
 use lang::DeclarationId;
 
-use super::{Binding, Environment, Resolution, Role, Scope, Site, Supertypes, Want, locator};
+use super::{
+    Binding, Environment, Member, Resolution, Role, Scope, Site, Supertypes, Want, locator,
+};
 use crate::{Name, symbol::Import};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
@@ -124,7 +126,10 @@ fn inherited(env: &Environment, site: Site, want: Want, name: &str) -> Option<Re
     let types = site.units.upward(site.from).filter(|one| one.syntax.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(env, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));
-    found.find_map(|found| found).map(|found| found.resolution)
+    found.find_map(|found| found).map(|member| match member {
+        Member::Declared(own) => Resolution::declared(env.units, &env.table.partial, &own),
+        Member::Unknown => Resolution::UNKNOWN,
+    })
 }
 
 /// What `parts` are of what `opens` give at `site`: the declaration all that know one agree on,

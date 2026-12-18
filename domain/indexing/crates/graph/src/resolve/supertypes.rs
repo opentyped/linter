@@ -6,7 +6,7 @@ use lang::{
     DeclarationId, Language, Name, definition::scope::Inheritance, unit::declaration::Kind,
 };
 
-use super::{Environment, Role, Site, Want, qualified};
+use super::{Environment, Role, Site, Want};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
@@ -17,6 +17,14 @@ pub(crate) enum Supertype {
     /// A type of the project.
     Known(DeclarationId),
     /// Something it says it extends that is not here, and may have anything.
+    Unknown,
+}
+
+/// What the types a type extends have by a name.
+pub(crate) enum Member {
+    /// These declarations, of the first of them that has it.
+    Declared(Vec<DeclarationId>),
+    /// Not known: one of them that is not here may have it.
     Unknown,
 }
 
@@ -52,12 +60,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
 
     /// What `name`, wanted as `want` in `language`, is of them: of the first that has it, or not
     /// known, when one before is not here.
-    pub(crate) fn member(
-        self,
-        want: Want,
-        language: &Language,
-        name: &str,
-    ) -> Option<qualified::Match> {
+    pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Member> {
         let (units, table) = (self.env.units, &self.env.table);
         let mut unknown = false;
         for supertype in self {
@@ -69,10 +72,10 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 |own: &DeclarationId| want.fits(units.declaration(*own), &table.arity, language);
             let own: Vec<DeclarationId> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
-                return Some(qualified::Match::found(units, &table.partial, &own));
+                return Some(Member::Declared(own));
             }
         }
-        unknown.then(|| qualified::Match::named(Vec::new()))
+        unknown.then_some(Member::Unknown)
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `env` knows.

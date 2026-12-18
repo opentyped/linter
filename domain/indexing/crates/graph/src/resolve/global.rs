@@ -15,7 +15,7 @@ use lang::{
 };
 
 use super::{
-    Environment, Resolution, Role, Site, Supertypes, Want,
+    Environment, Member, Resolution, Role, Site, Supertypes, Want,
     qualified::{self, View},
 };
 use crate::{
@@ -162,7 +162,11 @@ fn inherited<'a>(
     let look = |site: Site<'a>, want: Want, path: &lang::Name| {
         find(env, sources, site, want, path)?.resolution.declaration()
     };
-    types.then(|| Supertypes::of(env, of.id, &look).member(want, language, name)).flatten()
+    let member = types.then(|| Supertypes::of(env, of.id, &look).member(want, language, name));
+    Some(match member.flatten()? {
+        Member::Declared(own) => qualified::Match::found(env.units, &env.table.partial, &own),
+        Member::Unknown => qualified::Match::named(Vec::new()),
+    })
 }
 
 /// What `parts`, written at `site` and wanted as `want`, is from outside its file: of what is

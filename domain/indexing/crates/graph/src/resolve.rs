@@ -19,7 +19,7 @@ pub(crate) use locator::locate;
 pub(crate) use resolution::{Export, Resolution};
 pub(crate) use scope::Scope;
 pub(crate) use site::Site;
-pub(crate) use supertypes::Supertypes;
+pub(crate) use supertypes::{Member, Supertypes};
 pub(crate) use want::{Role, Want};
 
 use lang::definition::modules::Home;
