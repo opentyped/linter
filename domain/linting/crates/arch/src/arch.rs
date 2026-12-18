@@ -73,8 +73,10 @@ impl Arch {
         let text = beginning(&all, catalog)?;
         let folder = Folder { root: directory.clone(), directory };
         let arch = Self { folder, text, cache: cache.clone() };
-        arch.save(&arch.pin(&catalog.digests())?)?;
+        // What it names is had before anything is written, and its lock kept after it: no lock is of no spec.
+        let lock = arch.pin(&catalog.digests())?;
         write(&arch.folder.root, Spec::FILE, &arch.text)?;
+        arch.save(&lock)?;
         Ok(arch)
     }
 
