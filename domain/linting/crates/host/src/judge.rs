@@ -16,9 +16,9 @@ use crate::{
     repository::Repository,
 };
 
-/// What the checks that `answered` found, as comments and the spec's excepts let it stand, and
-/// what the host finds itself of `repository`, laid out in `layout`; `unasked` are the rules
-/// that were not asked.
+/// What the checks that `answered` found, as `linter:allow` comments and the spec's excepts let
+/// it stand, and what the host finds itself of `repository`, laid out in `layout`; `unasked`
+/// are the rules that were not asked.
 pub(crate) fn judge(
     repository: &Repository,
     layout: &Layout,

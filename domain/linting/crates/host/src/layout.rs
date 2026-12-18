@@ -26,6 +26,16 @@ impl Layout {
         &self.places[at as usize]
     }
 
+    /// Where `path` is in the layers of `spec`: as a file of `graph`, it is laid out; a path
+    /// that is no file of it is placed as written.
+    pub(crate) fn place(&self, spec: &Spec, graph: &Graph, path: &str) -> Vec<Instance> {
+        // The graph's files are sorted by path.
+        match graph.files.binary_search_by(|file| file.path.as_str().cmp(path)) {
+            Ok(at) => self.places[at].clone(),
+            Err(_) => spec.layers().place(&spec::File::Plain(Path::from(path))),
+        }
+    }
+
     /// The layers of each of the graph's files, in its order.
     pub fn iter(&self) -> Iter<'_, Vec<Instance>> {
         self.places.iter()
