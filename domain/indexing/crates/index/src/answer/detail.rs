@@ -2,7 +2,7 @@ use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
 
-use super::{Callee, Caller, Declaration, Note, Users};
+use super::{Callee, Caller, Declaration, Users, note};
 
 /// One thing in full: what it is, what was noted on it, its code, what uses it and what it uses.
 #[derive(Debug, Serialize)]
@@ -10,9 +10,8 @@ pub struct Detail {
     /// What it is.
     #[serde(flatten)]
     pub(crate) declaration: Declaration,
-    /// What was noted on it.
-    #[serde(serialize_with = "Note::lines")]
-    pub(crate) notes: Vec<Note>,
+    /// What was noted on it, each as it is shown with it: `ada on save: rounds down`.
+    pub(crate) notes: Vec<String>,
     /// What uses it.
     #[serde(rename = "used_by")]
     pub(crate) users: Users<Caller>,
@@ -25,7 +24,7 @@ pub struct Detail {
 impl Display for Detail {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         writeln!(f, "{}", self.declaration)?;
-        self.notes.iter().try_for_each(|note| writeln!(f, "note: {}", note.line()))?;
+        note::show(f, &self.notes)?;
         // What it is comes first: what is around it may be more than there is room for.
         f.write_str(&self.code)?;
         let (certain, maybe) = (self.users.certain(), self.users.maybe());

@@ -4,7 +4,7 @@ use store::Declaration;
 
 use crate::{
     Index,
-    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Dependent},
+    answer::{self, Callee, Caller, Detail, Impact, Users, impact::Dependent},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -44,17 +44,22 @@ impl<'a> Subject<'a> {
         &self.declaration
     }
 
-    /// What was noted on it: of a file, also on what is in it.
+    /// What was noted on it, each as it is shown with it: `ada on save: rounds down`, or `ada: …` on a file. Of a
+    /// file, also what was noted on what is in it.
     ///
     /// # Errors
     ///
     /// When the index cannot be read.
-    pub(crate) fn notes(&self) -> Result<Vec<Note>> {
-        let (one, store) = (&self.declaration, &self.index.store);
-        let declared = store.declarations().find_in_file(&one.path)?;
-        let all = store.notes().find_in_file(&one.path)?.into_iter();
+    pub(crate) fn notes(&self) -> Result<Vec<String>> {
+        let one = &self.declaration;
+        let all = self.index.store.notes().find_in_file(&one.path)?.into_iter();
         let of = all.filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
-        Ok(of.map(|note| Note::new(note, &declared)).collect())
+        let line =
+            |store::Note { qualified, author, text, .. }: store::Note| match qualified.as_str() {
+                "" => format!("{author}: {text}"),
+                _ => format!("{author} on {qualified}: {text}"),
+            };
+        Ok(of.map(line).collect())
     }
 
     /// What uses it: where that is certain, and what may, by its name alone.
