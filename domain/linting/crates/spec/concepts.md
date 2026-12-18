@@ -316,7 +316,7 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 - Rules and architects are one section of the form, as written among themselves.
 - The lines inside a layer keep their order in the form; only the top goes by section.
 - A name is any text, blank too; an address is any text, kept as written: the requirements refuse neither, and the
-  code never did. Which address is a URL to pin is said by who downloads it (`source`, the crate), in one place.
+  code never did. Which address is a URL to pin is said by who downloads it (`download`, the crate), in one place.
 - A glob is refused when `globset` refuses it (a `**` that is not a whole name, an unclosed `[`); `*` never
   crosses `/`.
 - A path is among the paths of a line when a glob matches the path itself; a glob matches none of the paths
@@ -358,7 +358,7 @@ What the design said, and the code does not, and why:
   the spec, and whether every check calls a rule it declares is a question of it (`undeclared()`) and a step who
   needs it takes (`finished()`). A spec is no longer a type apart from an unfinished one: who must refuse asks.
 - **`Url`, and `Source` of two kinds**: one text, an `Address`. Nothing here, and none of the crate's users, asks
-  which kind an address is; `source` decides which are downloaded, by its own test.
+  which kind an address is; `download` decides which are downloaded, by its own test.
 - **`Language`, `Architect`**: each is an `Address`, as is a rule's module: they were the same two fields and the same
   reader. An architect's file is no module, and its address is an `Address` all the same: it is written and read
   as a language's is, and nothing asks it apart. **`Ignore`, `Tests`, `Except`**: each is a `Scope`, with two readers,

@@ -166,7 +166,7 @@ Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/
 
 | Layer | Concepts | Uses |
 |-------|----------|------|
-| 0 below | `arch`, `host`, `spec`, `graph`, `source` | — |
+| 0 below | `arch`, `host`, `spec`, `graph`, `download` | — |
 | 1 values | `Extension`, `CountMap`, `Size`, `Directory` | 0 |
 | 2 | `Section`, `Fold`, `Hole`, `Extent`, the gaps' lines, `place::{Enclosure, Exemption}`, `catalog::Line`, `Origin`, `Description` | 0, 1 |
 | 3 answers | `Overview`, `Gaps`, `Placement`, `catalog::Lines`, `Descriptions`, `Addition`, each made by its `of` from what is below; `check::text`; `Answer` | 0–2 |
