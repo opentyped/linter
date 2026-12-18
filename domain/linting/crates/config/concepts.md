@@ -18,13 +18,13 @@ four `Level`s, and the `Doc` a file begins with.
 
 `Kind`: what a reader wants a property to be. It alone answers whether a value is one of it. Each kind is asked
 `called`, the words of a refusal (`a whole number`), and `from(value)`, which gives the reader's thing, or none. It
-needs `Value`. There are five, given in section 5.
+needs `Value`. There are three, given in section 5.
 
 ### Levels, and what a file says of itself
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
-| `Level` | how general a layer is | the four levels, their order, their words | `Std`, `External`, `Domain` or `Entrypoint` | `Level::ALL`, most general first; `Level::named(word)` → a level, or a `NoLevel`; `word()` → `domain`; shown as `` [domain]`` | — |
+| `Level` | how general a layer is | the four levels, their order, their words | `Std`, `External`, `Domain` or `Entrypoint` | `Level::named(word)` → a level, or a `NoLevel`; shown as `` [domain]`` | — |
 | `NoLevel` | why a word names no level | the sentence of that refusal | the word | shown as `` `core` is no level: std, external, domain, entrypoint, the most general first `` | `Level` |
 | `Doc` | what a file says of itself | which lines of a file are its own words | the text, its `//!` taken off | `Doc::of(source)` → a doc, or none; `text()` | — |
 
@@ -47,9 +47,6 @@ It needs `Name`, `Key`, `Value`, `Kind` and `NoLevel`. Exactly one of these:
 `Refusal`: what the person who wrote the spec is told of one line. It holds a `Name` and a `Fault`, and is shown as
 the name, then the fault's sentence: `` `avoids` takes texts, not 3 ``. It carries no line number: the spec writes
 that before it. It needs `Name` and `Fault`.
-
-`Unreadable`: why a text is not a line. It holds that why, and is shown as it. It is not a `Refusal`: the linter
-wrote the text, not the person. It needs nothing.
 
 ### Entities, each with what of it was read
 
@@ -77,9 +74,9 @@ lines, each read on its own. A line is never compared, copied or changed.
   - `inside()` → the lines inside, in order, marking only that they were asked for;
   - `refuse(fault)` → a refusal of this line, for a fault its reader finds (a `NoLevel`);
   - `unread()` → the first refusal of what was never read, or none;
-  - `to_text()` → the line as text; `Line::from_text(text)` → a fresh line that has read nothing, or `Unreadable`.
+  - `to_text()` → the line as text; `Line::from_text(text)` → a fresh line that has read nothing.
 
-  It needs `Name`, `Arguments`, `Properties`, `Value`, `Kind`, `Fault`, `Refusal`, `Unreadable`, and `Line` for
+  It needs `Name`, `Arguments`, `Properties`, `Value`, `Kind`, `Fault`, `Refusal`, and `Line` for
   the lines inside.
 
 ## 2. How the smaller make the larger
@@ -93,14 +90,14 @@ Line
 Refusal ── Name, Fault
 Fault ── Name, Key, Value, Kind, NoLevel
 Kind ── Value
-NoLevel ── Level            Doc            Unreadable
+NoLevel ── Level            Doc
 ```
 
 ## 3. The order
 
 | Layer | Concepts | Uses |
 |---|---|---|
-| 0 | `Name`, `Key`, `Value`, `Level`, `Doc`, `Unreadable` | nothing |
+| 0 | `Name`, `Key`, `Value`, `Level`, `Doc` | nothing |
 | 1 | `Kind`, `NoLevel` | `Kind`: `Value`. `NoLevel`: `Level` |
 | 2 | `Fault` | `Name`, `Key`, `Value`, `Kind`, `NoLevel` |
 | 3 | `Refusal`, `Arguments`, `Property` | `Refusal`: `Name`, `Fault`. `Arguments`: `Value`, `Fault`. `Property`: `Key`, `Value`, `Kind`, `Fault` |
@@ -114,7 +111,7 @@ one concept.
 
 Modules, none needing one above it: `written` (`Name`, `Key`, `Value`); `kind` (`Kind` and its five); `level`
 (`Level`, `NoLevel`); `doc` (`Doc`); `refusal` (`Fault`, `Refusal`); `line` (`Arguments`, `Property`,
-`Properties`, `Line`, `Unreadable`). `level` and `doc` stand alone: the spec and rules use them without a line.
+`Properties`, `Line`). `level` and `doc` stand alone: the spec and rules use them without a line.
 
 ## 4. Main flows
 
@@ -171,13 +168,13 @@ line.unread():
 
 the spec reads a level                        -- describe domain "what it is about"
   Level::named(word)
-    one of Level::ALL whose word() is word -> that level
+    the one of the four whose word is word  -> that level
     else                                   -> NoLevel(word)
   a NoLevel n                              -> line.refuse(Fault::NoLevel(n))
 
 running a rule apart:
   linter: t = line.to_text()
-  rule:   line = Line::from_text(t)   or Unreadable
+  rule:   line = Line::from_text(t)
           the rule reads line;   line.unread()
 
 Doc::of(source):
@@ -191,17 +188,15 @@ Doc::of(source):
 
 ## 5. Where the cases differ
 
-**`Kind`.** It is closed: these five are what readers ask. Each answers `called` and `from(value)`:
+**`Kind`.** It is closed: these three are what readers ask. Each answers `called` and `from(value)`:
 
 | Kind | `called` | Takes | Gives |
 |---|---|---|---|
 | `Whole` | `a whole number` | a `Whole` | it |
-| `Fraction` | `a fraction` | a `Fraction`, or a `Whole`: every whole number is a fraction | it as a fraction |
 | `Text` | `a text` | a `Text` | it |
 | `Flag` | `yes or no` | a `Flag` | it |
-| `List` | `a list` | a `Text` | its items, split at `,`, white space taken off each item's ends |
 
-Of a `List`, the empty text is the empty list, and an empty item is an empty text, for the reader to judge. A sixth
+A fourth
 kind is one more case with its two answers; `Property` and `Properties` do not change. Defaults, and whether a text
 is one of a list, are the reader's.
 
@@ -218,7 +213,7 @@ and its sentence; nothing that makes the others changes.
 - When several properties were not read, the one told is the first in the order written. The order survives the
   text.
 - Asking for the lines inside marks only that they were asked for. Every line inside is given; none is chosen.
-- A number is asked as a whole number or as a fraction, as the reader wants it: `max=0.5` asked as a whole number
+- A number is asked as a whole number: `max=0.5`
   is refused as ``takes `max=` as a whole number, not 0.5``.
 - `Missing` names the key alone, as the requirement says: ``takes `reason=` ``.
 - The read mark of a property is the property's own: it is read once asked for by its key, whether it is then
@@ -228,11 +223,9 @@ and its sentence; nothing that makes the others changes.
   spec gives no number too large, and no `#inf`, `#-inf` or `#nan`.
 - The text form is JSON: `{"name", "arguments": [values], "properties": {key: value, in order}, "inside": [lines]}`,
   those four fields and no other. A text is a JSON string, a whole number an integer, a fraction a number with a
-  point or an exponent, yes or no a boolean. Anything else is `Unreadable`: `null`, a key twice, a field missing or
-  added, a whole number past 64 bits. Read back, a line has read nothing, and its name, arguments, properties and
+  point or an exponent, yes or no a boolean. Read back, a line has read nothing, and its name, arguments, properties and
   lines inside are those written out.
-- A level is shown as a space and its word in brackets, `` [domain]``, as the requirement shows it; `word()` is the
-  word alone, `domain`. The four are given in `Level::ALL`, and nothing else of their order is asked.
+- A level is shown as a space and its word in brackets, `` [domain]``, as the requirement shows it.
 - `NoLevel` is the level's own answer of why. The spec turns it into a refusal of its line with `line.refuse`,
   shown as `` `describe`: `core` is no level: std, external, domain, entrypoint, the most general first ``.
 - A `Doc` line begins with `//!` at its very first character. A line ends at `\n`, and a `\r` before that is part

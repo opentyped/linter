@@ -25,7 +25,7 @@ Nothing else: no disk, no clock, no setting of its own.
   key, as whatever the reader wants it to be, or none when the reader allows none; the lines inside it.
 - Whether all that was written was read, or what was not.
 - The line written out as text, and read back, the same: name, arguments in order, properties, lines inside.
-- The levels, in order; the level a word names, or why it names none; the word of a level.
+- The level a word names, or why it names none; the word of a level.
 - What a source file says of itself.
 
 A refusal is a sentence for the person who wrote the spec, and names the line it is of by its name (`names`,
@@ -38,7 +38,7 @@ a text: `avoids 3` is refused, with what was found. One argument as a text is ex
 and `returns "A" "B"`, are both refused with "takes one name"; `returns "Result"` is `Result`.
 
 **Properties.** A property is asked for by its key, and given as the kind the reader asks: a number, a text, yes
-or no, a list. Three outcomes, kept apart:
+or no. Three outcomes, kept apart:
 - written, and of that kind: it is given (`max=40` asked as a number is 40);
 - written, and of another kind: refused, saying the key is something else (`max="forty"`);
 - not written: when the reader allows none, it is none (`case=` left out of `name "*_id"` is no case); when it
@@ -76,9 +76,7 @@ answers for all of it.
 
 Each is written as that word, in small letters, and that word names it: `describe domain "what it is about"`. Any
 other word is refused with the four listed in this order: `core` is "no level: std, external, domain,
-entrypoint, the most general first". The four are given in that order, so that whoever has its own four (what a
-rule is told of a file's place) has them the same, word for word and place for place. A level is shown as its
-word: ` [domain]`.
+entrypoint, the most general first". A level is shown as its word: ` [domain]`.
 
 **What a file says of itself.** It is the lines a file begins with that begin `//!`, the `//!` taken off and one
 space after it, any further indentation kept, joined by line breaks. The first line that does not begin so ends
@@ -90,6 +88,7 @@ does not begin so says nothing. A rule says what it is so, from its own source, 
 
 No line written back as spec text: the spec writes itself. No defaults for properties, and no check that a
 property is one of a list: that is the reader's. No lines compared, copied or changed once given. No level written
-in capitals (`Domain`) or any other way. No line numbers: the spec has them. No `#null`, and no number too large:
+in capitals (`Domain`) or any other way. No line numbers: the spec has them. No check of a line read back from
+text: the linter wrote it. No `#null`, and no number too large:
 the spec refuses those before a line is made. No choice of which lines inside the reader is given: the spec keeps
 `except` away from rules before the line is made.
