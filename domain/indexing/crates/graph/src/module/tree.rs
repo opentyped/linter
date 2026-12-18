@@ -83,21 +83,25 @@ impl ModuleMap {
 
     /// The files of the module at `parts` under `base`, all of them.
     pub(crate) fn exact(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
-        let exact = |parts: &[String]| {
-            let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
-            files.or_else(|| {
-                // `../index` is the module `..`, when that is no file beside the directory too.
-                let (last, outer) = parts.split_last()?;
-                let inner = self.get(&join(base, outer));
-                (imports.index.contains(last) && inner.len() == 1).then_some(inner)
-            })
-        };
+        let exact = |parts: &[String]| self.indexed(imports, base, parts);
         exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
             let (last, outer) = parts.split_last()?;
             let stem =
                 imports.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
             exact(&[outer, &[stem.to_owned()]].concat())
+        })
+    }
+
+    /// The files of the module at `parts` under `base`: by its name, or as the index file that
+    /// stands for its directory. `../index` is the module `..`, when that is no file beside the
+    /// directory too.
+    fn indexed(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
+        let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
+        files.or_else(|| {
+            let (last, outer) = parts.split_last()?;
+            let inner = self.get(&join(base, outer));
+            (imports.index.contains(last) && inner.len() == 1).then_some(inner)
         })
     }
 }

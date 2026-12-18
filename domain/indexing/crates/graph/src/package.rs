@@ -66,32 +66,22 @@ impl<'a> Packages<'a> {
         around
     }
 
-    /// What a manifest around the file at `file` needs and `text`, named there, starts with.
+    /// What a manifest around the file at `file` needs and `text`, named there, starts with: of
+    /// the nearest, or of all around where they reach that far.
     pub(crate) fn dependency(
         &self,
         language: &Language,
         file: &str,
         text: &str,
     ) -> Option<&'a Dependency> {
-        self.needed(language, file, text).map(|(_, one)| one)
-    }
-
-    /// What a manifest around the file at `file` needs and `text` starts with, and what that is
-    /// called.
-    fn needed(
-        &self,
-        language: &Language,
-        file: &str,
-        text: &str,
-    ) -> Option<(&'a str, &'a Dependency)> {
         let separator = &language.imports().separator;
         let around = self.around(language, file);
         let far = around.first()?.manifest.reach == Reach::Around;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
-            let needs = needs.filter_map(|one| Some((one.called.as_deref()?, one)));
-            let needs = needs.filter(|(called, _)| starts(text, called, separator));
-            needs.max_by_key(|(called, _)| called.len())
+            let needs = needs
+                .filter(|one| one.called.as_ref().is_some_and(|it| starts(text, it, separator)));
+            needs.max_by_key(|one| one.called.as_ref().map_or(0, String::len))
         })
     }
 
@@ -104,10 +94,10 @@ impl<'a> Packages<'a> {
         text: &str,
     ) -> Option<(&'a Package, usize)> {
         let separator = &language.imports().separator;
-        if let Some((called, one)) = self.needed(language, file, text) {
+        if let Some(one) = self.dependency(language, file, text) {
             let Source::Directory(directory) = &one.source else { return None };
-            let mut all = self.of(language);
-            return Some((all.find(|one| one.directory() == directory)?, called.len()));
+            let called = one.called.as_ref().map_or(0, String::len);
+            return Some((self.of(language).find(|one| one.directory() == directory)?, called));
         }
         let near = self.around(language, file).into_iter().next();
         let reached = |one: &&Package| {

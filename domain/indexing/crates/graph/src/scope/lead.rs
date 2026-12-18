@@ -92,6 +92,22 @@ impl Lead {
         library.next().map_or(Self::Unknown, |root| Self::Library(root.clone()))
     }
 
+    /// The module `id`, which passes on `origins` from outside: the declaration where it passes on
+    /// nothing.
+    pub(crate) fn passes(id: Id, origins: Vec<Origin>) -> Self {
+        if origins.is_empty() { Self::Declaration(id) } else { Self::Passes(id, origins) }
+    }
+
+    /// The file at `file`, which passes on `origins` from outside: the file where it passes on
+    /// nothing.
+    pub(crate) fn reexport(file: u32, origins: Vec<Origin>) -> Self {
+        if origins.is_empty() {
+            Self::File(file)
+        } else {
+            Self::Reexport(file, Passed::Outside(origins))
+        }
+    }
+
     /// The declaration it is, wherever that is written.
     pub(crate) const fn declaration(&self) -> Option<Id> {
         match self {

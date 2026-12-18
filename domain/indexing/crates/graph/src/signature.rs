@@ -70,11 +70,8 @@ fn owners(index: &Index, at: u32) -> Vec<(u32, u32)> {
 
 /// The type of the project called `name` at `node`.
 fn kind(index: &Index, node: u32, name: &str) -> Option<u32> {
-    let file = &index.code.files.all[index.code.file(node) as usize];
-    let site = Site {
-        role: Role::Type,
-        ..Site::new(Declaration::of(&index.code, node), file.language.as_ref()?)
-    };
+    let language = index.code.files.all[index.code.file(node) as usize].language.as_ref()?;
+    let site = Site { role: Role::Type, ..Site::new(Declaration::of(&index.code, node), language) };
     let (name, rooted) = site.language.imports().unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = index.look(site, &path)?;

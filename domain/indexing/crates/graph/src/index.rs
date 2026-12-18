@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use lang::{Binding, Gives, Here, Inherited, Named, Names, Path, Space, Stand};
+use lang::{Binding as Import, Gives, Here, Named, Names, Path, Stand};
 use manifest::Settings;
 
 use crate::{
@@ -14,8 +14,7 @@ use crate::{
     module::Modules,
     name::Role,
     package::{AliasMap, Packages},
-    scope::Lead,
-    scope::{Site, only},
+    scope::{Binding, Lead, Scope, Site, only},
     source::{ArityMap, Code, Declaration, Declarations, Files, Globals, PartMap},
 };
 
@@ -136,83 +135,98 @@ impl<'a> Index<'a> {
         if imports.here == Here::Anywhere {
             return self.anywhere().look(site, path);
         }
-        let Some(space) = site.role.space() else {
-            let mut found = self.imported().resolve(site, path, &[]);
-            if matches!(found, Lead::Unknown) {
-                found = self.imported().other(site, path).unwrap_or(found);
-            }
-            return Some((Name::of(imports, path, &[]), found));
-        };
         let written = || Name::new(&path.text);
-        if space == Space::Member {
-            let node = site.from.member(&path.text)?;
-            return Some((written(), Lead::Declaration(node.into())));
+        match site.role {
+            Role::Path => Some((Name::of(imports, path, &[]), self.import(site, path))),
+            Role::Member => self.member(site, path).map(|lead| (written(), lead)),
+            _ if path.rooted => Some((written(), self.imported().resolve(site, path, &[]))),
+            Role::Near => {
+                let near = self.member(site, path).map(|lead| (written(), lead));
+                near.or_else(|| self.look(Site { role: Role::Value, ..site }, path))
+            }
+            Role::Value | Role::Type => self.named(site, path),
         }
-        if path.rooted {
-            return Some((written(), self.imported().resolve(site, path, &[])));
+    }
+
+    /// Where the import of `path` at `site` leads: a module; else what it is of when it is of no
+    /// module, something in the file itself, as in `use Role::Name`, or a file that is no code, as
+    /// in `import "./style.css"`.
+    fn import(&self, site: Site, path: &Path) -> Lead {
+        let found = self.imported().resolve(site, path, &[]);
+        if !matches!(found, Lead::Unknown) {
+            return found;
         }
-        if space == Space::Near {
-            let own = self.near(site, path).map(|own| (written(), own));
-            return own.or_else(|| self.look(Site { role: Role::Value, ..site }, path));
-        }
+        let imports = &site.language.imports();
+        let parts = imports.split(&path.text, &imports.separator);
+        let beside = Scope::beside(site.from, &self.modules, &parts);
+        let near = beside.iter().find_map(|scope| self.settle(site, &parts, scope.bind(&parts)));
+        near.or_else(|| self.imported().file(site, path).map(Lead::File)).unwrap_or(found)
+    }
+
+    /// The member of the type around `site` that `path` is, or starts with where it may be a value
+    /// too, when nothing local is. Where what a type inherits is its own, and is not known, that is
+    /// unknown.
+    fn member(&self, site: Site, path: &Path) -> Option<Lead> {
+        let near = site.role == Role::Near;
+        let parts = [if near { site.near(path)? } else { path.text.clone() }];
+        let scopes = Scope::members(site.from, near);
+        scopes.iter().find_map(|scope| self.settle(site, &parts, scope.bind(&parts)))
+    }
+
+    /// What `path`, neither a member nor from the root, is at `site`, and its name in full: what
+    /// the scopes around say, else unknown, or where a path of several parts leads.
+    fn named(&self, site: Site, path: &Path) -> Option<(Name, Lead)> {
+        let imports = &site.language.imports();
         let parts = imports.split(&path.text, imports.member());
         let parts: Vec<String> =
             parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
-        let first = parts.first()?;
-        if site.from.is_local(space, first, site.at) {
+        if site.from.is_local(site.role.space()?, parts.first()?, site.at) {
             return None;
         }
-        if let Some(binding) = site.from.bindings(first).first() {
-            let found = self.imported().resolve(site.import(binding), &binding.path, &parts[1..]);
-            return Some((Name::of(imports, &binding.path, &parts[1..]), found));
+        let written = || Name::new(&path.text);
+        for scope in Scope::chain(site.from, &self.modules, &parts) {
+            let binding = scope.bind(&parts);
+            let name = binding.import().map(|one| Name::of(imports, &one.path, &parts[1..]));
+            if let Some(lead) = self.settle(site, &parts, binding) {
+                return Some((name.unwrap_or_else(written), lead));
+            }
         }
-        if let Some(found) = self.imported().beside(site.from, &parts) {
-            return Some((written(), found));
-        }
-        if let Some(found) = self.opened(site, &parts) {
-            return Some((written(), found));
-        }
-        // Declared and imported nowhere: the language has it for everyone.
-        if parts.len() == 1 {
-            return Some((written(), Lead::Unknown));
-        }
-        // What starts with no known name is named all the same: where it is, is unknown.
-        Some((written(), self.imported().resolve(site, path, &[])))
+        // Declared and imported nowhere, the language has it for everyone; what starts with no
+        // known name is named all the same, and where it is, is unknown.
+        let one = parts.len() == 1;
+        let lead = if one { Lead::Unknown } else { self.imported().resolve(site, path, &[]) };
+        Some((written(), lead))
     }
 
-    /// The member of the type around `site` that `path` starts with, when nothing local is.
-    /// Where what a type inherits is its own, and is not known, that is unknown.
-    fn near(&self, site: Site, path: &Path) -> Option<Lead> {
-        let names = site.language.imports();
-        let first = names.split(&path.text, names.member()).into_iter().next()?;
-        if site.from.is_local(Space::Value, &first, site.at) {
-            return None;
+    /// What `binding`, a scope's answer for `parts` at `site`, comes to; nothing when it is not
+    /// there.
+    fn settle(&self, site: Site, parts: &[String], binding: Binding) -> Option<Lead> {
+        match binding {
+            Binding::Unbound => None,
+            Binding::Unknown => Some(Lead::Unknown),
+            Binding::Declared(id) => Some(Lead::Declaration(id)),
+            Binding::Imported(one) => {
+                Some(self.imported().resolve(site.import(one), &one.path, &parts[1..]))
+            }
+            Binding::Opened(globs) => self.opened(site, &globs, parts),
+            Binding::Inherited => {
+                let look = |site: Site, path: &Path| {
+                    self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
+                };
+                let ancestry = Ancestry { code: &self.code, site, look: &look };
+                ancestry.above(site.from.node.id, &parts[0]).map(|whole| whole.lead)
+            }
         }
-        let at = |node: u32| Lead::Declaration(node.into());
-        if let Some(own) = site.from.member(&first) {
-            return Some(at(own));
-        }
-        if names.scope.inherited == Inherited::Nothing {
-            return None;
-        }
-        let look = |site: Site, path: &Path| {
-            self.look(site, path).and_then(|(_, found)| found.declaration()).map(u32::from)
-        };
-        let ancestry = Ancestry { code: &self.code, site, look: &look };
-        ancestry.above(site.from.node.id, &first).map(|whole| whole.lead)
     }
 
-    /// What `parts` are of what is opened around `site`: used there as if an import had named it.
-    fn opened(&self, site: Site, parts: &[String]) -> Option<Lead> {
-        let opens: Vec<&Binding> = site.from.opening(&parts[0]).collect();
-        if opens.is_empty() {
-            return None;
-        }
-        let key = (opens.iter().map(|one| kept(one)).collect(), parts.to_vec());
-        self.opened.get_or(site.from.node.file, key, || self.open_in(site, &opens, parts))
+    /// What `parts` are of what `globs`, imports of everything at `site`, give: used there as if an
+    /// import had named it.
+    fn opened(&self, site: Site, globs: &[&Import], parts: &[String]) -> Option<Lead> {
+        let key = (globs.iter().map(|one| kept(one)).collect(), parts.to_vec());
+        self.opened.get_or(site.from.node.file, key, || self.open_in(site, globs, parts))
     }
 
-    fn open_in(&self, site: Site, opens: &[&Binding], parts: &[String]) -> Option<Lead> {
+    fn open_in(&self, site: Site, opens: &[&Import], parts: &[String]) -> Option<Lead> {
         let opened =
             opens.iter().map(|open| self.imported().resolve(site.import(open), &open.path, parts));
         let (known, rest): (Vec<Lead>, Vec<Lead>) =

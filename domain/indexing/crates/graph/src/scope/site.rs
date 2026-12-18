@@ -1,6 +1,7 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{Binding, Kind, Language};
+use lang::{Binding, Here, Kind, Language, Path, Space};
+use word::path::{join, parent};
 
 use crate::{name::Role, source::Declaration};
 
@@ -85,5 +86,29 @@ impl<'a> Site<'a> {
         let said = || self.from.names().namespace.clone().unwrap_or_default();
         let home = if home.is_empty() { said() } else { home };
         home.split(separator).filter(|part| !part.is_empty()).map(str::to_owned).collect()
+    }
+
+    /// The first part of `path`, as a member of the type around: none when it is local.
+    pub(crate) fn near(self, path: &Path) -> Option<String> {
+        let names = self.language.imports();
+        let first = names.split(&path.text, names.member()).into_iter().next()?;
+        (!self.from.is_local(Space::Value, &first, self.at)).then_some(first)
+    }
+
+    /// Where a path with no root starts from, in the file of the module `home`: the module, with
+    /// those written around it in the file; the directory; or the declared namespace. None where
+    /// no file is a module.
+    pub(crate) fn start(self, home: &str) -> Option<String> {
+        Some(match self.language.imports().here {
+            Here::Module => {
+                let in_file = self.from.upward().filter(|one| one.node.kind == Kind::Module);
+                let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
+                names.reverse();
+                join(home, &names)
+            }
+            Here::Directory => parent(&self.from.file().path).to_owned(),
+            Here::Anywhere => return None,
+            Here::Namespace => home.to_owned(),
+        })
     }
 }

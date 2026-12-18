@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use lang::{Binding, Here, Kind, Path, Root};
 
-use word::path::{along, join, parent, within};
+use word::path::{along, parent, within};
 
 use crate::{
     File, Name, Origin,
@@ -118,50 +118,16 @@ impl<'i> Imported<'i, '_> {
         None
     }
 
-    /// What `parts` names around `from` in its file, or beside it in its module. Of what a function around it
-    /// declares by that name, whether it is meant there or something outside, the block it is in and where it
-    /// is written say: neither is known.
-    pub(crate) fn beside(&self, from: Declaration, parts: &[String]) -> Option<Lead> {
-        let file = from.node.file;
-        // What is in a type is not called by its name alone.
-        let around =
-            from.upward().filter(|one| !one.node.kind.is_type() && one.node.kind != Kind::Impl);
-        for one in around {
-            let own = one.around();
-            let names: Vec<&str> =
-                own.iter().copied().chain(parts.iter().map(String::as_str)).collect();
-            let Some(node) = self.code.declarations.declared.get(file, &names) else {
-                continue;
-            };
-            if one.node.kind == Kind::Module || one.node.parent.is_none() {
-                return Some(Lead::Declaration(node.into()));
-            }
-            return Some(Lead::Unknown);
-        }
-        let language = from.file().language.as_ref()?;
-        let files = self.modules.of(language)?.get(self.modules.home(file));
-        let nameless =
-            language.imports().here == Here::Namespace && self.modules.home(file).is_empty();
-        let place = Place { files: files.into(), rest: parts.to_vec() };
-        let node = if nameless { None } else { place.declared(self.code) }?;
-        Some(Lead::Declaration(node.into()))
-    }
-
-    /// What an import is of when it is of no module: something in the file itself, as in
-    /// `use Role::Name`, or a file that is no code, as in `import "./style.css"`.
-    pub(crate) fn other(&self, site: Site, path: &Path) -> Option<Lead> {
+    /// The file of the project `path`, imported at `site`, is by its path: from the directory of
+    /// the file where the language says so, else by a name the project has for it.
+    pub(crate) fn file(&self, site: Site, path: &Path) -> Option<u32> {
         let imports = &site.language.imports();
-        let parts = imports.split(&path.text, &imports.separator);
-        if let Some(found) = self.beside(site.from, &parts) {
-            return Some(found);
+        let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
+        if imports.here == Here::Directory && imports.roots.contains_key(&first) {
+            return self.file_at(site.from.file(), &path.text);
         }
-        let rooted = imports.here == Here::Directory && imports.roots.contains_key(parts.first()?);
-        let file = if rooted {
-            self.file_at(site.from.file(), &path.text)
-        } else {
-            self.aliased(site, &path.text, |path| self.code.files.get_by_path(path))
-        }?;
-        Some(Lead::File(file))
+        let file = &site.from.file().path;
+        self.aliases.find(site.language, file, &path.text, |path| self.code.files.get_by_path(path))
     }
 
     /// The file at `path` from the directory of `file`.
@@ -171,52 +137,53 @@ impl<'i> Imported<'i, '_> {
 
     /// Where `path`, written at `site`, leads; then `more` inside it.
     pub(crate) fn resolve(&self, site: Site, path: &Path, more: &[String]) -> Lead {
-        let imports = &site.language.imports();
-        let Some(place) = self.locate(site, path, more) else {
-            // Which package of the project it is of is certain, where what it names there is not:
-            // what that package offers may be there only once it is built.
-            let Some(own) =
-                self.packages.find_by_name(site.language, &site.from.file().path, &path.text)
-            else {
-                return Lead::outside(self.packages, site, &path.text);
-            };
-            let file = self.code.files.get_by_path(&own.0.path);
-            return file.map_or(Lead::Unknown, |file| Lead::file(self.code.files, file));
-        };
-        if place.rest.is_empty() && imports.here != Here::Namespace {
-            let file = place.file(site.from.node.file);
+        let Some(place) = self.locate(site, path, more) else { return self.unplaced(site, path) };
+        let (here, own) = (site.language.imports().here, place.file(site.from.node.file));
+        let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
             // A module of several files is none of them: the first only says where it is.
             let one = place.files.len() == 1;
-            return if one { Lead::file(self.code.files, file) } else { Lead::File(file) };
-        }
-        if let Some(node) = place.declared(self.code) {
-            // A module in a file is as far as a name leads that the module only passes on.
-            let module = self.code.files.nodes[node as usize].kind == Kind::Module;
-            let origins =
-                if module { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-            let id = node.into();
-            return if origins.is_empty() {
-                Lead::Declaration(id)
-            } else {
-                Lead::Passes(id, origins)
-            };
-        }
-        // A namespace can be in many files: only a declaration says which.
-        if imports.here == Here::Namespace && place.files.len() > 1 {
-            // All of it is in each of them; something in it that none declares is not known.
-            let all = place.rest.is_empty().then(|| Lead::Files(place.files.to_vec()));
-            return all.unwrap_or(Lead::Unknown);
-        }
-        // What its files pass on from others, each looked at once.
-        let file = place.file(site.from.node.file);
-        if let Some(to) = self.follow(&place, &mut Trail::default()) {
-            return Lead::Reexport(file, Passed::Declaration(to.into()));
-        }
-        let origins = self.passed(&place, &mut Trail::default());
-        if origins.is_empty() {
-            Lead::File(file)
-        } else {
-            Lead::Reexport(file, Passed::Outside(origins))
+            if one { Lead::file(self.code.files, own) } else { Lead::File(own) }
+        });
+        let declared = || place.declared(self.code).map(|node| self.declared(&place, node));
+        // A namespace can be in many files: only a declaration says which. All of it is in each of
+        // them; something in it that none declares is not known.
+        let spread = || {
+            (here == Here::Namespace && place.files.len() > 1).then(|| {
+                if place.rest.is_empty() {
+                    Lead::Files(place.files.to_vec())
+                } else {
+                    Lead::Unknown
+                }
+            })
+        };
+        whole.or_else(declared).or_else(spread).unwrap_or_else(|| self.passed_on(own, &place))
+    }
+
+    /// Where `path`, at `site`, leads where it is of no module here: which package of the project
+    /// it is of is certain, where what it names there is not, for what that package offers may be
+    /// there only once it is built; else what is outside.
+    fn unplaced(&self, site: Site, path: &Path) -> Lead {
+        let file = &site.from.file().path;
+        let Some((own, _)) = self.packages.find_by_name(site.language, file, &path.text) else {
+            return Lead::outside(self.packages, site, &path.text);
+        };
+        let file = self.code.files.get_by_path(&own.path);
+        file.map_or(Lead::Unknown, |file| Lead::file(self.code.files, file))
+    }
+
+    /// The declaration `node` that `place` has; a module in a file is as far as a name leads that
+    /// the module only passes on.
+    fn declared(&self, place: &Place, node: u32) -> Lead {
+        let module = self.code.files.nodes[node as usize].kind == Kind::Module;
+        let origins = if module { self.passed(place, &mut Trail::default()) } else { Vec::new() };
+        Lead::passes(node.into(), origins)
+    }
+
+    /// What the files of `place`, `own` among them, pass on from others, each looked at once.
+    fn passed_on(&self, own: u32, place: &Place) -> Lead {
+        match self.follow(place, &mut Trail::default()) {
+            Some(to) => Lead::Reexport(own, Passed::Declaration(to.into())),
+            None => Lead::reexport(own, self.passed(place, &mut Trail::default())),
         }
     }
 
@@ -228,17 +195,7 @@ impl<'i> Imported<'i, '_> {
         let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
         let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
         let home = self.modules.home(site.from.node.file);
-        let here = match imports.here {
-            Here::Module => {
-                let in_file = site.from.upward().filter(|one| one.node.kind == Kind::Module);
-                let mut names: Vec<String> = in_file.map(|one| one.node.name.clone()).collect();
-                names.reverse();
-                join(home, &names)
-            }
-            Here::Directory => parent(&site.from.file().path).to_owned(),
-            Here::Anywhere => return None,
-            Here::Namespace => home.to_owned(),
-        };
+        let here = site.start(home)?;
         if path.rooted {
             let found =
                 if imports.here == Here::Namespace { modules.find("", &all, 1) } else { None };
@@ -266,20 +223,11 @@ impl<'i> Imported<'i, '_> {
         };
         let aliased = || {
             let find = |path: &str| self.modules.at(site.language, path);
-            let files = self.aliased(site, &path.text, find)?;
+            let files =
+                self.aliases.find(site.language, &site.from.file().path, &path.text, find)?;
             Some(Place { files: files.into(), rest: rest.clone() })
         };
         beside.or_else(aliased).or_else(|| self.packaged(site, &parts, &rest))
-    }
-
-    /// What `find` has where `text`, named at `site`, is by a name the project has for it.
-    pub(crate) fn aliased<T: PartialEq>(
-        &self,
-        site: Site,
-        text: &str,
-        find: impl Fn(&str) -> Option<T>,
-    ) -> Option<T> {
-        self.aliases.find(site.language, &site.from.file().path, text, find)
     }
 
     /// The module at `parts` in the package they start with, or, where paths are from the
