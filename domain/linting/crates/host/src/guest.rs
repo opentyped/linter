@@ -5,6 +5,9 @@ mod files;
 pub(crate) mod module;
 pub(crate) mod modules;
 mod packages;
+mod process;
+mod program;
+mod refusal;
 mod rejection;
 pub(crate) mod run;
 
@@ -14,19 +17,19 @@ use spec::Permission;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
-use self::{code::Code, files::Files, packages::Packages};
-use crate::{bindings::opentyped::linter, layout::Layout, repository::Repository, shell::Shell};
+use self::{code::Code, files::Files, packages::Packages, process::Process};
+use crate::{bindings::opentyped::linter, layout::Layout, repository::Repository};
 
 /// A rule's module running for one check, in a sandbox: it reads the repository's files, its
 /// error stream reaches the person, and it reaches nothing else. What it asks of each interface
-/// of `rule.wit`, one part answers: its files, code, packages and shell.
+/// of `rule.wit`, the part named for it answers: its files, code, packages and process.
 pub(crate) struct Guest {
     wasi: WasiCtx,
     table: ResourceTable,
     files: Files,
     code: Code,
     packages: Packages,
-    shell: Shell,
+    process: Process,
 }
 
 impl Guest {
@@ -46,7 +49,7 @@ impl Guest {
             files: Files::new(Arc::clone(repository), Arc::clone(layout)),
             code: Code::new(Arc::clone(repository), Arc::clone(layout)),
             packages: Packages::new(Arc::clone(repository)),
-            shell: Shell::new(root, permissions),
+            process: Process::new(root, permissions),
         })
     }
 
@@ -55,12 +58,12 @@ impl Guest {
         linter::files::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.files)?;
         linter::code::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.code)?;
         linter::packages::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.packages)?;
-        linter::process::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.shell)
+        linter::process::add_to_linker::<_, HasSelf<_>>(linker, |guest| &mut guest.process)
     }
 
     /// The permissions that let a command it asked for.
     pub(crate) fn used(self) -> Vec<Permission> {
-        self.shell.used()
+        self.process.used()
     }
 }
 

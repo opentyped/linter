@@ -10,7 +10,6 @@ mod layout;
 mod lint;
 mod report;
 mod repository;
-mod shell;
 mod trust;
 
 pub use guest::{module::describe, modules::ModuleMap};
