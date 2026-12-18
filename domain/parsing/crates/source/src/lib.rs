@@ -7,11 +7,12 @@ mod languages;
 mod module;
 mod repository;
 mod root;
+pub mod runtime;
 mod tests;
 
 pub use code::{Code, Parsed, Paths};
 pub use installed::Installed;
-pub use languages::{Languages, engine};
+pub use languages::{Builtins, Languages};
 pub use module::{Address, Cache, Location, Pin, PinMap, Sha256, Store};
 pub use repository::{Files, Repository};
 pub use root::{Excerpt, Root};

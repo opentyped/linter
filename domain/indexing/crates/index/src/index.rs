@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Repository, Root};
+use source::{Cache, Code, Repository, Root, runtime};
 use store::{Declaration, Directory, Reading, Stamp, Store};
 
 use crate::{
@@ -101,7 +101,7 @@ impl Index {
         if self.store.is_of(stamp)? {
             return Ok(false);
         }
-        let graph = Graph::from(Code::of(&self.root, files, &self.cache)?);
+        let graph = Graph::from(Code::of(&self.root, files, &self.cache, &runtime::start()?)?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
         let reading = Reading { stamp, graph: &graph, documents: &texts, mentions: &mentions };

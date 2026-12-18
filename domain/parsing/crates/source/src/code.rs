@@ -7,7 +7,9 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 use word::path::within;
 
-use crate::{Cache, Installed, Languages, Root, Store, tests::Tests};
+use wasmtime::Engine;
+
+use crate::{Builtins, Cache, Installed, Languages, Root, Store, tests::Tests};
 
 /// Which files there are, and which are special.
 pub struct Paths<'a> {
@@ -46,16 +48,22 @@ pub struct Parsed {
 }
 
 impl Code {
-    /// All of `files` under `root` that was written there, in the languages a program knows by itself: what
-    /// those are read with is had from `cache`.
+    /// All of `files` under `root` that was written there, in the languages a program was built with, loaded in
+    /// `runtime`: what those are read with is had from `cache`.
     ///
     /// # Errors
     ///
     /// When a file cannot be read, or a manifest is none.
-    pub fn of(root: &Root, mut files: Vec<String>, cache: &Cache) -> Result<Self> {
+    pub fn of(
+        root: &Root,
+        mut files: Vec<String>,
+        cache: &Cache,
+        runtime: &Engine,
+    ) -> Result<Self> {
         // A repository in this one is another.
         files.retain(|path| !path.ends_with('/'));
-        let languages = Languages::known(&files, root, &Store::from(cache))?;
+        let definitions = Builtins::read()?.taking(&files);
+        let languages = Languages::load(definitions, root, &Store::from(cache), runtime)?;
         let installed = Installed::among(&root.directory, &files, &languages.all);
         let ignore = |path: &str| installed.iter().any(|one| within(&one.directory, path));
         Self::read(root, &languages, Paths { all: files, ignore: &ignore, tests: &|_| false })
@@ -76,7 +84,7 @@ impl Code {
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let scanners = ThreadLocal::new();
         let scanner = || {
-            let parser = Parser::new(&languages.engine)?;
+            let parser = Parser::new(&languages.runtime)?;
             let scanner = Scanner::new(parser, root, &languages.all, &project.packages, &tests);
             Ok::<_, Error>(RefCell::new(scanner))
         };

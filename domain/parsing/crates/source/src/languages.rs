@@ -1,29 +1,16 @@
+//! The languages code is read in.
+
+mod builtins;
+
 use std::sync::Arc;
 
-use anyhow::{Context as _, Result, anyhow, ensure};
-use include_dir::{Dir, File, include_dir};
+use anyhow::{Context as _, Result, ensure};
 use lang::{Definition, Language, Packaging};
 use packaging::Pack;
-use wasmtime::{Cache, CacheConfig, Config, Engine};
+use wasmtime::Engine;
 
-use crate::{Location, Pin, Root, Sha256, Store};
-
-/// An engine for modules, which keeps what it compiled in wasmtime's own cache.
-///
-/// # Errors
-///
-/// When there is no place for that cache.
-pub fn engine() -> Result<Engine> {
-    let engine = || {
-        let mut config = Config::new();
-        config.cache(Some(Cache::new(CacheConfig::new())?));
-        Engine::new(&config)
-    };
-    engine().map_err(|error| anyhow!("starting wasmtime: {error:#}"))
-}
-
-/// Those a program knows by itself, and where each was: what it names may be beside it.
-static KNOWN: Dir = include_dir!("$LANGUAGES");
+pub use self::builtins::Builtins;
+use crate::{Location, Pin, Root, Store};
 
 /// The languages a codebase is read in, and what knows their packages.
 #[derive(Clone)]
@@ -31,39 +18,13 @@ pub struct Languages {
     /// Each of them.
     pub all: Vec<Arc<Language>>,
     pub(crate) packs: Vec<Arc<Pack>>,
-    pub(crate) engine: Engine,
+    /// The runtime they were loaded in, which reads with them.
+    pub(crate) runtime: Engine,
 }
 
 impl Languages {
-    /// What says which languages this program knows by itself: another when one of them changes.
-    #[must_use]
-    pub fn mark() -> String {
-        Sha256::of(&KNOWN.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
-            .to_string()
-    }
-
-    /// Those this program knows by itself that some of `files` are written in: what they name is
+    /// Those of `definitions`, each with where its file is, loaded in `runtime`: what they name is
     /// had from under `root`, or from `store`.
-    ///
-    /// # Errors
-    ///
-    /// When something of one does not load.
-    pub fn known(files: &[String], root: &Root, store: &Store) -> Result<Self> {
-        let mut definitions = Vec::new();
-        for file in KNOWN.files() {
-            let name = file.path().display();
-            let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
-            let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
-            if files.iter().any(|path| definition.reads(path)) {
-                let location = Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str());
-                definitions.push((location, definition));
-            }
-        }
-        Self::load(definitions, root, store)
-    }
-
-    /// Those of `definitions`, each with where its file is: what it names is had from under `root`,
-    /// or from `store`.
     ///
     /// # Errors
     ///
@@ -72,8 +33,9 @@ impl Languages {
         definitions: Vec<(Location, Definition)>,
         root: &Root,
         store: &Store,
+        runtime: &Engine,
     ) -> Result<Self> {
-        let mut languages = Self { all: Vec::new(), packs: Vec::new(), engine: engine()? };
+        let mut languages = Self { all: Vec::new(), packs: Vec::new(), runtime: runtime.clone() };
         for (location, definition) in definitions {
             let name = &definition.name;
             let twice = languages.all.iter().any(|known| known.definition.name == *name);
@@ -99,10 +61,10 @@ impl Languages {
                 .load(root, store)
         };
         let language =
-            Language::new(&self.engine, definition, |module, sha| load(module, Some(sha)))?;
+            Language::new(&self.runtime, definition, |module, sha| load(module, Some(sha)))?;
         if let Some(Packaging { module, sha256, .. }) = language.definition.package.as_ref() {
             let pack =
-                Pack::load(&self.engine, &load(module, sha256.as_deref())?, Arc::clone(&language));
+                Pack::load(&self.runtime, &load(module, sha256.as_deref())?, Arc::clone(&language));
             self.packs.push(Arc::new(pack.with_context(|| module.clone())?));
         }
         self.all.push(language);

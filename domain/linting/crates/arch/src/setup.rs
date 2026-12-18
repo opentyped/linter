@@ -4,7 +4,10 @@ use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
-use source::{Code, Files, Installed, Languages, Location, Paths, PinMap, Store, engine};
+use source::{
+    Code, Files, Installed, Languages, Location, Paths, PinMap, Store,
+    runtime::{self, Engine},
+};
 use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
 
 use crate::{
@@ -24,6 +27,8 @@ pub struct Setup<'a> {
     spec: Spec,
     /// What the modules the spec names at an address must be.
     pins: PinMap,
+    /// What every module runs in.
+    runtime: Engine,
 }
 
 impl<'a> Setup<'a> {
@@ -35,7 +40,7 @@ impl<'a> Setup<'a> {
     pub fn locked(arch: &'a Arch) -> Result<Self> {
         let lock = arch.locked()??;
         let spec = arch.text().parse()?;
-        Ok(Self { arch, spec, pins: pins(lock.digests())? })
+        Ok(Self { arch, spec, pins: pins(lock.digests())?, runtime: runtime::start()? })
     }
 
     /// That of `arch`, with what it names as it was last locked, or as nothing is: describing and placing a file
@@ -47,7 +52,12 @@ impl<'a> Setup<'a> {
     pub fn last_locked(arch: &'a Arch) -> Result<Self> {
         let spec = arch.text().parse()?;
         let last = arch.read::<Lock>()?;
-        Ok(Self { arch, spec, pins: pins(last.iter().flat_map(Lock::digests))? })
+        Ok(Self {
+            arch,
+            spec,
+            pins: pins(last.iter().flat_map(Lock::digests))?,
+            runtime: runtime::start()?,
+        })
     }
 
     /// What is read for a check: the repository's root, its spec, the graph of its code in the languages the spec
@@ -72,7 +82,7 @@ impl<'a> Setup<'a> {
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
         let module = |rule: &Rule| self.arch.module(&self.pins, rule.source().as_str());
-        let rules = ModuleMap::load(&engine()?, repository.spec.rules(), module)?;
+        let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), module)?;
         host::lint(&repository, &rules, trust)
     }
 
@@ -104,7 +114,7 @@ impl<'a> Setup<'a> {
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
             let wasm = self.arch.module(&self.pins, rule.source().as_str())?;
-            return host::describe(&engine()?, &wasm).map(Some);
+            return host::describe(&self.runtime, &wasm).map(Some);
         }
         for found in self.definitions() {
             let (_, language) = found?;
@@ -162,7 +172,8 @@ impl<'a> Setup<'a> {
         let located = |found: Result<(&str, _)>| found.map(|(at, one)| (Location::from(at), one));
         let definitions = self.definitions().map(located).collect::<Result<_>>()?;
         let (root, store) = (&self.arch.root, &Store::from(&self.arch.cache));
-        let languages = Languages::load(definitions, root, store).context("arch.spec")?;
+        let languages =
+            Languages::load(definitions, root, store, &self.runtime).context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
         let seen: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
         refuse(&Installed::among(&root.directory, &seen, &languages.all))?;
