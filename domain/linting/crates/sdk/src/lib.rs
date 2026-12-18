@@ -24,7 +24,7 @@
 pub mod bindings;
 mod code;
 mod declaration;
-mod dependency;
+pub mod dependency;
 mod file;
 pub mod filter;
 mod finding;
@@ -55,7 +55,7 @@ pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use config::{Config, Level, Value};
 pub use declaration::{Declaration, Id, Param, Signature};
-pub use dependency::{Dependency, Need, Source};
+pub use dependency::Dependency;
 pub use file::{File, Instance, Instances, Package, Unit};
 pub use filter::Filter;
 pub use finding::Finding;

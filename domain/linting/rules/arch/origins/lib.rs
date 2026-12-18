@@ -5,7 +5,7 @@
 //! origins "registry" "directory"
 //! ```
 
-use sdk::{Config, Dependency, Finding, Path, Place, Programs, Repository, Source, Verdict};
+use sdk::{Config, Dependency, Finding, Path, Place, Programs, Repository, Verdict, dependency};
 
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
@@ -37,14 +37,16 @@ fn taken<'a>(
 }
 
 /// What the spec calls `source`, and how to say where that is; nothing when it is not known.
-fn origin(source: &Source) -> Option<(&'static str, &str)> {
+fn origin(source: &dependency::Source) -> Option<(&'static str, &str)> {
     match source {
-        Source::Registry => Some((ALL[0], "the registry")),
-        Source::Directory(path) => Some((ALL[1], path.text())),
-        Source::Address(address) => Some((ALL[2], address)),
+        dependency::Source::Registry => Some((ALL[0], "the registry")),
+        dependency::Source::Directory(path) => Some((ALL[1], path.text())),
+        dependency::Source::Address(address) => Some((ALL[2], address)),
         // Nothing above says where: that is what is wrong, whatever is allowed.
-        Source::Inherited(_) => Some(("", "a manifest above, which does not say")),
-        Source::Project | Source::Workspace | Source::Unknown => None,
+        dependency::Source::Inherited(_) => Some(("", "a manifest above, which does not say")),
+        dependency::Source::Project
+        | dependency::Source::Workspace
+        | dependency::Source::Unknown => None,
     }
 }
 
