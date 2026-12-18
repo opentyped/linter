@@ -11,10 +11,11 @@ import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
 import { Search } from "./panel/search";
 import { Strays } from "./panel/stray";
-import type { Grouping, Tie } from "./repo/box";
+import type { Grouping } from "./repo/box";
 import * as home from "./repo/home";
 import { arrange, type Layout } from "./repo/layout";
 import { check, type File, load, type Problem, type Repo } from "./repo/read";
+import type { Tie } from "./repo/tie";
 import { hues, theme } from "./theme";
 
 export function App() {

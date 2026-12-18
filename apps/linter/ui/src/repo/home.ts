@@ -1,7 +1,8 @@
 // Where a file belongs: the package it is in, or one that has more to do with it.
 
-import { type Box, tally } from "./box";
+import type { Box } from "./box";
 import type { File, Repo } from "./read";
+import { tally } from "./tie";
 
 /**
  * The box of the package `files` are in, as the map is grouped: the outermost that holds the first
