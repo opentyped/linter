@@ -62,17 +62,18 @@ impl Location {
         }
     }
 
-    /// Makes the directory, where it is not there, with a `.gitignore` that hides the index from Git, unless there
-    /// is one: it is made of what is there, and made again.
+    /// Makes the directory, where it is not there, and a `.gitignore` that hides the index and what is kept beside
+    /// it from Git, unless there is one: it is made of the code, and made again.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
     pub(crate) fn prepare(&self) -> Result<()> {
         fs::create_dir_all(self.directory())?;
-        let unseen = self.directory().join(".gitignore");
-        if !unseen.exists() {
-            fs::write(&unseen, "*.db*\n").with_context(|| unseen.display().to_string())?;
+        let ignore = self.directory().join(".gitignore");
+        if !ignore.exists() {
+            let own = format!("{}*\n", Store::FILE);
+            fs::write(&ignore, own).with_context(|| ignore.display().to_string())?;
         }
         Ok(())
     }
