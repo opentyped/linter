@@ -4,7 +4,7 @@
 use std::{path::PathBuf, sync::OnceLock};
 
 use anyhow::Result;
-use arch::{Arch, Trust};
+use arch::{Accepted, Arch, Trust};
 use source::{Cache, Files};
 use store::{file, note};
 
@@ -106,7 +106,7 @@ impl Spec {
     ///
     /// When what is accepted does not read.
     pub(crate) fn accepted(&self) -> Result<usize> {
-        Ok(self.arch.kept.accepted()?.map_or(0, |accepted| accepted.problems.len()))
+        Ok(self.arch.kept.read::<Accepted>()?.map_or(0, |accepted| accepted.problems.len()))
     }
 }
 

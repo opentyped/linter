@@ -125,8 +125,9 @@ impl Command {
             }
             Self::Accept {} => {
                 let arch = open()?;
-                let accepted = arch.check(&arch.kept.locked()?, Trust::Programs)?.accepted();
-                arch.kept.accept(&accepted)?;
+                let accepted =
+                    arch.check(arch.kept.locked()?.digests(), Trust::Programs)?.accepted();
+                arch.kept.save(&accepted)?;
                 Answer::Text(format!("{} problems are accepted", accepted.problems.len()))
             }
             Self::Forget {} => {
@@ -134,7 +135,7 @@ impl Command {
                 let mut checked = arch.judge(Trust::Programs)?;
                 checked.report.findings.clear();
                 let left = checked.accepted();
-                arch.kept.accept(&left)?;
+                arch.kept.save(&left)?;
                 Answer::Text(format!("{} problems are still accepted", left.problems.len()))
             }
             Self::Upgrade {} => Answer::Text(offer::upgrade(directory, cache)?),

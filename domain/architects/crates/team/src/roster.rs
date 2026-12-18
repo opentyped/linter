@@ -1,7 +1,7 @@
 use std::fmt;
 
 use anyhow::Result;
-use arch::Accepted;
+use arch::{Accepted, Stored as _};
 
 use crate::{
     Architect, Rule, Status, Subject, Team,

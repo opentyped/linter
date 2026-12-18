@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock, locate};
+use arch::{Accepted, Arch, Lock, Stored, locate};
 use graph::{Graph, Target};
 use spec::{Chain, File, Files, Layers, Spec};
 
@@ -17,7 +17,7 @@ type Placed<'a> = (&'a str, Option<String>);
 
 /// All that the spec of `arch` does not say of its files, and what it says of none.
 pub(crate) fn answer(arch: &Arch, max: usize) -> Result<String> {
-    let repository = arch.repository(&arch.kept.locked()?)?;
+    let repository = arch.repository(arch.kept.locked()?.digests())?;
     let (spec, files) = (&repository.spec, &repository.graph.files);
     // What the spec itself is kept in is nothing to describe.
     let own = [Spec::FILE, Lock::FILE, Accepted::FILE];

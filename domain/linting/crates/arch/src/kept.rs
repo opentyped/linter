@@ -5,9 +5,7 @@ use std::{fs, io::ErrorKind, path::PathBuf};
 
 use anyhow::{Context as _, Result, ensure};
 use source::{Cache, digest, is_remote};
-use spec::{Lock, Spec};
-
-use crate::Accepted;
+use spec::{DigestMap, Lock, Spec, Stored};
 
 /// The spec as it is written, and what is beside it.
 pub struct Kept {
@@ -32,21 +30,19 @@ impl Kept {
     ///
     /// When it is not, or the spec changed since.
     pub fn locked(&self) -> Result<Lock> {
-        let text = fs::read_to_string(self.root.join(Lock::FILE));
-        let lock = Lock::parse(&text.context("there is no arch.lock: run `linter lock`")?)?;
-        let same = lock.spec == digest(self.text.as_bytes());
+        let lock: Lock = self.read()?.context("there is no arch.lock: run `linter lock`")?;
+        let same = lock.spec().to_string() == digest(self.text.as_bytes());
         ensure!(same, "arch.spec changed since it was locked: run `linter lock` if it is meant");
         Ok(lock)
     }
 
-    /// What it was last locked to, whatever its spec was then; nothing when it never was.
+    /// What each URL answered when it was last locked, whatever its spec was then; none when it never was.
     ///
     /// # Errors
     ///
     /// When `arch.lock` is there, but does not read.
-    pub fn last(&self) -> Result<Lock> {
-        let text = self.read(Lock::FILE)?;
-        Ok(text.as_deref().map(Lock::parse).transpose()?.unwrap_or_default())
+    pub fn last(&self) -> Result<DigestMap> {
+        Ok(self.read::<Lock>()?.map(|lock| lock.digests().clone()).unwrap_or_default())
     }
 
     /// What it would be locked to now: the spec as it is, each URL as `known` has it, and
@@ -55,18 +51,18 @@ impl Kept {
     /// # Errors
     ///
     /// When the spec does not read, or a URL does not answer.
-    pub(crate) fn current(&self, cache: &Cache, known: &Lock) -> Result<Lock> {
+    pub(crate) fn current(&self, cache: &Cache, known: &DigestMap) -> Result<Lock> {
         let spec = self.spec()?;
-        let mut lock = Lock { spec: digest(self.text.as_bytes()), ..Lock::default() };
+        let mut digests = DigestMap::default();
         let urls = spec.modules().map(spec::Module::location).filter(|module| is_remote(module));
-        for module in urls {
-            let sha256 = match known.modules.get(module) {
-                Some(sha256) => sha256.clone(),
-                None => cache.download(module)?,
+        for url in urls {
+            let digest = match known.get(url) {
+                Some(digest) => digest.clone(),
+                None => cache.download(url)?.parse()?,
             };
-            lock.modules.insert(module.to_owned(), sha256);
+            digests.keep(url, digest);
         }
-        Ok(lock)
+        Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
     }
 
     /// Writes its spec in the one form it has, when it is in another; whether it was.
@@ -103,31 +99,22 @@ impl Kept {
         Ok(&self.text)
     }
 
-    /// Locks it to `lock`.
+    /// What is kept in its file of `T`; nothing when there is none.
     ///
     /// # Errors
     ///
-    /// When `arch.lock` cannot be written.
-    pub fn lock(&self, lock: &Lock) -> Result<()> {
-        self.write(Lock::FILE, &lock.text()?)
+    /// When it is there, but cannot be read, or does not read as a `T`.
+    pub fn read<T: Stored>(&self) -> Result<Option<T>> {
+        self.text_of(T::FILE)?.as_deref().map(str::parse).transpose()
     }
 
-    /// What was accepted, when something was.
+    /// Keeps `file` as its file of `T`.
     ///
     /// # Errors
     ///
-    /// When `arch.accepted` is there, but does not read.
-    pub fn accepted(&self) -> Result<Option<Accepted>> {
-        self.read(Accepted::FILE)?.as_deref().map(Accepted::parse).transpose()
-    }
-
-    /// Keeps `view` as what was accepted.
-    ///
-    /// # Errors
-    ///
-    /// When `arch.accepted` cannot be written.
-    pub fn accept(&self, accepted: &Accepted) -> Result<()> {
-        self.write(Accepted::FILE, &accepted.text())
+    /// When it cannot be written.
+    pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
+        self.write(T::FILE, &file.to_string())
     }
 
     /// Writes `text` as its file called `name`.
@@ -138,7 +125,7 @@ impl Kept {
     }
 
     /// The text of its file called `name`; nothing when there is none.
-    fn read(&self, name: &str) -> Result<Option<String>> {
+    fn text_of(&self, name: &str) -> Result<Option<String>> {
         match fs::read_to_string(self.root.join(name)) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),

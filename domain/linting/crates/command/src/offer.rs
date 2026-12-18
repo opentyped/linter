@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Lock};
+use arch::{Arch, DigestMap};
 use arch::{Catalog, Entry, Example, Subject};
 use serde::Serialize;
 use source::Cache;
@@ -179,13 +179,13 @@ pub(crate) fn format(arch: &mut Arch) -> Result<String> {
 /// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
 /// was locked already stays so, unless all is asked for `anew`.
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
-    let mut known = if anew { Lock::default() } else { arch.kept.last()? };
+    let mut known = if anew { DigestMap::default() } else { arch.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
     let offered = Catalog::own()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
     for Entry { url, sha256, .. } in offered {
         if let Some(sha256) = sha256 {
-            known.modules.entry(url).or_insert(sha256);
+            known.keep(&url, sha256.parse()?);
         }
     }
-    arch.kept.lock(&arch.current(&known)?)
+    arch.kept.save(&arch.current(&known)?)
 }
