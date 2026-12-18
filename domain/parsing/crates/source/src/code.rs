@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::BTreeMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Error, Result};
 use lang::{Declaration, Kind, Language, Lines, Parser, Unit};
-use manifest::{Package, Packages, Project};
+use packaging::{Package, Packages, Project};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 use word::path::within;

@@ -47,7 +47,7 @@ twin!(graph::Kind <=> Kind: File, Module, Class, Struct, Union, Interface, Trait
     EnumMember, TypeAlias, Function, Method, Field, Constant, Variable, Macro);
 twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Literal, Comment);
 twin!(spec::Level => Level: Std, External, Domain, Entrypoint);
-twin!(manifest::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
+twin!(packaging::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
 impl From<spec::Place> for Place {
     fn from(place: spec::Place) -> Self {
@@ -59,35 +59,35 @@ impl From<spec::Place> for Place {
     }
 }
 
-impl From<&manifest::Requirement> for Version {
-    fn from(requirement: &manifest::Requirement) -> Self {
+impl From<&packaging::Requirement> for Version {
+    fn from(requirement: &packaging::Requirement) -> Self {
         match requirement {
-            manifest::Requirement::Unsaid => Self::Unsaid,
-            manifest::Requirement::Unknown => Self::Unknown,
-            manifest::Requirement::Said(range) => Self::Is(range.clone()),
+            packaging::Requirement::Unsaid => Self::Unsaid,
+            packaging::Requirement::Unknown => Self::Unknown,
+            packaging::Requirement::Said(range) => Self::Is(range.clone()),
         }
     }
 }
 
-impl From<&manifest::Source> for Source {
-    fn from(source: &manifest::Source) -> Self {
+impl From<&packaging::Source> for Source {
+    fn from(source: &packaging::Source) -> Self {
         match source {
-            manifest::Source::Registry => Self::Registry,
-            manifest::Source::Member => Self::Project,
-            manifest::Source::Linked => Self::Together,
-            manifest::Source::Local(path) => Self::Directory(path.clone()),
-            manifest::Source::Address(address) => Self::Address(address.clone()),
-            manifest::Source::Inherited(name) => Self::Inherited(name.clone()),
-            manifest::Source::Unknown => Self::Unknown,
+            packaging::Source::Registry => Self::Registry,
+            packaging::Source::Member => Self::Project,
+            packaging::Source::Linked => Self::Together,
+            packaging::Source::Local(path) => Self::Directory(path.clone()),
+            packaging::Source::Address(address) => Self::Address(address.clone()),
+            packaging::Source::Inherited(name) => Self::Inherited(name.clone()),
+            packaging::Source::Unknown => Self::Unknown,
         }
     }
 }
 
-impl From<&manifest::Dependency> for Dependency {
-    fn from(one: &manifest::Dependency) -> Self {
+impl From<&packaging::Dependency> for Dependency {
+    fn from(one: &packaging::Dependency) -> Self {
         Self {
             called: one.called.text().map(str::to_owned),
-            renamed: matches!(one.called, manifest::Name::Given(_)),
+            renamed: matches!(one.called, packaging::Name::Given(_)),
             package: one.package.clone(),
             version: (&one.requirement).into(),
             purpose: one.purpose.map(Purpose::from),

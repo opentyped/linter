@@ -1,6 +1,7 @@
 //! Made from `package.wit`.
 #![allow(missing_docs, clippy::all, clippy::pedantic, reason = "generated")]
 
+// linter:allow once -- both ends of one contract name it, and neither may use the other
 wasmtime::component::bindgen!({
     path: "../../package.wit",
     world: "packager",

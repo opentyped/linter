@@ -27,7 +27,7 @@ impl Host for Packages {
         let package = package(&self.0.graph, &manifest);
         let needs = package.into_iter().flat_map(|package| &package.manifest.dependencies);
         // What it does not need itself is there to be named, and for nothing to be said of.
-        let needs = needs.filter(|one| one.purpose != Some(manifest::Purpose::Indirect));
+        let needs = needs.filter(|one| one.purpose != Some(packaging::Purpose::Indirect));
         needs.map(Dependency::from).collect()
     }
 
@@ -46,7 +46,7 @@ impl Host for Packages {
         let inherited = package.into_iter().flat_map(|package| &package.inherits);
         let workspaces = inherited.map(|at| &graph.workspaces[*at]);
         let offers = |workspace: &graph::Workspace| {
-            let offer = |offer: &manifest::Offer| {
+            let offer = |offer: &packaging::Offer| {
                 let what = Dependency::from(&offer.dependency);
                 (workspace.path.clone(), Offer { name: offer.name.clone(), what })
             };

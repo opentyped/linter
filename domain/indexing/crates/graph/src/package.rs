@@ -4,7 +4,7 @@ use std::{cmp::Reverse, collections::HashMap};
 
 use itertools::Itertools as _;
 use lang::Language;
-use manifest::{Dependency, Package, Settings, Source, Visibility};
+use packaging::{Dependency, Package, Settings, Source, Visibility};
 use word::path::starts;
 
 use crate::File;

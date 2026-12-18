@@ -2,7 +2,7 @@
 
 use lang::DeclarationId;
 
-use manifest::Source;
+use packaging::Source;
 use word::path::starts;
 
 use super::Site;

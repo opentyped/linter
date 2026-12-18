@@ -11,7 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 graph.workspace = true
-manifest.workspace = true
+packaging.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true

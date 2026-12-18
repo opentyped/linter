@@ -7,7 +7,7 @@ use std::{collections::HashMap, slice};
 
 use crate::Node;
 use lang::{DeclarationId, Language, Names, Start};
-use manifest::{Dependency, Package, Purpose, Settings, Source};
+use packaging::{Dependency, Package, Purpose, Settings, Source};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use word::path::{along, join, parent, within};
 
