@@ -88,14 +88,14 @@ impl Declarations {
     /// what it takes and returns, whether it is public, and test code.
     fn describe(&mut self, text: Text, matches: &Matches) {
         let types = ParamTypes::of(text, matches);
-        // Several patterns may say the same: it is said once.
+        // Several patterns may say the same: it is said once of a node.
         let mut once = HashSet::new();
         for (one, capture, node) in matches.said() {
-            // `a, b int` are two parameters in one syntax.
-            let what = if capture == Capture::Param { one.get(Capture::Name) } else { None };
+            // `a, b int` are two parameters in one syntax: a parameter is known by its name.
+            let subject = if capture == Capture::Param { one.get(Capture::Name) } else { None };
+            let subject = subject.unwrap_or(node).id();
             let at = self.said_of(one, capture, node);
-            let Some(at) = at.filter(|at| once.insert((*at, what.unwrap_or(node).id(), capture)))
-            else {
+            let Some(at) = at.filter(|at| once.insert((*at, subject, capture))) else {
                 continue;
             };
             let declaration = &mut self.all[at.index()].declaration;
