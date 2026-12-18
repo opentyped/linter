@@ -7,7 +7,7 @@ use word::path::{join, parent, within};
 
 use crate::Name;
 use crate::pack::opentyped::packages::manifests;
-use crate::{ancestry::Ancestry, exports::Exports, lead::Lead, membership::Membership};
+use crate::{ancestry::Ancestry, exports::Exports, membership::Membership};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -59,7 +59,7 @@ impl Package {
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
     pub fn offered(&self, name: &str) -> Vec<String> {
-        self.exports.lead(name).map(Lead::paths).unwrap_or_default()
+        self.exports.paths(name).unwrap_or_default()
     }
 
     /// Whether it has nothing for others but what it says.

@@ -1,18 +1,18 @@
 //! Names that are looked through together.
 
-use crate::{lead::Lead, mapping::Mapping};
+use crate::mapping::Mapping;
 
 /// Mappings, in the order they are preferred where two fit as well.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Mappings(Vec<Mapping>);
 
 impl Mappings {
-    /// Where the one that fixes most of `text` leads, of two that fix as much the first; none
+    /// The paths of the one that fixes most of `text`, of two that fix as much the first; none
     /// when none is for it.
-    pub(crate) fn lead(&self, text: &str) -> Option<Lead> {
+    pub(crate) fn paths(&self, text: &str) -> Option<Vec<String>> {
         let fitting = self.0.iter().filter_map(|one| Some((one.name.fit(text)?, one)));
         let (fit, one) = fitting.rev().max_by_key(|(fit, _)| fit.fixed)?;
-        Some(one.lead.with(fit.capture))
+        Some(one.paths(fit.capture))
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -47,7 +47,7 @@ mod tests {
             ("@", &["a/../b"]),
             ("@/own/*", &[]),
         ]);
-        let lead = |text| all.lead(text).map(|lead| lead.paths().join(" "));
+        let lead = |text| all.paths(text).map(|paths| paths.join(" "));
         assert_eq!(lead("@/b/c").as_deref(), Some("src/b/c"));
         assert_eq!(lead("@/ui/c").as_deref(), Some("ui/c old/c/c.js"));
         // Of two that fix as much, the first.

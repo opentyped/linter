@@ -8,7 +8,6 @@ mod contract;
 mod coverage;
 mod exports;
 mod glob;
-mod lead;
 mod location;
 mod manifests;
 mod mapping;

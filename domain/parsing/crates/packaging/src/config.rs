@@ -7,8 +7,8 @@ use word::path::{along, parent, starts};
 
 use crate::pack::mapper::opentyped::packages::mappings::{self as said, File};
 use crate::{
-    Pack, Package, Project, coverage::Coverage, glob::Glob, lead::Lead, location::Location,
-    mapping::Mapping, mappings::Mappings,
+    Pack, Package, Project, coverage::Coverage, glob::Glob, location::Location, mapping::Mapping,
+    mappings::Mappings,
 };
 
 /// What holds for the files below an alias file, with what it extends. Paths are from the root.
@@ -115,7 +115,7 @@ impl Config {
     /// leads, or else below `base`.
     pub(crate) fn paths(&self, text: &str) -> Vec<String> {
         let below = || self.base.iter().map(|base| along(base, text)).collect();
-        self.names.lead(text).map_or_else(below, Lead::paths)
+        self.names.paths(text).unwrap_or_else(below)
     }
 }
 

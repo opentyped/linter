@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use word::path::along;
 
-use crate::{Entry, lead::Lead, mapping::Mapping, mappings::Mappings};
+use crate::{Entry, mapping::Mapping, mappings::Mappings};
 
 /// The names a package offers after its own, the package itself the empty one.
 #[derive(Clone, Debug)]
@@ -30,8 +30,8 @@ impl Exports {
     }
 
     /// Where `name` leads, when it is offered.
-    pub(crate) fn lead(&self, name: &str) -> Option<Lead> {
-        self.mappings.lead(name)
+    pub(crate) fn paths(&self, name: &str) -> Option<Vec<String>> {
+        self.mappings.paths(name)
     }
 
     pub(crate) const fn is_closed(&self) -> bool {
