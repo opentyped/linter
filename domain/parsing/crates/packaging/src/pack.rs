@@ -17,7 +17,7 @@ use contract::{
     PACKAGER,
     aliaser::{Aliaser, AliaserPre},
     aliases::{Coverage, Settings},
-    manifests::Fit,
+    manifests::{Fit, Manifest},
     packager::{Packager, PackagerPre},
 };
 
@@ -52,7 +52,7 @@ impl Pack {
     /// When it is none, or was built for another version of the contract, or reads alias files as
     /// another contract says.
     pub fn load(engine: &Engine, wasm: &[u8], language: Arc<Language>) -> Result<Self> {
-        let component = Component::new(engine, wasm).map_err(|error| anyhow!("{error:#}"));
+        let component = Component::new(engine, wasm).map_err(|error| told(&error));
         let component = component.context("is not a pack")?;
         versioned(engine, &component)?;
         let link = || -> wasmtime::Result<_> {
@@ -61,8 +61,7 @@ impl Pack {
             let module = linker.instantiate_pre(&component)?;
             Ok((PackagerPre::new(module.clone())?, module))
         };
-        let (packager, module) =
-            link().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
+        let (packager, module) = link().map_err(|error| told(&error)).context("is not a pack")?;
         let aliaser = aliaser(engine, module)?;
         Ok(Self { language, engine: engine.clone(), packager, aliaser })
     }
@@ -88,11 +87,7 @@ impl Pack {
 
     /// What the manifest that is `text` says, with the texts of those it inherits from `above`,
     /// the nearest first.
-    pub(crate) fn manifest(
-        &self,
-        text: &str,
-        above: &[String],
-    ) -> Result<contract::manifests::Manifest> {
+    pub(crate) fn manifest(&self, text: &str, above: &[String]) -> Result<Manifest> {
         let said = self.call(|module, store| module.call_manifest(store, text, above))?;
         said.map_err(|error| anyhow!(error))
     }
@@ -116,7 +111,7 @@ impl Pack {
         let module = aliaser.instantiate(&mut store);
         let said =
             module.and_then(|module: Aliaser| module.call_alias_file(&mut store, name, text));
-        let said = said.map_err(|error| anyhow!("{error:#}"))?;
+        let said = said.map_err(|error| told(&error))?;
         said.map_err(|error| anyhow!(error))
     }
 
@@ -131,7 +126,7 @@ impl Pack {
     ) -> Result<T> {
         let mut store = self.store();
         let module = self.packager.instantiate(&mut store);
-        module.and_then(|module| ask(&module, &mut store)).map_err(|error| anyhow!("{error:#}"))
+        module.and_then(|module| ask(&module, &mut store)).map_err(|error| told(&error))
     }
 }
 
@@ -161,8 +156,13 @@ fn aliaser(engine: &Engine, module: InstancePre<Wasi>) -> Result<Option<AliaserP
     if component.exports(engine).all(|(name, _)| PACKAGER.contains(&name)) {
         return Ok(None);
     }
-    let aliaser = AliaserPre::new(module).map_err(|error| anyhow!("{error:#}"));
+    let aliaser = AliaserPre::new(module).map_err(|error| told(&error));
     aliaser.map(Some).context("was built for another contract")
+}
+
+/// `error` of the runtime as one message, with what it was in: a person reads all of it.
+fn told(error: &wasmtime::Error) -> anyhow::Error {
+    anyhow!("{error:#}")
 }
 
 /// What an alias file says that says nothing.
