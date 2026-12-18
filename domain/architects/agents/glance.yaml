@@ -11,7 +11,7 @@ brief: |
   2. Then look: `outline` each file, `show` what you need. For each, say what it really holds, in one sentence.
   3. Compare the two. Where the first sentence was wrong, the path misleads; where it was right but vague, the path
      says too little; where several things of different kinds share one directory, it is a bucket.
-  4. Read each type and function with its path, as one phrase: `graph::name::Terms`, `scope::Binding::Imported`.
+  4. Read each type and function with its path, as one phrase: `shop::order::Line`, `cart::Item::Reserved`.
      Where the phrase is not true, or a word means two things across the code, or a name needs the code to be
      understood, say so.
   5. `note` each, on the file or the thing it is about: what the path promised, what it holds, and the path and names
