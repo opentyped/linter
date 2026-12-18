@@ -2,7 +2,6 @@
 //! grammar loaded.
 
 mod anchor;
-mod bare;
 mod grammar;
 mod home;
 mod inheritance;
@@ -12,6 +11,7 @@ mod nesting;
 mod packaging;
 mod query;
 mod scope;
+mod spelling;
 mod typing;
 
 use std::{fmt, str::FromStr};
@@ -20,8 +20,8 @@ use serde::Deserialize;
 
 pub(crate) use self::query::Query;
 pub use self::{
-    anchor::Anchor, bare::Bare, grammar::Grammar, home::Home, inheritance::Inheritance,
-    modules::ModuleSystem, naming::Naming, nesting::Nesting, packaging::Packaging, scope::Scope,
+    anchor::Anchor, grammar::Grammar, home::Home, inheritance::Inheritance, modules::ModuleSystem,
+    naming::Naming, nesting::Nesting, packaging::Packaging, scope::Scope, spelling::Spelling,
     typing::Typing,
 };
 use crate::Kind;

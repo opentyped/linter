@@ -40,7 +40,7 @@ fn namespaces(source: Source, matches: &Matches) -> Vec<String> {
 
 /// What `source` calls things itself that it exports by another name, or by none.
 fn exports(source: Source, matches: &Matches) -> ExportMap {
-    let nameless = source.language.definition.imports.names.nameless.as_deref();
+    let nameless = source.language.definition.imports.spelling.nameless.as_deref();
     let exported = |(one, own): (&Match, _)| {
         let name = one.get(Capture::Alias).map(|alias| source.text(alias));
         let name = name.or_else(|| one.get(Capture::Nameless).and(nameless))?;

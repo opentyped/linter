@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use super::{Anchor, Home, Naming, Scope};
+use super::{Anchor, Home, Scope, Spelling};
 
 /// How an import becomes a file.
 #[derive(Debug, Deserialize)]
@@ -32,29 +32,29 @@ pub struct ModuleSystem {
     /// What a name may be besides what is imported by it.
     #[serde(default)]
     pub scope: Scope,
-    /// How an import gives names.
-    #[serde(default)]
-    pub names: Naming,
+    /// How an import's text is spelled. The file's word is `names`.
+    #[serde(default, rename = "names")]
+    pub spelling: Spelling,
 }
 
 impl ModuleSystem {
     /// What comes between an imported name and what is inside it.
     #[must_use]
     pub fn member(&self) -> &str {
-        self.names.member.as_deref().unwrap_or(&self.separator)
+        self.spelling.member.as_deref().unwrap_or(&self.separator)
     }
 
     /// `name` without its generic arguments.
     #[must_use]
     pub fn plain<'a>(&self, name: &'a str) -> &'a str {
-        let start = self.names.generics.as_ref();
+        let start = self.spelling.generics.as_ref();
         start.and_then(|start| name.split_once(start.as_str())).map_or(name, |(name, _)| name)
     }
 
     /// Of how many others the generic `name` is as written, where that tells it from others.
     #[must_use]
     pub fn arity(&self, name: &str) -> Option<usize> {
-        let start = self.names.generics.as_ref().filter(|_| self.scope.types.arity)?;
+        let start = self.spelling.generics.as_ref().filter(|_| self.scope.types.arity)?;
         let Some((_, rest)) = name.split_once(start.as_str()) else { return Some(0) };
         let mut depth = 0;
         let parts = rest.chars().filter(|letter| {
