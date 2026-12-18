@@ -75,3 +75,17 @@ fn a_spec_that_cannot_be_written_leaves_no_lock() -> Result<()> {
     assert!(!place.join("arch/arch.lock").exists());
     Ok(())
 }
+
+#[test]
+fn a_spec_above_is_named() -> Result<()> {
+    let place = repository("below")?;
+    create_dir_all(place.join("arch"))?;
+    write(place.join("arch/arch.spec"), "")?;
+    create_dir_all(place.join("app"))?;
+    write(place.join("app/main.js"), "export const two = 2;\n")?;
+    let refused = Arch::init(&place.join("app"), &built(entries()?)?, &Cache::own()?);
+    let said = refused.err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(said.ends_with(&place.canonicalize()?.display().to_string()), "{said}");
+    assert!(!place.join("app/arch").exists());
+    Ok(())
+}

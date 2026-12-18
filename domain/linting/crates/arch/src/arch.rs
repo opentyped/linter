@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use source::{Cache, Files, Folder, Modules, digest, is_remote};
 use spec::{Added, Digest, DigestMap, Draft, Lock, Module, Quoted, Source, Spec, Stored};
 
@@ -64,11 +64,15 @@ impl Arch {
     ///
     /// # Errors
     ///
-    /// When there is one, no file is in a language of `catalog`, or what it names cannot be had.
+    /// When there is one here or above, no file is in a language of `catalog`, or what it names cannot be had.
     pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
-        ensure!(!directory.join(Spec::FILE).exists(), "there is an {} already", Spec::FILE);
+        let kept = |above: &Path| above.join(Spec::FILE).exists();
+        if let Some(Folder { root, .. }) = Folder::find(&directory, kept)? {
+            ensure!(root != directory, "there is an {} already", Spec::FILE);
+            bail!("there is an {} above, in {}", Spec::FILE, root.display());
+        }
         let Files { all, .. } = Files::of(&directory)?;
         let text = beginning(&all, catalog)?;
         let folder = Folder { root: directory.clone(), directory };

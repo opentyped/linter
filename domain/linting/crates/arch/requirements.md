@@ -37,11 +37,12 @@ the architects (the architects a spec names, the rules that run programs, how ma
 
 ## Beginning
 
-- Where there is no spec (else: `there is an arch/arch.spec already`), a beginning names each language of the catalog
-  whose endings a file here has (`main.js` gives JavaScript), then the rules `cycles` and `versions` and their checks
-  (`cycles "files"`, `versions`), then comments saying that layers come next, after `linter add uses`, and that
-  what is wrong today may be accepted with `linter accept`, as a person decides. No file in a language of the
-  catalog is an error: `no file here is in a language of v0.1.4`; a rule not in the catalog too.
+- Where there is no spec, here or above as far as a repository is looked for (else: `there is an arch/arch.spec
+  already`, or of one above, `there is an arch/arch.spec above, in <root>`), a beginning names each language of the
+  catalog whose endings a file here has (`main.js` gives JavaScript), then the rules `cycles` and `versions` and
+  their checks (`cycles "files"`, `versions`), then comments saying that layers come next, after `linter add uses`,
+  and that what is wrong today may be accepted with `linter accept`, as a person decides. No file in a language of
+  the catalog is an error: `no file here is in a language of v0.1.4`; a rule not in the catalog too.
 - The beginning is written only when asked: when what it names cannot be fetched, nothing is left behind, not even
   `arch/`, and beginning again is possible.
 
