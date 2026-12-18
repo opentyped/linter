@@ -19,6 +19,21 @@ pub(crate) struct Part {
     pub(crate) files: Vec<String>,
 }
 
+impl Part {
+    /// The code in `directory`, as one part; none when it has none.
+    pub(crate) fn directory(index: &Index, directory: &str) -> Result<Option<Self>> {
+        let directory = directory.trim_end_matches('/');
+        let files = file::db::under(&index.store, directory)?;
+        let files: Vec<String> = files
+            .iter()
+            .filter(|file| !file.test && file.language.is_some())
+            .map(|file| file.path.clone())
+            .collect();
+        let says = format!("what is in `{directory}`");
+        Ok((!files.is_empty()).then(|| Self { name: directory.to_owned(), says, files }))
+    }
+}
+
 /// The parts of a codebase: the innermost layers of its spec, or, where there is none, the directories at the
 /// top.
 pub(crate) fn parts(arch: Option<&Arch>, index: &Index) -> Result<Vec<Part>> {

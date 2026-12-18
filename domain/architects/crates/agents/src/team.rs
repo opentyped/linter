@@ -142,11 +142,7 @@ impl Team {
             self.root.display(),
             list(&one.tools)
         ));
-        parts.extend(part.map(|part| {
-            format!(
-                "Your part is {part}. Look at nothing else: others have the rest, at the same time."
-            )
-        }));
+        parts.extend(part.map(|part| format!("Your part is {part}. Look at nothing else.")));
         parts.push(one.ends());
         if !missing.is_empty() {
             parts.push(format!(

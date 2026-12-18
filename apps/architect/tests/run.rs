@@ -60,10 +60,11 @@ fn an_agent_is_told_its_part() -> Result<()> {
     let (_, told) = run(&place, &["told", "slop", "--part", "bank"])?;
     assert!(told.contains("Your part is what is in `bank`.") && told.contains("`note`"), "{told}");
     let (code, wrong) = run(&place, &["told", "slop", "--part", "nowhere"])?;
-    assert!(
-        code == Some(1) && wrong.contains("there is no part `nowhere`: `bank`, `shop`"),
-        "{wrong}"
-    );
+    let none = "there is no part `nowhere`, nor code in a directory so called: `bank`, `shop`";
+    assert!(code == Some(1) && wrong.contains(none), "{wrong}");
+    // Any directory with code is one too.
+    let (_, told) = run(&place, &["told", "slop", "--part", "bank/"])?;
+    assert!(told.contains("Your part is what is in `bank`."), "{told}");
     let (_, report) = run(&place, &["told", "report"])?;
     assert!(report.contains("Your answer is the report"), "{report}");
     let (code, early) = run(&place, &["told", "layout"])?;

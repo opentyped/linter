@@ -71,7 +71,14 @@ impl Team {
     pub(crate) fn part(&self, index: &Index, name: &str) -> Result<Part> {
         let parts = parts(self.arch(), index)?;
         let found = parts.into_iter().find(|part: &Part| part.name == name);
-        found.with_context(|| format!("there is no part `{name}`: {}", parts_named(self, index)))
+        let found = found.map_or_else(|| Part::directory(index, name), |part| Ok(Some(part)))?;
+        let none = || {
+            format!(
+                "there is no part `{name}`, nor code in a directory so called: {}",
+                parts_named(self, index)
+            )
+        };
+        found.with_context(none)
     }
 }
 

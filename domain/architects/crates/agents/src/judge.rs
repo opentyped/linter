@@ -29,7 +29,7 @@ pub enum Judge {
     Architect {
         /// What it is called.
         name: String,
-        /// The part of the code it is to look at, as the plan names it; all of it without one.
+        /// The part of the code it is to look at: as the plan names it, or a directory; all of it without one.
         #[serde(default)]
         part: Option<String>,
     },
