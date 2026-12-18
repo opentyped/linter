@@ -26,18 +26,22 @@ impl Spec {
         // What is above the first, and apart from it, is about all of it: it stays at the top.
         let (head, own) = first.rsplit_once("\n\n").map_or(("", first), |(head, own)| (head, own));
         let mut out = String::new();
-        between_into(&mut out, &format!("{head}\n\n"), 0, false);
+        between_into(&mut out, &format!("{head}\n\n"), 0);
         let first = nodes.first().map(|node| std::ptr::from_ref(*node));
         nodes.sort_by_key(|node| place(node.name().value()));
         let mut last = None;
         for node in nodes {
             let here = place(node.name().value());
             let above = if first == Some(std::ptr::from_ref(node)) { own } else { leading(node) };
-            node_into(&mut out, node, above, 0, last.is_some_and(|last| last != here));
+            // A section is apart from the one before it, and the comments above its first line go with that line.
+            if last.is_some_and(|last| last != here) {
+                gap(&mut out);
+            }
+            node_into(&mut out, node, above, 0);
             last = Some(here);
         }
         let end = document.format().map(|it| it.trailing.as_str()).unwrap_or_default();
-        between_into(&mut out, end, 0, false);
+        between_into(&mut out, end, 0);
         // A file ends in one line break, and not in a line between.
         Ok(format!("{}\n", out.trim_end()))
     }
@@ -59,9 +63,9 @@ fn leading(node: &KdlNode) -> &str {
     node.format().map(|it| it.leading.as_str()).unwrap_or_default()
 }
 
-/// Adds `node`, `depth` blocks in, with what is `above` it; after a line of its own when `apart`.
-fn node_into(out: &mut String, node: &KdlNode, above: &str, depth: usize, apart: bool) {
-    between_into(out, above, depth, apart);
+/// Adds `node`, `depth` blocks in, with what is `above` it.
+fn node_into(out: &mut String, node: &KdlNode, above: &str, depth: usize) {
+    between_into(out, above, depth);
     let line = line(node);
     let indent = INDENT.repeat(depth);
     out.push_str(&wrapped(&words(node), &indent));
@@ -74,10 +78,10 @@ fn node_into(out: &mut String, node: &KdlNode, above: &str, depth: usize, apart:
             None => {
                 out.push_str(" {\n");
                 for child in children.nodes() {
-                    node_into(out, child, leading(child), depth + 1, false);
+                    node_into(out, child, leading(child), depth + 1);
                 }
                 let end = children.format().map(|it| it.trailing.as_str()).unwrap_or_default();
-                between_into(out, end, depth + 1, false);
+                between_into(out, end, depth + 1);
                 // A block ends where its last line is.
                 while out.ends_with("\n\n") {
                     out.pop();
@@ -154,8 +158,8 @@ fn inline(children: &KdlDocument) -> Option<String> {
 }
 
 /// Adds the comments in `text`, which is between two things, `depth` blocks in. A line between stays, as one,
-/// but at the start of a block; one is there in any case before the next when `apart`.
-fn between_into(out: &mut String, text: &str, depth: usize, apart: bool) {
+/// but at the start of a block.
+fn between_into(out: &mut String, text: &str, depth: usize) {
     let indent = INDENT.repeat(depth);
     let mut lines: Vec<&str> = text.split('\n').map(str::trim).collect();
     // What is after the last line break is no line: the indentation of what comes next.
@@ -172,7 +176,7 @@ fn between_into(out: &mut String, text: &str, depth: usize, apart: bool) {
         blank = false;
         out.extend([indent.as_str(), line, "\n"]);
     }
-    if blank || apart {
+    if blank {
         gap(out);
     }
 }

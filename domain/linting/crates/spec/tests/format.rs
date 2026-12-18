@@ -53,3 +53,10 @@ fn a_spec_has_one_form() -> Result<()> {
     assert_eq!(before.layers.len(), after.layers.len());
     Ok(())
 }
+
+#[test]
+fn a_comment_stays_above_the_first_line_of_its_section() -> Result<()> {
+    let formatted = Spec::format("language \"a\"\n// The rules.\nrule \"x\" \"y\"\n")?;
+    assert_eq!(formatted, "language \"a\"\n\n// The rules.\nrule \"x\" \"y\"\n");
+    Ok(())
+}
