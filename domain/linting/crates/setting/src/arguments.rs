@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Value, read::Read, refusal::Fault};
+use crate::{Value, mark::Mark, refusal::Fault};
 
 /// The values written after a line's name, in order. They are read as a whole: asking for any is asking for all.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -8,19 +8,19 @@ use crate::{Value, read::Read, refusal::Fault};
 pub(crate) struct Arguments {
     values: Vec<Value>,
     #[serde(skip)]
-    read: Read,
+    mark: Mark,
 }
 
 impl From<Vec<Value>> for Arguments {
     fn from(values: Vec<Value>) -> Self {
-        Self { values, read: Read::default() }
+        Self { values, mark: Mark::default() }
     }
 }
 
 impl Arguments {
     /// All of them, as written.
     pub(crate) fn values(&self) -> &[Value] {
-        self.read.set();
+        self.mark.set();
         &self.values
     }
 
@@ -41,6 +41,6 @@ impl Arguments {
 
     /// The first of them, when they were never asked for.
     pub(crate) fn unread(&self) -> Option<&Value> {
-        self.values.first().filter(|_| !self.read.is_set())
+        self.values.first().filter(|_| !self.mark.is_set())
     }
 }
