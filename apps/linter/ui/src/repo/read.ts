@@ -1,4 +1,4 @@
-// The repository as `linter-view` tells it.
+// The repository as the server tells it: its map, and what is wrong with it.
 
 import type * as map from "./map";
 import type { Finding, Report } from "./report";

@@ -17,23 +17,23 @@ import { Search } from "./view/panel/search";
 export function App() {
   const [repo, setRepo] = useState<Repo | null>(null);
   const [problems, setProblems] = useState<Problem[] | null>(null);
-  const [wrong, setWrong] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const look = useCallback(() => {
-    const fail = (error: unknown) => {
-      setWrong(String(error));
+    const showError = (reason: unknown) => {
+      setError(String(reason));
     };
-    load().then(setRepo, fail);
+    load().then(setRepo, showError);
     // The rules take as long as the tools the spec has them run: the map does not wait.
-    check().then(setProblems, fail);
+    check().then(setProblems, showError);
   }, []);
   useEffect(look, [look]);
-  const again = () => {
-    setWrong(null);
+  const reload = () => {
+    setError(null);
     setProblems(null);
     look();
   };
-  if (wrong !== null) return <pre className="wrong">{wrong}</pre>;
-  return repo && <Look repo={repo} problems={problems} onReload={again} />;
+  if (error !== null) return <pre className="wrong">{error}</pre>;
+  return repo && <Look repo={repo} problems={problems} onReload={reload} />;
 }
 
 // The address says what is looked at: `#clusters`, `#src/main.rs`, `#sdk/graph`.
