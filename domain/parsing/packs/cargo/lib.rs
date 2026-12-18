@@ -2,15 +2,11 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Fit, Manifest, Offer, Pack, Parent, Place, Purpose, Reach, Replacement,
+    Dependency, Entry, Fit, Key, Manifest, Offer, Pack, Parent, Place, Purpose, Reach, Replacement,
     Source, Text, Version, Workspace,
-    toml::{at, rows, said, texts},
+    toml::{Item, Root},
 };
 use semver::{Version as Exact, VersionReq};
-use toml::{
-    Spanned,
-    de::{DeTable, DeValue},
-};
 
 /// The tables that list what a package needs, at the top or for one target.
 const TABLES: [(&str, Purpose); 3] = [
@@ -25,26 +21,28 @@ struct Cargo;
 impl Pack for Cargo {
     /// What the manifest that is `text` says.
     fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = DeValue::Table(DeTable::parse(text.content())?.into_inner());
+        let document = Root::read(text)?;
+        let document = document.item();
+        let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
         // What a macro needs is run when others are built, and is in none of them.
-        let is_macro = at(&document, "lib.proc-macro").and_then(DeValue::as_bool) == Some(true);
+        let is_macro = document.at(&["lib", "proc-macro"]).and_then(Item::boolean) == Some(true);
         let purpose = |purpose: Purpose| match purpose {
             Purpose::Use if is_macro => Purpose::Build,
             purpose => purpose,
         };
         let dependencies = TABLES.iter().flat_map(|(table, of)| {
-            let targets = at(&document, "target").into_iter().flat_map(|all| rows(text, all));
+            let targets = document.at(&["target"]).into_iter().flat_map(Item::entries);
             // Which it is of two that differ is for who builds it.
-            let some = targets.flat_map(|(.., target)| listed(text, target, table));
+            let some = targets.flat_map(|(_, target)| listed(target, table));
             let some = some.map(|one| Dependency { version: Version::Unknown, ..one });
-            let all = listed(text, &document, table).chain(some);
+            let all = listed(document, table).chain(some);
             all.map(|one| one.of(purpose(*of))).collect::<Vec<_>>()
         });
-        let name = said(&document, "package.name").map(written);
-        let library = said(&document, "lib.name").map(str::to_owned);
-        let (roots, entries) = roots(&document);
-        let workspace = at(&document, "workspace");
-        let parent = match said(&document, "package.workspace") {
+        let name = text_at(&["package", "name"]).map(written);
+        let library = text_at(&["lib", "name"]).map(str::to_owned);
+        let (roots, entries) = roots(document);
+        let workspace = document.at(&["workspace"]);
+        let parent = match text_at(&["package", "workspace"]) {
             Some(path) => Parent::At(Place { path: path.to_owned(), name: None, version: None }),
             None if workspace.is_none() => Parent::Nearest,
             None => Parent::None,
@@ -53,20 +51,21 @@ impl Pack for Cargo {
             // Code calls a package as its library, which is called as the package if not said.
             called: library.or_else(|| name.clone()),
             parent,
-            workspace: workspace.map(|workspace| together(text, workspace)),
+            workspace: workspace.map(together),
             roots,
             programs: vec!["src/bin".to_owned()],
             entries,
             dependencies: dependencies.collect(),
             reach: Reach::Needed,
-            version: match at(&document, "package.version") {
-                Some(DeValue::String(version)) => Version::Is(version.to_string()),
-                Some(_) => Version::Unknown,
+            version: match document.at(&["package", "version"]) {
+                Some(version) => {
+                    version.text().map_or(Version::Unknown, |it| Version::Is(it.to_owned()))
+                }
                 None => Version::Is("0.0.0".to_owned()),
             },
             ..Manifest::new(name)
         }
-        .replacing(patched(text, &document)))
+        .replacing(patched(document)))
     }
 
     /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
@@ -81,28 +80,26 @@ impl Pack for Cargo {
 pack::module!(Cargo);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
-fn together(text: &Text, workspace: &DeValue) -> Workspace {
-    let out = texts(workspace, "exclude");
-    let out = out.flat_map(|path| [format!("!{path}"), format!("!{path}/**")]);
-    let packages = std::iter::once("**".to_owned()).chain(out).chain(texts(workspace, "members"));
-    let offers = listed(text, workspace, TABLES[0].0);
+fn together(workspace: Item) -> Workspace {
+    let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
+    let out = texts("exclude").flat_map(|path| [format!("!{path}"), format!("!{path}/**")]);
+    let members = texts("members").map(str::to_owned);
+    let packages = std::iter::once("**".to_owned()).chain(out).chain(members);
+    let offers = listed(workspace, TABLES[0].0);
     let offers = offers.map(|what| Offer { name: what.called.clone().unwrap_or_default(), what });
     Workspace { offers: offers.collect(), ..Workspace::new(packages) }
 }
 
 /// `[patch.crates-io]`, or of another place packages are taken from.
-fn patched<'a>(
-    text: &'a Text,
-    document: &'a DeValue<'a>,
-) -> impl Iterator<Item = Replacement> + use<'a> {
-    let registries = at(document, "patch").into_iter().flat_map(move |all| rows(text, all));
-    registries.flat_map(move |(registry, _, packages)| {
-        let published = registry == "crates-io";
-        rows(text, packages).map(move |(name, line, how)| Replacement {
+fn patched(document: Item) -> impl Iterator<Item = Replacement> {
+    let registries = document.at(&["patch"]).into_iter().flat_map(Item::entries);
+    registries.flat_map(|(registry, packages)| {
+        let published = registry.name == "crates-io";
+        packages.entries().map(move |(key, how)| Replacement {
             // One of another place is not told from the rest by its name.
             of: if published { Version::Unsaid } else { Version::Unknown },
             fitting: true,
-            by: dependency(name, line, how),
+            by: dependency(key, how),
         })
     })
 }
@@ -114,53 +111,50 @@ fn written(name: &str) -> String {
 
 /// `src`, and wherever else a library or program is said to start; the library's file, when it
 /// is said.
-fn roots(document: &DeValue) -> (Vec<String>, Vec<Entry>) {
+fn roots(document: Item) -> (Vec<String>, Vec<Entry>) {
     let mut roots = vec!["src".to_owned()];
-    let programs = at(document, "bin").and_then(DeValue::as_array).into_iter().flatten();
-    let programs = programs.map(Spanned::get_ref);
-    for path in at(document, "lib").into_iter().chain(programs).filter_map(|it| said(it, "path")) {
+    let programs = document.at(&["bin"]).into_iter().flat_map(Item::items);
+    let starts = document.at(&["lib"]).into_iter().chain(programs);
+    for path in starts.filter_map(|it| it.at(&["path"])?.text()) {
         let root = path.rsplit_once('/').map_or("", |(root, _)| root).to_owned();
         roots.extend(Some(root).filter(|root| !roots.contains(root)));
     }
-    let library = said(document, "lib.path").into_iter();
+    let library = document.at(&["lib", "path"]).and_then(Item::text).into_iter();
     let entry = |path: &str| Entry { name: String::new(), path: path.to_owned() };
     (roots, library.map(entry).collect())
 }
 
 /// What the table called `table` in `value` says is needed.
-fn listed<'a>(
-    text: &'a Text,
-    value: &'a DeValue<'a>,
-    table: &str,
-) -> impl Iterator<Item = Dependency> + use<'a> {
-    let rows = at(value, table).into_iter().flat_map(move |table| rows(text, table));
-    rows.map(|(name, line, how)| dependency(name, line, how))
+fn listed<'a>(value: Item<'a>, table: &str) -> impl Iterator<Item = Dependency> + use<'a> {
+    let rows = value.at(&[table]).into_iter().flat_map(Item::entries);
+    rows.map(|(key, how)| dependency(key, how))
 }
 
 /// `name = "1"`, or `name = { package = "other", version = "1", git = "…" }`.
-fn dependency(name: &str, line: u32, how: &DeValue) -> Dependency {
-    let inherits = at(how, "workspace").and_then(DeValue::as_bool) == Some(true);
-    let source = match (said(how, "git"), said(how, "path")) {
-        _ if inherits => Source::Inherited(written(name)),
+fn dependency(key: Key, how: Item) -> Dependency {
+    let said = |name: &str| how.at(&[name]).and_then(Item::text);
+    let inherits = how.at(&["workspace"]).and_then(Item::boolean) == Some(true);
+    let source = match (said("git"), said("path")) {
+        _ if inherits => Source::Inherited(written(key.name)),
         (Some(address), _) => Source::Address(address.to_owned()),
         (_, Some(path)) => Source::Directory(path.to_owned()),
         _ => Source::Registry,
     };
-    let other = said(how, "package");
+    let other = said("package");
     Dependency {
-        called: Some(written(name)),
+        called: Some(written(key.name)),
         renamed: other.is_some(),
-        version: match Version::read(how.as_str().or_else(|| said(how, "version"))) {
+        version: match Version::read(how.text().or_else(|| said("version"))) {
             // Any: only what is inherited has it from above.
             Version::Unsaid if !inherits => Version::Unknown,
             // One of another registry is another package.
-            _ if said(how, "registry").is_some() => Version::Unknown,
+            _ if said("registry").is_some() => Version::Unknown,
             said => said,
         },
         source,
-        optional: at(how, "optional").and_then(DeValue::as_bool) == Some(true),
+        optional: how.at(&["optional"]).and_then(Item::boolean) == Some(true),
         // As it is published, and named in a spec; code calls it as `called` says.
-        ..Dependency::new(other.unwrap_or(name), line)
+        ..Dependency::new(other.unwrap_or(key.name), key.line.into())
     }
 }
 

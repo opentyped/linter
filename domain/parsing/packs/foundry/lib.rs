@@ -2,8 +2,10 @@
 //! <https://getfoundry.sh/projects/dependencies/#remapping-dependencies>
 
 use anyhow::Result;
-use pack::{Alias, Aliasing, Covers, Pack, Spot, Text};
-use toml::{Table, Value};
+use pack::{
+    Alias, Aliasing, Covers, Pack, Spot, Text,
+    toml::{Item, Root},
+};
 
 /// Foundry, which knows names of paths and no manifest.
 struct Foundry;
@@ -14,10 +16,9 @@ impl Pack for Foundry {
     fn names(name: &str, text: &Text) -> Result<Aliasing> {
         let settings = name == "foundry.toml";
         let lines: Vec<String> = if settings {
-            let settings: Table = text.content().parse()?;
-            let own = settings.get("profile").and_then(|all| all.get("default"));
-            let own = own.and_then(|own| own.get("remappings")).and_then(Value::as_array);
-            own.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+            let settings = Root::read(text)?;
+            let own = settings.item().at(&["profile", "default", "remappings"]);
+            own.into_iter().flat_map(Item::texts).map(str::to_owned).collect()
         } else {
             text.content().lines().map(str::to_owned).collect()
         };

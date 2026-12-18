@@ -5,25 +5,27 @@
 use anyhow::Result;
 use pack::{
     Dependency, Manifest, Pack, Purpose, Replacement, Source, Text, Version, Workspace,
-    toml::{at, rows, said, texts},
+    toml::{Item, Root},
 };
-use toml::de::{DeTable, DeValue};
 
 /// Lists of requirements. Who takes the package may ask for what is optional.
-const LISTS: [(&str, Purpose); 3] = [
-    ("build-system.requires", Purpose::Build),
-    ("project.dependencies", Purpose::Use),
-    ("tool.uv.dev-dependencies", Purpose::Development),
+// linter:allow once -- each manager has tables of its own, and some share a name
+const LISTS: [(&[&str], Purpose); 3] = [
+    (&["build-system", "requires"], Purpose::Build),
+    (&["project", "dependencies"], Purpose::Use),
+    (&["tool", "uv", "dev-dependencies"], Purpose::Development),
 ];
 
 /// Tables of such lists.
-const GROUPS: [(&str, Purpose); 2] =
-    [("project.optional-dependencies", Purpose::Use), ("dependency-groups", Purpose::Development)];
+const GROUPS: [(&[&str], Purpose); 2] = [
+    (&["project", "optional-dependencies"], Purpose::Use),
+    (&["dependency-groups"], Purpose::Development),
+];
 
 /// Poetry's own tables, from before there was a standard.
-const POETRY: [(&str, Purpose); 2] = [
-    ("tool.poetry.dependencies", Purpose::Use),
-    ("tool.poetry.dev-dependencies", Purpose::Development),
+const POETRY: [(&[&str], Purpose); 2] = [
+    (&["tool", "poetry", "dependencies"], Purpose::Use),
+    (&["tool", "poetry", "dev-dependencies"], Purpose::Development),
 ];
 
 /// Python's packagers, as `pyproject.toml` says.
@@ -32,25 +34,28 @@ struct Pyproject;
 impl Pack for Pyproject {
     /// What the manifest that is `text` says.
     fn manifest(text: &Text, _: &[Text]) -> Result<Manifest> {
-        let document = DeValue::Table(DeTable::parse(text.content())?.into_inner());
-        let workspace = at(&document, "tool.uv.workspace").map(|workspace| {
-            let out = texts(workspace, "exclude").map(|path| format!("!{path}"));
-            let mut workspace = Workspace::new(texts(workspace, "members").chain(out));
+        let document = Root::read(text)?;
+        let document = document.item();
+        let workspace = document.at(&["tool", "uv", "workspace"]).map(|workspace| {
+            let texts = |key| workspace.at(&[key]).into_iter().flat_map(Item::texts);
+            let out = texts("exclude").map(|path| format!("!{path}"));
+            let mut workspace = Workspace::new(texts("members").map(str::to_owned).chain(out));
             // Those of the root are for all that do not say it themselves.
-            let sources = at(&document, SOURCES).into_iter().flat_map(|all| rows(text, all));
+            let sources = document.at(SOURCES).into_iter().flat_map(Item::entries);
             let sources =
-                sources.flat_map(|(name, line, how)| sourced(text, &named(name, line), how));
+                sources.flat_map(|(key, how)| sourced(&named(key.name, key.line.into()), how));
             workspace.instead.extend(sources.map(Replacement::from));
             workspace
         });
-        let instead = at(&document, "tool.uv.override-dependencies").into_iter();
-        let instead = instead.flat_map(|all| listed(text, all)).map(Replacement::from);
-        let name = said(&document, "project.name").or_else(|| said(&document, "tool.poetry.name"));
+        let instead = document.at(&["tool", "uv", "override-dependencies"]).into_iter();
+        let instead = instead.flat_map(listed).map(Replacement::from);
+        let text_at = |steps: &[&str]| document.at(steps).and_then(Item::text);
+        let name = text_at(&["project", "name"]).or_else(|| text_at(&["tool", "poetry", "name"]));
         Ok(Manifest {
             // `PyYAML` is `yaml` in code, and only an installed one says so.
             called: None,
             roots: vec![String::new(), "src".to_owned()],
-            dependencies: needed(text, &document),
+            dependencies: needed(document),
             workspace,
             ..Manifest::new(name.map(normal))
         }
@@ -61,42 +66,41 @@ impl Pack for Pyproject {
 pack::module!(Pyproject);
 
 /// All that `document` needs, in whichever table it is said.
-fn needed(text: &Text, document: &DeValue) -> Vec<Dependency> {
+fn needed(document: Item) -> Vec<Dependency> {
     let mut all = Vec::new();
     for (list, purpose) in LISTS {
-        let list = at(document, list).into_iter().flat_map(|list| listed(text, list));
+        let list = document.at(list).into_iter().flat_map(listed);
         all.extend(list.map(|one| one.of(purpose)));
     }
     for (name, purpose) in GROUPS {
         // An extra is what who takes the package may ask for.
         let optional = name == GROUPS[0].0;
-        let groups = at(document, name).into_iter().flat_map(|groups| rows(text, groups));
-        let lists = groups.flat_map(|(.., list)| listed(text, list));
+        let groups = document.at(name).into_iter().flat_map(Item::entries);
+        let lists = groups.flat_map(|(_, list)| listed(list));
         all.extend(lists.map(|one| Dependency { optional, ..one.of(purpose) }));
     }
     let stated = all.len();
-    let groups = at(document, "tool.poetry.group").into_iter().flat_map(|all| rows(text, all));
-    // linter:allow once -- each manager has tables of its own, and some share a name
-    let groups = groups.filter_map(|(.., group)| Some((at(group, "dependencies")?, GROUPS[1].1)));
-    let tables = POETRY.iter().filter_map(|(table, of)| Some((at(document, table)?, *of)));
+    let groups = document.at(&["tool", "poetry", "group"]).into_iter().flat_map(Item::entries);
+    let groups = groups.filter_map(|(_, group)| Some((group.at(&["dependencies"])?, GROUPS[1].1)));
+    let tables = POETRY.iter().filter_map(|(table, of)| Some((document.at(table)?, *of)));
     for (table, purpose) in tables.chain(groups) {
         // Python itself is no package.
-        for (name, line, how) in rows(text, table).filter(|(name, ..)| *name != "python") {
-            let own = named(name, line).of(purpose);
+        for (key, how) in table.entries().filter(|(key, _)| key.name != "python") {
+            let own = named(key.name, key.line.into()).of(purpose);
             let same =
                 |one: &Dependency| (&one.package, one.purpose) == (&own.package, own.purpose);
             match all[..stated].iter().position(same) {
                 // What the standard table has too is only told more of here.
-                Some(at) => all[at] = sourced(text, &all[at], how).swap_remove(0),
-                None => all.extend(sourced(text, &own, how)),
+                Some(at) => all[at] = sourced(&all[at], how).swap_remove(0),
+                None => all.extend(sourced(&own, how)),
             }
         }
     }
     // uv says apart where one is taken from.
-    let sources = at(document, SOURCES);
-    let source = |name: &str| rows(text, sources?).find(|(one, ..)| normal(one) == name);
+    let sources = document.at(SOURCES);
+    let source = |name: &str| sources?.entries().find(|(key, _)| normal(key.name) == name);
     let each = all.into_iter().flat_map(|one| match source(&one.package) {
-        Some((.., how)) => sourced(text, &one, how),
+        Some((_, how)) => sourced(&one, how),
         None => vec![one],
     });
     each.collect()
@@ -114,46 +118,41 @@ fn named(name: &str, line: u32) -> Dependency {
 }
 
 /// Where uv says what is taken from where.
-const SOURCES: &str = "tool.uv.sources";
+const SOURCES: &[&str] = &["tool", "uv", "sources"];
 
 /// `one`, from where `how`, a version or a table, says; from each of several, by where it runs:
 /// one at least.
-fn sourced(text: &Text, one: &Dependency, how: &DeValue) -> Vec<Dependency> {
-    if let DeValue::Array(several) = how {
-        let each = several.iter().flat_map(|how| {
-            let line = text.line_of(how.span().start).into();
-            sourced(text, &Dependency { line, ..one.clone() }, how.get_ref())
-        });
-        let each: Vec<_> =
-            each.map(|one| Dependency { version: Version::Unknown, ..one }).collect();
-        return if each.is_empty() { vec![one.clone()] } else { each };
+fn sourced(one: &Dependency, how: Item) -> Vec<Dependency> {
+    let each = how
+        .items()
+        .flat_map(|how| sourced(&Dependency { line: how.line().into(), ..one.clone() }, how));
+    let each: Vec<_> = each.map(|one| Dependency { version: Version::Unknown, ..one }).collect();
+    if !each.is_empty() {
+        return each;
     }
-    let said = |key| said(how, key);
+    let said = |key| how.at(&[key]).and_then(Item::text);
     let source = match (said("git").or_else(|| said("url")), said("path")) {
-        _ if at(how, "workspace").and_then(DeValue::as_bool) == Some(true) => Source::Project,
+        _ if how.at(&["workspace"]).and_then(Item::boolean) == Some(true) => Source::Project,
         (Some(address), _) => Source::Address(address.to_owned()),
         (_, Some(path)) => Source::Directory(path.to_owned()),
         // Another registry.
         _ => one.source.clone(),
     };
-    let version = match how.as_str().or_else(|| said("version")) {
+    let version = match how.text().or_else(|| said("version")) {
         // Only somewhere: elsewhere it may be another.
         _ if said("markers").or_else(|| said("python")).is_some() => Version::Unknown,
         Some(version) => Version::read(Some(version)),
         None => one.version.clone(),
     };
     // Poetry's extras.
-    let optional = one.optional || at(how, "optional").and_then(DeValue::as_bool) == Some(true);
+    let optional = one.optional || how.at(&["optional"]).and_then(Item::boolean) == Some(true);
     vec![Dependency { source, version, optional, ..one.clone() }]
 }
 
 /// What the list `value` says is needed. What is not text includes another group, which is there
 /// itself.
-fn listed<'a>(text: &'a Text, value: &'a DeValue<'a>) -> impl Iterator<Item = Dependency> {
-    let list = value.as_array().into_iter().flatten();
-    list.filter_map(|one| {
-        Some(dependency(one.get_ref().as_str()?, text.line_of(one.span().start).into()))
-    })
+fn listed(value: Item) -> impl Iterator<Item = Dependency> {
+    value.items().filter_map(|one| Some(dependency(one.text()?, one.line().into())))
 }
 
 /// `requests[socks]>=2; os_name == "nt"` or `name @ https://…`:
