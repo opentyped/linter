@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder};
-use store::{Declaration, Directory, Reading, Store};
+use store::{Declaration, Directory, Reading, Stamp, Store};
 
 use crate::{
     answer::Status,
@@ -92,18 +92,18 @@ impl Index {
         let mut files = Files::of(root)?.all;
         files.retain(|path| !self.location.holds(path));
         let fingerprint = Fingerprint::of(root, &files, self.has_model())?;
-        if self.store.is_of(fingerprint.as_ref())? {
+        let stamp = Stamp::from(fingerprint.as_ref());
+        if self.store.is_of(stamp)? {
             return Ok(false);
         }
         // Of several programs that ask at once, one reads the code, and the others wait for what it finds.
         let _lock = Lock::take(&self.location)?;
-        if self.store.is_of(fingerprint.as_ref())? {
+        if self.store.is_of(stamp)? {
             return Ok(false);
         }
         let graph = Graph::from(Code::of(root, files, &self.cache)?);
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
-        let stamp = fingerprint.as_ref();
         let reading = Reading { stamp, graph: &graph, documents: &texts, mentions: &mentions };
         self.store.keep(&reading, self.model()?)?;
         Ok(true)

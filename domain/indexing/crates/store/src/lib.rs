@@ -8,16 +8,14 @@ mod code;
 mod database;
 mod note;
 mod notes;
-mod reading;
 mod search;
 mod store;
 
 pub use code::{
     Declaration, Declarations, Dependent, Directory, File, Files, Line, Mention, Mentions, Reach,
-    Span, Target, Usage, Usages, declaration,
+    Reading, Span, Stamp, Target, Usage, Usages, declaration,
 };
 pub use note::Note;
 pub use notes::Notes;
-pub use reading::Reading;
 pub use search::Encoder;
 pub use store::Store;

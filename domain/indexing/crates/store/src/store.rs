@@ -3,8 +3,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::{
-    Notes, Reading,
-    code::{Declaration, Declarations, DigestMap, Files, Mentions, Reach, Stamp, Usages},
+    Notes,
+    code::{Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, Stamp, Usages},
     database::Database,
     search::{Embeddings, Encoder, Fusion, Postings, TextMap},
 };
@@ -41,8 +41,8 @@ impl Store {
     /// # Errors
     ///
     /// When it cannot be read.
-    pub fn is_of(&self, stamp: &str) -> Result<bool> {
-        self.database.read(|on| Stamp::from(stamp).is_kept(on))
+    pub fn is_of(&self, stamp: Stamp) -> Result<bool> {
+        self.database.read(|on| stamp.is_kept(on))
     }
 
     /// Keeps the code as `reading` has it: what was read before goes, but for what `encoder` made of a text that
@@ -64,7 +64,7 @@ impl Store {
             if let Some(encoder) = encoder {
                 Embeddings::update(on, encoder, &TextMap::from(documents))?;
             }
-            Stamp::from(stamp).keep(on)
+            stamp.keep(on)
         })
     }
 
