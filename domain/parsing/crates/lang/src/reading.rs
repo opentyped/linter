@@ -7,9 +7,9 @@ mod declarations;
 mod error;
 mod exports;
 mod imports;
+mod links;
 mod locals;
 mod matches;
-mod names;
 mod namespaces;
 mod params;
 mod pieces;
@@ -26,9 +26,9 @@ use self::{
     error::error,
     exports::exports,
     imports::imports,
+    links::links,
     locals::locals,
     matches::{Match, Matches},
-    names::names,
     namespaces::namespaces,
     params::ParamTypes,
     pieces::pieces,
@@ -54,7 +54,7 @@ pub(crate) fn read(
     let test_code = test_code(&matches, |node| declarations.declares(node));
     Unit {
         pieces: pieces(definition, text, &matches, &declarations),
-        names: names(definition, text, &matches, &declarations, &test_code),
+        links: links(definition, text, &matches, &declarations, &test_code),
         locals: locals(text, &matches, &declarations),
         exports: exports(definition, text, &matches),
         namespaces: namespaces(definition, text, &matches),

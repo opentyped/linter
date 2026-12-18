@@ -5,16 +5,16 @@ pub mod declaration;
 mod exports;
 pub mod import;
 mod include;
+mod links;
 pub mod locals;
 mod name;
-mod names;
 pub mod piece;
 pub mod reference;
 mod renumber;
 
 pub use self::{
-    comment::Comment, exports::ExportMap, include::Include, locals::LocalMap, name::Name,
-    names::Names, renumber::Renumber,
+    comment::Comment, exports::ExportMap, include::Include, links::Links, locals::LocalMap,
+    name::Name, renumber::Renumber,
 };
 use crate::{Declaration, Piece};
 
@@ -26,8 +26,8 @@ pub struct Unit {
     pub declarations: Vec<Declaration>,
     /// Its code, in the order it starts.
     pub pieces: Vec<Piece>,
-    /// What it names.
-    pub names: Names,
+    /// What it links to.
+    pub links: Links,
     /// The names its declarations give of their own.
     pub locals: LocalMap,
     /// What it exports by another name.
@@ -47,7 +47,7 @@ impl Renumber for Unit {
         Self {
             declarations: self.declarations.after(first),
             pieces: self.pieces.after(first),
-            names: self.names.after(first),
+            links: self.links.after(first),
             locals: self.locals.after(first),
             ..self
         }

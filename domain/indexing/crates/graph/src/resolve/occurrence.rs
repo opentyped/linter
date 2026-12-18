@@ -4,7 +4,7 @@ use lang::{
     DeclarationId, Import, Reference,
     text::Point,
     unit::{
-        Name, Names,
+        Links, Name,
         import::Binding,
         reference::{Role, Start},
     },
@@ -18,12 +18,12 @@ pub(crate) enum Occurrence<'a> {
 }
 
 impl<'a> Occurrence<'a> {
-    /// Those `names` has, in the order they are written: an import before what code names at
+    /// Those `links` has, in the order they are written: an import before what code names at
     /// the same place.
-    pub(crate) fn all(names: &'a Names) -> Vec<Self> {
-        let imports = names.imports.iter().map(Self::Import);
+    pub(crate) fn all(links: &'a Links) -> Vec<Self> {
+        let imports = links.imports.iter().map(Self::Import);
         let mut all: Vec<Self> =
-            imports.chain(names.references.iter().map(Self::Reference)).collect();
+            imports.chain(links.references.iter().map(Self::Reference)).collect();
         all.sort_by_key(|occurrence| occurrence.point().byte);
         all
     }
