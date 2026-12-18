@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use sdk::{Config, Finding, Line, Path, Pattern, Place, Programs, Repository, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = Pattern::from(config.words()?);
+    let allowed = Pattern::from(config.texts()?);
     let lost = place.code.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {
         return Err(format!("no manifest says what `{lost}` has from outside").into());

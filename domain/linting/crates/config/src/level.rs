@@ -1,22 +1,11 @@
-use strum::{Display, EnumString, IntoStaticStr, VariantArray, VariantNames};
+use std::fmt;
+
+use strum::{Display, EnumString, VariantNames};
 
 /// How general a layer is. What is more general knows nothing of what is less.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Display,
-    EnumString,
-    IntoStaticStr,
-    VariantArray,
-    VariantNames,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Display, EnumString, VariantNames)]
 #[strum(serialize_all = "lowercase")]
-#[strum(parse_err_ty = String, parse_err_fn = unknown)]
+#[strum(parse_err_ty = NoLevel, parse_err_fn = NoLevel::new)]
 pub enum Level {
     /// It would mean the same in any other project: next to a standard library.
     Std,
@@ -28,18 +17,19 @@ pub enum Level {
     Entrypoint,
 }
 
-impl Level {
-    /// Every one, the most general first.
-    pub const ALL: &[Self] = <Self as VariantArray>::VARIANTS;
+/// A word written where a level goes, that names none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoLevel(String);
 
-    /// What a spec calls it.
-    #[must_use]
-    pub fn word(self) -> &'static str {
-        self.into()
+impl NoLevel {
+    fn new(word: &str) -> Self {
+        Self(word.to_owned())
     }
 }
 
-fn unknown(word: &str) -> String {
-    let all = <Level as VariantNames>::VARIANTS.join(", ");
-    format!("`{word}` is no level: {all}, the most general first")
+impl fmt::Display for NoLevel {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let all = Level::VARIANTS.join(", ");
+        write!(f, "`{}` is no level: {all}, the most general first", self.0)
+    }
 }

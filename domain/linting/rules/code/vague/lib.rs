@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Programs, Repository, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = config.words()?;
+    let words = config.texts()?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {
         return Err("`vague` takes the words that say nothing".into());

@@ -15,7 +15,7 @@ use sdk::{
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let words = config.words()?;
+    let words = config.texts()?;
     let path: Option<String> = config.prop("path")?;
     let hint: Option<String> = config.prop("hint")?;
     if words.is_empty() {

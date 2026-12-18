@@ -1,4 +1,4 @@
-use config::{Config, about};
+use config::{Config, doc};
 
 use crate::{
     Place, Programs, Repository, Verdict,
@@ -27,7 +27,7 @@ impl Rule {
     /// What it is and how a spec says it, as the `//!` lines its source begins with say.
     #[must_use]
     pub fn describe(&self) -> String {
-        about(self.source)
+        doc(self.source)
     }
 
     /// What it answers the linter for one line on one place: what it found, or why the line cannot be checked.
@@ -50,7 +50,6 @@ impl Rule {
             &Programs::told(),
         )?;
         // What the rule did not read, it does not know: a setting is never ignored in silence.
-        config.spent()?;
-        Ok(found)
+        config.unread().map_or(Ok(found), |refusal| Err(refusal.into()))
     }
 }

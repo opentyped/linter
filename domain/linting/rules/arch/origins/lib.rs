@@ -10,7 +10,7 @@ use sdk::{Config, Dependency, Finding, Path, Place, Programs, Repository, Source
 const ALL: [&str; 3] = ["registry", "directory", "address"];
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let allowed = config.words()?;
+    let allowed = config.texts()?;
     if let Some(odd) = allowed.iter().find(|origin| !ALL.contains(&origin.as_str())) {
         return Err(format!("`{odd}` is no origin: {}", ALL.join(", ")).into());
     }

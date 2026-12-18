@@ -13,7 +13,7 @@ const COMMAND: [&str; 6] =
     ["clippy", "--workspace", "--all-targets", "--keep-going", "--quiet", "--message-format=json"];
 
 fn check(config: &Config, place: &Place, _: &Repository, programs: &Programs) -> Verdict {
-    let more = config.words()?;
+    let more = config.texts()?;
     let args: Vec<&str> = COMMAND.into_iter().chain(more.iter().map(String::as_str)).collect();
     let mut found = Vec::new();
     for directory in &place.instances {

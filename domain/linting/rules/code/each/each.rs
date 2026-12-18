@@ -43,12 +43,12 @@ impl Each {
             return Err("`each` looks at every one; `has` counts them".into());
         }
         let expects = config
-            .children()
+            .inside()
             .iter()
             .map(|one| Expect::read(one, place, repository))
             .collect::<Result<Vec<_>, Refusal>>()?;
         if expects.is_empty() {
-            return Err(format!("`{}` expects nothing of what it finds", config.name).into());
+            return Err(format!("`{}` expects nothing of what it finds", config.name()).into());
         }
         Ok(Self { select, expects, hint })
     }

@@ -185,7 +185,7 @@ Where a circle would have come in, and how each is avoided:
 - A File is kept by the Repository, which is above it: File is a value the Repository makes and keeps, and knows
   nothing of it.
 
-No flow is a fixpoint. The only recursion is `Config::spent`, which walks the lines inside a line; it ends because
+No flow is a fixpoint. The only recursion is `Config::unread`, which walks the lines inside a line; it ends because
 lines nest only finitely deep.
 
 ## 4. Main flows
@@ -194,20 +194,20 @@ lines nest only finitely deep.
 rule!(check) → Rule::new(the source of lib.rs, check), and the contract's two exports:
 
 rule.describe: the lines the source begins with that start with `//!`, each without it and one space, joined by
-  new lines; nothing when there are none                     -- config::about
+  new lines; nothing when there are none                     -- config::doc
 
 rule.serve(request):                                         -- one call, one request
   config ← the line, read from JSON
   verdict ← check(config, Place(request), Repository(), Programs(the root the linter tells))
   if verdict is a Refusal          → it, as it is
-  else if config.spent() is r      → r                       -- `cycles` has no property `max`
+  else if config.unread() is r     → r                       -- `cycles` has no property `max`
   else                             → the Findings, each told the linter as a path and a line
 
-config.spent():                                              -- the first unread part, in this order
+config.unread():                                              -- the first unread part, in this order
   arguments not read     → "`<name>` takes no argument: <the first>"
   a property not read    → "`<name>` has no property `<key>`"
   lines inside not read  → "`<name>` has nothing inside it, not `<the first>`"
-  else each line inside, spent
+  else each line inside, unread
 
 kinds ← text.parse::<Kinds>():
   for word in text split by "|": if no Kind is written so → Refusal("`<word>` is no kind: <every Kind, ', '>")
@@ -266,7 +266,7 @@ Three rules, to show each step asks the thing that knows:
 
 ```
 count declarations (each):
-  kinds ← "*" is Kinds::any(), or else config.word().parse() and repository.languages().admit(kinds, place)
+  kinds ← "*" is Kinds::any(), or else config.text().parse() and repository.languages().admit(kinds, place)
   selection ← Filter::from(config.prop("path")).select(place.code);  findings add selection.findings
   for path in selection.paths: code.says_each(each kind that is counted)?; for d in code.declarations(): …
 

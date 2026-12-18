@@ -22,7 +22,8 @@ one file per concept and `lib.rs`, which only says what is in it.
 - `Level`: how general a layer is: `std`, `external`, `domain`, `entrypoint`, the most general first. It is the
   `config` crate's, which rules are compiled with; this crate gives it on.
 - `Section`: a kind of line at the top, in the order of the form: languages, rules, paths, checks, layers.
-- `Value`: what a check's line gives its rule: a text, a whole number in 64 bits, a fraction, `#true`, `#false`.
+- `Value`, `config`'s: what a check's line gives its rule: a text, a whole number in 64 bits, a fraction, `#true`,
+  `#false`. The spec reads one from each KDL value it keeps (`value::read`).
   Asked: `read(entry)` (refused: `#null`, `#inf`, `#nan`, a number past 64 bits, a type annotation), and as JSON.
 - `Command`: what a rule may run: a program and the words its arguments start with, as one text. Asked:
   `read(text)` (none when blank), `lets(program, arguments)`. The host runs a rule's commands by it.

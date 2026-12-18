@@ -17,7 +17,7 @@ use sdk::{
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();

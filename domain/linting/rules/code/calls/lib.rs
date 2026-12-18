@@ -9,7 +9,7 @@
 use sdk::{Config, Finding, Pattern, Place, Programs, Repository, Shape, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let denied = Pattern::from(config.words()?);
+    let denied = Pattern::from(config.texts()?);
     let hint: Option<String> = config.prop("hint")?;
     if denied.is_empty() {
         return Err("`calls` denies nothing".into());

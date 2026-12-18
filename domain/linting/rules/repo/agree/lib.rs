@@ -23,10 +23,12 @@ struct Said {
 fn check(config: &Config, _: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let hint = config.prop::<Option<String>>("hint")?;
     let (mut all, mut found) = (Vec::new(), Vec::new());
-    for child in config.children() {
-        let words = child.words()?;
+    for inner in config.inside() {
+        let words = inner.texts()?;
         let (path, patterns) = match words.as_slice() {
-            [path, patterns @ ..] if child.name == "in" && !patterns.is_empty() => (path, patterns),
+            [path, patterns @ ..] if inner.name() == "in" && !patterns.is_empty() => {
+                (path, patterns)
+            }
             _ => return Err("`agree` takes `in \"<file>\" \"<text with {}>\"…`".into()),
         };
         let path = Path::from(path.as_str());

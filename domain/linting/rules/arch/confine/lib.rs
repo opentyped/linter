@@ -14,12 +14,12 @@ use std::collections::BTreeSet;
 use sdk::{Config, Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let globs = Pattern::from(config.words()?);
+    let globs = Pattern::from(config.texts()?);
     let hint: Option<String> = config.prop("hint")?;
-    let [to] = config.children() else { return Err(SHAPE.into()) };
-    let words = to.words()?;
+    let [to] = config.inside() else { return Err(SHAPE.into()) };
+    let words = to.texts()?;
     let layers: Vec<Layer> = words.iter().map(|word| Layer::from(word.as_str())).collect();
-    if globs.is_empty() || to.name != "to" || layers.is_empty() {
+    if globs.is_empty() || to.name() != "to" || layers.is_empty() {
         return Err(SHAPE.into());
     }
     if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {

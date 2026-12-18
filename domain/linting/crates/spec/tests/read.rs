@@ -63,7 +63,7 @@ fn checks_know_their_layers() -> Result<()> {
     let spec: Spec = text.parse()?;
     let check = &spec.checks()[0];
     assert_eq!((check.chain().to_string(), check.line().number()), ("a/b".to_owned(), 4));
-    assert_eq!(check.config().children()[0].name, "y");
+    assert_eq!(check.config().inside()[0].name(), "y");
     let described = |inside: &str| format!("layer \"a\" \"a\" {{ {inside} }}");
     for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {
         assert!(refused(&described(wrong)).contains("what it is for"), "{wrong}");

@@ -17,6 +17,12 @@ impl From<String> for Refusal {
     }
 }
 
+impl From<config::Refusal> for Refusal {
+    fn from(refusal: config::Refusal) -> Self {
+        Self(refusal.to_string())
+    }
+}
+
 impl From<&str> for Refusal {
     fn from(why: &str) -> Self {
         Self(why.to_owned())

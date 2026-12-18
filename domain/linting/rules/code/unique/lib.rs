@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use sdk::{Config, Finding, Kinds, Line, Path, Place, Programs, Repository, Verdict};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let kinds: Kinds = config.word()?.parse()?;
+    let kinds: Kinds = config.text()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let mut first: BTreeMap<(Path, String), (&Path, Line)> = BTreeMap::new();
     let mut found = Vec::new();

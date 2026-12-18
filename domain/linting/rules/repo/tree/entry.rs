@@ -26,11 +26,11 @@ impl Contents {
     /// What is inside the braces of `config`.
     pub(crate) fn read(config: &Config) -> Result<Self, Refusal> {
         let mut contents = Self { entries: Vec::new(), again: false, any: false };
-        for child in config.children() {
-            match child.name.as_str() {
+        for inner in config.inside() {
+            match inner.name() {
                 "again" => contents.again = true,
                 "any" => contents.any = true,
-                "file" | "directory" => contents.entries.push(Entry::read(child)?),
+                "file" | "directory" => contents.entries.push(Entry::read(inner)?),
                 other => {
                     return Err(
                         format!("a directory has a `file` or `directory`, not `{other}`").into()
@@ -39,9 +39,11 @@ impl Contents {
             }
         }
         if contents.entries.is_empty() && !contents.again && !contents.any {
-            return Err(
-                format!("`{}` does not say what is in it: `any` is anything", config.name).into()
-            );
+            return Err(format!(
+                "`{}` does not say what is in it: `any` is anything",
+                config.name()
+            )
+            .into());
         }
         Ok(contents)
     }
@@ -49,9 +51,9 @@ impl Contents {
 
 impl Entry {
     fn read(config: &Config) -> Result<Self, Refusal> {
-        let (directory, names) = (config.name == "directory", config.words()?);
+        let (directory, names) = (config.name() == "directory", config.texts()?);
         if names.is_empty() {
-            return Err(format!("`{}` takes the names it may have", config.name).into());
+            return Err(format!("`{}` takes the names it may have", config.name()).into());
         }
         if let Some(odd) = names.iter().find(|name| name.matches('*').count() > 1) {
             return Err(format!("`{odd}` has more than one `*`").into());
@@ -61,8 +63,7 @@ impl Entry {
         } else {
             Contents { entries: Vec::new(), again: false, any: false }
         };
-        let case: Option<String> = config.prop("case")?;
-        let case = case.map(|case| case.parse()).transpose()?;
+        let case: Option<Case> = config.prop("case")?;
         let words: Option<usize> = config.prop("words")?;
         if (case.is_some() || words.is_some()) && !names.iter().any(|name| name.contains('*')) {
             return Err(

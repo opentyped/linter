@@ -1,3 +1,4 @@
+use serde::{Deserialize, Deserializer, de};
 use strum::EnumString;
 
 /// How the words of a name are joined.
@@ -18,6 +19,13 @@ pub enum Case {
 
 fn unknown(text: &str) -> String {
     format!("unknown case `{text}`: snake, kebab, camel, pascal or upper")
+}
+
+/// It as its name is written: `"snake"`.
+impl<'de> Deserialize<'de> for Case {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
+    }
 }
 
 impl Case {
@@ -100,5 +108,16 @@ mod tests {
         assert_eq!(Case::Camel.of("wallet-index"), "walletIndex");
         assert!(Case::Snake.is("wallet_index") && !Case::Snake.is("walletIndex"));
         assert!(Case::Pascal.is("Wallet") && !Case::Pascal.is("wallet"));
+    }
+
+    #[test]
+    fn is_read_by_its_name() {
+        use serde::de::{IntoDeserializer, value::Error};
+
+        let read =
+            |text: &str| Case::deserialize(IntoDeserializer::<Error>::into_deserializer(text));
+        assert_eq!(read("kebab"), Ok(Case::Kebab));
+        let told = read("title").map_err(|error| error.to_string());
+        assert_eq!(told, Err(unknown("title")));
     }
 }
