@@ -62,11 +62,15 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
         ),
         (Err(error), None) => return Err(error),
     };
-    let (about, example) = match entry {
-        Some(entry) => (own.unwrap_or(entry.about), entry.example),
-        None => (own.with_context(|| format!("no rule or language is called `{name}`"))?, None),
-    };
-    Ok(Described { name, about, example, note })
+    if let Some(entry) = entry {
+        let about = own.unwrap_or(entry.about);
+        return Ok(Described { name, about, example: entry.example, note });
+    }
+    // Neither a rule nor a language: one of the words a spec is written with, or nothing.
+    let about = own.or_else(|| spec::word(&name)).with_context(|| {
+        format!("no rule or language, and no word of arch.spec, is called `{name}`")
+    })?;
+    Ok(Described { name, about, example: None, note })
 }
 
 /// What became of a spec.

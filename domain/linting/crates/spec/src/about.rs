@@ -63,3 +63,32 @@
 pub fn about() -> String {
     config::about(include_str!("about.rs"))
 }
+
+/// What of [`about`] says what `word` is, a word of a spec itself as `tests`: the points that name it. Nothing
+/// when none does.
+#[must_use]
+pub fn word(word: &str) -> Option<String> {
+    let about = about();
+    let mut points: Vec<String> = Vec::new();
+    for line in about.lines() {
+        match (line.strip_prefix("- "), points.last_mut()) {
+            (Some(point), _) => points.push(point.to_owned()),
+            (None, Some(last)) if line.starts_with("  ") => {
+                last.push(' ');
+                last.push_str(line.trim());
+            }
+            _ => {}
+        }
+    }
+    let named = |point: &&String| {
+        [format!("`{word}`"), format!("`{word} ")].iter().any(|it| point.contains(it))
+    };
+    let said: Vec<&String> = points.iter().filter(named).collect();
+    (!said.is_empty()).then(|| {
+        let head = format!(
+            "`{word}` is a word of arch.spec itself; `linter describe arch.spec` has all of them.\n"
+        );
+        let points = said.iter().map(|point| format!("- {point}"));
+        [head].into_iter().chain(points).collect::<Vec<_>>().join("\n") + "\n"
+    })
+}
