@@ -1,11 +1,13 @@
+//! A use of something by a declaration, and what that is.
+
 use rusqlite::Row;
 use sea_query::Iden;
 
-use super::{Declaration, Line, Target, declaration};
+use super::{Declaration, Line, declaration};
 
-/// One declaration using something, on a line.
+/// A use of something by a declaration, on a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Usage {
+pub struct Reference {
     /// What uses it.
     pub by: Declaration,
     /// On which line.
@@ -16,7 +18,7 @@ pub struct Usage {
     pub target: Target,
 }
 
-impl Usage {
+impl Reference {
     /// The one of `row`: the [`Declaration::columns`] of who uses, its line, name, package and library, then
     /// those of what it is of.
     pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
@@ -39,10 +41,23 @@ impl Usage {
     }
 }
 
+/// What a use is of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// Something declared here; a file, where it is named as a whole: `import bank`.
+    Declaration(Declaration),
+    /// A package from outside: `requests`.
+    Package(String),
+    /// The language's own library: `std`.
+    Library(String),
+    /// One of several, a file but not what in it, or unknown: nobody asks which.
+    Unresolved,
+}
+
 /// The table uses are kept in, and its columns.
 #[derive(Clone, Copy, Iden)]
-#[iden = "usage"]
-pub(crate) enum UsageColumn {
+#[iden = "reference"]
+pub(crate) enum ReferenceColumn {
     Table,
     By,
     Line,

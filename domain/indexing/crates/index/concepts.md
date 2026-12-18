@@ -15,9 +15,9 @@ Given from below, not designed here; only what is asked of them is named:
   is `Languages::mark`.
 - **Store** (`store::Store`): one file; keeps a reading of the code under a fingerprint (`is_of`, `keep`), the
   notes, and finds: `about` (words, and meaning with an `Encoder`), `files`, `declarations` (`get_named`,
-  `find_called`, `find_outline`, `find_in_file`, `find_unused`, `count`), `usages`, `mentions`, `reach`
+  `find_called`, `find_outline`, `find_in_file`, `find_unused`, `count`), `references`, `mentions`, `reach`
   (`find_dependents`, `find_tests`, `find_tests_calling`), `notes`. It gives `Declaration` (a file is one too),
-  `Usage`, `Mention`, `Dependent`, `Note`.
+  `Reference`, `Mention`, `Dependent`, `Note`.
 - **Changes** (`notify`): what changes on disk under a directory, one by one.
 - The linter's version.
 
@@ -80,16 +80,16 @@ text (`Display`), each kind in its file of `answer/`, with the parts only it hol
   more}`.
 - **Users<T: User>**: what uses something, certain first, then what may by a name alone, without what is certain
   (`new`). Two kinds of **User**: **Caller** (`bank.py:8  method pay`: a declaration that uses, and where; from a
-  Usage or a Mention) and **Suite** (a file of tests that reaches the files a change is of). What differs is said
+  Reference or a Mention) and **Suite** (a file of tests that reaches the files a change is of). What differs is said
   by `User`: the text of none, the heading of the maybes, whether JSON leaves out none of them.
-- **Callee**: where what is used is declared, or its package or library; from a Usage, none where that is not
+- **Callee**: where what is used is declared, or its package or library; from a Reference, none where that is not
   known.
 - **Note**: a store::Note and whether what it is of is there no more by that name (`new(note, declared)`, from
   what is declared in its file now). `notes` lists it: what of, who, what, whether gone. Show and explore give
   each as its `line()`: `ada on save: rounds down`, `ada: …` on a file, in JSON too.
 - **Detail** (`show`): Declaration, Notes, code, Users of Callers, Callees.
 - **Exploration** (`explore`, `answer::exploration`): **File**s (a path, its **Piece**s: Declaration, Notes,
-  counts of users, **Code**: `Whole`, `Parts`, `NoRoom`) and **Usage**s (`pay uses save at bank.py:8`).
+  counts of users, **Code**: `Whole`, `Parts`, `NoRoom`) and **Reference**s (`pay uses save at bank.py:8`).
 - **Impact** (`answer::impact`): **Step**s (depth, Declaration; `From<&Dependent>`), and the maybes.
 - **Status**.
 
@@ -182,7 +182,7 @@ Question.answer(index):
     left out: what a whole one of found holds; the rest, the most first: Budget.take(code) where whole, else Parts
       (Budget: 24 000 characters)
     by file (where the first given of it comes), each file in declaration order
-    usages: for each `to` of found, each use of it: the first of found that is or holds the user, and does not
+    references: for each `to` of found, each use of it: the first of found that is or holds the user, and does not
       hold `to`; as `user uses to at place`, each text once, in the order of the text
   about(text, n):  Declarations of index.about, or "ask in other words"
   find(name, n):   store.find_called(name, n + 1): Declarations.first(n); none, and a `.` or `:` in it: Subject.named
@@ -254,7 +254,7 @@ as it was; or the design is not built, for the reason given.
   old one stays. The lock is on the directory. `has_moved` asks only where the index of the same root would be
   now, not whether the root itself would be found elsewhere.
 - `refresh` says whether it read the code; answers do not carry it.
-- `explore` gives what a whole one holds with it even where the whole one had no room; it tells a usage by the
+- `explore` gives what a whole one holds with it even where the whole one had no room; it tells a reference by the
   first of found that is or holds the user, not the innermost, each text once in the order of the text, not each
   pair once in the order of places.
 - `like` of a file finds nothing like it (a file is no answer of `about`), and says so.
@@ -265,5 +265,5 @@ as it was; or the design is not built, for the reason given.
 - A note is one `answer::Note` whatever answer gives it: show and explore also say of each whether what it is of
   is there no more, from what is declared in its file (one more read of the store for each thing shown), though
   only `notes` prints it. Show and explore give each note as its line, in JSON too, as before.
-- The JSON keeps its words where the code has new ones: `sure` (certain), `used_by` (users), `links` (usages),
+- The JSON keeps its words where the code has new ones: `sure` (certain), `used_by` (users), `links` (references),
   `meaning` (whether there is the model), `is` (a header), `noted` (where a note went), `places` (a cut list).

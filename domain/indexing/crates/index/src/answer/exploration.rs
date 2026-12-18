@@ -1,5 +1,5 @@
 //! What `explore` answers, and its parts: the files, the pieces found in them, what is given of their code,
-//! and their usages of each other.
+//! and their references to each other.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -14,16 +14,16 @@ pub struct Exploration {
     pub(crate) files: Vec<File>,
     /// Which of what is shown uses which: `pay uses save at bank.py:8`.
     #[serde(rename = "links")]
-    pub(crate) usages: Vec<Usage>,
+    pub(crate) references: Vec<Reference>,
 }
 
 impl Display for Exploration {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         self.files.iter().try_for_each(|file| writeln!(f, "{file}"))?;
-        if !self.usages.is_empty() {
+        if !self.references.is_empty() {
             writeln!(f, "## how it hangs together")?;
         }
-        self.usages.iter().try_for_each(|usage| writeln!(f, "{usage}"))
+        self.references.iter().try_for_each(|reference| writeln!(f, "{reference}"))
     }
 }
 
@@ -105,9 +105,10 @@ impl Display for Code {
     }
 }
 
-/// A use of one explored thing by another: `pay uses save at bank.py:8`. Usages are in the order of their text.
+/// A use of one explored thing by another: `pay uses save at bank.py:8`. References are in the order of their
+/// text.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Usage {
+pub struct Reference {
     /// The name of what uses.
     pub(crate) user: String,
     /// The name of what is used.
@@ -116,14 +117,14 @@ pub struct Usage {
     pub(crate) at: String,
 }
 
-impl Serialize for Usage {
+impl Serialize for Reference {
     /// As it is said.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
 }
 
-impl Display for Usage {
+impl Display for Reference {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{} uses {} at {}", self.user, self.used, self.at)
     }

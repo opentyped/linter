@@ -91,7 +91,7 @@ fn code_is_found_again() -> Result<()> {
         let found = store.declarations().find_called(name, 9)?;
         assert_eq!(found, std::slice::from_ref(&save), "{name}");
     }
-    let users: Vec<(String, u32)> = (store.usages().find_of(&save)?.into_iter())
+    let users: Vec<(String, u32)> = (store.references().find_of(&save)?.into_iter())
         .map(|it| (it.by.name, it.line.into()))
         .collect();
     assert_eq!(users, [("pay".to_owned(), 7)]);
@@ -99,8 +99,8 @@ fn code_is_found_again() -> Result<()> {
     let unused = store.declarations().find_unused(&Directory::default())?;
     assert_eq!(unused.into_iter().map(|it| it.name).collect::<Vec<_>>(), ["pay"]);
     // A file uses what is used in it.
-    let used = store.usages().find_by(&store.declarations().get_named("shop.x")?)?;
-    assert_eq!(used[0].target, store::Target::Declaration(save));
+    let used = store.references().find_by(&store.declarations().get_named("shop.x")?)?;
+    assert_eq!(used[0].target, store::reference::Target::Declaration(save));
     // By its words, whatever form they have, and by what it means.
     let names =
         |found: Vec<Declaration>| -> Vec<String> { found.into_iter().map(|it| it.name).collect() };

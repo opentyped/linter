@@ -7,7 +7,7 @@ use crate::{
     Index,
     answer::{
         self,
-        exploration::{Code, Exploration, File, Piece, Usage},
+        exploration::{Code, Exploration, File, Piece, Reference},
     },
     subject::Subject,
 };
@@ -44,7 +44,7 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
             None => files.push(File { path: one.path.clone(), pieces: vec![piece] }),
         }
     }
-    Ok(Exploration { files, usages: usages(index, found)? })
+    Ok(Exploration { files, references: references(index, found)? })
 }
 
 /// Whether all of `one` is given: what is long is told by what in it was found.
@@ -66,21 +66,25 @@ fn piece(subject: &Subject, code: Code) -> Result<Piece> {
 }
 
 /// Which of `found` uses which, and where.
-fn usages(index: &Index, found: &[Declaration]) -> Result<Vec<Usage>> {
+fn references(index: &Index, found: &[Declaration]) -> Result<Vec<Reference>> {
     let mut all = BTreeSet::new();
     for to in found {
-        let usages = index.store.usages().find_of(to)?;
-        all.extend(usages.iter().filter_map(|usage| tell(found, to, usage)));
+        let references = index.store.references().find_of(to)?;
+        all.extend(references.iter().filter_map(|reference| tell(found, to, reference)));
     }
     Ok(all.into_iter().collect())
 }
 
-/// Tells `usage` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
-fn tell(found: &[Declaration], to: &Declaration, usage: &store::Usage) -> Option<Usage> {
-    let store::Usage { by, line, .. } = usage;
+/// Tells `reference` of `to` by the first of `found` that is its user or holds it, and does not hold `to`.
+fn tell(
+    found: &[Declaration],
+    to: &Declaration,
+    reference: &store::Reference,
+) -> Option<Reference> {
+    let store::Reference { by, line, .. } = reference;
     let is_user = |from: &&Declaration| from.id == by.id || from.holds(by);
     let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;
-    Some(Usage {
+    Some(Reference {
         user: from.name.clone(),
         used: to.name.clone(),
         at: format!("{}:{line}", by.path),

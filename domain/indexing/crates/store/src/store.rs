@@ -4,7 +4,9 @@ use anyhow::Result;
 
 use crate::{
     Notes,
-    code::{Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, Stamp, Usages},
+    code::{
+        Declaration, Declarations, DigestMap, Files, Mentions, Reach, Reading, References, Stamp,
+    },
     database::Database,
     search::{Embeddings, Encoder, Fusion, Postings, TextMap},
 };
@@ -57,7 +59,7 @@ impl Store {
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
             Declarations::replace(on, graph, &digests)?;
-            Usages::replace(on, &graph.references)?;
+            References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::replace(on, documents)?;
             // After the declarations: what they no longer have a text of is no more of use.
@@ -107,8 +109,8 @@ impl Store {
 
     /// What uses what in the code, as last read.
     #[must_use]
-    pub fn usages(&self) -> Usages<'_> {
-        Usages::from(&self.database)
+    pub fn references(&self) -> References<'_> {
+        References::from(&self.database)
     }
 
     /// Where names are written in the code, as last read, and it is not known of what.

@@ -13,7 +13,7 @@ mod store;
 
 pub use code::{
     Declaration, Declarations, Dependent, Directory, File, Files, Line, Mention, Mentions, Reach,
-    Reading, Span, Stamp, Target, Usage, Usages, declaration,
+    Reading, Reference, References, Span, Stamp, declaration, reference,
 };
 pub use note::Note;
 pub use notes::Notes;

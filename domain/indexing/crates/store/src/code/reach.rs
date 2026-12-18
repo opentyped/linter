@@ -6,7 +6,7 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, Dependent, FileColumn, MentionColumn, Subtree, UsageColumn,
+    Declaration, DeclarationColumn, Dependent, FileColumn, MentionColumn, ReferenceColumn, Subtree,
     declaration,
 };
 use crate::database::{Database, rows};
@@ -46,10 +46,10 @@ fn is_reached() -> Expr {
 
 /// Who uses what is reached.
 fn users() -> SelectStatement {
-    let target = Expr::col((UsageColumn::Table, UsageColumn::Declaration));
+    let target = Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
     Query::select()
-        .column((UsageColumn::Table, UsageColumn::By))
-        .from(UsageColumn::Table)
+        .column((ReferenceColumn::Table, ReferenceColumn::By))
+        .from(ReferenceColumn::Table)
         .inner_join(ReachedColumn::Table, target.eq(ReachedColumn::Id.expr()))
         .take()
 }
@@ -174,15 +174,15 @@ impl Reach<'_> {
             .take();
         // Who names a file, and not what in it.
         let whole = Query::select()
-            .column((UsageColumn::Table, UsageColumn::By))
-            .from(UsageColumn::Table)
+            .column((ReferenceColumn::Table, ReferenceColumn::By))
+            .from(ReferenceColumn::Table)
             .inner_join(
                 FileColumn::Table,
                 Expr::col((FileColumn::Table, FileColumn::Id))
-                    .equals((UsageColumn::Table, UsageColumn::File)),
+                    .equals((ReferenceColumn::Table, ReferenceColumn::File)),
             )
             .and_where(these())
-            .and_where(Expr::col((UsageColumn::Table, UsageColumn::Declaration)).is_null())
+            .and_where(Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration)).is_null())
             .take();
         reached.union(UnionType::Distinct, whole);
         reached.union(UnionType::Distinct, users()).union(UnionType::Distinct, holders());

@@ -64,7 +64,8 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn callers(&self) -> Result<Users<Caller>> {
         let store = &self.index.store;
-        let certain = store.usages().find_of(&self.declaration)?.iter().map(Caller::from).collect();
+        let certain =
+            store.references().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         let maybe = store.mentions().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         Ok(Users::new(certain, maybe))
     }
@@ -75,7 +76,7 @@ impl<'a> Subject<'a> {
     ///
     /// When the index cannot be read.
     pub(crate) fn callees(&self) -> Result<Vec<Callee>> {
-        let used = self.index.store.usages().find_by(&self.declaration)?;
+        let used = self.index.store.references().find_by(&self.declaration)?;
         Ok(used.iter().filter_map(Callee::of).collect())
     }
 

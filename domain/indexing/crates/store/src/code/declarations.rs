@@ -7,8 +7,8 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn, UsageColumn,
-    declaration,
+    Declaration, DeclarationColumn, DigestMap, Directory, FileColumn, MentionColumn,
+    ReferenceColumn, declaration,
 };
 use crate::database::{Database, clear, fill, row, rows};
 
@@ -76,10 +76,10 @@ impl Declarations<'_> {
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };
         let own = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Lowercase));
-        let target = || Expr::col((UsageColumn::Table, UsageColumn::Declaration));
+        let target = || Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
         let times = Query::select()
             .expr(Func::count(target()))
-            .from(UsageColumn::Table)
+            .from(ReferenceColumn::Table)
             .and_where(target().equals((DeclarationColumn::Table, DeclarationColumn::Id)))
             .take();
         let mut query = query();
@@ -181,15 +181,16 @@ impl Declarations<'_> {
         // Of two that are called the same, which is meant may be for a system or a setting to say.
         let namesake = Alias::new("namesake").into_iden();
         let of = |column: DeclarationColumn| Expr::col((namesake.clone(), column.into_iden()));
-        let by = || Expr::col((UsageColumn::Table, UsageColumn::By));
+        let by = || Expr::col((ReferenceColumn::Table, ReferenceColumn::By));
         let used = Query::select()
-            .column((UsageColumn::Table, UsageColumn::Declaration))
-            .from(UsageColumn::Table)
+            .column((ReferenceColumn::Table, ReferenceColumn::Declaration))
+            .from(ReferenceColumn::Table)
             .join_as(
                 JoinType::InnerJoin,
                 DeclarationColumn::Table,
                 namesake.clone(),
-                of(DeclarationColumn::Id).equals((UsageColumn::Table, UsageColumn::Declaration)),
+                of(DeclarationColumn::Id)
+                    .equals((ReferenceColumn::Table, ReferenceColumn::Declaration)),
             )
             .and_where(
                 of(DeclarationColumn::Name)

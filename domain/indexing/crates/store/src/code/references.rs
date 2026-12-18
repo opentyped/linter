@@ -1,19 +1,18 @@
 use anyhow::Result;
-use graph::Reference;
 use rusqlite::Connection;
 use sea_query::{
     Alias, DynIden, Expr, ExprTrait as _, IntoIden as _, JoinType, Order, Query, SelectStatement,
 };
 
-use super::{Declaration, DeclarationColumn, FileColumn, Subtree, Usage, UsageColumn};
+use super::{Declaration, DeclarationColumn, FileColumn, Reference, ReferenceColumn, Subtree};
 use crate::database::{Database, clear, fill, rows};
 
 /// What uses what in the code, as last read.
-pub struct Usages<'a> {
+pub struct References<'a> {
     database: &'a Database,
 }
 
-impl<'a> From<&'a Database> for Usages<'a> {
+impl<'a> From<&'a Database> for References<'a> {
     fn from(database: &'a Database) -> Self {
         Self { database }
     }
@@ -26,23 +25,28 @@ fn query() -> SelectStatement {
     let (target, file) = (Alias::new("target").into_iden(), Alias::new("target_file").into_iden());
     let is =
         |table: &DynIden, column: DeclarationColumn| Expr::col((table.clone(), column.into_iden()));
-    let usage = |column: UsageColumn| (UsageColumn::Table, column);
+    let reference = |column: ReferenceColumn| (ReferenceColumn::Table, column);
     let by = Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
     Query::select()
         .columns(Declaration::columns(DeclarationColumn::Table, FileColumn::Table))
         .columns(
-            [UsageColumn::Line, UsageColumn::Name, UsageColumn::Package, UsageColumn::Library]
-                .map(usage),
+            [
+                ReferenceColumn::Line,
+                ReferenceColumn::Name,
+                ReferenceColumn::Package,
+                ReferenceColumn::Library,
+            ]
+            .map(reference),
         )
         .columns(Declaration::columns(target.clone(), file.clone()))
-        .from(UsageColumn::Table)
-        .inner_join(DeclarationColumn::Table, by.equals(usage(UsageColumn::By)))
+        .from(ReferenceColumn::Table)
+        .inner_join(DeclarationColumn::Table, by.equals(reference(ReferenceColumn::By)))
         .inner_join(FileColumn::Table, DeclarationColumn::in_file())
         .join_as(
             JoinType::LeftJoin,
             DeclarationColumn::Table,
             target.clone(),
-            is(&target, DeclarationColumn::Id).equals(usage(UsageColumn::Declaration)),
+            is(&target, DeclarationColumn::Id).equals(reference(ReferenceColumn::Declaration)),
         )
         .join_as(
             JoinType::LeftJoin,
@@ -50,17 +54,19 @@ fn query() -> SelectStatement {
             file.clone(),
             is(&target, DeclarationColumn::File).equals((file, FileColumn::Id.into_iden())),
         )
-        .group_by_columns([UsageColumn::By, UsageColumn::Name, UsageColumn::Line].map(usage))
-        .order_by(usage(UsageColumn::By), Order::Asc)
-        .order_by(usage(UsageColumn::Line), Order::Asc)
+        .group_by_columns(
+            [ReferenceColumn::By, ReferenceColumn::Name, ReferenceColumn::Line].map(reference),
+        )
+        .order_by(reference(ReferenceColumn::By), Order::Asc)
+        .order_by(reference(ReferenceColumn::Line), Order::Asc)
         .take()
 }
 
-impl Usages<'_> {
+impl References<'_> {
     /// Those that `filter` leaves, where the subtree is that of `of`.
-    fn find(&self, of: &Declaration, filter: Expr) -> Result<Vec<Usage>> {
+    fn find(&self, of: &Declaration, filter: Expr) -> Result<Vec<Reference>> {
         let query = Subtree::from(of.id).with().query(query().and_where(filter).take());
-        self.database.read(|on| rows(on, &query, Usage::read))
+        self.database.read(|on| rows(on, &query, Reference::read))
     }
 
     /// Where `one`, or something in it, is used from outside it.
@@ -68,9 +74,12 @@ impl Usages<'_> {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_of(&self, one: &Declaration) -> Result<Vec<Usage>> {
-        let target = Subtree::has((UsageColumn::Table, UsageColumn::Declaration));
-        self.find(one, target.and(Subtree::has((UsageColumn::Table, UsageColumn::By)).not()))
+    pub fn find_of(&self, one: &Declaration) -> Result<Vec<Reference>> {
+        let target = Subtree::has((ReferenceColumn::Table, ReferenceColumn::Declaration));
+        self.find(
+            one,
+            target.and(Subtree::has((ReferenceColumn::Table, ReferenceColumn::By)).not()),
+        )
     }
 
     /// What `one`, or something in it, uses outside it.
@@ -78,16 +87,16 @@ impl Usages<'_> {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_by(&self, one: &Declaration) -> Result<Vec<Usage>> {
-        let target = || (UsageColumn::Table, UsageColumn::Declaration);
+    pub fn find_by(&self, one: &Declaration) -> Result<Vec<Reference>> {
+        let target = || (ReferenceColumn::Table, ReferenceColumn::Declaration);
         let outside = Expr::col(target()).is_null().or(Subtree::has(target()).not());
-        self.find(one, Subtree::has((UsageColumn::Table, UsageColumn::By)).and(outside))
+        self.find(one, Subtree::has((ReferenceColumn::Table, ReferenceColumn::By)).and(outside))
     }
 
     /// Has `references` be all the uses there are.
-    pub(crate) fn replace(on: &Connection, references: &[Reference]) -> Result<()> {
-        clear(on, UsageColumn::Table)?;
-        let row = |one: &Reference| {
+    pub(crate) fn replace(on: &Connection, references: &[graph::Reference]) -> Result<()> {
+        clear(on, ReferenceColumn::Table)?;
+        let row = |one: &graph::Reference| {
             let (file, package, library) = match &one.target {
                 graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
                     (Some(*file), None, None)
@@ -108,14 +117,14 @@ impl Usages<'_> {
             ]
         };
         let columns = [
-            UsageColumn::By,
-            UsageColumn::Line,
-            UsageColumn::Name,
-            UsageColumn::Declaration,
-            UsageColumn::File,
-            UsageColumn::Package,
-            UsageColumn::Library,
+            ReferenceColumn::By,
+            ReferenceColumn::Line,
+            ReferenceColumn::Name,
+            ReferenceColumn::Declaration,
+            ReferenceColumn::File,
+            ReferenceColumn::Package,
+            ReferenceColumn::Library,
         ];
-        fill(on, UsageColumn::Table, columns, references.iter().map(row))
+        fill(on, ReferenceColumn::Table, columns, references.iter().map(row))
     }
 }
