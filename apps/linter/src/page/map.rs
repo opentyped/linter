@@ -1,4 +1,4 @@
-//! The map of a repository, which the page reads once a load. `ui/src/model/sent.ts` is written
+//! The map of a repository, which the page reads once a load. `ui/src/model/map.ts` is written
 //! from its types.
 
 use graph::Ties;
@@ -11,20 +11,20 @@ use serde::Serialize;
 use spec::{Layers, layer::Chain};
 use ts_rs::TS;
 
-/// A repository: its files, where they belong and what they use.
+/// The map of a repository: its files, where they belong and what they use.
 #[derive(Serialize, TS)]
-pub(crate) struct Sent {
+pub(crate) struct Map {
     name: String,
     /// As the spec has them, the most generic first.
     layers: Vec<String>,
-    files: Vec<Told>,
+    files: Vec<File>,
     /// From, to, how often, whether it is that very file: flat, for there are many.
     links: Vec<usize>,
 }
 
 /// A file with code.
 #[derive(Serialize, TS)]
-struct Told {
+struct File {
     path: String,
     lines: u32,
     test: bool,
@@ -33,8 +33,8 @@ struct Told {
     cluster: Option<usize>,
 }
 
-impl Sent {
-    /// What there is to tell of `arch`.
+impl Map {
+    /// The map of the repository of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
         let Repository { root, spec, graph, .. } = Linter::locked(arch)?.repository()?;
         let ties = Ties::of(&graph);
@@ -53,7 +53,7 @@ impl Sent {
         let file = |at: &usize| {
             let file = &graph.files[*at];
             let places = layout.of(*at as u32).iter();
-            Told {
+            File {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
@@ -92,23 +92,27 @@ mod tests {
     use host::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
-    use super::{Sent, Told};
+    use super::{File, Map};
 
-    #[test]
-    fn the_page_knows_what_it_is_told() -> anyhow::Result<()> {
-        let config = Config::new().with_large_int("number");
-        let types = [
-            Told::decl(&config),
-            Sent::decl(&config),
-            Finding::decl(&config),
-            Report::decl(&config),
-        ];
-        let types = types.map(|one| format!("\nexport {one}\n")).concat();
-        let text = format!("// Written by the tests of `linter`, from its Rust types.\n{types}");
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/src/model/sent.ts");
+    /// Writes `types` to the page's `model/{name}.ts`, and says whether they were so already.
+    fn written(name: &str, types: &[String]) -> anyhow::Result<bool> {
+        let types: Vec<String> = types.iter().map(|one| format!("\nexport {one}\n")).collect();
+        let text = format!(
+            "// Written by the tests of `linter`, from its Rust types.\n{}",
+            types.concat()
+        );
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("ui/src/model/{name}.ts"));
         let before = fs::read_to_string(&path).unwrap_or_default();
         fs::write(&path, &text)?;
-        assert_eq!(before, text, "it was old, and is written anew: build the page again");
+        Ok(before == text)
+    }
+
+    #[test]
+    fn the_page_knows_what_it_reads() -> anyhow::Result<()> {
+        let config = Config::new().with_large_int("number");
+        let map = written("map", &[File::decl(&config), Map::decl(&config)])?;
+        let report = written("report", &[Finding::decl(&config), Report::decl(&config)])?;
+        assert!(map && report, "they were old, and are written anew: build the page again");
         Ok(())
     }
 }

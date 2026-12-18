@@ -1,6 +1,7 @@
 // The repository as `linter-view` tells it.
 
-import type { Finding, Report, Sent, Told } from "./sent";
+import type * as map from "./map";
+import type { Finding, Report } from "./report";
 
 /** Something wrong; `new` when it was not known before. */
 export type Problem = Finding & { new: boolean };
@@ -11,7 +12,7 @@ export type Link = { file: File; count: number; sure: boolean };
 /** A layer, and the directory of it a file is in. */
 export type Place = { layer: string; instance: string };
 
-export type File = Omit<Told, "places"> & {
+export type File = Omit<map.File, "places"> & {
   /** Outermost first: the package, then what is inside it. */
   places: [Place, ...Place[]];
   /** The innermost layer, with those around it. */
@@ -20,7 +21,7 @@ export type File = Omit<Told, "places"> & {
   usedBy: Link[];
 };
 
-export type Repo = Omit<Sent, "files" | "links"> & {
+export type Repo = Omit<map.Map, "files" | "links"> & {
   /** The package each is around: the one whose files the others name most. */
   clusters: string[];
   files: File[];
@@ -36,7 +37,7 @@ const NONE = "no layer";
 
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
-  const { links, files: told, layers, ...rest } = (await read(MAP)) as Sent;
+  const { links, files: told, layers, ...rest } = (await read(MAP)) as map.Map;
   const files = told.map(({ places: pairs, ...file }): File => {
     let around = "";
     const places = pairs.map(([name, instance]) => {

@@ -1,2 +1,3 @@
 # Written from Rust types.
-src/model/sent.ts
+src/model/map.ts
+src/model/report.ts

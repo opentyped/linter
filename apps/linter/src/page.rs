@@ -13,7 +13,7 @@ use serde::Serialize;
 use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use map::Sent;
+use map::Map;
 
 /// The page, as `npm run build` in `ui` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
@@ -35,7 +35,7 @@ pub(crate) fn serve(
         let open = || Arch::open(directory, cache);
         let answer = match request.url() {
             _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
-            "/map.json" => Answer::json(open().and_then(|arch| Sent::of(&arch))),
+            "/map.json" => Answer::json(open().and_then(|arch| Map::of(&arch))),
             "/problems.json" => {
                 Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Programs)))
             }

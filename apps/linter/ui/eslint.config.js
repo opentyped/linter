@@ -3,8 +3,8 @@ import { defineConfig } from "eslint/config";
 import { configs } from "typescript-eslint";
 
 export default defineConfig(
-  // Written from Rust types: tsc still reads it.
-  { ignores: ["src/model/sent.ts"] },
+  // Written from Rust types: tsc still reads them.
+  { ignores: ["src/model/map.ts", "src/model/report.ts"] },
   configs.strictTypeChecked,
   configs.stylisticTypeChecked,
   hooks.configs.flat["recommended-latest"],
