@@ -1,10 +1,20 @@
 // Written by the tests of `linter`, from its Rust types.
 
+export type Place = { 
+/**
+ * The layer, as the map's `layers` name it.
+ */
+layer: string, 
+/**
+ * The instance, from the root: a directory, or the file itself.
+ */
+instance: string, };
+
 export type File = { path: string, lines: number, test: boolean, 
 /**
- * Each layer it is in, outermost first, and which of its directories.
+ * Each layer it is in, outermost first.
  */
-places: Array<[string, string]>, cluster: number | null, };
+places: Array<Place>, cluster: number | null, };
 
 export type Map = { name: string, 
 /**

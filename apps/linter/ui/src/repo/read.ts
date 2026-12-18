@@ -9,12 +9,9 @@ export type Problem = Finding & { new: boolean };
 /** `sure`: it is that file, and not just something in its package. */
 export type Link = { file: File; count: number; sure: boolean };
 
-/** A layer, and the directory of it a file is in. */
-export type Place = { layer: string; instance: string };
-
 export type File = Omit<map.File, "places"> & {
   /** Outermost first: the package, then what is inside it. */
-  places: [Place, ...Place[]];
+  places: [map.Place, ...map.Place[]];
   /** The innermost layer, with those around it. */
   layer: string;
   /** The package it is in. */
@@ -40,14 +37,9 @@ const NONE = "no layer";
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
   const { links, files: told, layers, ...rest } = (await read(MAP)) as map.Map;
-  const files = told.map(({ places: pairs, ...file }): File => {
-    let around = "";
-    const places = pairs.map(([name, instance]) => {
-      around = around ? `${around} / ${name}` : name;
-      return { layer: around, instance };
-    });
+  const files = told.map(({ places, ...file }): File => {
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
-    const layer = around || NONE;
+    const layer = places.at(-1)?.layer ?? NONE;
     return {
       ...file,
       layer,

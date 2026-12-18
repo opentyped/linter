@@ -8,7 +8,7 @@ use arch::{Arch, Linter};
 use graph::Ties;
 use host::{Layout, Repository};
 use serde::Serialize;
-use spec::{Layers, layer::Chain};
+use spec::{Layers, Name, layer::Instance};
 use ts_rs::TS;
 
 /// The map of a repository: its files, where they belong and what they use.
@@ -28,9 +28,18 @@ struct File {
     path: String,
     lines: u32,
     test: bool,
-    /// Each layer it is in, outermost first, and which of its directories.
-    places: Vec<(String, String)>,
+    /// Each layer it is in, outermost first.
+    places: Vec<Place>,
     cluster: Option<usize>,
+}
+
+/// A layer a file is in, and the instance of it the file is in.
+#[derive(Serialize, TS)]
+struct Place {
+    /// The layer, as the map's `layers` name it.
+    layer: String,
+    /// The instance, from the root: a directory, or the file itself.
+    instance: String,
 }
 
 impl Map {
@@ -52,16 +61,17 @@ impl Map {
         let number: HashMap<u32, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let layout = Layout::new(&spec, &graph);
+        let place = |instance: &Instance| Place {
+            layer: title(instance.around.names().iter().chain([&instance.layer])),
+            instance: instance.path.to_string(),
+        };
         let file = |at: &usize| {
             let file = &graph.files[*at];
-            let places = layout.of(*at as u32).iter();
             File {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
-                places: places
-                    .map(|place| (place.layer.to_string(), place.path.to_string()))
-                    .collect(),
+                places: layout.of(*at as u32).iter().map(place).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
@@ -81,10 +91,12 @@ impl Map {
 
 /// The names of `layers` and those inside them, as the spec has them, each with those around it.
 fn names(layers: Layers) -> Vec<String> {
-    let name = |(chain, _): (Chain, _)| {
-        chain.names().iter().map(ToString::to_string).collect::<Vec<_>>().join(" / ")
-    };
-    layers.all().into_iter().map(name).collect()
+    layers.all().into_iter().map(|(chain, _)| title(chain.names())).collect()
+}
+
+/// The name the page has for a layer: its own, after those of the layers around it.
+fn title<'a>(chain: impl IntoIterator<Item = &'a Name>) -> String {
+    chain.into_iter().map(Name::as_str).collect::<Vec<_>>().join(" / ")
 }
 
 #[cfg(test)]
@@ -94,7 +106,7 @@ mod tests {
     use host::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
-    use super::{File, Map};
+    use super::{File, Map, Place};
 
     /// Writes `types` to the page's `repo/{name}.ts`, and says whether they were so already.
     fn written(name: &str, types: &[String]) -> anyhow::Result<bool> {
@@ -112,7 +124,7 @@ mod tests {
     #[test]
     fn the_page_knows_what_it_reads() -> anyhow::Result<()> {
         let config = Config::new().with_large_int("number");
-        let map = written("map", &[File::decl(&config), Map::decl(&config)])?;
+        let map = written("map", &[Place::decl(&config), File::decl(&config), Map::decl(&config)])?;
         let report = written("report", &[Finding::decl(&config), Report::decl(&config)])?;
         assert!(map && report, "they were old, and are written anew: build the page again");
         Ok(())
