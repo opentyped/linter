@@ -8,6 +8,7 @@ mod declared;
 mod exports;
 mod imports;
 mod locals;
+mod marks;
 mod matches;
 mod modules;
 mod names;
@@ -17,7 +18,6 @@ mod pieces;
 mod references;
 mod region;
 mod specifier;
-mod tested;
 mod text;
 
 use tree_sitter::Tree;
@@ -30,16 +30,16 @@ use self::{
     exports::exports,
     imports::imports,
     locals::locals,
+    marks::{marked, test_code},
     matches::{Match, Matches},
     modules::{namespaces, test_modules},
     names::names,
-    node::{marked, row, siblings},
+    node::{row, siblings},
     params::ParamTypes,
     pieces::pieces,
     references::references,
     region::Region,
     specifier::Specifier,
-    tested::Tested,
     text::Text,
 };
 use crate::{Language, Unit, language::Dialect};
@@ -56,14 +56,14 @@ pub(crate) fn read(
     let matches = Matches::of(dialect, tree, text);
     let text = Text { language, text };
     let declarations = Declarations::read(text, &matches, stem);
-    let tested = Tested::of(&matches);
+    let test_code = test_code(&matches, |node| declarations.declares(node));
     Unit {
         pieces: pieces(text, &matches, &declarations),
-        names: names(text, &matches, &declarations, &tested),
+        names: names(text, &matches, &declarations, &test_code),
         locals: locals(text, &matches, &declarations),
         exports: exports(text, &matches),
         namespaces: namespaces(text, &matches),
-        test_modules: test_modules(text, &matches, &tested),
+        test_modules: test_modules(text, &matches, &test_code),
         allows: allows(text, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),

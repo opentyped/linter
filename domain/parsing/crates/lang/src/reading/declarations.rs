@@ -9,7 +9,11 @@ use crate::{Declaration, DeclarationId, Kind, Lines, Param, Shape, Span, Test, l
 
 /// The declarations of a file, in the order they start, the file first, while what is said of
 /// each is read.
-pub(crate) struct Declarations(Vec<Declared>);
+pub(crate) struct Declarations {
+    all: Vec<Declared>,
+    /// The syntax that declares each, by its id: what a mark is written on may be one.
+    nodes: HashSet<usize>,
+}
 
 impl Declarations {
     /// The declarations `matches` capture in `text`, called `stem`, with all that is said of each.
@@ -56,12 +60,13 @@ impl Declarations {
             map.insert(one.node.id(), (at as u32 + 1).into());
             all.push(Declared { declaration, span });
         }
-        (Self(all), map)
+        let nodes = map.keys().copied().collect();
+        (Self { all, nodes }, map)
     }
 
-    /// The declaration `id`.
-    fn get(&mut self, id: DeclarationId) -> &mut Declaration {
-        &mut self.0[id.index()].declaration
+    /// Whether `node` declares one of them.
+    pub(crate) fn declares(&self, node: Node) -> bool {
+        self.nodes.contains(&node.id())
     }
 
     /// The innermost declaration `node` declares or is in. By position, for a tree is slow to
@@ -70,10 +75,10 @@ impl Declarations {
         let bytes = node.byte_range();
         // They are in the order they start: the last that starts before it is it, or in
         // something that is.
-        let last = self.0.partition_point(|one| one.span.start <= bytes.start).max(1) - 1;
-        let parent = |id: &DeclarationId| self.0[id.index()].declaration.parent;
+        let last = self.all.partition_point(|one| one.span.start <= bytes.start).max(1) - 1;
+        let parent = |id: &DeclarationId| self.all[id.index()].declaration.parent;
         let mut outer = std::iter::successors(Some(DeclarationId::from(last as u32)), parent);
-        outer.find(|id| bytes.end <= self.0[id.index()].span.end).unwrap_or(DeclarationId::FILE)
+        outer.find(|id| bytes.end <= self.all[id.index()].span.end).unwrap_or(DeclarationId::FILE)
     }
 
     /// Says of each declaration what `matches` say of it, in `text`, `map` giving the declaration
@@ -91,7 +96,7 @@ impl Declarations {
             else {
                 continue;
             };
-            let declaration = self.get(at);
+            let declaration = &mut self.all[at.index()].declaration;
             if capture.marks() {
                 declaration.lead = declaration.lead.min(row(node));
             }
@@ -110,7 +115,10 @@ impl Declarations {
     ) -> Option<DeclarationId> {
         match one.get(Capture::Of) {
             Some(of) => map.get(&of.id()).copied(),
-            None if capture.marks() => after(node, map),
+            None if capture.marks() => {
+                let marked = marked(node, |node| map.contains_key(&node.id()));
+                marked.and_then(|node| map.get(&node.id()).copied())
+            }
             None => Some(self.around(node)),
         }
     }
@@ -120,11 +128,11 @@ impl Declarations {
     /// has all their attributes and the first one's parameters.
     fn join_clauses(&mut self) {
         // Which declaration each is in the end, by what it was.
-        let mut into: Vec<DeclarationId> = Vec::with_capacity(self.0.len());
+        let mut into: Vec<DeclarationId> = Vec::with_capacity(self.all.len());
         // The last right in each.
         let mut last: HashMap<DeclarationId, DeclarationId> = HashMap::new();
         let mut joined: Vec<Declared> = Vec::new();
-        for mut one in std::mem::take(&mut self.0) {
+        for mut one in std::mem::take(&mut self.all) {
             one.declaration.parent = one.declaration.parent.map(|parent| into[parent.index()]);
             let before = one.declaration.parent.and_then(|parent| last.get(&parent)).copied();
             let clause = |before: &DeclarationId| {
@@ -140,7 +148,7 @@ impl Declarations {
             joined.push(one);
             into.push(id);
         }
-        self.0 = joined;
+        self.all = joined;
     }
 
     /// Starts each declaration where the comments right above it start: each on lines of its own,
@@ -154,7 +162,7 @@ impl Declarations {
             .map(|(_, comment)| Lines::of(comment, comment))
             .map(|lines| (lines.last, lines.first))
             .collect();
-        for one in &mut self.0[1..] {
+        for one in &mut self.all[1..] {
             let lead = &mut one.declaration.lead;
             while let Some(first) = lead.checked_sub(1).and_then(|line| above.get(&line)) {
                 *lead = *first;
@@ -164,12 +172,12 @@ impl Declarations {
 
     /// Says of each member which type it is of, where nothing else says: the one it is in.
     fn read_owners(&mut self) {
-        for at in 1..self.0.len() {
+        for at in 1..self.all.len() {
             let parent =
-                self.0[at].declaration.parent.map(|parent| &self.0[parent.index()].declaration);
+                self.all[at].declaration.parent.map(|parent| &self.all[parent.index()].declaration);
             let of = parent.filter(|parent| parent.kind.is_type() || parent.kind == Kind::Impl);
             let of = of.map(|of| of.name.clone());
-            let owner = &mut self.0[at].declaration.signature.owner;
+            let owner = &mut self.all[at].declaration.signature.owner;
             *owner = owner.take().or(of);
         }
     }
@@ -178,18 +186,18 @@ impl Declarations {
     fn read_makes(&mut self, text: Text, matches: &Matches) {
         for (_, name) in matches.captured(Capture::ReturnsOf) {
             let id = self.around(name);
-            self.get(id).signature.makes = Some(text.line(name));
+            self.all[id.index()].declaration.signature.makes = Some(text.line(name));
         }
     }
 
     /// Makes all in test code test code, and takes the lines of test code out of all around it.
     fn count_tests(&mut self) {
-        for at in 1..self.0.len() {
-            let Some(parent) = self.0[at].declaration.parent else { continue };
-            if self.0[parent.index()].declaration.is_test() {
-                self.0[at].declaration.test = Test::All;
-            } else if self.0[at].declaration.is_test() {
-                self.leave_out(parent, self.0[at].declaration.size());
+        for at in 1..self.all.len() {
+            let Some(parent) = self.all[at].declaration.parent else { continue };
+            if self.all[parent.index()].declaration.is_test() {
+                self.all[at].declaration.test = Test::All;
+            } else if self.all[at].declaration.is_test() {
+                self.leave_out(parent, self.all[at].declaration.size());
             }
         }
     }
@@ -198,7 +206,7 @@ impl Declarations {
     fn leave_out(&mut self, id: DeclarationId, lines: u32) {
         let mut outer = Some(id);
         while let Some(id) = outer {
-            let declaration = self.get(id);
+            let declaration = &mut self.all[id.index()].declaration;
             if let Test::Lines(test) = &mut declaration.test {
                 *test += lines;
             }
@@ -209,7 +217,7 @@ impl Declarations {
 
 impl From<Declarations> for Vec<Declaration> {
     fn from(declarations: Declarations) -> Self {
-        declarations.0.into_iter().map(|one| one.declaration).collect()
+        declarations.all.into_iter().map(|one| one.declaration).collect()
     }
 }
 
@@ -226,23 +234,6 @@ fn name(text: Text, regions: &[Region<Kind>], at: usize) -> String {
         None => String::new(),
     };
     text.language.definition.imports.plain(text.unmarked(&name)).to_owned()
-}
-
-/// The declaration an attribute at `node` is written on: the one it stands before, or is the
-/// first part of.
-fn after(mut node: Node, map: &HashMap<usize, DeclarationId>) -> Option<DeclarationId> {
-    let declares = |node: Node| map.get(&node.id()).copied();
-    loop {
-        let next = marked(node);
-        let parent = node.parent()?;
-        if let Some(at) = next.and_then(declares).or_else(|| declares(parent)) {
-            return Some(at);
-        }
-        if next.is_some() {
-            return None;
-        }
-        node = parent;
-    }
 }
 
 /// Says of `declaration` what `capture` says: `text`, or the parameter `param` gives.

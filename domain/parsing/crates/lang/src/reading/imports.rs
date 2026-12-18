@@ -2,19 +2,19 @@
 
 use tree_sitter::Node;
 
-use super::{Declarations, Match, Matches, Specifier, Tested, Text};
-use crate::{Binding, Import, Name, Naming, language::Capture};
+use super::{Declarations, Match, Matches, Specifier, Text};
+use crate::{Binding, Import, Name, Naming, language::Capture, spans::Spans};
 
-/// What `text` imports, in the order `matches` capture it, in `declarations`; `tested` marks
-/// test code.
+/// What `text` imports, in the order `matches` capture it, in `declarations`; `test_code` is
+/// what is test code.
 pub(crate) fn imports(
     text: Text,
     matches: &Matches,
     declarations: &Declarations,
-    tested: &Tested,
+    test_code: &Spans,
 ) -> Vec<Import> {
     let all = matches.captured(Capture::Import);
-    all.flat_map(|(one, node)| import(text, one, node, declarations, tested)).collect()
+    all.flat_map(|(one, node)| import(text, one, node, declarations, test_code)).collect()
 }
 
 /// What the import `one` captures as `node` names, groups spread: `a.{b => _, _}` is all of `a`
@@ -24,7 +24,7 @@ fn import(
     one: &Match,
     node: Node,
     declarations: &Declarations,
-    tested: &Tested,
+    test_code: &Spans,
 ) -> Vec<Import> {
     let modules = &text.language.definition.imports;
     let written = text.unmarked(&text.line(node)).to_owned();
@@ -42,7 +42,7 @@ fn import(
             member: selection.member.clone(),
             rooted: specifier.rooted,
         },
-        test: tested.holds(node),
+        test: test_code.hold(node.byte_range().into()),
         passed: modules.passes_on || one.has(Capture::Passed),
         shared: one.has(Capture::Shared),
     };

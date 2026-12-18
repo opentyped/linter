@@ -1,7 +1,7 @@
 //! The modules a file is in, and those of its own that are test code.
 
-use super::{Matches, Tested, Text};
-use crate::{Home, language::Capture};
+use super::{Matches, Text};
+use crate::{Home, language::Capture, spans::Spans};
 
 /// The namespaces `text` is in, as `matches` capture them, each whole: where a name is one in
 /// all files, each it says is in the one before; elsewhere the first is the file's.
@@ -17,8 +17,10 @@ pub(crate) fn namespaces(text: Text, matches: &Matches) -> Vec<String> {
 }
 
 /// The modules right below `text` in files of their own that are test code, by their names, as
-/// `matches` capture them; `tested` marks test code.
-pub(crate) fn test_modules(text: Text, matches: &Matches, tested: &Tested) -> Vec<String> {
-    let modules = matches.captured(Capture::TestModule).filter(|(_, name)| tested.holds(*name));
+/// `matches` capture them; `test_code` is what is test code.
+pub(crate) fn test_modules(text: Text, matches: &Matches, test_code: &Spans) -> Vec<String> {
+    let modules = matches
+        .captured(Capture::TestModule)
+        .filter(|(_, name)| test_code.hold(name.byte_range().into()));
     modules.map(|(_, name)| text.line(name)).collect()
 }

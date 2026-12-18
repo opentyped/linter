@@ -12,8 +12,3 @@ pub(crate) fn siblings(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     let all = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
     all.filter(|next| !next.is_extra())
 }
-
-/// What a mark at `node` stands before, other marks of its kind left out.
-pub(crate) fn marked(node: Node<'_>) -> Option<Node<'_>> {
-    siblings(node).find(|next| next.kind() != node.kind())
-}
