@@ -22,7 +22,8 @@ static SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
 /// The one the file at `path` of `arch` is: its skills are in `skills`, beside the directory it is in.
 fn own(arch: &Arch, path: &str) -> Result<Architect> {
-    let skills = Path::new(path).parent().and_then(Path::parent).context("it is in none")?;
+    // Of one at the root, they are at the root too.
+    let skills = Path::new(path).parent().and_then(Path::parent).unwrap_or_else(|| Path::new(""));
     let skill = |name: &str| {
         let path = skills.join("skills").join(format!("{name}.md"));
         arch.folder.text(path.to_str().context("it is not UTF-8")?)

@@ -48,7 +48,10 @@ impl Judge {
             Self::Plan {} => team.plan(),
             Self::Architect { name, subject } => {
                 let index = Index::open(directory, cache)?;
-                let subject = subject.as_ref().map(|it| Subject::of(&index, it)).transpose()?;
+                // The root is all of the code.
+                let subject = subject.as_deref().map(|it| it.trim_end_matches('/'));
+                let subject = subject.filter(|it| !matches!(*it, "" | "."));
+                let subject = subject.map(|it| Subject::of(&index, it)).transpose()?;
                 let one = team.ready(name, subject.as_ref().map(|it| it.directory.as_str()))?;
                 // Who looks again says it again: what it said before, there, is forgotten.
                 let files = match &subject {
