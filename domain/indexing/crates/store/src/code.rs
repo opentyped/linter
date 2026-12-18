@@ -17,7 +17,6 @@ pub mod reference;
 mod references;
 mod span;
 mod stamp;
-mod subtree;
 
 pub use declaration::Declaration;
 pub(crate) use declaration::DeclarationColumn;
@@ -39,4 +38,3 @@ use reference::ReferenceColumn;
 pub use references::References;
 pub use span::Span;
 pub use stamp::Stamp;
-use subtree::Subtree;

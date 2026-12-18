@@ -4,7 +4,7 @@ use sea_query::{
     Alias, DynIden, Expr, ExprTrait as _, IntoIden as _, JoinType, Order, Query, SelectStatement,
 };
 
-use super::{Declaration, DeclarationColumn, FileColumn, Reference, ReferenceColumn, Subtree};
+use super::{Declaration, DeclarationColumn, FileColumn, Reference, ReferenceColumn, declaration};
 use crate::database::{Database, clear, fill, rows};
 
 /// What uses what in the code, as last read.
@@ -65,7 +65,8 @@ fn query() -> SelectStatement {
 impl References<'_> {
     /// Those that `filter` leaves, where the subtree is that of `of`.
     fn find(&self, of: &Declaration, filter: Expr) -> Result<Vec<Reference>> {
-        let query = Subtree::from(of.id).with().query(query().and_where(filter).take());
+        let query =
+            declaration::Subtree::from(of.id).with().query(query().and_where(filter).take());
         self.database.read(|on| rows(on, &query, Reference::read))
     }
 
@@ -75,11 +76,8 @@ impl References<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_of(&self, one: &Declaration) -> Result<Vec<Reference>> {
-        let target = Subtree::has((ReferenceColumn::Table, ReferenceColumn::Declaration));
-        self.find(
-            one,
-            target.and(Subtree::has((ReferenceColumn::Table, ReferenceColumn::By)).not()),
-        )
+        let is_in = |column| declaration::Subtree::has((ReferenceColumn::Table, column));
+        self.find(one, is_in(ReferenceColumn::Declaration).and(is_in(ReferenceColumn::By).not()))
     }
 
     /// What `one`, or something in it, uses outside it.
@@ -88,9 +86,10 @@ impl References<'_> {
     ///
     /// When the store cannot be read.
     pub fn find_by(&self, one: &Declaration) -> Result<Vec<Reference>> {
-        let target = || (ReferenceColumn::Table, ReferenceColumn::Declaration);
-        let outside = Expr::col(target()).is_null().or(Subtree::has(target()).not());
-        self.find(one, Subtree::has((ReferenceColumn::Table, ReferenceColumn::By)).and(outside))
+        let is_in = |column| declaration::Subtree::has((ReferenceColumn::Table, column));
+        let target = Expr::col((ReferenceColumn::Table, ReferenceColumn::Declaration));
+        let outside = target.is_null().or(is_in(ReferenceColumn::Declaration).not());
+        self.find(one, is_in(ReferenceColumn::By).and(outside))
     }
 
     /// Has `references` be all the uses there are.
