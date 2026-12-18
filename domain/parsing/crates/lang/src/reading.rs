@@ -1,6 +1,7 @@
 //! Reading a file into a unit: what its language's query captures in its syntax tree, put in
 //! words that are the same for every language.
 
+mod annotation;
 mod comments;
 mod declarations;
 mod error;
@@ -20,6 +21,7 @@ mod test;
 use tree_sitter::Tree;
 
 use self::{
+    annotation::{siblings, written_on},
     comments::comments,
     declarations::Declarations,
     error::error,
@@ -34,7 +36,7 @@ use self::{
     references::references,
     region::Region,
     specifier::Specifier,
-    test::{siblings, test_code, test_modules, written_on},
+    test::{test_code, test_modules},
 };
 use crate::{Definition, Unit, language::Dialect, text::Text};
 
