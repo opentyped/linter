@@ -41,7 +41,7 @@ impl Question {
     ///
     /// # Errors
     ///
-    /// When it is refused, or the code or the spec does not read.
+    /// When it is refused, the team cannot be formed, or the code or the spec does not read.
     pub fn answer(&self, directory: &path::Path, cache: &Cache) -> Result<String> {
         let spec = Spec::find(directory, cache)?;
         let spec = spec.as_ref();

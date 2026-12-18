@@ -24,7 +24,7 @@ impl Team {
     ///
     /// # Errors
     ///
-    /// When it is refused, or the spec does not read.
+    /// When it cannot be formed, or the spec does not read.
     pub fn open(directory: &std::path::Path, cache: &Cache) -> Result<Self> {
         Ok(Self::of(Spec::find(directory, cache)?.as_ref())?)
     }
