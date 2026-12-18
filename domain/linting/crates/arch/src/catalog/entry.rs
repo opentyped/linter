@@ -1,10 +1,17 @@
 use std::fmt::{self, Display, Formatter};
 
+use anyhow::{Context as _, Error, Result, bail};
 use lang::Definition;
-use serde::Serialize as _;
+use serde::{
+    Deserialize as _, Serialize as _,
+    de::{IntoDeserializer as _, value},
+};
 use spec::{Digest, Module};
 
-use super::{Example, Subject};
+use super::{
+    Example, Subject,
+    json::{self, REFUSED},
+};
 
 /// A rule or language of a release.
 #[derive(Debug)]
@@ -71,6 +78,27 @@ impl Entry {
             Kind::Language(_) => Module::Language(&self.url),
             Kind::Rule { .. } => Module::Rule(&self.name, &self.url),
         }
+    }
+}
+
+/// One is read from its form in a release: a language's definition is named when it does not read.
+impl TryFrom<json::Record> for Entry {
+    type Error = Error;
+
+    fn try_from(record: json::Record) -> Result<Self> {
+        let json::Record { name, subject, about, example, definition, url, sha256 } = record;
+        let kind = match (subject.as_str(), definition, example) {
+            ("language", Some(text), None) => {
+                Kind::Language(Box::new(text.parse::<Definition>().with_context(|| name.clone())?))
+            }
+            (_, None, Some(example)) => {
+                let subject: Result<Subject, value::Error> =
+                    Subject::deserialize(subject.as_str().into_deserializer());
+                Kind::Rule { subject: subject.context(REFUSED)?, about, example }
+            }
+            _ => bail!("{REFUSED}: `{name}` is neither a rule with an example nor a language"),
+        };
+        Ok(Self { name, kind, url, sha256 })
     }
 }
 

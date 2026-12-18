@@ -2,6 +2,7 @@
 
 mod entry;
 mod example;
+mod json;
 mod subject;
 
 pub use entry::{Entry, Kind};
@@ -10,16 +11,10 @@ pub use subject::Subject;
 
 use std::str::FromStr;
 
-use anyhow::{Context as _, Error, Result, bail};
-use lang::Definition;
-use serde::{
-    Deserialize,
-    de::{IntoDeserializer as _, value},
-};
-use spec::{Digest, DigestMap};
+use anyhow::{Context as _, Error, Result};
+use spec::DigestMap;
 
-/// What is said of a text that is no catalog.
-const REFUSED: &str = "is no catalog";
+use json::REFUSED;
 
 /// All there is in a release: its rules and languages.
 #[derive(Debug)]
@@ -28,28 +23,6 @@ pub struct Catalog {
     pub version: String,
     /// By subject, and then by name.
     pub entries: Vec<Entry>,
-}
-
-/// A catalog as a release writes it.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Listing {
-    version: String,
-    entries: Vec<Listed>,
-}
-
-/// An entry as a release writes it: a language is of the subject `language`, and has its definition's text.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Listed {
-    name: String,
-    subject: String,
-    #[serde(default)]
-    about: String,
-    example: Option<Example>,
-    definition: Option<String>,
-    url: String,
-    sha256: Option<Digest>,
 }
 
 impl Catalog {
@@ -94,32 +67,13 @@ impl Catalog {
     }
 }
 
-impl Listed {
-    /// It, read: a language's definition is named when it does not read.
-    fn entry(self) -> Result<Entry> {
-        let Self { name, subject, about, example, definition, url, sha256 } = self;
-        let kind = match (subject.as_str(), definition, example) {
-            ("language", Some(text), None) => {
-                Kind::Language(Box::new(text.parse::<Definition>().with_context(|| name.clone())?))
-            }
-            (_, None, Some(example)) => {
-                let subject: Result<Subject, value::Error> =
-                    Subject::deserialize(subject.as_str().into_deserializer());
-                Kind::Rule { subject: subject.context(REFUSED)?, about, example }
-            }
-            _ => bail!("{REFUSED}: `{name}` is neither a rule with an example nor a language"),
-        };
-        Ok(Entry { name, kind, url, sha256 })
-    }
-}
-
 /// One is read from its JSON; each language's definition is read with it.
 impl FromStr for Catalog {
     type Err = Error;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let Listing { version, entries } = serde_json::from_str(text).context(REFUSED)?;
-        let entries = entries.into_iter().map(Listed::entry).collect::<Result<_>>()?;
+        let json::Release { version, entries } = serde_json::from_str(text).context(REFUSED)?;
+        let entries = entries.into_iter().map(Entry::try_from).collect::<Result<_>>()?;
         Ok(Self { version, entries })
     }
 }
