@@ -71,7 +71,7 @@ impl Declarations<'_> {
     /// # Errors
     ///
     /// When the store cannot be read.
-    pub fn find_called(&self, name: &str, max: u32) -> Result<Vec<Declaration>> {
+    pub fn find_by_name(&self, name: &str, max: u32) -> Result<Vec<Declaration>> {
         let name = name.to_lowercase();
         let glob = name.replace('[', "[[]").replace('?', "[?]");
         let glob = if glob.contains('*') { glob } else { format!("*{glob}*") };

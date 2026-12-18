@@ -97,7 +97,7 @@ fn code_is_found_again() -> Result<()> {
     let save = store.declarations().get_named("save")?;
     assert_eq!((save.path.as_str(), save.span.into()), ("bank.x", (2, 2)));
     for name in ["sa*", "AV", "save"] {
-        let found = store.declarations().find_called(name, 9)?;
+        let found = store.declarations().find_by_name(name, 9)?;
         assert_eq!(found, std::slice::from_ref(&save), "{name}");
     }
     let users: Vec<(String, u32)> = (store.references().find_of(&save)?.into_iter())
