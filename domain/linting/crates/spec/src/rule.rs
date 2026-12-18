@@ -36,13 +36,13 @@ impl Rule {
             }
         })?;
         let permissions =
-            node.inside().into_iter().map(Self::run).collect::<Result<Vec<_>, _>>()?;
+            node.inside().into_iter().map(Self::read_run).collect::<Result<Vec<_>, _>>()?;
         let (name, address) = (Name::from(name.as_str()), Address::new(address, node.line()));
         Ok(Self { name, address, permissions: permissions.concat() })
     }
 
-    /// The permissions of `node`, a `run` line inside a rule.
-    fn run(node: Node) -> Result<Vec<Permission>, Refusal> {
+    /// The permissions `node`, a `run` line inside a rule, gives it.
+    fn read_run(node: Node) -> Result<Vec<Permission>, Refusal> {
         if node.word() != "run" {
             return Err(
                 node.refuse(format!("a rule may only be allowed to `run`, not `{}`", node.word()))
