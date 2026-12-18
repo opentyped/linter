@@ -1,8 +1,13 @@
+//! Globs of words, and what they can name.
+
+mod named;
+
 use std::fmt;
 
-use super::Named;
+pub use named::Named;
 
-/// Globs of names, as a spec writes them, matched as words are: `*` is any text, `|` either side of it.
+/// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `filter::Glob` is of
+/// paths, it is of names, packages and calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pattern(Vec<String>);
 

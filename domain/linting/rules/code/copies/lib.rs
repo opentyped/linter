@@ -38,7 +38,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
-    let bodies = place.code.iter().map(|path| bodies(repository, path));
+    let bodies = place.sources.iter().map(|path| bodies(repository, path));
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();

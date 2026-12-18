@@ -9,9 +9,8 @@
 use std::collections::BTreeSet;
 
 use sdk::{
-    Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
+    Finding, Line, Path, Pattern, Place, Programs, Repository, Setting, Verdict,
     dependency::{Purpose, Source},
-    reference::Pattern,
 };
 
 /// What a manifest needs, by way of others: the line that starts it, and the way.

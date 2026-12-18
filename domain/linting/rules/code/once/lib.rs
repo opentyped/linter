@@ -11,7 +11,7 @@ use sdk::{Finding, Line, Path, Place, Programs, Repository, Setting, Verdict, co
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let length: usize = setting.property("length")?;
     let mut places: BTreeMap<String, BTreeSet<(&Path, Line)>> = BTreeMap::new();
-    for path in &place.code {
+    for path in &place.sources {
         let literals = repository.code(path).pieces().into_iter().filter(|piece| {
             // An attribute takes a literal, and no name for one.
             let is = piece.shape == Shape::Literal && !piece.attribute;

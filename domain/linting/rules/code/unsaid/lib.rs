@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use sdk::{
     Filter, Finding, Line, Path, Place, Programs, Refusal, Repository, Setting, Verdict,
-    code::Shape, filter::Selection,
+    code::Shape,
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -21,8 +21,9 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if words.is_empty() {
         return Err("`unsaid` takes the words that are not said".into());
     }
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.files);
-    for path in &paths {
+    let filter = Filter::from(path);
+    let mut found = filter.faults(&place.files);
+    for path in filter.select(&place.files) {
         let mut said = BTreeSet::new();
         for (line, text) in texts(repository, path)? {
             said.extend(words.iter().filter(|it| word::says(&text, it)).map(|it| (line, it)));

@@ -11,9 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Finding, Layer, Line, Path, Place, Programs, Repository, Setting, Verdict, reference::Pattern,
-};
+use sdk::{Finding, Layer, Line, Path, Pattern, Place, Programs, Repository, Setting, Verdict};
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = Pattern::from(setting.texts()?);
@@ -24,13 +22,13 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if globs.is_empty() || to.name() != "to" || layers.is_empty() {
         return Err(SHAPE.into());
     }
-    if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {
+    if let Some(odd) = layers.iter().find(|layer| !place.within.contains(layer)) {
         return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();
     for path in &place.files {
         let uses = uses(repository, path, &globs);
-        let inside = Layer::from(&repository.file(path).instances).below(place.layer.depth());
+        let inside = repository.file(path).instances.layer().below(place.layer.depth());
         if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }

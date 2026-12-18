@@ -34,7 +34,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         instance.unwrap_or_else(|| file.unit())
     };
     let mut uses = Uses::new();
-    for path in &place.code {
+    for path in &place.sources {
         let from = name(path);
         let to = repository
             .code(path)

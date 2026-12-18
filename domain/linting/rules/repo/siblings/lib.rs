@@ -12,7 +12,7 @@ use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
 fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verdict {
     let max: usize = setting.property("max")?;
     let mut families: BTreeMap<(Path, String), Vec<&str>> = BTreeMap::new();
-    for path in &place.code {
+    for path in &place.sources {
         let (directory, name) = (path.parent(), path.name());
         let stem = name.split('.').next().unwrap_or_default();
         if let Some(first) = word::split(stem).into_iter().next() {

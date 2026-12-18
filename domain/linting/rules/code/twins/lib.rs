@@ -20,7 +20,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         return Err("`twins` takes fields=, members= or both".into());
     }
     let declarations: Vec<Declaration> =
-        place.code.iter().flat_map(|path| repository.code(path).declarations()).collect();
+        place.sources.iter().flat_map(|path| repository.code(path).declarations()).collect();
     let fields = fields.map(|least| twins(&declarations, Kind::Field, least));
     let members = members.map(|least| twins(&declarations, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())

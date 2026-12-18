@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{Finding, Layer, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Finding, Place, Programs, Repository, Setting, Verdict};
 
 fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let (mut found, mut silent) = (Vec::new(), BTreeSet::new());
@@ -37,7 +37,7 @@ fn check(_: &Setting, place: &Place, repository: &Repository, _: &Programs) -> V
             let Some(all) = all.collect::<Option<Vec<_>>>() else { continue };
             let least = all.into_iter().min_by_key(|(level, _)| *level);
             let Some((level, there)) = least else { continue };
-            let there = Layer::from(&there);
+            let there = there.layer();
             if level > own && told.insert(there.clone()) {
                 let name = reference.name.text();
                 let message = format!("is {own}, and uses `{name}` of `{there}`, which is {level}");

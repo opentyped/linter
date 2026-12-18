@@ -14,7 +14,6 @@
 use sdk::{
     Declaration, Filter, Finding, Place, Programs, Reference, Repository, Setting, Verdict,
     declaration::{Id, Kind, Kinds},
-    filter::Selection,
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -22,8 +21,9 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = setting.property("path")?;
     let own = setting.property::<Option<bool>>("own")?.unwrap_or_default();
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    for path in &paths {
+    let filter = Filter::from(path);
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         let all = repository.code(path).declarations();
         let declarations =
             all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();

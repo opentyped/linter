@@ -11,15 +11,15 @@
 use sdk::{
     Declaration, Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict,
     declaration::{Kind, Kinds, Symbol},
-    filter::Selection,
 };
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = setting.property("path")?;
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
-    for path in &paths {
+    let filter = Filter::from(path);
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         found.extend(takers(repository, path, &kinds).map(|(function, of)| {
             let message =
                 format!("`{}` takes a `{}` and nothing else", function.symbol.name, of.name);
