@@ -2,9 +2,9 @@
 
 Made from `requirements.md` alone, then brought to the code: this says the code as it is. Where the code departs
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
-library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, a SHA-256 in it as its
-text by `serde_with`, globs by `globset`, and a line of the spec is read through `setting`, as its rules read theirs;
-a keyword is read from its word by `strum`: none of them is written here. A SHA-256 is `source::Sha256`, parsing's.
+library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
+a line of the spec is read through `setting`, as its rules read theirs; a keyword is read from its word by
+`strum`: none of them is written here. A SHA-256 is parsing's `source::Sha256`, which serializes as its hex digits.
 
 ## 1. The concepts
 
@@ -383,5 +383,6 @@ What the design said, and the code does not, and why:
   it is in. **`Keyword`** was the design's `Word`: the first word of any line, a rule's name too, is a word.
   **`Address`** was its `Source`, which in this crate was read as the spec's own text.
 - **`Digest`**: a SHA-256 is parsing's `source::Sha256`, which arch hands the cache and the pins as it is; two types
-  of one thing were turned into each other through their text. It is written as 64 lowercase hex digits, as before,
-  and read in either case: a lock no tool writes, with capitals, now reads.
+  of one thing were turned into each other through their text. In a lock it is 64 lower-case hex digits, written and
+  read so, as before: `Sha256` deserializes only as it serializes, while its `FromStr` reads either case, for a
+  language's definition and the cache, which others write.
