@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here, Kind, Path, Root};
+use lang::{DeclarationId, Here, Kind, Language, Path, Root};
 use word::path::{parent, within};
 
 use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
@@ -93,6 +93,28 @@ pub(crate) fn file(resolver: &Resolver, site: Site, path: &Path) -> Option<u32> 
     resolver.packages.aliased(site.language, file, &path.text, |path| files.get_by_path(path))
 }
 
+/// How a file passes on what it names by a name: through the imports that give the name, else
+/// through its imports of everything that pass on what they import.
+enum Relay<'a> {
+    /// These imports give the name.
+    Named(Vec<Import<'a>>),
+    /// These imports of everything may.
+    Opened(Vec<Import<'a>>),
+}
+
+impl<'a> Relay<'a> {
+    /// That of the declaration `root`, as `resolver` knows it, for `name`.
+    fn of(resolver: &Resolver<'a>, root: DeclarationId, name: &str) -> Self {
+        let files = resolver.files;
+        let mut given = resolver.table.imports.innermost(files, root, name);
+        given.retain(|import| import.passed);
+        if !given.is_empty() {
+            return Self::Named(given);
+        }
+        Self::Opened(ImportMap::opening(files, root, name).filter(|one| one.passed).collect())
+    }
+}
+
 /// Where a search through what files pass on was already.
 #[derive(Default)]
 pub(crate) struct Trail<'a> {
@@ -104,80 +126,127 @@ impl<'a> Trail<'a> {
     /// The declaration of another file that what `place` names is, where its files only pass it
     /// on; nothing when that is not one, or not certain.
     fn follow(&mut self, resolver: &Resolver<'a>, place: &Place) -> Option<DeclarationId> {
-        let (files, imports) = (resolver.files, &resolver.table.imports);
+        let files = resolver.files;
         for at in place.files.iter() {
-            let file = &files.all[*at as usize];
-            let (root, language) = (files.root(*at), file.language.as_ref()?);
+            let language = files.all[*at as usize].language.as_deref()?;
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
             }
             let names = files.declared_as(*at, &place.rest);
-            let to = |import: Import<'a>, rest: &[String], trail: &mut Self| {
-                let site = Site::new(files, import.declaration, language);
-                let place =
-                    locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
-                let whole = || files.root(place.files[0]);
-                let whole = place.rest.is_empty().then(whole);
-                let declared = || place.declared(files, &resolver.table.nested);
-                whole.or_else(declared).or_else(|| trail.follow(resolver, &place))
-            };
-            let mut given = imports.innermost(files, root, names.first()?);
-            given.retain(|import| import.passed);
-            let found: Vec<DeclarationId> = if given.is_empty() {
-                let opening = ImportMap::opening(files, root, &names[0]);
-                let opening = opening.filter(|one| one.passed);
-                let opening: Vec<Import> = opening.filter(|one| self.open(*one)).collect();
-                opening.into_iter().filter_map(|one| to(one, &names, self)).collect()
-            } else {
-                given.into_iter().filter_map(|one| to(one, &names[1..], self)).collect()
-            };
-            let found = found.into_iter().all_equal_value().ok();
-            if found.is_some() {
-                return found;
+            let relay = Relay::of(resolver, files.root(*at), names.first()?);
+            let found = self.declarations(resolver, language, relay, &names);
+            if let Ok(found) = found.into_iter().all_equal_value() {
+                return Some(found);
             }
         }
         None
+    }
+
+    /// The declarations that `names` are through `relay`, in `language`: by the imports that give
+    /// the first, or by each import of everything not looked through yet.
+    fn declarations(
+        &mut self,
+        resolver: &Resolver<'a>,
+        language: &Language,
+        relay: Relay<'a>,
+        names: &[String],
+    ) -> Vec<DeclarationId> {
+        match relay {
+            Relay::Named(given) => {
+                let mut to = |one| self.declared(resolver, language, one, &names[1..]);
+                given.into_iter().filter_map(&mut to).collect()
+            }
+            Relay::Opened(opens) => {
+                let opens: Vec<Import> = opens.into_iter().filter(|one| self.open(*one)).collect();
+                opens
+                    .into_iter()
+                    .filter_map(|one| self.declared(resolver, language, one, names))
+                    .collect()
+            }
+        }
+    }
+
+    /// The declaration `rest` is in what `import`, in `language`, leads to, or what that passes on.
+    fn declared(
+        &mut self,
+        resolver: &Resolver<'a>,
+        language: &Language,
+        import: Import,
+        rest: &[String],
+    ) -> Option<DeclarationId> {
+        let files = resolver.files;
+        let site = Site::new(files, import.declaration, language);
+        let place = locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
+        let whole = place.rest.is_empty().then(|| files.root(place.files[0]));
+        let declared = || place.declared(files, &resolver.table.nested);
+        whole.or_else(declared).or_else(|| self.follow(resolver, &place))
     }
 
     /// What `place` names that its files only pass on, and that is of no file here: as the last
     /// of them imports it, or each, when that is one of several. When several give all they have
     /// and any could have it, none is certain.
     fn passed(&mut self, resolver: &Resolver<'a>, place: &Place) -> Vec<Origin> {
-        let (files, imports) = (resolver.files, &resolver.table.imports);
+        let files = resolver.files;
         for at in place.files.iter() {
-            let file = &files.all[*at as usize];
-            let Some(language) = &file.language else { continue };
-            let (naming, rest) =
-                (&language.definition.imports, files.declared_as(*at, &place.rest));
+            let Some(language) = files.all[*at as usize].language.as_deref() else { continue };
+            let rest = files.declared_as(*at, &place.rest);
             let Some((root, rest)) = deepest(resolver, *at, &rest) else { continue };
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
             }
-            let from = |import: Import<'a>, rest: &[String], trail: &mut Self| {
-                let site = Site::new(files, import.declaration, language);
-                let (modules, packages) = (&resolver.modules, &resolver.packages);
-                match locate(modules, packages, site, import.bound(), rest) {
-                    Some(place) => trail.passed(resolver, &place),
-                    None => vec![Origin {
-                        name: Name::of(naming, import.bound(), rest),
-                        outside: outside(packages, site, &import.bound().text),
-                    }],
-                }
-            };
-            let mut given = imports.innermost(files, root, &rest[0]);
-            given.retain(|import| import.passed);
-            if !given.is_empty() {
-                return given.into_iter().flat_map(|one| from(one, &rest[1..], self)).collect();
-            }
-            let opened = ImportMap::opening(files, root, &rest[0]).filter(|one| one.passed);
-            let opened =
-                opened.map(|one| if self.open(one) { from(one, rest, self) } else { Vec::new() });
-            let opened = opened.filter(|origins| !origins.is_empty());
-            if let Ok(one) = opened.exactly_one() {
-                return one;
+            let relay = Relay::of(resolver, root, &rest[0]);
+            if let Some(origins) = self.outside(resolver, language, relay, rest) {
+                return origins;
             }
         }
         Vec::new()
+    }
+
+    /// What `rest` is outside the project through `relay`, in `language`: all the imports that give
+    /// its first part pass on; else the one import of everything that passes something on, or
+    /// nothing certain.
+    fn outside(
+        &mut self,
+        resolver: &Resolver<'a>,
+        language: &Language,
+        relay: Relay<'a>,
+        rest: &[String],
+    ) -> Option<Vec<Origin>> {
+        match relay {
+            Relay::Named(given) => {
+                let mut from = |one| self.origins(resolver, language, one, &rest[1..]);
+                Some(given.into_iter().flat_map(&mut from).collect())
+            }
+            Relay::Opened(opens) => {
+                let mut from = |one| {
+                    if self.open(one) {
+                        self.origins(resolver, language, one, rest)
+                    } else {
+                        Vec::new()
+                    }
+                };
+                let opened = opens.into_iter().map(&mut from);
+                opened.filter(|origins| !origins.is_empty()).exactly_one().ok()
+            }
+        }
+    }
+
+    /// What `rest` is outside the project in what `import`, in `language`, leads to: what that
+    /// passes on, or, where it leads to no file here, what it imports.
+    fn origins(
+        &mut self,
+        resolver: &Resolver<'a>,
+        language: &Language,
+        import: Import,
+        rest: &[String],
+    ) -> Vec<Origin> {
+        let site = Site::new(resolver.files, import.declaration, language);
+        let (modules, packages) = (&resolver.modules, &resolver.packages);
+        let Some(place) = locate(modules, packages, site, import.bound(), rest) else {
+            let name = Name::of(&language.definition.imports, import.bound(), rest);
+            return vec![Origin { name, outside: outside(packages, site, &import.bound().text) }];
+        };
+        self.passed(resolver, &place)
     }
 
     /// Whether `open`, an import of everything, is not being looked through yet. What is in it
