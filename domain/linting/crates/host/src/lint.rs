@@ -74,14 +74,17 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
         faults.extend(excepts.faults());
     }
     faults.extend(comments.faults(&report.unasked));
-    let faults = faults.into_iter().chain(Fault::parse_stops(graph));
-    let faults =
-        faults.chain(Fault::overlaps(spec, graph)).chain(Fault::empty_layer_paths(spec, graph));
-    let faults =
-        faults.chain(Fault::unused_globs(spec, graph)).chain(Fault::unused_languages(spec, graph));
-    let faults =
-        faults.chain(Fault::unused_rules(spec)).chain(Fault::excepted_code_files(spec, graph));
+    let own = [
+        Fault::parse_stops(graph),
+        Fault::overlaps(spec, graph),
+        Fault::empty_layer_paths(spec, graph),
+        Fault::unused_globs(spec, graph),
+        Fault::unused_languages(spec, graph),
+        Fault::unused_rules(spec),
+        Fault::excepted_code_files(spec, graph),
+    ];
     // Last, so that none is let off.
+    let faults = faults.into_iter().chain(own.into_iter().flatten());
     report.findings.extend(faults.map(Fault::finding));
     report.findings.sort();
     report.findings.dedup();

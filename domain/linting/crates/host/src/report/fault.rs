@@ -39,8 +39,8 @@ pub(crate) enum Fault<'a> {
 
 impl<'a> Fault<'a> {
     /// The files of `graph` that do not parse.
-    pub(crate) fn parse_stops(graph: &'a Graph) -> impl Iterator<Item = Self> {
-        graph.files.iter().filter(|file| file.broken.is_some()).map(Self::ParseStop)
+    pub(crate) fn parse_stops(graph: &'a Graph) -> Vec<Self> {
+        graph.files.iter().filter(|file| file.broken.is_some()).map(Self::ParseStop).collect()
     }
 
     /// The layers of `spec` that have the same files of `graph`: once for any two, as that is
@@ -96,7 +96,7 @@ impl<'a> Fault<'a> {
 
     /// The languages of `spec` that no file of `graph` is in, and no manifest: where there are
     /// only manifests, they are what it is there for.
-    pub(crate) fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> impl Iterator<Item = Self> {
+    pub(crate) fn unused_languages(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
         let is_used = |name: &str| {
             let files = graph.files.iter().filter_map(|file| file.language.as_deref());
             let mut all = files.chain(graph.packages.iter().map(|package| &*package.language));
@@ -104,14 +104,14 @@ impl<'a> Fault<'a> {
         };
         // The graph has the spec's languages, in its order.
         let names = graph.languages.iter().map(|language| language.name());
-        let unused = spec.languages().iter().zip(names).filter(move |(_, name)| !is_used(name));
-        unused.map(|(language, name)| Self::UnusedLanguage { name, language })
+        let unused = spec.languages().iter().zip(names).filter(|(_, name)| !is_used(name));
+        unused.map(|(language, name)| Self::UnusedLanguage { name, language }).collect()
     }
 
     /// The rules of `spec` that no check uses.
-    pub(crate) fn unused_rules(spec: &'a Spec) -> impl Iterator<Item = Self> {
+    pub(crate) fn unused_rules(spec: &'a Spec) -> Vec<Self> {
         let is_used = |rule: &&Rule| spec.checks().iter().any(|one| one.rule() == rule.name());
-        spec.rules().iter().filter(move |rule| !is_used(rule)).map(Self::UnusedRule)
+        spec.rules().iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule).collect()
     }
 
     /// The commands a rule may run, and none of its checks that `ran` asked for. A rule none

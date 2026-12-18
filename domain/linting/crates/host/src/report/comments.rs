@@ -36,9 +36,9 @@ impl<'a> Comments<'a> {
 
     /// What is wrong with them, once findings were let off: what is wrong with the form of each,
     /// and the rules each lets off where they find nothing, but those of `unasked`.
-    pub(crate) fn faults(self, unasked: &[String]) -> impl Iterator<Item = Fault<'a>> {
-        let idle = self.comments.into_iter().filter_map(move |comment| comment.idle(unasked));
-        self.faults.into_iter().chain(idle.collect::<Vec<_>>())
+    pub(crate) fn faults(self, unasked: &[String]) -> Vec<Fault<'a>> {
+        let idle = self.comments.iter().filter_map(|comment| comment.idle(unasked));
+        self.faults.into_iter().chain(idle).collect()
     }
 }
 
