@@ -5,14 +5,16 @@ mod accepted;
 mod arch;
 mod catalog;
 mod draft;
+mod entry;
 mod equipment;
 mod kept;
 mod start;
 
 pub use accepted::{Accepted, Problem};
 pub use arch::{Arch, Checked, settle};
-pub use catalog::{Catalog, Entry, Example, Subject};
+pub use catalog::Catalog;
 pub use draft::Draft;
+pub use entry::{Entry, Example, Kind, Subject};
 pub use equipment::Equipment;
 pub use host::{Finding, Line, Report, Repository, Trust, locate};
 pub use kept::Kept;

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::catalog::{Entry, Subject};
+use crate::entry::{Entry, Kind};
 use anyhow::{Result, ensure};
 use source::Modules;
 use spec::{Added, Quoted};
@@ -33,7 +33,7 @@ impl Draft<'_> {
             }
         }
         let spec: spec::Draft = text.parse()?;
-        let languages = entries.iter().filter(|entry| entry.subject == Subject::Language);
+        let languages = entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_)));
         for entry in languages {
             let others = spec.languages().iter().map(|other| other.location().as_str());
             for other in others.filter(|other| *other != entry.url) {

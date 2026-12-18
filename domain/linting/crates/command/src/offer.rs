@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use arch::{Arch, DigestMap};
-use arch::{Catalog, Entry, Example, Subject};
+use arch::{Catalog, Entry, Example};
 use serde::Serialize;
 use source::Cache;
 
@@ -13,8 +13,8 @@ use source::Cache;
 pub struct Offered {
     /// What it is called.
     pub name: String,
-    /// What it is.
-    pub subject: Subject,
+    /// What it is about: `language` for a language.
+    pub subject: String,
     /// What it is for.
     pub is: String,
 }
@@ -23,7 +23,7 @@ pub struct Offered {
 pub(crate) fn list(catalog: &Catalog) -> Vec<Offered> {
     let one = |entry: &Entry| Offered {
         name: entry.name.clone(),
-        subject: entry.subject,
+        subject: entry.kind.to_string(),
         is: entry.summary(),
     };
     catalog.entries.iter().map(one).collect()
@@ -50,7 +50,8 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
         let about = spec::Glossary::default().text().to_owned();
         return Ok(Described { name, about, example: None, note: None });
     }
-    let entry = Catalog::own()?.and_then(|catalog| catalog.find(&name).cloned());
+    let catalog = Catalog::own()?;
+    let entry = catalog.as_ref().and_then(|catalog| catalog.get(&name));
     let own = arch.map(|arch| arch.equipment(&arch.kept.last()?)?.about(&name)).transpose();
     let (own, note) = match (own.map(Option::flatten), &entry) {
         (Ok(None), Some(entry)) => (None, Some(format!("to have it: linter add {}", entry.name))),
@@ -64,8 +65,8 @@ pub(crate) fn describe(arch: Option<&Arch>, name: &str) -> Result<Described> {
         (Err(error), None) => return Err(error),
     };
     if let Some(entry) = entry {
-        let about = own.unwrap_or(entry.about);
-        return Ok(Described { name, about, example: entry.example, note });
+        let about = own.unwrap_or_else(|| entry.about());
+        return Ok(Described { name, about, example: entry.example().cloned(), note });
     }
     // Neither a rule nor a language: one of the words a spec is written with, or nothing.
     let about = own.or_else(|| spec::Glossary::default().about(&name)).with_context(|| {
@@ -113,7 +114,7 @@ impl Taken {
 pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
     let catalog = Catalog::released()?;
     let entry = |name: &String| {
-        catalog.find(name).with_context(|| format!("no rule or language is called `{name}`"))
+        catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
     };
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
     let locked = arch.kept.locked().is_ok();
@@ -182,11 +183,9 @@ pub(crate) fn format(arch: &mut Arch) -> Result<String> {
 pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
     let mut known = if anew { DigestMap::default() } else { arch.kept.last()? };
     // One that was built by hand knows none: what its spec names answers for itself.
-    let offered = Catalog::own()?.filter(|_| !anew).into_iter().flat_map(|all| all.entries);
-    for Entry { url, sha256, .. } in offered {
-        if let Some(sha256) = sha256 {
-            known.keep(&url, sha256.parse()?);
-        }
+    let offered = Catalog::own()?.filter(|_| !anew);
+    for (url, sha256) in &offered.map(|catalog| catalog.digests()).unwrap_or_default() {
+        known.keep(url, sha256.clone());
     }
     arch.kept.save(&arch.current(&known)?)
 }

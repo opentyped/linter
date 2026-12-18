@@ -8,7 +8,7 @@ use std::{
 use anyhow::Result;
 use arch::{Arch, Catalog, DigestMap, start};
 use git2::Repository;
-use serde_json::{Value, json};
+use serde_json::json;
 use source::Cache;
 
 #[test]
@@ -21,15 +21,16 @@ fn nothing_is_left_of_a_start_that_failed() -> Result<()> {
     Repository::init(&place)?;
     write(place.join("main.js"), "export const one = 1;\n")?;
     // Nobody answers there.
-    let entry = |name: &str, subject: &str, definition: Value| json!({ "name": name, "subject": subject, "definition": definition, "url": format!("https://127.0.0.1:9/{name}") });
+    let url = |name: &str| format!("https://127.0.0.1:9/{name}");
+    let rule = |name: &str| json!({ "name": name, "subject": "architecture", "about": "", "example": { "spec": "", "findings": "" }, "url": url(name) });
     let languages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../parsing/languages");
     let javascript = read_to_string(languages.join("javascript.toml"))?;
     let entries = [
-        entry("javascript", "language", json!(javascript)),
-        entry("cycles", "architecture", Value::Null),
-        entry("versions", "architecture", Value::Null),
+        json!({ "name": "javascript", "subject": "language", "definition": javascript, "url": url("javascript") }),
+        rule("cycles"),
+        rule("versions"),
     ];
-    let catalog = Catalog::parse(&json!({ "version": "v1", "entries": entries }).to_string())?;
+    let catalog: Catalog = json!({ "version": "v1", "entries": entries }).to_string().parse()?;
     let cache = Cache::own()?;
     for _ in 0..2 {
         let arch = start(&place, &catalog, &cache)?;
