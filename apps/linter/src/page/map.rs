@@ -1,11 +1,11 @@
 //! The map of a repository, which the page reads once a load. `ui/src/repo/map.ts` is written
 //! from its types.
 
-use graph::Ties;
 use std::collections::HashMap;
 
 use anyhow::Result;
 use arch::{Arch, Linter};
+use graph::Ties;
 use host::{Layout, Repository};
 use serde::Serialize;
 use spec::{Layers, layer::Chain};
@@ -44,9 +44,11 @@ impl Map {
             cluster_of.extend(cluster.iter().map(|path| (*path, at)));
         }
         // The page counts files from 0: only those with code.
-        let shown = (0..graph.files.len()).filter(|at| graph.files[*at].language.is_some());
-        let shown: Vec<usize> =
-            shown.filter(|at| !graph.files[*at].declarations.is_empty()).collect();
+        let code = |at: &usize| {
+            let file = &graph.files[*at];
+            file.language.is_some() && !file.declarations.is_empty()
+        };
+        let shown: Vec<usize> = (0..graph.files.len()).filter(code).collect();
         let number: HashMap<u32, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
         let layout = Layout::new(&spec, &graph);

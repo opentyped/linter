@@ -5,7 +5,7 @@ mod map;
 
 use std::{net::Ipv4Addr, path::Path};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
 use host::Trust;
 use include_dir::{Dir, include_dir};
@@ -19,17 +19,12 @@ use map::Map;
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
 
 /// Serves it on `port`, of the repository `directory` is in, until the program ends; `say` tells where.
-pub(crate) fn serve(
-    directory: &Path,
-    cache: &Cache,
-    port: u16,
-    say: fn(&str) -> bool,
-) -> Result<()> {
+pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16, say: fn(&str)) -> Result<()> {
     Arch::open(directory, cache)?;
     let server = Server::http((Ipv4Addr::LOCALHOST, port));
     let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
     // Port 0 is any that is free.
-    let port = server.server_addr().to_ip().map_or(port, |address| address.port());
+    let port = server.server_addr().to_ip().context("it has no IP address")?.port();
     say(&format!("http://localhost:{port}"));
     for request in server.incoming_requests() {
         let open = || Arch::open(directory, cache);
