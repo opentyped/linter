@@ -5,7 +5,7 @@ use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Folder, Modules, digest, engine};
 use spec::{Lock, Rule, Spec, Stored};
 
-use crate::{Accepted, read::read, upgrade::BESIDE};
+use crate::{Accepted, read::read, upgrade::OLD_SPEC};
 
 /// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
 pub struct Arch {
@@ -40,8 +40,8 @@ impl Arch {
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(folder) = Folder::find(directory, |above| above.join(Spec::FILE).is_file())?
         else {
-            let old = Folder::find(directory, |above| above.join(BESIDE).is_file())?.is_some();
-            ensure!(!old, "{BESIDE} is in arch/ since 0.1.4: `linter upgrade` moves it");
+            let old = Folder::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+            ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
             return Ok(None);
         };
         let text = fs::read_to_string(folder.root.join(Spec::FILE)).context(Spec::FILE)?;
