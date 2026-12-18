@@ -1,15 +1,10 @@
-//! A layer of the spec, and the instances of layers a path is in.
+//! A layer of the spec, and how general it is.
 
-mod instance;
-mod instances;
 mod level;
 
 use std::fmt;
 
-pub use instance::Instance;
-pub use instances::Instances;
-
-/// How general a layer is, the most general least: `std`, `external`, `domain`, `entrypoint`.
+/// How general a layer is, the most general the least: `std`, `external`, `domain`, `entrypoint`.
 pub use crate::bindings::opentyped::linter::files::Level;
 
 /// A layer of the spec, named by the names of the layers it is in and its own, the outermost first:
@@ -34,6 +29,12 @@ impl Layer {
     #[must_use]
     pub fn below(&self, depth: usize) -> Self {
         Self(self.0.get(depth..).unwrap_or_default().to_vec())
+    }
+
+    /// The layer named `name` inside it.
+    #[must_use]
+    pub(crate) fn join(&self, name: &str) -> Self {
+        Self(self.0.iter().cloned().chain([name.to_owned()]).collect())
     }
 
     /// Its own name, the innermost: none at the top.
@@ -62,13 +63,6 @@ impl FromIterator<String> for Layer {
     }
 }
 
-/// The layer of the innermost of `instances`, named by the layers of all of them: `runtime/host`.
-impl From<&Instances> for Layer {
-    fn from(instances: &Instances) -> Self {
-        Self(instances.iter().map(|instance| instance.layer.clone()).collect())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::Layer;
@@ -78,6 +72,7 @@ mod tests {
         let (runtime, host) = (Layer::from("runtime"), Layer::from("runtime/host"));
         assert!(runtime.contains(&host) && runtime.contains(&runtime));
         assert!(!host.contains(&runtime) && !Layer::from("host").contains(&host));
+        assert_eq!(runtime.join("host"), host);
         assert_eq!(
             (host.to_string(), host.name(), host.depth()),
             ("runtime/host".into(), Some("host"), 2)

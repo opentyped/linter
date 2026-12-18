@@ -28,7 +28,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     let mut found = Vec::new();
     for path in &place.files {
         let uses = uses(repository, path, &globs);
-        let inside = Layer::from(&repository.file(path).instances).below(place.layer.depth());
+        let inside = repository.file(path).instances.layer().below(place.layer.depth());
         if uses.is_empty() || layers.iter().any(|layer| layer.contains(&inside)) {
             continue;
         }
