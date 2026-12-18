@@ -14,7 +14,7 @@ const BATCH: usize = 64;
 /// A model, read.
 pub(crate) struct Model {
     /// What it is called.
-    name: String,
+    name: &'static str,
     model: StaticModel,
 }
 
@@ -29,13 +29,13 @@ impl Model {
         let (tokenizer, weights, config) =
             (tokenizer.fetch(cache)?, weights.fetch(cache)?, config.fetch(cache)?);
         let model = StaticModel::from_bytes(tokenizer, weights, config, Some(true))?;
-        Ok(Self { name: name.clone(), model })
+        Ok(Self { name: *name, model })
     }
 }
 
 impl Encoder for Model {
     fn name(&self) -> &str {
-        &self.name
+        self.name
     }
 
     fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {

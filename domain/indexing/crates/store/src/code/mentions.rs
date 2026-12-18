@@ -46,8 +46,7 @@ impl Mentions<'_> {
         let by = Expr::col((DeclarationColumn::Table, DeclarationColumn::Id))
             .equals((MentionColumn::Table, MentionColumn::By));
         Query::select()
-            .columns(Declaration::columns(DeclarationColumn::Table, FileColumn::Table))
-            .column((MentionColumn::Table, MentionColumn::Line))
+            .columns(Mention::columns(DeclarationColumn::Table, FileColumn::Table))
             .from(MentionColumn::Table)
             .inner_join(DeclarationColumn::Table, by)
             .inner_join(FileColumn::Table, DeclarationColumn::in_file())

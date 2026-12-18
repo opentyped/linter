@@ -1,16 +1,21 @@
-mod debounce;
-
 use std::{
     iter,
     path::PathBuf,
-    sync::mpsc::{Receiver, channel},
+    sync::mpsc::{Receiver, RecvTimeoutError, channel},
+    time::{Duration, Instant},
 };
 
 use anyhow::Result;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 
-use self::debounce::Debounce;
 use crate::Index;
+
+/// How long nothing has to come on disk for a burst of changes to be over: who saves many files does so at once.
+const QUIET: Duration = Duration::from_millis(200);
+
+/// How long a burst of changes on disk is waited for at most: something may always be written, as what a build
+/// makes.
+const LIMIT: Duration = Duration::from_secs(1);
 
 /// A watch of the files of a repository, which keeps its index as the code is.
 pub struct Watcher<'a> {
@@ -47,7 +52,7 @@ impl<'a> Watcher<'a> {
         }
         loop {
             let Ok(first) = self.changes.recv() else { return Ok(()) };
-            let Some(more) = Debounce::DISK.settle(&self.changes) else { return Ok(()) };
+            let Some(more) = settle(&self.changes) else { return Ok(()) };
             // What fails to be said may have been a change of the code.
             let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
             if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener() {
@@ -64,4 +69,19 @@ impl<'a> Watcher<'a> {
         };
         event.paths.iter().any(is)
     }
+}
+
+/// What else comes on `changes` until the burst is over: until nothing came for [`QUIET`], or for [`LIMIT`] since
+/// it began; none when nothing says what changes any more.
+fn settle<T>(changes: &Receiver<T>) -> Option<Vec<T>> {
+    let (mut more, end) = (Vec::new(), Instant::now() + LIMIT);
+    // Never past the end: who writes all the time holds it back no further.
+    while let Some(left) = end.checked_duration_since(Instant::now()) {
+        match changes.recv_timeout(left.min(QUIET)) {
+            Ok(next) => more.push(next),
+            Err(RecvTimeoutError::Timeout) => break,
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+    }
+    Some(more)
 }

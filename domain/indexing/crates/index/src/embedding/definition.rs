@@ -1,15 +1,12 @@
-use anyhow::Result;
-use serde::Deserialize;
 use source::Cache;
 
 use super::Download;
 
-/// What a model is, as its file in `models/` says: its name, and the three files it is read from.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// What a model is: its name, and the three files it is read from.
+#[derive(Debug)]
 pub(crate) struct Definition {
     /// What it is called.
-    pub(crate) name: String,
+    pub(crate) name: &'static str,
     /// The vectors of its pieces.
     pub(crate) weights: Download,
     /// How a text is cut into pieces: its tokenizer.
@@ -18,18 +15,25 @@ pub(crate) struct Definition {
     pub(crate) config: Download,
 }
 
-/// The one that is used: no other is offered.
-const OWN: &str = include_str!("../../../../models/potion.toml");
-
 impl Definition {
-    /// The one that is used: no other is offered.
-    ///
-    /// # Errors
-    ///
-    /// Never, when this was built as it was tested.
-    pub(crate) fn own() -> Result<Self> {
-        Ok(toml::from_str(OWN)?)
-    }
+    /// The one that is used: no other is offered. It is potion-code-16M, of 64 MB, under MIT
+    /// (<https://huggingface.co/minishlab/potion-code-16M>): it has a vector for each piece of a word, and what a
+    /// text means is the mean of its own, so that it reads ten thousand declarations in a second.
+    pub(crate) const POTION: Self = Self {
+        name: "potion",
+        weights: Download {
+            url: "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/model.safetensors",
+            sha256: "ca6159081a6e96cebe4ad878e5e8437bfccc761e8db16223370149cd2faa6c0b",
+        },
+        tokenizer: Download {
+            url: "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/tokenizer.json",
+            sha256: "8e84217af15e70e8127c855435fc3d8a4cd91d7bbe686f72e75f188118ec78ae",
+        },
+        config: Download {
+            url: "https://huggingface.co/minishlab/potion-code-16M/resolve/1b0ff71095656b23306542bbad34a09109673720/config.json",
+            sha256: "edf07552b5d768d556ded176d19f3a34f25360548de3a246d226ce8e28647914",
+        },
+    };
 
     /// Whether all its files are in `cache`: then it can be read without fetching anything.
     pub(crate) fn is_kept(&self, cache: &Cache) -> bool {

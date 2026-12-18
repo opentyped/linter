@@ -90,9 +90,9 @@ left out: `Wallet.save`; a file's is empty.
   meaning, the nearest rank higher. What both rank high comes first, and one rises with others in its file that
   are found; ties as declared. Files and impls are not given: what is in them is. A question of no words finds
   nothing by words; nothing kept finds nothing.
-- **Notes**: of a file, in the order noted; every note, by path, then as noted; or those of one who wrote them.
-  Where one is: `bank.py:Wallet.save`, or the path alone. Forgetting those of one writer on some files forgets all
-  theirs there, and nobody else's.
+- **Notes**: of a file, in the order noted; every note on a file under a directory (none is all), by path, then as
+  noted; or those of one who wrote them. Where one is: `bank.py:Wallet.save`, or the path alone. Forgetting those
+  of one writer on some files forgets all theirs there, and nobody else's.
 
 ## What is not required
 

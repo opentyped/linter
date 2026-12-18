@@ -12,17 +12,15 @@ pub struct Callee {
     pub(crate) what: String,
 }
 
-impl Callee {
-    /// What `reference` is of, where that is known.
-    pub(crate) fn of(reference: &Reference) -> Option<Self> {
+impl From<&Reference> for Callee {
+    fn from(reference: &Reference) -> Self {
         let name = reference.name.clone();
         let (at, what) = match &reference.target {
             Target::Declaration(of) => (of.place(), format!("{} {name}", of.kind)),
             Target::External(package) => (format!("package {package}"), name),
             Target::Library(library) => (format!("the language's own {library}"), name),
-            Target::Unresolved => return None,
         };
-        Some(Self { at, what })
+        Self { at, what }
     }
 }
 

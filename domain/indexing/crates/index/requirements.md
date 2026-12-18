@@ -89,8 +89,9 @@ those that are certain.
 - **note** (a name, a text, who): a blank text is an error. A note is of the file and of the whole name in it: on
   `One.run` it is not on `Two.run`. It stays when the code moves: after lines are added above `save`, `show` still
   has it. Who is `me` from a command line, `an agent` from a tool. It says what it was noted on.
-- **notes**: every note: what of (`two.py:One.run`), who, what, and whether that is there no more by that name:
-  after `One` is renamed `Uno`, `(it is there no more)`.
+- **notes** (a directory, else where who asks is): every note on a file under it, as agents ask for the notes of
+  one package: what of (`two.py:One.run`), who, what, and whether that is there no more by that name: after `One`
+  is renamed `Uno`, `(it is there no more)`.
 - **status**: where it is, how many files, how many of them tests, the languages and how many files each, how much
   is declared, and whether it searches by meaning; if not, that `init` gets the model.
 

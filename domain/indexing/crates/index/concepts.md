@@ -32,9 +32,9 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
   to read it again. · The SHA-256 of: the linter's version, the Reader's, whether the model is there, and each
   file's path, size and time. · `fingerprint::of(root, files, model)`; the store keeps it and is asked `is_of`. ·
   Store.
-- **Debounce** (`watcher::Debounce`): when a burst of changes on disk is over. · Quiet 200 ms, at most 1 s from
-  the first change. · The two durations (`DISK`). · `settle(changes)`: what else comes until then, or none when
-  nothing says what changes any more. · Nothing.
+- **QUIET**, **LIMIT** (the watcher's constants, with its function `settle`): when a burst of changes on disk is
+  over. · Quiet 200 ms, at most 1 s from the first change. · Two durations. · `settle(changes)`: what else comes
+  until then, or none when nothing says what changes any more. · Nothing.
 - **Budget** (explore's own): the room left for code in an exploration. · The 24 000 (`ROOM`), counted in
   characters. · Characters left. · `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
 - **Download** (`embedding::Download`): one of the model's three files. · Whether that file is the one meant. ·
@@ -49,23 +49,24 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 - **Lock**: the right to write the index where it is kept. · Only one writes at a time; the others wait. · The
   directory, locked, as `SQLite` has locks of its own on the file. · `take(storage)`, given up when dropped. ·
   Storage.
-- **Definition** (`embedding::Definition`): the model that finds code by meaning, as `models/potion.toml` says. ·
-  Whether meaning can be searched. · Name, three Downloads. · `own()`, `is_kept(cache)` (all three, nothing
-  fetched). · Download, Cache.
+- **Definition** (`embedding::Definition`): the model that finds code by meaning. · Whether meaning can be
+  searched. · Name, three Downloads. · `POTION`, the one offered (potion-code-16M, a constant), `is_kept(cache)`
+  (all three, nothing fetched). · Download, Cache.
 - **Model** (`embedding::Model`): that model, read. · What a text means, as vectors (`store::Encoder`). · Its name,
   the model. · `fetch(definition, cache)` (each part not kept is fetched). · Definition.
 - **Index**: the store of one repository's code, kept as the code is. · Being as the code is. · Root, Store,
-  Storage, Cache, Definition, the Model once read. · Its users: `open(dir, cache)`, `init(dir, cache)`,
+  Storage, Cache, the Model once read. · Its users: `open(dir, cache)`, `init(dir, cache)`,
   `refresh() -> bool` (whether it read the code), `has_moved()`, `root()`, `store()`; the crate: `about(text, n)`,
   `has_model()`, `status()`. · Root, Git, Storage, Lock, Fingerprint, Definition, Model, Reader, Store.
 - **Subject** (`question::subject`): what a name stands for in an Index: a declaration, of a file or what is in
   one. · What notes are on and questions about one thing ask. · The Index, the Declaration. · `named(index,
-  name)`, `new(index, declaration)`, `declaration`, `notes() -> [Note]` (of a file: also on what is in it),
-  `callers() -> Users<Caller>`, `callees() -> [Callee]`, `code()` (from its lead line, numbered; none of a file),
-  `like(n)`, `detail()`, `impact(depth)`, `note(text, author)`. · Index, the answers.
+  name)`, `new(index, declaration)`, `declaration`, `notes()` (each as its line: `ada on save: rounds down`, `ada:
+  …` on a file; of a file, also those on what is in it), `callers() -> Users<Caller>`, `callees() -> [Callee]`,
+  `code()` (from its lead line, numbered; none of a file), `like(n)`, `detail()`, `impact(depth)`, `note(text,
+  author)`. · Index, the answers.
 - **Watcher**: a watch of a repository's files that keeps its Index as the code is. · When to bring the Index up
   to date, and whom to tell. · The Index, the Changes. · `new(index)` (watches from then on), `run(listener)`. ·
-  Index, Storage, Debounce.
+  Index, Storage, `settle`.
 - **Question**: what can be asked, one kind each (§5). · How each is answered. · Its arguments, and what each is
   where it is not given (`question/defaults.rs`). · `answer(index) -> Answer`. · Index, Subject, Budget, the
   answers.
@@ -84,14 +85,17 @@ text (`Display`), each kind in its file of `answer/`, with the parts only it hol
   (`new`). Two kinds of **User**: **Caller** (`bank.py:8  method pay`: a declaration that uses, and where; from a
   Reference or a Mention) and **Suite** (a file of tests that reaches the files a change is of). What differs is said
   by `User`: the text of none, the heading of the maybes, whether JSON leaves out none of them.
-- **Callee**: where what is used is declared, or its package or library; from a Reference, none where that is not
-  known.
+- **Callee**: where what is used is declared, or its package or library; `From<&store::Reference>`, of which the
+  store gives none that is not known for certain.
 - **Note**: a store::Note and whether what it is of is there no more by that name (`new(note, declared)`, from
-  what is declared in its file now). `notes` lists it: what of, who, what, whether gone. Show and explore give
-  each as its `line()`: `ada on save: rounds down`, `ada: …` on a file, in JSON too.
-- **Detail** (`show`): Declaration, Notes, code, Users of Callers, Callees.
-- **Exploration** (`explore`, `answer::exploration`): **File**s (a path, its **Piece**s: Declaration, Notes,
-  counts of users, **Code**: `Whole`, `Members`, `NoRoom`) and **Reference**s (`pay uses save at bank.py:8`).
+  what is declared in its file now): what `notes` lists: what of, who, what, whether gone.
+- The notes on one thing, as show and explore give them: the lines `Subject::notes` makes, in JSON too, written
+  under it by `note::show` (`note: ada on save: rounds down`).
+- **Detail** (`show`): Declaration, the lines of its notes, code, Users of Callers, Callees.
+- **Exploration** (`explore`, `answer::exploration`): **File**s (a path, its **Piece**s: Declaration, the lines of
+  its notes, counts of users, **Code**: `Whole`, `Members`, `NoRoom`) and **Reference**s (`pay uses save at
+  bank.py:8`). `new(pieces, references)` puts each piece, paired with the store's Declaration it is of, in its
+  file: the files in the order of their first piece, each file's pieces as declared.
 - **Impact** (`answer::impact`): **Dependent**s (depth, Declaration; `From<&store::reach::Dependent>`), and the
   maybes.
 - **Status**.
@@ -117,7 +121,7 @@ Index
 Subject ─── Index, Note, Caller, Callee, Users, Detail, Impact, Dependent, Declaration
 Question ─── Index, Subject, Budget, Answer
 Answer ─── Declarations, Detail, Exploration, Users<Caller>, Callee, Impact, Users<Suite>, Note, Status
-Watcher ─── Index, Debounce
+Watcher ─── Index, settle (QUIET, LIMIT)
 ```
 
 ## 3. The order
@@ -125,11 +129,11 @@ Watcher ─── Index, Debounce
 | layer | concepts | needs |
 |---|---|---|
 | 0 | given: Git, Root, Cache, Reader, Store, Changes, linter's version | — |
-| 1 | Fingerprint, Debounce, Download, the answers (`answer/`) | 0 |
+| 1 | Fingerprint, QUIET and LIMIT, Download, the answers (`answer/`) | 0 |
 | 2 | Definition, Storage, Budget | Download, Cache, Store, Code |
 | 3 | Model, Lock | Definition, Storage |
 | 4 | Index | Root, Git, Storage, Lock, Fingerprint, Definition, Model, Reader, Store, Status |
-| 5 | Subject (`question/subject.rs`), Watcher | Index, the answers; Debounce |
+| 5 | Subject (`question/subject.rs`), Watcher | Index, the answers; QUIET and LIMIT |
 | 6 | Question (`question/`) | Index, Subject, Budget, the answers |
 
 No circle. Where two seemed to need each other, this is how it was undone:
@@ -144,7 +148,7 @@ No circle. Where two seemed to need each other, this is how it was undone:
 Modules: `embedding` (Definition, Download, Model), `storage`, `lock`, `fingerprint`, `index`, `answer`
 (a file for each kind, with the parts only it holds: `exploration`, `impact`; and one for each part several
 hold), `question` (Question; `question/`: `defaults`, `subject`, `explore` with its Budget, `find`, `affected`,
-`notes`), `watcher` (`watcher/debounce`). A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them.
+`notes`), `watcher`. A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them.
 
 ## 4. The main flows
 
@@ -154,7 +158,7 @@ Index.open(dir, cache):
   return Index.of(root, Storage.of(root, cache), cache, no model yet)
 
 Index.init(dir, cache):
-  root as above; model = Model.fetch(Definition.own(), cache)        or no index is made
+  root as above; model = Model.fetch(Definition::POTION, cache)       or no index is made
   return Index.of(root, Storage.arch(root), cache, model)
 
 Index.of(root, storage, cache, model):
@@ -181,10 +185,10 @@ Subject.named(index, name):
 
 Question.answer(index):
   explore(text, n):  found = index.about(text, n) or "ask in other words"
-    each found: whole = under 60 lines, or holding none of found
-    left out: what a whole one of found holds; the rest, the most first: Budget.take(code) where whole, else Members
-      (Budget: 24 000 characters)
-    by file (where the first given of it comes), each file in declaration order
+    whole = those of found under 60 lines, or holding none of found
+    in one pass over found, the most first, leaving out what one of whole holds:
+      its piece, with Budget.take(its code) where it is whole, else Members         (Budget: 24 000 characters)
+    Exploration.new: by file (where the first piece of it comes), each file in declaration order
     references: for each `to` of found, each use of it: the first of found that is or holds the user, and does not
       hold `to`; as `user uses to at place`, each text once, in the order of the text
   about(text, n):  Declarations of index.about, or "ask in other words"
@@ -203,7 +207,7 @@ Watcher.run(listener):
   if index.refresh() and not listener(): stop
   loop:
     first = the next change                            or stop: nothing says what changes any more
-    more = Debounce.DISK.settle(changes)               or stop
+    more = settle(changes)                             or stop
     if one of them may be of the code (none in `.git`, none storage.holds; one not said is one)
       and index.refresh() and not listener(): stop
 ```
@@ -268,8 +272,13 @@ as it was; or the design is not built, for the reason given.
 - A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them: the parts of an exploration and
   what an impact goes to are in `answer/exploration.rs` and `answer/impact.rs` (`answer::exploration::Piece`,
   `answer::impact::Dependent`), and explore's Budget in `question/explore.rs`, not in a directory of their own.
-- A note is one `answer::Note` whatever answer gives it: show and explore also say of each whether what it is of
-  is there no more, from what is declared in its file (one more read of the store for each thing shown), though
-  only `notes` prints it. Show and explore give each note as its line, in JSON too, as before.
+- Show and explore give each note as its line, in JSON too, as before; only `notes` says whether what a note is
+  of is there no more, which takes a read of what is declared in its file.
+- The model offered is one, a constant of the code: `Definition::POTION`. It keeps the name `Definition`, which a
+  reviewer would have made `Manifest`: that word is a rule's manifest in `sdk`, as `Definition` is a language's in
+  `lang`, and `embedding::Definition` says of what it is.
+- The answers that hold users and uses keep their names, `Users`, `Uses` and `Tests`, which a reviewer would have
+  made `Callers`, `Callees` and `Suites`: then `Answer` would share five of `Question`'s members, which
+  `arch/arch.spec`'s `twins` refuses.
 - The JSON keeps its words where the code has new ones: `sure` (certain), `used_by` (users), `links` (references),
   `meaning` (whether there is the model), `is` (a header), `noted` (where a note went), `places` (a cut list).
