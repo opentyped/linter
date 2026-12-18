@@ -55,9 +55,9 @@ fn run() -> Result<ExitCode> {
             return page::serve(&directory, &cache, port, line).map(|()| ExitCode::SUCCESS);
         }
     };
-    let answer = command.run(&directory, &cache)?;
-    line(&if json { serde_json::to_string_pretty(&answer)? } else { answer.to_string() });
-    Ok(ExitCode::from(u8::from(answer.has_findings())))
+    let output = command.run(&directory, &cache)?;
+    line(&if json { serde_json::to_string_pretty(&output)? } else { output.to_string() });
+    Ok(ExitCode::from(u8::from(output.has_findings())))
 }
 
 /// Says `text`. That nobody reads it any more (`| head`) is no error.

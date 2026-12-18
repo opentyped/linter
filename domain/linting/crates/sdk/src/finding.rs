@@ -1,8 +1,4 @@
-mod location;
-
 use std::fmt;
-
-use location::Location;
 
 use crate::{Line, Path, contract};
 
@@ -13,6 +9,15 @@ pub struct Finding {
     location: Location,
     message: String,
     hint: Option<String>,
+}
+
+/// Where a finding is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Location {
+    /// The spec itself: the linter gives it the line that asked.
+    Spec,
+    /// A file or a directory, and the line when it is about one.
+    At(Path, Option<Line>),
 }
 
 impl Finding {

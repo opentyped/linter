@@ -2,7 +2,7 @@ use std::{error::Error, fmt};
 
 use crate::{architect::Name, repository::Path, work::Lack};
 
-/// Why a question has no answer.
+/// Why the brief of an architect is refused.
 #[derive(Debug)]
 pub(crate) enum Refusal {
     /// A subject has no code in it.

@@ -16,7 +16,7 @@ pub struct Repository {
 }
 
 impl Repository {
-    /// What is at `path`, any path of the repository, in the place or not.
+    /// What is at `path`, any path of the repository, in the area or not.
     #[must_use]
     pub fn file(&self, path: &Path) -> File {
         let mut files = self.files.borrow_mut();

@@ -2,7 +2,7 @@
 
 `text` is what the standard library's `str` would have, and has not, for text as code writes it. Its boundary is
 that of Go's `strings` and Rust's `str`: it takes and gives text, and knows nothing of a spec, a rule or a language.
-Paths are not in it (relative-path has them), nor the spec's patterns (`sdk::pattern` has them), nor a file's doc
+Paths are not in it (relative-path has them), nor the spec's patterns (`sdk::name` has them), nor a file's doc
 (syn reads it, in `sdk::about`). Every concept is a function of text, or a value read from it; none holds state.
 
 ## 1. The concepts

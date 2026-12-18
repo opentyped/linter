@@ -1,13 +1,14 @@
 # Concepts: what a rule stands on
 
-A rule is a program that runs once for one spec line on one place. It reads the line, asks about the repository,
-may run programs, and answers with findings or with a refusal. This SDK is everything the rule sees: it offers no
-clock, no network, and no way to write. The linter is at the other end of the contract in `rule.wit`: the rule is a
-WASM component that the linter calls, and that calls the linter back. Each concept below has one meaning everywhere
-it appears, and is one type in one file of `src/`. A concept that has parts is a file and a directory of the same
-name, `declaration.rs` and `declaration/`, one level deep as the spec allows. `lib.rs` names at the top what every
-rule speaks of, `sdk::Path`, `sdk::Finding`, `sdk::Reference`; a rule imports a part by its module,
-`sdk::declaration::Kind`, `sdk::dependency::Source`, and its code then says `Kind::Struct`.
+A rule is a program that runs once for one spec line on one area of the spec. It reads the line, asks about the
+repository, may run programs, and answers with findings or with a refusal. This SDK is everything the rule sees: it
+offers no clock, no network, and no way to write. The linter is at the other end of the contract in `rule.wit`: the
+rule is a WASM component that the linter calls, and that calls the linter back. Each concept below has one meaning
+everywhere it appears, and is one type, whole in one file of `src/`; a part only its concept uses is beside it in
+that file, as Location in `finding.rs`. A concept that has parts is a file and a directory of the same name,
+`declaration.rs` and `declaration/`, one level deep as the spec allows. `lib.rs` names at the top what every rule
+speaks of, `sdk::Path`, `sdk::Finding`, `sdk::Reference`; a rule imports a part by its module,
+`sdk::declaration::Kind`, `sdk::name::Pattern`, and its code then says `Kind::Struct`.
 
 ## 1. The concepts
 
@@ -19,6 +20,9 @@ is listed in section 3.
 - **Path**: where something is in the repository, written from the root, the root being the empty path. *Alone*:
   how paths are spelled. *Holds*: its text. *Asked*: `text`, `name`, `parent`, `join` (an empty part adds nothing),
   `inside(directory)` (where it is from there, when it is inside it).
+  - **Glob** (`path::Glob`, `path/glob.rs`, the crate's own): one path pattern, in which `*` never crosses `/` and
+    `**` does. *Asked*: read from text, or why it is no path; `matches(path)`, of a path's text; `anywhere()`, the
+    same with `**/` in front when it has no `/`. Filter and Modules use it.
 - **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
   line's number. Made from any text, as the refusals of `setting` are.
@@ -27,15 +31,15 @@ is listed in section 3.
   `stray(path, allowed)` ("does not belong here", hint "what may be here: " and what is allowed), and
   `unformatted(path, command)` ("is not formatted", the command as hint). Any other finding is `at(path, line,
   message)` or `of_spec(message)`; `hint` and `hinted` add how to fix it.
-  - **Location** (`finding/`, the crate's own): where a finding is, one of `Spec` (the linter gives it the line
+  - **Location** (in `finding.rs`, the crate's own): where a finding is, one of `Spec` (the linter gives it the line
     that asked) or `At(path, line or none)`.
-- **Verdict**: what a rule answers for one line on one place: its Findings, or a Refusal.
+- **Verdict**: what a rule answers for one line on one area: its Findings, or a Refusal.
 - **Setting** (the `setting` crate's): one line of the spec, its name, arguments, properties and the lines inside,
   and which of them were read. It is the same type for who reads the spec and for the rule.
-- **Place**: the part of the spec where the line is. *Holds*: its `layer`; `beside`, the layers beside it, itself
-  among them, each followed by those inside it, in spec order; `within`, the layers inside it the same way (all at
-  the top); its `instances`; and the Paths of its `files` (Git ignoring none), `sources` (in a language the linter
-  reads, tests aside) and `untracked`. Its fields have the words of the contract's request.
+- **Area**: the part of the spec where the line is, and the files there. *Holds*: its `layer`; `beside`, the layers
+  beside it, itself among them, each followed by those inside it, in spec order; `within`, the layers inside it the same
+  way (all at the top); its `instances`; and the Paths of its `files` (Git ignoring none), `sources` (in a language the
+  linter reads, tests aside) and `untracked`. Its fields have the words of the contract's request.
 
 ### `layer`: a layer of the spec, and how general it is
 
@@ -46,14 +50,17 @@ is listed in section 3.
 - **Level** (the contract's, `files::Level`, given on as `layer::Level`): how general an instance is:
   `std < external < domain < entrypoint`, written as the spec writes it (`layer/level.rs`).
 
-### `pattern`: globs of words
+### `name`: a name as written, and the globs of words that take it
 
-- **Pattern** (`sdk::Pattern`): globs of words as a spec writes them, each matched as words are, `|` and `*` inside
+- **Name**: a name as written, in its parts. *Asked*: `text`, `prefixes` (`std`, `std::process`, then the whole);
+  the crate alone asks `opens(glob)` (it is `x*`, and the glob names some of `x`); it bears a name.
+- **Pattern** (`name::Pattern`): globs of words as a spec writes them, each matched as words are, `|` and `*` inside
   one: of names, packages, file names and calls what a Glob is of paths. *Asked*: `find(it)` (the first glob that
-  names a Subject), `is_empty`; written as its globs joined by ", ".
-- **Subject** (`pattern::Subject`): what a glob of the spec is matched against. *Asked*: `is_named(glob)`. A word
-  as written (`str`) is named when the glob matches it whole; how a Name, a Target, an Origin and a Reference are
-  is said with them, in `reference`.
+  names a Bearer), `is_empty`; written as its globs joined by ", ".
+- **Bearer** (`name::Bearer`): what bears a name a glob of the spec may take. *Asked*: `is_named(glob)`. A word as
+  written (`str`) is named when the glob matches it whole, a Name when it names one of its prefixes; how a Target,
+  an Origin and a Reference are is said with them, in `reference`.
+- How one glob of words matches is `name/glob.rs`: `matches` (the whole text) and `reaches` (what starts so).
 
 ### `filter`: which of some files a rule looks at
 
@@ -61,18 +68,15 @@ is listed in section 3.
   path-filter wording. *Asked*: `select(paths)`, the paths any glob takes in their order, all of them when there
   are none; `faults(paths)`, what is wrong with the spec, each glob that is no path or takes none of them, in the
   order written.
-- **Glob** (the crate's own, beside Filter, which Modules use too): one path pattern, in which `*` never crosses `/`
-  and `**` does. *Asked*: read from text, or why it is no path; `matches(path)`; `anywhere()`, the same with `**/`
-  in front when it has no `/`.
 
 ### `programs`: the programs a rule runs
 
 - **Programs**: the programs the spec lets the rule run, run by the linter. *Holds*: the Root. *Asked*:
   `run(command) → Run | Refusal`.
 - **Command**: a program to run, its arguments and the directory (a Path). Written as a shell has it.
-- **Run**: a program that ran. *Holds*: the Command, the status (none when a signal ended it), what was printed,
-  what was complained of, and the Root. *Asked*: `failed` (any status but 0, or none), `locate(printed) → Path`,
-  `failure() → Finding`.
+- **Run**: a program that ran. *Holds*: the Command, the status (none when a signal ended it), what was printed, what
+  was complained of (the crate's own: only `failure` reads it), and the Root. *Asked*: `failed` (any status but 0, or
+  none), `locate(printed) → Path`, `failure() → Finding`.
 - **Root** (the crate's own): where the repository is, as the programs that run in it see it. *Asked*:
   `locate(printed, directory)`.
 
@@ -100,17 +104,15 @@ is listed in section 3.
 
 - **Reference**: a name written. *Holds*: its Line, Name, Origins, Target, the Path of the file that declares what
   it means or none, and whether an import says it. *Alone*: being the project's own, and how it is said: its
-  Display. *Asked*: `packages` (those of its origins, then its own); it is a Subject, named never when
+  Display. *Asked*: `packages` (those of its origins, then its own); it is a Bearer, named never when
   it is the project's own.
-- **Name**: a name as written, in its parts. *Asked*: `text`, `prefixes` (`std`, `std::process`, then the whole);
-  the crate alone asks `opens(glob)` (it is `x*`, and the glob names some of `x`); it is a Subject.
 - **Target**: where a name leads, one of `File(path)`, `Namespace(paths)` (one file in each innermost instance),
   `Package(name)` (from outside), `Library` (the language's own), or `Unknown`. *Asked*: `files` (the one or the
-  several; none for the other three), `package`; it is a Subject.
+  several; none for the other three), `package`; it is a Bearer.
 - **Origin**: what a name stands for. *Holds*: its Name and its Target (`child_process.exec`, which leads to the
-  package `child_process`). It is a Subject.
+  package `child_process`). It is a Bearer.
 - **Origins**: what one name stands for, one of these. *Asked*: `packages`; written as each name joined by "or".
-- A glob names a Name when it names one of its prefixes; a Target when it names the package it leads to; an
+- A glob names a Target when it names the package it leads to; an
   Origin by its name, its target, or some of all it opens, as from outside; a Reference by the same, the opening
   only outside the project, or by one of its origins.
 
@@ -142,10 +144,11 @@ is listed in section 3.
 ### `file`: what is at a path
 
 - **File**: what is at one path, a directory being a file as Unix has it. *Holds*: its Path, whether it is there (an
-  ignored path is), whether it `is_code`, its `stem` (the Path of the directory its language has it be one with,
-  `src/a` of `src/a.rs`) or none, its Instances, and its Package or none. *Asked*: `unit` (what its language
-  compiles it with as one, by its path, `.` at the root), `home`, `text → text, none for what is not text, or
-  Refusal`.
+  ignored path is), whether it `is_code`, its Instances, its Package or none, and its `stem` (the Path of the
+  directory its language has it be one with, `src/a` of `src/a.rs`) or none, the crate's own. *Asked*: `unit`
+  (what its language compiles it with as one, by its path, `.` at the root), `home`, `text → text, none for what
+  is not text, or Refusal`; the crate alone asks `claims`, what a path of the spec may name of it for Modules:
+  each directory its unit is in, then its stem, then its unit, each with the module that is.
 - **Package**: the package a path is in. *Holds*: the Path of the manifest that holds it, and whether that manifest
   `says_import_names`: of every dependency, the name code uses for it.
 - **Home**: where a file is at home. *Holds*: the Path of its innermost instance and that of its package's manifest,
@@ -158,10 +161,10 @@ is listed in section 3.
 ### Modules: what a rule counts files as
 
 - **Modules**: the modules path globs name, each directory or file one of them matches with all that is in it, as a
-  layer's path names its instances. *Holds*: its Globs. *Asked*: read from the texts of a line, refusing the first
-  that is no path; `of(file)`, of its unit, each directory it is in (the outermost first), then its stem, then
-  itself, the first a glob matches, a stem being what its file is named by; `faults(files)`, each glob that names
-  none of theirs, as "no code is in".
+  layer's path names its instances. *Holds*: its Globs. *Asked*: read from the texts of a line, refusing the first that
+  is no path; `of(file)`, of the file's claims: of its unit, each directory it is in (the outermost first), then its
+  stem, then itself, the first a glob matches, a stem being what its file is named by; `faults(files)`, each glob that
+  names none of theirs, as "no code is in".
 
 ### What the rule reaches
 
@@ -169,7 +172,7 @@ is listed in section 3.
   and asked again it costs nothing. *Asked*: `file(path)`, `code(path)`, `manifest(path)`, `members(declaration)`,
   `languages`.
 - **Languages** (`repository::Languages`): the repository's languages, as the kinds they have. *Asked*:
-  `admit(kinds, place)`.
+  `admit(kinds, area)`.
 
 ### One rule program
 
@@ -181,18 +184,19 @@ is listed in section 3.
 ## 2. How the smaller make the larger
 
 ```
-rule! ─ about, serve ─ Setting;  Place ─ Layer, Path;  Repository;  Programs;  Verdict
+rule! ─ about, serve ─ Setting;  Area ─ Layer, Path;  Repository;  Programs;  Verdict
 Repository
 ├─ File ─ Path, Instances ─ Instance ─ Layer, Path, Level;  Package ─ Path;  Home ─ Path
 ├─ Code
 │   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id
 │   ├─ Pieces ─ Piece ─ Shape, Id, Line
-│   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path
+│   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path;  each a Bearer
 ├─ Manifest ─ Dependency ─ Purpose, Source, Line;  Offer ─ Path, Dependency
 └─ Languages ─ Kind, Kinds
 Programs ─ Run ─ Command ─ Path;  Root
 Verdict ─ Finding ─ Location ─ Path, Line;  Refusal
-Filter ─ Glob ─ Path;  Finding        Modules ─ Glob, File, Finding        Kinds ─ Kind        Pattern ─ Subject
+Filter ─ Glob, Path;  Finding        Modules ─ Glob, File, Finding        Kinds ─ Kind
+Name ─ Pattern ─ Bearer;  glob      Path ─ Glob
 ```
 
 ## 3. The order
@@ -200,12 +204,12 @@ Filter ─ Glob ─ Path;  Finding        Modules ─ Glob, File, Finding       
 | Layer | Concepts | Uses |
 |---|---|---|
 | 0 | the contract (`contract.rs`, from `rule.wit`): Kind, Shape, Level, what the linter sends; Setting | — |
-| 1 | Path, Line; Pattern, Subject | 0 |
+| 1 | Path, Glob (`path/`), Line; Name, Pattern, Bearer (`name/`) | 0 |
 | 2 | Refusal, Finding, Location, Verdict | 0, 1 |
-| 3 | Layer, Level's word; Filter, Glob; Programs, Command, Run, Root | 0–2 |
-| 4 | Place; Instance, Instances (`file/`) | 0–3 |
+| 3 | Layer, Level's word; Filter; Programs, Command, Run, Root | 0–2 |
+| 4 | Area; Instance, Instances (`file/`) | 0–3 |
 | 4 | Declaration, Id, Kind's words, Kinds, Span, Symbol, Param, Signature | 0–2 |
-| 4 | Reference, Name, Target, Origin, Origins | 0, 1 |
+| 4 | Reference, Target, Origin, Origins | 0, 1 |
 | 4 | Dependency, Purpose, Source, Manifest, Offer | 0, 1 |
 | 5 | File, Home, Package | 0–4 |
 | 5 | Code, Piece, Pieces; Languages (`repository/`) | 0–4 |
@@ -221,7 +225,10 @@ that names it leads nowhere back.
 
 Where a circle would have come in, and how each is avoided:
 - A Pattern finds the glob that names a Reference, a Name, a Target or an Origin. So the Pattern takes any
-  Subject, and each of them says in its own file whether a glob names it: the Pattern, below them, knows none.
+  Bearer, and each of them says in its own file whether a glob names it: the Pattern, a part of `name/` beside
+  Bearer, knows none of them, and Name, which has both as parts, uses them.
+- A Glob is a part of Path, and a Path is what it takes. So it takes a path's text, and `path/glob.rs` does not
+  use `path.rs`.
 - An Instance is of a Layer, and holds it. So Instance and Instances are not parts of `layer/`, which they use, but
   of `file/`: they are what a file is in, and know nothing of File.
 - A Run turns printed text into a Path. Root does that, a part of Programs beside it, so Run does not need Programs.
@@ -241,7 +248,7 @@ about: about(the source of lib.rs): its inner doc as syn reads it (`//!`, `/*! *
 
 check(request): serve(check, request)                         -- one call, one request
   setting ← the line, read from JSON
-  verdict ← check(setting, Place(request), Repository(), Programs(the root the linter tells))
+  verdict ← check(setting, Area(request), Repository(), Programs(the root the linter tells))
   if verdict is a Refusal          → it, as it is
   else if setting.unread() is r    → r                       -- `cycles` has no property `max`
   else                             → the Findings, each told the linter as a path and a line
@@ -255,8 +262,8 @@ setting.unread():                                             -- the first unrea
 kinds ← text.parse::<Kinds>():
   for word in text split by "|": if no Kind is written so → Refusal("`<word>` is no kind: <every Kind, ', '>")
 
-languages.admit(kinds, place):
-  if place.sources is empty → none
+languages.admit(kinds, area):
+  if area.sources is empty → none
   the first of kinds no language has → Refusal("no language here has a `<kind>`")
 
 code.says_each(kind):
@@ -314,20 +321,20 @@ Three rules, to show each step asks the thing that knows:
 
 ```
 count declarations (each):
-  kinds ← "*" is Kinds::any(), or else setting.argument().parse() and repository.languages().admit(kinds, place)
-  filter ← Filter::from(setting.property("path"));  findings add filter.faults(place.sources)
-  for path in filter.select(place.sources):
+  kinds ← "*" is Kinds::any(), or else setting.argument().parse() and repository.languages().admit(kinds, area)
+  filter ← Filter::from(setting.property("path"));  findings add filter.faults(area.sources)
+  for path in filter.select(area.sources):
     code.says_each(each kind that is counted)?;  for d in code.declarations(): …
 
-uses (asks outside its place):
+uses (asks outside its area):
   allowed ← the Layers the line names
-  for path in place.files, for ref in repository.code(path).references(), for to in ref.target.files():
+  for path in area.files, for ref in repository.code(path).references(), for to in ref.target.files():
     there ← repository.file(to).instances
     if it is in another instance beside the file's own, and no allowed layer contains there.layer().below(depth)
       → findings add Finding.at(path, ref.line, "…`<ref.name>`")
 
 rustfmt:
-  for directory in place.instances:
+  for directory in area.instances:
     run ← programs.run(Command::new("cargo", the check's arguments, directory))?
     changed ← each line it printed that is not empty
     if run.failed() and changed is empty → findings add run.failure()
@@ -345,7 +352,7 @@ rustfmt:
   (Purpose), where a finding is (Location), and what a rule answers (Verdict). Each case holds only what it needs.
   What all cases are asked is answered by the choice itself. Adding a case touches only that choice, and its
   conversion from the contract.
-- **What a glob names** is one interface, Subject. A new thing a spec may name by a glob is one more of it, and
+- **What a glob names** is one interface, Bearer. A new thing a spec may name by a glob is one more of it, and
   `Pattern::find` takes it as it is.
 - **Shared wordings** are constructors of Finding in one place. A rule never spells them itself. A new shared
   wording is one more constructor.
@@ -378,13 +385,13 @@ rustfmt:
   piece's text is one field, empty but for calls, literals and comments: a choice of shapes would be the parsing
   crate's shapes again. A piece's enclosing piece is its `parent`, as a declaration's is; a piece is a **Piece**, as
   the contract calls it, whose own `node` is the declaration it is in.
-- The place's files are three lists of Paths. A glob that takes no file is "no code is in" whichever list it
-  filtered, as requirements.md says it; what a list is called is not needed. The Place calls its lists, and the
+- The area's files are three lists of Paths. A glob that takes no file is "no code is in" whichever list it
+  filtered, as requirements.md says it; what a list is called is not needed. The Area calls its lists, and the
   layers inside it, as the contract's request does: `sources`, `within`; a field is one word on both sides.
 - An **Instance** holds the whole Layer it is of. The contract tells only the layer's own name, each instance the
   outermost first, so the crate names each inside the one before; a Layer that held one name would read as a
   layer and not be one. The contract says it as the crate does, a record `instance` with its `path`, which
-  `files::instances` gives: `place` means only where a line is.
+  `files::instances` gives.
 - A **Filter** reads each glob once, when it is made, and keeps a glob that is no path as its finding. What it
   takes and what is wrong with it are two questions, `select` and `faults`: a value holding both was taken apart
   by every rule on the line that got it.
@@ -401,15 +408,28 @@ rustfmt:
   order, no language has; `says_each` the first kind the rule counts that the file's language does not say each of.
 - Name patterns are not split on `|` by the SDK: each glob a spec writes is matched whole, `|` inside it too. An
   Origin is matched by the prefixes of its name, as a reference is, and by its package.
-- A **Pattern** is at the top, `sdk::Pattern`, with its **Subject** in `pattern/`: rules match names, package
-  names, file names and calls by it, and under `reference` it promised a pattern of references. Its globs match
-  words, as a Glob of `filter` matches paths. What a glob is matched against is its subject, as matching has it.
+- A **Pattern** is a part of **Name**, `sdk::name::Pattern`, with its **Bearer** and how one glob of words
+  matches: rules match names, package names, file names and calls by it, and a pattern's globs are of names as a
+  Glob of `path` is of paths. What a glob may name bears a name. `pattern` alone said no more than that it matches
+  something, and beside a `glob.rs` nobody could tell which was of paths.
+- The part of the spec a line is in, with its files, is an **Area**. In linting a place is where a file is in the
+  layers, as the `place` command and the host's places say: one word for two things would mislead who knows
+  either. A Scope is the spec's word for the paths an `ignore`, `tests` or `except` line names, so it is not that
+  either.
 - A dependency's version, Purpose and Source have the cases rules tell apart, and no more: a build, a test and what
   a package has only through others are one `Other` purpose; a package of this project and one nowhere known are
   one `Other` source; an inherited source holds no name, as `Dependency::inherited` has it; a version not written,
   or not known, is none.
 - The spec lets `src/` have one level of directories. So a concept's parts are one directory, and subjects that
-  would nest are siblings: `declaration/` and `reference/` beside `code/`, `dependency/` beside `manifest/`.
+  would nest are siblings: `declaration/` and `reference/` beside `code/`, `name/` beside `reference/`,
+  `dependency/` beside `manifest/`.
+- A directory holds two parts or more, but where an earlier round decided otherwise: `path/` holds Glob, `layer/`
+  Level's word, `manifest/` Offer and `repository/` Languages, each one file, each placed by a paths note; each is
+  used beyond its parent, which the glance skill would have beside it. Location, which only Finding uses, is in
+  `finding.rs`.
+- What no rule reads is the crate's own though the requirements tell it: a file's stem, read by its claims for
+  Modules, and what a run complained of, read by its failure. `claims` is a method of File, not of Modules: a
+  function of a File alone is the File's, as `free` holds.
 - Left out, because no rule asks for them: the modules around a declaration, a member's type as text, the path a
   name is written in, the name of what a name means, the name code uses for a dependency or whether it is renamed,
   and which library a name leads into. Left to the linter: sorting findings and telling each once, exceptions, line

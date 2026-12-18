@@ -1,4 +1,4 @@
-use sdk::{Declaration, Place, Refusal, Repository, Setting, Value, pattern::Subject};
+use sdk::{Area, Declaration, Refusal, Repository, Setting, Value, name::Bearer};
 
 use crate::{
     name::Name,
@@ -31,11 +31,11 @@ pub(crate) enum Expect {
 impl Expect {
     pub(crate) fn read(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
     ) -> Result<Self, Refusal> {
         Ok(match setting.name() {
-            "has" => Self::has(setting, place, repository)?,
+            "has" => Self::has(setting, area, repository)?,
             "name" => Self::Name(Name::read(setting)?),
             "param" => Self::Param(Param::read(setting)?),
             "params" => Self::Params { max: setting.property("max")? },
@@ -55,8 +55,8 @@ impl Expect {
         })
     }
 
-    fn has(setting: &Setting, place: &Place, repository: &Repository) -> Result<Self, Refusal> {
-        let (select, Asked { min, max, hint }) = Select::inner(setting, place, repository)?;
+    fn has(setting: &Setting, area: &Area, repository: &Repository) -> Result<Self, Refusal> {
+        let (select, Asked { min, max, hint }) = Select::inner(setting, area, repository)?;
 
         Ok(Self::Has { select, min: min.unwrap_or_else(|| usize::from(max.is_none())), max, hint })
     }

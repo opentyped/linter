@@ -74,7 +74,7 @@ holds: the module `work`, which knows no architect.
   Defect)`, the defect under the path; `Unknown { who, after }` "`c` comes after `lost`, and no architect is called
   so"; `Circle([(Name, Name)])` "`a` after `b`, and `b` after `a`". It is not called `Defect` too, as one package
   has one type of a name; a defect is of one definition, a flaw of the team.
-- **`Refusal`**: why a question asked of a team has no answer. Kinds: `NoCode(Path)` "there is no code in `docs`";
+- **`Refusal`**: why the brief of an architect is refused. Kinds: `NoCode(Path)` "there is no code in `docs`";
   `Nobody(Name)` "no architect is called `x`"; `NotYet(Name, [Lack])` "`requirements` comes first: there is no …". A
   spec that does not read, or a team with a flaw, refuses every question with its own error.
 
@@ -187,21 +187,23 @@ What each needs:
 | 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `plan/step`, `brief`   |
 | 7     | Question                                                    | `question`                               |
 
-No circle: each needs only those below it, and so does each module, a file and the directory of its name counted as
-one. `architect/` holds all that is of one architect, so a path says it: `architect::Name`, `architect::Defect`;
-what is of the repository or of the spec is under them: `repository::Path`, `spec::Rule`; an architect's work, what
-it is held to and whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`,
-which both read, is at the top beside `Subject`. `Condition` asks `Spec` and `Repository`, never an architect.
-`Codebase` knows `Refusal` to refuse a subject with no code, and `Subject` and `Name` to forget what one noted there;
-`Subject` knows neither. So `Codebase` is a module of its own at the top, and not under `repository/`: there it
-would share a directory with `Path` and `Repository`, which `Refusal`, `Subject` and `architect` know, while it knows
-them, and the directory and those modules would use each other. `Status` is a value of lacks and judges nothing: the
+No circle: each needs only those below it, and so does each module, a file and the directory of its name counted as one.
+`architect/` holds all that is of one architect, so a path says it: `architect::Name`, `architect::Defect`; what is of
+the repository or of the spec is under them: `repository::Path`, `spec::Rule`; an architect's work, what it is held to
+and whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`, which both read,
+is at the top beside `Subject`: under `architect/` it would make `architect` and `work` use each other. `Condition` asks
+`Spec` and `Repository`, never an architect. `Codebase` knows `Refusal` to refuse a subject with no code, and `Subject`
+and `Name` to forget what one noted there; `Subject` knows neither. So `Codebase` is a module of its own at the top, and
+not under `repository/`: there it would share a directory with `Path` and `Repository`, which `Refusal`, `Subject` and
+`architect` know, while it knows them, and the directory and those modules would use each other. `Refusal` is at the top
+too, and not under `brief/`, though only a brief is refused with it: `Team::get` refuses a name nobody has with it, and
+`Brief` knows `Team`, so `brief` and `team` would use each other. `Status` is a value of lacks and judges nothing: the
 architect's role makes it, and the answers ask each architect; the team never judges. `Flaw` and `Refusal` name a
-`Name`, never an `Architect`, so reading one can be refused. `Architect::read` gives a `Defect`, not a flaw: the file
-it came from is the team's to add. `Architect` does not know `Team`: whom it comes after is names. `Team` knows
-`builtin` and `Spec`, as it is made of them; `builtin` knows `Flaw`, as both are under `team/`, and not `Team`.
-Nothing outside `team/` knows a `Flaw` but the questions, which give it as it is. `Roster`, `Plan` and `Brief` do not
-know each other. Nothing knows the questions.
+`Name`, never an `Architect`, so reading one can be refused. `Architect::read` gives a `Defect`, not a flaw: the file it
+came from is the team's to add. `Architect` does not know `Team`: whom it comes after is names. `Team` knows `builtin`
+and `Spec`, as it is made of them; `builtin` knows `Flaw`, as both are under `team/`, and not `Team`. Nothing outside
+`team/` knows a `Flaw` but the questions, which give it as it is. `Roster`, `Plan` and `Brief` do not know each other.
+Nothing knows the questions.
 
 ## 4. The main flows
 

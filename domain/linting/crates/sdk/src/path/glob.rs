@@ -2,17 +2,15 @@ use std::{fmt, str::FromStr};
 
 use globset::{GlobBuilder, GlobMatcher};
 
-use crate::Path;
-
 /// A pattern of paths, as layers have them: `*` is any part of one name, `**` any number of names.
 #[derive(Clone, Debug)]
 pub(crate) struct Glob(GlobMatcher);
 
 impl Glob {
-    /// Whether it takes `path`.
+    /// Whether it takes `path`, a path's text.
     #[must_use]
-    pub(crate) fn matches(&self, path: &Path) -> bool {
-        self.0.is_match(path.text())
+    pub(crate) fn matches(&self, path: &str) -> bool {
+        self.0.is_match(path)
     }
 
     /// The same in every directory, `**/` before it, when it is one in no directory of its own.

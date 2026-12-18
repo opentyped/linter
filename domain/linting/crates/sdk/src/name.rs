@@ -1,9 +1,15 @@
+//! A name as it is written, and the globs of words that take it.
+
+mod bearer;
+mod glob;
+mod pattern;
+
 use std::fmt;
 
-use crate::{
-    contract::opentyped::linter::code,
-    pattern::{self, Subject},
-};
+pub use bearer::Bearer;
+pub use pattern::Pattern;
+
+use crate::contract::opentyped::linter::code;
 
 /// A name as it is written, in its parts: `std::process::Command` is `std`, then `std::process`, then all of
 /// it, however the language joins them.
@@ -30,12 +36,12 @@ impl Name {
     /// so does not see where it is from.
     #[must_use]
     pub(crate) fn opens(&self, glob: &str) -> bool {
-        self.text.strip_suffix('*').is_some_and(|start| pattern::glob::reaches(glob, start))
+        self.text.strip_suffix('*').is_some_and(|start| glob::reaches(glob, start))
     }
 }
 
 /// A glob names it, or something it is in: `std::process` names `std::process::Command`.
-impl Subject for Name {
+impl Bearer for Name {
     fn is_named(&self, glob: &str) -> bool {
         self.prefixes().any(|prefix| prefix.is_named(glob))
     }

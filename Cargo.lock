@@ -446,6 +446,7 @@ dependencies = [
  "download",
  "graph",
  "host",
+ "relative-path",
  "schemars",
  "serde",
  "spec",

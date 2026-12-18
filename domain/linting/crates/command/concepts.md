@@ -1,10 +1,10 @@
 # The commands: concepts
 
 This crate is a front desk. Callers ask at the desk, and the architecture below does the work. The desk has one
-menu (the commands). It takes an order (a `Command` with its arguments), asks the architecture, and hands back an
-`Answer` or an error. Two kinds of callers use the same menu: a person at the command line (`apps/linter`), and an
+menu (the commands). It takes an order (a `Command` with its arguments), asks the architecture, and gives an
+`Output` or an error. Two kinds of callers use the same menu: a person at the command line (`apps/linter`), and an
 agent through its server (`apps/mcp`). The callers are those programs; this crate gives them the menu and the
-answers.
+outputs.
 
 The architecture below is not designed here. This crate asks it for these:
 
@@ -84,8 +84,8 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
 
 **Values** (each a file of its module)
 
-- `gaps::Extension`: what a file's name ends in, from its last dot (`.ts`), or its whole name if it has none
-  (`Makefile`).
+- `gaps::Extension`: what a file's name ends in: its extension, as relative-path tells it, with the dot before it
+  (`.ts`), or its whole name if it has none (`Makefile`, `.gitignore`).
 - `gaps::CountMap<K>`: how many there are of each `K`. It is iterated the most first, and those as many in their
   own order; it says itself on one line (`2 .ts, 1 .sql`), or a line each (`serde (4)`), and how many there are of
   one (`get`).
@@ -105,11 +105,11 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
 How many lines a section of the gaps shows at most is a `usize`, whose default, 100, is said once, by `most()`
 beside `Command`, for the command line and for the agent alike.
 
-**The answers** (each in the file of its command)
+**The outputs** (each in the file of its command)
 
-- `Answer`: what a command gives back. It says itself as text, serializes as its own data or else as that text, and
+- `Output`: what a command gives when it is run. It says itself as text, serializes as its own data or else as that text, and
   answers `has_findings()`, which only a `Report` with a new finding is. Its cases:
-  - `Message(text)`: the answer of init, lock, fmt, accept, forget and upgrade.
+  - `Message(text)`: the output of init, lock, fmt, accept, forget and upgrade.
   - `Report`: host's, of a check; `check::text` says it for a person, as a type of another crate cannot be given
     `Display` here.
   - `Overview`: the spec, whose layers it tells as nested, with an `Extent` and the layers it uses for each layer
@@ -145,7 +145,7 @@ beside `Command`, for the command line and for the agent alike.
   `upgrade::upgrade`; init, catalog and `lock --update` are one call each, in their arm of `run`. `lock::relock`
   locks the spec keeping what is known (the last lock, and the release's digests); add, fmt and upgrade call it.
 - The gaps' lines, each in its file under `gaps/`: `Hole::sections`, `layers::{undescribed, unchecked,
-  vacancies}`, `unread::extensions` (the extensions of files no language reads), and `imports::{unresolved,
+  vacancies}`, `languages::missing` (the extensions of files no language reads), and `imports::{unresolved,
   unlocated}` (a name told by its `head`: its first part, unless that is where its language begins from the package
   or the file itself).
 
@@ -153,13 +153,13 @@ beside `Command`, for the command line and for the agent alike.
 
 ```
 Extension ─→ CountMap ─→ Fold ─→ Hole ─→ Section
-             CountMap ─→ unread, imports;  Layers* ─→ layers ─→ Section* ─→ Gaps ────┐
+             CountMap ─→ languages, imports;  Layers* ─→ layers ─→ Section* ─→ Gaps ─┐
 Size ─→ Extent;  Size, Directory ─→ Overview ←─ Places*, Spec*, Graph*               │
-Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                      ├─→ Answer
+Instance*, Check* ─→ place::{Enclosure, Exemption} ─→ Placement                      ├─→ Output
 Entry* ─→ catalog::Line ─→ catalog::Lines;  Example*, Origin ─→ Description ─→ Descriptions
 Spec* ─→ Addition;   Report* ─→ check::text;  Message                                ┘
 lock::relock ←─ add, format, upgrade
-Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/mcp (Agent)   (* = from below)
+Command ─→ run ─→ verbs ─→ Output ─→ apps/linter (Person), apps/mcp (Agent)   (* = from below)
 ```
 
 ## 3. The order
@@ -169,28 +169,28 @@ Command ─→ run ─→ verbs ─→ Answer ─→ apps/linter (Person), apps/
 | 0 below | `arch`, `host`, `spec`, `graph`, `download` | — |
 | 1 values | `Extension`, `CountMap`, `Size`, `Directory` | 0 |
 | 2 | `Section`, `Fold`, `Hole`, `Extent`, the gaps' lines, `place::{Enclosure, Exemption}`, `catalog::Line`, `Origin`, `Description` | 0, 1 |
-| 3 answers | `Overview`, `Gaps`, `Placement`, `catalog::Lines`, `Descriptions`, `Addition`, each made by its `of` from what is below; `check::text`; `Answer` | 0–2 |
+| 3 outputs | `Overview`, `Gaps`, `Placement`, `catalog::Lines`, `Descriptions`, `Addition`, each made by its `of` from what is below; `check::text`; `Output` | 0–2 |
 | 4 verbs | `lock::relock`; `format`, `accept`, `forget`, `check::check`, `add`, `upgrade` | 0, 3, `lock::relock` |
 | 5 | `Command` and `run` | 0–4 |
-| above | `apps/linter`, `apps/mcp` | `Command`, `Answer` |
+| above | `apps/linter`, `apps/mcp` | `Command`, `Output` |
 
 Every need, and none goes up or around:
 
-- `Fold` needs `CountMap` and `Extension`; `Hole` needs `Fold` and `Section`; `unread::extensions` needs `CountMap`
+- `Fold` needs `CountMap` and `Extension`; `Hole` needs `Fold` and `Section`; `languages::missing` needs `CountMap`
   and `Extension`; `Extent` needs `Size`.
-- An answer needs the values and what is below, and nothing of `Command`: where it is the work of its command,
-  that work is its own `of`, in its file. `Answer` needs the answers, and asks `check::text` for a report's text.
-- The verbs that write a spec need `lock::relock`. `run` needs the verbs and the answers.
-- The callers need `Command` and `Answer`, and know nothing else of the crate. The agent's server knows what is for
+- An output needs the values and what is below, and nothing of `Command`: where it is the work of its command,
+  that work is its own `of`, in its file. `Output` needs the outputs, and asks `check::text` for a report's text.
+- The verbs that write a spec need `lock::relock`. `run` needs the verbs and the outputs.
+- The callers need `Command` and `Output`, and know nothing else of the crate. The agent's server knows what is for
   the person only by the mark in the schema.
 
 Values know nothing of who uses them: `Section` does not know the gaps, `CountMap` does not know extensions,
 `Command` does not know callers. How programs default for an agent, and how many lines the gaps show, is said where the
 command is declared.
 
-The files of values and answers are at the crate's root, one per command, and in `gaps/` and `overview/` for the
-parts of those two answers: one directory under `src`, as the spec allows. `lib.rs` exports only `Command` and
-`Answer`.
+The files of values and outputs are at the crate's root, one per command, and in `gaps/` and `overview/` for the
+parts of those two outputs: one directory under `src`, as the spec allows. `lib.rs` exports only `Command` and
+`Output`.
 
 Two things are as they are because they are below this crate, which does not change them:
 
@@ -207,9 +207,9 @@ Two things are as they are because they are below this crate, which does not cha
 ```
 linter (words, dir, cache):                           -- apps/linter
   command ← clap reads the words into Command          -- a bad word: clap's error, exit 2
-  answer ← command.run(dir, cache); on error e: print "error: e" on standard error; exit 2
-  print (--json ? answer as JSON : answer as text)
-  exit (answer.has_findings ? 1 : 0)
+  output ← command.run(dir, cache); on error e: print "error: e" on standard error; exit 2
+  print (--json ? output as JSON : output as text)
+  exit (output.has_findings ? 1 : 0)
 
 agent (tool, arguments, cache):                       -- apps/mcp
   tools offered ← each tool of Command (and of the other domains) without what is marked a decision
@@ -238,7 +238,7 @@ Gaps.of(arch, max):
   described ← each file with its places, but the spec's three
   all ← the path of every file, the spec's three too
   sections ← Hole.sections(layers, described, all)       -- by hole, outside first; Fold.all(chosen, all)
-           + [undescribed, unchecked, vacancies, unread.extensions, unresolved imports, unlocated imports]
+           + [undescribed, unchecked, vacancies, languages.missing, unresolved imports, unlocated imports]
   Gaps(sections not empty, each cut(max))
 
 Placement.of(arch, written):
@@ -283,14 +283,14 @@ upgrade(dir):
 ## 5. Where the cases differ
 
 - **Commands.** Every command has a case of `Command`, an arm in `run`, and a file of its own where its work is
-  more than one call, and an answer: `Message`, or a type of its own in its file. A new command is one case, one
-  arm, one file, and an answer case where it has data of its own. Callers do not change: both read the new
+  more than one call, and an output: `Message`, or a type of its own in its file. A new command is one case, one
+  arm, one file, and an output case where it has data of its own. Callers do not change: both read the new
   declaration.
-- **Callers.** Both read a `Command` from the same declaration and deliver an `Answer`. They differ in what they
+- **Callers.** Both read a `Command` from the same declaration and deliver an `Output`. They differ in what they
   read (words or JSON), in how programs default, in whether they refuse decisions, and in how they deliver. A
   decision is marked once, in the declaration; the agent's server reads the mark, for any tool.
-- **Answers.** Every answer says itself as text and serializes. Only a `Report` can have findings. The JSON is the
-  answer's own data, never wrapped; `Message`, `Overview` and `Gaps` give their text.
+- **Outputs.** Every output says itself as text and serializes. Only a `Report` can have findings. The JSON is the
+  output's own data, never wrapped; `Message`, `Overview` and `Gaps` give their text.
 - **Gaps.** Each section is a title in `Gaps::of` and the function that gives its lines. Files are folded by
   `Fold::all`; counted lines come from a `CountMap`. `Section` owns the cut. A new gap is one line in
   the list, and its function.

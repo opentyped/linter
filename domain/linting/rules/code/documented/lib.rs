@@ -7,9 +7,9 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict, code::Shape};
+use sdk::{Area, Filter, Finding, Path, Programs, Repository, Setting, Verdict, code::Shape};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let globs = setting.texts()?;
     let max: u32 = setting.property("max")?;
     let hint: Option<String> = setting.property("hint")?;
@@ -17,8 +17,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         return Err("`documented` takes the files that say what something is".into());
     }
     let filter = Filter::from(Some(globs.join("|")));
-    let mut found = filter.faults(&place.sources);
-    for path in filter.select(&place.sources) {
+    let mut found = filter.faults(&area.sources);
+    for path in filter.select(&area.sources) {
         let wrong = match said(repository, path) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),

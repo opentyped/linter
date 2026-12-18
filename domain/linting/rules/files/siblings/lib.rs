@@ -7,12 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
 
-fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, _: &Repository, _: &Programs) -> Verdict {
     let max: usize = setting.property("max")?;
     let mut families: BTreeMap<(Path, String), Vec<&str>> = BTreeMap::new();
-    for path in &place.sources {
+    for path in &area.sources {
         let (directory, name) = (path.parent(), path.name());
         let stem = name.split('.').next().unwrap_or_default();
         if let Some(first) = text::words(stem).into_iter().next() {
