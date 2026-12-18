@@ -58,7 +58,7 @@ impl Setting {
     ///
     /// When one is not a text, or there is not one.
     pub fn argument(&self) -> Result<String, Refusal> {
-        self.arguments.text().map_err(|fault| self.refuse(fault))
+        self.arguments.one().map_err(|fault| self.refuse(fault))
     }
 
     /// Its property `key` as a `T`; what may be left out is an `Option`.
