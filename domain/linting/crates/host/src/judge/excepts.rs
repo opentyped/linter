@@ -1,7 +1,7 @@
 use spec::{Check, Path};
 
 use super::fault::Fault;
-use crate::report::finding::Finding;
+use crate::finding::Finding;
 
 /// The `except` globs of one check, with the paths of the findings they let stand.
 pub(crate) struct Excepts<'a> {

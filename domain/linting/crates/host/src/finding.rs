@@ -1,9 +1,11 @@
+pub(crate) mod line;
+
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Check, Spec};
 use ts_rs::TS;
 
-use super::line::Line;
-use crate::bindings;
+use self::line::Line;
+use crate::contract;
 
 /// One thing that is wrong. Findings are in order by path, then line, then the rest: the order
 /// they are told in.
@@ -28,26 +30,26 @@ pub struct Finding {
 impl Finding {
     /// That `rule` finds `message` wrong at `path`, on `line` when it is about one.
     #[must_use]
-    pub fn new(rule: &str, path: &str, line: Option<Line>, message: String) -> Self {
-        let (rule, path) = (rule.to_owned(), path.to_owned());
+    pub fn new(rule: &str, path: &str, line: Option<Line>, message: impl Into<String>) -> Self {
+        let (rule, path, message) = (rule.to_owned(), path.to_owned(), message.into());
         Self { path, line, rule, message, hint: None, spec: None }
     }
 
     /// The same, saying how to fix it.
     #[must_use]
-    pub fn hint(self, hint: &str) -> Self {
-        Self { hint: Some(hint.to_owned()), ..self }
+    pub fn hint(self, hint: impl Into<String>) -> Self {
+        Self { hint: Some(hint.into()), ..self }
     }
 
     /// That `message` is wrong in arch.spec, at `line`, which asks for it.
-    pub(crate) fn of_spec(line: spec::Line, message: String) -> Self {
+    pub(crate) fn of_spec(line: spec::Line, message: impl Into<String>) -> Self {
         let line = Line::from(line);
         Self { spec: Some(line), ..Self::new("spec", Spec::FILE, Some(line), message) }
     }
 
     /// What `check` found, as its rule says it: of no path is of the whole repository, and of
     /// arch.spec is at the check's line.
-    pub(crate) fn placed(found: bindings::Finding, check: &Check) -> Self {
+    pub(crate) fn placed(found: contract::Finding, check: &Check) -> Self {
         let line = Line::from(check.line());
         let of_spec = found.path == Spec::FILE;
         let path = if found.path.is_empty() { ".".to_owned() } else { found.path };
@@ -62,8 +64,8 @@ impl Finding {
     }
 }
 
-/// As it is sent: the line of arch.spec is 0 where none asks for it. Written out, as a derive would need a
-/// function of `&Option<Line>`, which the lints refuse.
+/// As it is sent: the line of arch.spec is 0 where none asks for it. Written out, as a derive
+/// would need a function of `&Option<Line>`, which the lints refuse.
 impl Serialize for Finding {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sent = serializer.serialize_struct("Finding", 6)?;

@@ -4,7 +4,7 @@ use graph::File;
 use spec::{Name, Rules};
 
 use super::fault::Fault;
-use crate::report::finding::Finding;
+use crate::finding::Finding;
 
 /// A `linter:allow` comment of a file, as it lets findings off: with the rules it names that
 /// have let one off.

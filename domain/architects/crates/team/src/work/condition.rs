@@ -1,8 +1,8 @@
 use crate::{
     Subject, Template,
-    done::Lack,
     repository::{Path, Repository},
     spec::{Rule, Spec},
+    work::Lack,
 };
 
 /// One thing an architect says of being done.

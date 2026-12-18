@@ -4,21 +4,25 @@
 //! itself: no writing, no network, no environment. A program it runs is the system's, run as
 //! the person would run it.
 
-mod answer;
-mod bindings;
+mod contract;
+mod finding;
 mod guest;
 mod judge;
-mod layout;
 mod lint;
 mod module;
+mod modules;
+mod places;
+mod process;
 mod report;
 mod repository;
-mod request;
 mod trust;
+mod verdict;
 
-pub use layout::Layout;
+pub use finding::{Finding, line::Line};
 pub use lint::lint;
-pub use module::{describe, map::ModuleMap};
-pub use report::{Report, finding::Finding, line::Line};
+pub use module::describe;
+pub use modules::ModuleMap;
+pub use places::Places;
+pub use report::Report;
 pub use repository::Repository;
 pub use trust::Trust;

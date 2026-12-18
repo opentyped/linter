@@ -124,7 +124,7 @@ mod tests {
     use super::*;
 
     fn found(message: &str, line: u32) -> Finding {
-        Finding::new("each", "a.rs", Some(line.into()), message.to_owned())
+        Finding::new("each", "a.rs", Some(line.into()), message)
     }
 
     #[test]
