@@ -16,6 +16,7 @@ use crate::{
     fault::Fault,
     finding::Finding,
     located::located,
+    permission::Permission,
     project::Project,
     report::Report,
     state::State,
@@ -59,7 +60,7 @@ struct Loaded {
 }
 
 /// What a rule found, and the programs it ran.
-type Ran = (Vec<crate::bindings::Finding>, Vec<String>);
+type Ran = (Vec<crate::bindings::Finding>, Vec<Permission>);
 
 impl Runner {
     /// A runner with no rule yet.
@@ -106,7 +107,7 @@ impl Runner {
         let (spec, graph) = (&project.spec, &project.graph);
         let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
         report.to_fix.extend(faults.chain(Fault::unused(spec, graph)).map(Fault::finding));
-        let mut ran: HashMap<&str, Vec<String>> = HashMap::new();
+        let mut ran: HashMap<&str, Vec<Permission>> = HashMap::new();
         let found = spec.checks.par_iter().map(|check| self.one(project, check));
         // All of them, and then the first that failed: the same one every time.
         let found: Vec<_> = found.collect();
@@ -120,7 +121,8 @@ impl Runner {
         for rule in &spec.rules {
             // One that did not get to run at all is told of elsewhere.
             let Some(ran) = ran.get(rule.name.as_str()) else { continue };
-            let unused = rule.run.iter().filter(|permission| !ran.contains(permission));
+            let unused =
+                rule.run.iter().filter(|words| !ran.contains(&Permission::from(words.as_str())));
             let unused = unused.map(|permission| Fault::UnusedPermission { rule, permission });
             report.to_fix.extend(unused.map(Fault::finding));
         }
@@ -162,11 +164,11 @@ impl Runner {
         wasi.inherit_stderr();
         let mut call = || -> wasmtime::Result<_> {
             wasi.preopened_dir(&project.root, "/", FsPerms::ReadOnly)?;
-            let state = State::new(wasi.build(), project, rule.run.clone());
+            let state = State::new(wasi.build(), project, &rule.run);
             let mut store = Store::new(&self.engine, state);
             let module = rule.module.instantiate(&mut store)?;
             let found = module.call_check(&mut store, request)?;
-            Ok(found.map(|found| (found, store.into_data().processes.ran)))
+            Ok(found.map(|found| (found, store.into_data().shell.used())))
         };
         call().map_err(|error| anyhow!("{error:#}"))?.map_err(|error| anyhow!(error))
     }

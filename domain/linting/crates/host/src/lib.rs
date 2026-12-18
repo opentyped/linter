@@ -12,10 +12,13 @@ mod layout;
 mod line;
 mod located;
 mod packages;
-mod processes;
+mod permission;
+mod program;
 mod project;
+mod refusal;
 mod report;
 mod runner;
+mod shell;
 mod state;
 
 pub use finding::Finding;
