@@ -1,4 +1,5 @@
-//! What the page is told. `ui/src/model/sent.ts` is written from these types.
+//! The map of a repository, which the page reads once a load. `ui/src/model/sent.ts` is written
+//! from its types.
 
 use graph::Ties;
 use std::collections::HashMap;

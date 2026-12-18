@@ -1,6 +1,8 @@
 //! A page on this machine that shows a codebase: its files, how they depend and cluster, and what is
 //! wrong with them. Each load looks at the code anew.
 
+mod map;
+
 use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Result, anyhow};
@@ -11,7 +13,7 @@ use serde::Serialize;
 use source::Cache;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use crate::feed::Sent;
+use map::Sent;
 
 /// The page, as `npm run build` in `ui` made it.
 static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");

@@ -1,6 +1,5 @@
 //! `linter`: holds a codebase to its `arch.spec`, and shows it.
 
-mod feed;
 mod page;
 
 use std::{
