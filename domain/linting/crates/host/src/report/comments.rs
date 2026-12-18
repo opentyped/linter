@@ -18,12 +18,12 @@ impl<'a> Comments<'a> {
     /// Those of `files`, where `rules` are the spec's.
     pub(crate) fn new(files: &'a [File], rules: &Rules) -> Self {
         let mut all = Self { faults: Vec::new(), comments: Vec::new() };
-        for (file, allow) in
-            files.iter().flat_map(|file| file.allows.iter().map(move |one| (file, one)))
-        {
-            match wrong(file, allow, rules) {
-                Some(fault) => all.faults.push(fault),
-                None => all.comments.push(Comment::new(file, allow)),
+        for file in files {
+            for allow in &file.allows {
+                match wrong(file, allow, rules) {
+                    Some(fault) => all.faults.push(fault),
+                    None => all.comments.push(Comment::new(file, allow)),
+                }
             }
         }
         all
