@@ -31,8 +31,8 @@ Three things this package asks and never makes, each in a file of its own, each 
 
 - **`Repository`**: the files of the repository. `Repository::of(directory)`, `root()`, `has(Path)`: whether
   something is there.
-- **`repository::Code`**: the code of the repository as the index knows it, with the notes kept on it.
-  `Code::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
+- **`Codebase`**: the code of the repository as the index knows it, with the notes kept on it.
+  `Codebase::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
   directory with no files of a language that are no tests under it; `forget(Name, Subject)`: removes the notes that
   author signed on the code of the subject, tests aside, and all of them for `Whole`. Only it can tell whether a
   directory has code, so the subject the brief is asked of is taken from it.
@@ -140,7 +140,7 @@ Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Na
           │                                    │            └ Skill
           │                                    ├ builtin ─ Architect, Flaw
           │                                    └ Flaw ─ Defect ─ Contradiction, Name; Path
-          ├ Code ─ Subject, Refusal
+          ├ Codebase ─ Subject, Refusal, Name
           └ Refusal ─ Name, Lack, Path
             Repository, Spec (outside)
 ```
@@ -164,7 +164,7 @@ What each needs:
 | Skill      | Defect                                                           |
 | Flaw       | Defect, Name, Path                                               |
 | Refusal    | Lack, Name, Path                                                 |
-| Code       | Path, Name, Subject, Refusal                                     |
+| Codebase   | Path, Name, Subject, Refusal                                     |
 | After      | Name, Defect, Contradiction                                      |
 | Sight      | Globs                                                            |
 | Role       | After, Globs, Conditions, Status, Phase, Sight, Subject, Repository, Spec |
@@ -181,27 +181,27 @@ What each needs:
 | 0     | Path, Rule, Name, Subject, Phase; Template                   | `repository/path`, `spec/rule`, `architect/name`, `subject`, `architect/phase`; `template` |
 | 1     | Repository, Spec                                            | `repository`, `spec`                     |
 | 2     | Lack, Status, Condition, Conditions                         | `work`, `work/…`                         |
-| 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Code | `architect/…`; `team/flaw`; `refusal`; `repository/code` |
+| 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Codebase | `architect/…`; `team/flaw`; `refusal`; `codebase` |
 | 4     | After, Sight, Role, File, Architect                         | `architect`, `architect/…`               |
 | 5     | builtin; Team                                               | `team/builtin`, `team`                   |
 | 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `plan/step`, `brief`   |
 | 7     | Question                                                    | `question`                               |
 
-No circle: each needs only those below it, and so does each file. `architect/` holds all that is of one
-architect, so a path says it: `architect::Name`, `architect::Defect`; what is of the repository or of the spec is
-under them: `repository::Path`, `repository::Code`, `spec::Rule`; an architect's work, what it is held to and
-whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`, which both read, is
-at the top beside `Subject`. `Condition` asks `Spec` and `Repository`, never an architect. `Code` knows `Refusal` to
-refuse a subject with no code, and `Subject` and `Name` to forget what one noted there; `Subject` knows neither.
-`repository/` so holds files of three layers, `Path` below all, `Repository`, and `Code` above `Refusal`, `Subject`
-and `architect`, which know `Path` or `Repository`: as files there is no circle, and the directory is the
-repository's, not a layer. `Status` is a value of lacks and judges nothing: the architect's role makes it, and the
-answers ask each architect; the team never judges. `Flaw` and `Refusal` name a `Name`, never an `Architect`, so
-reading one can be refused. `Architect::read` gives a `Defect`, not a flaw: the file it came from is the team's to
-add. `Architect` does not know `Team`: whom it comes after is names. `Team` knows `builtin` and `Spec`, as it is made
-of them; `builtin` knows `Flaw`, as both are under `team/`, and not `Team`. Nothing outside `team/` knows a `Flaw`
-but the questions, which give it as it is. `Roster`, `Plan` and `Brief` do not know each other. Nothing knows the
-questions.
+No circle: each needs only those below it, and so does each module, a file and the directory of its name counted as
+one. `architect/` holds all that is of one architect, so a path says it: `architect::Name`, `architect::Defect`;
+what is of the repository or of the spec is under them: `repository::Path`, `spec::Rule`; an architect's work, what
+it is held to and whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`,
+which both read, is at the top beside `Subject`. `Condition` asks `Spec` and `Repository`, never an architect.
+`Codebase` knows `Refusal` to refuse a subject with no code, and `Subject` and `Name` to forget what one noted there;
+`Subject` knows neither. So `Codebase` is a module of its own at the top, and not under `repository/`: there it
+would share a directory with `Path` and `Repository`, which `Refusal`, `Subject` and `architect` know, while it knows
+them, and the directory and those modules would use each other. `Status` is a value of lacks and judges nothing: the
+architect's role makes it, and the answers ask each architect; the team never judges. `Flaw` and `Refusal` name a
+`Name`, never an `Architect`, so reading one can be refused. `Architect::read` gives a `Defect`, not a flaw: the file
+it came from is the team's to add. `Architect` does not know `Team`: whom it comes after is names. `Team` knows
+`builtin` and `Spec`, as it is made of them; `builtin` knows `Flaw`, as both are under `team/`, and not `Team`.
+Nothing outside `team/` knows a `Flaw` but the questions, which give it as it is. `Roster`, `Plan` and `Brief` do not
+know each other. Nothing knows the questions.
 
 ## 4. The main flows
 
@@ -262,10 +262,10 @@ Question::answer(directory, cache):
   Architects: Roster::of(team, repository, spec)
   Plan:       Plan::of(team, repository, spec)
   Architect { name, subject }:
-    code = Code::open(directory, cache)
-    subject = code.subject(subject?)             # Subject::of; Directory(p) with no code under it: NoCode(p)
+    codebase = Codebase::open(directory, cache)
+    subject = codebase.subject(subject?)             # Subject::of; Directory(p) with no code under it: NoCode(p)
     brief = Brief::of(team, name, subject, repository, spec)
-    code.forget(name, subject)
+    codebase.forget(name, subject)
     brief
 
 Brief::of(team, name, subject, repository, spec):
@@ -364,7 +364,7 @@ answer is the report, given to the person as it is.
   the rules that run programs is left out when there are none.
 - Loading is the team's: `Team::of` reads the spec's architects and the program's, so that the team and the order
   it keeps are made in one place, and the program that shows notes asks the team for its names.
-- Whether a directory has code is the index's to say, so `Code` takes the subject of `architect` and refuses one
+- Whether a directory has code is the index's to say, so `Codebase` takes the subject of `architect` and refuses one
   with none; `Subject::of` is the subject a path names, as the roster and the plan take `Whole` without the index.
-- When the brief is asked, the code is opened, then the subject is taken, then the architect is looked for: a
+- When the brief is asked, the codebase is opened, then the subject is taken, then the architect is looked for: a
   subject with no code is refused before a name nobody has.
