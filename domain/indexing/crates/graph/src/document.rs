@@ -3,15 +3,13 @@
 
 use std::{ops::Range, path::Path};
 
-use crate::Declaration;
 use anyhow::Result;
 use lang::{
     DeclarationId, Lines,
     unit::{declaration::Kind, piece::Shape},
 };
 
-use super::Terms;
-use crate::{File, Graph, read::read};
+use crate::{Declaration, File, Graph, Terms, read::read};
 
 /// How often the name of something counts as said in it.
 const NAMED: usize = 3;
