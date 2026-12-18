@@ -60,7 +60,7 @@ impl<'a> Site<'a> {
         if self.role == Role::Type && !left {
             return nodes.first().copied();
         }
-        let graph = self.from.code.graph;
+        let graph = self.from.code.files;
         let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
         let mut others = nodes.iter().filter(|id| !is_type(graph.nodes[**id as usize].kind));
         // What is in a type is of each one of it: by a name, only what is in the other is meant.

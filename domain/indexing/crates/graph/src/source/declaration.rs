@@ -16,18 +16,18 @@ pub(crate) struct Declaration<'a> {
 impl<'a> Declaration<'a> {
     /// What `node` is in `code`.
     pub(crate) fn of(code: &'a Code<'a>, node: u32) -> Self {
-        Self { code, node: &code.graph.nodes[node as usize] }
+        Self { code, node: &code.files.nodes[node as usize] }
     }
 
     /// Where `nodes` of `code` are, all of one name, and that in full.
     pub(crate) fn found(code: &Code, nodes: &[u32]) -> Whole {
         let name =
             nodes.first().map(|node| Declaration::of(code, *node).name()).unwrap_or_default();
-        Whole { name, ..code.parts.found(code.graph, nodes) }
+        Whole { name, ..code.parts.found(code.files, nodes) }
     }
 
     pub(crate) fn file(self) -> &'a File {
-        &self.code.graph.files[self.node.file as usize]
+        &self.code.files.all[self.node.file as usize]
     }
 
     /// What its file names.

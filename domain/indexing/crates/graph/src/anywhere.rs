@@ -89,7 +89,7 @@ impl<'i> Anywhere<'i, '_> {
     /// mean either: what is in an enum is of the type, and of others that is not known.
     fn either(&self, site: Site, parts: &[String], found: Whole, used: &mut Vec<usize>) -> Whole {
         let imports = site.language.imports();
-        let nodes = &self.code.graph.nodes;
+        let nodes = &self.code.files.nodes;
         let is = |id: &u32| {
             let node = &nodes[*id as usize];
             let kind = node.signature.kind.as_deref().map(|kind| imports.plain(kind));
@@ -223,7 +223,7 @@ impl<'i> Anywhere<'i, '_> {
         let own = package(&site.from.file().path);
         let all = self.code.globals.0.iter().filter(|(file, _)| {
             *file != site.from.node.file
-                && package(&self.code.graph.files[*file as usize].path) == own
+                && package(&self.code.files.all[*file as usize].path) == own
         });
         all.map(|(_, binding)| *binding).collect()
     }

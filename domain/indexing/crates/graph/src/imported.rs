@@ -37,7 +37,7 @@ impl<'i> Imported<'i, '_> {
 
     fn follow(&self, place: &Place, trail: &mut Trail) -> Option<u32> {
         for at in place.files.iter() {
-            let file = &self.code.graph.files[*at as usize];
+            let file = &self.code.files.all[*at as usize];
             let (root, language) = (file.nodes.start, file.language.as_ref()?);
             if !trail.places.insert((*at, place.rest.clone())) {
                 continue;
@@ -46,7 +46,7 @@ impl<'i> Imported<'i, '_> {
             let to = |binding: &Binding, rest: &[String], trail: &mut Trail| {
                 let site = Site::new(Declaration::of(self.code, binding.within), language);
                 let place = self.locate(site, &binding.path, rest)?;
-                let whole = || self.code.graph.files[place.files[0] as usize].nodes.start;
+                let whole = || self.code.files.all[place.files[0] as usize].nodes.start;
                 let whole = place.rest.is_empty().then(whole);
                 whole.or_else(|| self.within(&place)).or_else(|| self.follow(&place, trail))
             };
@@ -73,7 +73,7 @@ impl<'i> Imported<'i, '_> {
     /// and any could have it, none is certain.
     pub(crate) fn passed(&self, place: &Place, trail: &mut Trail) -> Vec<Origin> {
         for at in place.files.iter() {
-            let file = &self.code.graph.files[*at as usize];
+            let file = &self.code.files.all[*at as usize];
             let Some(language) = &file.language else { continue };
             let (imports, rest) = (&language.imports(), self.code.inside(*at, &place.rest));
             let Some((root, rest)) = self.deepest(*at, &rest) else { continue };
@@ -115,12 +115,12 @@ impl<'i> Imported<'i, '_> {
     /// of that; nothing when all of it is declared there.
     fn deepest<'r>(&self, at: u32, rest: &'r [String]) -> Option<(u32, &'r [String])> {
         let names: Vec<&str> = rest.iter().map(String::as_str).collect();
-        let mut root = self.code.graph.files[at as usize].nodes.start;
+        let mut root = self.code.files.all[at as usize].nodes.start;
         for used in 1..=names.len() {
             let Some(node) = self.code.declarations.declared.get(at, &names[..used]) else {
                 return Some((root, &rest[used - 1..]));
             };
-            if self.code.graph.nodes[node as usize].kind != Kind::Module {
+            if self.code.files.nodes[node as usize].kind != Kind::Module {
                 return None;
             }
             root = node;
@@ -144,7 +144,7 @@ impl<'i> Imported<'i, '_> {
                 continue;
             };
             if one.node.kind == Kind::Module || one.node.parent.is_none() {
-                return Some(Meaning::node(self.code.graph, node));
+                return Some(Meaning::node(self.code.files, node));
             }
             return Some(Meaning::at(Target::Unknown, None));
         }
@@ -154,7 +154,7 @@ impl<'i> Imported<'i, '_> {
             language.imports().here == Here::Namespace && self.addresses.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         let node = if nameless { None } else { self.within(&place) }?;
-        Some(Meaning::node(self.code.graph, node))
+        Some(Meaning::node(self.code.files, node))
     }
 
     /// What an import is of when it is of no module: something in the file itself, as in
@@ -200,21 +200,21 @@ impl<'i> Imported<'i, '_> {
                 );
             };
             let file = self.addresses.path(&own.0.path);
-            let node = file.map(|file| self.code.graph.files[file as usize].nodes.start);
+            let node = file.map(|file| self.code.files.all[file as usize].nodes.start);
             return Meaning::at(file.map_or(Target::Unknown, Target::File), node);
         };
         if place.rest.is_empty() && imports.here != Here::Namespace {
             let file = place.file(site.from.node.file);
-            let node = self.code.graph.files[file as usize].nodes.start;
+            let node = self.code.files.all[file as usize].nodes.start;
             // A module of several files is none of them: the first only says where it is.
             return Meaning::at(Target::File(file), Some(node).filter(|_| place.files.len() == 1));
         }
         if let Some(node) = self.within(&place) {
             // A module in a file is as far as a name leads that the module only passes on.
-            let module = self.code.graph.nodes[node as usize].kind == Kind::Module;
+            let module = self.code.files.nodes[node as usize].kind == Kind::Module;
             let origins =
                 if module { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-            return Meaning { origins, ..Meaning::node(self.code.graph, node) };
+            return Meaning { origins, ..Meaning::node(self.code.files, node) };
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {

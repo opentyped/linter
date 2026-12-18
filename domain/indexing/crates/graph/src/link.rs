@@ -22,7 +22,7 @@ impl From<Code> for Graph {
                 .push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
         }
         test(&mut graph, &names);
-        let index = Index::new(&graph, &names, &packages.all, &packages.settings);
+        let index = Index::new(graph.source(), &names, &packages.all, &packages.settings);
         let look =
             |file: u32| (index.references(file), typed::known(&index, file, &types[file as usize]));
         let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();

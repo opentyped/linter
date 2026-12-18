@@ -6,15 +6,15 @@ use std::{
     sync::Arc,
 };
 
-use super::{Arity, Wholes};
-use crate::{Graph, Target, whole::Whole};
+use super::{Arity, Files, Wholes};
+use crate::{Target, whole::Whole};
 
 /// Of each type written in several parts, all of them, by every one.
 pub(crate) struct Parts(HashMap<u32, Arc<[u32]>>);
 
 impl Parts {
     pub(crate) fn new(
-        graph: &Graph,
+        files: Files,
         wholes: &Wholes,
         arity: &Arity,
         bound: impl Fn(u32) -> Option<usize>,
@@ -23,11 +23,11 @@ impl Parts {
         for nodes in wholes.all().filter(|nodes| nodes.len() > 1) {
             let mut types: HashMap<_, Vec<u32>> = HashMap::new();
             let parts = |id: u32| {
-                let file = &graph.files[graph.nodes[id as usize].file as usize];
+                let file = &files.all[files.nodes[id as usize].file as usize];
                 file.language.as_ref().is_some_and(|it| it.imports().scope.parts)
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
-                let node = &graph.nodes[id as usize];
+                let node = &files.nodes[id as usize];
                 if node.kind.is_type() {
                     let same = (node.kind, arity.of(id), bound(node.file));
                     types.entry(same).or_default().push(id);
@@ -47,9 +47,9 @@ impl Parts {
     }
 
     /// Where all of `nodes` of `graph`, of one name, are: with the first, when they are one thing, or in one file.
-    pub(crate) fn found(&self, graph: &Graph, nodes: &[u32]) -> Whole {
+    pub(crate) fn found(&self, files: Files, nodes: &[u32]) -> Whole {
         let parts = nodes.iter().flat_map(|node| self.of(node));
-        let files: BTreeSet<u32> = parts.map(|node| graph.nodes[*node as usize].file).collect();
+        let files: BTreeSet<u32> = parts.map(|node| files.nodes[*node as usize].file).collect();
         let first = nodes.first().copied();
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.of(first).contains(node))

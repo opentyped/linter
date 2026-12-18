@@ -1,6 +1,6 @@
 //! What a written name means.
 
-use crate::{Graph, Origin, Target, whole::Whole};
+use crate::{Origin, Target, source::Files, whole::Whole};
 
 /// Where what a name names is declared, and what it is outside when the project only passes it on.
 #[derive(Clone)]
@@ -18,8 +18,8 @@ impl Meaning {
     }
 
     /// The declaration `node` of `graph`.
-    pub(crate) fn node(graph: &Graph, node: u32) -> Self {
-        Self::at(Target::File(graph.nodes[node as usize].file), Some(node))
+    pub(crate) fn node(files: Files, node: u32) -> Self {
+        Self::at(Target::File(files.nodes[node as usize].file), Some(node))
     }
 }
 

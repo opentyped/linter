@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use lang::{Around, Binding, Here, Kind, Language, Names, Node};
 
-use crate::Graph;
+use super::Files;
 
 /// The files of a namespace: right in it, and in those inside it.
 #[derive(Default)]
@@ -23,13 +23,13 @@ pub(crate) struct Declarations<'a> {
 }
 
 impl<'a> Declarations<'a> {
-    pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
+    pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         Self {
-            declared: Declared::new(graph),
-            wholes: Wholes::new(graph, said),
-            members: Members::new(graph),
-            namespaces: Namespaces::new(graph, said),
-            overloads: Overloads::new(graph),
+            declared: Declared::new(files),
+            wholes: Wholes::new(files, said),
+            members: Members::new(files),
+            namespaces: Namespaces::new(files, said),
+            overloads: Overloads::new(files),
         }
     }
 }
@@ -40,11 +40,11 @@ pub(crate) struct Declared<'a>(HashMap<(u32, Vec<&'a str>), u32>);
 impl<'a> Declared<'a> {
     /// Every node by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
-    pub(crate) fn new(graph: &'a Graph) -> Self {
+    pub(crate) fn new(files: Files<'a>) -> Self {
         let mut declared = HashMap::new();
-        for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
-            let mut names = graph.names_of(node);
+            let mut names = files.names_of(node);
             if let (1, Some(of)) = (names.len(), &node.signature.of) {
                 names.insert(0, of);
             }
@@ -64,23 +64,23 @@ pub(crate) struct Wholes<'a>(HashMap<(&'a str, String), Vec<u32>>);
 
 impl<'a> Wholes<'a> {
     /// Every node by its whole name, in languages where that says what it is.
-    pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
+    pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         let mut known: HashMap<(&'a str, String), Vec<u32>> = HashMap::new();
-        for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
+        for node in files.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
-            let language = graph.files[node.file as usize].language.as_ref();
+            let language = files.all[node.file as usize].language.as_ref();
             let Some(language) = language.filter(|it| it.imports().here == Here::Anywhere) else {
                 continue;
             };
             let around: Vec<&Node> =
-                graph.around(node).filter(|node| node.parent.is_some()).collect();
+                files.around(node).filter(|node| node.parent.is_some()).collect();
             // What is written for something is called through that.
             let makes = language.imports().scope.types.makes && node.kind == Kind::Method;
             let made = around.first().filter(|of| makes && of.name == node.name);
             if made.is_some() || around.iter().any(|node| node.kind == Kind::Impl) {
                 continue;
             }
-            let mut names = graph.names_of(node);
+            let mut names = files.names_of(node);
             if let Some(space) = said[node.file as usize].namespace.as_deref() {
                 names.insert(0, space);
             }
@@ -107,10 +107,10 @@ pub(crate) struct Members<'a>(HashMap<(u32, &'a str), Vec<u32>>);
 
 impl<'a> Members<'a> {
     /// What is right inside each type, by its name there.
-    pub(crate) fn new(graph: &'a Graph) -> Self {
+    pub(crate) fn new(files: Files<'a>) -> Self {
         let mut members: HashMap<_, Vec<u32>> = HashMap::new();
-        for node in &graph.nodes {
-            let parent = node.parent.filter(|parent| graph.nodes[*parent as usize].kind.is_type());
+        for node in files.nodes {
+            let parent = node.parent.filter(|parent| files.nodes[*parent as usize].kind.is_type());
             if let Some(parent) = parent {
                 members.entry((parent, node.name.as_str())).or_default().push(node.id);
             }
@@ -129,16 +129,16 @@ pub(crate) struct Namespaces<'a>(HashMap<(&'a str, String), Namespace>);
 
 impl<'a> Namespaces<'a> {
     /// The namespaces files say they are in, and each around one, by family: with the files there.
-    pub(crate) fn new(graph: &'a Graph, said: &'a [Names]) -> Self {
+    pub(crate) fn new(files: Files<'a>, said: &'a [Names]) -> Self {
         let mut spaces: HashMap<(&'a str, String), Namespace> = HashMap::new();
-        for (at, (file, names)) in graph.files.iter().zip(said).enumerate() {
+        for (at, (file, names)) in files.all.iter().zip(said).enumerate() {
             let Some(language) = &file.language else { continue };
             let separator = &language.imports().separator;
             // One that is written around what is in it says so itself.
-            let modules = graph.nodes_of(file).iter().filter(|node| {
+            let modules = files.nodes_of(file).iter().filter(|node| {
                 language.imports().scope.around == Around::All && node.kind == Kind::Module
             });
-            let modules = modules.map(|module| graph.names_of(module).join(separator));
+            let modules = modules.map(|module| files.names_of(module).join(separator));
             let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();
             for space in &all {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
@@ -168,10 +168,10 @@ pub(crate) struct Overloads(HashSet<u32>);
 
 impl Overloads {
     /// Of each function, whether another of its name is beside it.
-    pub(crate) fn new(graph: &Graph) -> Self {
+    pub(crate) fn new(files: Files) -> Self {
         let mut by_name: HashMap<(u32, Option<u32>, &str), Vec<u32>> = HashMap::new();
         let called =
-            graph.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
+            files.nodes.iter().filter(|it| matches!(it.kind, Kind::Function | Kind::Method));
         for node in called {
             by_name.entry((node.file, node.parent, node.name.as_str())).or_default().push(node.id);
         }

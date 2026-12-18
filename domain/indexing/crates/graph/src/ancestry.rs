@@ -45,8 +45,8 @@ impl Ancestry<'_, '_> {
 
     /// The same, of what the part of it at `of` says it extends.
     fn extended(&self, of: u32, name: &str, seen: &mut HashSet<u32>) -> Option<Whole> {
-        let node = &self.code.graph.nodes[of as usize];
-        let file = &self.code.graph.files[node.file as usize];
+        let node = &self.code.files.nodes[of as usize];
+        let file = &self.code.files.all[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.parent) else {
             return None;
         };
@@ -65,11 +65,11 @@ impl Ancestry<'_, '_> {
                 ..Site::new(Declaration::of(self.code, parent), language)
             };
             let above = (self.look)(site, &path);
-            let above = above.filter(|above| self.code.graph.nodes[*above as usize].kind.is_type());
+            let above = above.filter(|above| self.code.files.nodes[*above as usize].kind.is_type());
             let Some(above) = above else {
                 return Some(Whole::named(Vec::new()));
             };
-            let is = |id: u32| self.code.graph.nodes[id as usize].kind;
+            let is = |id: u32| self.code.files.nodes[id as usize].kind;
             if inherited == Inherited::First
                 && node.kind == Kind::Class
                 && is(above) == Kind::Interface

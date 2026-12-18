@@ -4,10 +4,14 @@ mod arity;
 mod code;
 mod declaration;
 mod declarations;
+mod file;
+mod files;
 mod parts;
 
 pub(crate) use arity::Arity;
 pub(crate) use code::Code;
 pub(crate) use declaration::Declaration;
 pub(crate) use declarations::{Declarations, Globals, Namespace, Wholes};
+pub use file::File;
+pub(crate) use files::Files;
 pub(crate) use parts::Parts;

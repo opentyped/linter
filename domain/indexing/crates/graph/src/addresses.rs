@@ -5,17 +5,18 @@ use std::collections::{HashMap, HashSet};
 use lang::{Here, Language, Names};
 
 use crate::{
-    Graph, Package,
+    Package,
     language::Naming,
     module::{Modules, Place},
     package::{Aliases, Packages},
     scope::Site,
+    source::Files,
 };
 
 /// What code calls each file: by the module it is, by what its package offers, and by what
 /// settings name.
 pub(crate) struct Addresses<'a> {
-    graph: &'a Graph,
+    files: Files<'a>,
     pub(crate) packages: Packages<'a>,
     /// By family of languages, as `modules`.
     aliases: Aliases<'a>,
@@ -24,9 +25,9 @@ pub(crate) struct Addresses<'a> {
     of_files: Vec<String>,
 }
 
-/// Adds the files of `graph` to `modules` that only say what is in another, where that is not there.
-fn asides<'a>(graph: &'a Graph, modules: &mut HashMap<&'a str, Modules>) {
-    for (at, file) in graph.files.iter().enumerate() {
+/// Adds the files of `files` to `modules` that only say what is in another, where that is not there.
+fn asides<'a>(files: Files<'a>, modules: &mut HashMap<&'a str, Modules>) {
+    for (at, file) in files.all.iter().enumerate() {
         let Some(language) = &file.language else { continue };
         let Some(home) = language.described(&file.path) else { continue };
         let modules = modules.entry(language.family()).or_default();
@@ -38,14 +39,14 @@ fn asides<'a>(graph: &'a Graph, modules: &mut HashMap<&'a str, Modules>) {
 
 impl<'a> Addresses<'a> {
     pub(crate) fn new(
-        graph: &'a Graph,
+        files: Files<'a>,
         names: &'a [Names],
         packages: Packages<'a>,
         aliases: Aliases<'a>,
     ) -> Self {
         let mut modules: HashMap<&str, Modules> = HashMap::new();
-        let mut homes = Vec::with_capacity(graph.files.len());
-        for (at, file) in graph.files.iter().enumerate() {
+        let mut homes = Vec::with_capacity(files.all.len());
+        for (at, file) in files.all.iter().enumerate() {
             let home = file.language.as_ref().map(|language| {
                 let namespace = names[at].namespace.as_deref();
                 let home = language.module_name(&file.path, namespace);
@@ -54,8 +55,8 @@ impl<'a> Addresses<'a> {
             });
             homes.push(home.unwrap_or_default());
         }
-        asides(graph, &mut modules);
-        Self { graph, packages, aliases, modules, of_files: homes }
+        asides(files, &mut modules);
+        Self { files, packages, aliases, modules, of_files: homes }
     }
 
     /// The modules of `language`'s family.
@@ -80,8 +81,7 @@ impl<'a> Addresses<'a> {
 
     /// The file at `path`, from the root.
     pub(crate) fn path(&self, path: &str) -> Option<u32> {
-        let files = &self.graph.files;
-        files.binary_search_by(|file| file.path.as_str().cmp(path)).ok().map(|at| at as u32)
+        self.files.get_by_path(path)
     }
 
     /// The file `package` is entered by, or its manifest.

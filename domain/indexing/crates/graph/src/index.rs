@@ -8,7 +8,7 @@ use manifest::{Dependency, Purpose, Source};
 use manifest::Settings;
 
 use crate::{
-    File, Graph, Name, Package, Reference, Target,
+    File, Name, Package, Reference, Target,
     addresses::Addresses,
     ancestry::Ancestry,
     anywhere::Anywhere,
@@ -18,7 +18,7 @@ use crate::{
     name::Role,
     package::{Aliases, Packages},
     scope::{Site, only},
-    source::{Arity, Code, Declaration, Declarations, Globals, Parts},
+    source::{Arity, Code, Declaration, Declarations, Files, Globals, Parts},
 };
 
 /// Everything names are looked up in.
@@ -33,19 +33,19 @@ pub(crate) struct Index<'a> {
 
 impl<'a> Index<'a> {
     pub(crate) fn new(
-        graph: &'a Graph,
+        files: Files<'a>,
         names: &'a [Names],
         packages: &'a [Package],
         settings: &'a HashMap<String, Settings>,
     ) -> Self {
-        let (declarations, given) = (Declarations::new(graph, names), HashMap::new());
-        let files = graph.files.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
-        let packages = Packages::new(packages, files);
-        let arity = Arity::new(graph, names);
-        let parts = Parts::new(graph, &declarations.wholes, &arity, |file| packages.bound(file));
+        let (declarations, given) = (Declarations::new(files, names), HashMap::new());
+        let paths = files.all.iter().map(|file| (file.path.as_str(), file.language.as_deref()));
+        let packages = Packages::new(packages, paths);
+        let arity = Arity::new(files, names);
+        let parts = Parts::new(files, &declarations.wholes, &arity, |file| packages.bound(file));
         let mut index = Self {
             code: Code {
-                graph,
+                files,
                 names,
                 declarations,
                 given,
@@ -53,9 +53,9 @@ impl<'a> Index<'a> {
                 parts,
                 arity,
             },
-            addresses: Addresses::new(graph, names, packages, Aliases(settings)),
-            opened: Memo::new(graph.files.len()),
-            sources: Memo::new(graph.files.len()),
+            addresses: Addresses::new(files, names, packages, Aliases(settings)),
+            opened: Memo::new(files.all.len()),
+            sources: Memo::new(files.all.len()),
         };
         let called = index.call();
         for (at, names) in names.iter().enumerate() {
@@ -85,7 +85,7 @@ impl<'a> Index<'a> {
     /// The names of imports that are called what the imported file says.
     fn call(&self) -> HashMap<(u32, usize), &'a str> {
         let mut called = HashMap::new();
-        for (at, file) in self.code.graph.files.iter().enumerate() {
+        for (at, file) in self.code.files.all.iter().enumerate() {
             let Some(language) = &file.language else { continue };
             let nameless = self.code.names[at].bindings.iter().enumerate();
             for (of, binding) in
@@ -103,7 +103,7 @@ impl<'a> Index<'a> {
 
     /// What the file at `at` names: imports and paths, or a manifest's dependencies.
     pub(crate) fn references(&self, at: u32) -> Vec<Reference> {
-        let file = &self.code.graph.files[at as usize];
+        let file = &self.code.files.all[at as usize];
         if let Some(language) = &file.language {
             let site = Site::new(Declaration::of(&self.code, file.nodes.start), language);
             let find = |named| self.find(site, named);
@@ -129,7 +129,7 @@ impl<'a> Index<'a> {
     /// What is at `path` from the directory of `file`, which names it.
     fn beside_file(&self, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
         let at = self.imported().file_at(file, path);
-        let nodes = at.map(|at| &self.code.graph.files[at as usize].nodes);
+        let nodes = at.map(|at| &self.code.files.all[at as usize].nodes);
         let text = from(&file.path, path);
         Reference {
             from: from_node,
@@ -139,7 +139,7 @@ impl<'a> Index<'a> {
             target: at.map_or(Target::Unknown, Target::File),
             // One in no known language has no node.
             to: nodes.filter(|nodes| !nodes.is_empty()).map(|nodes| nodes.start),
-            test: self.code.graph.nodes[from_node as usize].test,
+            test: self.code.files.nodes[from_node as usize].test,
             imported: true,
         }
     }
@@ -162,7 +162,7 @@ impl<'a> Index<'a> {
             | Source::Registry
             | Source::Address(_) => (Target::External(stated.package.clone()), None),
         };
-        let to = file.map(|file| self.code.graph.files[file as usize].nodes.start);
+        let to = file.map(|file| self.code.files.all[file as usize].nodes.start);
         // What code calls it, so that both say the same; a manifest's own name where it cannot be.
         let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
         let name = Name { path: text.len(), text };
@@ -199,7 +199,7 @@ impl<'a> Index<'a> {
         // Which part of one that is in several is meant nobody says.
         let to = to.filter(|_| matches!(target, Target::File(_)));
         let to = to.filter(|node| !self.code.declarations.overloads.contains(*node));
-        let from = &self.code.graph.nodes[named.from as usize];
+        let from = &self.code.files.nodes[named.from as usize];
         let (line, imported) = (named.line, named.space.is_none());
         let hidden = from.test || named.test;
         Some(Reference { from: from.id, line, name, origins, target, to, test: hidden, imported })
@@ -221,7 +221,7 @@ impl<'a> Index<'a> {
         let written = || Name::new(&path.text);
         if space == Space::Member {
             let node = site.from.member(&path.text)?;
-            return Some((written(), Meaning::node(self.code.graph, node)));
+            return Some((written(), Meaning::node(self.code.files, node)));
         }
         if path.rooted {
             return Some((written(), self.imported().resolve(site, path, &[])));
@@ -263,7 +263,7 @@ impl<'a> Index<'a> {
         if site.from.is_local(Space::Value, &first, site.at) {
             return None;
         }
-        let at = |node: u32| Meaning::node(self.code.graph, node);
+        let at = |node: u32| Meaning::node(self.code.files, node);
         if let Some(own) = site.from.member(&first) {
             return Some(at(own));
         }

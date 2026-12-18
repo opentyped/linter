@@ -4,12 +4,11 @@ use std::collections::HashMap;
 
 use lang::{Binding, Names};
 
-use super::{Arity, Declarations, Globals, Parts};
-use crate::Graph;
+use super::{Arity, Declarations, Files, Globals, Parts};
 
 /// The code, and what its names are given by.
 pub(crate) struct Code<'a> {
-    pub(crate) graph: &'a Graph,
+    pub(crate) files: Files<'a>,
     /// By file.
     pub(crate) names: &'a [Names],
     pub(crate) declarations: Declarations<'a>,
@@ -24,7 +23,7 @@ pub(crate) struct Code<'a> {
 impl Code<'_> {
     /// The file `node` is in.
     pub(crate) fn file(&self, node: u32) -> u32 {
-        self.graph.nodes[node as usize].file
+        self.files.nodes[node as usize].file
     }
 
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
