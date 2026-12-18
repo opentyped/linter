@@ -1,8 +1,5 @@
-use crate::{
-    layer::{Chain, Level},
-    name::Name,
-    path::Path,
-};
+use super::{chain::Chain, level::Level};
+use crate::{name::Name, path::Path};
 
 /// An instance of a layer that a file is in: the directory or file a path of the layer matched.
 #[derive(Clone, Debug, PartialEq, Eq)]

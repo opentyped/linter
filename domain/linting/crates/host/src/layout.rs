@@ -2,8 +2,8 @@ use std::slice::Iter;
 
 use graph::{File, Graph};
 use spec::{
-    Instance, Path, Spec,
-    layer::{self, Files},
+    Path, Spec,
+    layer::{self, Files, Instance},
 };
 
 /// Where each of the repository's files is in the spec's layers.

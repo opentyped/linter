@@ -5,7 +5,10 @@ use std::{
 };
 
 use graph::File;
-use spec::{Instance, Layers, layer::Chain};
+use spec::{
+    Layers,
+    layer::{Chain, Instance},
+};
 
 use super::{fold::Fold, section::Section};
 

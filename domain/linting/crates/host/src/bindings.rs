@@ -46,8 +46,8 @@ twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Li
 twin!(layer::Level => Level: Std, External, Domain, Entrypoint);
 twin!(packaging::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
-impl From<spec::Instance> for Place {
-    fn from(instance: spec::Instance) -> Self {
+impl From<layer::Instance> for Place {
+    fn from(instance: layer::Instance) -> Self {
         Self {
             layer: instance.layer.to_string(),
             instance: instance.path.into(),

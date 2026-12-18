@@ -1,8 +1,7 @@
 use std::{iter::once, slice::Iter};
 
 use crate::{
-    instance::Instance,
-    layer::{Chain, Claim, File, Files, Layer},
+    layer::{Chain, Claim, File, Files, Instance, Layer},
     name::Name,
     overlap::Overlap,
     path::Path,
