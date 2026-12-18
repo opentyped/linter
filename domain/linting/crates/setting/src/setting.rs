@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
-    Refusal, Value, arguments::Arguments, fault::Fault, properties::PropertyMap, tick::Tick,
+    Refusal, Value, arguments::Arguments, fault::Fault, properties::PropertyMap, read::Read,
 };
 
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
@@ -15,7 +15,7 @@ pub struct Setting {
     properties: PropertyMap,
     inside: Vec<Self>,
     #[serde(skip)]
-    inside_read: Tick,
+    inside_read: Read,
 }
 
 impl Setting {
@@ -28,7 +28,7 @@ impl Setting {
         inside: Vec<Self>,
     ) -> Self {
         let (arguments, properties) = (Arguments::from(arguments), PropertyMap::from(properties));
-        Self { name: name.to_owned(), arguments, properties, inside, inside_read: Tick::default() }
+        Self { name: name.to_owned(), arguments, properties, inside, inside_read: Read::default() }
     }
 
     /// Its first word: `names`, `each`, `layer`.
