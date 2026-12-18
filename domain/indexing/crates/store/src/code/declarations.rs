@@ -107,7 +107,7 @@ impl Declarations<'_> {
         let is_called = own.parse::<u32>().map_or_else(
             |_| {
                 // A name may have a dot of its own.
-                let last = own.rsplit('.').next().unwrap_or(own);
+                let last = own.rsplit_once('.').map_or(own, |(_, last)| last);
                 Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
             },
             |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
