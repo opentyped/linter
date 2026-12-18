@@ -10,8 +10,6 @@ use lang::Language;
 use manifest::{Dependency, Package, Reach, Settings, Source};
 use word::path::{above, starts};
 
-use crate::Target;
-
 /// All of them, and which each file is in where a manifest bounds what its code sees.
 pub(crate) struct Packages<'a> {
     all: &'a [Package],
@@ -68,19 +66,14 @@ impl<'a> Packages<'a> {
         around
     }
 
-    /// The package from outside that `text`, named in the file at `file`, is in, when a manifest
-    /// around it names it; or what of the language itself it is, when no manifest does.
-    pub(crate) fn external(&self, language: &Language, file: &str, text: &str) -> Target {
-        if let Some((_, one)) = self.needed(language, file, text) {
-            return match one.source {
-                Source::Directory(_) => Target::Unknown,
-                _ => Target::External(one.package.clone()),
-            };
-        }
-        let separator = &language.imports().separator;
-        let library = language.definition.package.iter().flat_map(|package| &package.library);
-        let mut library = library.filter(|root| starts(text, root, separator));
-        library.next().map_or(Target::Unknown, |root| Target::Library(root.clone()))
+    /// What a manifest around the file at `file` needs and `text`, named there, starts with.
+    pub(crate) fn dependency(
+        &self,
+        language: &Language,
+        file: &str,
+        text: &str,
+    ) -> Option<&'a Dependency> {
+        self.needed(language, file, text).map(|(_, one)| one)
     }
 
     /// What a manifest around the file at `file` needs and `text` starts with, and what that is
@@ -158,9 +151,9 @@ fn reached(direct: &[Vec<usize>], one: usize) -> HashSet<usize> {
 }
 
 /// The names the project has for paths of its own, by family of languages.
-pub(crate) struct Aliases<'a>(pub(crate) &'a HashMap<String, Settings>);
+pub(crate) struct AliasMap<'a>(pub(crate) &'a HashMap<String, Settings>);
 
-impl Aliases<'_> {
+impl AliasMap<'_> {
     /// What `find` has where `text`, named in the file at `file` in `language`, is by a name the
     /// project has for it.
     pub(crate) fn find<T: PartialEq>(

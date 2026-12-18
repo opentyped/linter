@@ -4,16 +4,16 @@ use std::{collections::HashMap, sync::Arc};
 
 use lang::{Language, Names, Space};
 
-use crate::Graph;
+use super::Files;
 
 /// Of each generic declaration, how many type parameters it has, where that tells it from another of its name.
-pub(crate) struct Arity(HashMap<u32, usize>);
+pub(crate) struct ArityMap(HashMap<u32, usize>);
 
-impl Arity {
-    pub(crate) fn new(graph: &Graph, names: &[Names]) -> Self {
+impl ArityMap {
+    pub(crate) fn new(files: Files, names: &[Names]) -> Self {
         let language = |node: u32| -> Option<&Arc<Language>> {
-            let file = graph.nodes[node as usize].file;
-            graph.files[file as usize].language.as_ref()
+            let file = files.nodes[node as usize].file;
+            files.all[file as usize].language.as_ref()
         };
         let mut arity = HashMap::new();
         for (node, space, _) in names.iter().flat_map(|one| one.locals.keys()) {

@@ -1,11 +1,20 @@
 use std::slice;
 
 use lang::Names;
+use manifest::{Dependency, Package, Purpose, Source};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use source::{Code, Parsed};
 use word::path::{join, within};
 
-use crate::{File, Graph, index::Index, language::Naming, typed};
+use crate::{
+    File, Graph, Name, Reference,
+    imported::from,
+    index::Index,
+    language::Naming,
+    scope::{Lead, Site},
+    source::Declaration,
+    typed,
+};
 
 impl From<Code> for Graph {
     /// Finds out what each name in `code` is, on every core.
@@ -22,9 +31,10 @@ impl From<Code> for Graph {
                 .push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
         }
         test(&mut graph, &names);
-        let index = Index::new(&graph, &names, &packages.all, &packages.settings);
-        let look =
-            |file: u32| (index.references(file), typed::known(&index, file, &types[file as usize]));
+        let index = Index::new(graph.source(), &names, &packages.all, &packages.settings);
+        let look = |file: u32| {
+            (references(&index, file), typed::known(&index, file, &types[file as usize]))
+        };
         let found: Vec<_> = (0..graph.files.len() as u32).into_par_iter().map(look).collect();
         for (at, (references, known)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
@@ -61,4 +71,60 @@ fn test(graph: &mut Graph, names: &[Names]) {
             node.test = true;
         }
     }
+}
+
+/// What the file at `at` names: imports and paths, or a manifest's dependencies.
+fn references(index: &Index, at: u32) -> Vec<Reference> {
+    let file = &index.code.files.all[at as usize];
+    if let Some(language) = &file.language {
+        let site = Site::new(Declaration::of(&index.code, file.nodes.start), language);
+        let find = |named| index.find(site, named);
+        let names = &index.code.names[at as usize];
+        let files = names
+            .files
+            .iter()
+            .map(|(from, line, path)| beside_file(index, file, *from, *line, path));
+        return names.named.iter().filter_map(find).chain(files).collect();
+    }
+    let package = index.packages.get_by_path(&file.path);
+    package.map_or_else(Vec::new, |package| {
+        let depends = |stated| depends(index, package, file.nodes.start, stated);
+        let used = package.manifest.dependencies.iter();
+        used.filter(|one| !matches!(one.purpose, Some(Purpose::Development | Purpose::Indirect)))
+            .map(depends)
+            .collect()
+    })
+}
+
+/// What is at `path` from the directory of `file`, which names it.
+fn beside_file(index: &Index, file: &File, from_node: u32, line: u32, path: &str) -> Reference {
+    let at = index.imported().file_at(file, path);
+    // One in no known language has no node.
+    let lead = at.map_or(Lead::Unknown, |at| Lead::file(index.code.files, at));
+    let name = from(&file.path, path);
+    let reference = Reference::new(from_node, line, Name::imported(name), lead, index.code.files);
+    Reference { test: index.code.files.nodes[from_node as usize].test, imported: true, ..reference }
+}
+
+fn depends(index: &Index, from: &Package, node: u32, stated: &Dependency) -> Reference {
+    let here = |directory: &String| {
+        let mut all = index.packages.of(&from.language);
+        let package = all.find(|one| one.directory() == directory);
+        package.and_then(|package| index.modules.entry(package))
+    };
+    let lead = match &stated.source {
+        Source::Directory(directory) => {
+            here(directory).map_or(Lead::Unknown, |file| Lead::file(index.code.files, file))
+        }
+        Source::Unknown
+        | Source::Inherited(_)
+        | Source::Project
+        | Source::Together
+        | Source::Registry
+        | Source::Address(_) => Lead::External(stated.package.clone()),
+    };
+    // What code calls it, so that both say the same; a manifest's own name where it cannot be.
+    let text = stated.called.as_ref().unwrap_or(&stated.package).clone();
+    let reference = Reference::new(node, stated.line, Name::imported(text), lead, index.code.files);
+    Reference { imported: true, ..reference }
 }

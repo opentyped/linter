@@ -1,20 +1,15 @@
-use std::{collections::HashMap, fs, ops::Range, path::Path, sync::Arc};
+use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-use lang::{Allow, Language, Node, Syntax};
+use lang::{Language, Node};
 
-use crate::{Name, Package, Workspace};
-
-/// What a name is outside the project.
-#[derive(Clone, Debug)]
-pub struct Origin {
-    /// Its name there.
-    pub name: Name,
-    /// The package it is in, when that is known.
-    pub target: Target,
-}
+use crate::{
+    Name, Origin, Package, Target, Workspace,
+    scope::Lead,
+    source::{File, Files},
+};
 
 /// One place naming something.
 #[derive(Clone, Debug)]
@@ -37,51 +32,13 @@ pub struct Reference {
     pub imported: bool,
 }
 
-/// Where what is named is declared.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// In this file, an index into [`Graph::files`].
-    File(u32),
-    /// All of something that is in these files, as a namespace: which of them, the name does not say.
-    Several(Vec<u32>),
-    /// In a package from outside the project that its manifest names.
-    External(String),
-    /// Of what the language has itself: the root of it that is named, as `std`.
-    Library(String),
-    /// Not known: code that is generated, a mistake.
-    Unknown,
-}
-
-impl Target {
-    /// Where something is that is declared in `files`: none, one, or all of them.
-    pub(crate) fn of(files: Vec<u32>) -> Self {
-        match files.as_slice() {
-            [] => Self::Unknown,
-            [file] => Self::File(*file),
-            _ => Self::Several(files),
-        }
+impl Reference {
+    /// One in the declaration `from`, on `line`, that names `name`, which leads to `lead` among
+    /// `files`; neither test code nor an import yet.
+    pub(crate) fn new(from: u32, line: u32, name: Name, lead: Lead, files: Files) -> Self {
+        let (target, to, origins) = lead.split(files);
+        Self { from, line, name, origins, target, to, test: false, imported: false }
     }
-}
-
-/// A file of the project.
-#[derive(Clone, Debug, Default)]
-pub struct File {
-    /// Its path from the root, with `/`.
-    pub path: String,
-    /// Its language; `None` when no language knows it.
-    pub language: Option<Arc<Language>>,
-    /// Whether all of it is test code.
-    pub test: bool,
-    /// The line of the first part that did not parse, and is missing from the graph; 0 when all is.
-    pub broken: Option<u32>,
-    /// Its nodes, itself first; none when nothing is known of it.
-    pub nodes: Range<u32>,
-    /// Its code, in source order.
-    pub syntax: Vec<Syntax>,
-    /// What its comments let off.
-    pub allows: Vec<Allow>,
-    /// Its references; a package's manifest has its dependencies.
-    pub references: Range<u32>,
 }
 
 /// Every file, node and reference; those of one file are beside each other.
@@ -109,14 +66,18 @@ impl Graph {
     /// The file at `path`.
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&File> {
-        let at = self.files.binary_search_by(|file| file.path.as_str().cmp(path)).ok()?;
-        Some(&self.files[at])
+        Some(&self.files[self.source().get_by_path(path)? as usize])
+    }
+
+    /// Its files and their declarations, as they were read.
+    pub(crate) fn source(&self) -> Files<'_> {
+        Files { all: &self.files, nodes: &self.nodes }
     }
 
     /// What `file` declares, itself first.
     #[must_use]
     pub fn nodes_of(&self, file: &File) -> &[Node] {
-        &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
+        self.source().nodes_of(file)
     }
 
     /// What `file` names.
@@ -180,8 +141,7 @@ impl Graph {
 
     /// What `node` is in, innermost first.
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
-        std::iter::successors(outer(&node), outer)
+        self.source().around(node)
     }
 
     /// What `each` makes of the text of every file of it that `wanted` says, all read at once from under `root`, as
@@ -209,14 +169,5 @@ impl Graph {
             all.extend(made?);
         }
         Ok(all)
-    }
-
-    /// The name of `node`, after those of what it is in, the outermost first; not that of its file.
-    pub(crate) fn names_of<'a>(&'a self, node: &'a Node) -> Vec<&'a str> {
-        let around = self.around(node).filter(|node| node.parent.is_some());
-        let mut names: Vec<&str> =
-            std::iter::once(node).chain(around).map(|node| node.name.as_str()).collect();
-        names.reverse();
-        names
     }
 }

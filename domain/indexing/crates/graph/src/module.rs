@@ -1,91 +1,92 @@
 //! Where files are as modules: `src/models/wallet.rs` is the module `src/models/wallet`,
 //! and `src/models/mod.rs` is `src/models`. A namespace `App\Models` is `App/Models`.
 
-use std::{borrow::Cow, collections::HashMap};
+mod tree;
 
-use lang::{Here, Imports};
-use word::path::join;
+use std::collections::{HashMap, HashSet};
 
-/// The files of one family of languages by the module they are.
-#[derive(Default)]
-pub(crate) struct Modules {
-    /// A module may be several files: some languages have one be all of a directory.
-    files: HashMap<String, Vec<u32>>,
+use lang::{Language, Names};
+
+use crate::{Package, language::Naming, source::Files};
+
+pub(crate) use tree::{ModuleMap, Place};
+
+/// Every module, by family of languages, and the module each file is.
+pub(crate) struct Modules<'a> {
+    files: Files<'a>,
+    by_family: HashMap<&'a str, ModuleMap>,
+    /// The module each file is.
+    homes: Vec<String>,
 }
 
-/// Where a path leads: the files of one module, and the names left over inside them.
-#[derive(Debug)]
-pub(crate) struct Place<'a> {
-    pub(crate) files: Cow<'a, [u32]>,
-    pub(crate) rest: Vec<String>,
-}
-
-impl Place<'_> {
-    /// Its file: `own`, when that is among them.
-    pub(crate) fn file(&self, own: u32) -> u32 {
-        if self.files.contains(&own) { own } else { self.files[0] }
-    }
-}
-
-impl Modules {
-    pub(crate) fn insert(&mut self, module: String, file: u32) {
-        self.files.entry(module).or_default().push(file);
-    }
-
-    /// The files of `module`.
-    pub(crate) fn get(&self, module: &str) -> &[u32] {
-        self.files.get(module).map_or(&[], Vec::as_slice)
-    }
-
-    /// The module of the longest start of `parts` under `base`, at least `least` of them.
-    pub(crate) fn find(&self, base: &str, parts: &[String], least: usize) -> Option<Place<'_>> {
-        (least..=parts.len()).rev().find_map(|used| {
-            let files = self.files.get(&join(base, &parts[..used]))?.as_slice();
-            Some(Place { files: files.into(), rest: parts[used..].to_vec() })
-        })
-    }
-
-    /// What is at `parts` under `base`, then `rest` inside it.
-    pub(crate) fn under(
-        &self,
-        imports: &Imports,
-        base: &str,
-        parts: &[String],
-        rest: &[String],
-    ) -> Option<Place<'_>> {
-        let all: Vec<String> = parts.iter().chain(rest).cloned().collect();
-        if imports.here == Here::Module {
-            // `base` may be a module written inside a file: that file is above it.
-            let base = base.split('/').filter(|part| !part.is_empty()).map(str::to_owned);
-            return self.find("", &base.chain(all).collect::<Vec<_>>(), 1);
+impl<'a> Modules<'a> {
+    /// Those of `files`, whose names say the namespace each is in.
+    pub(crate) fn new(files: Files<'a>, names: &'a [Names]) -> Self {
+        let mut by_family: HashMap<&str, ModuleMap> = HashMap::new();
+        let mut homes = Vec::with_capacity(files.all.len());
+        for (at, file) in files.all.iter().enumerate() {
+            let home = file.language.as_ref().map(|language| {
+                let namespace = names[at].namespace.as_deref();
+                let home = language.module_name(&file.path, namespace);
+                by_family.entry(language.family()).or_default().insert(home.clone(), at as u32);
+                home
+            });
+            homes.push(home.unwrap_or_default());
         }
-        if imports.here == Here::Namespace {
-            return self.find(base, &all, 1);
+        // A file that only says what is in another is its module, where that is not there.
+        for (at, file) in files.all.iter().enumerate() {
+            let Some(language) = &file.language else { continue };
+            let Some(home) = language.described(&file.path) else { continue };
+            let tree = by_family.entry(language.family()).or_default();
+            if tree.get(&home).is_empty() {
+                tree.insert(home, at as u32);
+            }
         }
-        if imports.submodules {
-            return self.find(base, &all, parts.len());
-        }
-        let files = self.exact(imports, base, parts)?;
-        Some(Place { files: files.into(), rest: rest.to_vec() })
+        Self { files, by_family, homes }
     }
 
-    /// The files of the module at `parts` under `base`, all of them.
-    pub(crate) fn exact(&self, imports: &Imports, base: &str, parts: &[String]) -> Option<&[u32]> {
-        let exact = |parts: &[String]| {
-            let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
-            files.or_else(|| {
-                // `../index` is the module `..`, when that is no file beside the directory too.
-                let (last, outer) = parts.split_last()?;
-                let inner = self.get(&join(base, outer));
-                (imports.index.contains(last) && inner.len() == 1).then_some(inner)
-            })
+    /// The modules of `language`'s family.
+    pub(crate) fn of(&self, language: &Language) -> Option<&ModuleMap> {
+        self.by_family.get(language.family())
+    }
+
+    /// The module `file` is.
+    pub(crate) fn home(&self, file: u32) -> &str {
+        &self.homes[file as usize]
+    }
+
+    /// The file `package` is entered by, or its manifest.
+    pub(crate) fn entry(&self, package: &Package) -> Option<u32> {
+        let modules = self.of(&package.language)?;
+        let roots = || package.manifest.roots.iter().find_map(|root| modules.get(root).first());
+        let entry = match self.offered(package, "") {
+            Some(files) => files.first().copied(),
+            None => roots().copied(),
         };
-        exact(parts).or_else(|| {
-            // `./wallet.js` is the module `./wallet`.
-            let (last, outer) = parts.split_last()?;
-            let stem =
-                imports.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
-            exact(&[outer, &[stem.to_owned()]].concat())
-        })
+        entry.or_else(|| self.files.get_by_path(&package.path))
+    }
+
+    /// The files `package` has by `name`, the one that says what is in it first: none when they are
+    /// not here, or it has none by that; nothing when it does not say what it has.
+    pub(crate) fn offered(&self, package: &Package, name: &str) -> Option<Vec<u32>> {
+        self.of(&package.language)?;
+        let paths = package.offered(name);
+        let found = paths.iter().filter_map(|path| self.at(&package.language, path));
+        let mut files: Vec<u32> = found.flatten().copied().collect();
+        let mut seen = HashSet::new();
+        files.retain(|file| seen.insert(*file));
+        (package.is_closed() || !files.is_empty()).then_some(files)
+    }
+
+    /// The files of the module at `path`, from the root: one by its own name, or without its ending.
+    pub(crate) fn at(&self, language: &Language, path: &str) -> Option<&[u32]> {
+        let modules = self.of(language)?;
+        if let Some(at) = self.files.get_by_path(path) {
+            let files = modules.get(self.home(at));
+            let at = files.iter().position(|one| *one == at)?;
+            return Some(&files[at..=at]);
+        }
+        let parts: Vec<String> = path.split('/').map(str::to_owned).collect();
+        modules.exact(language.imports(), "", &parts)
     }
 }

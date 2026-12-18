@@ -1,10 +1,12 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
+mod id;
 mod role;
 mod terms;
 
 use lang::{Imports, Language, Path};
 
+pub(crate) use id::Id;
 pub(crate) use role::Role;
 pub use terms::Terms;
 pub(crate) use terms::is_letter;
@@ -23,6 +25,12 @@ impl Name {
     #[must_use]
     pub fn new(text: &str) -> Self {
         Self { text: text.to_owned(), path: 0 }
+    }
+
+    /// What an import names, all of it as the import writes it.
+    #[must_use]
+    pub(crate) fn imported(text: String) -> Self {
+        Self { path: text.len(), text }
     }
 
     /// What an import is of, without what it takes from there.

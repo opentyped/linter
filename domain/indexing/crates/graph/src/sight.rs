@@ -3,11 +3,11 @@
 use lang::Around;
 
 use crate::{
-    declarations::{Declarations, Namespace},
     name::Role,
     package::Packages,
-    scope::{Scope, Site},
-    whole::Whole,
+    scope::Site,
+    scope::{Lead, Whole},
+    source::{Declaration, Declarations, Namespace},
 };
 
 /// The project from where a name is written.
@@ -22,18 +22,18 @@ impl<'i> Sight<'i> {
     }
 
     const fn declarations(&self) -> &Declarations<'i> {
-        &self.site.scope.code.declarations
+        &self.site.from.code.declarations
     }
 
     fn sees(&self, file: u32) -> bool {
-        self.packages.sees(self.site.scope.node.file, file)
+        self.packages.sees(self.site.from.node.file, file)
     }
 
     /// Every node that `name` is the whole name of, and that can be what `site` names.
     fn named(&self, site: Site, name: &[String]) -> Vec<u32> {
         let mut named = self.declarations().wholes.named(site.language, name);
         named.retain(|node| {
-            let scope = Scope::of(site.scope.code, *node);
+            let scope = Declaration::of(site.from.code, *node);
             self.sees(scope.node.file) && site.fits(scope)
         });
         named
@@ -62,7 +62,7 @@ impl<'i> Sight<'i> {
             if own.is_empty() { visible(inside) } else { own }
         });
         let named = self.named(self.site, name);
-        files.extend(named.into_iter().map(|node| self.site.scope.code.file(node)));
+        files.extend(named.into_iter().map(|node| self.site.from.code.file(node)));
         files.sort_unstable();
         files.dedup();
         files
@@ -70,10 +70,10 @@ impl<'i> Sight<'i> {
 
     /// What `parts` is when `around`, in the same file, declares the first of them: that, or
     /// something of it that is not known.
-    pub(crate) fn right_inside(&self, around: Scope, parts: &[String]) -> Option<Whole> {
+    pub(crate) fn right_inside(&self, around: Declaration, parts: &[String]) -> Option<Whole> {
         let of = around.code.parts.of(&around.node.id);
         let is = |node: &&u32| {
-            let inner = Scope::of(around.code, **node);
+            let inner = Declaration::of(around.code, **node);
             match around.node.parent {
                 None => inner.node.file == around.node.file,
                 Some(_) => inner.upward().any(|it| of.contains(&it.node.id)),
@@ -92,9 +92,9 @@ impl<'i> Sight<'i> {
     /// What `parts` is in `base`, whichever file that is in. Of what is declared several times, only its name is
     /// certain; and so is it of what is in a namespace that does not declare it.
     pub(crate) fn one(&self, base: &[String], parts: &[String]) -> Option<Whole> {
-        let code = self.site.scope.code;
+        let code = self.site.from.code;
         self.longest(base, parts, |name, nodes| {
-            let is_one = code.parts.found(code.graph, nodes).to.is_some();
+            let is_one = Lead::declared(code, nodes).declaration().is_some();
             (is_one || nodes.is_empty() && !self.is_space(name)).then(|| nodes.to_vec())
         })
     }
@@ -133,20 +133,18 @@ impl<'i> Sight<'i> {
             let Some(nodes) = of(&name, &named) else {
                 let found = Whole::named([base, parts].concat());
                 // One of these it is; but what a namespace does not declare here may be another's.
-                let Whole { target, .. } =
-                    site.scope.code.parts.found(site.scope.code.graph, &named);
-                return Some(if self.is_space(&name) { found } else { Whole { target, ..found } });
+                let lead = Lead::among(site.from.code, &named);
+                return Some(if self.is_space(&name) { found } else { Whole { lead, ..found } });
             };
-            let one = || site.scope.code.parts.found(site.scope.code.graph, &nodes).to;
+            let one = || Lead::declared(site.from.code, &nodes).declaration();
             if !left && !nodes.is_empty() && one().is_none() {
                 return Some(Whole::named(name));
             }
             let node = site.pick(&nodes, left)?;
             let found = Whole::named([base, parts].concat());
             let known = !left || site.role != Role::Type;
-            let Whole { target, to, .. } =
-                site.scope.code.parts.found(site.scope.code.graph, &[node]);
-            Some(if known { Whole { target, to, ..found } } else { found })
+            let lead = Lead::declared(site.from.code, &[node]);
+            Some(if known { Whole { lead, ..found } } else { found })
         })
     }
 }

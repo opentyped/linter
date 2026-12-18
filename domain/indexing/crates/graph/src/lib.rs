@@ -4,19 +4,13 @@
 //! What a name refers to is worked out from paths and imports, never from types: a method
 //! called on a value is not an edge. A name that cannot be placed is [`Target::Unknown`].
 
-mod addresses;
 mod ancestry;
 mod anywhere;
-mod arity;
-mod cluster;
-mod code;
-mod declarations;
 mod imported;
 mod index;
 mod language;
 mod link;
 mod links;
-mod meaning;
 mod memo;
 mod mention;
 mod model;
@@ -24,18 +18,19 @@ mod module;
 mod name;
 mod outline;
 mod package;
-mod parts;
 mod scope;
 mod sight;
+mod source;
 mod texts;
 mod typed;
-mod whole;
 
 pub use lang::{Allow, Kind, Node, Param, Shape, Signature, Span, Syntax};
 pub use links::{Link, Links};
 pub use manifest::{Package, Workspace};
 pub use mention::Mention;
-pub use model::{File, Graph, Origin, Reference, Target};
+pub use model::{Graph, Reference};
 pub use name::{Name, Terms};
 pub use outline::Outline;
+pub use scope::{Origin, Target};
+pub use source::File;
 pub use texts::Text;
