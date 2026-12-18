@@ -3,7 +3,10 @@
 use lang::{DeclarationId, Outer};
 
 use super::{Qualified, Resolution, Resolver, Role, Site, Want};
-use crate::symbol::{Declaration, Namespace};
+use crate::{
+    Node,
+    symbol::{Namespace, QualifiedMap},
+};
 
 /// What the code where a name is written sees of the project, by qualified name.
 #[derive(Clone, Copy)]
@@ -15,7 +18,7 @@ pub(crate) struct Sight<'r, 'a> {
 impl Sight<'_, '_> {
     /// Whether it sees what is in the file `file`.
     fn sees(self, file: u32) -> bool {
-        self.resolver.borders.sees(self.site.from.node.file, file)
+        self.resolver.borders.sees(self.site.files.file_of(self.site.from), file)
     }
 
     /// Every declaration it sees that `name` is the qualified name of, and that can be what is
@@ -67,19 +70,15 @@ impl Sight<'_, '_> {
 pub(crate) fn right_inside(
     sight: Sight,
     want: Want,
-    around: Declaration,
+    around: &Node,
     parts: &[String],
 ) -> Option<Qualified> {
-    let id = around.id();
-    let of = sight.resolver.table.partial.of(&id);
-    let is = |node: &&DeclarationId| {
-        let inner = Declaration::of(sight.resolver.files, **node);
-        match around.node.declaration.parent {
-            None => inner.node.file == around.node.file,
-            Some(_) => inner.upward().any(|it| of.contains(&it.id())),
-        }
+    let (files, of) = (sight.resolver.files, sight.resolver.table.partial.of(&around.id));
+    let is = |node: &&DeclarationId| match around.declaration.parent {
+        None => files.file_of(**node) == around.file,
+        Some(_) => files.upward(**node).any(|it| of.contains(&it.id)),
     };
-    longest(sight, want, &around.name(), parts, |_, nodes| {
+    longest(sight, want, &QualifiedMap::name(files, around.id), parts, |_, nodes| {
         Some(nodes.iter().filter(is).copied().collect())
     })
 }

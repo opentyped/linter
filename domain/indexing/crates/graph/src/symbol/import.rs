@@ -4,7 +4,6 @@ use std::collections::HashMap;
 
 use lang::{DeclarationId, Given, Import};
 
-use super::Declaration;
 use crate::file::Files;
 
 /// The imports that give a name at a declaration, by both.
@@ -33,11 +32,36 @@ impl<'a> ImportMap<'a> {
         self.0.get(&(node, name)).cloned().unwrap_or_default()
     }
 
-    /// The innermost imports around `from` that give `name` its meaning. When one place has several,
-    /// one of them does, by what is there when it runs or is built.
-    pub(crate) fn innermost(&self, from: Declaration, name: &str) -> Vec<&'a Import> {
-        let mut given = from.upward().map(|one| self.given(one.id(), name));
+    /// The innermost imports around the declaration `from` of `files` that give `name` its
+    /// meaning. When one place has several, one of them does, by what is there when it runs or is
+    /// built.
+    pub(crate) fn innermost(
+        &self,
+        files: Files,
+        from: DeclarationId,
+        name: &str,
+    ) -> Vec<&'a Import> {
+        let mut given = files.upward(from).map(|one| self.given(one.id, name));
         given.find(|given| !given.is_empty()).unwrap_or_default()
+    }
+
+    /// The imports around the declaration `from` of `files` that make everything in a module known
+    /// there, of those that may give `name`: what a file exports without a name is not among all it
+    /// has.
+    pub(crate) fn opening(
+        files: Files<'a>,
+        from: DeclarationId,
+        name: &str,
+    ) -> impl Iterator<Item = &'a Import> {
+        let language = files.file(from).language.as_ref();
+        let nameless = language.and_then(|one| one.definition.imports.names.nameless.as_ref());
+        let around: Vec<DeclarationId> = files.upward(from).map(|one| one.id).collect();
+        let name = name.to_owned();
+        files.names(from).imports.iter().filter(move |one| {
+            let opens =
+                matches!(one.gives, Given::Everything(_)) && around.contains(&one.declaration);
+            opens && nameless.is_none_or(|it| *it != name) && !one.but().contains(&name)
+        })
     }
 }
 

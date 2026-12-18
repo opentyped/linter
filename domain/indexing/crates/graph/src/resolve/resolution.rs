@@ -80,7 +80,7 @@ impl Resolution {
     /// starts with, or nothing known.
     pub(crate) fn outside(packages: &Packages, site: Site, text: &str) -> Self {
         let language = site.language;
-        if let Some(one) = packages.dependency(language, &site.from.file().path, text) {
+        if let Some(one) = packages.dependency(language, &site.file().path, text) {
             return match one.source {
                 Source::Local(_) => Self::Target(Target::Unknown),
                 _ => Self::Target(Target::External(one.package.clone())),

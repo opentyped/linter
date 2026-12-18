@@ -19,7 +19,7 @@ use crate::{
     named::Named,
     package::Packages,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
-    symbol::{Declaration, ImportMap, PreludeMap, Table},
+    symbol::{ImportMap, PreludeMap, Table},
 };
 
 pub(crate) use typed::{Part, Typed};
@@ -93,7 +93,7 @@ fn nameless<'a>(
 ) -> Option<&'a str> {
     let import = &files.names[at as usize].imports[of];
     let language = files.all[at as usize].language.as_ref()?;
-    let site = Site::new(Declaration::of(files, import.declaration), language);
+    let site = Site::new(files, import.declaration, language);
     let place = locate(modules, packages, site, import.bound(), &[])?;
     files.names[place.files[0] as usize].namespace()
 }
@@ -108,8 +108,8 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 
 /// What `named`, written in `language`, is; `None` when there is nothing to say of it.
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
-    let from = Declaration::of(resolver.files, named.declaration());
-    let site = Site::named(from, language, named);
+    let site = Site::named(resolver.files, language, named);
+    let from = resolver.files.node(named.declaration());
     let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
     let lead =
         if named.start() == Start::Given { Resolution::Target(Target::Unknown) } else { lead };
@@ -117,10 +117,10 @@ fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Refere
         name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();
     }
     let lead = lead.told(resolver.files, &resolver.table.overloads);
-    let reference = Reference::new(from.node.id, named.point().line, name, lead, resolver.files);
+    let reference = Reference::new(from.id, named.point().line, name, lead, resolver.files);
     let (test, imported) = match named {
-        Named::Import(import) => (from.node.test || import.test, true),
-        Named::Reference(_) => (from.node.test, false),
+        Named::Import(import) => (from.test || import.test, true),
+        Named::Reference(_) => (from.test, false),
     };
     Some(Reference { test, imported, ..reference })
 }

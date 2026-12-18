@@ -24,8 +24,9 @@ impl<'a> QualifiedMap<'a> {
             else {
                 continue;
             };
+            let around = files.upward(node.id).skip(1);
             let around: Vec<&Node> =
-                files.around(node).filter(|node| node.declaration.parent.is_some()).collect();
+                around.filter(|node| node.declaration.parent.is_some()).collect();
             // What is written for something is called through that.
             let makes = language.definition.imports.scope.types.makes
                 && node.declaration.kind == Kind::Method;
@@ -34,15 +35,17 @@ impl<'a> QualifiedMap<'a> {
             if made.is_some() || around.iter().any(|node| node.declaration.kind == Kind::Impl) {
                 continue;
             }
-            let mut names = files.names_of(node);
-            if let Some(space) = files.names[node.file as usize].namespace() {
-                names.insert(0, space);
-            }
-            let name =
-                (language.definition.family(), names.join(&language.definition.imports.separator));
+            let name = Self::name(files, node.id).join(&language.definition.imports.separator);
+            let name = (language.definition.family(), name);
             known.entry(name).or_default().push(node.id);
         }
         Self(known)
+    }
+
+    /// The qualified name of the declaration `id` of `files`; of a file, that of its namespace.
+    pub(crate) fn name(files: Files, id: DeclarationId) -> Vec<String> {
+        let space = files.names(id).namespace().into_iter();
+        space.chain(files.names_of(id)).map(str::to_owned).collect()
     }
 
     /// Every node that `name` is the qualified name of.

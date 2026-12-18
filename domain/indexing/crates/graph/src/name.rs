@@ -1,5 +1,6 @@
 //! A name as it is written, in full: what an import is of, and what is named inside it.
 
+use itertools::Itertools as _;
 use lang::{Language, ModuleSystem, Path};
 
 /// A name in full.
@@ -42,22 +43,16 @@ impl Name {
     #[must_use]
     pub fn cuts(&self, language: Option<&Language>) -> Vec<u32> {
         let Self { text, module_end } = self;
-        let mut ends = Vec::new();
-        if let Some(language) = language {
-            let imports = &language.definition.imports;
-            let (before, after) = text.split_at(*module_end);
-            let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
-                text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
-            };
-            ends = find(before, &imports.separator, 0);
-            // Code may write all of a name: `\Symfony\Process::run`.
-            ends.extend(find(after, &imports.separator, before.len()));
-            ends.extend(find(after, imports.member(), before.len()));
-            ends.sort_unstable();
-            ends.dedup();
-        }
-        ends.push(text.len());
-        ends.into_iter().map(|end| end as u32).collect()
+        let Some(language) = language else { return vec![text.len() as u32] };
+        let (imports, (before, after)) = (&language.definition.imports, text.split_at(*module_end));
+        let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
+            text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
+        };
+        // Code may write all of a name: `\Symfony\Process::run`.
+        let (separator, member, from) = (&imports.separator, imports.member(), before.len());
+        let inside = [find(after, separator, from), find(after, member, from)].concat();
+        let ends = find(before, separator, 0).into_iter().chain(inside).sorted_unstable().dedup();
+        ends.chain([text.len()]).map(|end| end as u32).collect()
     }
 }
 

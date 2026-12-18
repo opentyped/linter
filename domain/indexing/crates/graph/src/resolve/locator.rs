@@ -12,7 +12,7 @@ use crate::{
     Name, Origin, Target,
     module::{Modules, Place},
     package::Packages,
-    symbol::{Declaration, kept},
+    symbol::{ImportMap, kept},
 };
 
 /// Where `path`, written at `site` and wanted as `want`, leads; then `more` inside it.
@@ -28,7 +28,8 @@ pub(crate) fn lead(
     let Some(place) = own.or_else(|| locate(modules, packages, site, path, more)) else {
         return unplaced(resolver, site, path);
     };
-    let (here, own) = (site.language.definition.imports.here, place.file(site.from.node.file));
+    let (here, own) =
+        (site.language.definition.imports.here, place.file(site.files.file_of(site.from)));
     let whole = (place.rest.is_empty() && here != Here::Namespace).then(|| {
         // A module of several files is none of them: the first only says where it is.
         let one = place.files.len() == 1;
@@ -60,7 +61,7 @@ pub(crate) fn lead(
 /// it is of is certain, where what it names there is not, for what that package offers may be
 /// there only once it is built; else what is outside.
 fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
-    let (packages, file) = (&resolver.packages, &site.from.file().path);
+    let (packages, file) = (&resolver.packages, &site.file().path);
     let Some((own, _)) = packages.longest(site.language, file, &path.text) else {
         return Resolution::outside(packages, site, &path.text);
     };
@@ -90,9 +91,9 @@ pub(crate) fn file(resolver: &Resolver, site: Site, path: &Path) -> Option<u32> 
     let imports = &site.language.definition.imports;
     let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
     if imports.here == Here::Directory && imports.roots.contains_key(&first) {
-        return resolver.files.beside(site.from.file(), &path.text);
+        return resolver.files.beside(site.file(), &path.text);
     }
-    let (file, files) = (&site.from.file().path, resolver.files);
+    let (file, files) = (&site.file().path, resolver.files);
     resolver.packages.aliased(site.language, file, &path.text, |path| files.get_by_path(path))
 }
 
@@ -116,7 +117,7 @@ impl Trail {
             }
             let names = files.declared_as(*at, &place.rest);
             let to = |import: &Import, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, import.declaration), language);
+                let site = Site::new(files, import.declaration, language);
                 let place =
                     locate(&resolver.modules, &resolver.packages, site, import.bound(), rest)?;
                 let whole = || files.root(place.files[0]);
@@ -124,10 +125,10 @@ impl Trail {
                 let declared = || place.declared(files, &resolver.table.nested);
                 whole.or_else(declared).or_else(|| trail.follow(resolver, &place))
             };
-            let mut given = imports.innermost(Declaration::of(files, root), names.first()?);
+            let mut given = imports.innermost(files, root, names.first()?);
             given.retain(|import| import.passed);
             let found: Vec<DeclarationId> = if given.is_empty() {
-                let opening = Declaration::of(files, root).opening(&names[0]);
+                let opening = ImportMap::opening(files, root, &names[0]);
                 let opening = opening.filter(|one| one.passed);
                 let opening: Vec<&Import> = opening.filter(|one| self.open(one)).collect();
                 opening.into_iter().filter_map(|one| to(one, &names, self)).collect()
@@ -157,7 +158,7 @@ impl Trail {
                 continue;
             }
             let from = |import: &Import, rest: &[String], trail: &mut Self| {
-                let site = Site::new(Declaration::of(files, import.declaration), language);
+                let site = Site::new(files, import.declaration, language);
                 let (modules, packages) = (&resolver.modules, &resolver.packages);
                 match locate(modules, packages, site, import.bound(), rest) {
                     Some(place) => trail.passed(resolver, &place),
@@ -169,12 +170,12 @@ impl Trail {
                     }],
                 }
             };
-            let mut given = imports.innermost(Declaration::of(files, root), &rest[0]);
+            let mut given = imports.innermost(files, root, &rest[0]);
             given.retain(|import| import.passed);
             if !given.is_empty() {
                 return given.into_iter().flat_map(|one| from(one, &rest[1..], self)).collect();
             }
-            let opened = Declaration::of(files, root).opening(&rest[0]).filter(|one| one.passed);
+            let opened = ImportMap::opening(files, root, &rest[0]).filter(|one| one.passed);
             let opened =
                 opened.map(|one| if self.open(one) { from(one, rest, self) } else { Vec::new() });
             let opened = opened.filter(|origins| !origins.is_empty());
@@ -221,7 +222,7 @@ fn near<'a>(modules: &'a Modules, site: Site, path: &Path, more: &[String]) -> O
     let parts = imports.split(&path.text, &imports.separator);
     let rooted = path.rooted || parts.first().is_some_and(|one| imports.roots.contains_key(one));
     let named = |_: &String| imports.here == Here::Namespace && !rooted;
-    let here = site.start(modules.name(site.from.node.file)).filter(named)?;
+    let here = site.start(modules.name(site.files.file_of(site.from))).filter(named)?;
     let all: Vec<String> =
         parts.into_iter().chain(path.member.clone()).chain(more.to_vec()).collect();
     modules.of(site.language)?.longest(&here, &all, 1)
@@ -241,7 +242,7 @@ pub(crate) fn locate<'a>(
     let parts = imports.split(&path.text, &imports.separator);
     let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
     let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
-    let here = site.start(modules.name(site.from.node.file))?;
+    let here = site.start(modules.name(site.files.file_of(site.from)))?;
     if path.rooted {
         let found = if imports.here == Here::Namespace { map.longest("", &all, 1) } else { None };
         return found.or_else(|| packaged(modules, packages, site, &parts, &rest));
@@ -267,7 +268,7 @@ pub(crate) fn locate<'a>(
     };
     let aliased = || {
         let find = |path: &str| modules.at(site.language, path);
-        let files = packages.aliased(site.language, &site.from.file().path, &path.text, find)?;
+        let files = packages.aliased(site.language, &site.file().path, &path.text, find)?;
         Some(Place { files: files.into(), rest: rest.clone() })
     };
     beside.or_else(aliased).or_else(|| packaged(modules, packages, site, &parts, &rest))
@@ -286,7 +287,7 @@ fn packaged<'a>(
     let map = modules.of(site.language)?;
     if imports.here == Here::Directory && imports.submodules {
         let under = |source: &str| map.under(imports, source, parts, rest);
-        let own = packages.around(site.language, &site.from.file().path);
+        let own = packages.around(site.language, &site.file().path);
         let near = own
             .first()
             .and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
@@ -300,7 +301,7 @@ fn packaged<'a>(
         });
     }
     let text = parts.join(&imports.separator);
-    let (package, name) = packages.longest(site.language, &site.from.file().path, &text)?;
+    let (package, name) = packages.longest(site.language, &site.file().path, &text)?;
     let after = imports.split(&text[name..], &imports.separator);
     if let Some(files) = modules.offered(package, &after.join(&imports.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
@@ -318,7 +319,7 @@ fn packaged<'a>(
 
 /// Where the modules of the package of `packages` that `site` is in start, when it is one of them.
 fn source(packages: &Packages, site: Site) -> Option<String> {
-    let path = &site.from.file().path;
+    let path = &site.file().path;
     let around = packages.around(site.language, path);
     let package = around.first()?;
     let inside = |source: &&String| within(source, path);

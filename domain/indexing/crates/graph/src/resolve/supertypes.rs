@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use lang::{DeclarationId, Inheritance, Kind, Language, Path};
 
 use super::{Qualified, Resolver, Role, Site, Want};
-use crate::symbol::Declaration;
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
@@ -88,8 +87,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (text, rooted) = language.definition.imports.unrooted(above.trim());
         let path = Path { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
-        let (site, want) =
-            (Site::new(Declaration::of(files, parent), language), Want { role: Role::Type, arity });
+        let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });
         let kind = |id: DeclarationId| files.node(id).declaration.kind;
         let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);

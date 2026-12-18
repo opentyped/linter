@@ -2,7 +2,6 @@
 //! looked for.
 
 mod arity;
-mod declaration;
 mod import;
 mod member;
 mod namespace;
@@ -14,7 +13,6 @@ mod qualified;
 mod table;
 
 pub(crate) use arity::ArityMap;
-pub(crate) use declaration::Declaration;
 pub(crate) use import::{ImportMap, kept};
 pub(crate) use member::MemberMap;
 pub(crate) use namespace::{Namespace, NamespaceMap};

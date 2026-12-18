@@ -43,7 +43,7 @@ fn import(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
     }
     let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator);
-    let beside = Scope::beside(site.from, &resolver.modules, &parts);
+    let beside = Scope::beside(site, &resolver.modules, &parts);
     let bound =
         |scope: &Scope| settle(resolver, site, Want::PATH, &parts, scope.bind(resolver, &parts));
     let near = beside.iter().find_map(bound);
@@ -70,11 +70,11 @@ fn named(resolver: &Resolver, site: Site, want: Want, path: &Path) -> Option<(Na
     let parts = imports.split(&path.text, imports.member());
     let parts: Vec<String> =
         parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
-    if site.from.is_local(want.role.space()?, parts.first()?, site.at) {
+    if site.files.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
         return None;
     }
     let written = || Name::new(&path.text);
-    for scope in Scope::chain(site.from, &resolver.modules, &parts) {
+    for scope in Scope::chain(site, &resolver.modules, &parts) {
         let binding = scope.bind(resolver, &parts);
         let name = binding.import().map(|one| Name::of(imports, one.bound(), &parts[1..]));
         if let Some(lead) = settle(resolver, site, want, &parts, binding) {
@@ -118,9 +118,9 @@ fn settle(
 fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<Resolution> {
     let look =
         |site: Site, want: Want, path: &Path| look(resolver, site, want, path)?.1.declaration();
-    let types = site.from.upward().filter(|one| one.node.declaration.kind.is_type());
+    let types = site.files.upward(site.from).filter(|one| one.declaration.kind.is_type());
     let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
-    let mut found = types.map(|of| supertypes(of.id()).member(want, site.language, name));
+    let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));
     found.find_map(|found| found).map(|found| found.resolution)
 }
 

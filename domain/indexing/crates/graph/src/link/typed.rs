@@ -10,7 +10,6 @@ use crate::{
     name::is_letter,
     named::Named,
     resolve::{Resolver, Role, Site, Want, look},
-    symbol::Declaration,
 };
 
 /// Which part of a declaration has a type.
@@ -109,7 +108,7 @@ fn owners(resolver: &Resolver, at: u32) -> Vec<(DeclarationId, DeclarationId)> {
 fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<DeclarationId> {
     let files = resolver.files;
     let language = files.all[files.file_of(node) as usize].language.as_ref()?;
-    let site = Site::new(Declaration::of(files, node), language);
+    let site = Site::new(files, node, language);
     let (name, rooted) = site.language.definition.imports.unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;

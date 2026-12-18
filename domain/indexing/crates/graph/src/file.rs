@@ -3,7 +3,7 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Node;
-use lang::{DeclarationId, Language, Names, Piece, Suppression};
+use lang::{DeclarationId, Language, Names, Piece, Space, Suppression};
 use word::path::{along, parent};
 
 /// A file of the project.
@@ -77,22 +77,38 @@ impl<'a> Files<'a> {
         &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
     }
 
-    /// What `node` is in, innermost first.
-    pub(crate) fn around(self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
-        let outer = move |node: &&'a Node| {
-            node.declaration.parent.map(|parent| &self.nodes[parent.index()])
-        };
-        successors(outer(&node), outer)
+    /// The file the declaration `id` is in.
+    pub(crate) fn file(self, id: DeclarationId) -> &'a File {
+        &self.all[self.file_of(id) as usize]
     }
 
-    /// The name of `node`, after those of what it is in, the outermost first; not that of its file.
-    pub(crate) fn names_of(self, node: &'a Node) -> Vec<&'a str> {
-        let around = self.around(node).filter(|node| node.declaration.parent.is_some());
-        let mut names: Vec<&str> = std::iter::once(node)
-            .chain(around)
-            .map(|node| node.declaration.name.as_str())
-            .collect();
+    /// What the file the declaration `id` is in names.
+    pub(crate) fn names(self, id: DeclarationId) -> &'a Names {
+        &self.names[self.file_of(id) as usize]
+    }
+
+    /// The declaration `id`, and what it is in, the innermost first.
+    pub(crate) fn upward(self, id: DeclarationId) -> impl Iterator<Item = &'a Node> {
+        successors(Some(self.node(id)), move |node| node.declaration.parent.map(|it| self.node(it)))
+    }
+
+    /// The name of the declaration `id`, after those of what it is in, the outermost first; of a
+    /// file, nothing.
+    pub(crate) fn names_of(self, id: DeclarationId) -> Vec<&'a str> {
+        let inside = self.upward(id).filter(|node| node.declaration.parent.is_some());
+        let mut names: Vec<&str> = inside.map(|node| node.declaration.name.as_str()).collect();
         names.reverse();
         names
+    }
+
+    /// Whether `name`, at the byte `at`, is one of the declaration `id`'s own, or of what is around
+    /// it: a parameter, a variable. It hides what is declared outside.
+    pub(crate) fn is_local(self, id: DeclarationId, space: Space, name: &str, at: usize) -> bool {
+        let locals = &self.names(id).locals;
+        self.upward(id).any(|node| {
+            let mut params =
+                node.declaration.signature.params.iter().filter(|_| space == Space::Value);
+            params.any(|param| param.name == name) || locals.holds(node.id, space, name, at)
+        })
     }
 }

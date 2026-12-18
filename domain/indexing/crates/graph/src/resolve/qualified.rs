@@ -6,7 +6,7 @@ use super::Resolution;
 use crate::Target;
 use crate::{
     file::Files,
-    symbol::{Declaration, PartialMap},
+    symbol::{PartialMap, QualifiedMap},
 };
 
 /// What a lookup by qualified name finds: the name in full, in its parts, and where it leads.
@@ -21,8 +21,7 @@ impl Qualified {
     /// What `nodes` of `files` are, all of one name, and that in full; types in parts are as
     /// `partial` has them.
     pub(crate) fn found(files: Files, partial: &PartialMap, nodes: &[DeclarationId]) -> Self {
-        let path =
-            nodes.first().map(|node| Declaration::of(files, *node).name()).unwrap_or_default();
+        let path = nodes.first().map(|node| QualifiedMap::name(files, *node)).unwrap_or_default();
         Self { path, resolution: Resolution::declared(files, partial, nodes) }
     }
 
