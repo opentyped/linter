@@ -12,7 +12,7 @@ use crate::{Declaration, occurrence::Occurrence, symbol::ArityMap, unit::Units};
 pub(crate) struct Want {
     /// What it is the name of.
     pub(crate) role: Role,
-    /// Of how many others what is named is, when that is known and counts.
+    /// How many type parameters what is named has, when that is known and counts.
     pub(crate) arity: Option<usize>,
 }
 
@@ -31,7 +31,7 @@ impl Want {
     }
 
     /// Whether what is named in `language` can be `one`: where a type is meant, a type of as many
-    /// others as `arity` says it has. A language without classes means its modules.
+    /// type parameters as `arity` says it has. A language without classes means its modules.
     pub(crate) fn fits(self, one: &Declaration, arity: &ArityMap, language: &Language) -> bool {
         let kind = one.syntax.kind;
         let counts = self.arity.filter(|_| names_type(kind));

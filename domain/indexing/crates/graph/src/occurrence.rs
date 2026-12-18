@@ -67,7 +67,7 @@ impl<'a> Occurrence<'a> {
         }
     }
 
-    /// Of how many others it is, where that is told.
+    /// How many type parameters what it names has, where that tells two apart.
     pub(crate) const fn arity(self) -> Option<usize> {
         match self {
             Self::Reference(one) => one.arity,

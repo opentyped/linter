@@ -17,8 +17,8 @@ pub struct Tie {
     pub to: u32,
     /// How often.
     pub count: u32,
-    /// Whether it is that file, and not just something in its package or module: a name that
-    /// a macro makes, a module of many files.
+    /// Whether a declaration of that file is named: not only the file, as of a name a macro makes
+    /// or of a module of many files.
     pub sure: bool,
 }
 

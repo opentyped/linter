@@ -28,7 +28,7 @@ impl ArityMap {
         Self(arity)
     }
 
-    /// Of how many others the type `node` is.
+    /// How many type parameters the type `node` has.
     pub(crate) fn of(&self, node: DeclarationId) -> usize {
         self.0.get(&node).copied().unwrap_or_default()
     }
