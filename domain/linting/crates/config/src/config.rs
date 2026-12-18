@@ -103,7 +103,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::Config;
-    use crate::Value;
+    use crate::{Fraction, Value};
 
     #[test]
     fn what_is_not_read_is_refused() {
@@ -124,5 +124,22 @@ mod tests {
         assert_eq!(config.prop::<Option<u32>>("max").ok(), Some(None));
         let refusal = config.prop::<u32>("max").map_err(|refusal| refusal.to_string());
         assert_eq!(refusal, Err("`lines` takes `max=`".to_owned()));
+    }
+
+    #[test]
+    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), serde_json::Error> {
+        let fraction = Fraction::new(2.0).map(Value::Fraction);
+        let values = [Value::Whole(2), Value::Text("a".into()), Value::Flag(true)];
+        let properties = BTreeMap::from([("max".to_owned(), Value::Whole(3))]);
+        let inner = Config::new("inner", Vec::new(), properties, Vec::new());
+        let values = values.into_iter().chain(fraction).collect();
+        let written = Config::new("outer", values, BTreeMap::new(), vec![inner]);
+        assert_eq!(written.values().len(), 4);
+        let text = serde_json::to_string(&written)?;
+        let read: Config = serde_json::from_str(&text)?;
+        assert_eq!(serde_json::to_string(&read)?, text);
+        let unread = read.unread().map(|refusal| refusal.to_string());
+        assert_eq!(unread.as_deref(), Some("`outer` takes no argument: 2"));
+        Ok(())
     }
 }

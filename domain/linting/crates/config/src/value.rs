@@ -9,6 +9,7 @@ use crate::Fraction;
 #[serde(untagged)]
 pub enum Value {
     /// A whole number of 64 bits, with a sign: `3`.
+    // Read back first: a fraction would take `3` too, as `3.0`.
     Whole(i64),
     /// A number with a fraction: `0.5`.
     Fraction(Fraction),
