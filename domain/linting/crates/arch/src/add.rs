@@ -1,10 +1,9 @@
 use anyhow::{Result, ensure};
-use spec::{Added, Draft, Lock};
+use spec::{Added, Draft, Lock, Source};
 
 use crate::{
     Arch,
     catalog::{Entry, Kind},
-    definitions::definitions,
 };
 
 /// Has the spec of `arch` name each of `entries`, beside what it names already; whether each was not named yet.
@@ -26,8 +25,8 @@ pub fn add(arch: &mut Arch, entries: &[&Entry]) -> Result<Vec<bool>> {
     let spec: Draft = text.parse()?;
     for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
         let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
-        for found in definitions(others, &modules) {
-            let (other, language) = found?;
+        for other in others.map(Source::as_str) {
+            let language = modules.definition(other)?;
             ensure!(language.name != entry.name, "arch.spec has `{}` already: {other}", entry.name);
         }
     }

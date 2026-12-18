@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use arch::{
-    Arch, Catalog,
+    Arch, Catalog, Setup,
     catalog::{Entry, Example},
 };
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
@@ -77,7 +77,10 @@ impl Description {
         }
         let entry = catalog.and_then(|catalog| catalog.get(name).ok());
         // What the rule or language the spec names says of itself, if it names one.
-        let named = arch.map(|arch| arch::describe(arch, name)).transpose().map(Option::flatten);
+        let named = arch
+            .map(|arch| Setup::last_locked(arch)?.describe(name))
+            .transpose()
+            .map(Option::flatten);
         let (about, origin) = match (named, entry) {
             (Ok(Some(about)), _) => (about, Origin::Spec),
             (Ok(None), Some(entry)) => (entry.about(), Origin::Release),

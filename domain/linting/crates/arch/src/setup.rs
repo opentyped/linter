@@ -3,15 +3,17 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result, bail, ensure};
 use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
+use lang::Definition;
 use source::{Code, Files, Installed, Languages, Modules, Paths, engine};
-use spec::{Path, Rule, Scope, Spec};
+use spec::{File, Lock, Name, Path, Rule, Scope, Spec};
 
-use crate::{Accepted, Arch, definitions::definitions};
+use crate::{Accepted, Arch};
 
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
 
-/// The spec of a repository, read, with the modules it names as a lock pins them: what checking it takes.
+/// The spec of a repository, read, with the modules it names as a lock pins them: what checking it takes, and
+/// describing and placing a file.
 pub struct Setup<'a> {
     /// Whose it is.
     arch: &'a Arch,
@@ -31,6 +33,18 @@ impl<'a> Setup<'a> {
         let lock = arch.locked()??;
         let spec = arch.text().parse()?;
         Ok(Self { arch, spec, modules: arch.modules(lock.digests()) })
+    }
+
+    /// That of `arch`, with what it names as it was last locked, or as nothing is: describing and placing a file
+    /// do not wait for a lock.
+    ///
+    /// # Errors
+    ///
+    /// When the spec does not read, or the lock is there and cannot be read.
+    pub fn last_locked(arch: &'a Arch) -> Result<Self> {
+        let spec = arch.text().parse()?;
+        let last = arch.read::<Lock>()?;
+        Ok(Self { arch, spec, modules: arch.modules(last.iter().flat_map(Lock::digests)) })
     }
 
     /// What is read for a check: the repository's root, its spec, the graph of its code in the languages the spec
@@ -78,6 +92,51 @@ impl<'a> Setup<'a> {
         Ok(report)
     }
 
+    /// What the rule or language its spec calls `name` says of itself; nothing when it names none.
+    ///
+    /// # Errors
+    ///
+    /// When what it names cannot be had, or does not read.
+    pub fn describe(&self, name: &str) -> Result<Option<String>> {
+        if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
+            let wasm = self.modules.module(rule.source().as_str())?;
+            return host::describe(&engine()?, &wasm).map(Some);
+        }
+        for found in self.definitions() {
+            let (_, language) = found?;
+            if language.name == name {
+                return Ok(Some(language.to_string()));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The file at `path`, from the root, as its layers see it: one with the directory of its name, when the first
+    /// language of its spec that reads it has it so.
+    ///
+    /// # Errors
+    ///
+    /// When a language does not read.
+    pub fn file(&self, path: &str) -> Result<File> {
+        for found in self.definitions() {
+            let (_, language) = found?;
+            if language.reads(path) {
+                let path = Path::from(path);
+                return Ok(if language.joins() { File::Stem(path) } else { File::Plain(path) });
+            }
+        }
+        Ok(File::Plain(Path::from(path)))
+    }
+
+    /// Each language its spec names, where it is and what its file defines, in their order; each read only when it
+    /// is come to.
+    fn definitions(&self) -> impl Iterator<Item = Result<(&str, Definition)>> {
+        self.spec.languages().iter().map(|language| {
+            let location = language.as_str();
+            Ok((location, self.modules.definition(location)?))
+        })
+    }
+
     /// The graph of `all` the files of the repository, in the languages its spec names.
     fn graph(&self, all: Vec<String>) -> Result<Graph> {
         let holds = |scopes: &[Scope], path: &str| {
@@ -94,7 +153,7 @@ impl<'a> Setup<'a> {
         }
         let owned =
             |found: Result<(&str, _)>| found.map(|(location, one)| (location.to_owned(), one));
-        let definitions = definitions(self.spec.languages(), &self.modules).map(owned);
+        let definitions = self.definitions().map(owned);
         let languages = Languages::load(&self.modules, definitions.collect::<Result<_>>()?)
             .context("arch.spec")?;
         // Installed code stops it once the languages are read: they say what marks it.
