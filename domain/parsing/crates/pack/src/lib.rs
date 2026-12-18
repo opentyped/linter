@@ -1,33 +1,38 @@
-//! What a pack is written with. A pack is a function and one line:
+//! What every pack is written with: one package manager taught to the linter. A pack is a type
+//! that answers the questions its manager has, and one line:
 //!
 //! ```ignore
-//! /// What the manifest that is `text`, and inherits from those `above`, says.
-//! fn read(text: &str, above: &[String]) -> anyhow::Result<pack::Manifest> {
-//!     …
+//! struct Shelf;
+//!
+//! impl pack::Pack for Shelf {
+//!     fn manifest(text: &str, above: &[String]) -> anyhow::Result<pack::Manifest> {
+//!         …
+//!     }
 //! }
 //!
-//! pack::packager!(read);
+//! pack::module!(Shelf);
 //! ```
 //!
-//! `packager!(read, fits = fits)` says which versions will do as well, and `gather = gather` what
-//! a file that is only a workspace says. `aliases = aliases` is what one calls
-//! files of the project: alone, where a language has no manifests.
+//! What it does not answer is answered for it: `workspace`, `names` and `fits` as much as
+//! `manifest`.
 
+mod fit;
 pub mod json;
 mod line;
 mod manifest;
 #[doc(hidden)]
 pub mod module;
+mod pack;
+mod refusal;
 pub mod toml;
-mod unsaid;
 
+pub use fit::Fit;
 pub use line::line;
+#[doc(hidden)]
+pub use module::bindings::export;
 pub use module::bindings::opentyped::packages::aliases::{Alias, Aliasing, Covers, Other, Spot};
 pub use module::bindings::opentyped::packages::manifests::{
     Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
     Version, Workspace,
 };
-#[doc(hidden)]
-pub use module::bindings::{Guest, export};
-#[doc(hidden)]
-pub use unsaid::{none, nothing, unknown, unmarked, unread};
+pub use pack::Pack;

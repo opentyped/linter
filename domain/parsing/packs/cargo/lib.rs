@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Entry, Manifest, Offer, Parent, Place, Purpose, Reach, Replacement, Source,
-    Version, Workspace,
+    Dependency, Entry, Fit, Manifest, Offer, Pack, Parent, Place, Purpose, Reach, Replacement,
+    Source, Version, Workspace,
     toml::{at, rows, said, texts},
 };
 use semver::{Version as Exact, VersionReq};
@@ -19,51 +19,66 @@ const TABLES: [(&str, Purpose); 3] = [
     ("dev-dependencies", Purpose::Development),
 ];
 
-/// What the manifest that is `text` says.
-fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = DeValue::Table(DeTable::parse(text)?.into_inner());
-    // What a macro needs is run when others are built, and is in none of them.
-    let is_macro = at(&document, "lib.proc-macro").and_then(DeValue::as_bool) == Some(true);
-    let purpose = |purpose: Purpose| match purpose {
-        Purpose::Use if is_macro => Purpose::Build,
-        purpose => purpose,
-    };
-    let dependencies = TABLES.iter().flat_map(|(table, of)| {
-        let targets = at(&document, "target").into_iter().flat_map(|all| rows(text, all));
-        // Which it is of two that differ is for who builds it.
-        let some = targets.flat_map(|(.., target)| listed(text, target, table));
-        let some = some.map(|one| Dependency { version: Version::Unknown, ..one });
-        let all = listed(text, &document, table).chain(some);
-        all.map(|one| one.of(purpose(*of))).collect::<Vec<_>>()
-    });
-    let name = said(&document, "package.name").map(written);
-    let library = said(&document, "lib.name").map(str::to_owned);
-    let (roots, entries) = roots(&document);
-    let workspace = at(&document, "workspace");
-    let parent = match said(&document, "package.workspace") {
-        Some(path) => Parent::At(Place { path: path.to_owned(), name: None, version: None }),
-        None if workspace.is_none() => Parent::Nearest,
-        None => Parent::None,
-    };
-    Ok(Manifest {
-        // Code calls a package as its library, which is called as the package if not said.
-        called: library.or_else(|| name.clone()),
-        parent,
-        workspace: workspace.map(|workspace| together(text, workspace)),
-        roots,
-        programs: vec!["src/bin".to_owned()],
-        entries,
-        dependencies: dependencies.collect(),
-        reach: Reach::Needed,
-        version: match at(&document, "package.version") {
-            Some(DeValue::String(version)) => Version::Is(version.to_string()),
-            Some(_) => Version::Unknown,
-            None => Version::Is("0.0.0".to_owned()),
-        },
-        ..Manifest::new(name)
+/// Cargo, as its manifests say.
+struct Cargo;
+
+impl Pack for Cargo {
+    /// What the manifest that is `text` says.
+    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+        let document = DeValue::Table(DeTable::parse(text)?.into_inner());
+        // What a macro needs is run when others are built, and is in none of them.
+        let is_macro = at(&document, "lib.proc-macro").and_then(DeValue::as_bool) == Some(true);
+        let purpose = |purpose: Purpose| match purpose {
+            Purpose::Use if is_macro => Purpose::Build,
+            purpose => purpose,
+        };
+        let dependencies = TABLES.iter().flat_map(|(table, of)| {
+            let targets = at(&document, "target").into_iter().flat_map(|all| rows(text, all));
+            // Which it is of two that differ is for who builds it.
+            let some = targets.flat_map(|(.., target)| listed(text, target, table));
+            let some = some.map(|one| Dependency { version: Version::Unknown, ..one });
+            let all = listed(text, &document, table).chain(some);
+            all.map(|one| one.of(purpose(*of))).collect::<Vec<_>>()
+        });
+        let name = said(&document, "package.name").map(written);
+        let library = said(&document, "lib.name").map(str::to_owned);
+        let (roots, entries) = roots(&document);
+        let workspace = at(&document, "workspace");
+        let parent = match said(&document, "package.workspace") {
+            Some(path) => Parent::At(Place { path: path.to_owned(), name: None, version: None }),
+            None if workspace.is_none() => Parent::Nearest,
+            None => Parent::None,
+        };
+        Ok(Manifest {
+            // Code calls a package as its library, which is called as the package if not said.
+            called: library.or_else(|| name.clone()),
+            parent,
+            workspace: workspace.map(|workspace| together(text, workspace)),
+            roots,
+            programs: vec!["src/bin".to_owned()],
+            entries,
+            dependencies: dependencies.collect(),
+            reach: Reach::Needed,
+            version: match at(&document, "package.version") {
+                Some(DeValue::String(version)) => Version::Is(version.to_string()),
+                Some(_) => Version::Unknown,
+                None => Version::Is("0.0.0".to_owned()),
+            },
+            ..Manifest::new(name)
+        }
+        .replacing(patched(text, &document)))
     }
-    .replacing(patched(text, &document)))
+
+    /// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
+    fn fits(version: Option<&str>, range: &str) -> Fit {
+        match (VersionReq::parse(range), version.map(Exact::parse)) {
+            (Ok(range), Some(Ok(version))) => range.matches(&version).into(),
+            _ => Fit::Unknown,
+        }
+    }
 }
+
+pack::module!(Cargo);
 
 /// What `[workspace]` says: all that is below, but what is left out, unless it is named.
 fn together(text: &str, workspace: &DeValue) -> Workspace {
@@ -149,20 +164,14 @@ fn dependency(name: &str, line: u32, how: &DeValue) -> Dependency {
     }
 }
 
-/// <https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html>
-fn fits(version: Option<&str>, needed: &str) -> Option<bool> {
-    let needed = VersionReq::parse(needed).ok()?;
-    Some(needed.matches(&Exact::parse(version?).ok()?))
-}
-
-pack::packager!(read, fits = fits);
-
 #[cfg(test)]
 mod tests {
     use anyhow::{Context as _, Result};
     use pack::{Parent, Purpose, Source, Version};
 
-    use super::read;
+    use pack::Pack as _;
+
+    use super::Cargo;
 
     const TEXT: &str = r#"
         [package]
@@ -182,7 +191,7 @@ mod tests {
 
     #[test]
     fn says_what_it_needs() -> Result<()> {
-        let said = read(TEXT, &[])?;
+        let said = Cargo::manifest(TEXT, &[])?;
         assert_eq!((said.name.as_deref(), said.called.as_deref()), (Some("my_app"), Some("mine")));
         assert_eq!((said.roots.len(), &*said.entries[0].path), (2, "lib/lib.rs"));
         assert!(matches!(said.parent, Parent::Nearest));
@@ -203,7 +212,7 @@ mod tests {
 
     #[test]
     fn shares_what_a_workspace_has() -> Result<()> {
-        let said = read("[workspace.dependencies]\nserde = \"1\"", &[])?;
+        let said = Cargo::manifest("[workspace.dependencies]\nserde = \"1\"", &[])?;
         let shared = said.workspace.context("is no workspace")?;
         assert_eq!(shared.offers[0].what.version, Version::Is("1".to_owned()));
         assert!(matches!(said.parent, Parent::None));

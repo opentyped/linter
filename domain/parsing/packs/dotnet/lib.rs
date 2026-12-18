@@ -3,28 +3,35 @@
 //! What it takes from a `Directory.Build.props` or a file it imports is not here.
 
 use anyhow::Result;
-use pack::{Dependency, Manifest, Reach, Source, Version};
+use pack::{Dependency, Manifest, Pack, Reach, Source, Version};
 use roxmltree::{Document, Node};
 
-/// What the manifest that is `text` says.
-fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = Document::parse(text)?;
-    let root = document.root_element();
-    let all = |name: &'static str| {
-        let named = move |node: &Node| node.is_element() && node.tag_name().name() == name;
-        root.descendants().filter(named)
-    };
-    let packages = all("PackageReference").filter_map(package);
-    let projects = all("ProjectReference").filter_map(project);
-    Ok(Manifest {
-        // Code names namespaces, whatever project they are in.
-        called: None,
-        version: said(root, "Version").map_or(Version::Unknown, written),
-        dependencies: packages.chain(projects).collect(),
-        reach: Reach::Through,
-        ..Manifest::new(None)
-    })
+/// .NET, as its projects say.
+struct Dotnet;
+
+impl Pack for Dotnet {
+    /// What the manifest that is `text` says.
+    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+        let document = Document::parse(text)?;
+        let root = document.root_element();
+        let all = |name: &'static str| {
+            let named = move |node: &Node| node.is_element() && node.tag_name().name() == name;
+            root.descendants().filter(named)
+        };
+        let packages = all("PackageReference").filter_map(package);
+        let projects = all("ProjectReference").filter_map(project);
+        Ok(Manifest {
+            // Code names namespaces, whatever project they are in.
+            called: None,
+            version: said(root, "Version").map_or(Version::Unknown, written),
+            dependencies: packages.chain(projects).collect(),
+            reach: Reach::Through,
+            ..Manifest::new(None)
+        })
+    }
 }
+
+pack::module!(Dotnet);
 
 fn package(one: Node) -> Option<Dependency> {
     let version = said(one, "VersionOverride").or_else(|| said(one, "Version"));
@@ -67,17 +74,17 @@ fn line(node: Node) -> u32 {
     node.document().text_pos_at(node.range().start).row
 }
 
-pack::packager!(read);
-
 #[cfg(test)]
 mod tests {
     use pack::{Source, Version};
 
-    use super::read;
+    use pack::Pack as _;
+
+    use super::Dotnet;
 
     #[test]
     fn says_what_a_project_needs() -> anyhow::Result<()> {
-        let said = read(
+        let said = Dotnet::manifest(
             r#"<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Serilog" Version="4.0.0" />

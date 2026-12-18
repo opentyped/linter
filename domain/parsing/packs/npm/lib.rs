@@ -4,12 +4,12 @@
 mod aliases;
 mod offered;
 
-use aliases::aliases;
 use anyhow::Result;
 use nodejs_semver::{Range, Version as Exact};
 use offered::entries;
 use pack::{
-    Dependency, Manifest, Offer, Parent, Purpose, Reach, Replacement, Source, Version, Workspace,
+    Aliasing, Dependency, Fit, Manifest, Offer, Pack, Parent, Purpose, Reach, Replacement, Source,
+    Version, Workspace,
     json::{self, Value, said},
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
@@ -22,41 +22,91 @@ const TABLES: [(&str, Purpose); 4] = [
     ("devDependencies", Purpose::Development),
 ];
 
-/// What the manifest that is `text` says.
-fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = json::read(text)?;
-    let listed = |table: &str| {
-        let rows = json::get(&document, table).into_iter().flat_map(|all| json::rows(text, all));
-        // What is not text is for what one of them needs: it has some of its own.
-        let said =
-            rows.filter_map(|(name, line, how)| Some(dependency(name, line, json::text(how)?)));
-        said.collect::<Vec<_>>()
-    };
-    let needs = |(table, purpose): &(&str, Purpose)| {
-        listed(table).into_iter().map(|one| one.of(*purpose)).collect::<Vec<_>>()
-    };
-    let root = json::get(&document, "workspaces");
-    // A list of them, or an object that has it.
-    let packages = root.into_iter().chain(root.and_then(|root| json::get(root, "packages")));
-    let packages = packages.flat_map(json::items).filter_map(json::text).map(str::to_owned);
-    Ok(Manifest {
-        roots: vec![String::new()],
-        entries: entries(text, &document),
-        dependencies: TABLES.iter().flat_map(needs).collect(),
-        version: Version::read(said(&document, "version")),
-        // Bun has its catalogs here; those of others are elsewhere.
-        workspace: root.map(|root| Workspace {
-            offers: offers(text, &document).chain(offers(text, root)).collect(),
-            whole: false,
-            ..Workspace::new(packages)
-        }),
-        parent: Parent::Nearest,
-        // Node looks in every `node_modules` above.
-        reach: Reach::Around,
-        ..Manifest::new(said(&document, "name").map(str::to_owned))
+/// npm, and what pnpm, Yarn and Bun add to it.
+struct Npm;
+
+impl Pack for Npm {
+    /// What the manifest that is `text` says.
+    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+        let document = json::read(text)?;
+        let listed = |table: &str| {
+            let rows =
+                json::get(&document, table).into_iter().flat_map(|all| json::rows(text, all));
+            // What is not text is for what one of them needs: it has some of its own.
+            let said =
+                rows.filter_map(|(name, line, how)| Some(dependency(name, line, json::text(how)?)));
+            said.collect::<Vec<_>>()
+        };
+        let needs = |(table, purpose): &(&str, Purpose)| {
+            listed(table).into_iter().map(|one| one.of(*purpose)).collect::<Vec<_>>()
+        };
+        let root = json::get(&document, "workspaces");
+        // A list of them, or an object that has it.
+        let packages = root.into_iter().chain(root.and_then(|root| json::get(root, "packages")));
+        let packages = packages.flat_map(json::items).filter_map(json::text).map(str::to_owned);
+        Ok(Manifest {
+            roots: vec![String::new()],
+            entries: entries(text, &document),
+            dependencies: TABLES.iter().flat_map(needs).collect(),
+            version: Version::read(said(&document, "version")),
+            // Bun has its catalogs here; those of others are elsewhere.
+            workspace: root.map(|root| Workspace {
+                offers: offers(text, &document).chain(offers(text, root)).collect(),
+                whole: false,
+                ..Workspace::new(packages)
+            }),
+            parent: Parent::Nearest,
+            // Node looks in every `node_modules` above.
+            reach: Reach::Around,
+            ..Manifest::new(said(&document, "name").map(str::to_owned))
+        }
+        .replacing(instead(text, &document)))
     }
-    .replacing(instead(text, &document)))
+
+    /// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>, and
+    /// <https://pnpm.io/catalogs>. One that is empty says nothing.
+    fn workspace(text: &str) -> Result<Workspace> {
+        let documents = MarkedYaml::load_from_str(text)?;
+        let Some(document) = documents.first() else { return Ok(Workspace::new([])) };
+        let packages = document.get("packages").and_then(|all| all.data.as_sequence());
+        let packages = packages.into_iter().flatten().filter_map(|one| one.data.as_str());
+        let one = document.get("catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
+        let more =
+            document.get("catalogs").and_then(|all| all.data.as_mapping()).into_iter().flatten();
+        let more = more.filter_map(|(catalog, all)| Some((catalog.data.as_str()?, all)));
+        let more = more.flat_map(|(catalog, all)| rows(all).map(move |row| (catalog, row)));
+        let offers = one.chain(more);
+        let instead = document.get("overrides").into_iter().flat_map(rows);
+        Ok(Workspace {
+            // What it does when nothing is said depends on which pnpm it is.
+            links: document.get("linkWorkspacePackages").and_then(|links| {
+                if links.data.as_str() == Some("deep") { Some(true) } else { links.data.as_bool() }
+            }),
+            offers: offers
+                .map(|(catalog, (name, line, how))| offer(catalog, name, line, how))
+                .collect(),
+            instead: instead.map(|(key, line, how)| replacement(key, line, how, None)).collect(),
+            ..Workspace::new(packages.map(str::to_owned))
+        })
+    }
+
+    /// Whether npm links a package of `version` where `needed` is asked for.
+    fn fits(version: Option<&str>, range: &str) -> Fit {
+        if range.trim() == ANY {
+            return Fit::Yes;
+        }
+        // A name, as `latest`, is a version only the registry knows.
+        let Ok(range) = Range::parse(range) else { return Fit::Unknown };
+        version.and_then(|it| Exact::parse(it).ok()).is_some_and(|it| it.satisfies(&range)).into()
+    }
+
+    /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
+    fn names(name: &str, text: &str) -> Result<Aliasing> {
+        if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
+    }
 }
+
+pack::module!(Npm);
 
 /// What is taken instead of what is asked for; `$name` is as the package itself needs `name`.
 fn instead<'a>(text: &'a str, document: &'a Value<'a>) -> Vec<Replacement> {
@@ -174,32 +224,6 @@ fn asked(one: &Dependency) -> Option<String> {
     version.strip_prefix('$').map(str::to_owned)
 }
 
-/// What the `pnpm-workspace.yaml` that is `text` says: <https://pnpm.io/settings>, and
-/// <https://pnpm.io/catalogs>. One that is empty says nothing.
-fn gather(text: &str) -> Result<Workspace> {
-    let documents = MarkedYaml::load_from_str(text)?;
-    let Some(document) = documents.first() else { return Ok(Workspace::new([])) };
-    let packages = document.get("packages").and_then(|all| all.data.as_sequence());
-    let packages = packages.into_iter().flatten().filter_map(|one| one.data.as_str());
-    let one = document.get("catalog").into_iter().flat_map(rows).map(|row| (DEFAULT, row));
-    let more = document.get("catalogs").and_then(|all| all.data.as_mapping()).into_iter().flatten();
-    let more = more.filter_map(|(catalog, all)| Some((catalog.data.as_str()?, all)));
-    let more = more.flat_map(|(catalog, all)| rows(all).map(move |row| (catalog, row)));
-    let offers = one.chain(more);
-    let instead = document.get("overrides").into_iter().flat_map(rows);
-    Ok(Workspace {
-        // What it does when nothing is said depends on which pnpm it is.
-        links: document.get("linkWorkspacePackages").and_then(|links| {
-            if links.data.as_str() == Some("deep") { Some(true) } else { links.data.as_bool() }
-        }),
-        offers: offers
-            .map(|(catalog, (name, line, how))| offer(catalog, name, line, how))
-            .collect(),
-        instead: instead.map(|(key, line, how)| replacement(key, line, how, None)).collect(),
-        ..Workspace::new(packages.map(str::to_owned))
-    })
-}
-
 /// What the mapping `value` says in text: each key, its line and that.
 fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (&'a str, u32, &'a str)> {
     let rows = value.data.as_mapping().into_iter().flatten();
@@ -210,16 +234,6 @@ fn rows<'a>(value: &'a MarkedYaml) -> impl Iterator<Item = (&'a str, u32, &'a st
 
 /// Every version, and what has none.
 const ANY: &str = "*";
-
-/// Whether npm links a package of `version` where `needed` is asked for.
-fn fits(version: Option<&str>, needed: &str) -> Option<bool> {
-    if needed.trim() == ANY {
-        return Some(true);
-    }
-    // A name, as `latest`, is a version only the registry knows.
-    let range = Range::parse(needed).ok()?;
-    Some(version.and_then(|it| Exact::parse(it).ok()).is_some_and(|it| it.satisfies(&range)))
-}
 
 fn is_archive(how: &str) -> bool {
     [".tgz", ".tar.gz", ".tar"].iter().any(|end| how.ends_with(end))
@@ -250,14 +264,14 @@ fn other(own: Dependency, rest: &str) -> Dependency {
     }
 }
 
-pack::packager!(read, fits = fits, gather = gather, aliases = aliases);
-
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
     use pack::{Purpose, Source, Version};
 
-    use super::{dependency, fits, read};
+    use pack::{Fit, Pack as _};
+
+    use super::{Npm, dependency};
 
     #[test]
     fn says_where_each_is_from() {
@@ -301,18 +315,18 @@ mod tests {
 
     #[test]
     fn links_what_fits() {
-        assert_eq!(fits(Some("1.4.0"), "^1.2"), Some(true));
-        assert_eq!(fits(Some("2.0.0"), "1.x || >=2.0.0 <3"), Some(true));
-        assert_eq!(fits(Some("10.0.0"), "5.5.4"), Some(false));
-        assert_eq!((fits(None, "*"), fits(None, "^1")), (Some(true), Some(false)));
-        assert_eq!(fits(Some("1.0.0"), "latest"), None);
+        assert_eq!(Npm::fits(Some("1.4.0"), "^1.2"), Fit::Yes);
+        assert_eq!(Npm::fits(Some("2.0.0"), "1.x || >=2.0.0 <3"), Fit::Yes);
+        assert_eq!(Npm::fits(Some("10.0.0"), "5.5.4"), Fit::No);
+        assert_eq!((Npm::fits(None, "*"), Npm::fits(None, "^1")), (Fit::Yes, Fit::No));
+        assert_eq!(Npm::fits(Some("1.0.0"), "latest"), Fit::Unknown);
     }
 
     #[test]
     fn says_what_files_it_gives() -> Result<()> {
         let text = r#"{ "name": "page", "exports": { ".": { "types": "./a.d.ts", "default": "./a.js" }, "./b": "./src/b.js", "./c/*": "./c/*.js" },
             "peerDependencies": { "react": ">=18" }, "overrides": { "far": "owner/far", "deep": { "one": "1" } } }"#;
-        let said = read(text, &[])?;
+        let said = Npm::manifest(text, &[])?;
         let entries = said.entries.iter().map(|one| (&*one.name, &*one.path));
         assert_eq!(
             entries.collect::<Vec<_>>(),

@@ -13,12 +13,8 @@ use crate::offered::leaves;
 /// What stands for the directory of the file that takes another.
 const ASKER: &str = "${configDir}";
 
-pub(crate) fn aliases(name: &str, text: &str) -> Result<Aliasing> {
-    if name == "package.json" { own(text) } else { settings(text) }
-}
-
 /// `imports`: names only the package itself has.
-fn own(text: &str) -> Result<Aliasing> {
+pub(crate) fn imports(text: &str) -> Result<Aliasing> {
     let document = json::read(text)?;
     let names = json::get(&document, "imports").map(|all| {
         let rows = json::rows(text, all).map(|(name, _, value)| {
@@ -33,7 +29,8 @@ fn own(text: &str) -> Result<Aliasing> {
     Ok(Aliasing { names, ..nothing() })
 }
 
-fn settings(text: &str) -> Result<Aliasing> {
+/// `paths`, and what else says which files they are for.
+pub(crate) fn settings(text: &str) -> Result<Aliasing> {
     let document = json::relaxed(text)?;
     let options = json::get(&document, "compilerOptions");
     let option = |key: &str| options.and_then(|options| json::get(options, key));
@@ -110,12 +107,11 @@ fn glob(path: &str) -> Spot {
 mod tests {
     use pack::Other;
 
-    use super::{aliases, glob, other};
+    use super::{glob, imports, other, settings};
 
     #[test]
     fn reads_what_tsc_does() -> anyhow::Result<()> {
-        let said = aliases(
-            "tsconfig.json",
+        let said = settings(
             r#"{ // a comment
             "extends": "./base", "references": [{ "path": "./app" }], "include": ["src"],
             "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["${configDir}/src/*", "./old/*"], }, }, }"#,
@@ -133,7 +129,7 @@ mod tests {
         {
             assert_eq!(glob(path).path, all);
         }
-        let broken = aliases("tsconfig.json", "{ \"a\": ").err();
+        let broken = settings("{ \"a\": ").err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));
         Ok(())
     }
@@ -141,7 +137,7 @@ mod tests {
     #[test]
     fn reads_what_only_the_package_names() -> anyhow::Result<()> {
         let text = r##"{ "imports": { "#db/*": "./src/db/*.js", "#far": { "node": "far" } } }"##;
-        let names = aliases("package.json", text)?.names.unwrap_or_default();
+        let names = imports(text)?.names.unwrap_or_default();
         let count = names.iter().map(|one| (&*one.name, one.paths.len()));
         assert_eq!(count.collect::<Vec<_>>(), [("#db/*", 1), ("#far", 0)]);
         Ok(())

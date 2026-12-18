@@ -1,73 +1,86 @@
 //! What a `go.mod` says: <https://go.dev/ref/mod#go-mod-file>.
 
 use anyhow::{Context as _, Result, ensure};
-use pack::{Dependency, Manifest, Purpose, Reach, Replacement, Source, Version, Workspace};
+use pack::{
+    Dependency, Fit, Manifest, Pack, Purpose, Reach, Replacement, Source, Version, Workspace,
+};
 
-/// What the manifest that is `text` says.
-fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let (mut name, mut dependencies, mut tools) = (None, Vec::new(), Vec::new());
-    let mut instead = Vec::new();
-    for Statement { line, words, comment } in statements(text)? {
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        match words.as_slice() {
-            ["module", module] => name = Some((*module).to_owned()),
-            ["tool", tool] => tools.push((*tool).to_owned()),
-            ["require", module, version] => {
-                let purpose = if is_indirect(&comment) { Purpose::Indirect } else { Purpose::Use };
-                let version = Version::read(Some(version));
-                dependencies
-                    .push(Dependency { version, ..Dependency::new(module, line).of(purpose) });
+/// Go's modules, as `go.mod` and `go.work` say.
+struct Go;
+
+impl Pack for Go {
+    /// What the manifest that is `text` says.
+    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+        let (mut name, mut dependencies, mut tools) = (None, Vec::new(), Vec::new());
+        let mut instead = Vec::new();
+        for Statement { line, words, comment } in statements(text)? {
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            match words.as_slice() {
+                ["module", module] => name = Some((*module).to_owned()),
+                ["tool", tool] => tools.push((*tool).to_owned()),
+                ["require", module, version] => {
+                    let purpose =
+                        if is_indirect(&comment) { Purpose::Indirect } else { Purpose::Use };
+                    let version = Version::read(Some(version));
+                    dependencies
+                        .push(Dependency { version, ..Dependency::new(module, line).of(purpose) });
+                }
+                ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
+                _ => {}
             }
-            ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
-            _ => {}
         }
-    }
-    for tool in &tools {
-        // Of two modules that have it, it is of the longer: one may be in the other.
-        let all = dependencies.iter_mut().filter(|one: &&mut Dependency| is_in(tool, &one.package));
-        if let Some(one) = all.max_by_key(|one| one.package.len()) {
-            one.purpose =
-                one.purpose.filter(|it| *it == Purpose::Indirect).or(Some(Purpose::Development));
+        for tool in &tools {
+            // Of two modules that have it, it is of the longer: one may be in the other.
+            let all =
+                dependencies.iter_mut().filter(|one: &&mut Dependency| is_in(tool, &one.package));
+            if let Some(one) = all.max_by_key(|one| one.package.len()) {
+                one.purpose = one
+                    .purpose
+                    .filter(|it| *it == Purpose::Indirect)
+                    .or(Some(Purpose::Development));
+            }
         }
-    }
-    // Where each is from is for who knows the workspace to say; here, which version of itself.
-    for one in &mut dependencies {
-        one.source = Source::Together;
-        let own = instead.iter().filter(|it| matches!(it.by.source, Source::Registry));
-        let mut own = own.filter(|it| it.by.package == one.package);
-        let of = |it: &&Replacement| it.of == Version::Unsaid || it.of == one.version;
-        if let Some(Replacement { by, .. }) = own.find(of) {
-            one.version = by.version.clone();
+        // Where each is from is for who knows the workspace to say; here, which version of itself.
+        for one in &mut dependencies {
+            one.source = Source::Together;
+            let own = instead.iter().filter(|it| matches!(it.by.source, Source::Registry));
+            let mut own = own.filter(|it| it.by.package == one.package);
+            let of = |it: &&Replacement| it.of == Version::Unsaid || it.of == one.version;
+            if let Some(Replacement { by, .. }) = own.find(of) {
+                one.version = by.version.clone();
+            }
         }
+        Ok(Manifest {
+            roots: vec![String::new()],
+            dependencies,
+            reach: Reach::Together,
+            instead,
+            ..Manifest::new(name)
+        })
     }
-    Ok(Manifest {
-        roots: vec![String::new()],
-        dependencies,
-        reach: Reach::Together,
-        instead,
-        ..Manifest::new(name)
-    })
+
+    /// What the `go.work` that is `text` says: <https://go.dev/ref/mod#go-work-file>.
+    fn workspace(text: &str) -> Result<Workspace> {
+        let (mut packages, mut instead) = (Vec::new(), Vec::new());
+        for Statement { line, words, .. } in statements(text)? {
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            match words.as_slice() {
+                ["use", directory] => packages.push((*directory).to_owned()),
+                ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
+                _ => {}
+            }
+        }
+        // Its own directory is one of them only when it says so.
+        Ok(Workspace { packages, instead, joint: true, ..Workspace::new([]) })
+    }
+
+    /// A module of the workspace is taken whatever version is asked for.
+    fn fits(_: Option<&str>, _: &str) -> Fit {
+        Fit::Yes
+    }
 }
 
-/// What the `go.work` that is `text` says: <https://go.dev/ref/mod#go-work-file>.
-fn gather(text: &str) -> Result<Workspace> {
-    let (mut packages, mut instead) = (Vec::new(), Vec::new());
-    for Statement { line, words, .. } in statements(text)? {
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        match words.as_slice() {
-            ["use", directory] => packages.push((*directory).to_owned()),
-            ["replace", module, rest @ ..] => instead.extend(replaced(module, rest, line)),
-            _ => {}
-        }
-    }
-    // Its own directory is one of them only when it says so.
-    Ok(Workspace { packages, instead, joint: true, ..Workspace::new([]) })
-}
-
-/// A module of the workspace is taken whatever version is asked for.
-const fn fits(_: Option<&str>, _: &str) -> Option<bool> {
-    Some(true)
-}
+pack::module!(Go);
 
 /// `module [version] => directory` or `=> other version`: which version, and what instead.
 fn replaced(module: &str, rest: &[&str], line: u32) -> Option<Replacement> {
@@ -152,14 +165,14 @@ fn is_indirect(comment: &str) -> bool {
     comment.split(';').next().is_some_and(|first| first.trim() == "indirect")
 }
 
-pack::packager!(read, fits = fits, gather = gather);
-
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
     use pack::{Purpose, Source};
 
-    use super::read;
+    use pack::Pack as _;
+
+    use super::Go;
 
     const TEXT: &str = "module example.com/shop // ours\r\n
 godebug default=go1.27
@@ -182,7 +195,7 @@ ignore (
 
     #[test]
     fn says_what_it_needs_itself() -> Result<()> {
-        let said = read(TEXT, &[])?;
+        let said = Go::manifest(TEXT, &[])?;
         assert_eq!(said.name.as_deref(), Some("example.com/shop"));
         let own = said.dependencies.iter().filter(|one| one.purpose != Some(Purpose::Indirect));
         let all = own.map(|one| (&*one.package, &one.source, one.purpose));
@@ -196,7 +209,8 @@ ignore (
             ]
         );
         assert!(
-            read("require (", &[]).is_err_and(|error| error.to_string().contains("not closed"))
+            Go::manifest("require (", &[])
+                .is_err_and(|error| error.to_string().contains("not closed"))
         );
         Ok(())
     }
@@ -204,7 +218,7 @@ ignore (
     #[test]
     fn a_tool_is_of_the_longest_module() -> Result<()> {
         let text = "require x.org/tools v1\nrequire x.org/tools/gopls v1 // indirect\ntool x.org/tools/gopls";
-        let said = read(text, &[])?;
+        let said = Go::manifest(text, &[])?;
         assert_eq!(said.dependencies[0].purpose, Some(Purpose::Use));
         Ok(())
     }

@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use pack::{
-    Dependency, Manifest, Purpose, Replacement, Source, Version, Workspace,
+    Dependency, Manifest, Pack, Purpose, Replacement, Source, Version, Workspace,
     toml::{at, rows, said, texts},
 };
 use toml::de::{DeTable, DeValue};
@@ -26,31 +26,39 @@ const POETRY: [(&str, Purpose); 2] = [
     ("tool.poetry.dev-dependencies", Purpose::Development),
 ];
 
-/// What the manifest that is `text` says.
-fn read(text: &str, _: &[String]) -> Result<Manifest> {
-    let document = DeValue::Table(DeTable::parse(text)?.into_inner());
-    let workspace = at(&document, "tool.uv.workspace").map(|workspace| {
-        let out = texts(workspace, "exclude").map(|path| format!("!{path}"));
-        let mut workspace = Workspace::new(texts(workspace, "members").chain(out));
-        // Those of the root are for all that do not say it themselves.
-        let sources = at(&document, SOURCES).into_iter().flat_map(|all| rows(text, all));
-        let sources = sources.flat_map(|(name, line, how)| sourced(text, &named(name, line), how));
-        workspace.instead.extend(sources.map(Replacement::from));
-        workspace
-    });
-    let instead = at(&document, "tool.uv.override-dependencies").into_iter();
-    let instead = instead.flat_map(|all| listed(text, all)).map(Replacement::from);
-    let name = said(&document, "project.name").or_else(|| said(&document, "tool.poetry.name"));
-    Ok(Manifest {
-        // `PyYAML` is `yaml` in code, and only an installed one says so.
-        called: None,
-        roots: vec![String::new(), "src".to_owned()],
-        dependencies: needed(text, &document),
-        workspace,
-        ..Manifest::new(name.map(normal))
+/// Python's packagers, as `pyproject.toml` says.
+struct Pyproject;
+
+impl Pack for Pyproject {
+    /// What the manifest that is `text` says.
+    fn manifest(text: &str, _: &[String]) -> Result<Manifest> {
+        let document = DeValue::Table(DeTable::parse(text)?.into_inner());
+        let workspace = at(&document, "tool.uv.workspace").map(|workspace| {
+            let out = texts(workspace, "exclude").map(|path| format!("!{path}"));
+            let mut workspace = Workspace::new(texts(workspace, "members").chain(out));
+            // Those of the root are for all that do not say it themselves.
+            let sources = at(&document, SOURCES).into_iter().flat_map(|all| rows(text, all));
+            let sources =
+                sources.flat_map(|(name, line, how)| sourced(text, &named(name, line), how));
+            workspace.instead.extend(sources.map(Replacement::from));
+            workspace
+        });
+        let instead = at(&document, "tool.uv.override-dependencies").into_iter();
+        let instead = instead.flat_map(|all| listed(text, all)).map(Replacement::from);
+        let name = said(&document, "project.name").or_else(|| said(&document, "tool.poetry.name"));
+        Ok(Manifest {
+            // `PyYAML` is `yaml` in code, and only an installed one says so.
+            called: None,
+            roots: vec![String::new(), "src".to_owned()],
+            dependencies: needed(text, &document),
+            workspace,
+            ..Manifest::new(name.map(normal))
+        }
+        .replacing(instead))
     }
-    .replacing(instead))
 }
+
+pack::module!(Pyproject);
 
 /// All that `document` needs, in whichever table it is said.
 fn needed(text: &str, document: &DeValue) -> Vec<Dependency> {
@@ -170,14 +178,14 @@ fn dependency(text: &str, line: u32) -> Dependency {
     Dependency { version, ..own }
 }
 
-pack::packager!(read);
-
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
     use pack::{Purpose, Source, Version};
 
-    use super::{dependency, read};
+    use pack::Pack as _;
+
+    use super::{Pyproject, dependency};
 
     #[test]
     fn takes_a_requirement_apart() {
@@ -208,7 +216,7 @@ mod tests {
             python = "^3"
             far = { git = "https://x.y/far" }
         "#;
-        let said = read(text, &[])?;
+        let said = Pyproject::manifest(text, &[])?;
         assert_eq!(said.name.as_deref(), Some("my-app"));
         let all = said.dependencies.iter().map(|one| (&*one.package, &one.source, one.purpose));
         assert_eq!(
