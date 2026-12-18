@@ -1,8 +1,8 @@
 //! What one file says, in words that are the same for every language: a compiler's unit.
 
+mod binding;
 mod declaration;
 mod exports;
-mod given;
 mod id;
 mod import;
 mod include;
@@ -22,10 +22,11 @@ mod test;
 mod written;
 
 pub use self::{
-    declaration::Declaration, exports::ExportMap, given::Given, id::DeclarationId, import::Import,
-    include::Include, kind::Kind, locals::LocalMap, names::Names, numbered::Numbered, param::Param,
-    piece::Piece, reference::Reference, shape::Shape, signature::Signature, sought::Sought,
-    space::Space, start::Start, test::Test, written::WrittenType,
+    binding::Binding, declaration::Declaration, exports::ExportMap, id::DeclarationId,
+    import::Import, include::Include, kind::Kind, locals::LocalMap, names::Names,
+    numbered::Numbered, param::Param, piece::Piece, reference::Reference, shape::Shape,
+    signature::Signature, sought::Sought, space::Space, start::Start, test::Test,
+    written::WrittenType,
 };
 use crate::Allow;
 

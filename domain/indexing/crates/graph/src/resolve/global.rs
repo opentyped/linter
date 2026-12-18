@@ -5,7 +5,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{Anchor, DeclarationId, Given, Inheritance, Kind, Nesting};
+use lang::{Anchor, Binding, DeclarationId, Inheritance, Kind, Nesting};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
@@ -252,8 +252,8 @@ fn nested<'a>(
     let file = resolver.files.root(site.files.file_of(site.from));
     let prelude = prelude(resolver, site);
     let opens = ImportMap::opening(site.files, site.from, &parts[0]).chain(prelude);
-    let opens =
-        opens.filter(|one| matches!(one.gives, Given::Everything(_)) && !chase.used.contains(one));
+    let opens = opens
+        .filter(|one| matches!(one.binds, Binding::Everything(_)) && !chase.used.contains(one));
     let (mut given, mut inner) = (Vec::new(), false);
     for open in opens {
         let source = source_of(resolver, site, open, chase.sources);
@@ -283,14 +283,14 @@ fn prelude<'a>(resolver: &Resolver<'a>, site: Site) -> impl Iterator<Item = Impo
 
 /// What `name` stands for in every file of the package `site` is in, in its parts.
 fn given_to_all(resolver: &Resolver, site: Site, name: &str) -> Option<Vec<String>> {
-    let is = |one: &Import| one.name() == Some(name);
+    let is = |one: &Import| one.binds.name() == Some(name);
     prelude(resolver, site).find(is).map(|one| split(site, one.bound()))
 }
 
 /// The import right in `from` that gives `name`, as `resolver` has them.
 fn gives<'a>(resolver: &Resolver<'a>, from: &Declaration, name: &str) -> Option<Import<'a>> {
     let given = resolver.table.imports.given(from.id, name);
-    given.into_iter().find(|one| one.name().is_some())
+    given.into_iter().find(|one| one.binds.name().is_some())
 }
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.

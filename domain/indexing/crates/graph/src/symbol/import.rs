@@ -6,7 +6,7 @@ use std::{
     ops::Deref,
 };
 
-use lang::{DeclarationId, Given};
+use lang::{Binding, DeclarationId};
 
 use crate::file::Files;
 
@@ -60,9 +60,11 @@ impl<'a> ImportMap<'a> {
     pub(crate) fn new(files: Files<'a>, nameless: impl Fn(Import<'a>) -> Option<&'a str>) -> Self {
         let mut given: HashMap<_, Vec<Import>> = HashMap::new();
         for import in (0..files.all.len() as u32).flat_map(|file| Import::of(files, file)) {
-            let name = match &import.gives {
-                Given::Declared => nameless(import),
-                Given::Name(_) | Given::Root(_) | Given::Everything(_) => import.syntax.name(),
+            let name = match &import.binds {
+                Binding::Declared => nameless(import),
+                Binding::Name(_) | Binding::Root(_) | Binding::Everything(_) => {
+                    import.syntax.binds.name()
+                }
             };
             let Some(name) = name else { continue };
             given.entry((import.declaration, name)).or_default().push(import);
@@ -102,8 +104,8 @@ impl<'a> ImportMap<'a> {
         let name = name.to_owned();
         Import::of(files, files.file_of(from)).filter(move |one| {
             let opens =
-                matches!(one.gives, Given::Everything(_)) && around.contains(&one.declaration);
-            opens && nameless.is_none_or(|it| *it != name) && !one.but().contains(&name)
+                matches!(one.binds, Binding::Everything(_)) && around.contains(&one.declaration);
+            opens && nameless.is_none_or(|it| *it != name) && !one.binds.but().contains(&name)
         })
     }
 }

@@ -1,6 +1,6 @@
 //! A name a file writes, of those that are looked up.
 
-use lang::{DeclarationId, Given, Import, Name, Names, Point, Reference, Sought, Start};
+use lang::{Binding, DeclarationId, Import, Name, Names, Point, Reference, Sought, Start};
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]
@@ -70,6 +70,6 @@ impl<'a> Named<'a> {
 
     /// Whether it is an import of everything in what it names.
     pub(crate) const fn is_open(self) -> bool {
-        matches!(self, Self::Import(Import { gives: Given::Everything(_), .. }))
+        matches!(self, Self::Import(Import { binds: Binding::Everything(_), .. }))
     }
 }

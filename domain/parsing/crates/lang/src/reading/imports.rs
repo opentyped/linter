@@ -4,7 +4,7 @@ use tree_sitter::Node;
 
 use super::{Declarations, Source, Specifier, Tested};
 use crate::{
-    Given, Import, Name, Naming,
+    Binding, Import, Name, Naming,
     language::{Capture, Match, Matches},
 };
 
@@ -39,7 +39,7 @@ fn import(
     let import = |specifier: Specifier| Import {
         declaration: declarations.around(node),
         point: node.into(),
-        gives: selection.gives(source, &specifier),
+        binds: selection.binds(source, &specifier),
         name: Name {
             text: specifier.path,
             member: selection.member.clone(),
@@ -83,19 +83,19 @@ impl Selection {
     }
 
     /// What `specifier`, of an import that selects this, makes known, and by which name.
-    fn gives(&self, source: Source, specifier: &Specifier) -> Given {
+    fn binds(&self, source: Source, specifier: &Specifier) -> Binding {
         let modules = &source.language.definition.imports;
         let mut parts = specifier.path.split(modules.separator.as_str()).map(str::to_owned);
         let name =
             self.alias.clone().or_else(|| specifier.alias.clone()).or_else(|| self.member.clone());
         match (name, modules.spelling.default) {
-            _ if specifier.all || self.open => Given::Everything(self.but.clone()),
-            (Some(name), _) => Given::Name(name),
-            (None, Naming::Last) => Given::Name(parts.last().unwrap_or_default()),
-            (None, Naming::Declared) => Given::Declared,
+            _ if specifier.all || self.open => Binding::Everything(self.but.clone()),
+            (Some(name), _) => Binding::Name(name),
+            (None, Naming::Last) => Binding::Name(parts.last().unwrap_or_default()),
+            (None, Naming::Declared) => Binding::Declared,
             (None, Naming::First) => {
                 let text = parts.next().unwrap_or_default();
-                Given::Root(Name { text, member: self.member.clone(), rooted: specifier.rooted })
+                Binding::Root(Name { text, member: self.member.clone(), rooted: specifier.rooted })
             }
         }
     }
