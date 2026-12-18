@@ -3,7 +3,7 @@ use std::fmt;
 use serde::Deserialize;
 
 /// What an architect is called: it alone says who is meant, in `after`, in a refusal and on a note.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize)]
 #[serde(transparent)]
 pub struct Name(String);
 
