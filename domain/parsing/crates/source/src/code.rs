@@ -71,7 +71,7 @@ impl Code {
         let Selection { read, left_out } = selection;
         let project =
             Project::read(Tree { root: &root.directory, paths: &read }, &languages.packs)?;
-        let suite = Suite::find(tests, languages, &read)?;
+        let suite = Suite::of(tests, languages, &read)?;
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let parsers = ThreadLocal::new();
         let file = |path: String| {
