@@ -31,7 +31,7 @@ pub(crate) fn imports(text: &Text) -> Result<Mapping> {
 
 /// `paths`, and what else says which files they are for.
 pub(crate) fn settings(text: &Text) -> Result<Mapping> {
-    let document = Document::settings(text)?;
+    let document = Document::jsonc(text)?;
     let document = document.root();
     let options = document.at("compilerOptions");
     let option = |key: &str| options.and_then(|options| options.at(key));
