@@ -7,7 +7,7 @@ use std::fmt;
 
 pub use subject::Subject;
 
-/// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `filter::Glob` is of
+/// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `path::Glob` is of
 /// paths, it is of names, packages and calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pattern(Vec<String>);

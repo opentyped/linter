@@ -1,4 +1,4 @@
-use crate::{File, Finding, Path, Refusal, glob::Glob};
+use crate::{File, Finding, Path, Refusal, path::Glob};
 
 /// The modules path globs name: each directory or file one of them matches, with all that is in it, as a layer's
 /// path names its instances. A file its language has be one with the directory of its stem is one module with it.
@@ -9,7 +9,8 @@ impl Modules {
     /// The module `file` is, or is in: nothing when no glob names one.
     #[must_use]
     pub fn of(&self, file: &File) -> Option<Path> {
-        let named = |(tried, _): &(Path, Path)| self.0.iter().any(|glob| glob.matches(tried));
+        let named =
+            |(tried, _): &(Path, Path)| self.0.iter().any(|glob| glob.matches(tried.text()));
         file.claims().into_iter().find(named).map(|(_, module)| module)
     }
 
@@ -18,7 +19,8 @@ impl Modules {
     pub fn faults(&self, files: &[File]) -> Vec<Finding> {
         let tried: Vec<Path> =
             files.iter().flat_map(File::claims).map(|(tried, _)| tried).collect();
-        let unmatched = self.0.iter().filter(|glob| !tried.iter().any(|path| glob.matches(path)));
+        let unmatched =
+            self.0.iter().filter(|glob| !tried.iter().any(|path| glob.matches(path.text())));
         unmatched.map(|glob| Finding::unmatched(&glob.to_string())).collect()
     }
 }
