@@ -4,33 +4,12 @@ use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
 use arch::Arch;
-use arch::{Catalog, Entry, Example};
+use arch::{Catalog, Example};
 use serde::Serialize;
 use source::Cache;
 use spec::Name;
 
 use crate::lock;
-
-/// Something a release has, on one line.
-#[derive(Debug, Serialize)]
-pub struct Offered {
-    /// What it is called.
-    pub name: String,
-    /// What it is about: `language` for a language.
-    pub subject: String,
-    /// What it is for.
-    pub is: String,
-}
-
-/// Each that is in `catalog`.
-pub(crate) fn list(catalog: &Catalog) -> Vec<Offered> {
-    let one = |entry: &Entry| Offered {
-        name: entry.name.clone(),
-        subject: entry.kind.to_string(),
-        is: entry.summary(),
-    };
-    catalog.entries.iter().map(one).collect()
-}
 
 /// What a rule or language says of itself, or `arch.spec` of how it is written.
 #[derive(Debug, Serialize)]

@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, Max, gaps, lock, offer, overview, place};
+use crate::{Answer, Max, catalog, gaps, lock, offer, overview, place};
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
 /// the code is another.
@@ -107,7 +107,9 @@ impl Command {
                 Answer::Checked(report)
             }
             Self::Gaps { max } => Answer::Text(gaps::answer(&open()?, *max)?),
-            Self::Catalog {} => Answer::Listed(offer::list(&Catalog::released()?)),
+            Self::Catalog {} => Answer::Catalog(
+                Catalog::released()?.entries.iter().map(catalog::Line::from).collect(),
+            ),
             Self::Describe { names } => {
                 // One of a release can be asked of where there is no spec yet.
                 let arch = Arch::find(directory, cache)?;

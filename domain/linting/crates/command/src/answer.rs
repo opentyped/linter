@@ -5,7 +5,8 @@ use arch::{Finding, Line, Report};
 use serde::Serialize;
 
 use crate::{
-    offer::{Described, Offered, Taken},
+    catalog,
+    offer::{Described, Taken},
     place::Placed,
 };
 
@@ -19,8 +20,8 @@ pub enum Answer {
     Checked(Report),
     /// Where a file belongs.
     Placed(Placed),
-    /// What a release has.
-    Listed(Vec<Offered>),
+    /// The rules and languages of the release.
+    Catalog(Vec<catalog::Line>),
     /// What something says of itself.
     Described(Vec<Described>),
     /// What became of the spec.
@@ -41,9 +42,7 @@ impl Display for Answer {
             Self::Text(text) => f.write_str(text),
             Self::Checked(found) => checked(f, found),
             Self::Placed(placed) => placed.fmt(f),
-            Self::Listed(all) => all
-                .iter()
-                .try_for_each(|one| writeln!(f, "{:<13} {:<11} {}", one.subject, one.name, one.is)),
+            Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
             Self::Described(all) => all.iter().try_for_each(|one| described(f, one)),
             Self::Taken(taken) => f.write_str(&taken.says()),
         }
