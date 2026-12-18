@@ -13,7 +13,8 @@ pub struct File {
     pub language: Option<Arc<Language>>,
     /// Whether all of it is test code.
     pub test: bool,
-    /// The line of the first part that did not parse, and is missing from the graph; 0 when all is.
+    /// The line of the first part that did not parse, and is missing from the graph; none when all
+    /// did.
     pub broken: Option<u32>,
     /// Its declarations, itself first; none when nothing is known of it.
     pub declarations: Range<u32>,
