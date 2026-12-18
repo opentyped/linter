@@ -1,9 +1,11 @@
 //! What is of layers: what one says of itself, how general it is, the files it places and what is wrong
 //! of them.
 
+mod chain;
 mod description;
 mod level;
 
+pub use chain::Chain;
 pub use description::Description;
 pub use level::{Level, UnknownLevel};
 

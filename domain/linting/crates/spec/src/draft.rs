@@ -1,9 +1,18 @@
 use std::str::FromStr;
 
 use crate::{
-    chain::Chain, check::Check, document::Document, layer::Layer, layer::Level, layers::Layers,
-    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, scope::Scope,
-    source::Source, word::Word,
+    check::Check,
+    document::Document,
+    layer::{Chain, Layer, Level},
+    layers::Layers,
+    module::Module,
+    node::Node,
+    refusal::Refusal,
+    rule::Rule,
+    rules::Rules,
+    scope::Scope,
+    source::Source,
+    word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.

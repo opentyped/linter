@@ -13,7 +13,7 @@ use anyhow::Result;
 use arch::{Arch, Setup};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use host::{Layout, Repository};
-use spec::{Chain, Glob, Instance, Layer, Spec};
+use spec::{Glob, Instance, Layer, Spec, layer::Chain};
 
 use self::{directory::Directory, extent::Extent, size::Size};
 

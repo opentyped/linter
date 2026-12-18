@@ -3,7 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::{Arch, Setup};
 use serde::{Serialize, Serializer};
-use spec::{Chain, Check, Instance, Path, Spec};
+use spec::{Check, Instance, Path, Spec, layer::Chain};
 
 /// Where a file is, or would be: the layers it is in, and what it is held to there. It is asked before the file is
 /// written, and need not be there.

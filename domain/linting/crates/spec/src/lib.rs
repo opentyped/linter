@@ -2,7 +2,6 @@
 //! apply in them. `glossary.rs` says how one is written.
 
 mod add;
-mod chain;
 mod check;
 mod claim;
 mod document;
@@ -37,7 +36,6 @@ mod vacancy;
 mod word;
 
 pub use add::{Added, add};
-pub use chain::Chain;
 pub use check::Check;
 pub use draft::Draft;
 pub use file::File;

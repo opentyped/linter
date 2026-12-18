@@ -1,8 +1,15 @@
 use std::{iter::once, slice::Iter};
 
 use crate::{
-    chain::Chain, claim::Claim, file::File, files::Files, instance::Instance, layer::Layer,
-    name::Name, overlap::Overlap, path::Path, vacancy::Vacancy,
+    claim::Claim,
+    file::File,
+    files::Files,
+    instance::Instance,
+    layer::{Chain, Layer},
+    name::Name,
+    overlap::Overlap,
+    path::Path,
+    vacancy::Vacancy,
 };
 
 /// Layers beside each other, in the order written.

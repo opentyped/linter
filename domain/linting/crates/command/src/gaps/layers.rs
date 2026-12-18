@@ -1,7 +1,7 @@
 //! What the spec leaves unsaid of its layers, a line each: `api (arch.spec:18)`.
 
 use host::Layout;
-use spec::{Chain, Layer, Spec, Vacancy};
+use spec::{Layer, Spec, Vacancy, layer::Chain};
 
 /// Each layer of `spec` that does not `describe` what it is, or of which neither it nor one around it says how
 /// general it is.
