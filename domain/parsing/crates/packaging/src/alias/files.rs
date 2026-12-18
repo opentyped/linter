@@ -32,7 +32,7 @@ impl Files {
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.
     /// Where several files say it, and not the same, it is not known.
-    pub fn find<T: PartialEq>(
+    pub fn resolve<T: PartialEq>(
         &self,
         path: &str,
         text: &str,

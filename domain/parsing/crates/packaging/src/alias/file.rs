@@ -5,7 +5,7 @@ use std::iter;
 use anyhow::{Context as _, Result};
 use word::path::{along, parent, starts};
 
-use super::{Alias, Aliases, Coverage, Location};
+use super::{Alias, Aliases, Coverage, Relative};
 use crate::pack::aliases;
 use crate::{Pack, Packages, Tree, glob::Glob};
 
@@ -58,7 +58,7 @@ impl File {
             globs.collect::<Result<_, _>>().with_context(|| path.to_owned())
         };
         let base = first(&parts, |said| said.base.as_ref());
-        let base = base.map(|(part, one)| Location::new(part.directory(), one).at(directory));
+        let base = base.map(|(part, one)| Relative::new(part.directory(), one).at(directory));
         let coverage = Coverage {
             files: first(&parts, |said| said.coverage.files.as_ref()).map(at),
             include: first(&parts, |said| said.coverage.include.as_ref()).map(globs).transpose()?,
@@ -77,8 +77,8 @@ impl File {
         directory: &str,
         base: Option<&str>,
     ) -> Aliases {
-        let path = |one: &Location| {
-            base.map_or_else(|| one.at(directory), |base| one.from(base, directory))
+        let path = |one: &Relative| {
+            base.map_or_else(|| one.at(directory), |base| one.rebased(base, directory))
         };
         let alias = |one: &aliases::Alias| {
             Alias::new(&one.name, part.locate(&one.targets).iter().map(path).collect())
@@ -150,8 +150,8 @@ impl Part {
     }
 
     /// Where `locations`, written in this file, are.
-    fn locate(&self, locations: &[aliases::Location]) -> Vec<Location> {
-        locations.iter().map(|one| Location::new(self.directory(), one)).collect()
+    fn locate(&self, locations: &[aliases::Location]) -> Vec<Relative> {
+        locations.iter().map(|one| Relative::new(self.directory(), one)).collect()
     }
 }
 

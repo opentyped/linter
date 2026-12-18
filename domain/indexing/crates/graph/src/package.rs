@@ -126,6 +126,6 @@ impl<'a> Packages<'a> {
         text: &str,
         find: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        self.aliases.get(language.definition.family())?.find(file, text, find)
+        self.aliases.get(language.definition.family())?.resolve(file, text, find)
     }
 }
