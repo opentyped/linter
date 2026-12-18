@@ -25,7 +25,7 @@ pub fn add(arch: &mut Arch, entries: &[&Entry]) -> Result<Vec<bool>> {
     }
     let spec: Draft = text.parse()?;
     for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
-        let others = spec.languages().iter().filter(|other| other.location().as_str() != entry.url);
+        let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
         for found in definitions(others, &modules) {
             let (other, language) = found?;
             ensure!(language.name != entry.name, "arch.spec has `{}` already: {other}", entry.name);

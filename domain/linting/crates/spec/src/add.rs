@@ -1,4 +1,4 @@
-use crate::{document::Document, module::Module, node::Node, reason::Reason, refusal::Refusal};
+use crate::{document::Document, module::Module, node::Node, refusal::Refusal};
 
 /// What becomes of a spec a module is named in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,17 +18,20 @@ pub enum Added {
 pub fn add(text: &str, module: Module) -> Result<Added, Refusal> {
     let document = Document::read(text)?;
     let names = |node: &Node| {
-        node.word() == module.word().as_str()
-            && node.texts().is_ok_and(|texts| texts == module.texts())
+        let texts = node.config(&|_| false).ok().and_then(|config| config.texts().ok());
+        node.word() == module.word().as_str() && texts.is_some_and(|texts| texts == module.texts())
     };
     if document.nodes().iter().any(names) {
         return Ok(Added::Already);
     }
     let anchor = module.anchors().iter().find_map(|word| document.last(*word));
-    let (more, line) = document.with_line(&module.to_string(), anchor);
+    let (more, line) = document.with_node(&module.to_string(), anchor);
     match Document::read(&more) {
         Ok(read) if read.nodes().iter().any(names) => Ok(Added::Now(more)),
-        _ => Err(Refusal::new(line, Reason::NoPlace(module.to_string()))),
+        _ => Err(Refusal::new(
+            line,
+            format!("no place for `{module}`: write it where modules are named"),
+        )),
     }
 }
 
@@ -80,8 +83,7 @@ mod tests {
     fn any_text_is_named_as_it_is() -> anyhow::Result<()> {
         let more = added("", Module::Rule("a\0b", "\"x\".wasm"))?;
         let draft = more.parse::<Draft>()?;
-        let rule =
-            draft.rules().last().map(|rule| (rule.name().as_str(), rule.location().as_str()));
+        let rule = draft.rules().last().map(|rule| (rule.name().as_str(), rule.source().as_str()));
         assert_eq!(rule, Some(("a\0b", "\"x\".wasm")), "{more}");
         Ok(())
     }

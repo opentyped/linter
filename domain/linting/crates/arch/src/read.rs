@@ -22,9 +22,8 @@ pub(crate) fn read(spec: Spec, modules: &Modules) -> Result<Repository> {
 
 /// The graph of `all` the files of a repository, in the languages `spec` names, as `modules` has them.
 fn graph(spec: &Spec, modules: &Modules, all: Vec<String>) -> Result<Graph> {
-    let ignore =
-        |path: &str| spec.ignores().iter().any(|one| one.patterns().holds(&Path::from(path)));
-    let tests = |path: &str| spec.tests().iter().any(|one| one.patterns().holds(&Path::from(path)));
+    let ignore = |path: &str| spec.ignores().iter().any(|one| one.globs().holds(&Path::from(path)));
+    let tests = |path: &str| spec.tests().iter().any(|one| one.globs().holds(&Path::from(path)));
     if let Some(inner) = all.iter().find(|path| path.ends_with('/') && !ignore(path)) {
         bail!(
             "{inner} is a Git repository of its own, so nothing was checked: have .gitignore \

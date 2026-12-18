@@ -44,7 +44,7 @@ impl Gaps {
                 layers::undescribed(&spec),
             ),
             Section::new("layers with no rule of their own", layers::unchecked(&spec)),
-            Section::new("layers where no file is", layers::unmatched(&spec, &graph)),
+            Section::new("layers where no file is", layers::vacancies(&spec, &graph)),
             Section::new("in no language of arch.spec", unread(&files)),
             Section::new(
                 "imported, and by that name neither here nor in a manifest",

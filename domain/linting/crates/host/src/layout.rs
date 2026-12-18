@@ -1,8 +1,8 @@
 use graph::{File, Graph};
-use spec::{Path, Place, Spec};
+use spec::{Instance, Path, Spec};
 
 /// Where each of the repository's files is in the spec's layers.
-pub(crate) struct Layout(Vec<Vec<Place>>);
+pub(crate) struct Layout(Vec<Vec<Instance>>);
 
 impl Layout {
     /// That of the files of `graph` in the layers of `spec`.
@@ -12,7 +12,7 @@ impl Layout {
     }
 
     /// The layers the file at `at` among the repository's files is in, outermost first.
-    pub(crate) fn of(&self, at: u32) -> &[Place] {
+    pub(crate) fn of(&self, at: u32) -> &[Instance] {
         &self.0[at as usize]
     }
 }

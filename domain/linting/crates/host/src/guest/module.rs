@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use spec::Command;
+use spec::Permission;
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker},
@@ -19,7 +19,7 @@ use crate::{
 pub(crate) struct Module {
     ready: RulePre<Guest>,
     /// What the rule's line of arch.spec lets it run.
-    permissions: Vec<Command>,
+    permissions: Vec<Permission>,
 }
 
 impl Module {
@@ -40,7 +40,7 @@ impl Module {
         };
         let ready = link().map_err(|error| told(&error));
         let ready = ready.with_context(|| Rejection::OtherVersion(name))?;
-        Ok(Self { ready, permissions: rule.commands().to_vec() })
+        Ok(Self { ready, permissions: rule.permissions().to_vec() })
     }
 
     /// Runs it as a guest in `repository`, laid out in `layout`, on `request`, where its

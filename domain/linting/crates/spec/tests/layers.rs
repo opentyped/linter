@@ -19,10 +19,7 @@ fn places_nest() -> Result<()> {
         let file =
             if path.as_str().contains("/src/") { File::Stem(path) } else { File::Plain(path) };
         let places = spec.layers().place(&file);
-        places
-            .into_iter()
-            .map(|place| (place.layer.to_string(), place.instance.to_string()))
-            .collect()
+        places.into_iter().map(|place| (place.layer.to_string(), place.path.to_string())).collect()
     };
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
     let server = pair("apps", "apps/server");

@@ -1,6 +1,6 @@
 use kdl::KdlDocument;
 
-use crate::{line::Line, node::Node, reason::Reason, refusal::Refusal, word::Word};
+use crate::{line::Line, node::Node, refusal::Refusal, word::Word};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]
@@ -20,7 +20,7 @@ impl<'a> Document<'a> {
             let problem = error.diagnostics.first();
             let line = Line::at(text, problem.map_or(0, |problem| problem.span.offset()));
             let said = problem.map_or_else(|| error.to_string(), ToString::to_string);
-            Refusal::new(line, Reason::Kdl(said))
+            Refusal::new(line, said)
         })?;
         Ok(Self { kdl, text })
     }
@@ -40,14 +40,15 @@ impl<'a> Document<'a> {
         self.nodes().into_iter().rfind(|node| node.word() == word.as_str())
     }
 
-    /// Its text with `line` after `after`, or first; and the line it is on. It goes after the whole of `after`: what
-    /// it holds inside, the lines it goes on to with `\`, and a comment at its end. All else stays as it was.
-    pub(crate) fn with_line(&self, line: &str, after: Option<Node>) -> (String, Line) {
-        let Some(node) = after else {
-            return (format!("{line}\n{}", self.text), Line::at(self.text, 0));
+    /// Its text with `node`, a node as text, after `after`, or first; and the line it is on. It goes after the whole
+    /// of `after`: what it holds inside, the lines it goes on to with `\`, and a comment at its end. All else stays
+    /// as it was.
+    pub(crate) fn with_node(&self, node: &str, after: Option<Node>) -> (String, Line) {
+        let Some(after) = after else {
+            return (format!("{node}\n{}", self.text), Line::at(self.text, 0));
         };
-        let end = node.end();
-        let more = format!("{}\n{line}{}", &self.text[..end], &self.text[end..]);
+        let end = after.end();
+        let more = format!("{}\n{node}{}", &self.text[..end], &self.text[end..]);
         let at = Line::at(&more, end + 1);
         (more, at)
     }

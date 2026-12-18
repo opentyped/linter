@@ -6,7 +6,7 @@ pub(crate) enum Section {
     /// `rule` and `architect`.
     Rules,
     /// `tests` and `ignore`.
-    Paths,
+    Scopes,
     /// The checks.
     Checks,
     /// `layer`.

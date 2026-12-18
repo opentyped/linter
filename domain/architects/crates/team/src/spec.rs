@@ -32,10 +32,10 @@ impl Spec {
     pub(crate) fn find(directory: &std::path::Path, cache: &Cache) -> Result<Option<Self>> {
         let Some(arch) = Arch::find(directory, cache)? else { return Ok(None) };
         let spec = arch.spec()?;
-        let architects = spec.architects().iter().map(|it| Path::from(it.location().as_str()));
+        let architects = spec.architects().iter().map(|it| Path::from(it.as_str()));
         let architects = architects.collect();
         let checks = spec.checks().iter().map(|it| Rule::from(it.rule().as_str())).collect();
-        let running = spec.rules().iter().filter(|it| !it.commands().is_empty());
+        let running = spec.rules().iter().filter(|it| !it.permissions().is_empty());
         let running = running.map(|it| Rule::from(it.name().as_str())).collect();
         Ok(Some(Self { arch, architects, checks, running, problems: OnceLock::new() }))
     }

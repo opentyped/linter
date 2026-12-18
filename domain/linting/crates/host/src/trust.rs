@@ -12,6 +12,6 @@ pub enum Trust {
 impl Trust {
     /// Whether it lets `rule` be asked.
     pub(crate) fn lets(self, rule: &Rule) -> bool {
-        self == Self::Programs || rule.commands().is_empty()
+        self == Self::Programs || rule.permissions().is_empty()
     }
 }

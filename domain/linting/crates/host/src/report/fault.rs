@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use graph::{File, Graph, Suppression};
-use spec::{Chain, Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
+use spec::{
+    Chain, Check, Files, Globs, Layer, Path, Permission, Rule, Scope, Source, Spec, Vacancy,
+};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -20,13 +22,13 @@ pub(crate) enum Fault<'a> {
     /// A glob of `ignore`, `tests` or an `except` that covers nothing.
     UnusedGlob { line: spec::Line, glob: &'a str },
     /// A language no file is in: its name, and where the spec names it.
-    UnusedLanguage { name: &'a str, language: &'a Language },
+    UnusedLanguage { name: &'a str, language: &'a Source },
     /// A rule no check uses.
     UnusedRule(&'a Rule),
-    /// A command a rule may run, and never asks for.
-    UnusedPermission { rule: &'a Rule, permission: &'a Command },
+    /// A permission a rule has to run a command, and never uses.
+    UnusedPermission { rule: &'a Rule, permission: &'a Permission },
     /// An `except` that names a code file, which can say so itself.
-    ExceptNamesCodeFile { except: &'a Except, file: &'a str },
+    ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
     /// A `linter:allow` comment that names no rule.
     CommentWithoutRule(&'a File, &'a Suppression),
     /// A `linter:allow` comment that names a rule arch.spec has not.
@@ -71,13 +73,11 @@ impl<'a> Fault<'a> {
 
     /// The paths of the layers of `spec` where no file of `graph` is.
     pub(crate) fn empty_layer_paths(spec: &'a Spec, graph: &'a Graph) -> Vec<Self> {
-        let layers = spec.layers();
         let files: Files = graph.files.iter().map(locate).collect();
-        let empty = layers.unmatched(&files).into_iter().filter_map(|unmatched| {
-            let layer = layers.get(&unmatched.layer)?;
-            Some(Self::EmptyLayerPath { layer, path: unmatched.pattern.as_str() })
-        });
-        empty.collect()
+        let vacancies = spec.layers().vacancies(&files).into_iter();
+        vacancies
+            .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
+            .collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`
@@ -87,15 +87,15 @@ impl<'a> Fault<'a> {
         let files: Vec<Path> = graph.files.iter().map(|file| Path::from(&*file.path)).collect();
         let of_ignore = spec.ignores().iter();
         let of_ignore =
-            of_ignore.flat_map(|one| Self::unmatched(one.patterns(), one.line(), &left_out));
+            of_ignore.flat_map(|one| Self::unmatched(one.globs(), one.line(), &left_out));
         let of_tests = spec.tests().iter();
-        let of_tests = of_tests.flat_map(|one| Self::unmatched(one.patterns(), one.line(), &files));
+        let of_tests = of_tests.flat_map(|one| Self::unmatched(one.globs(), one.line(), &files));
         of_ignore.chain(of_tests).collect()
     }
 
-    /// The globs of `patterns`, a line of the spec at `line`, that match none of `paths`.
-    pub(crate) fn unmatched(patterns: &'a Patterns, line: spec::Line, paths: &[Path]) -> Vec<Self> {
-        let unmatched = patterns.unmatched(paths).into_iter();
+    /// The globs of `globs`, a line of the spec at `line`, that match none of `paths`.
+    pub(crate) fn unmatched(globs: &'a Globs, line: spec::Line, paths: &[Path]) -> Vec<Self> {
+        let unmatched = globs.unused(paths).into_iter();
         unmatched.map(|glob| Self::UnusedGlob { line, glob: glob.as_str() }).collect()
     }
 
@@ -129,8 +129,9 @@ impl<'a> Fault<'a> {
             if runs.is_empty() {
                 continue;
             }
-            let is_used = |command: &&Command| runs.iter().any(|run| run.used.contains(command));
-            let unused = rule.commands().iter().filter(|command| !is_used(command));
+            let is_used =
+                |permission: &&Permission| runs.iter().any(|run| run.used.contains(permission));
+            let unused = rule.permissions().iter().filter(|permission| !is_used(permission));
             faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
         }
         faults
@@ -141,7 +142,7 @@ impl<'a> Fault<'a> {
         let code = graph.files.iter().filter(|file| file.language.is_some());
         let named = code.flat_map(|file| {
             let excepts = spec.checks().iter().flat_map(Check::excepts);
-            let named = excepts.filter(|except| except.patterns().names(&Path::from(&*file.path)));
+            let named = excepts.filter(|except| except.globs().names(&Path::from(&*file.path)));
             named.map(|except| Self::ExceptNamesCodeFile { except, file: &file.path })
         });
         named.collect()

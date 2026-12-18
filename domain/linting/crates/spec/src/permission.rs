@@ -2,10 +2,10 @@ use std::fmt::{self, Display, Formatter};
 
 /// What a rule may run: a program, and the words its arguments start with, apart by spaces.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Command(String);
+pub struct Permission(String);
 
-impl Command {
-    /// `text` as a command; none when it is blank.
+impl Permission {
+    /// `text` as a permission; none when it is blank.
     #[must_use]
     pub fn read(text: &str) -> Option<Self> {
         (!text.trim().is_empty()).then(|| Self(text.to_owned()))
@@ -20,7 +20,7 @@ impl Command {
 }
 
 /// As the spec writes it.
-impl Display for Command {
+impl Display for Permission {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(&self.0)
     }

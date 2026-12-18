@@ -10,7 +10,7 @@ pub(crate) mod run;
 
 use std::sync::Arc;
 
-use spec::Command;
+use spec::Permission;
 use wasmtime::component::{HasSelf, Linker, ResourceTable};
 use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
@@ -34,7 +34,7 @@ impl Guest {
     pub(crate) fn new(
         repository: &Arc<Repository>,
         layout: &Arc<Layout>,
-        permissions: &[Command],
+        permissions: &[Permission],
     ) -> wasmtime::Result<Self> {
         let root = repository.root.clone();
         let mut wasi = WasiCtxBuilder::new();
@@ -59,7 +59,7 @@ impl Guest {
     }
 
     /// The permissions that let a command it asked for.
-    pub(crate) fn used(self) -> Vec<Command> {
+    pub(crate) fn used(self) -> Vec<Permission> {
         self.shell.used()
     }
 }

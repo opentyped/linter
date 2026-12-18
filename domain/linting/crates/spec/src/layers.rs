@@ -1,8 +1,8 @@
 use std::{iter::once, slice::Iter};
 
 use crate::{
-    chain::Chain, file::File, files::Files, layer::Layer, name::Name, overlap::Overlap, path::Path,
-    place::Place, unmatched::Unmatched,
+    chain::Chain, claim::Claim, file::File, files::Files, instance::Instance, layer::Layer,
+    name::Name, overlap::Overlap, path::Path, vacancy::Vacancy,
 };
 
 /// Layers beside each other, in the order written.
@@ -10,43 +10,41 @@ use crate::{
 pub struct Layers<'a>(&'a [Layer]);
 
 impl<'a> Layers<'a> {
-    /// The one called `name`.
-    #[must_use]
-    pub fn find(self, name: &Name) -> Option<&'a Layer> {
-        self.0.iter().find(|layer| layer.name() == name)
-    }
-
     /// The one of `chain`, at any depth.
     #[must_use]
     pub fn get(self, chain: &Chain) -> Option<&'a Layer> {
-        let (last, around) = chain.names().split_last()?;
-        let layers =
-            around.iter().try_fold(self, |layers, name| Some(Self(layers.find(name)?.inner())))?;
-        layers.find(last)
-    }
-
-    /// The layers `file` is in, the outermost first. Those beside each other are tried in the order written, and
-    /// the first that claims it holds it; those inside it are tried on its path below the instance.
-    #[must_use]
-    pub fn place(self, file: &File) -> Vec<Place> {
-        self.place_below(file, &Path::default())
-    }
-
-    fn place_below(self, file: &File, base: &Path) -> Vec<Place> {
-        let Some((layer, instance)) =
-            self.0.iter().find_map(|layer| Some((layer, layer.claim(file)?)))
-        else {
-            return Vec::new();
+        let walk = |(layers, _): (&'a [Layer], _), name: &Name| {
+            let layer = layers.iter().find(|layer| layer.name() == name)?;
+            Some((layer.inner(), Some(layer)))
         };
-        let place = Place {
+        chain.names().iter().try_fold((self.0, None), walk)?.1
+    }
+
+    /// Those that claim `file`, in the order written, each with its claim.
+    fn claims(self, file: &File) -> impl Iterator<Item = (&'a Layer, Claim)> {
+        self.0.iter().filter_map(|layer| Some((layer, layer.claim(file)?)))
+    }
+
+    /// The instances of layers `file` is in, the outermost first. Those beside each other are tried in the order
+    /// written, and the first that claims it holds it; those inside it are tried on its path below the instance.
+    #[must_use]
+    pub fn place(self, file: &File) -> Vec<Instance> {
+        self.place_below(file, &Chain::default(), &Path::default())
+    }
+
+    /// The same, of these layers inside those of `around`, whose instance is at `base`.
+    fn place_below(self, file: &File, around: &Chain, base: &Path) -> Vec<Instance> {
+        let Some((layer, claim)) = self.claims(file).next() else { return Vec::new() };
+        let instance = Instance {
+            around: around.clone(),
             layer: layer.name().clone(),
-            instance: base.join(&instance.path),
+            path: base.join(&claim.path),
             level: layer.level(),
         };
-        let inner = file
-            .within(&instance)
-            .map(|below| Self(layer.inner()).place_below(&below, &place.instance));
-        once(place).chain(inner.into_iter().flatten()).collect()
+        let inner = file.within(&claim).map(|below| {
+            Self(layer.inner()).place_below(&below, &instance.chain(), &instance.path)
+        });
+        once(instance).chain(inner.into_iter().flatten()).collect()
     }
 
     /// For each of `files`, the first two layers beside each other that both claim it, going down the layers that
@@ -61,35 +59,30 @@ impl<'a> Layers<'a> {
     }
 
     fn overlap(self, file: &File, around: &Chain) -> Option<(Chain, Chain)> {
-        let mut claims = self.0.iter().filter_map(|layer| Some((layer, layer.claim(file)?)));
-        let (first, instance) = claims.next()?;
+        let mut claims = self.claims(file);
+        let (first, claim) = claims.next()?;
         let chain = around.plus(first.name());
         if let Some((second, _)) = claims.next() {
             return Some((chain, around.plus(second.name())));
         }
-        Self(first.inner()).overlap(&file.within(&instance)?, &chain)
+        Self(first.inner()).overlap(&file.within(&claim)?, &chain)
     }
 
     /// The paths of these layers, and of those inside them, that claim none of `files`. Each layer is taken as if it
     /// were alone: what one before it holds counts. Inside a layer only the files it claims count, below their
     /// instances; inside one that claims none, nothing is told.
     #[must_use]
-    pub fn unmatched(self, files: &Files) -> Vec<Unmatched<'a>> {
-        self.unmatched_in(files, &Chain::default())
-    }
-
-    fn unmatched_in(self, files: &Files, around: &Chain) -> Vec<Unmatched<'a>> {
+    pub fn vacancies(self, files: &Files) -> Vec<Vacancy<'a>> {
         let mut all = Vec::new();
         for layer in self.0 {
-            let chain = around.plus(layer.name());
-            let idle = layer.patterns().into_iter().filter(|pattern| !files.matched_by(pattern));
-            all.extend(idle.map(|pattern| Unmatched { layer: chain.clone(), pattern }));
+            let vacant = layer.globs().into_iter().filter(|glob| !files.matched_by(glob));
+            all.extend(vacant.map(|glob| Vacancy { layer, glob }));
             let claims: Vec<_> =
                 files.into_iter().filter_map(|file| Some((file, layer.claim(file)?))).collect();
             if !claims.is_empty() {
                 let below: Files =
-                    claims.iter().filter_map(|(file, instance)| file.within(instance)).collect();
-                all.extend(Self(layer.inner()).unmatched_in(&below, &chain));
+                    claims.iter().filter_map(|(file, claim)| file.within(claim)).collect();
+                all.extend(Self(layer.inner()).vacancies(&below));
             }
         }
         all
@@ -99,17 +92,26 @@ impl<'a> Layers<'a> {
     /// All of them for the top, and none for a chain that is not there.
     #[must_use]
     pub fn inside(self, chain: &Chain) -> Vec<Chain> {
-        let found = chain
-            .names()
-            .iter()
-            .try_fold(self, |layers, name| Some(Self(layers.find(name)?.inner())));
-        found.map(|layers| layers.chains(&Chain::default())).unwrap_or_default()
+        let layers = match chain.names() {
+            [] => Some(self),
+            _ => self.get(chain).map(|layer| Self(layer.inner())),
+        };
+        let all = layers.map(Self::all).unwrap_or_default();
+        all.into_iter().map(|(chain, _)| chain).collect()
     }
 
-    fn chains(self, around: &Chain) -> Vec<Chain> {
+    /// Every layer, each with its chain from here and followed by those inside it.
+    #[must_use]
+    pub fn all(self) -> Vec<(Chain, &'a Layer)> {
+        self.all_in(&Chain::default())
+    }
+
+    /// The same, of these layers inside those of `around`.
+    fn all_in(self, around: &Chain) -> Vec<(Chain, &'a Layer)> {
         let each = |layer: &'a Layer| {
             let chain = around.plus(layer.name());
-            once(chain.clone()).chain(Self(layer.inner()).chains(&chain)).collect::<Vec<_>>()
+            let inside = Self(layer.inner()).all_in(&chain);
+            once((chain, layer)).chain(inside).collect::<Vec<_>>()
         };
         self.0.iter().flat_map(each).collect()
     }

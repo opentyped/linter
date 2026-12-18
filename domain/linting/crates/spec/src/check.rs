@@ -1,6 +1,6 @@
 use config::Config;
 
-use crate::{chain::Chain, except::Except, line::Line, name::Name, node::Node, refusal::Refusal};
+use crate::{chain::Chain, line::Line, name::Name, node::Node, refusal::Refusal, scope::Scope};
 
 /// A line a rule judges: the rule's name, what the line gives it, the layers around it, and where it does not hold.
 #[derive(Clone, Debug)]
@@ -9,7 +9,7 @@ pub struct Check {
     config: Config,
     chain: Chain,
     written: String,
-    excepts: Vec<Except>,
+    excepts: Vec<Scope>,
     line: Line,
 }
 
@@ -24,7 +24,7 @@ impl Check {
         // The `except` lines are the spec's, and not the rule's: those inside the others are.
         let config = node.config(&|inner| !is_except(inner))?;
         let excepts = node.inside().into_iter().filter(|inner| is_except(*inner));
-        let excepts = excepts.map(Except::read).collect::<Result<_, _>>()?;
+        let excepts = excepts.map(Scope::justified).collect::<Result<_, _>>()?;
         let (rule, written) = (Name::from(node.word()), node.written().to_owned());
         Ok(Self { rule, config, chain: chain.clone(), written, excepts, line: node.line() })
     }
@@ -55,7 +55,7 @@ impl Check {
 
     /// Where it does not hold.
     #[must_use]
-    pub fn excepts(&self) -> &[Except] {
+    pub fn excepts(&self) -> &[Scope] {
         &self.excepts
     }
 
