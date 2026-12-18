@@ -1301,6 +1301,8 @@ dependencies = [
  "ts-rs",
  "wasmtime",
  "wasmtime-wasi",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
  "word",
 ]
 

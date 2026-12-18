@@ -1,4 +1,4 @@
-package opentyped:linter@0.2.0;
+package opentyped:linter@0.3.0;
 
 /// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
 interface files {
