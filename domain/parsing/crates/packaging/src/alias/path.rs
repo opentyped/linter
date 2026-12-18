@@ -7,12 +7,12 @@ use crate::pack::aliases;
 /// A path an alias file writes, as it is written: from the file that writes it, or from the file
 /// that asks, which may be one that extends it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Relative {
+pub(crate) enum Path {
     Writer { directory: String, text: String },
     Asker(String),
 }
 
-impl Relative {
+impl Path {
     /// What `location` says, written in a file in `directory`.
     pub(crate) fn new(directory: &str, location: &aliases::Location) -> Self {
         match location {
