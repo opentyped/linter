@@ -142,7 +142,7 @@ impl Architect {
     /// When it is not one, or a skill is not to be had.
     pub fn parse(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self> {
         let definition: Definition = serde_saphyr::from_str(text)?;
-        let Definition { name, done, brief, writes, skills, .. } = &definition;
+        let Definition { name, done, brief, writes, reads, skills, after, .. } = &definition;
         let held = done.is_held() || writes.is_empty();
         ensure!(held, "`{name}` changes files, and does not say when it is done");
         ensure!(!brief.trim().is_empty(), "`{name}` has nothing to do");
@@ -150,11 +150,29 @@ impl Architect {
         for path in writes {
             own.add(GlobBuilder::new(path).literal_separator(true).build()?);
         }
+        for path in reads {
+            GlobBuilder::new(path).literal_separator(true).build()?;
+        }
         let read = |name: &String| {
             let text = skill(name).with_context(|| format!("the skill `{name}`"))?;
             Ok(Skill { text })
         };
         let knows = skills.iter().map(read).collect::<Result<_>>()?;
+        let last = definition.is_last();
+        ensure!(
+            !last || after.len() == 1,
+            "`{name}` comes after all the others, and after some by name"
+        );
+        let sums = !last || writes.is_empty() && reads.is_empty() && !done.is_held();
+        ensure!(
+            sums,
+            "`{name}` sums up what the others said, and changes, reads or says when it is done"
+        );
+        let notes = !writes.is_empty() || reads.is_empty() && !done.is_held();
+        ensure!(
+            notes,
+            "`{name}` changes nothing, and reads only some files or says when it is done"
+        );
         Ok(Self { knows, own: own.build()?, definition })
     }
 

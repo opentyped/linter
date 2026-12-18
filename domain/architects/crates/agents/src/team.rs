@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, anyhow, ensure};
 use arch::{Accepted, Arch, Programs};
 use include_dir::{Dir, include_dir};
 use source::{Cache, Files};
@@ -43,7 +43,12 @@ impl Team {
         let mut all = Vec::new();
         if let Some(arch) = &arch {
             for Spoken { path, .. } in &arch.kept.spec()?.architects {
-                all.push(own(arch, path)?);
+                let one = own(arch, path)?;
+                let name = &one.definition.name;
+                let taken = all.iter().any(|other: &Architect| other.definition.name == *name);
+                let refused = || anyhow!("another architect of the spec is called `{name}`");
+                ensure!(!taken, refused().context(path.clone()));
+                all.push(one);
             }
         }
         for file in AGENTS.files() {
