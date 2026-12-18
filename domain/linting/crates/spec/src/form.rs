@@ -57,10 +57,10 @@ impl Form {
     /// Adds `node`, `depth` blocks in, with what is `above` it.
     fn node(&mut self, node: &KdlNode, above: &str, depth: usize) {
         self.comments(above, depth);
-        let line = words(node).join(" ");
-        let indent = INDENT.repeat(depth);
-        self.start(&wrapped(&words(node), &indent));
+        let (head, indent) = (words(node), INDENT.repeat(depth));
+        self.start(&wrapped(&head, &indent));
         if let Some(children) = node.children() {
+            let line = head.join(" ");
             match inline(children).filter(|it| indent.len() + line.len() + it.len() + 4 <= WIDE) {
                 Some(inner) => self.text.extend([" { ", &inner, " }"]),
                 None if children.nodes().is_empty() => self.text.push_str(" {}"),
@@ -153,6 +153,7 @@ fn wrapped(words: &[String], indent: &str) -> String {
     out
 }
 
+/// `entry` as written: its value, after its name and `=` when it is a property.
 fn entry_text(entry: &KdlEntry) -> String {
     let value =
         entry.format().map_or_else(|| entry.value().to_string(), |it| it.value_repr.clone());

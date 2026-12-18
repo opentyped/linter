@@ -1,5 +1,5 @@
-//! What is of layers: what one says of itself, how general it is, the files it places and what is wrong
-//! of them.
+//! A layer, and what is of layers: what one says of itself and how general it is, the chain that names it, the
+//! files layers place and the instances they place them in, and the overlaps and vacancies found among those files.
 
 mod chain;
 mod claim;
