@@ -1,12 +1,14 @@
-//! A module, with what it must be.
+//! A module, with what it must be; and what a lock says each must be.
 
-use anyhow::{Result, ensure};
+use std::collections::BTreeMap;
 
-use super::{Address, Cache, Location, Sha256};
-use crate::Root;
+use anyhow::{Context as _, Result, ensure};
+
+use super::Location;
+use crate::{Address, Cache, Root, Sha256};
 
 /// A module, with the SHA-256 it must have.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Pin {
     /// A file, by its path from the root or from `/`, which has to be `sha256` where that is given.
     File {
@@ -51,5 +53,32 @@ impl Pin {
             ensure!(*given == found, "{path} is not {given}, but {found}");
         }
         Ok(bytes)
+    }
+}
+
+/// The SHA-256 each address must have, as a lock says.
+#[derive(Debug)]
+pub struct PinMap(BTreeMap<Address, Sha256>);
+
+impl PinMap {
+    /// The module at `location`: one at an address as it is locked, a file as it is.
+    ///
+    /// # Errors
+    ///
+    /// When it is at an address that is not locked.
+    pub fn pin(&self, location: Location) -> Result<Pin> {
+        let sha256 = match &location {
+            Location::File(_) => None,
+            Location::Address(address) => self.0.get(address).copied(),
+        };
+        let told = location.to_string();
+        Pin::new(location, sha256).with_context(|| format!("{told} is not locked"))
+    }
+}
+
+/// Each address with what it must be.
+impl FromIterator<(Address, Sha256)> for PinMap {
+    fn from_iter<T: IntoIterator<Item = (Address, Sha256)>>(iter: T) -> Self {
+        Self(iter.into_iter().collect())
     }
 }

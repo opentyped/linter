@@ -1,7 +1,5 @@
 //! The directory the paths of who asks are said from.
 
-mod excerpt;
-
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -10,11 +8,10 @@ use std::{
 use anyhow::{Context as _, Result, ensure};
 use lang::Lines;
 
-pub use self::excerpt::Excerpt;
-use crate::Repository;
+use crate::{Excerpt, Repository};
 
 /// The directory the paths of who asks are said from, and where in it they are.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Root {
     /// Where it is.
     pub directory: PathBuf,
@@ -29,7 +26,7 @@ impl Root {
     /// # Errors
     ///
     /// When there is no `here`.
-    pub fn find(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
+    pub fn nearest(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
         let here = here.canonicalize().with_context(|| here.display().to_string())?;
         // What is in no repository has no edge.
         let top = Repository::open(&here).ok().map(|repository| repository.top().to_owned());

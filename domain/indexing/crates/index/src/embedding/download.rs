@@ -1,15 +1,13 @@
 use anyhow::{Context as _, Result};
-use serde::Deserialize;
 use source::{Address, Cache};
 
 /// One of a model's files, to be downloaded: where it is fetched from, and what it must be.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub(crate) struct Download {
     /// Where it is.
-    url: String,
+    pub(super) url: &'static str,
     /// Its SHA-256, in hex.
-    sha256: String,
+    pub(super) sha256: &'static str,
 }
 
 impl Download {

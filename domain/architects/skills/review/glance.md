@@ -7,6 +7,24 @@ The path is read whole, as a URL is: from the top of the repository down to the 
 order/line.rs`, and in the code as it is written where it is used, `shop::order::Line`. Each must make sense at the
 first look, as one address of one thing.
 
+Every part of a path is a sub-concept of the part before it, in the parent's own words. A concept known to the field
+brings its own vocabulary, and a child is one of its words, in one of four ways:
+
+- a part of it: a catalog has records; an order has lines;
+- a kind of it: a card catalog is a catalog; a refund is a payment;
+- what is done with it, in its field's word: a catalog is searched; an order is paid;
+- what it gives: a search gives hits; a payment gives a receipt.
+
+A child that is none of these comes from another world, and the reader has to invent the bridge: `catalog/answer`
+joins a library's catalog to a conversation, though nobody says a catalog has answers; `catalog/search` and
+`catalog/hit` need no bridge. Where the word comes from shows where it belongs: question and answer, request and
+reply are how a caller talks to the program, words of its surface, and live in the app that speaks them; inside the
+domain a thing is named for what it does, not for who calls it.
+
+The first part of a package, its name, has no parent in the code to be a sub-concept of: it is the parent, and
+names a field, a body of knowledge with words of its own, large enough to hold many children. A name that is itself
+a word of some field, `header` for the first lines of an HTTP message, is the child of a package nobody named.
+
 A path that reads well:
 
 - Reads as a phrase, from the outside in, and the phrase is true: `shop/order/line.rs` is a line of an order of the

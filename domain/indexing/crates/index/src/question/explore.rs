@@ -8,7 +8,7 @@ use crate::{
     Index,
     answer::{
         self,
-        exploration::{Code, Exploration, File, Piece, Reference},
+        exploration::{Code, Exploration, Piece, Reference},
     },
 };
 
@@ -18,33 +18,18 @@ const LINES: u32 = 60;
 /// How many characters of code an exploration gives at most: more at once is not read.
 const ROOM: usize = 24_000;
 
-/// `found`, with its code as far as there is room for it, by file, the files by the first found in each and
-/// each file in its order; and how it hangs together.
+/// `found`, with its code as far as there is room for it, by file; and how it hangs together.
 pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration> {
+    let whole: Vec<&Declaration> = found.iter().filter(|one| is_whole(one, found)).collect();
     let mut budget = Budget { left: ROOM };
-    let sized: Vec<(&Declaration, bool)> =
-        found.iter().map(|one| (one, is_whole(one, found))).collect();
-    // What is in something given whole is given with it.
-    let held = |one: &Declaration| sized.iter().any(|(it, whole)| *whole && it.holds(one));
-    // The room is taken the most first.
     let mut pieces = Vec::new();
-    for &(one, whole) in sized.iter().filter(|(one, _)| !held(one)) {
+    // What is in something given whole is given with it; the room is taken the most first.
+    for one in found.iter().filter(|one| !whole.iter().any(|it| it.holds(one))) {
         let subject = Subject::new(index, one.clone());
-        let code = if whole { budget.take(subject.code()?) } else { Code::Members };
+        let code = if whole.contains(&one) { budget.take(subject.code()?) } else { Code::Members };
         pieces.push((one, piece(&subject, code)?));
     }
-    // A file comes where the first given of it comes; of two in a file, the one declared first has the lesser id.
-    let given: Vec<&str> = pieces.iter().map(|(one, _)| one.path.as_str()).collect();
-    let rank = |path: &str| given.iter().position(|it| *it == path);
-    pieces.sort_by_key(|(one, _)| (rank(&one.path), one.id));
-    let mut files: Vec<File> = Vec::new();
-    for (one, piece) in pieces {
-        match files.last_mut().filter(|file| file.path == one.path) {
-            Some(file) => file.pieces.push(piece),
-            None => files.push(File { path: one.path.clone(), pieces: vec![piece] }),
-        }
-    }
-    Ok(Exploration { files, references: references(index, found)? })
+    Ok(Exploration::new(pieces, references(index, found)?))
 }
 
 /// Whether all of `one` is given: what is long is told by what in it was found.

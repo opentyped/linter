@@ -9,7 +9,10 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use lang::Definition;
-use source::{Cache, Files, Location, PinMap, Repository, Root, Sha256};
+use source::{
+    Cache, Entries, Repository, Root, Sha256,
+    wasm::{Location, PinMap},
+};
 use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
@@ -49,8 +52,8 @@ impl Arch {
     ///
     /// When its spec cannot be read, or is where it was before 0.1.4.
     pub fn find(directory: &Path, cache: &Cache) -> Result<Option<Self>> {
-        let Some(root) = Root::find(directory, |above| above.join(Spec::FILE).is_file())? else {
-            let old = Root::find(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
+        let Some(root) = Root::nearest(directory, |above| above.join(Spec::FILE).is_file())? else {
+            let old = Root::nearest(directory, |above| above.join(OLD_SPEC).is_file())?.is_some();
             ensure!(!old, "{OLD_SPEC} is in arch/ since 0.1.4: `linter upgrade` moves it");
             return Ok(None);
         };
@@ -69,11 +72,11 @@ impl Arch {
         let directory =
             directory.canonicalize().with_context(|| directory.display().to_string())?;
         let has_spec = |above: &Path| above.join(Spec::FILE).exists();
-        if let Some(Root { directory: root, .. }) = Root::find(&directory, has_spec)? {
+        if let Some(Root { directory: root, .. }) = Root::nearest(&directory, has_spec)? {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }
-        let Files { all, .. } = Repository::open(&directory)?.files(&directory)?;
+        let Entries { all, .. } = Repository::open(&directory)?.entries(&directory)?;
         let text = beginning(&all, catalog)?;
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };

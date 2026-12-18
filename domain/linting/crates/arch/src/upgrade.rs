@@ -26,7 +26,7 @@ pub fn upgrade(directory: &Path) -> Result<bool> {
     let is_old = |above: &Path| {
         above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !is_arch(above)
     };
-    let Some(Root { directory, .. }) = Root::find(directory, is_old)? else { return Ok(false) };
+    let Some(Root { directory, .. }) = Root::nearest(directory, is_old)? else { return Ok(false) };
     fs::create_dir_all(directory.join("arch"))?;
     for (from, to) in MOVES.iter().filter(|(from, _)| directory.join(from).is_file()) {
         fs::rename(directory.join(from), directory.join(to)).with_context(|| (*from).to_owned())?;

@@ -1,14 +1,14 @@
-//! A Git working tree: where its top is, and which files it has.
+//! A Git working tree: where its top is, and what it lists.
 
+mod entries;
 mod entry;
-mod files;
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 use git2::{Status, StatusOptions};
 
-pub use self::{entry::Entry, files::Files};
+pub use self::{entries::Entries, entry::Entry};
 
 /// A Git working tree.
 pub struct Repository {
@@ -37,12 +37,12 @@ impl Repository {
         &self.top
     }
 
-    /// Its files under `directory`, by their paths from there.
+    /// What it lists under `directory`, by their paths from there.
     ///
     /// # Errors
     ///
     /// When `directory` is not there, or is not in it.
-    pub fn files(&self, directory: &Path) -> Result<Files> {
+    pub fn entries(&self, directory: &Path) -> Result<Entries> {
         let directory =
             &directory.canonicalize().with_context(|| directory.display().to_string())?;
         let mut options = StatusOptions::new();
@@ -50,12 +50,12 @@ impl Repository {
         options.include_unmodified(true).exclude_submodules(true);
         let statuses = self.git.statuses(Some(&mut options))?;
         let below = directory.strip_prefix(&self.top)?;
-        let mut files = Files::default();
+        let mut entries = Entries::default();
         for entry in &statuses {
             let Some(one) = Entry::listed(directory, below, entry.path_bytes()) else { continue };
-            files.add(one, entry.status().contains(Status::WT_NEW));
+            entries.add(one, entry.status().contains(Status::WT_NEW));
         }
-        files.sort();
-        Ok(files)
+        entries.sort();
+        Ok(entries)
     }
 }

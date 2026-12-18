@@ -1,11 +1,10 @@
 //! Code that was installed or built, not written here: reading it would take the time of all
 //! of it, to say what is wrong with somebody else's.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
 use word::path::within;
 
-use super::mark::Mark;
 use crate::{Languages, Root};
 
 /// A directory of code that was installed or built, not written here.
@@ -45,5 +44,41 @@ impl Installation {
     #[must_use]
     pub fn holds(&self, path: &str) -> bool {
         within(&self.directory, path)
+    }
+}
+
+/// What marks a directory as installed, as a language writes it: `deps` is one of that name,
+/// `deps/list.txt` one of that name with that file in it, `*/deps.txt` any with that file.
+enum Mark<'a> {
+    /// A directory of that name.
+    Name(&'a str),
+    /// A directory with a file in it.
+    File {
+        /// The name of the directory; none for any.
+        name: Option<&'a str>,
+        /// The file.
+        file: &'a str,
+    },
+}
+
+impl<'a> Mark<'a> {
+    /// The one `text` writes.
+    fn parse(text: &'a str) -> Self {
+        match text.split_once('/') {
+            None => Self::Name(text),
+            Some((name, file)) => Self::File { name: Some(name).filter(|name| *name != "*"), file },
+        }
+    }
+
+    /// Whether it marks `directory`, from `root`. The file is looked for on disk: Git may ignore
+    /// it.
+    fn marks(&self, root: &Path, directory: &str) -> bool {
+        let named = |name: &str| directory.rsplit('/').next() == Some(name);
+        match *self {
+            Self::Name(name) => named(name),
+            Self::File { name, file } => {
+                name.is_none_or(named) && root.join(directory).join(file).is_file()
+            }
+        }
     }
 }

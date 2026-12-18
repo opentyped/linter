@@ -17,20 +17,6 @@ impl Note {
         let gone = !declared.iter().any(|one| one.qualified == note.qualified);
         Self { note, gone }
     }
-
-    /// It, as it is shown with what it is on: `ada on save: rounds down`, or `ada: …` on a file.
-    pub(crate) fn line(&self) -> String {
-        let store::Note { qualified, author, text, .. } = &self.note;
-        match qualified.as_str() {
-            "" => format!("{author}: {text}"),
-            _ => format!("{author} on {qualified}: {text}"),
-        }
-    }
-
-    /// Each of `notes` as its line, as they are given with what they are on.
-    pub(crate) fn lines<S: Serializer>(notes: &[Self], serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(notes.iter().map(Self::line))
-    }
 }
 
 impl Serialize for Note {
@@ -51,4 +37,9 @@ impl Display for Note {
         let gone = if self.gone { " (it is there no more)" } else { "" };
         write!(f, "{}{gone}\n  {author}: {text}", self.note.anchor())
     }
+}
+
+/// Shows each of `lines`, what was noted on something, under it: `note: ada on save: rounds down`.
+pub(super) fn show(f: &mut Formatter, lines: &[String]) -> fmt::Result {
+    lines.iter().try_for_each(|line| writeln!(f, "note: {line}"))
 }

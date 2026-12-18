@@ -11,17 +11,27 @@ brief: |
      mark, and what belongs in the second is not yours to plan.
   2. Take each function and type of the code you judge: `outline`, `show`. It is generic where what it takes, gives
      and uses is the language's own, or of the generic layer, and not one word of the domain is needed to say what it
-     does. Classify each by the part of the standard library it extends, and that is the word it lives under: `time`
-     for `now()`, `fs` for a walk up the directories, `hash` for a digest in hex.
+     does. Classify each by its subject, what its main input means, not how it is
+     stored, and by the reference that gathers the operations on that subject: a part of Go's, Rust's, Python's,
+     Java's or .NET's standard library, or a widely used library. That reference is the word it lives under and
+     its boundary: `time` for `now()`, `path` for a slash-separated path's parent, `strings` for a text's prefix.
+     Where it extends no part of the standard library, ask what one must know to write it, and walk up from its word
+     to the field it is a word of: a header is a part of an HTTP message. The field names the package, and
+     says where it lives: here, from a well-known library, or in the domain.
   3. Read the marks left before, here and in other packages: `notes`, those by "generic". Look across the whole
      codebase for the same work written elsewhere, `like` and `find`, and in the generic layer for where it already
      belongs.
   4. Ask whether a well-known library does it. Where one does, the plan is to use that library, and nothing is made.
   5. `note` each part you mark, on the thing itself, and begin with `generic <word>:` so that marks are found by their
      word: what it is, why it is generic, and what it would be called there, as its callers would write it.
-  6. Decide, for each word, whether it is large enough to stand: what is marked under it, here and before, is more
-     than one thing to ask, or one thing is written in two packages. Where it is, plan it, on the first of its marks:
-     the package and its word, what moves into it from where, how each caller then reads, and the steps in order.
-  7. End with the plan of extraction: the packages to make, the largest first, each with what goes into it from
-     where, how its callers then read, and the steps in their order, each leaving the code built and its tests
-     passing; then the words that are marked and wait for more.
+  6. For each word, demonstrate its field before you plan it, as your skill says: its purpose in one sentence; its
+     boundary, with a close case on each side, drawn as Go's and Rust's standard libraries draw theirs, the part
+     of each that would hold it named; five or more things its field holds that a project would ask next,
+     each fitting under it without changing what is there; and the library it would be if published apart, beside
+     the well-known library nearest to it. A word that fails is no field: walk up, or leave the code with its
+     caller. Plan only a field that passes, and one whose marks hold more than one thing to ask, or one thing
+     written in two packages: on the first of its marks, the package and its word, what moves into it from where,
+     how each caller then reads, and the steps in order.
+  7. End with the plan of extraction: the packages to make, the largest first, each with its demonstration, what
+     goes into it from where, how its callers then read, and the steps in their order, each leaving the code built
+     and its tests passing; then the words that are marked and wait for more, and those that failed, with why.

@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Repository, Root, runtime};
+use source::{Cache, Code, Entry, Languages, Repository, Root, Selection, wasm::runtime};
 use store::{Declaration, Directory, Snapshot, Store};
 
 use crate::{
@@ -22,9 +22,7 @@ pub struct Index {
     /// Where it is kept.
     pub(crate) storage: Storage,
     cache: Cache,
-    /// The model it is searched with beside words, where that is in the cache.
-    definition: Definition,
-    /// That model, once it was read.
+    /// The model it is searched with beside words, once it was read.
     model: OnceLock<Model>,
 }
 
@@ -37,10 +35,9 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = repository(directory)?;
-        let definition = Definition::own()?;
-        let model = Model::fetch(&definition, cache)?;
+        let model = Model::fetch(&Definition::POTION, cache)?;
         let storage = Storage::arch(&root.directory);
-        Self::of(root, storage, cache, definition, Some(model))
+        Self::of(root, storage, cache, Some(model))
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -53,18 +50,12 @@ impl Index {
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = repository(directory)?;
         let storage = Storage::of(&root.directory, cache);
-        Self::of(root, storage, cache, Definition::own()?, None)
+        Self::of(root, storage, cache, None)
     }
 
-    /// The one of the repository at `root`, kept in `storage`, as its code is now, searched with the model
-    /// `definition` says; `model` is that model, where it was read already.
-    fn of(
-        root: Root,
-        storage: Storage,
-        cache: &Cache,
-        definition: Definition,
-        model: Option<Model>,
-    ) -> Result<Self> {
+    /// The one of the repository at `root`, kept in `storage`, as its code is now; `model` is the model it is
+    /// searched with, where it was read already.
+    fn of(root: Root, storage: Storage, cache: &Cache, model: Option<Model>) -> Result<Self> {
         storage.prepare()?;
         // Who makes one makes it alone.
         let lock = Lock::take(&storage)?;
@@ -76,7 +67,7 @@ impl Index {
         let store = Store::open(&own)?;
         drop(lock);
         let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
-        let index = Self { root, store, storage, cache, definition, model };
+        let index = Self { root, store, storage, cache, model };
         index.refresh()?;
         Ok(index)
     }
@@ -89,7 +80,7 @@ impl Index {
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.root.directory;
-        let mut files = Repository::open(root)?.files(root)?.all;
+        let mut files = Repository::open(root)?.entries(root)?.all;
         files.retain(|entry| !self.storage.holds(&entry.to_string()));
         let fingerprint = fingerprint::of(root, &files, self.has_model())?;
         if self.store.is_of(&fingerprint)? {
@@ -100,7 +91,7 @@ impl Index {
         if self.store.is_of(&fingerprint)? {
             return Ok(false);
         }
-        let graph = Graph::from(Code::builtin(&self.root, files, &self.cache, &runtime::start()?)?);
+        let graph = self.graph(&files)?;
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
         let snapshot = Snapshot {
@@ -111,6 +102,15 @@ impl Index {
         };
         self.store.keep(&snapshot, self.model()?)?;
         Ok(true)
+    }
+
+    /// The graph of the code of `files`, read in the languages this program was built with:
+    /// installed code is no part of it.
+    fn graph(&self, files: &[Entry]) -> Result<Graph> {
+        let runtime = runtime::start()?;
+        let languages = Languages::builtin(files, &self.root, &self.cache, &runtime)?;
+        let selection = Selection::written(files, &self.root, &languages);
+        Ok(Code::read(&self.root, &languages, selection, &|_| false, &runtime)?.into())
     }
 
     /// The directory of the repository.
@@ -142,13 +142,13 @@ impl Index {
 
     /// Whether the model is in the cache: then it is searched by what a question means, beside its words.
     pub(crate) fn has_model(&self) -> bool {
-        self.definition.is_kept(&self.cache)
+        Definition::POTION.is_kept(&self.cache)
     }
 
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
         if self.model.get().is_none() && self.has_model() {
-            let model = Model::fetch(&self.definition, &self.cache)?;
+            let model = Model::fetch(&Definition::POTION, &self.cache)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }
         Ok(self.model.get())
@@ -176,5 +176,5 @@ impl Index {
 fn repository(directory: &Path) -> Result<Root> {
     let repository = Repository::open(directory)?;
     let has_place = |above: &Path| Storage::has_arch(above) || above == repository.top();
-    Root::find(directory, has_place)?.context("it is in no directory")
+    Root::nearest(directory, has_place)?.context("it is in no directory")
 }

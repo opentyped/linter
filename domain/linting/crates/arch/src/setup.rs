@@ -5,8 +5,11 @@ use graph::Graph;
 use host::{Finding, ModuleMap, Report, Repository, Trust};
 use lang::Definition;
 use source::{
-    Code, Entry, Files, Installation, Languages, Location, PinMap, Selection,
-    runtime::{self, Engine},
+    Code, Entries, Entry, Installation, Languages, Selection,
+    wasm::{
+        Location, PinMap,
+        runtime::{self, Engine},
+    },
 };
 use spec::{Lock, Name, Path, Rule, Scope, Spec, layer::File};
 
@@ -68,7 +71,7 @@ impl<'a> Setup<'a> {
     /// When a language does not read, or what was not written here is among its files.
     pub fn repository(&self) -> Result<Repository> {
         let root = &self.arch.root.directory;
-        let Files { all, untracked } = source::Repository::open(root)?.files(root)?;
+        let Entries { all, untracked } = source::Repository::open(root)?.entries(root)?;
         let graph = self.graph(all)?;
         let untracked = untracked.iter().map(ToString::to_string).collect();
         let root = root.clone();
@@ -180,7 +183,8 @@ impl<'a> Setup<'a> {
         let seen: Vec<String> =
             all.iter().filter(|entry| !ignore(entry)).map(ToString::to_string).collect();
         refuse(&Installation::find(root, &seen, &languages))?;
-        Ok(Code::read(root, &languages, Selection::split(all, ignore), &tests)?.into())
+        let selection = Selection::split(all, ignore);
+        Ok(Code::read(root, &languages, selection, &tests, &self.runtime)?.into())
     }
 }
 

@@ -1,11 +1,15 @@
 //! What `explore` answers, and its parts: the files, the pieces found in them, what is given of their code,
 //! and their references to each other.
 
-use std::fmt::{self, Display, Formatter};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
 use serde::{Serialize, Serializer, ser::SerializeMap as _};
+use store::declaration;
 
-use super::{Declaration, Note};
+use super::{Declaration, note};
 
 /// What a question is about, with its code, by file, and how that hangs together.
 #[derive(Debug, Serialize)]
@@ -15,6 +19,29 @@ pub struct Exploration {
     /// Which of what is shown uses which: `pay uses save at bank.py:8`.
     #[serde(rename = "links")]
     pub(crate) references: Vec<Reference>,
+}
+
+impl Exploration {
+    /// `pieces`, each of the declaration it is paired with, by file: the files in the order of the first piece of
+    /// each, and each file's pieces as declared; and `references`.
+    pub(crate) fn new(
+        pieces: Vec<(&store::Declaration, Piece)>,
+        references: Vec<Reference>,
+    ) -> Self {
+        let mut files: Vec<(&str, BTreeMap<declaration::Id, Piece>)> = Vec::new();
+        for (one, piece) in pieces {
+            if let Some((_, pieces)) = files.iter_mut().find(|(path, _)| *path == one.path) {
+                pieces.insert(one.id, piece);
+            } else {
+                files.push((&one.path, BTreeMap::from([(one.id, piece)])));
+            }
+        }
+        let file = |(path, pieces): (&str, BTreeMap<_, _>)| File {
+            path: path.to_owned(),
+            pieces: pieces.into_values().collect(),
+        };
+        Self { files: files.into_iter().map(file).collect(), references }
+    }
 }
 
 impl Display for Exploration {
@@ -49,9 +76,9 @@ pub struct Piece {
     /// What it is.
     #[serde(flatten)]
     pub(crate) declaration: Declaration,
-    /// What was noted on it.
-    #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "Note::lines")]
-    pub(crate) notes: Vec<Note>,
+    /// What was noted on it, each as it is shown with it: `ada on save: rounds down`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notes: Vec<String>,
     /// How many are known to use it.
     pub(crate) users: usize,
     /// How many more may, by its name alone.
@@ -66,7 +93,7 @@ impl Display for Piece {
         let Self { declaration, users, maybe, .. } = self;
         let maybe = if *maybe > 0 { format!(", maybe {maybe} more") } else { String::new() };
         writeln!(f, "{declaration}  (used in {users} places{maybe})")?;
-        self.notes.iter().try_for_each(|note| writeln!(f, "note: {}", note.line()))?;
+        note::show(f, &self.notes)?;
         self.code.fmt(f)
     }
 }

@@ -4,10 +4,10 @@ use std::fmt::{self, Display, Formatter};
 
 use word::path::parent;
 
-use super::Address;
+use crate::Address;
 
 /// Where a module is, as it is written.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Location {
     /// A file, by its path from the root, or from `/`.
     File(String),
