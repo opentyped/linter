@@ -146,8 +146,10 @@ impl From<Code> for Graph {
             names.push(extract.names.after(first));
             types.push(extract.types.after(first));
             let file = File { path, language, test, broken: extract.broken, ..File::default() };
-            graph
-                .push(File { syntax: extract.code, allows: extract.allows, ..file }, extract.nodes);
+            graph.push(
+                File { syntax: extract.code, suppressions: extract.suppressions, ..file },
+                extract.nodes,
+            );
         }
         link::test(&mut graph.files, &mut graph.nodes, &names);
         let files = Files { all: &graph.files, nodes: &graph.nodes, names: &names };

@@ -8,8 +8,8 @@ use std::{
 use tree_sitter::{Node as Piece, Tree};
 
 use crate::{
-    Allow, Declaration, Kind, Param, Shape, Signature, Span, Syntax,
-    allow::allows,
+    Declaration, Kind, Param, Shape, Signature, Span, Suppression, Syntax,
+    allow::suppressions,
     clause::join,
     language::{Dialect, Language, Role},
     name::{Namer, Names},
@@ -30,7 +30,7 @@ pub struct Extract {
     /// The types its declarations are said to be of.
     pub types: Types,
     /// What its comments let off.
-    pub allows: Vec<Allow>,
+    pub suppressions: Vec<Suppression>,
     /// The line of the first part of it that did not parse.
     pub broken: Option<u32>,
 }
@@ -64,9 +64,9 @@ impl Extract {
         declaring.count();
         let names = Namer { reader: &reader }.names(&matches);
         let types = Types::read(&reader, &matches, &placed);
-        let (code, allows) = (code(&reader, &matches), allows(&reader, &matches));
+        let (code, suppressions) = (code(&reader, &matches), suppressions(&reader, &matches));
         let broken = broken(tree.root_node()).or_else(|| misread(&matches));
-        Self { nodes: reader.nodes, code, names, types, allows, broken }
+        Self { nodes: reader.nodes, code, names, types, suppressions, broken }
     }
 }
 

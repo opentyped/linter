@@ -3,7 +3,7 @@
 use std::{iter::successors, ops::Range, sync::Arc};
 
 use crate::Node;
-use lang::{Allow, Language, Names, Syntax};
+use lang::{Language, Names, Suppression, Syntax};
 use word::path::{along, parent};
 
 use crate::symbol::Id;
@@ -24,7 +24,7 @@ pub struct File {
     /// Its code, in source order.
     pub syntax: Vec<Syntax>,
     /// What its comments let off.
-    pub allows: Vec<Allow>,
+    pub suppressions: Vec<Suppression>,
     /// Its references; a package's manifest has its dependencies.
     pub references: Range<u32>,
 }

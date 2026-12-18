@@ -23,7 +23,7 @@ mod target;
 pub use coupling::{Link, Links};
 pub use file::File;
 pub use graph::Graph;
-pub use lang::{Allow, Declaration, Kind, Param, Shape, Signature, Span, Syntax};
+pub use lang::{Declaration, Kind, Param, Reach, Shape, Signature, Span, Suppression, Syntax};
 pub use manifest::{Package, Workspace};
 pub use name::Name;
 pub use node::{Node, ParamType, Types};

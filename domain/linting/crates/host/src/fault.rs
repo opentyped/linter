@@ -6,7 +6,7 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use graph::{Allow, File, Graph};
+use graph::{File, Graph, Suppression};
 use spec::{Check, Command, Except, Files, Language, Layer, Path, Patterns, Rule, Spec};
 
 use crate::{finding::Finding, layout::locate, line::Line, outcome::Run};
@@ -30,13 +30,13 @@ pub(crate) enum Fault<'a> {
     /// An `except` that names a code file, which can say so itself.
     ExceptNamesCodeFile { except: &'a Except, file: &'a str },
     /// A `linter:allow` comment that names no rule.
-    CommentWithoutRule(&'a File, &'a Allow),
+    CommentWithoutRule(&'a File, &'a Suppression),
     /// A `linter:allow` comment that names a rule arch.spec has not.
-    CommentUnknownRule(&'a File, &'a Allow, &'a str),
+    CommentUnknownRule(&'a File, &'a Suppression, &'a str),
     /// A `linter:allow` comment that does not say why.
-    CommentWithoutReason(&'a File, &'a Allow),
+    CommentWithoutReason(&'a File, &'a Suppression),
     /// A `linter:allow` comment that lets off a rule which finds nothing in its reach.
-    CommentLetsOffNothing(&'a File, &'a Allow, &'a str),
+    CommentLetsOffNothing(&'a File, &'a Suppression, &'a str),
 }
 
 impl<'a> Fault<'a> {

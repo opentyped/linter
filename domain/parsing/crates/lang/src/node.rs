@@ -92,25 +92,3 @@ impl Span {
         (self.last + 1).saturating_sub(self.first + self.test)
     }
 }
-
-/// A comment that says some rules do not count in one place.
-#[derive(Clone, Debug)]
-pub struct Allow {
-    /// The line it is on.
-    pub line: u32,
-    /// The rules, by the names the spec gives them.
-    pub rules: Vec<String>,
-    /// Why; empty when it does not say.
-    pub reason: String,
-    /// The lines it is about; `None` is the whole file.
-    pub lines: Option<(u32, u32)>,
-}
-
-impl Allow {
-    /// Whether it is about `line`; what is about no line is about the file.
-    #[must_use]
-    pub fn covers(&self, line: Option<u32>) -> bool {
-        let Some((first, last)) = self.lines else { return true };
-        line.is_some_and(|line| (first..=last).contains(&line))
-    }
-}
