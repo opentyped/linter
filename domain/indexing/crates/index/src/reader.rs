@@ -72,12 +72,17 @@ impl Reader<'_> {
         Ok(of.map(says).collect())
     }
 
-    /// All that was noted.
-    pub(crate) fn every_note(self) -> Result<Vec<Noted>> {
+    /// All that was noted of what is in `within`, a path from the root: of all where it is empty.
+    pub(crate) fn every_note(self, within: &str) -> Result<Vec<Noted>> {
         let store = &self.0.store;
         let mut places = BTreeMap::new();
         let mut noted = Vec::new();
-        for note in note::db::every(store)?.0 {
+        let inside = |path: &str| {
+            within.is_empty()
+                || path == within
+                || path.strip_prefix(within).is_some_and(|rest| rest.starts_with('/'))
+        };
+        for note in note::db::every(store)?.0.into_iter().filter(|note| inside(&note.path)) {
             if !places.contains_key(&note.path) {
                 let there = symbol::db::of_file(store, &note.path)?;
                 let names = there.iter().map(|one| symbol::db::whole(store, one));

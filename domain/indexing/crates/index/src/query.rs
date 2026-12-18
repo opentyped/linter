@@ -106,7 +106,10 @@ pub enum Query {
         by: String,
     },
     /// List all that was noted, and what of it is of something that is there no more.
-    Notes {},
+    Notes {
+        /// Of which directory or file, by its path; everywhere without one.
+        within: Option<String>,
+    },
     /// Say what is indexed.
     Status {},
 }
