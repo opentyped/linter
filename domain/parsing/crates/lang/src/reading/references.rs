@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 use super::{Declarations, Source};
 use crate::{
-    Name, Reference, Sought, Span, Start,
+    Name, Reference, Role, Span, Start,
     language::{Capture, Match, Matches},
 };
 
@@ -41,7 +41,7 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
     };
     let mut end = 0;
     let mut used = Vec::new();
-    for (sought, one, node) in references {
+    for (role, one, node) in references {
         let bytes = one.bytes(node);
         // `a::b` is inside `a::b::c`, and both are captured: the longest counts. Looking
         // up is slow, so only from inside another.
@@ -51,8 +51,8 @@ fn used(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<R
         if (inside && part()) || within.imports.iter().any(|import| import.contains(bytes)) {
             continue;
         }
-        let start = within.start(sought, bytes);
-        used.push(Reference { start, ..reference(source, sought, one, node, declarations) });
+        let start = within.start(role, bytes);
+        used.push(Reference { start, ..reference(source, role, one, node, declarations) });
     }
     used
 }
@@ -65,23 +65,23 @@ struct Within {
 }
 
 impl Within {
-    /// Where looking up what is `sought` on `bytes` starts.
-    fn start(&self, sought: Sought, bytes: Span) -> Start {
+    /// Where looking up what stands as `role` on `bytes` starts.
+    fn start(&self, role: Role, bytes: Span) -> Start {
         let any = |all: &[Span]| all.iter().any(|one| one.contains(bytes));
-        match sought {
+        match role {
             _ if any(&self.extended) => Start::Outside,
-            Sought::Type => Start::Inside,
+            Role::Type => Start::Inside,
             _ if any(&self.receivers) => Start::Receiver,
             _ => Start::Inside,
         }
     }
 }
 
-/// The name `one` captures as `node`, `sought` so, in `source`: `Wallet.open()` names
+/// The name `one` captures as `node`, as `role`, in `source`: `Wallet.open()` names
 /// `Wallet.open`, `Wallet<T>` names `Wallet`.
 fn reference(
     source: Source,
-    sought: Sought,
+    role: Role,
     one: &Match,
     node: Node,
     declarations: &Declarations,
@@ -99,7 +99,7 @@ fn reference(
         declaration: declarations.around(node),
         point: node.into(),
         name,
-        sought,
+        role,
         start: Start::Inside,
         arity,
     }
@@ -115,7 +115,7 @@ fn paths(source: Source, tokens: Node, declarations: &Declarations) -> Vec<Refer
             declaration: declarations.around(path[0]),
             point: path[0].into(),
             name: Name { text, member: None, rooted: false },
-            sought: Sought::Type,
+            role: Role::Type,
             start: Start::Inside,
             arity: None,
         }

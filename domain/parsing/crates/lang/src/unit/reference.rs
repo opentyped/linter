@@ -1,6 +1,6 @@
 //! A name a file uses.
 
-use super::{DeclarationId, Numbered, Sought, Start};
+use super::{DeclarationId, Numbered, Role, Start};
 use crate::{Name, Point};
 
 /// One place where a name is used.
@@ -13,7 +13,7 @@ pub struct Reference {
     /// What is named.
     pub name: Name,
     /// What it is looked for as.
-    pub sought: Sought,
+    pub role: Role,
     /// Where looking it up starts.
     pub start: Start,
     /// Of how many others it is, where that tells it from one of the same name.

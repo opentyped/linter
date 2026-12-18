@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use anyhow::bail;
 
-use crate::{Kind, Shape, Sought, Space};
+use crate::{Kind, Role, Shape, Space};
 
 // linter:allow twins -- what a query can say of code is what a spec can ask of it
 /// What a capture of the query says of the syntax it captures.
@@ -77,7 +77,7 @@ pub(crate) enum Capture {
     /// Beside an import: who imports the file has it too.
     Passed,
     /// A name used, and what it is looked for as.
-    Reference(Sought),
+    Reference(Role),
     /// Tokens with no syntax of their own, a macro's arguments: paths in them are read.
     Tokens,
     /// Only there for the query's own predicates: `@_x`.
@@ -137,10 +137,10 @@ impl Capture {
             "given" => Self::Receiver,
             "namespace" => Self::Namespace,
             "arguments" => Self::Arguments,
-            "reference" => Self::Reference(Sought::Value),
-            "reference.member" => Self::Reference(Sought::Member),
-            "reference.near" => Self::Reference(Sought::Near),
-            "reference.type" => Self::Reference(Sought::Type),
+            "reference" => Self::Reference(Role::Value),
+            "reference.member" => Self::Reference(Role::Member),
+            "reference.near" => Self::Reference(Role::Near),
+            "reference.type" => Self::Reference(Role::Type),
             "tokens" => Self::Tokens,
             _ => return Self::imported(word),
         })

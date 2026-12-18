@@ -1,6 +1,6 @@
 //! A name a file writes, of those that are looked up.
 
-use lang::{Binding, DeclarationId, Import, Name, Names, Point, Reference, Sought, Start};
+use lang::{Binding, DeclarationId, Import, Name, Names, Point, Reference, Role, Start};
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]
@@ -52,10 +52,10 @@ impl<'a> Named<'a> {
         }
     }
 
-    /// What it is looked for as; an import, as a path.
-    pub(crate) const fn sought(self) -> Option<Sought> {
+    /// What it stands for where it is written; an import says nothing, and is a path.
+    pub(crate) const fn role(self) -> Option<Role> {
         match self {
-            Self::Reference(one) => Some(one.sought),
+            Self::Reference(one) => Some(one.role),
             Self::Import(_) => None,
         }
     }

@@ -5,7 +5,7 @@ use std::{cmp::Reverse, collections::HashSet};
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use super::{Capture, Dialect};
-use crate::{Sought, Span};
+use crate::{Role, Span};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {
@@ -96,14 +96,14 @@ impl<'t> Matches<'t> {
         said
     }
 
-    /// Each name captured as a reference, what it is sought as, and its match: in the order they
+    /// Each name captured as a reference, what it stands for, and its match: in the order they
     /// start, and of one syntax that patterns see less and more of, the widest.
-    pub(crate) fn references(&self) -> Vec<(Sought, &Match<'t>, Node<'t>)> {
-        let sought = [Sought::Value, Sought::Type, Sought::Member, Sought::Near].into_iter();
-        let captured = |sought| {
-            self.captured(Capture::Reference(sought)).map(move |(one, node)| (sought, one, node))
+    pub(crate) fn references(&self) -> Vec<(Role, &Match<'t>, Node<'t>)> {
+        let roles = [Role::Value, Role::Type, Role::Member, Role::Near].into_iter();
+        let captured = |role| {
+            self.captured(Capture::Reference(role)).map(move |(one, node)| (role, one, node))
         };
-        let mut all: Vec<_> = sought.flat_map(captured).collect();
+        let mut all: Vec<_> = roles.flat_map(captured).collect();
         all.sort_by_key(|(_, one, node)| {
             let bytes = one.bytes(*node);
             (bytes.start, Reverse(bytes.end))

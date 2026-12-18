@@ -26,6 +26,6 @@ pub use point::Point;
 pub use span::Span;
 pub use unit::{
     Binding, Declaration, DeclarationId, ExportMap, Import, Include, Kind, LocalMap, Names,
-    Numbered, Param, Piece, Reference, Shape, Signature, Sought, Space, Start, Test, Unit,
+    Numbered, Param, Piece, Reference, Role, Shape, Signature, Space, Start, Test, Unit,
     WrittenType,
 };
