@@ -42,14 +42,14 @@ impl File {
         }
     }
 
-    /// The path of what its language compiles it as one with: its directory, where the files of one are one
-    /// namespace, `.` for the root; itself otherwise.
+    /// What its language compiles it with as one, by its path: its directory, where the files of a directory
+    /// are one namespace, `.` at the root; itself otherwise.
     #[must_use]
     pub fn unit(&self) -> String {
         files::unit(self.path.text())
     }
 
-    /// Where it belongs: the innermost instance it is in, and the manifest of its package.
+    /// Where it is at home: the innermost instance it is in, and the manifest of its package.
     #[must_use]
     pub fn home(&self) -> Home {
         let instance = self.instances.innermost().map(|instance| instance.path.clone());
