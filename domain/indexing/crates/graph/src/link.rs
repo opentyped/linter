@@ -18,7 +18,7 @@ use crate::{
     module::{self, Modules},
     named::Named,
     package::Packages,
-    resolve::{Resolution, Resolver, Site, locate, look},
+    resolve::{Resolution, Resolver, Site, Want, locate, look},
     symbol::{Declaration, ImportMap, PreludeMap, Table},
 };
 
@@ -110,7 +110,7 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
     let from = Declaration::of(resolver.files, named.declaration());
     let site = Site::named(from, language, named);
-    let (mut name, lead) = look(resolver, site, named.path())?;
+    let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
     let lead =
         if named.start() == Start::Given { Resolution::Target(Target::Unknown) } else { lead };
     if named.is_open() {

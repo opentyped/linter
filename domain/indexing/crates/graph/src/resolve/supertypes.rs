@@ -2,14 +2,14 @@
 
 use std::collections::HashSet;
 
-use lang::{DeclarationId, Inheritance, Kind, Path};
+use lang::{DeclarationId, Inheritance, Kind, Language, Path};
 
-use super::{Qualified, Resolver, Role, Site};
+use super::{Qualified, Resolver, Role, Site, Want};
 use crate::symbol::Declaration;
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
-pub(crate) type Look<'l> = dyn Fn(Site, &Path) -> Option<DeclarationId> + 'l;
+pub(crate) type Look<'l> = dyn Fn(Site, Want, &Path) -> Option<DeclarationId> + 'l;
 
 /// One of the types a type extends, or theirs.
 pub(crate) enum Supertype {
@@ -49,9 +49,9 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         Self { resolver, look, seen, pending, entered: Some(of) }
     }
 
-    /// What `name`, written at `site`, is of them: of the first that has it, or not known, when
-    /// one before is not here.
-    pub(crate) fn member(self, site: Site, name: &str) -> Option<Qualified> {
+    /// What `name`, wanted as `want` in `language`, is of them: of the first that has it, or not
+    /// known, when one before is not here.
+    pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Qualified> {
         let (files, table) = (self.resolver.files, &self.resolver.table);
         let mut unknown = false;
         for supertype in self {
@@ -59,7 +59,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
                 unknown = true;
                 continue;
             };
-            let fits = |own: &DeclarationId| site.fits(files.node(*own), &table.arity);
+            let fits = |own: &DeclarationId| want.fits(files.node(*own), &table.arity, language);
             let own: Vec<DeclarationId> = table.has(above, name).into_iter().filter(fits).collect();
             if !own.is_empty() {
                 return Some(Qualified::found(files, &table.partial, &own));
@@ -88,10 +88,10 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (text, rooted) = language.definition.imports.unrooted(above.trim());
         let path = Path { text: text.to_owned(), member: None, rooted };
         // What it extends is said outside it.
-        let site =
-            Site { role: Role::Type, arity, ..Site::new(Declaration::of(files, parent), language) };
+        let (site, want) =
+            (Site::new(Declaration::of(files, parent), language), Want { role: Role::Type, arity });
         let kind = |id: DeclarationId| files.node(id).declaration.kind;
-        let Some(above) = look(site, &path).filter(|above| kind(*above).is_type()) else {
+        let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
             return Said::Supertype(Supertype::Unknown);
         };
         let first = inherited == Inheritance::First && node.declaration.kind == Kind::Class;

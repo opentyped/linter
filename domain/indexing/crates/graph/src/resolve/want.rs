@@ -1,0 +1,109 @@
+//! What a name is wanted as where it is written.
+
+use lang::{DeclarationId, Kind, Language, Sought, Space};
+
+use crate::{Node, file::Files, named::Named, symbol::ArityMap};
+
+/// What a name is wanted as where it is written: what a declaration must be to be named there.
+#[derive(Clone, Copy)]
+pub(crate) struct Want {
+    /// What it is the name of.
+    pub(crate) role: Role,
+    /// Of how many others what is named is, when that is known and counts.
+    pub(crate) arity: Option<usize>,
+}
+
+impl Want {
+    /// A path to something that has members, as an import names one.
+    pub(crate) const PATH: Self = Self::of(Role::Path);
+
+    /// What is wanted as `role`, of any arity.
+    pub(crate) const fn of(role: Role) -> Self {
+        Self { role, arity: None }
+    }
+
+    /// What `named` is wanted as.
+    pub(crate) const fn named(named: Named) -> Self {
+        Self { role: Role::of(named.sought()), arity: named.arity() }
+    }
+
+    /// The same name, as one that has what is named inside it.
+    pub(crate) fn around(self) -> Self {
+        Self { role: Role::Path, arity: self.arity.map(|_| 0) }
+    }
+
+    /// Whether what is named in `language` can be `one`: where a type is meant, a type of as many
+    /// others as `arity` says it has. A language without classes means its modules.
+    pub(crate) fn fits(self, one: &Node, arity: &ArityMap, language: &Language) -> bool {
+        let kind = one.declaration.kind;
+        let counts = self.arity.filter(|_| kind.is_type() || kind == Kind::TypeAlias);
+        self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)
+    }
+
+    /// Which of `nodes` of `files`, of one name, is meant: a type, or, with more `left` of the
+    /// name, the one thing that is called so and has members of its own.
+    pub(crate) fn pick(
+        self,
+        files: Files,
+        nodes: &[DeclarationId],
+        left: bool,
+    ) -> Option<DeclarationId> {
+        if self.role == Role::Type && !left {
+            return nodes.first().copied();
+        }
+        let is_type = |kind: Kind| kind.is_type() || kind == Kind::TypeAlias;
+        let mut others = nodes.iter().filter(|id| !is_type(files.node(**id).declaration.kind));
+        // What is in a type is of each one of it: by a name, only what is in the other is meant.
+        let alone = |id: &&DeclarationId| {
+            let parent = files.node(**id).declaration.parent;
+            parent.is_none_or(|parent| !files.node(parent).declaration.kind.is_type())
+        };
+        let found = others.clone().find(alone).or_else(|| others.next());
+        found.or_else(|| nodes.first()).copied()
+    }
+}
+
+/// What a name is wanted as, where it is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    /// A value: a function, a variable, a constant.
+    Value,
+    /// A type, or what a path starts with.
+    Type,
+    /// A member of the type around it.
+    Member,
+    /// That, or a value when the type has no such member.
+    Near,
+    /// A path to something that has members, as an import names one.
+    Path,
+}
+
+impl Role {
+    /// As what is named is sought: where it is not, as a path.
+    pub(crate) const fn of(sought: Option<Sought>) -> Self {
+        match sought {
+            None => Self::Path,
+            Some(Sought::Value) => Self::Value,
+            Some(Sought::Type) => Self::Type,
+            Some(Sought::Member) => Self::Member,
+            Some(Sought::Near) => Self::Near,
+        }
+    }
+
+    /// The space of the names it may be where a declaration may give them of its own: a value
+    /// or a type. A member or a path is none.
+    pub(crate) const fn space(self) -> Option<Space> {
+        match self {
+            Self::Value => Some(Space::Value),
+            Self::Type => Some(Space::Type),
+            Self::Path | Self::Member | Self::Near => None,
+        }
+    }
+
+    /// Whether what is of `kind` can be named here, in `language`: where a type is wanted, a type,
+    /// an alias, or a module where the language has no classes.
+    pub(crate) fn fits(self, kind: Kind, language: &Language) -> bool {
+        let module = kind == Kind::Module && language.definition.lacks("class");
+        self != Self::Type || kind.is_type() || kind == Kind::TypeAlias || module
+    }
+}

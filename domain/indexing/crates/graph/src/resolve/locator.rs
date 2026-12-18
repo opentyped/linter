@@ -7,7 +7,7 @@ use itertools::Itertools as _;
 use lang::{DeclarationId, Here, Import, Kind, Path, Root};
 use word::path::{parent, within};
 
-use super::{Export, Resolution, Resolver, Role, Site};
+use super::{Export, Resolution, Resolver, Role, Site, Want};
 use crate::{
     Name, Origin, Target,
     module::{Modules, Place},
@@ -15,10 +15,17 @@ use crate::{
     symbol::{Declaration, kept},
 };
 
-/// Where `path`, written at `site`, leads; then `more` inside it.
-pub(crate) fn lead(resolver: &Resolver, site: Site, path: &Path, more: &[String]) -> Resolution {
+/// Where `path`, written at `site` and wanted as `want`, leads; then `more` inside it.
+pub(crate) fn lead(
+    resolver: &Resolver,
+    site: Site,
+    want: Want,
+    path: &Path,
+    more: &[String],
+) -> Resolution {
     let (modules, packages) = (&resolver.modules, &resolver.packages);
-    let Some(place) = locate(modules, packages, site, path, more) else {
+    let own = if want.role == Role::Path { None } else { near(modules, site, path, more) };
+    let Some(place) = own.or_else(|| locate(modules, packages, site, path, more)) else {
         return unplaced(resolver, site, path);
     };
     let (here, own) = (site.language.definition.imports.here, place.file(site.from.node.file));
@@ -206,8 +213,22 @@ fn deepest<'r>(
     None
 }
 
-/// The module of `modules` that `path` leads to from `site`, then `more` inside it: from the
-/// root, from where `site` is, by a name the project has for it, or in one of `packages`.
+/// The module of `modules` that `path`, a name written in code at `site`, leads to from the
+/// namespace it is in, where a declared namespace is a module; then `more` inside it. An import
+/// is from the root.
+fn near<'a>(modules: &'a Modules, site: Site, path: &Path, more: &[String]) -> Option<Place<'a>> {
+    let imports = &site.language.definition.imports;
+    let parts = imports.split(&path.text, &imports.separator);
+    let rooted = path.rooted || parts.first().is_some_and(|one| imports.roots.contains_key(one));
+    let named = |_: &String| imports.here == Here::Namespace && !rooted;
+    let here = site.start(modules.name(site.from.node.file)).filter(named)?;
+    let all: Vec<String> =
+        parts.into_iter().chain(path.member.clone()).chain(more.to_vec()).collect();
+    modules.of(site.language)?.longest(&here, &all, 1)
+}
+
+/// The module of `modules` that `path`, imported at `site`, leads to, then `more` inside it: from
+/// the root, from where `site` is, by a name the project has for it, or in one of `packages`.
 pub(crate) fn locate<'a>(
     modules: &'a Modules,
     packages: &Packages,
@@ -237,8 +258,7 @@ pub(crate) fn locate<'a>(
     }
     let beside = match imports.here {
         Here::Module => map.longest(&here, &all, 1),
-        Here::Namespace if site.role == Role::Path => map.longest("", &all, 1),
-        Here::Namespace => map.longest(&here, &all, 1).or_else(|| map.longest("", &all, 1)),
+        Here::Namespace => map.longest("", &all, 1),
         // Where a path with no root is from here too, nothing is that root.
         Here::Directory if imports.roots.contains_key("") => {
             map.under(imports, &here, &parts, &rest)

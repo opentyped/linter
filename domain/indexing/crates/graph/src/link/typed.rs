@@ -9,7 +9,7 @@ use crate::{
     Name, Node, Reference, Target,
     name::is_letter,
     named::Named,
-    resolve::{Resolver, Role, Site, look},
+    resolve::{Resolver, Role, Site, Want, look},
     symbol::Declaration,
 };
 
@@ -109,10 +109,10 @@ fn owners(resolver: &Resolver, at: u32) -> Vec<(DeclarationId, DeclarationId)> {
 fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<DeclarationId> {
     let files = resolver.files;
     let language = files.all[files.file_of(node) as usize].language.as_ref()?;
-    let site = Site { role: Role::Type, ..Site::new(Declaration::of(files, node), language) };
+    let site = Site::new(Declaration::of(files, node), language);
     let (name, rooted) = site.language.definition.imports.unrooted(name);
     let path = Path { text: name.to_owned(), member: None, rooted };
-    let (Name { text, .. }, lead) = look(resolver, site, &path)?;
+    let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Node| {
         let rest = text.strip_suffix(node.declaration.name.as_str());
