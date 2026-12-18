@@ -13,7 +13,7 @@ mod section;
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Setup};
+use arch::{Accepted, Arch, Linter};
 use graph::File;
 use host::{Layout, Repository};
 use spec::{Lock, Spec, Stored, layer::Instance};
@@ -31,7 +31,7 @@ impl Gaps {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch, max: usize) -> Result<Self> {
-        let Repository { spec, graph, .. } = Setup::locked(arch)?.repository()?;
+        let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
         let layout = Layout::new(&spec, &graph);

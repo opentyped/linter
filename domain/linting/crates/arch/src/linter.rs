@@ -21,9 +21,9 @@ use crate::{
 /// How many installed directories are listed: a vendored dependency may be one each.
 const LISTED: usize = 10;
 
-/// The spec of a repository, read, with the modules it names as a lock pins them: what checking it takes, and
-/// describing and placing a file.
-pub struct Setup<'a> {
+/// The linter of one repository: its spec read strictly, with the modules it names as a lock pins them. It checks
+/// the repository, says what a rule or language of the spec is, and how its languages see a file.
+pub struct Linter<'a> {
     /// Whose it is.
     arch: &'a Arch,
     /// Its spec, read strictly.
@@ -34,7 +34,7 @@ pub struct Setup<'a> {
     runtime: Engine,
 }
 
-impl<'a> Setup<'a> {
+impl<'a> Linter<'a> {
     /// That of `arch`, as it is locked.
     ///
     /// # Errors
