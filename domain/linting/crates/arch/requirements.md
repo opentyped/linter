@@ -65,8 +65,8 @@ The project is its root, its spec, its code read and its untracked files. Before
 - Code installed or built, not written here, stops it, unless the spec ignores it: a directory marked so by a
   language of the spec (`node_modules` for JavaScript, a directory with `pyvenv.cfg` for Python). The mark counts
   also where Git ignores it. Only the outermost of such directories is told, with how many files it has
-  (`node_modules: 2 files`), at most ten and then `and 3 more`, and how to mend it: have `.gitignore` leave it out,
-  or `ignore "<directory>/**" reason="<why>"`.
+  (`node_modules: 2 files`, `env: 1 file`), at most ten and then `and 3 more`, and how to mend it: have
+  `.gitignore` leave it out, or `ignore "<directory>/**" reason="<why>"`.
 - What the spec ignores is not read, and what it calls tests is read as tests.
 
 ## Checking

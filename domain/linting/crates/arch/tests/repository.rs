@@ -45,7 +45,7 @@ fn installed_code_is_refused() -> Result<()> {
     fs::write(place.join("env/site.js"), "var x\n")?;
     let python =
         format!("{spec}language \"{}/domain/parsing/languages/python.toml\"\n", root.display());
-    assert!(check(&python).is_err_and(|error| format!("{error:#}").contains("env: 1 files")));
+    assert!(check(&python).is_err_and(|error| format!("{error:#}").contains("  env: 1 file\n")));
     fs::remove_dir_all(place.join("env"))?;
 
     // A repository inside is listed by Git as one thing: nothing in it would be seen.
