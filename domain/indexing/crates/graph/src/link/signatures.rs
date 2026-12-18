@@ -8,14 +8,14 @@ use lang::{
 
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,
-    named::Named,
+    occurrence::Occurrence,
     reference::is_letter,
     resolve::{Resolver, Role, Site, Want, look},
 };
 
 /// What each name a file writes was found to be, in the order written.
 struct Found<'f, 'a> {
-    named: Vec<Named<'a>>,
+    occurrences: Vec<Occurrence<'a>>,
     found: &'f [Option<Reference>],
 }
 
@@ -23,8 +23,9 @@ struct Found<'f, 'a> {
 /// `found` is what each name the file writes is.
 pub(crate) fn of(resolver: &Resolver, at: u32, found: &[Option<Reference>]) -> Vec<Types> {
     let units = resolver.units;
-    let (file, named) = (&units.files[at as usize], Named::all(&units.names[at as usize]));
-    let found = Found { named, found };
+    let (file, occurrences) =
+        (&units.files[at as usize], Occurrence::all(&units.names[at as usize]));
+    let found = Found { occurrences, found };
     let mut all: Vec<Types> = Vec::new();
     for declaration in units.declarations_of(file) {
         let owner = owner(resolver, declaration, &all, file.declarations.start);
@@ -107,8 +108,8 @@ impl Found<'_, '_> {
             let rooted = start.first().is_some_and(|start| imports.roots.contains_key(start));
             found.target.file().is_some() || (found.target == Target::Unknown && rooted)
         };
-        let first = self.named.partition_point(|named| named.point().byte < span.start);
-        let within = self.named[first..].iter().zip(&self.found[first..]);
-        !within.take_while(|(named, _)| named.point().byte < span.end).any(|(_, found)| ours(found))
+        let first = self.occurrences.partition_point(|one| one.point().byte < span.start);
+        let within = self.occurrences[first..].iter().zip(&self.found[first..]);
+        !within.take_while(|(one, _)| one.point().byte < span.end).any(|(_, found)| ours(found))
     }
 }

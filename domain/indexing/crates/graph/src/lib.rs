@@ -11,7 +11,7 @@ mod file;
 mod graph;
 mod link;
 mod module;
-mod named;
+mod occurrence;
 mod package;
 mod reference;
 mod resolve;

@@ -11,19 +11,19 @@ use lang::{
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]
-pub(crate) enum Named<'a> {
+pub(crate) enum Occurrence<'a> {
     Reference(&'a Reference),
     Import(&'a Import),
 }
 
-impl<'a> Named<'a> {
+impl<'a> Occurrence<'a> {
     /// Those `names` has, in the order they are written: an import before what code names at
     /// the same place.
     pub(crate) fn all(names: &'a Names) -> Vec<Self> {
         let imports = names.imports.iter().map(Self::Import);
         let mut all: Vec<Self> =
             imports.chain(names.references.iter().map(Self::Reference)).collect();
-        all.sort_by_key(|named| named.point().byte);
+        all.sort_by_key(|occurrence| occurrence.point().byte);
         all
     }
 

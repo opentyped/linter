@@ -16,7 +16,7 @@ use crate::{
     border::Borders,
     file::File,
     module::{self, Modules},
-    named::Named,
+    occurrence::Occurrence,
     package::Packages,
     resolve::{Resolution, Resolver, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
@@ -104,25 +104,25 @@ fn nameless<'a>(
 /// to say of it: a local variable.
 fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
     let Some(language) = &resolver.units.files[at as usize].language else { return Vec::new() };
-    let named = Named::all(&resolver.units.names[at as usize]);
-    named.into_iter().map(|named| find(resolver, language, named)).collect()
+    let all = Occurrence::all(&resolver.units.names[at as usize]);
+    all.into_iter().map(|occurrence| find(resolver, language, occurrence)).collect()
 }
 
-/// What `named`, written in `language`, is; `None` when there is nothing to say of it.
-fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
-    let site = Site::named(resolver.units, language, named);
-    let from = resolver.units.declaration(named.declaration());
-    let (mut name, lead) = look(resolver, site, Want::named(named), named.name())?;
-    let lead = if named.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
-    if named.is_open() {
+/// What `occurrence`, written in `language`, is; `None` when there is nothing to say of it.
+fn find(resolver: &Resolver, language: &Language, occurrence: Occurrence) -> Option<Reference> {
+    let site = Site::of(resolver.units, language, occurrence);
+    let from = resolver.units.declaration(occurrence.declaration());
+    let (mut name, lead) = look(resolver, site, Want::from(occurrence), occurrence.name())?;
+    let lead = if occurrence.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
+    if occurrence.is_open() {
         name.text = [&name.text, site.language.definition.modules.member(), "*"].concat();
     }
     let target = lead.told(resolver.units, &resolver.table.overloads).target(resolver.units);
-    let (test, imported) = match named {
-        Named::Import(import) => (from.test || import.test, true),
-        Named::Reference(_) => (from.test, false),
+    let (test, imported) = match occurrence {
+        Occurrence::Import(import) => (from.test || import.test, true),
+        Occurrence::Reference(_) => (from.test, false),
     };
-    Some(Reference { from: from.id, line: named.point().line, name, target, test, imported })
+    Some(Reference { from: from.id, line: occurrence.point().line, name, target, test, imported })
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by

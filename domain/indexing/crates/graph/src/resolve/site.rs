@@ -7,7 +7,7 @@ use lang::{
 };
 use word::path::{join, parent};
 
-use crate::{Declaration, File, named::Named, symbol::QualifiedMap, unit::Units};
+use crate::{Declaration, File, occurrence::Occurrence, symbol::QualifiedMap, unit::Units};
 
 /// Where a name is written among `units`: the declaration, the language and the byte.
 #[derive(Clone, Copy)]
@@ -27,11 +27,11 @@ impl<'a> Site<'a> {
         Self { units, from, language, at: 0, outside: false }
     }
 
-    /// Where `named` is written among `units`, in `language`.
-    pub(crate) fn named(units: Units<'a>, language: &'a Language, named: Named) -> Self {
-        let outside = named.start() == Start::Outside;
-        let at = named.point().byte;
-        Self { at, outside, ..Self::new(units, named.declaration(), language) }
+    /// Where `occurrence` is written among `units`, in `language`.
+    pub(crate) fn of(units: Units<'a>, language: &'a Language, occurrence: Occurrence) -> Self {
+        let outside = occurrence.start() == Start::Outside;
+        let at = occurrence.point().byte;
+        Self { at, outside, ..Self::new(units, occurrence.declaration(), language) }
     }
 
     /// Where `import` is written, in the same language.

@@ -5,7 +5,7 @@ use lang::{
     unit::{declaration::Kind, locals::Space, reference},
 };
 
-use crate::{Declaration, named::Named, symbol::ArityMap, unit::Units};
+use crate::{Declaration, occurrence::Occurrence, symbol::ArityMap, unit::Units};
 
 /// What a name is wanted as where it is written: what a declaration must be to be named there.
 #[derive(Clone, Copy)]
@@ -23,11 +23,6 @@ impl Want {
     /// What is wanted as `role`, of any arity.
     pub(crate) const fn of(role: Role) -> Self {
         Self { role, arity: None }
-    }
-
-    /// What `named` is wanted as.
-    pub(crate) const fn named(named: Named) -> Self {
-        Self { role: Role::of(named.role()), arity: named.arity() }
     }
 
     /// The same name, as one that has what is named inside it.
@@ -63,6 +58,13 @@ impl Want {
         };
         let found = others.clone().find(alone).or_else(|| others.next());
         found.or_else(|| nodes.first()).copied()
+    }
+}
+
+impl From<Occurrence<'_>> for Want {
+    /// What `occurrence` is wanted as.
+    fn from(occurrence: Occurrence) -> Self {
+        Self { role: Role::of(occurrence.role()), arity: occurrence.arity() }
     }
 }
 
