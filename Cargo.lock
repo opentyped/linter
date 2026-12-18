@@ -1891,6 +1891,7 @@ dependencies = [
  "schemars",
  "serde_json",
  "team",
+ "text",
  "tokio",
 ]
 

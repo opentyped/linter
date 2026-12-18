@@ -24,15 +24,12 @@ const MOST_BYTES: usize = 40_000;
 /// matters most.
 #[must_use]
 pub(crate) fn fitting(answer: String) -> String {
-    if answer.len() <= MOST_BYTES {
+    let (head, more) = text::shorten(&answer, MOST_BYTES);
+    if head.len() == answer.len() {
         return answer;
     }
-    let end = answer.floor_char_boundary(MOST_BYTES);
-    let end = answer[..end].rfind('\n').unwrap_or(end);
-    let more = answer[end..].lines().filter(|line| !line.is_empty()).count();
     format!(
-        "{}\n… and {more} lines more: ask for less, as of one directory, or a smaller `depth`",
-        &answer[..end]
+        "{head}\n… and {more} lines more: ask for less, as of one directory, or a smaller `depth`"
     )
 }
 
