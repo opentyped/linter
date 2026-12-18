@@ -1,6 +1,7 @@
-//! Architects: agents that each judge one thing of a codebase. One is a file that says what it is to
-//! do, what it may see and use, and when it is done. None is run here: an agent starts each as one of its
-//! own, as the plan says, with the tools of this server.
+//! The architects of a repository: agents that each judge one thing of a codebase. One is a file that says what
+//! it is to do, what it may see and use, and when it is done. Their team is asked three `Question`s, as tools of
+//! the MCP server and as commands: who they are and whose work holds, in which order to start them, and what one
+//! is told. None is run here: an agent starts each as one of its own, as the plan says.
 
 mod architect;
 mod brief;

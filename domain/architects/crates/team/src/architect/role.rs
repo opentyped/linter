@@ -42,14 +42,15 @@ impl Role {
         reads: Vec<Template>,
         done: Vec<Condition>,
     ) -> Result<Self, Defect> {
-        let alone = changes.is_empty() && reads.is_empty() && done.is_empty();
+        // One that says nothing of files changed, files read or being done notes, or sums up.
+        let says_nothing = changes.is_empty() && reads.is_empty() && done.is_empty();
         let contradiction = |why: &str| Err(Defect::Contradiction(format!("`{name}` {why}")));
         match waits {
-            Waits::All if alone => Ok(Self::Summarizer),
+            Waits::All if says_nothing => Ok(Self::Summarizer),
             Waits::All => contradiction(
                 "sums up what the others said, and changes, reads or says when it is done",
             ),
-            Waits::On(_) if alone => Ok(Self::Reviewer),
+            Waits::On(_) if says_nothing => Ok(Self::Reviewer),
             Waits::On(_) if changes.is_empty() => {
                 contradiction("changes nothing, and reads only some files or says when it is done")
             }
@@ -121,8 +122,8 @@ impl Role {
                 "You change nothing. What you find you say with `note`, signed `by` \"{name}\", on the very thing it is \
                  about: what is wrong, why that matters, and how to fix it, in two or three sentences. Whoever works on \
                  that code next reads it there. Say only what you have looked at, and nothing twice: what you noted \
-                 here before is forgotten, as you look again.\n\nYour \
-                 answer, when you are done: how many notes you left, and the sentences your work ends with."
+                 here before is forgotten, as you look again.\n\nYour answer, when you are done: how many notes you \
+                 left, and the sentences your work ends with."
             ),
             Self::BlindAuthor { .. } => format!(
                 "You write {}, and nothing else. Nobody answers questions while you work: where you would have \

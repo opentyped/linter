@@ -38,8 +38,8 @@ impl Team {
         Ok(given.ordered())
     }
 
-    /// The first circle of those that wait for each other, walking from `one` along `path`, past those `finished`
-    /// in none: each who waits, and for whom.
+    /// The first circle of those that wait for each other, walking from `one` along `path` to those it waits for,
+    /// and not again to those `finished`, which are in none: each who waits, and for whom.
     fn circle(
         &self,
         one: &Architect,
