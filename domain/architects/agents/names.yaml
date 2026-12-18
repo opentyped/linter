@@ -2,7 +2,7 @@ name: names
 about: Finds names that say something else than what they stand for, or nothing.
 looks: parts
 tools: [outline, files, find, show, callers, note]
-skills: [entities]
+skills: [entities, naming]
 brief: |
   Read the names of your part without the code: files, types, functions, as `outline` has them.
 

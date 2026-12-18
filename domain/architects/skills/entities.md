@@ -18,6 +18,8 @@ What it can be asked:
 
 - The questions others have, in their words. A function only its own file calls is not among them.
 - It takes and returns entities. A number, a text or a list says what something is made of: `Name`, `Path`, `Span`.
+- The smallest unit that means something is one too: a kind of user is an enum, and no text; each such kind is
+  modelled.
 
 How they work together:
 

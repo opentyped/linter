@@ -3,7 +3,7 @@ about: Decides which folders there are, what is in each, and what may use what.
 after: [scope]
 writes: [arch/arch.spec, goal.md]
 tools: [overview, gaps, explore, about, like, find, show, outline, files, callers, callees, impact, note, place, describe, catalog, add, lock, check]
-skills: [layers, rust, typescript, python]
+skills: [layers, levels, naming, ui, documentation, rust, typescript, python]
 done:
   files: [goal.md]
   rules: [owned, flow, uses, tree]

@@ -2,7 +2,7 @@ name: weak
 about: Finds where this breaks first, and what that takes with it.
 looks: parts
 tools: [outline, files, explore, show, callers, callees, impact, affected, note]
-skills: [weak]
+skills: [weak, errors]
 brief: |
   Find the places of your part where a mistake is easy, goes unseen, or takes much with it.
 

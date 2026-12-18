@@ -3,7 +3,7 @@ about: Decides which types there are, what each stands for and is responsible fo
 after: [layout]
 writes: [arch/arch.spec, goal.md]
 tools: [overview, gaps, explore, about, like, find, show, outline, files, callers, callees, impact, note, place, describe, catalog, add, lock, check]
-skills: [entities, refactor, layers]
+skills: [entities, naming, functions, storage, errors, refactor, layers]
 done:
   rules: [cohesive, empty, each]
   clean: true

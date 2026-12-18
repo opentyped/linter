@@ -3,7 +3,7 @@ about: Splits what a project is about into domains, by how general each part is.
 after: [layout]
 writes: [arch/arch.spec, goal.md]
 tools: [overview, gaps, explore, about, like, find, show, outline, files, callers, callees, impact, note, place, describe, catalog, add, lock, check]
-skills: [layers, domains]
+skills: [layers, levels, domains, services, api, storage]
 done:
   rules: [flow, uses, cycles]
   clean: true
