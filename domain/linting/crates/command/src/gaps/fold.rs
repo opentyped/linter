@@ -18,6 +18,10 @@ impl<'a> Fold<'a> {
     /// The folds of `chosen`, files of `all`, by their paths: each directory as large as it can be, not the
     /// root, of which every file in `all` is chosen; and each chosen file in none such.
     pub(super) fn all(chosen: &[&'a str], all: &[&'a str]) -> Vec<Self> {
+        // How many of them each directory has, at any depth.
+        let directories = |paths: &[&'a str]| -> CountMap<&'a str> {
+            paths.iter().flat_map(|path| above(path)).collect()
+        };
         let (of_chosen, of_all) = (directories(chosen), directories(all));
         // A file is told by the largest directory it is in of which every file is chosen, or else by itself.
         let told_by = |path: &'a str| {
@@ -39,15 +43,6 @@ impl<'a> Fold<'a> {
             Self::File(path)
         }
     }
-}
-
-/// How many of `paths` each directory has, at any depth.
-fn directories<'a>(paths: &[&'a str]) -> BTreeMap<&'a str, usize> {
-    let mut counts = BTreeMap::new();
-    for directory in paths.iter().flat_map(|path| above(path)) {
-        *counts.entry(directory).or_default() += 1;
-    }
-    counts
 }
 
 /// The directories `path` is in, the outermost first, each with its `/`: `new/`, `new/deep/`.

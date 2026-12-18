@@ -14,6 +14,11 @@ impl<K: Ord> CountMap<K> {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// How many there are of `key`.
+    pub(super) fn get(&self, key: &K) -> usize {
+        self.0.get(key).copied().unwrap_or_default()
+    }
 }
 
 impl<K: Ord + Display> CountMap<K> {
