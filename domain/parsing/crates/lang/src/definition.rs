@@ -84,18 +84,6 @@ impl Definition {
     pub fn tells(&self, kind: Kind) -> bool {
         !self.syntax.partial.contains(&kind)
     }
-
-    /// Whether a file is one with the directory of its name.
-    #[must_use]
-    pub fn joins(&self) -> bool {
-        self.imports.here == Home::Module
-    }
-
-    /// Whether all files of a directory are one module.
-    #[must_use]
-    pub fn shares(&self) -> bool {
-        self.imports.index.iter().any(|index| index == "*")
-    }
 }
 
 impl FromStr for Definition {

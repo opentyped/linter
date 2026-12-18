@@ -57,10 +57,13 @@ impl<'a> IntoIterator for &'a Layout {
     }
 }
 
-/// `file`, as layers see it: one with the directory of its stem when its language joins them,
-/// as `wallet.rs` is `wallet`.
+/// `file`, as layers see it: one with the directory of its stem where each file of its language is
+/// a module of its own, as `wallet.rs` is `wallet`.
 fn locate(file: &File) -> spec::File {
     let path = Path::from(&*file.path);
-    let joined = file.language.as_ref().is_some_and(|language| language.definition.joins());
+    let joined = file
+        .language
+        .as_ref()
+        .is_some_and(|language| language.definition.imports.has_file_modules());
     if joined { spec::File::Stem(path) } else { spec::File::Plain(path) }
 }

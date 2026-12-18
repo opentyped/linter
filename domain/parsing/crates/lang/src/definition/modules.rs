@@ -38,6 +38,19 @@ pub struct ModuleSystem {
 }
 
 impl ModuleSystem {
+    /// Whether each file is a module of its own, which has what is in the directory of its name:
+    /// `models.rs` and `models/`.
+    #[must_use]
+    pub fn has_file_modules(&self) -> bool {
+        self.here == Home::Module
+    }
+
+    /// Whether each directory is one module, all its files together.
+    #[must_use]
+    pub fn has_directory_modules(&self) -> bool {
+        self.index.iter().any(|index| index == "*")
+    }
+
     /// What comes between an imported name and what is inside it.
     #[must_use]
     pub fn member(&self) -> &str {
