@@ -5,7 +5,7 @@ use std::fmt::{self, Display, Formatter};
 use serde::Serialize;
 use store::Dependent;
 
-use super::{Caller, Declaration, Item as _};
+use super::{Caller, Declaration, User as _};
 
 /// How far a change of something goes.
 #[derive(Debug, Serialize)]

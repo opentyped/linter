@@ -9,9 +9,10 @@ pub mod exploration;
 pub mod impact;
 mod note;
 mod remark;
-mod split;
 mod status;
-mod test;
+mod suite;
+mod user;
+mod users;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -25,9 +26,10 @@ pub use impact::Impact;
 pub use note::Note;
 pub use remark::Remark;
 use serde::Serialize;
-pub use split::{Item, Split};
 pub use status::Status;
-pub use test::Test;
+pub use suite::Suite;
+pub use user::User;
+pub use users::Users;
 
 /// What a question is answered with.
 #[derive(Debug, Serialize)]
@@ -40,7 +42,7 @@ pub enum Answer {
     /// What a question is about, with its code: of `explore`.
     Exploration(Exploration),
     /// What uses something: of `callers`.
-    Users(Split<Caller>),
+    Users(Users<Caller>),
     /// What something uses: of `callees`.
     Uses {
         /// Each.
@@ -50,7 +52,7 @@ pub enum Answer {
     /// How far a change goes: of `impact`.
     Impact(Impact),
     /// The files with tests that a change may break: of `affected`.
-    Tests(Split<Test>),
+    Tests(Users<Suite>),
     /// The paths of files: of `files`.
     Paths(Vec<String>),
     /// All that was noted: of `notes`.

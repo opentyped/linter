@@ -4,7 +4,7 @@ use store::{Declaration, Note};
 
 use crate::{
     Index,
-    answer::{self, Callee, Caller, Detail, Impact, Remark, Split, impact::Step},
+    answer::{self, Callee, Caller, Detail, Impact, Remark, Users, impact::Step},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -62,11 +62,11 @@ impl<'a> Subject<'a> {
     /// # Errors
     ///
     /// When the index cannot be read.
-    pub(crate) fn callers(&self) -> Result<Split<Caller>> {
+    pub(crate) fn callers(&self) -> Result<Users<Caller>> {
         let store = &self.index.store;
         let certain = store.usages().find_of(&self.declaration)?.iter().map(Caller::from).collect();
         let maybe = store.mentions().find_of(&self.declaration)?.iter().map(Caller::from).collect();
-        Ok(Split::new(certain, maybe))
+        Ok(Users::new(certain, maybe))
     }
 
     /// What it uses, where that is known.
@@ -122,7 +122,7 @@ impl<'a> Subject<'a> {
         Ok(Detail {
             declaration: answer::Declaration::from(&self.declaration),
             notes: self.notes()?,
-            used_by: self.callers()?,
+            users: self.callers()?,
             uses: self.callees()?,
             code: self.code()?,
         })
