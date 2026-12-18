@@ -2,7 +2,7 @@ name: names
 about: Finds names that say something else than what they stand for, or nothing.
 skills: [entities, naming]
 brief: |
-  Read the names of what you judge without the code: files, types, functions, as `outline` has them.
+  Read the names of the code you judge without the code: files, types, functions, as `outline` has them.
 
   1. Write down what each would mean to you. Then `show` it. Where you were wrong, the name is.
   2. Look for two names of one thing, and one name of two: `find` each word that comes back.

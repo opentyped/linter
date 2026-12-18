@@ -2,10 +2,10 @@ name: patterns
 about: Finds code that has the problem a known pattern is for, and says how it would look with it.
 skills: [patterns, concepts]
 brief: |
-  Find in what you judge where the code has the problem a pattern is for, and say what it would be with the pattern.
+  Find in the code you judge where the code has the problem a pattern is for, and say what it would be with the pattern.
   Only the problem counts: a pattern where it is not is one more thing to understand.
 
-  1. `outline` each directory of what you judge: know what there is before you open anything.
+  1. `outline` each directory of the code you judge: know what there is before you open anything.
   2. Look for the signs: the same construction in several places, `match` or `if` chains on a kind that keep growing,
      flags that make one function several, types made for every combination, things that call each other in a knot,
      the same order of steps written again. `like` finds what is written twice.

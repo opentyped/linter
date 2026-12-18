@@ -4,7 +4,7 @@ skills: [duplicates]
 brief: |
   Find what the code you judge does that is done elsewhere too, or twice within it.
 
-  1. `outline` what you judge. For each function or type that does something of its own, ask `like`.
+  1. `outline` the code you judge. For each function or type that does something of its own, ask `like`.
   2. `show` both, and read them whole. Alike in words is not the same: the same is what has to change together.
   3. `impact` of both says who would have to change. `note` on the one that should go: which one stays, where it
      belongs, and what is different between them today, as that is where the mistakes are.

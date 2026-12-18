@@ -2,11 +2,11 @@ name: slop
 about: Finds where a solution was picked badly, as code that runs and is not simple, and says what it should have been.
 skills: [slop, concepts]
 brief: |
-  Read what you judge as who has to keep it for ten years. Find where the solution was picked badly, and what it should
+  Read the code you judge as who has to keep it for ten years. Find where the solution was picked badly, and what it should
   have been.
 
   1. `outline` each directory of it: know every concept there is before you open one.
-  2. For each piece of work what you judge does, say its problem in one sentence, and the simplest concept that would
+  2. For each piece of work the code you judge does, say its problem in one sentence, and the simplest concept that would
      solve it. Then read how it is solved: `show`, `callers`, `callees`. The distance between the two is what you
      look for.
   3. Look at types for what they own. One that only borrows what is others', named after a place, a manner or a step,
