@@ -4,7 +4,7 @@ use store::Declaration;
 
 use crate::{
     Index,
-    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Step},
+    answer::{self, Callee, Caller, Detail, Impact, Note, Users, impact::Dependent},
 };
 
 /// What a name stands for in an index: something declared there, a file or what is in one.
@@ -136,8 +136,8 @@ impl<'a> Subject<'a> {
     /// When the index cannot be read.
     pub(crate) fn impact(&self, depth: u32) -> Result<Impact> {
         let found = self.index.store.reach().find_dependents(&self.declaration, depth)?;
-        let steps = found.iter().map(Step::from).collect();
-        Ok(Impact { steps, maybe: self.callers()?.into_maybe() })
+        let dependents = found.iter().map(Dependent::from).collect();
+        Ok(Impact { dependents, maybe: self.callers()?.into_maybe() })
     }
 
     /// Keeps what `author` says of it: in place of what they said of it before.

@@ -1,18 +1,16 @@
-//! How far a change of something goes, step by step.
+//! How far a change of something goes: what depends on it, and by how many uses.
 
 use std::fmt::{self, Display, Formatter};
 
-use serde::Serialize;
-use store::reach::Dependent;
-
 use super::{Caller, Declaration, User as _};
+use serde::Serialize;
 
 /// How far a change of something goes.
 #[derive(Debug, Serialize)]
 pub struct Impact {
     /// What is known to use it, however far, the nearest first.
     #[serde(rename = "sure")]
-    pub(crate) steps: Vec<Step>,
+    pub(crate) dependents: Vec<Dependent>,
     /// What may use it, by its name alone: what those go to is for who looks at them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) maybe: Vec<Caller>,
@@ -20,18 +18,18 @@ pub struct Impact {
 
 impl Display for Impact {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let Self { steps, maybe } = self;
+        let Self { dependents, maybe } = self;
         // How much it is, before all of it.
-        let far: Vec<String> = steps
+        let far: Vec<String> = dependents
             .chunk_by(|one, next| one.depth == next.depth)
             .map(|same| format!("{} at step {}", same.len(), same[0].depth))
             .collect();
         if far.is_empty() {
             writeln!(f, "nothing is known to use it")?;
         } else {
-            writeln!(f, "a change goes to {}: {}", steps.len(), far.join(", "))?;
+            writeln!(f, "a change goes to {}: {}", dependents.len(), far.join(", "))?;
         }
-        steps.iter().try_for_each(|step| writeln!(f, "{step}"))?;
+        dependents.iter().try_for_each(|dependent| writeln!(f, "{dependent}"))?;
         if !maybe.is_empty() {
             writeln!(f, "{}", Caller::MAYBE)?;
         }
@@ -39,9 +37,9 @@ impl Display for Impact {
     }
 }
 
-/// Something a change goes to, and by how many uses.
+/// Something a change goes to, as it depends on what changes, and by how many uses.
 #[derive(Debug, Serialize)]
-pub struct Step {
+pub struct Dependent {
     /// By how many uses, the fewest.
     pub(crate) depth: u32,
     /// What.
@@ -49,13 +47,13 @@ pub struct Step {
     pub(crate) declaration: Declaration,
 }
 
-impl From<&Dependent> for Step {
-    fn from(dependent: &Dependent) -> Self {
+impl From<&store::reach::Dependent> for Dependent {
+    fn from(dependent: &store::reach::Dependent) -> Self {
         Self { depth: dependent.depth, declaration: Declaration::from(&dependent.declaration) }
     }
 }
 
-impl Display for Step {
+impl Display for Dependent {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}  {}", self.depth, self.declaration)
     }
