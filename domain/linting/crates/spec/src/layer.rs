@@ -8,6 +8,7 @@ mod file;
 mod files;
 mod instance;
 mod level;
+mod overlap;
 
 pub use chain::Chain;
 pub(crate) use claim::Claim;
@@ -16,6 +17,7 @@ pub use file::File;
 pub use files::Files;
 pub use instance::Instance;
 pub use level::{Level, UnknownLevel};
+pub use overlap::Overlap;
 
 use crate::{globs::Globs, line::Line, name::Name, node::Node, refusal::Refusal, word::Word};
 
