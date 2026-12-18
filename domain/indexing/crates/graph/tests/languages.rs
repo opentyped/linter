@@ -258,7 +258,7 @@ fn what_is_declared_is_said() -> Result<()> {
     let said = |language: &str, name: &str| -> Result<String> {
         let (_, graph) =
             graphs()?.into_iter().find(|(one, _)| one == language).context("no program")?;
-        Ok(graph.line(node(&graph, name)?))
+        Ok(graph.signature(node(&graph, name)?))
     };
     assert_eq!(said("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
     assert_eq!(said("typescript", "save")?, "pub method save(conn: Conn, count: number): number");

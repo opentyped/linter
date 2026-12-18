@@ -98,7 +98,7 @@ impl Graph {
     /// What `node` is in one line: its kind and name, what it takes and returns, and its fields or
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
-    pub fn line(&self, node: &Declaration) -> String {
+    pub fn signature(&self, node: &Declaration) -> String {
         let nodes = self.declarations_of(&self.files[node.file as usize]).iter();
         let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
         let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));

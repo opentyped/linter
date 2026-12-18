@@ -19,7 +19,7 @@ pub(crate) enum Supertype {
 }
 
 /// What a part of a type says it extends at one place of its list.
-enum Said {
+enum Extended {
     /// One of its supertypes.
     Supertype(Supertype),
     /// An interface a class implements, where a class has only from the first class it extends.
@@ -73,17 +73,22 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     }
 
     /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
-    fn read(resolver: &Resolver<'a>, look: &Look<'_, 'a>, part: DeclarationId, at: usize) -> Said {
+    fn read(
+        resolver: &Resolver<'a>,
+        look: &Look<'_, 'a>,
+        part: DeclarationId,
+        at: usize,
+    ) -> Extended {
         let files = resolver.files;
         let node = files.declaration(part);
         let file = &files.all[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
-            return Said::Nothing;
+            return Extended::Nothing;
         };
         let inherited = language.definition.imports.scope.inherited;
         let Some(above) = inherited.of(node.syntax.kind, &node.syntax.signature.implements).get(at)
         else {
-            return Said::Nothing;
+            return Extended::Nothing;
         };
         let above = above.split('(').next().unwrap_or_default();
         let arity = language.definition.imports.arity(above);
@@ -94,13 +99,13 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         let (site, want) = (Site::new(files, parent, language), Want { role: Role::Type, arity });
         let kind = |id: DeclarationId| files.declaration(id).syntax.kind;
         let Some(above) = look(site, want, &path).filter(|above| kind(*above).is_type()) else {
-            return Said::Supertype(Supertype::Unknown);
+            return Extended::Supertype(Supertype::Unknown);
         };
         let first = inherited == Inheritance::First && node.syntax.kind == Kind::Class;
         if first && kind(above) == Kind::Interface {
-            return Said::Interface;
+            return Extended::Interface;
         }
-        Said::Supertype(Supertype::Known(above))
+        Extended::Supertype(Supertype::Known(above))
     }
 }
 
@@ -117,16 +122,16 @@ impl Iterator for Supertypes<'_, '_> {
         loop {
             let (resolver, look) = (self.resolver, self.look);
             let (part, at) = self.pending.last_mut()?;
-            let said = Self::read(resolver, look, *part, *at);
+            let extended = Self::read(resolver, look, *part, *at);
             *at += 1;
-            match said {
-                Said::Supertype(Supertype::Known(above)) => {
+            match extended {
+                Extended::Supertype(Supertype::Known(above)) => {
                     self.entered = Some(above);
                     return Some(Supertype::Known(above));
                 }
-                Said::Supertype(Supertype::Unknown) => return Some(Supertype::Unknown),
-                Said::Interface => {}
-                Said::Nothing => _ = self.pending.pop(),
+                Extended::Supertype(Supertype::Unknown) => return Some(Supertype::Unknown),
+                Extended::Interface => {}
+                Extended::Nothing => _ = self.pending.pop(),
             }
         }
     }

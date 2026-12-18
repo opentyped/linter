@@ -249,7 +249,7 @@ impl Declarations<'_> {
                 node.syntax.name.as_str().into(),
                 node.syntax.name.to_lowercase().into(),
                 qualified(graph, node).into(),
-                graph.line(node).into(),
+                graph.signature(node).into(),
                 node.syntax.lines.first.into(),
                 node.syntax.lines.last.into(),
                 node.syntax.lead.into(),
