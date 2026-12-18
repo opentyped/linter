@@ -3,6 +3,10 @@
 A path is read before the code is: `shop/order/line.rs` is a promise of what is inside, and a reader who knows the
 field acts on it. Where the promise is wrong, every reader is misled once, and the code is read to find out.
 
+The path is read whole, as a URL is: from the top of the repository down to the file, `domain/sales/crates/shop/src/
+order/line.rs`, and in the code as it is written where it is used, `shop::order::Line`. Each must make sense at the
+first look, as one address of one thing.
+
 A path that reads well:
 
 - Reads as a phrase, from the outside in, and the phrase is true: `shop/order/line.rs` is a line of an order of the
