@@ -308,7 +308,7 @@ Report.narrow(paths):
 - `Request` is a record of `rule.wit`, declared where it is generated; what one check covers is the host's own work,
   and is written in `contract.rs` all the same, where the macro declares the record: a type is read whole there.
 - The words are those of the field each part is of: what a rule gives back is its `Verdict`, as the sdk says; the
-  types of `rule.wit` are the `contract`, as a pack's are in `pack/contract.rs`; where the files are in the layers are
+  types of `rule.wit` are the `contract`, as a pack's are in packaging's `contract.rs`; where the files are in the layers are
   their `Places`; the process a rule runs commands through is a module of its own, with its program and refusal; a
   finding has its own module, with the line it points at. The crate keeps the name `host`, the runtime's word.
 - Paths arrive relative to the root. The root is `.` where a finding or a narrowing names it, and `""` where a

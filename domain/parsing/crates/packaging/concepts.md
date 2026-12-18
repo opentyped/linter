@@ -4,7 +4,7 @@ The packaging crate builds a project's packages and workspaces from what its pac
 says where each thing a package needs comes from and what names the project's alias files give its own files. No
 format is read here: only a `Pack` knows one. Everything else is about packages in general.
 
-What a pack answers is the contract of `package.wit`, `opentyped:packages@0.4.0`, bound in `pack/contract.rs` and
+What a pack answers is the contract of `package.wit`, `opentyped:packages@0.4.0`, bound in `contract.rs` and
 reached only as `contract::manifests` and `contract::aliases`: its records (`Manifest`, what a manifest says,
 `Dependency`, `Source`, `Requirement`, `Replacement`, `Workspace`, `Fit`, `Settings`, `Location`, …) are the
 crate's public values where the graph and the host read them as they are. The concepts below are built around them. Where the design wanted values of
@@ -15,7 +15,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### Values
 
-- **Fit** (the contract's, given `and` in `pack/contract.rs`): whether a version is one a requirement takes,
+- **Fit** (the contract's, given `and` in `contract.rs`): whether a version is one a requirement takes,
   `Yes | No | Unknown`, as a pack answers it; resolving asks the same of a replacement's version and of a
   `Linking`. Asked: `and(other)`, `No` when either is `No`, else `Unknown` when either is, else `Yes`. It carries
   no reason (see Decided).
@@ -51,7 +51,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 - **Pack** (`pack.rs`, public): one package manager's module, loaded for a language (`load(engine, wasm,
   language)`, which refuses what is no pack), the only thing that knows its format. It holds the `packager` and,
   when the module reads alias files, the `aliaser`, as the contract's worlds are called, each bound in a module of
-  that name in `pack/contract.rs`. A module whose imports of the contract (`contract::PACKAGE`) name another
+  that name in `contract.rs`. A module whose imports of the contract (`contract::PACKAGE`) name another
   version than `contract::VERSION` was built for another version of it, and is refused so. A module that exports
   only what `packager` names (`contract::PACKAGER`) reads no alias files; one that exports more and is not the
   aliaser was built for another contract, and is refused as one that is no pack is. It is given texts, and
@@ -63,21 +63,21 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### What one file says
 
-- The contract's records, made whole here, in `pack/contract.rs`, where they are declared: a **Manifest** makes its paths from the
+- The contract's records, made whole here, in `contract.rs`, where they are declared: a **Manifest** makes its paths from the
   root (`root(directory)`: its source and program directories and the directories of what it takes; its entries
   and its parent stay as written, being followed where they are asked) and gives `stated()`, every Dependency it
   states: what it needs and the `by` of what it takes instead. A **Dependency** makes its own directory from the
   root; a **Name** gives its `text` where code calls the dependency by one; a workspace's **Offers** are iterated,
   known or partial, and say whether they are whole. What the crate adds to the contract's records is written
   beside them, as Fit's `and` is: a type is read whole where it is declared, and the macro declares these there.
-- **Members** (`workspace/members.rs`): a workspace's globs in order, each including or excluding, its own directory first
+- **Members** (in `workspace.rs`, beside the `Workspace` that has them): a workspace's globs in order, each including or excluding, its own directory first
   when it is one. Asked: `takes(manifest path, directory)`: the last glob that is the path written as it is, or
   matches the directory, decides; with none, no.
 - **Workspace** (`workspace.rs`, public): packages worked on together, as one file declares them: a manifest that
   says so, or a workspace file. Holds its language, its file's path, and what the file says, taken apart and from
   the root: its Members, `linking`, `offers`, `replacements` and `reach`. Made by `read(tree, pack, path)` for a
   workspace file and by `new(language, path, record)` for either. Asked: `directory`, `takes(manifest path)`.
-- **Exports** (`package/exports.rs`): the names a package exports after its own, as Aliases, longest first, and whether it
+- **Exports** (in `package.rs`, beside the `Package` that has them): the names a package exports after its own, as Aliases, longest first, and whether it
   is closed (an entry leads nowhere). Asked: `paths(subname)`, `is_closed`.
 
 ### The project read, of one family
@@ -139,8 +139,8 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 |---|---|---|
 | 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `aliases`, `alias/coverage` |
 | 1 from outside | Tree | `tree` |
-| 2 packs | Pack, Wasi, the contract, and Manifest's root and stated, Dependency, Name, Offers, Fit | `pack`, `pack/contract` |
-| 3 what a file says | alias::Path · Members, Workspace, Workspaces, Exports | `alias/path`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
+| 2 packs | Pack, Wasi, the contract, and Manifest's root and stated, Dependency, Name, Offers, Fit | `pack`, `contract` |
+| 3 what a file says | alias::Path · Members, Workspace, Workspaces, Exports | `alias/path`, `workspace`, `workspaces`, `package` |
 | 4 the project read | ManifestMap, Ancestry, Membership | `manifests`, `inheritance`, `membership` |
 | 5 sources | `resolve` | `source` |
 | 6 packages | Package, Packages | `package`, `packages` |
@@ -149,7 +149,7 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 
 Each module uses only those of its own layer before it and of lower layers; there is no circle between files.
 `alias.rs` only names what its directory holds: a parent file names its children, so what a child uses cannot be
-in it. The Manifest's own, its Dependency's and Name's are in `pack/contract.rs`, below ManifestMap, which reads
+in it. The Manifest's own, its Dependency's and Name's are in `contract.rs`, below ManifestMap, which reads
 them, while Ancestry and Membership, which relate manifests to workspaces, are above it at the crate's root. The circles the design names are broken as it says: Workspace knows nothing of manifests (Membership is above both); a
 manifest is read twice, alone and then with its parents' texts; inheriting is Ancestry's; resolving asks the
 ManifestMap and the Membership, and a Package is made from their answers; a replacement's source by name is found
@@ -302,11 +302,11 @@ alias::Files::resolve(file, text, find):
 - Workspaces are found by path as a list finds (`find_by_path`): two families could read one file, so a path is
   not known to name one workspace. A package is got by path, the first there, as its users asked before.
 - Paths: each part is a sub-concept of the one before it. The contract's records, Fit and Offers among them, are
-  where the macro declares them, `pack/contract.rs`, as the pack crate has its own; the manifests of a family are `manifests.rs`, beside `packages.rs` and
-  `workspaces.rs`, and their type, which wraps a map by path, is ManifestMap. `pack/contract.rs` stays:
-  contract is the word for a WIT agreement. `source.rs` stays: Cargo's word for where a dependency comes from.
+  where the macro declares them, `contract.rs`, as the pack crate has its own; the manifests of a family are `manifests.rs`, beside `packages.rs` and
+  `workspaces.rs`, and their type, which wraps a map by path, is ManifestMap. `contract.rs` stays, beside
+  `pack.rs`, which is not all that uses it: contract is the word for a WIT agreement. `source.rs` stays: Cargo's word for where a dependency comes from.
   `pack.rs` stays until the word changes in every package at once.
-- Alias and Aliases are `aliases.rs`, below both `alias/` and `package/`: a package's Exports are Aliases, and
+- Alias and Aliases are `aliases.rs`, below both `alias/` and `package.rs`: a package's Exports are Aliases, and
   alias Files ask Packages, so in `alias/` they made the modules `alias`, `packages` and `package` a circle. The
   Manifest is made whole in `manifest.rs`; Ancestry, which calls its `stated`, is `inheritance.rs` (Cargo's and
   Maven's word for what it does), and Membership `membership.rs`, both at the root, so that no circle runs between

@@ -7,7 +7,7 @@ use relative_path::RelativePath;
 use text::starts;
 
 use super::{Coverage, Path};
-use crate::pack::contract;
+use crate::contract;
 use crate::{
     Pack, Packages, Tree,
     aliases::{Alias, Aliases},

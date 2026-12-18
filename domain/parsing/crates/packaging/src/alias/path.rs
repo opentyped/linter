@@ -2,7 +2,7 @@
 
 use relative_path::RelativePath;
 
-use crate::pack::contract;
+use crate::contract;
 
 /// A path an alias file writes, as it is written: from the file that writes it, or from the file
 /// that asks, which may be one that extends it.

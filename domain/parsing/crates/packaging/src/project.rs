@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Result;
 
-use crate::pack::contract;
+use crate::contract;
 use crate::{
     Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
     manifests::ManifestMap, membership::Membership, source::resolve,

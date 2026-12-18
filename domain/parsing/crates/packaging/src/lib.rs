@@ -3,6 +3,7 @@
 
 pub mod alias;
 mod aliases;
+mod contract;
 mod glob;
 mod inheritance;
 mod manifests;
@@ -17,13 +18,11 @@ mod wildcard;
 mod workspace;
 mod workspaces;
 
-pub use pack::{
-    Pack,
-    contract::manifests::{
-        Dependency, Entry, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach,
-        Replacement, Requirement, Source, Version, Visibility,
-    },
+pub use contract::manifests::{
+    Dependency, Entry, Linking, Name, Offer, Offers, Parent, Place, Purpose, Reach, Replacement,
+    Requirement, Source, Version, Visibility,
 };
+pub use pack::Pack;
 pub use package::Package;
 pub use packages::Packages;
 pub use project::Project;

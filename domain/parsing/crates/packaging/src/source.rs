@@ -3,7 +3,7 @@
 use anyhow::Result;
 use relative_path::RelativePath;
 
-use crate::pack::contract::{self, manifests::Fit};
+use crate::contract::{self, manifests::Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
     manifests::ManifestMap, membership::Membership,

@@ -4,8 +4,8 @@ use std::iter;
 
 use relative_path::RelativePath;
 
+use crate::contract;
 use crate::manifests::ManifestMap;
-use crate::pack::contract;
 use crate::{
     Dependency, Name, Offer, Parent, Purpose, Requirement, Source, WorkspaceId, Workspaces,
 };

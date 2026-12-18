@@ -1,7 +1,5 @@
 //! The module that knows one package manager's files.
 
-pub(crate) mod contract;
-
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow, ensure};
@@ -12,13 +10,15 @@ use wasmtime::{
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
-use crate::wildcard::Wildcard;
-use contract::{
-    PACKAGER,
-    aliaser::{Aliaser, AliaserPre},
-    aliases::Settings,
-    manifests::{Fit, Manifest},
-    packager::{Packager, PackagerPre},
+use crate::{
+    contract::{
+        self, PACKAGER,
+        aliaser::{Aliaser, AliaserPre},
+        aliases::Settings,
+        manifests::{Fit, Manifest},
+        packager::{Packager, PackagerPre},
+    },
+    wildcard::Wildcard,
 };
 
 /// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
