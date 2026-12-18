@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Result};
 use arch::{Arch, Lock};
 use git2::Repository;
-use host::{Finding, Line, Programs};
+use host::{Finding, Line, Trust};
 use source::Cache;
 
 /// Languages, spec lines, files as `path: text`, and what is found.
@@ -1241,7 +1241,7 @@ fn manifests_mean_what_their_managers_say() -> Result<()> {
             fs::write(path, text)?;
         }
         let arch = Arch::open(&place, &cache)?;
-        let checked = arch.check(&arch.current(&Lock::default())?, Programs::Run)?;
+        let checked = arch.check(&arch.current(&Lock::default())?, Trust::Programs)?;
         let about = checked.report.to_fix.iter().filter(|one| one.path != "arch/arch.spec");
         let at = |one: &Finding| format!("{}:{}", one.path, Line::number(one.line));
         if about.clone().map(at).ne(expected.iter().copied()) {

@@ -15,7 +15,7 @@ pub use arch::{Arch, Checked, settle};
 pub use catalog::{Catalog, Entry, Example, Subject};
 pub use draft::Draft;
 pub use equipment::Equipment;
-pub use host::{Finding, Line, Programs, Report, Repository, located};
+pub use host::{Finding, Line, Report, Repository, Trust, located};
 pub use kept::Kept;
 pub use spec::Lock;
 pub use start::start;

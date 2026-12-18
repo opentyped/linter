@@ -2,7 +2,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use arch::Catalog;
-use arch::{Arch, Programs};
+use arch::{Arch, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -102,11 +102,11 @@ impl Command {
             Self::Overview {} => Answer::Text(overview::answer(&open()?)?),
             Self::Place { path } => Answer::Placed(place::answer(&open()?, path)?),
             Self::Check { paths, no_run } => {
-                let programs = if *no_run { Programs::Leave } else { Programs::Run };
+                let trust = if *no_run { Trust::Nothing } else { Trust::Programs };
                 let arch = open()?;
                 let within = paths.iter().map(|path| arch.folder.existing(path));
                 let within = within.collect::<Result<Vec<_>>>()?;
-                let mut report = arch.judge(programs)?.report;
+                let mut report = arch.judge(trust)?.report;
                 report.narrow(&within);
                 Answer::Checked(report)
             }
@@ -125,13 +125,13 @@ impl Command {
             }
             Self::Accept {} => {
                 let arch = open()?;
-                let accepted = arch.check(&arch.kept.locked()?, Programs::Run)?.accepted();
+                let accepted = arch.check(&arch.kept.locked()?, Trust::Programs)?.accepted();
                 arch.kept.accept(&accepted)?;
                 Answer::Text(format!("{} problems are accepted", accepted.problems.len()))
             }
             Self::Forget {} => {
                 let arch = open()?;
-                let mut checked = arch.judge(Programs::Run)?;
+                let mut checked = arch.judge(Trust::Programs)?;
                 checked.report.to_fix.clear();
                 let left = checked.accepted();
                 arch.kept.accept(&left)?;

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, ensure};
-use arch::{Accepted, Arch, Programs};
+use arch::{Accepted, Arch, Trust};
 use include_dir::{Dir, include_dir};
 use source::{Cache, Files};
 use spec::Spoken;
@@ -102,7 +102,7 @@ impl Team {
             Err(error) => missing.push(format!("{error:#}")),
         }
         if done.clean {
-            match arch.judge(Programs::Leave) {
+            match arch.judge(Trust::Nothing) {
                 Ok(checked) if checked.report.to_fix.is_empty() => {}
                 Ok(checked) => {
                     missing.push(format!("`check` finds {}", checked.report.to_fix.len()));

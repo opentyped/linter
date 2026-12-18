@@ -59,7 +59,7 @@ impl Equipment {
         let Self { spec, modules } = self;
         if let Some(rule) = spec.rules.iter().find(|rule| rule.name == name) {
             let wasm = modules.module(&rule.module)?;
-            return host::about(&engine()?, &wasm).map(Some);
+            return host::describe(&engine()?, &wasm).map(Some);
         }
         for language in &spec.languages {
             let definition = modules.definition(&language.path)?;

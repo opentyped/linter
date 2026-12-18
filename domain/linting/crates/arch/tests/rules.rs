@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Result};
 use arch::{Arch, Lock};
 use git2::Repository;
-use host::Programs;
+use host::Trust;
 use simple_txtar::{Archive, File};
 use source::Cache;
 
@@ -21,7 +21,7 @@ fn examples_are_found_wrong() -> Result<()> {
         let (place, expected) = apart("examples", &rule).with_context(|| rule.clone())?;
         let arch = Arch::open(&place, &cache)?;
         let found = arch
-            .check(&arch.current(&Lock::default())?, Programs::Run)
+            .check(&arch.current(&Lock::default())?, Trust::Programs)
             .with_context(|| rule.clone())?
             .report
             .to_fix;
@@ -45,7 +45,7 @@ fn what_runs_programs_can_be_left_out() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules/language"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
-        let found = arch.check(&arch.current(&Lock::default())?, Programs::Leave)?.report;
+        let found = arch.check(&arch.current(&Lock::default())?, Trust::Nothing)?.report;
         let name = rule.rsplit('/').next().unwrap_or_default();
         assert_eq!(found.not_asked, [name]);
         assert!(found.all().all(|one| one.rule != name && one.rule != "allow"), "{rule}");
@@ -60,7 +60,7 @@ fn each_says_how_it_is_used() -> Result<()> {
     for rule in rules(Path::new("domain/linting/rules"))? {
         let name = rule.rsplit('/').next().unwrap_or_default();
         let wasm = root().join(format!("target/wasm32-wasip2/release/{name}.wasm"));
-        let about = host::about(&engine, &fs::read(wasm)?).with_context(|| rule.clone())?;
+        let about = host::describe(&engine, &fs::read(wasm)?).with_context(|| rule.clone())?;
         assert!(about.starts_with(&format!("`{name}`: ")), "{rule} does not start with its name");
         assert!(about.contains("```kdl\n"), "{rule} does not say how a spec says it");
     }

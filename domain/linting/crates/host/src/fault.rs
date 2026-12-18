@@ -7,9 +7,9 @@ use std::{
 };
 
 use graph::{Allow, File, Graph};
-use spec::{Layer, Paths, Rule, Spec, Spoken, empty, overlap};
+use spec::{Check, Layer, Paths, Rule, Spec, Spoken, empty, overlap};
 
-use crate::{finding::Finding, line::Line, located::located};
+use crate::{finding::Finding, line::Line, located::located, outcome::Ran, permission::Permission};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {
@@ -71,6 +71,39 @@ impl<'a> Fault<'a> {
         let is_used = |rule: &&Rule| spec.checks.iter().any(|one| one.config.name == rule.name);
         faults.extend(spec.rules.iter().filter(|rule| !is_used(rule)).map(Self::UnusedRule));
         faults
+    }
+
+    /// The commands a rule may run, and none of its checks that `ran` asked for. A rule none
+    /// of whose checks ran is not judged so.
+    pub(crate) fn unused_permissions(spec: &'a Spec, ran: &[(&Check, Ran)]) -> Vec<Self> {
+        let mut faults = Vec::new();
+        for rule in &spec.rules {
+            let of_rule = ran.iter().filter(|(check, _)| check.config.name == rule.name);
+            let runs: Vec<&Ran> = of_rule.map(|(_, ran)| ran).collect();
+            if runs.is_empty() {
+                continue;
+            }
+            let is_used = |words: &&String| {
+                let permission = Permission::from(words.as_str());
+                runs.iter().any(|ran| ran.used.contains(&permission))
+            };
+            let unused = rule.run.iter().filter(|words| !is_used(words));
+            faults.extend(unused.map(|permission| Self::UnusedPermission { rule, permission }));
+        }
+        faults
+    }
+
+    /// The `except` globs of `spec` that name a code file of `graph`.
+    pub(crate) fn except_code_files(
+        spec: &'a Spec,
+        graph: &'a Graph,
+    ) -> impl Iterator<Item = Self> {
+        let code = graph.files.iter().filter(|file| file.language.is_some());
+        code.flat_map(move |file| {
+            let excepts = spec.checks.iter().flat_map(|check| &check.except);
+            let named = excepts.filter(|paths| paths.names(&file.path));
+            named.map(|paths| Self::ExceptNamesCodeFile { paths, file: &file.path })
+        })
     }
 
     /// The globs of `paths` that are none of the paths `all` gives.

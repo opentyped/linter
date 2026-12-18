@@ -1,9 +1,9 @@
 use std::{fs, path::Path, sync::Arc};
 
 use anyhow::{Context as _, Result, ensure};
-use host::{Finding, Programs, Report, Repository, Runner};
+use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Files, Folder, Modules, engine};
-use spec::{Lock, Spec};
+use spec::{Lock, Rule, Spec};
 
 use crate::{Accepted, Equipment, draft::Draft, kept::Kept};
 
@@ -133,20 +133,18 @@ impl Arch {
         Ok(Repository { root: self.folder.root.clone(), spec: equipment.spec, graph, untracked })
     }
 
-    /// Runs every check, with the modules as they are in `lock`; those of rules that run
-    /// `programs` too, or not. Nothing is known yet: see [`Self::judge`].
+    /// Runs every check, with the modules as they are in `lock`, as far as `trust` lets.
+    /// Nothing is known yet: see [`Self::judge`].
     ///
     /// # Errors
     ///
     /// When the spec does not work, or a module is not what is locked.
-    pub fn check(&self, lock: &Lock, programs: Programs) -> Result<Checked> {
+    pub fn check(&self, lock: &Lock, trust: Trust) -> Result<Checked> {
         let repository = Arc::new(self.repository(lock)?);
-        let mut runner = Runner::new(engine()?, programs);
-        let modules = self.modules(lock);
-        for rule in &repository.spec.rules {
-            runner.load(rule, &modules.module(&rule.module)?)?;
-        }
-        let report = runner.check(&repository)?;
+        let (engine, modules) = (engine()?, self.modules(lock));
+        let read = |rule: &Rule| modules.module(&rule.module);
+        let modules = ModuleMap::load(&engine, &repository.spec.rules, read)?;
+        let report = host::lint(&repository, &modules, trust)?;
         Ok(Checked { repository, report })
     }
 
@@ -155,8 +153,8 @@ impl Arch {
     /// # Errors
     ///
     /// When it is not locked, or a check or `arch.accepted` does not work.
-    pub fn judge(&self, programs: Programs) -> Result<Checked> {
-        let mut checked = self.check(&self.kept.locked()?, programs)?;
+    pub fn judge(&self, trust: Trust) -> Result<Checked> {
+        let mut checked = self.check(&self.kept.locked()?, trust)?;
         if let Some(accepted) = self.kept.accepted()? {
             accepted.know(&mut checked.report);
         }
