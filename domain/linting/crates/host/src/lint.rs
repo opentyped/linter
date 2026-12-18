@@ -5,7 +5,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use spec::Check;
 
 use crate::{
-    guest::{bindings::Request, codebase::Codebase, modules::ModuleMap},
+    guest::{bindings::Request, layout::Layout, modules::ModuleMap},
     outcome::{Outcome, Run},
     report::{Report, allows, excepts, fault::Fault, finding::Finding},
     repository::Repository,
@@ -20,8 +20,9 @@ use crate::{
 /// When a check fails: the first in the spec, every time.
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
-    let codebase = Codebase::new(Arc::clone(repository));
-    let outcomes = spec.checks().par_iter().map(|check| outcome(check, &codebase, modules, trust));
+    let layout = Arc::new(Layout::new(spec, &repository.graph));
+    let outcome = |check| outcome(check, (repository, &layout), modules, trust);
+    let outcomes = spec.checks().par_iter().map(outcome);
     let outcomes: Vec<Outcome> = outcomes.collect();
     let mut ran = Vec::new();
     for (check, outcome) in spec.checks().iter().zip(outcomes) {
@@ -36,20 +37,25 @@ pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> 
 }
 
 /// What `check` comes to. One that fails stops no other.
-fn outcome(check: &Check, codebase: &Codebase, modules: &ModuleMap, trust: Trust) -> Outcome {
+fn outcome(
+    check: &Check,
+    (repository, layout): (&Arc<Repository>, &Arc<Layout>),
+    modules: &ModuleMap,
+    trust: Trust,
+) -> Outcome {
     let tried = || -> Result<Outcome> {
-        let rule = codebase.repository.spec.rules().get(check.rule());
+        let rule = repository.spec.rules().get(check.rule());
         if rule.is_some_and(|rule| !trust.lets(rule)) {
             return Ok(Outcome::NotAsked);
         }
-        let request = Request::new(check, codebase)?;
+        let request = Request::new(check, repository, layout)?;
         if request.files.is_empty() {
             return Ok(Outcome::Empty);
         }
         let Some((rule, module)) = rule.zip(modules.get(check.rule().as_str())) else {
             bail!("not loaded");
         };
-        Ok(Outcome::Ran(module.check(codebase, rule.commands(), &request)?))
+        Ok(Outcome::Ran(module.check(repository, layout, rule.commands(), &request)?))
     };
     let failed = |error: anyhow::Error| {
         Outcome::Failed(error.context(format!("{}: {}", check.line(), check.rule())))

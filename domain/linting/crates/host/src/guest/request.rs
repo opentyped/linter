@@ -4,13 +4,14 @@ use anyhow::Result;
 use graph::File;
 use spec::{Chain, Check, Name};
 
-use super::{bindings::Request, codebase::Codebase};
+use super::{bindings::Request, layout::Layout};
 use crate::repository::Repository;
 
 impl Request {
-    /// What `check` covers in `codebase`: the files of its layer, or all.
-    pub(crate) fn new(check: &Check, codebase: &Codebase) -> Result<Self> {
-        let (repository, chain) = (&codebase.repository, check.chain());
+    /// What `check` covers in `repository`, laid out in `layout`: the files of its layer, or
+    /// all.
+    pub(crate) fn new(check: &Check, repository: &Repository, layout: &Layout) -> Result<Self> {
+        let chain = check.chain();
         let (layers, depth) = (repository.spec.layers(), chain.names().len());
         let outer: Chain = chain.names().iter().take(depth.saturating_sub(1)).cloned().collect();
         let named = |chains: Vec<Chain>| chains.iter().map(ToString::to_string).collect();
@@ -25,7 +26,7 @@ impl Request {
             untracked: Vec::new(),
         };
         for (at, file) in (0..).zip(&repository.graph.files) {
-            let places = codebase.layout.of(at);
+            let places = layout.of(at);
             if places.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
                 // At the top, the instance is the root.
                 let instance = depth

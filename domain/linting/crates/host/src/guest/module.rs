@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{Context as _, Result, anyhow};
 use spec::Command;
 use wasmtime::{
@@ -9,10 +11,10 @@ use wasmtime_wasi::p2::add_to_linker_sync;
 use super::{
     Guest,
     bindings::{Request, Rule, RulePre},
-    codebase::Codebase,
+    layout::Layout,
     rejection::Rejection,
 };
-use crate::outcome::Run;
+use crate::{outcome::Run, repository::Repository};
 
 /// A rule's module, as the lock has it, made ready to run.
 pub(crate) struct Module(RulePre<Guest>);
@@ -36,16 +38,18 @@ impl Module {
         Ok(Self(ready.with_context(|| Rejection::OtherVersion(rule.to_owned()))?))
     }
 
-    /// Runs it as a guest in `codebase`, on `request`, where `permissions` let it run
-    /// commands: what it found, and the permissions it used.
+    /// Runs it as a guest in `repository`, laid out in `layout`, on `request`, where
+    /// `permissions` let it run commands: what it found, and the permissions it used.
     pub(crate) fn check(
         &self,
-        codebase: &Codebase,
+        repository: &Arc<Repository>,
+        layout: &Arc<Layout>,
         permissions: &[Command],
         request: &Request,
     ) -> Result<Run> {
         let run = || -> wasmtime::Result<_> {
-            let mut store = Store::new(self.0.engine(), Guest::new(codebase.clone(), permissions)?);
+            let guest = Guest::new(repository, layout, permissions)?;
+            let mut store = Store::new(self.0.engine(), guest);
             let found = self.0.instantiate(&mut store)?.call_check(&mut store, request)?;
             Ok(found.map(|found| Run { found, used: store.into_data().used() }))
         };
