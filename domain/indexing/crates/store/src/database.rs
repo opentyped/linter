@@ -27,7 +27,7 @@ pub(crate) struct Database {
 
 /// Has every database that is opened from now on know vectors: to say it again changes nothing.
 #[expect(unsafe_code, reason = "an extension that is built in is told of to SQLite by its address")]
-fn vectors() -> Result<()> {
+fn register_vectors() -> Result<()> {
     let start = sqlite_vec::sqlite3_vec_init as *const ();
     // SAFETY: it is the start of the extension, which has this shape whatever its binding says.
     let start: RawAutoExtension = unsafe { std::mem::transmute(start) };
@@ -43,7 +43,7 @@ impl Database {
     ///
     /// When it cannot be written, or is something else.
     pub(crate) fn open(path: &Path) -> Result<Self> {
-        vectors()?;
+        register_vectors()?;
         let connection = Connection::open(path).with_context(|| path.display().to_string())?;
         connection.busy_timeout(PATIENCE)?;
         // Several may read while one writes. What that takes beside the file goes with the last to close it.
