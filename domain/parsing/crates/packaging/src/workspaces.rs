@@ -1,6 +1,9 @@
 //! The workspaces of a project.
 
-use std::{ops::Deref, slice};
+use std::{
+    ops::{Deref, Index},
+    slice,
+};
 
 use crate::Workspace;
 
@@ -9,16 +12,33 @@ use crate::Workspace;
 #[derive(Clone, Debug, Default)]
 pub struct Workspaces(Vec<Workspace>);
 
+/// Which of a project's Workspaces one is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WorkspaceId(usize);
+
 impl Workspaces {
+    /// Which each of them is, in order.
+    pub(crate) fn ids(&self) -> impl Iterator<Item = WorkspaceId> + use<> {
+        (0..self.0.len()).map(WorkspaceId)
+    }
+
     /// Those whose file is at `path`.
     pub fn find_by_path<'a>(&'a self, path: &'a str) -> impl Iterator<Item = &'a Workspace> {
         self.0.iter().filter(move |one| one.path == path)
     }
 }
 
-impl From<Vec<Workspace>> for Workspaces {
-    fn from(all: Vec<Workspace>) -> Self {
-        Self(all)
+impl Extend<Workspace> for Workspaces {
+    fn extend<I: IntoIterator<Item = Workspace>>(&mut self, iter: I) {
+        self.0.extend(iter);
+    }
+}
+
+impl Index<WorkspaceId> for Workspaces {
+    type Output = Workspace;
+
+    fn index(&self, index: WorkspaceId) -> &Workspace {
+        &self.0[index.0]
     }
 }
 

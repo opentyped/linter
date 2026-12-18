@@ -6,7 +6,7 @@ use lang::Language;
 use word::path::{join, parent, within};
 
 use crate::pack::manifests;
-use crate::{Linking, Name};
+use crate::{Linking, Name, WorkspaceId};
 use crate::{
     exports::Exports,
     manifest::{Ancestry, Membership},
@@ -23,11 +23,11 @@ pub struct Package {
     /// root, but in what it says as a workspace: its Workspace has those.
     pub manifest: manifests::Package,
     /// The workspaces it may inherit from, the nearest first.
-    pub inherits: Vec<usize>,
+    pub inherits: Vec<WorkspaceId>,
     /// What it has for others, by the names after its own.
     exports: Exports,
     /// The workspaces it is a member of.
-    workspaces: Vec<usize>,
+    workspaces: Vec<WorkspaceId>,
     /// When those take one of their members for what it needs.
     pub links: Linking,
 }

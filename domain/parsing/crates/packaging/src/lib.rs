@@ -32,4 +32,4 @@ pub use packages::Packages;
 pub use project::Project;
 pub use tree::Tree;
 pub use workspace::Workspace;
-pub use workspaces::Workspaces;
+pub use workspaces::{WorkspaceId, Workspaces};

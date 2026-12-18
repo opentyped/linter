@@ -6,21 +6,22 @@ use word::path::{parent, within};
 
 use super::Map;
 use crate::pack::manifests;
-use crate::{Dependency, Name, Offer, Parent, Purpose, Requirement, Source, Workspace};
+use crate::{
+    Dependency, Name, Offer, Parent, Purpose, Requirement, Source, WorkspaceId, Workspaces,
+};
 
 /// The workspaces a manifest may inherit from, the nearest first: the one it is, then those of
 /// its parents by their place, then the nearest above the last of them where it says so. Whether
 /// that is all it may inherit from.
 #[derive(Clone, Debug)]
 pub(crate) struct Ancestry {
-    /// By their place in the project's workspaces.
-    workspaces: Vec<usize>,
+    workspaces: Vec<WorkspaceId>,
     whole: bool,
 }
 
 impl Ancestry {
     /// What the manifest at `path`, of `manifests`, inherits from of `workspaces`.
-    pub(crate) fn of(path: &str, manifests: &Map, workspaces: &[Workspace]) -> Self {
+    pub(crate) fn of(path: &str, manifests: &Map, workspaces: &Workspaces) -> Self {
         let above = manifests.above(path);
         let last = above.last().copied().unwrap_or(path);
         let parent = manifests.get(last).and_then(|one| one.inherits.as_ref());
@@ -36,9 +37,9 @@ impl Ancestry {
         };
         // What a manifest offers as a workspace it inherits itself.
         let own = iter::once(path).chain(above).flat_map(|manifest| {
-            (0..workspaces.len()).filter(move |at| workspaces[*at].path == manifest)
+            workspaces.ids().filter(move |at| workspaces[*at].path == manifest)
         });
-        let found: Vec<usize> = own.chain(nearest).collect();
+        let found: Vec<WorkspaceId> = own.chain(nearest).collect();
         let whole = followed && found.iter().all(|at| workspaces[*at].offers.is_whole());
         Self { workspaces: found, whole }
     }
@@ -47,7 +48,7 @@ impl Ancestry {
     pub(crate) fn inherit(
         &self,
         mut manifest: manifests::Package,
-        workspaces: &[Workspace],
+        workspaces: &Workspaces,
     ) -> manifests::Package {
         let offers: Vec<&Offer> =
             self.workspaces.iter().flat_map(|at| &workspaces[*at].offers).collect();
@@ -86,20 +87,20 @@ impl Ancestry {
         one.purpose = one.purpose.or(Some(Purpose::Use));
     }
 
-    pub(crate) fn workspaces(self) -> Vec<usize> {
+    pub(crate) fn workspaces(self) -> Vec<WorkspaceId> {
         self.workspaces
     }
 }
 
 /// The workspaces of the family of `manifests` in the nearest directory above the manifest at
 /// `path` that has one, but its own.
-fn nearest(manifests: &Map, workspaces: &[Workspace], path: &str) -> Vec<usize> {
-    let around = |at: &usize| {
+fn nearest(manifests: &Map, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
+    let around = |at: &WorkspaceId| {
         let one = &workspaces[*at];
         one.path != path && manifests.speaks(one) && within(one.directory(), parent(path))
     };
-    let around: Vec<usize> = (0..workspaces.len()).filter(around).collect();
-    let depth = |at: &usize| workspaces[*at].directory().len();
+    let around: Vec<WorkspaceId> = workspaces.ids().filter(around).collect();
+    let depth = |at: &WorkspaceId| workspaces[*at].directory().len();
     let nearest = around.iter().map(depth).max();
     around.into_iter().filter(|at| Some(depth(at)) == nearest).collect()
 }
