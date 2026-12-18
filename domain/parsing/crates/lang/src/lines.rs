@@ -28,13 +28,13 @@ impl Lines {
 
     /// How many there are.
     #[must_use]
-    pub const fn count(self) -> u32 {
+    pub(crate) const fn count(self) -> u32 {
         (self.last + 1).saturating_sub(self.first)
     }
 
     /// Whether `line` is one of them.
     #[must_use]
-    pub const fn holds(self, line: u32) -> bool {
+    pub(crate) const fn holds(self, line: u32) -> bool {
         self.first <= line && line <= self.last
     }
 }

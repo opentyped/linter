@@ -16,13 +16,13 @@ pub(crate) fn locals(text: Text, matches: &Matches, declarations: &Declarations)
     let mut scopes: Vec<(Span, Span)> = matches.into_iter().filter_map(scope).collect();
     scopes.sort_by_key(|(names, _)| names.start);
     let mut locals = LocalMap::default();
-    for (capture, name) in matches.into_iter().flat_map(|one| &one.captures) {
+    for (_, capture, name) in matches.captures() {
         let Capture::Local(space) = capture else { continue };
         let before = scopes.partition_point(|(names, _)| names.start <= name.start_byte());
         let scope = before.checked_sub(1).map(|at| &scopes[at]);
         let scope = scope.filter(|(names, _)| name.end_byte() <= names.end);
         let known = scope.map_or(Span::ALL, |(_, known)| *known);
-        locals.add(declarations.around(*name), *space, text.flat(*name), known);
+        locals.add(declarations.around(name), space, text.flat(name), known);
     }
     locals
 }

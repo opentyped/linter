@@ -12,6 +12,7 @@ use crate::language::Capture;
 pub(crate) struct Region<'m, 't, M> {
     /// What the query says it is.
     pub(crate) meaning: M,
+    /// The syntax captured so.
     pub(crate) node: Node<'t>,
     /// What it ends with: the node, or what comes right after it and is of it.
     pub(crate) last: Node<'t>,
