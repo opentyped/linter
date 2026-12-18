@@ -216,7 +216,7 @@ fn a_type_is_one_thing() -> Result<()> {
             .collect())
     };
     // In the other file of its type, and not in the generic one.
-    assert_eq!(lines("first")?, ["Rest.cs:5"]);
+    assert_eq!(lines("first")?, ["Part.cs:5"]);
     assert_eq!(lines("take")?, ["Parts.cs:11", "System.Console.Write", "Parts.cs:3"]);
     assert_eq!(lines("plain")?, ["App.Db.Part in 2 files"]);
     Ok(())
