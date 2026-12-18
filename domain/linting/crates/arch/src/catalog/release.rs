@@ -1,4 +1,4 @@
-//! The catalog as a release writes it, in JSON, before its entries are read.
+//! The catalog as a release writes it, before its entries are read: in JSON.
 
 use serde::Deserialize;
 use spec::Digest;
