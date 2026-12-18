@@ -26,7 +26,7 @@ impl<'a> Excepts<'a> {
     }
 
     /// The globs that let nothing stand.
-    pub(crate) fn faults(self) -> Vec<Fault<'a>> {
+    pub(crate) fn idle(self) -> Vec<Fault<'a>> {
         let excepts = self.check.excepts().iter();
         let faults =
             excepts.map(|except| Fault::unmatched(except.globs(), except.line(), &self.covered));

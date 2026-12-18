@@ -8,7 +8,7 @@ mod fault;
 
 use spec::Check;
 
-use self::{allows::Allows, excepts::Excepts, fault::Fault};
+use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
 use crate::{
     answer::Answer,
     layout::Layout,
@@ -28,20 +28,28 @@ pub(crate) fn judge(
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
     let mut faults = Fault::unused_permissions(spec, &answered);
-    let mut allows = Allows::new(&graph.files, spec.rules());
+    let mut allows = Allows::default();
+    for file in &graph.files {
+        for made in file.allows.iter().map(|comment| Allow::new(file, comment, spec.rules())) {
+            match made {
+                Ok(allow) => allows.push(allow),
+                Err(fault) => faults.push(fault),
+            }
+        }
+    }
     for (check, answer) in answered {
         let mut excepts = Excepts::new(check);
         for finding in answer.found.into_iter().map(|found| Finding::placed(found, check)) {
-            // Comments first: an except that covers only what they let off covers nothing.
+            // The comments first: an except that covers only what they let off covers nothing.
             if allows.let_off(&finding) || excepts.let_stand(&finding) {
                 report.excepted.push(finding);
             } else {
                 report.findings.push(finding);
             }
         }
-        faults.extend(excepts.faults());
+        faults.extend(excepts.idle());
     }
-    faults.extend(allows.faults(&report.unasked));
+    faults.extend(allows.idle(&report.unasked));
     let own = [
         Fault::parse_stops(graph),
         Fault::overlaps(spec, layout),

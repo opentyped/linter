@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use graph::File;
+use spec::{Name, Rules};
 
 use super::fault::Fault;
 use crate::report::finding::Finding;
@@ -14,9 +15,23 @@ pub(crate) struct Allow<'a> {
 }
 
 impl<'a> Allow<'a> {
-    /// `comment`, of `file`.
-    pub(crate) fn new(file: &'a File, comment: &'a graph::Allow) -> Self {
-        Self { file, comment, reached: BTreeSet::new() }
+    /// `comment`, of `file`, where `rules` are the spec's; what is wrong with its form when it
+    /// names no rule, one of no `rules`, or no reason: then it lets nothing off.
+    pub(crate) fn new(
+        file: &'a File,
+        comment: &'a graph::Allow,
+        rules: &Rules,
+    ) -> Result<Self, Fault<'a>> {
+        let unknown = comment.rules.iter().find(|name| !rules.contains(&Name::from(name.as_str())));
+        if comment.rules.is_empty() {
+            Err(Fault::AllowWithoutRule(file, comment))
+        } else if let Some(rule) = unknown {
+            Err(Fault::AllowUnknownRule(file, comment, rule))
+        } else if comment.why.is_empty() {
+            Err(Fault::AllowWithoutReason(file, comment))
+        } else {
+            Ok(Self { file, comment, reached: BTreeSet::new() })
+        }
     }
 
     /// Lets `finding` off when it is in its file, of a rule it names, and on its lines.
