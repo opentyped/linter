@@ -96,6 +96,11 @@ impl Capture {
         )
     }
 
+    /// Whether it marks the declaration it stands before: an attribute, a derive, a test mark.
+    pub(crate) const fn marks(self) -> bool {
+        matches!(self, Self::Attribute | Self::Derives | Self::Test)
+    }
+
     /// The one its word names, of those said of a declaration or a name.
     fn said(word: &str) -> Option<Self> {
         Some(match word {

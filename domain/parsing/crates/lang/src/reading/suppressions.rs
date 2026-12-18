@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use tree_sitter::Node;
 
-use super::{Declarations, Source, row};
+use super::{Declarations, Source, row, siblings};
 use crate::{
     Lines, Shape, Suppression,
     language::{Capture, Matches},
@@ -47,7 +47,6 @@ fn about(
         // What is declared has its attributes inside it in some languages.
         attributes.iter().any(within) && declarations.around(*node) == declarations.around(comment)
     };
-    let mut next = std::iter::successors(comment.next_named_sibling(), Node::next_named_sibling);
-    let next = next.find(|next| !next.is_extra() && !is_attribute(next))?;
+    let next = siblings(comment).find(|next| !is_attribute(next))?;
     Some(Lines { first: row(comment), last: next.end_position().row as u32 + 1 })
 }

@@ -28,7 +28,7 @@ use self::{
     params::ParamTypes,
     pieces::pieces,
     references::references,
-    source::{Source, row},
+    source::{Source, marked, row, siblings},
     suppressions::suppressions,
     tested::Tested,
 };

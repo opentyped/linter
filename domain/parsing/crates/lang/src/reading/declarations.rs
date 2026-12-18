@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
 
-use super::{Declared, Nested, ParamTypes, Source, row, tested::next};
+use super::{Declared, Nested, ParamTypes, Source, marked, row};
 use crate::{
     Declaration, Kind, Lines, Param, Shape, Span, Test,
     language::{Capture, Match, Matches},
@@ -62,23 +62,10 @@ impl Declarations {
     /// each node declares: its attributes, what it is, what it takes and returns, whether it is
     /// public, and test code.
     pub(crate) fn describe(&mut self, source: Source, matches: &Matches, map: &DeclaredMap) {
-        let not: HashSet<usize> =
-            matches.captured(Capture::Not).map(|(_, node)| node.id()).collect();
-        let mut said: Vec<_> = matches
-            .captures()
-            .filter(|(_, capture, node)| capture.says() && !not.contains(&node.id()))
-            .collect();
-        said.sort_by_key(|(.., node)| node.start_byte());
         let types = ParamTypes::of(source, matches);
-        let (mut once, mut inside) = (HashSet::new(), 0);
-        for (one, capture, node) in said {
-            // What a parameter that is a function takes, the function around it does not.
-            if capture == Capture::Param && node.end_byte() < inside {
-                continue;
-            }
-            if capture == Capture::Param {
-                inside = inside.max(node.end_byte());
-            }
+        // Several patterns may say the same: it is said once.
+        let mut once = HashSet::new();
+        for (one, capture, node) in matches.said() {
             // `a, b int` are two parameters in one syntax.
             let what = if capture == Capture::Param { one.get(Capture::Name) } else { None };
             let at = self.said_of(one, capture, node, map);
@@ -86,23 +73,21 @@ impl Declarations {
             else {
                 continue;
             };
-            if matches!(capture, Capture::Attribute | Capture::Derives | Capture::Test) {
-                let declaration = self.get(at);
+            let declaration = self.get(at);
+            if capture.marks() {
                 declaration.lead = declaration.lead.min(row(node));
             }
-            let text = source.line(node);
-            let param = || types.param(source, one, node);
-            say(self.get(at), capture, text, param);
+            say(declaration, capture, source.line(node), || types.param(source, one, node));
         }
     }
 
     /// The declaration `node`, captured as `capture` by `one`, says something of: the one the
     /// match says it is `@of`, the one a mark stands before, or the one it is in.
     fn said_of(&self, one: &Match, capture: Capture, node: Node, map: &DeclaredMap) -> Option<u32> {
-        match (one.get(Capture::Of), capture) {
-            (Some(of), _) => map.get(&of.id()).copied(),
-            (None, Capture::Attribute | Capture::Derives | Capture::Test) => after(node, map),
-            _ => Some(self.around(node)),
+        match one.get(Capture::Of) {
+            Some(of) => map.get(&of.id()).copied(),
+            None if capture.marks() => after(node, map),
+            None => Some(self.around(node)),
         }
     }
 
@@ -223,7 +208,7 @@ fn name(source: Source, nested: &[Nested<Kind>], at: usize) -> String {
 fn after(mut node: Node, map: &DeclaredMap) -> Option<u32> {
     let declares = |node: Node| map.get(&node.id()).copied();
     loop {
-        let next = next(node);
+        let next = marked(node);
         let parent = node.parent()?;
         if let Some(at) = next.and_then(declares).or_else(|| declares(parent)) {
             return Some(at);

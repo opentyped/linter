@@ -114,33 +114,39 @@ fn reference(
 /// Each is of a type.
 fn paths(source: Source, tokens: Node, declarations: &Declarations) -> Vec<Reference> {
     let joint = source.language.definition.imports.member();
-    let (mut paths, mut path): (Vec<Vec<Node>>, Vec<Node>) = (Vec::new(), Vec::new());
-    let mut joined = false;
-    for token in tokens.children(&mut tokens.walk()) {
-        let text = source.text(token);
-        if text == joint && !path.is_empty() {
-            joined = true;
-            continue;
-        }
-        if !joined {
-            paths.push(std::mem::take(&mut path));
-        }
-        let name = text.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
-        path.extend(Some(token).filter(|token| name && token.child_count() == 0));
-        joined = false;
-    }
-    paths.push(path);
-    let reference = |path: &Vec<Node>| {
+    let reference = |path: Vec<Node>| {
         let text = path.iter().map(|part| source.text(*part)).collect::<Vec<_>>().join(joint);
-        let path_of = Path { text, member: None, rooted: false };
         Reference {
             declaration: declarations.around(path[0]),
             point: path[0].into(),
-            path: path_of,
+            path: Path { text, member: None, rooted: false },
             sought: Sought::Type,
             start: Start::Inside,
             arity: None,
         }
     };
-    paths.iter().filter(|path| path.len() > 1).map(reference).collect()
+    let runs = runs(source, tokens, joint).into_iter();
+    runs.filter(|path| path.len() > 1).map(reference).collect()
+}
+
+/// The names right in `tokens`, in runs that `joint` joins: what is between them, and what is no
+/// name, parts them.
+fn runs<'t>(source: Source, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
+    let (mut runs, mut run): (Vec<Vec<Node>>, Vec<Node>) = (Vec::new(), Vec::new());
+    let mut joined = false;
+    for token in tokens.children(&mut tokens.walk()) {
+        let text = source.text(token);
+        if text == joint && !run.is_empty() {
+            joined = true;
+            continue;
+        }
+        if !joined {
+            runs.push(std::mem::take(&mut run));
+        }
+        let name = text.starts_with(|letter: char| letter.is_alphabetic() || letter == '_');
+        run.extend(Some(token).filter(|token| name && token.child_count() == 0));
+        joined = false;
+    }
+    runs.push(run);
+    runs
 }

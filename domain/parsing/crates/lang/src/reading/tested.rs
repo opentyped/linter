@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use tree_sitter::Node;
 
+use super::marked;
 use crate::{
     Span,
     language::{Capture, Matches},
@@ -20,7 +21,8 @@ impl Tested {
         let marks = matches
             .captures()
             .filter(|(_, capture, node)| *capture == Capture::Test && !not.contains(&node.id()));
-        let marked = marks.filter_map(|(one, _, mark)| one.get(Capture::Of).or_else(|| next(mark)));
+        let marked =
+            marks.filter_map(|(one, _, mark)| one.get(Capture::Of).or_else(|| marked(mark)));
         Self(marked.map(|node| node.byte_range().into()).collect())
     }
 
@@ -29,10 +31,4 @@ impl Tested {
         let span: Span = node.byte_range().into();
         self.0.iter().any(|test| test.contains(span))
     }
-}
-
-/// What a mark at `node` stands before, other marks of its kind left out.
-pub(crate) fn next(node: Node<'_>) -> Option<Node<'_>> {
-    let mut next = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
-    next.find(|next| !next.is_extra() && next.kind() != node.kind())
 }

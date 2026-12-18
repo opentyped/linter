@@ -78,6 +78,24 @@ impl<'t> Matches<'t> {
         all.map(|(.., node)| node.id()).collect()
     }
 
+    /// What is said of declarations, in the order it is written, each with its match: what `@not`
+    /// takes back left out, and what a parameter that is a function takes.
+    pub(crate) fn said(&self) -> Vec<(&Match<'t>, Capture, Node<'t>)> {
+        let not: HashSet<usize> = self.captured(Capture::Not).map(|(_, node)| node.id()).collect();
+        let said = self
+            .captures()
+            .filter(|(_, capture, node)| capture.says() && !not.contains(&node.id()));
+        let mut said: Vec<_> = said.collect();
+        said.sort_by_key(|(.., node)| node.start_byte());
+        let mut end = 0;
+        said.retain(|(_, capture, node)| {
+            let inner = *capture == Capture::Param && node.end_byte() < end;
+            end = if *capture == Capture::Param { end.max(node.end_byte()) } else { end };
+            !inner
+        });
+        said
+    }
+
     /// Each name captured as a reference, what it is sought as, and its match: in the order they
     /// start, and of one syntax that patterns see less and more of, the widest.
     pub(crate) fn references(&self) -> Vec<(Sought, &Match<'t>, Node<'t>)> {
