@@ -1,3 +1,4 @@
+mod after;
 mod clash;
 mod condition;
 mod conditions;
@@ -13,11 +14,11 @@ mod sight;
 mod skill;
 mod status;
 mod template;
-mod waits;
 
 use anyhow::Result;
 use file::File;
 
+pub(crate) use after::After;
 pub(crate) use clash::Clash;
 pub(crate) use condition::Condition;
 pub(crate) use conditions::Conditions;
@@ -32,7 +33,6 @@ pub(crate) use sight::Sight;
 pub(crate) use skill::Skill;
 pub(crate) use status::Status;
 pub(crate) use template::Template;
-pub(crate) use waits::Waits;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]
@@ -42,7 +42,7 @@ pub(crate) struct Architect {
     /// What it is for, in a few words.
     pub(crate) purpose: String,
     /// Whom it comes after.
-    pub(crate) waits: Waits,
+    pub(crate) after: After,
     /// The work it does.
     pub(crate) role: Role,
     /// What it is to do.
@@ -65,8 +65,8 @@ impl Architect {
             Err(error) => Err(Defect::NoSkill(named.clone(), error)),
         };
         let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
-        let waits = Waits::read(&name, after)?;
-        let role = Role::read(&name, &waits, changes, reads, done)?;
-        Ok(Self { name, purpose, waits, role, task, skills })
+        let after = After::read(&name, after)?;
+        let role = Role::read(&name, &after, changes, reads, done)?;
+        Ok(Self { name, purpose, after, role, task, skills })
     }
 }

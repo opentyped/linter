@@ -1,6 +1,6 @@
 use crate::{
     Subject,
-    architect::{Clash, Conditions, Defect, Globs, Name, Phase, Sight, Status, Waits},
+    architect::{After, Clash, Conditions, Defect, Globs, Name, Phase, Sight, Status},
     repository::Repository,
     spec::Spec,
 };
@@ -34,14 +34,14 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// The one of the architect `name`, who `waits`, changes and reads what it says, and says so of being done.
+    /// The one of the architect `name`, who comes `after` others, changes and reads what it says, and says so of being done.
     ///
     /// # Errors
     ///
     /// When what it says does not fit together.
     pub(crate) fn read(
         name: &Name,
-        waits: &Waits,
+        after: &After,
         changes: Globs,
         reads: Globs,
         done: Conditions,
@@ -49,13 +49,13 @@ impl Role {
         // One that says nothing of files changed, files read or being done notes, or sums up.
         let says_nothing = changes.is_empty() && reads.is_empty() && done.is_empty();
         let contradiction = |clash| Err(Defect::Contradiction(name.clone(), clash));
-        match waits {
-            Waits::All if says_nothing => Ok(Self::Summarizer),
-            Waits::All => contradiction(Clash::AllAndAuthor),
-            Waits::On(_) if says_nothing => Ok(Self::Reviewer),
-            Waits::On(_) if changes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
-            Waits::On(_) if reads.is_empty() => Ok(Self::Author { changes, done }),
-            Waits::On(_) => Ok(Self::BlindAuthor { changes, reads, done }),
+        match after {
+            After::All if says_nothing => Ok(Self::Summarizer),
+            After::All => contradiction(Clash::AllAndAuthor),
+            After::Named(_) if says_nothing => Ok(Self::Reviewer),
+            After::Named(_) if changes.is_empty() => contradiction(Clash::AuthorWithoutWrites),
+            After::Named(_) if reads.is_empty() => Ok(Self::Author { changes, done }),
+            After::Named(_) => Ok(Self::BlindAuthor { changes, reads, done }),
         }
     }
 

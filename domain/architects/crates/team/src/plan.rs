@@ -29,12 +29,12 @@ impl<'a> Plan<'a> {
         let alone = |one: &'a Architect| {
             Step::Alone(one, one.role.status(&Subject::Whole, repository, spec))
         };
-        let mut steps: Vec<Step<'a>> = team.phase(Phase::Writing).map(alone).collect();
-        let together: Vec<&Architect> = team.phase(Phase::Reviewing).collect();
+        let mut steps: Vec<Step<'a>> = team.find_by_phase(Phase::Writing).map(alone).collect();
+        let together: Vec<&Architect> = team.find_by_phase(Phase::Reviewing).collect();
         if !together.is_empty() {
             steps.push(Step::Together(together));
         }
-        steps.extend(team.phase(Phase::Summing).map(Step::Last));
+        steps.extend(team.find_by_phase(Phase::Summing).map(Step::Last));
         Self(steps)
     }
 }

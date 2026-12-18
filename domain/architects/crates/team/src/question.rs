@@ -61,7 +61,7 @@ impl Question {
         }
         let one = team.get(&Name::from(name.clone()))?;
         let status = |one: &Architect| one.role.status(&subject, &repository, spec);
-        for before in team.awaited(one) {
+        for before in team.find_before(one) {
             if let Status::ToDo(lacks) = status(before) {
                 return Err(Refusal::NotYet(before.name.clone(), lacks).into());
             }

@@ -2,7 +2,7 @@ use std::slice;
 
 use crate::{
     Architect, Refusal,
-    architect::{Name, Phase, Waits},
+    architect::{After, Name, Phase},
 };
 
 /// The architects who judge a repository, in the order they work.
@@ -23,7 +23,7 @@ impl Team {
             builtin.into_iter().filter(|one| !given.has(&one.name)).collect();
         given.0.extend(builtin);
         let unknown =
-            |one: &Architect| one.waits.names().iter().find(|name| !given.has(name)).cloned();
+            |one: &Architect| one.after.names().iter().find(|name| !given.has(name)).cloned();
         if let Some((who, after)) =
             given.iter().find_map(|one| Some((one.name.clone(), unknown(one)?)))
         {
@@ -54,18 +54,20 @@ impl Team {
             return None;
         }
         path.push(one.name.clone());
-        let found =
-            self.awaited(one).into_iter().find_map(|before| self.circle(before, path, finished));
+        let found = self
+            .find_before(one)
+            .into_iter()
+            .find_map(|before| self.circle(before, path, finished));
         finished.extend(path.pop());
         found
     }
 
-    /// The same in the order they work: by phase, and within each, again and again the first whose awaited of
-    /// that phase are all taken.
+    /// The same in the order they work: by phase, and within each, again and again the first all of whose
+    /// named ones of that phase are taken.
     fn ordered(self) -> Self {
         let (mut all, mut ordered) = (self.0, Vec::new());
         let is_ready = |one: &Architect, left: &[Architect]| {
-            !one.waits.names().iter().any(|name| left.iter().any(|it| it.name == *name))
+            !one.after.names().iter().any(|name| left.iter().any(|it| it.name == *name))
         };
         for phase in Phase::ORDER {
             let mut left: Vec<Architect>;
@@ -93,17 +95,17 @@ impl Team {
 
     /// Those `one` comes after: those it names, as it names them; for one after all the others, each that is not,
     /// in their order.
-    pub(crate) fn awaited(&self, one: &Architect) -> Vec<&Architect> {
-        match &one.waits {
-            Waits::All => self.iter().filter(|other| other.waits != Waits::All).collect(),
-            Waits::On(names) => {
+    pub(crate) fn find_before(&self, one: &Architect) -> Vec<&Architect> {
+        match &one.after {
+            After::All => self.iter().filter(|other| other.after != After::All).collect(),
+            After::Named(names) => {
                 names.iter().filter_map(|name| self.iter().find(|one| one.name == *name)).collect()
             }
         }
     }
 
     /// Those of `phase`, in their order.
-    pub(crate) fn phase(&self, phase: Phase) -> impl Iterator<Item = &Architect> {
+    pub(crate) fn find_by_phase(&self, phase: Phase) -> impl Iterator<Item = &Architect> {
         self.iter().filter(move |one| one.role.phase() == phase)
     }
 
