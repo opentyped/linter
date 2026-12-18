@@ -3,9 +3,9 @@ use std::str::FromStr;
 use config::Level;
 
 use crate::{
-    chain::Chain, check::Check, document::Document, ignore::Ignore, layer::Layer, layers::Layers,
-    module::Module, node::Node, refusal::Refusal, rule::Rule, rules::Rules, source::Source,
-    tests::Tests, word::Word,
+    chain::Chain, check::Check, document::Document, layer::Layer, layers::Layers, module::Module,
+    node::Node, refusal::Refusal, rule::Rule, rules::Rules, scope::Scope, source::Source,
+    word::Word,
 };
 
 /// A spec as read, whose checks may still call rules it does not declare.
@@ -16,8 +16,8 @@ pub struct Draft {
     rules: Rules,
     layers: Vec<Layer>,
     checks: Vec<Check>,
-    ignores: Vec<Ignore>,
-    tests: Vec<Tests>,
+    ignores: Vec<Scope>,
+    tests: Vec<Scope>,
 }
 
 impl Draft {
@@ -53,13 +53,13 @@ impl Draft {
 
     /// What is not looked at.
     #[must_use]
-    pub fn ignores(&self) -> &[Ignore] {
+    pub fn ignores(&self) -> &[Scope] {
         &self.ignores
     }
 
     /// What more is test code.
     #[must_use]
-    pub fn tests(&self) -> &[Tests] {
+    pub fn tests(&self) -> &[Scope] {
         &self.tests
     }
 
@@ -122,8 +122,8 @@ impl Draft {
             Some(Word::Language) => add_source(&mut self.languages, node)?,
             Some(Word::Architect) => add_source(&mut self.architects, node)?,
             Some(Word::Rule) => self.rules.add(Rule::read(node)?)?,
-            Some(Word::Ignore) => self.ignores.push(Ignore::read(node)?),
-            Some(Word::Tests) => self.tests.push(Tests::read(node)?),
+            Some(Word::Ignore) => self.ignores.push(Scope::justified(node)?),
+            Some(Word::Tests) => self.tests.push(Scope::read(node)?),
             // At the top, `describe` is a check, of a rule nobody declares.
             Some(Word::Describe) | None => self.checks.push(Check::read(node, around)?),
         }

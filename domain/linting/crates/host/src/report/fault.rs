@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use graph::{Allow, File, Graph};
-use spec::{Chain, Check, Except, Files, Layer, Path, Patterns, Permission, Rule, Source, Spec};
+use spec::{Chain, Check, Files, Layer, Path, Patterns, Permission, Rule, Scope, Source, Spec};
 
 use super::{finding::Finding, line::Line};
 use crate::{guest::run::Run, layout::locate};
@@ -26,7 +26,7 @@ pub(crate) enum Fault<'a> {
     /// A permission a rule has to run a command, and never uses.
     UnusedPermission { rule: &'a Rule, permission: &'a Permission },
     /// An `except` that names a code file, which can say so itself.
-    ExceptNamesCodeFile { except: &'a Except, file: &'a str },
+    ExceptNamesCodeFile { except: &'a Scope, file: &'a str },
     /// A `linter:allow` comment that names no rule.
     CommentWithoutRule(&'a File, &'a Allow),
     /// A `linter:allow` comment that names a rule arch.spec has not.
