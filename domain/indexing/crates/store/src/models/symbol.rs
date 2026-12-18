@@ -116,7 +116,7 @@ pub mod db {
     }
 
     fn is_one_of(kinds: &[Kind]) -> Expr {
-        let kinds = kinds.iter().map(|kind| kind.as_str());
+        let kinds = kinds.iter().map(<&str>::from);
         Expr::col((Column::Table, Column::Kind)).is_in(kinds)
     }
 
@@ -273,7 +273,7 @@ pub mod db {
             let found: Vec<(String, String, Option<u32>)> =
                 store.read(|on| all(on, &query, read))?;
             let Some((name, kind, parent)) = found.into_iter().next() else { break };
-            if kind != Kind::File.as_str() {
+            if kind != <&str>::from(Kind::File) {
                 names.push(name);
             }
             next = parent;
@@ -337,7 +337,7 @@ pub mod db {
                 node.id.into(),
                 node.file.into(),
                 node.parent.into(),
-                node.kind.as_str().into(),
+                <&str>::from(node.kind).into(),
                 node.name.as_str().into(),
                 node.name.to_lowercase().into(),
                 graph.line(node).into(),

@@ -31,7 +31,7 @@ impl Definition {
             lines.push(format!("It has no {without}: a rule that asks for one is refused."));
         }
         if !self.query.partial.is_empty() {
-            let partial: Vec<&str> = self.query.partial.iter().map(|kind| kind.as_str()).collect();
+            let partial: Vec<&str> = self.query.partial.iter().map(<&str>::from).collect();
             let partial = partial.join(", ");
             lines.push(format!(
                 "Not every {partial} can be seen: a rule that counts them is refused."

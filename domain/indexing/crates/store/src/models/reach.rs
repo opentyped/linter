@@ -74,9 +74,9 @@ pub mod db {
     fn around(depth: Expr) -> SelectStatement {
         let (outer, _) = other();
         let part = Expr::col((Symbols::Table, Symbols::Kind))
-            .is_in([Kind::Field, Kind::EnumMember].map(Kind::as_str));
+            .is_in([Kind::Field, Kind::EnumMember].map(<&str>::from));
         let inner = Expr::col((outer.clone(), Symbols::Kind.into_iden()))
-            .is_in([Kind::Function, Kind::Method].map(Kind::as_str));
+            .is_in([Kind::Function, Kind::Method].map(<&str>::from));
         Query::select()
             .column((Symbols::Table, Symbols::Parent))
             .expr(depth)
@@ -96,7 +96,7 @@ pub mod db {
     /// What calls something by the name of what is reached, on a value nobody says the type of.
     fn called() -> SelectStatement {
         let is = Expr::col((Symbols::Table, Symbols::Kind))
-            .is_in([Kind::Function, Kind::Method].map(Kind::as_str));
+            .is_in([Kind::Function, Kind::Method].map(<&str>::from));
         let same = Expr::col((Called::Table, Called::Name)).equals((Symbols::Table, Symbols::Name));
         Query::select()
             .column((Called::Table, Called::By))

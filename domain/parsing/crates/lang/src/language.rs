@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
+use strum::VariantArray as _;
 use tree_sitter::{
     Query, WasmStore,
     wasmtime::{Engine, Module},
@@ -132,9 +133,10 @@ impl Definition {
     /// Whether `roles` have every kind and shape but those it is `without`: what makes a rule
     /// work the same in every language.
     fn complete(&self, roles: &[Role]) -> Result<()> {
-        let kinds = Kind::ALL.iter().filter(|kind| **kind != Kind::File);
-        let kinds = kinds.map(|kind| (kind.as_str(), Role::Declares(*kind)));
-        let shapes = Shape::ALL.iter().map(|shape| (shape.as_str(), Role::Shapes(*shape)));
+        let kinds = Kind::VARIANTS.iter().filter(|kind| **kind != Kind::File);
+        let kinds = kinds.map(|kind| (<&str>::from(kind), Role::Declares(*kind)));
+        let shapes =
+            Shape::VARIANTS.iter().map(|shape| (<&str>::from(shape), Role::Shapes(*shape)));
         for (word, role) in kinds.chain(shapes) {
             match (roles.contains(&role), self.query.without.iter().any(|without| without == word))
             {

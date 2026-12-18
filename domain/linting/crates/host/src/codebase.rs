@@ -93,7 +93,7 @@ impl code::Host for Codebase {
     }
 
     fn is_spoken(&mut self, kind: Kind) -> bool {
-        let word = graph::Kind::from(kind).as_str();
+        let word = graph::Kind::from(kind).into();
         self.repository.graph.languages.iter().any(|language| !language.lacks(word))
     }
 }

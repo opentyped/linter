@@ -47,10 +47,11 @@ pub mod db {
     ///
     /// When the store cannot be read.
     pub fn maybe(store: &Store, one: &Symbol) -> Result<Mentions> {
-        if one.kind == Kind::File.as_str() {
+        if one.kind == <&str>::from(Kind::File) {
             return Ok(Mentions::default());
         }
-        let callable = [Kind::Function, Kind::Method].iter().any(|kind| kind.as_str() == one.kind);
+        let callable =
+            [Kind::Function, Kind::Method].iter().any(|kind| <&str>::from(kind) == one.kind);
         let called = if callable { get(store, one, true)? } else { Mentions::default() };
         if called.is_empty() { get(store, one, false) } else { Ok(called) }
     }

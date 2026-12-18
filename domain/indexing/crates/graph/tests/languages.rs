@@ -91,7 +91,7 @@ fn code_is_the_same() -> Result<()> {
         let syntax = &graph.files[save.file as usize].syntax;
         let inside = syntax.iter().filter(|one| one.node == save.id);
         let plain = inside.filter(|one| !matches!(one.shape, Shape::Literal | Shape::Comment));
-        let shapes: Vec<&str> = plain.map(|one| one.shape.as_str()).collect();
+        let shapes: Vec<&str> = plain.map(|one| one.shape.into()).collect();
         let mut code: Vec<&str> = Vec::new();
         for part in CODE {
             let first = part.split(' ').next().unwrap_or_default();

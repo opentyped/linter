@@ -43,7 +43,7 @@ pub fn about(store: &Store, question: &str, vector: Option<&[f32]>, max: usize) 
     all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let found = all.into_iter().map(|(id, _)| symbol::db::with(store, id));
     // A file or an `impl` is shown by what is in it.
-    let whole = [Kind::File, Kind::Impl].map(Kind::as_str);
+    let whole = [Kind::File, Kind::Impl].map(<&str>::from);
     let is = |one: &Result<Symbol>| !one.as_ref().is_ok_and(|it| whole.contains(&it.kind.as_str()));
     found.filter(is).take(max).collect::<Result<_>>().map(Symbols)
 }

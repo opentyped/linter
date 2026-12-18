@@ -15,13 +15,15 @@ mod node;
 mod outline;
 mod parser;
 mod reader;
+mod shape;
 mod typed;
 
 pub use definition::{Around, Definition, Here, Imports, Inherited, Packaging, Root};
 pub use extract::Extract;
-pub use kind::{Kind, Shape};
+pub use kind::Kind;
 pub use language::{Language, Space};
 pub use name::{Binding, Gives, Named, Names, Path, Stand};
 pub use node::{Allow, Node, Param, Signature, Span, Syntax};
 pub use parser::Parser;
+pub use shape::Shape;
 pub use typed::{Part, Typed, Types};
