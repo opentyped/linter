@@ -47,10 +47,7 @@ pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Arch> 
     let languages = catalog.entries.iter().filter(spoken);
     let languages: Vec<String> = languages.map(|entry| entry.module().to_string()).collect();
     ensure!(!languages.is_empty(), "no file here is in a language of {}", catalog.version);
-    let rule = |(name, _): &(&str, &str)| {
-        let entry = catalog.get(name).with_context(|| format!("there is no `{name}`"));
-        entry.map(|entry| entry.module().to_string())
-    };
+    let rule = |(name, _): &(&str, &str)| catalog.get(name).map(|entry| entry.module().to_string());
     let rules = RULES.iter().map(rule).collect::<Result<Vec<_>>>()?;
     let checks = RULES.map(|(_, check)| check).join("\n");
     let (languages, rules) = (languages.join("\n"), rules.join("\n"));

@@ -3,7 +3,7 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use arch::{Arch, Catalog};
 use serde::Serialize;
 use spec::{Draft, Name};
@@ -31,10 +31,7 @@ pub struct Addition {
 /// When there is no release, it has no such name, or the spec does not read with them.
 pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
     let catalog = Catalog::released()?;
-    let entry = |name: &String| {
-        catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
-    };
-    let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
+    let entries = names.iter().map(|name| catalog.get(name)).collect::<Result<Vec<_>>>()?;
     let locked = arch.locked().is_ok();
     let new = arch::add(arch, &entries)?;
     if locked {

@@ -75,7 +75,7 @@ impl Description {
         if name == "arch.spec" {
             return Ok(Self::glossary(name, Glossary::default().text().to_owned()));
         }
-        let entry = catalog.and_then(|catalog| catalog.get(name));
+        let entry = catalog.and_then(|catalog| catalog.get(name).ok());
         // What the rule or language the spec names says of itself, if it names one.
         let named = arch.map(|arch| arch::describe(arch, name)).transpose().map(Option::flatten);
         let (about, origin) = match (named, entry) {

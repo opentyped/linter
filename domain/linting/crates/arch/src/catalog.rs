@@ -48,10 +48,14 @@ impl Catalog {
         )
     }
 
-    /// The one called `name`; none when it has none.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<&Entry> {
-        self.entries.iter().find(|entry| entry.name == name)
+    /// The one called `name`.
+    ///
+    /// # Errors
+    ///
+    /// When it has none.
+    pub fn get(&self, name: &str) -> Result<&Entry> {
+        let entry = self.entries.iter().find(|entry| entry.name == name);
+        entry.with_context(|| format!("no rule or language is called `{name}`"))
     }
 
     /// The SHA-256 of each it was released with, by its URL.
