@@ -45,8 +45,8 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
   directory at it.
 - In overview and gaps, ignored files are only counted ("not looked at"). They have no size, no use and no gap. The
   spec's three files are in the overview (`arch (3 files)`) but in no gap, and yet they are among the files a
-  layer's path may match. In the gaps they are not among the files below a directory either: `arch/` stands for a
-  file in no layer beside them, `arch/: 1 .md`, where the requirements' "placed or not" would say `arch/notes.md`.
+  layer's path may match, and among the files of a directory in the gaps: `arch/` with a note beside them is not
+  folded, and the note is said itself, `arch/notes.md`.
 - The files in no layer, in the overview, go by their top directory, the root itself first, then by name.
 - A layer's size counts every file in it, its inner layers' files too. A layer with no file has no size said. A use
   between a layer and a layer inside it is within one layer, so it is told nowhere. A layer it uses is named by its
@@ -236,7 +236,8 @@ Overview.of(arch):
 Gaps.of(arch, max):
   repository ← Linter.locked(arch).repository(); layout ← Layout(spec, graph)
   placed ← each file with its places, but the spec's three
-  sections ← Hole.sections(layers, placed)               -- by hole, outside first; Fold.all(chosen, placed)
+  all ← the path of every file, the spec's three too
+  sections ← Hole.sections(layers, placed, all)          -- by hole, outside first; Fold.all(chosen, all)
            + [undescribed, unchecked, vacancies, unread.extensions, unresolved imports, unlocated imports]
   Gaps(sections not empty, each cut(max))
 

@@ -38,7 +38,9 @@ impl Gaps {
         let placed = graph.files.iter().zip(layout.iter().map(Vec::as_slice));
         let placed: Vec<(&File, &[Instance])> =
             placed.filter(|(file, _)| !own.contains(&&*file.path)).collect();
-        let mut sections = Hole::sections(spec.layers(), &placed);
+        // A directory stands for its files only where it holds nothing else, the spec's own files too.
+        let all: Vec<&str> = graph.files.iter().map(|file| file.path.as_str()).collect();
+        let mut sections = Hole::sections(spec.layers(), &placed, &all);
         sections.extend([
             Section::new(
                 "layers that do not `describe` what they are, or how general",
