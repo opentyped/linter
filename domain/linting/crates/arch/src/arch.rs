@@ -5,7 +5,7 @@ use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Folder, Modules, digest, engine};
 use spec::{Lock, Rule, Spec, Stored};
 
-use crate::{Accepted, read::read, upgrade::OLD_SPEC};
+use crate::{Accepted, Unlocked, read::read, upgrade::OLD_SPEC};
 
 /// The architecture of a repository: where it is, the text of its spec, and the files kept beside it in `arch/`.
 pub struct Arch {
@@ -86,16 +86,15 @@ impl Arch {
         write(&self.folder.root, T::FILE, &file.to_string())
     }
 
-    /// What its spec is locked to.
+    /// What its spec is locked to: the lock of its very text, or why there is none.
     ///
     /// # Errors
     ///
-    /// When it is not, or the spec changed since.
-    pub fn locked(&self) -> Result<Lock> {
-        let lock: Lock = self.read()?.context("there is no arch.lock: run `linter lock`")?;
+    /// When `arch.lock` is there, and cannot be read.
+    pub fn locked(&self) -> Result<Result<Lock, Unlocked>> {
+        let Some(lock) = self.read::<Lock>()? else { return Ok(Err(Unlocked::Missing)) };
         let same = lock.spec().to_string() == digest(self.text.as_bytes());
-        ensure!(same, "arch.spec changed since it was locked: run `linter lock` if it is meant");
-        Ok(lock)
+        Ok(if same { Ok(lock) } else { Err(Unlocked::Changed) })
     }
 
     /// Writes `text` as its spec, when it is another; whether it was.
@@ -125,7 +124,7 @@ impl Arch {
     ///
     /// When it is not locked, the spec does not read, or a language is not what is locked.
     pub fn project(&self) -> Result<Repository> {
-        let modules = self.modules(Some(&self.locked()?));
+        let modules = self.modules(Some(&self.locked()??));
         read(self.spec()?, &modules)
     }
 
@@ -136,7 +135,7 @@ impl Arch {
     ///
     /// When it is not locked, the spec does not work, or a module is not what is locked.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
-        let modules = self.modules(Some(&self.locked()?));
+        let modules = self.modules(Some(&self.locked()??));
         let project = Arc::new(read(self.spec()?, &modules)?);
         let read = |rule: &Rule| modules.module(rule.source().as_str());
         let rules = ModuleMap::load(&engine()?, project.spec.rules(), read)?;

@@ -32,7 +32,7 @@ pub struct Addition {
 pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Addition> {
     let catalog = Catalog::released()?;
     let entries = names.iter().map(|name| catalog.get(name)).collect::<Result<Vec<_>>>()?;
-    let locked = arch.locked().is_ok();
+    let locked = arch.locked()?.is_ok();
     let new = arch::add(arch, &entries)?;
     if locked {
         lock::relock(arch)?;

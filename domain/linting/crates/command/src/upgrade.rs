@@ -12,7 +12,7 @@ use crate::lock;
 pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
     let moved = arch::upgrade(directory)?;
     let mut arch = Arch::open(directory, cache)?;
-    arch.locked()?;
+    arch.locked()??;
     let catalog = Catalog::released()?;
     let (pairs, gone) = readdresses(&arch.spec()?, &catalog);
     arch::readdress(&mut arch, &pairs)?;

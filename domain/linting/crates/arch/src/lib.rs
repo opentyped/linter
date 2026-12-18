@@ -12,6 +12,7 @@ mod lock;
 mod place;
 mod read;
 mod readdress;
+mod unlocked;
 mod upgrade;
 
 pub use accepted::Accepted;
@@ -25,4 +26,5 @@ pub use lock::lock;
 pub use place::place;
 pub use readdress::readdress;
 pub use spec::{DigestMap, Lock, Stored};
+pub use unlocked::Unlocked;
 pub use upgrade::upgrade;
