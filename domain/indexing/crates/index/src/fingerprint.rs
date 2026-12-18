@@ -4,7 +4,7 @@
 use std::{fmt::Write as _, path::Path, time::UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
-use source::{Builtins, Entry, Sha256};
+use source::{Entry, Languages, Sha256};
 use store::Fingerprint;
 
 /// The one of `files`, by their paths from `root`, as they are now, and of whether the model is there (`model`).
@@ -14,7 +14,7 @@ use store::Fingerprint;
 /// When a file cannot be looked at.
 pub(crate) fn of(root: &Path, files: &[Entry], model: bool) -> Result<Fingerprint> {
     // linter:allow once -- what builds this has it from there
-    let mut all = format!("{}\0{}\0{model}", env!("CARGO_PKG_VERSION"), Builtins::fingerprint());
+    let mut all = format!("{}\0{}\0{model}", env!("CARGO_PKG_VERSION"), Languages::fingerprint());
     for path in files.iter().map(ToString::to_string) {
         let file = root.join(&path).symlink_metadata().with_context(|| path.clone())?;
         let written = file.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default();

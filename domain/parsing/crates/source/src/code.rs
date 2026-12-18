@@ -15,7 +15,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 
 pub use self::{file::File, installation::Installation, selection::Selection, suite::Suite};
-use crate::{Builtins, Cache, Entry, Languages, Root, wasm::runtime::Engine};
+use crate::{Entry, Languages, Root, wasm::runtime::Engine};
 
 /// The code of a repository, read: what each file says by itself, and what the manifests say
 /// together.
@@ -32,30 +32,6 @@ pub struct Code {
 }
 
 impl Code {
-    /// What of `entries` under `root` was written there, read in the languages a program was built
-    /// with, loaded in `runtime`: what those are read with is had from `cache`. Installed code is
-    /// left out, and a repository inside is no part of it.
-    ///
-    /// # Errors
-    ///
-    /// When a file cannot be read, or a manifest is none.
-    pub fn builtin(
-        root: &Root,
-        mut entries: Vec<Entry>,
-        cache: &Cache,
-        runtime: &Engine,
-    ) -> Result<Self> {
-        entries.retain(|entry| entry.file().is_some());
-        let files: Vec<String> = entries.iter().map(ToString::to_string).collect();
-        let languages = Languages::load(Builtins::read()?.taking(&files), root, cache, runtime)?;
-        let installed = Installation::find(root, &files, &languages);
-        let left_out = |entry: &Entry| {
-            entry.file().is_some_and(|path| installed.iter().any(|one| one.holds(path)))
-        };
-        let selection = Selection::split(entries, left_out);
-        Self::read(root, &languages, selection, &|_| false, runtime)
-    }
-
     /// What `selection` reads of the files under `root`, in `languages` as they were loaded in
     /// `runtime`, on every core: those `tests` holds are test code, beside what the languages know
     /// as that.

@@ -1,6 +1,7 @@
 //! Which of the files of the code are read.
 
-use crate::Entry;
+use super::Installation;
+use crate::{Entry, Languages, Root};
 
 /// The paths of the code, split into the files that are read and what is left out, each in the
 /// order given.
@@ -25,5 +26,18 @@ impl Selection {
             }
         }
         selection
+    }
+
+    /// The files of `entries` that were written here: code installed under `root`, as
+    /// `languages` mark it, is left out, and a repository inside is dropped, as none of its files
+    /// is of the code.
+    #[must_use]
+    pub fn written(entries: &[Entry], root: &Root, languages: &Languages) -> Self {
+        let files: Vec<String> =
+            entries.iter().filter_map(Entry::file).map(str::to_owned).collect();
+        let installed = Installation::find(root, &files, languages);
+        let (left_out, read): (Vec<String>, _) =
+            files.into_iter().partition(|path| installed.iter().any(|one| one.holds(path)));
+        Self { read, left_out: left_out.into_iter().map(Entry::File).collect() }
     }
 }

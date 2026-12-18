@@ -5,7 +5,10 @@ use std::{collections::HashSet, fs, path::Path};
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
 use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
-use source::{Cache, Code, Root};
+use source::{
+    Cache, Code, Languages, Root, Selection,
+    wasm::runtime::{self, Engine},
+};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
 /// Literals and comments differ with the syntax around them.
@@ -18,19 +21,26 @@ const LAST: &str = "call";
 /// The graph of the program in each language there is a file for.
 fn graphs() -> Result<Vec<(String, Graph)>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let (cache, runtime) = (Cache::locate()?, source::wasm::runtime::start()?);
+    let (cache, runtime) = (Cache::locate()?, runtime::start()?);
     let mut graphs = Vec::new();
     for language in fs::read_dir(root.join("../../../../domain/parsing/languages"))? {
         let path = language?.path();
         let name = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
         let program = root.join("tests/programs").join(&name);
         ensure!(program.is_dir(), "no program in {name} proves that it is read as the others are");
-        let files = source::Repository::open(&program)?.entries(&program)?.all;
-        let root = Root { directory: program.clone(), here: program };
-        let code = Code::builtin(&root, files, &cache, &runtime)?;
-        graphs.push((name, code.into()));
+        graphs.push((name, read(&program, &cache, &runtime)?));
     }
     Ok(graphs)
+}
+
+/// The graph of the repository at `directory`, read in the languages this program was built with,
+/// as the index reads it.
+fn read(directory: &Path, cache: &Cache, runtime: &Engine) -> Result<Graph> {
+    let files = source::Repository::open(directory)?.entries(directory)?.all;
+    let root = Root { directory: directory.to_owned(), here: directory.to_owned() };
+    let languages = Languages::builtin(&files, &root, cache, runtime)?;
+    let selection = Selection::written(&files, &root, &languages);
+    Ok(Code::read(&root, &languages, selection, &|_| false, runtime)?.into())
 }
 
 fn node<'a>(graph: &'a Graph, name: &str) -> Result<&'a Declaration> {
@@ -279,10 +289,7 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
     for (path, text) in files {
         fs::write(place.join(path), text)?;
     }
-    let files = source::Repository::open(&place)?.entries(&place)?.all;
-    let root = Root { directory: place.clone(), here: place };
-    let cache = Cache::locate()?;
-    Ok(Code::builtin(&root, files, &cache, &source::wasm::runtime::start()?)?.into())
+    read(&place, &Cache::locate()?, &runtime::start()?)
 }
 
 /// What runs tests knows one by its mark: so is it known here, and what it names is named by a test.

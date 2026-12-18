@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
-use source::{Cache, Code, Repository, Root, wasm::runtime};
+use source::{Cache, Code, Entry, Languages, Repository, Root, Selection, wasm::runtime};
 use store::{Declaration, Directory, Snapshot, Store};
 
 use crate::{
@@ -100,7 +100,7 @@ impl Index {
         if self.store.is_of(&fingerprint)? {
             return Ok(false);
         }
-        let graph = Graph::from(Code::builtin(&self.root, files, &self.cache, &runtime::start()?)?);
+        let graph = self.graph(&files)?;
         let texts = Document::all(&graph, root)?;
         let mentions = Mention::all(&graph, root)?;
         let snapshot = Snapshot {
@@ -111,6 +111,15 @@ impl Index {
         };
         self.store.keep(&snapshot, self.model()?)?;
         Ok(true)
+    }
+
+    /// The graph of the code of `files`, read in the languages this program was built with:
+    /// installed code is no part of it.
+    fn graph(&self, files: &[Entry]) -> Result<Graph> {
+        let runtime = runtime::start()?;
+        let languages = Languages::builtin(files, &self.root, &self.cache, &runtime)?;
+        let selection = Selection::written(files, &self.root, &languages);
+        Ok(Code::read(&self.root, &languages, selection, &|_| false, &runtime)?.into())
     }
 
     /// The directory of the repository.

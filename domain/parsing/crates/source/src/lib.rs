@@ -15,7 +15,7 @@ pub use address::Address;
 pub use cache::Cache;
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use excerpt::Excerpt;
-pub use languages::{Builtins, Languages};
+pub use languages::Languages;
 pub use repository::{Entries, Entry, Repository};
 pub use root::Root;
 pub use sha256::Sha256;
