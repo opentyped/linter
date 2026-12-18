@@ -1,6 +1,7 @@
 //! Packages that are worked on together, and what they have from that.
 
 mod members;
+mod offers;
 
 use std::sync::Arc;
 

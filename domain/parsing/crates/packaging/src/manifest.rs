@@ -4,7 +4,6 @@ mod ancestry;
 mod dependency;
 mod membership;
 mod name;
-mod offers;
 mod package;
 
 pub(crate) use ancestry::Ancestry;
