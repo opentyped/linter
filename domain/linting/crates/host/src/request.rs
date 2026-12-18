@@ -23,8 +23,7 @@ impl Request {
             sources: Vec::new(),
             untracked: Vec::new(),
         };
-        for (at, file) in (0..).zip(&repository.graph.files) {
-            let places = layout.of(at);
+        for (file, places) in repository.graph.files.iter().zip(layout) {
             if places.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
                 // At the top, the instance is the root.
                 let instance =
