@@ -1,7 +1,8 @@
 use std::{collections::BTreeMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Map, Value};
+
+use crate::Value;
 
 /// What was read, or what is wrong with it.
 pub type Result<T> = std::result::Result<T, String>;
@@ -41,7 +42,7 @@ impl Config {
     pub fn new(
         name: &str,
         args: Vec<Value>,
-        props: Map<String, Value>,
+        props: BTreeMap<String, Value>,
         children: Vec<Self>,
     ) -> Self {
         let property = |(key, value)| (key, Property { value, read: OnceLock::new() });
@@ -71,7 +72,7 @@ impl Config {
     pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
         let value = self.props.get(key).map(|property| {
             property.read.get_or_init(|| ());
-            property.value.clone()
+            serde_json::Value::from(&property.value)
         });
         let wrong = match value {
             Some(_) => format!("`{}`: `{key}` is something else", self.name),
@@ -87,9 +88,9 @@ impl Config {
     ///
     /// When one is not.
     pub fn words(&self) -> Result<Vec<String>> {
-        let word = |value: &Value| {
-            let text = value.as_str().map(str::to_owned);
-            text.ok_or_else(|| format!("`{}`: expected text, found {value}", self.name))
+        let word = |value: &Value| match value {
+            Value::Text(text) => Ok(text.clone()),
+            other => Err(format!("`{}`: expected text, found {other}", self.name)),
         };
         self.args().iter().map(word).collect()
     }
@@ -128,12 +129,16 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::Config;
+    use crate::Value;
 
     #[test]
     fn what_is_not_read_is_refused() {
-        let child = Config::new("inner", vec!["x".into()], serde_json::Map::new(), Vec::new());
-        let config = Config::new("outer", Vec::new(), serde_json::Map::new(), vec![child]);
+        let child =
+            Config::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
+        let config = Config::new("outer", Vec::new(), BTreeMap::new(), vec![child]);
         assert!(config.spent().is_err_and(|error| error.contains("nothing inside")));
         let inner = &config.children()[0];
         assert!(config.spent().is_err_and(|error| error.contains("`inner` takes no argument")));

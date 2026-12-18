@@ -4,7 +4,9 @@
 mod config;
 mod doc;
 mod level;
+mod value;
 
 pub use config::{Config, Result};
 pub use doc::doc;
 pub use level::{Level, NoLevel};
+pub use value::Value;

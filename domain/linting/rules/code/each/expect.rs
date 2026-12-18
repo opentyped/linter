@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` is one of the things an `each` expects
-use sdk::{Config, Declaration, Place, Refusal, Repository};
+use sdk::{Config, Declaration, Place, Refusal, Repository, Value};
 use word::Case;
 
 use crate::{
@@ -44,9 +44,7 @@ impl Expect {
             "name" => Self::name(config)?,
             "param" => {
                 let at = match config.args() {
-                    [at] => {
-                        at.as_u64().and_then(|at| usize::try_from(at).ok()).filter(|at| *at > 0)
-                    }
+                    [Value::Whole(at)] => usize::try_from(*at).ok().filter(|at| *at > 0),
                     _ => None,
                 };
                 let at = at.ok_or("`param` takes its place: 1 is the first")?;
@@ -58,7 +56,7 @@ impl Expect {
             "avoids" => Self::Avoids(config.words()?),
             "attribute" => Self::Attribute(config.word()?),
             "public" => match config.args() {
-                [public] => Self::Public(public.as_bool().ok_or("`public` takes #true or #false")?),
+                [Value::Flag(public)] => Self::Public(*public),
                 _ => return Err("`public` takes #true or #false".into()),
             },
             other => {

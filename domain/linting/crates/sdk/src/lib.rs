@@ -58,7 +58,7 @@ pub use bindings::opentyped::linter::code::{Kind, Shape};
 pub use bindings::{Guest, Request, export};
 pub use code::Code;
 pub use command::Command;
-pub use config::{Config, Level};
+pub use config::{Config, Level, Value};
 pub use declaration::{Declaration, Id, Param, Signature};
 pub use dependency::{Dependency, Need, Source, Version};
 pub use exit::Exit;
