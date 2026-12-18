@@ -41,13 +41,13 @@ impl From<code::Declaration> for Declaration {
             params: told.params.into_iter().map(Param::from).collect(),
             returns: told.returns,
             makes: told.makes.map(Symbol::from),
-            owner: told.owner.map(Id::from),
+            owner: told.owner.map(Id::new),
             implements: told.implements,
             attributes: told.attributes,
         };
         Self {
-            id: told.id.into(),
-            parent: told.parent.map(Id::from),
+            id: Id::new(told.id),
+            parent: told.parent.map(Id::new),
             symbol: Symbol { kind: told.kind, name: told.name, path: Path::from(told.path) },
             span: Span { first: Line::from(told.line), lines: told.lines },
             public: told.public,

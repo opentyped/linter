@@ -36,7 +36,7 @@ impl From<code::Piece> for Piece {
         Self {
             shape,
             text,
-            declaration: Id::from(node),
+            declaration: Id::new(node),
             line: Line::from(line),
             last: Line::from(last),
             attribute,

@@ -3,14 +3,13 @@
 pub struct Id(u32);
 
 impl Id {
+    /// The declaration the linter numbers `number`.
+    pub(crate) const fn new(number: u32) -> Self {
+        Self(number)
+    }
+
     /// Its number, as the linter is asked by it.
     pub(crate) const fn number(self) -> u32 {
         self.0
-    }
-}
-
-impl From<u32> for Id {
-    fn from(number: u32) -> Self {
-        Self(number)
     }
 }
