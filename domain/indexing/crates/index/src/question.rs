@@ -1,6 +1,7 @@
 //! What can be asked of an index, and how each is answered.
 
 mod affected;
+mod default;
 mod explore;
 mod find;
 mod notes;
@@ -24,8 +25,8 @@ pub enum Question {
         /// The question in plain words, or the names of what it is about.
         question: String,
         /// How many things to show.
-        #[arg(long, default_value_t = shown())]
-        #[serde(default = "shown")]
+        #[arg(long, default_value_t = default::ranking())]
+        #[serde(default = "default::ranking")]
         max: u32,
     },
     /// List what is about a question, the most first, each in one line.
@@ -33,8 +34,8 @@ pub enum Question {
         /// The question, in plain words.
         question: String,
         /// How many to list.
-        #[arg(long, default_value_t = shown())]
-        #[serde(default = "shown")]
+        #[arg(long, default_value_t = default::ranking())]
+        #[serde(default = "default::ranking")]
         max: u32,
     },
     /// List what is called so.
@@ -42,8 +43,8 @@ pub enum Question {
         /// A name or a part of one; `*` is any text.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = listed())]
-        #[serde(default = "listed")]
+        #[arg(long, default_value_t = default::matches())]
+        #[serde(default = "default::matches")]
         max: u32,
     },
     /// List what is like something: ask before writing another, and to find what could be one.
@@ -51,8 +52,8 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// How many to list.
-        #[arg(long, default_value_t = shown())]
-        #[serde(default = "shown")]
+        #[arg(long, default_value_t = default::ranking())]
+        #[serde(default = "default::ranking")]
         max: u32,
     },
     /// Show one thing: its code, what uses it, what it uses, and what was noted on it.
@@ -68,8 +69,8 @@ pub enum Question {
     /// List the files in a directory, or all.
     Files {
         /// The directory, by its path.
-        #[arg(default_value_t = everywhere())]
-        #[serde(default = "everywhere")]
+        #[arg(default_value_t = default::within())]
+        #[serde(default = "default::within")]
         within: String,
     },
     /// Say what uses something: where that is certain, and what may, by its name alone.
@@ -88,8 +89,8 @@ pub enum Question {
         /// A path, a name, `Type.name`, `path:name` or `path:line`.
         name: String,
         /// By how many uses.
-        #[arg(long, default_value_t = deep())]
-        #[serde(default = "deep")]
+        #[arg(long, default_value_t = default::depth())]
+        #[serde(default = "default::depth")]
         depth: u32,
     },
     /// List the files with tests that changes of these files may break. Of one that is gone, ask before you
@@ -104,8 +105,8 @@ pub enum Question {
     /// remove one.
     Unused {
         /// In which directory or file, by its path; everywhere without one.
-        #[arg(default_value_t = everywhere())]
-        #[serde(default = "everywhere")]
+        #[arg(default_value_t = default::within())]
+        #[serde(default = "default::within")]
         within: String,
     },
     /// Note something on a file, or on what is in it: whoever asks for that is told, and it stays when
@@ -117,14 +118,14 @@ pub enum Question {
         text: String,
         /// Who says so.
         #[arg(long, default_value = "me")]
-        #[serde(default = "agent")]
+        #[serde(default = "default::author")]
         by: String,
     },
     /// List all that was noted, and what of it is of something that is there no more.
     Notes {
         /// Of which directory or file, by its path; everywhere without one.
-        #[arg(default_value_t = everywhere())]
-        #[serde(default = "everywhere")]
+        #[arg(default_value_t = default::within())]
+        #[serde(default = "default::within")]
         within: String,
     },
     /// Say what is indexed.
@@ -180,25 +181,4 @@ fn about(index: &Index, question: &str, max: u32) -> Result<Vec<Declaration>> {
     let found = index.about(question, max as usize)?;
     ensure!(!found.is_empty(), "nothing here is about that: ask in other words");
     Ok(found)
-}
-
-const fn shown() -> u32 {
-    12
-}
-
-const fn listed() -> u32 {
-    30
-}
-
-const fn deep() -> u32 {
-    3
-}
-
-/// Who notes by a tool.
-fn agent() -> String {
-    "an agent".to_owned()
-}
-
-fn everywhere() -> String {
-    ".".to_owned()
 }
