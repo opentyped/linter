@@ -1,7 +1,7 @@
 //! Linking: what each name a file writes is, and what the types its signatures write are, found
 //! from all that is known of the code as it was read.
 
-mod signatures;
+mod typing;
 
 use std::collections::HashMap;
 
@@ -33,7 +33,7 @@ pub(crate) fn link(
     let env = environment(units, modules, all, aliases);
     let look = |file: u32| {
         let found = found(&env, file);
-        let types = signatures::of(&env, file, &found);
+        let types = typing::of(&env, file, &found);
         (references(&env, file, found), types)
     };
     (0..units.files.len() as u32).into_par_iter().map(look).collect()
