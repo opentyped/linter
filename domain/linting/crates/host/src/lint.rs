@@ -54,40 +54,34 @@ fn run(
     ran().with_context(|| format!("{}: {}", check.line(), check.rule()))
 }
 
-/// What the checks that `ran` found, as the spec and comments of `repository` let it stand, and
-/// what the host finds itself; `unasked` are the rules that were not.
+/// What the checks that `ran` found, as comments and the spec's excepts let it stand, and what
+/// the host finds itself; `unasked` are the rules that were not asked.
 fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>) -> Report {
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
-    let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
-    let faults = faults.chain(Fault::empty_layer_paths(spec, graph));
-    let faults = faults.chain(Fault::unused_globs(spec, graph));
-    let faults =
-        faults.chain(Fault::unused_languages(spec, graph)).chain(Fault::unused_rules(spec));
-    let mut faults: Vec<Fault> = faults.chain(Fault::unused_permissions(spec, &ran)).collect();
-    let mut found = Vec::new();
+    let mut faults = Fault::unused_permissions(spec, &ran);
+    let mut comments = Comments::new(&graph.files, spec.rules());
     for (check, run) in ran {
         let mut excepts = Excepts::new(check);
         for finding in run.found.into_iter().map(|found| Finding::placed(found, check)) {
-            if excepts.let_stand(&finding) {
+            // Comments first: an except that covers only what they let off covers nothing.
+            if comments.let_off(&finding) || excepts.let_stand(&finding) {
                 report.excepted.push(finding);
             } else {
-                found.push(finding);
+                report.findings.push(finding);
             }
         }
         faults.extend(excepts.faults());
     }
-    // Before comments let findings off: one that names a rule the spec calls `parse` or `spec`
-    // lets the host's off as well.
-    let mut comments = Comments::new(&graph.files, spec.rules());
-    for finding in faults.into_iter().map(Fault::finding).chain(found) {
-        if comments.let_off(&finding) {
-            report.excepted.push(finding);
-        } else {
-            report.findings.push(finding);
-        }
-    }
-    let faults = comments.faults(&report.unasked).chain(Fault::excepted_code_files(spec, graph));
+    faults.extend(comments.faults(&report.unasked));
+    let faults = faults.into_iter().chain(Fault::parse_stops(graph));
+    let faults =
+        faults.chain(Fault::overlaps(spec, graph)).chain(Fault::empty_layer_paths(spec, graph));
+    let faults =
+        faults.chain(Fault::unused_globs(spec, graph)).chain(Fault::unused_languages(spec, graph));
+    let faults =
+        faults.chain(Fault::unused_rules(spec)).chain(Fault::excepted_code_files(spec, graph));
+    // Last, so that none is let off.
     report.findings.extend(faults.map(Fault::finding));
     report.findings.sort();
     report.findings.dedup();
