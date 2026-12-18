@@ -1,0 +1,24 @@
+name: lean
+about: Marks the files that are hard to understand, and the features in them that are nice to have but not needed for what the code must do.
+skills: [review/lean, design/functions, design/concepts]
+brief: |
+  Find what in the code you judge is more than it must be: the files that are hard to understand, and the features
+  that are nice to have but not the bare minimum of what it must do.
+
+  1. Learn what it must do: its `requirements.md` where it has one, its documentation, what the spec says of its
+     layer, and who uses it, followed out to the users at the end: `callers`, `impact`, up to a command, a tool or a
+     rule. Say it in a few sentences: this is the bare minimum you judge against.
+  2. Take each file: `outline`, `show`. Say how hard it is to understand: what a reader must hold at once, how its
+     control turns, what must be read together with it. Rank the files by that.
+  3. List the features in each: every option, mode, flag, fallback, cache, format, kind, special case and parameter
+     that changes what it does. Follow each to a need: the requirement that asks for it, or the caller that sets it
+     and the user it reaches. Where there is one, it is needed. Where nobody needs it, or all callers use it alike,
+     or it guards what cannot happen, it is nice to have.
+  4. For each that is nice to have, say what goes with it: the code, the tests, the cases a reader no longer holds,
+     and what a user loses.
+  5. For each hard file, say the simplest form that does the bare minimum, with what is taken away and what is
+     written plainer.
+  6. `note` each, on the file or the thing itself: the feature and why it is not needed, or what makes the file hard,
+     and what it becomes.
+  7. End with the files from the hardest, each with what makes it hard; then the features to take away, the most
+     saved first, each with what it saves and what a user loses.
