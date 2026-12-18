@@ -8,8 +8,8 @@ named at its root (`download::Address`).
 ### Primitive values
 
 - **`Address`**: an `https://` URL. *Alone:* the network (`ureq`). *Asked:* `parse` (anything else is refused),
-  `fetch()` (a minute at most, 64 MiB at most), `load(sha256, cache)`: what the cache keeps as it, or fetched, kept,
-  and refused when it is no longer that. `Display` as written.
+  `fetch()` (a minute at most, 64 MiB at most), `load(sha256, cache)`: what the cache keeps as it, or fetched, refused
+  when it is no longer that, and only then kept. `Display` as written.
 
 ### Entities
 
@@ -31,7 +31,7 @@ Every edge points down. `Cache` keeps and gives without the network; `Address::l
 
 ```
 address.load(sha256, cache):
-  cache.get(sha256), else bytes ← address.fetch(); found ← cache.keep(bytes); found = sha256, or refused
+  cache.get(sha256), else bytes ← address.fetch(); sha256.check(bytes), or refused; cache.keep(bytes)
 
 the SHA-256 an address has now (arch's pin of a spec): cache.keep(address.fetch())
 ```

@@ -53,6 +53,12 @@ impl Cache {
         Ok(read_hash_sync(&self.0, &wanted)?)
     }
 
+    /// One in `directory`, which nobody else keeps in.
+    #[cfg(test)]
+    pub(crate) fn at(directory: PathBuf) -> Self {
+        Self(directory)
+    }
+
     /// Keeps `bytes`; what they are.
     ///
     /// # Errors

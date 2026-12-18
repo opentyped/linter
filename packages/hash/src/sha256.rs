@@ -8,7 +8,7 @@ use std::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use sha2::Digest as _;
 
-use crate::Malformed;
+use crate::{Malformed, Mismatch};
 
 /// The SHA-256 of some bytes: what they are, whoever has them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -19,6 +19,20 @@ impl Sha256 {
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         Self(sha2::Sha256::digest(bytes).into())
+    }
+
+    /// Whether `bytes` are what it is.
+    ///
+    /// # Errors
+    ///
+    /// When they are not: what they are instead.
+    pub fn check(&self, bytes: &[u8]) -> Result<(), Mismatch> {
+        let found = Self::of(bytes);
+        if found == *self {
+            Ok(())
+        } else {
+            Err(Mismatch::new(self.to_string(), found.to_string()))
+        }
     }
 }
 
@@ -81,5 +95,15 @@ mod tests {
             let refused = text.parse::<Sha256>().err().map(|error| error.to_string());
             assert_eq!(refused, Some(format!("`{text}` is no SHA-256")));
         }
+    }
+
+    /// Bytes are checked against what they must be, and those that are another are told with both.
+    #[test]
+    fn checks_bytes() {
+        let expected = Sha256::of(b"asked");
+        let told = |bytes: &[u8]| expected.check(bytes).map_err(|error| error.to_string());
+        assert_eq!(told(b"asked"), Ok(()));
+        let refused = format!("expected sha256 {expected}, found {}", Sha256::of(b"answered"));
+        assert_eq!(told(b"answered"), Err(refused));
     }
 }

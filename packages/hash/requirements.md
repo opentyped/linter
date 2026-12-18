@@ -7,12 +7,13 @@ is asks it, and so do a lock, a catalog, a definition's modules, the index's fin
 
 ## What it is given
 
-Bytes; or a digest written as text.
+Bytes; a digest written as text; or bytes and the digest they must have.
 
 ## What it gives back
 
 1. **A SHA-256** of any bytes.
 2. **Its text**: 64 hex digits, in lower case; and a SHA-256 read from them, or why they are none.
+3. **A check**: whether bytes are the SHA-256 they must be, or what they are instead.
 
 ## Rules
 
@@ -21,6 +22,9 @@ Bytes; or a digest written as text.
 **Its text** is 64 hex digits, written in lower case, as `sha256sum` writes them. Text is read in either case; any
 other text is refused, naming it: `` `<text>` is no SHA-256 ``. Serialized, it is its digits as written, and only
 those are read back: what a program wrote, it reads as it was written.
+
+**A check** passes when the bytes' SHA-256 is the one given, and is refused otherwise with both:
+`expected sha256 <a>, found <b>`. Who checks says of what.
 
 ## No requirements
 

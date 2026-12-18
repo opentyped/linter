@@ -18,7 +18,8 @@ a program loads, and `runtime` (`wasm::runtime::start`), what it runs in. Caller
 - **`module::Pin`**: a module with what it must be: `File { path, sha256: Option }` or `Address { address, sha256 }`,
   so an address without a SHA-256 cannot be. *Asked:* `new(location, sha256)`, the one place a pin is built (none
   for an address without a SHA-256), `load(root, cache)`: a file read under the directory `root`, refused when a
-  given SHA-256 is not it (`<path> is not <a>, but <b>`); an address through `Address::load`. `load` gives the
+  given SHA-256 is not it, as `Sha256::check` tells it
+  (`<path>: expected sha256 <a>, found <b>`); an address through `Address::load`. `load` gives the
   bytes: no caller asks for the SHA-256 they were checked against.
 - **`module::PinMap`**: the SHA-256 of each address, as a lock says; in `pin.rs`, beside `Pin`. *Asked:*
   `pin(location)`: the SHA-256 the lock gives an address, none for a file, then `Pin::new`; an address the lock does
@@ -40,7 +41,7 @@ Every edge points down, and out of the crate only to `download` and `hash`: noth
 
 ```
 pin.load(root, cache):
-  File { path, sha }:    bytes ← read(root / path); if sha: Sha256.of(bytes) = sha, or refused
+  File { path, sha }:    bytes ← read(root / path); if sha: sha.check(bytes), or refused
   Address { a, sha }:    a.load(sha, cache)
 ```
 

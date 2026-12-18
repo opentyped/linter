@@ -9,8 +9,9 @@ of a lock or of what they mean. Fetching what a digest names is `download`'s; ke
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
-| `Sha256` | the SHA-256 of some bytes | what bytes are, whoever has them; how it is written | 32 bytes | `of(bytes)`; read from text (`FromStr`), written (`Display`), serialized as that | `sha2`, `hex`, `serde` |
+| `Sha256` | the SHA-256 of some bytes | what bytes are, whoever has them; how it is written | 32 bytes | `of(bytes)`; `check(bytes)`, else a `Mismatch`; read from text (`FromStr`), written (`Display`), serialized as that | `sha2`, `hex`, `serde` |
 | `Malformed` | a text that is no SHA-256 | how its refusal is told | the text, and why `hex` refused it | shown as `` `<text>` is no SHA-256 ``, the cause below | — |
+| `Mismatch` | bytes that are not the SHA-256 they must be | how that is told | what was expected, and what they are, in hex | shown as `expected sha256 <a>, found <b>` | — |
 
 The digest is `sha2`'s and the hex `hex`'s: neither is written here.
 

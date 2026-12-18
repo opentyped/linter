@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use download::{Address, Cache};
 use hash::Sha256;
 
@@ -50,9 +50,8 @@ impl Pin {
             Self::Address { address, sha256 } => return address.load(*sha256, cache),
         };
         let bytes = fs::read(root.join(path)).with_context(|| path.clone())?;
-        if let Some(given) = sha256 {
-            let found = Sha256::of(&bytes);
-            ensure!(*given == found, "{path} is not {given}, but {found}");
+        if let Some(sha256) = sha256 {
+            sha256.check(&bytes).with_context(|| path.clone())?;
         }
         Ok(bytes)
     }

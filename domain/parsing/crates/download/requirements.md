@@ -25,8 +25,8 @@ is not kept.
 
 **An address** starts with `https://`, or is refused. Fetching it is the one thing that asks the network, and takes
 a minute at most, and 64 MiB at most. Asked as a SHA-256, what is kept under that is given without the network;
-what is not kept, or is kept damaged, is fetched again and kept; if it is no longer that, it is refused: `<address>
-changed: expected sha256 <a>, found <b>`.
+what is not kept, or is kept damaged, is fetched again; if it is no longer that, it is refused, and not kept:
+`<address> changed: expected sha256 <a>, found <b>`; else it is kept.
 
 ## What is not required
 

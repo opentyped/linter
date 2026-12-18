@@ -47,8 +47,13 @@ impl Address {
             Err(missing) => missing,
         };
         let bytes = self.fetch().with_context(|| format!("it is not kept here: {missing}"))?;
-        let found = cache.keep(&bytes)?;
-        ensure!(found == sha256, "{self} changed: expected sha256 {sha256}, found {found}");
+        self.keep(sha256, bytes, cache)
+    }
+
+    /// `bytes`, which it answered, kept in `cache` when they are `sha256`, and only then.
+    fn keep(&self, sha256: Sha256, bytes: Vec<u8>, cache: &Cache) -> Result<Vec<u8>> {
+        sha256.check(&bytes).with_context(|| format!("{self} changed"))?;
+        cache.keep(&bytes)?;
         Ok(bytes)
     }
 }
@@ -67,5 +72,32 @@ impl FromStr for Address {
 impl Display for Address {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs, process};
+
+    use anyhow::Result;
+    use hash::Sha256;
+
+    use super::Address;
+    use crate::Cache;
+
+    /// What an address answers that is not the SHA-256 asked is refused, and not kept; what is, is kept.
+    #[test]
+    fn keeps_only_what_was_asked() -> Result<()> {
+        let cache = Cache::at(env::temp_dir().join(format!("download-{}", process::id())));
+        let address: Address = "https://example.com/module.wasm".parse()?;
+        let (asked, answered) = (Sha256::of(b"asked"), Sha256::of(b"answered"));
+        let refused = address.keep(asked, b"answered".to_vec(), &cache).err();
+        let told = format!("{address} changed: expected sha256 {asked}, found {answered}");
+        assert_eq!(refused.map(|error| format!("{error:#}")), Some(told));
+        assert!(!cache.has(answered));
+        assert_eq!(address.keep(answered, b"answered".to_vec(), &cache)?, b"answered");
+        assert!(cache.has(answered));
+        fs::remove_dir_all(cache.directory())?;
+        Ok(())
     }
 }
