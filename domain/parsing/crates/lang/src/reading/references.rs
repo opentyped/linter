@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches, Text};
-use crate::{Name, Reference, Role, Span, Start, language::Capture};
+use crate::{Name, Reference, Role, Span, Start, language::Capture, spans::Spans};
 
 /// What the code of `text` that `matches` capture names, imports left out, and the paths in the
 /// tokens of macros, in the order they are written.
@@ -45,7 +45,7 @@ fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Refer
         let inside = bytes.end <= end;
         end = end.max(bytes.end);
         let part = || node.parent().is_some_and(|outer| captured.contains(&outer.id()));
-        if (inside && part()) || within.imports.iter().any(|import| import.contains(bytes)) {
+        if (inside && part()) || within.imports.hold(bytes) {
             continue;
         }
         let start = within.start(role, bytes);
@@ -56,19 +56,18 @@ fn used(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Refer
 
 /// What a name may be written in that says where looking it up starts.
 struct Within {
-    imports: Vec<Span>,
-    receivers: Vec<Span>,
-    extended: Vec<Span>,
+    imports: Spans,
+    receivers: Spans,
+    extended: Spans,
 }
 
 impl Within {
     /// Where looking up what stands as `role` on `bytes` starts.
     fn start(&self, role: Role, bytes: Span) -> Start {
-        let any = |all: &[Span]| all.iter().any(|one| one.contains(bytes));
         match role {
-            _ if any(&self.extended) => Start::Outside,
+            _ if self.extended.hold(bytes) => Start::Outside,
             Role::Type => Start::Inside,
-            _ if any(&self.receivers) => Start::Receiver,
+            _ if self.receivers.hold(bytes) => Start::Receiver,
             _ => Start::Inside,
         }
     }

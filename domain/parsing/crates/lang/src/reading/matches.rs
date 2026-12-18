@@ -10,6 +10,7 @@ use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 use crate::{
     Role, Span,
     language::{Capture, Dialect},
+    spans::Spans,
 };
 
 /// One match of the query: what each capture of its pattern captured.
@@ -135,7 +136,7 @@ impl<'t> Matches<'t> {
     }
 
     /// The bytes of each node `captured` as `capture`.
-    pub(crate) fn spans(&self, capture: Capture) -> Vec<Span> {
+    pub(crate) fn spans(&self, capture: Capture) -> Spans {
         self.captured(capture).map(|(_, node)| node.byte_range().into()).collect()
     }
 }

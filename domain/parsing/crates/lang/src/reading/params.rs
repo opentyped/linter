@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 use super::{Match, Matches, Text};
-use crate::{Param, Shape, Span, WrittenType, language::Capture};
+use crate::{Param, Shape, Span, WrittenType, language::Capture, spans::Spans};
 
 /// What a file writes of the types of its parameters: the one type each is of, and the literals
 /// that may be types in words.
@@ -13,7 +13,7 @@ pub(crate) struct ParamTypes {
     /// The one type each parameter is of, by its name, by the parameter's id.
     of: HashMap<usize, String>,
     /// The bytes of each literal.
-    literals: Vec<Span>,
+    literals: Spans,
 }
 
 impl ParamTypes {
@@ -22,9 +22,8 @@ impl ParamTypes {
         let one_of = |one: &Match| {
             Some((one.get(Capture::Param)?.id(), text.line(one.get(Capture::ParamOf)?)))
         };
-        let literals = matches.captured(Capture::Shape(Shape::Literal));
-        let literals = literals.map(|(_, literal)| literal.byte_range().into());
-        Self { of: matches.into_iter().filter_map(one_of).collect(), literals: literals.collect() }
+        let literals = matches.spans(Capture::Shape(Shape::Literal));
+        Self { of: matches.into_iter().filter_map(one_of).collect(), literals }
     }
 
     /// The parameter `one` captures as `node`, in `text`.
@@ -39,6 +38,6 @@ impl ParamTypes {
 
     /// `span`, where no literal is in it: then it may be a type in words.
     fn plain(&self, span: Span) -> Option<Span> {
-        (!self.literals.iter().any(|literal| span.contains(*literal))).then_some(span)
+        (!self.literals.inside(span)).then_some(span)
     }
 }

@@ -7,7 +7,8 @@ use crate::{Lines, Piece, Shape, Span, language::Capture};
 
 /// The code of `text` that `matches` capture, in the order it starts, in `declarations`.
 pub(crate) fn pieces(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Piece> {
-    let mut attributes = matches.spans(Capture::Attribute);
+    let attributes = matches.captured(Capture::Attribute).map(|(_, node)| node.byte_range());
+    let mut attributes: Vec<Span> = attributes.map(Span::from).collect();
     attributes.sort_by_key(|bytes| bytes.start);
     let shaped = Region::all(matches, |capture| match capture {
         Capture::Shape(shape) => Some(shape),

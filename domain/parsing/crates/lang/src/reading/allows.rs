@@ -33,9 +33,8 @@ fn about(
     let attributes = matches.spans(Capture::Attribute);
     let is_attribute = |node: &Node| {
         let span = Span::from(node.byte_range());
-        let within = |attribute: &Span| span.contains(*attribute);
         // What is declared has its attributes inside it in some languages.
-        attributes.iter().any(within) && declarations.around(*node) == declarations.around(comment)
+        attributes.inside(span) && declarations.around(*node) == declarations.around(comment)
     };
     let next = siblings(comment).find(|next| !is_attribute(next))?;
     Some(Lines { first: row(comment), last: next.end_position().row as u32 + 1 })

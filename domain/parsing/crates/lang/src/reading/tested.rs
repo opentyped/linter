@@ -3,10 +3,10 @@
 use tree_sitter::Node;
 
 use super::{Matches, marked};
-use crate::{Span, language::Capture};
+use crate::{Span, language::Capture, spans::Spans};
 
 /// The bytes of what a file marks as test code.
-pub(crate) struct Tested(Vec<Span>);
+pub(crate) struct Tested(Spans);
 
 impl Tested {
     /// What `matches` mark: what a test mark is said `@of`, else what it stands before.
@@ -21,6 +21,6 @@ impl Tested {
     /// Whether `node` is in what is marked.
     pub(crate) fn holds(&self, node: Node) -> bool {
         let span: Span = node.byte_range().into();
-        self.0.iter().any(|test| test.contains(span))
+        self.0.hold(span)
     }
 }
