@@ -54,7 +54,7 @@ pub mod db {
     use std::collections::HashMap;
 
     use anyhow::{Result, bail};
-    use graph::{Graph, Kind, Node, Outline};
+    use graph::{Graph, Kind, Node};
     use rusqlite::{Connection, Row};
     use sea_query::{
         Alias, DynIden, Expr, ExprTrait as _, Func, IntoIden as _, Order, Query, SelectStatement,
@@ -340,7 +340,7 @@ pub mod db {
                 node.kind.as_str().into(),
                 node.name.as_str().into(),
                 node.name.to_lowercase().into(),
-                Outline(graph).says(node).into(),
+                graph.line(node).into(),
                 node.span.first.into(),
                 node.span.last.into(),
                 node.public.into(),

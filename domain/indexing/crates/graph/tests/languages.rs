@@ -4,7 +4,7 @@ use std::{collections::HashSet, fs, path::Path};
 
 use anyhow::{Context as _, Result, ensure};
 use git2::Repository;
-use graph::{Graph, Kind, Node, Outline, Reference, Shape, Target};
+use graph::{Graph, Kind, Node, Reference, Shape, Target};
 use source::{Cache, Code, Files};
 
 /// The shapes of `save`, in order; each part is there when the language has what it starts with.
@@ -228,7 +228,7 @@ fn what_is_declared_is_said() -> Result<()> {
     let said = |language: &str, name: &str| -> Result<String> {
         let (_, graph) =
             graphs()?.into_iter().find(|(one, _)| one == language).context("no program")?;
-        Ok(Outline(&graph).says(node(&graph, name)?))
+        Ok(graph.line(node(&graph, name)?))
     };
     assert_eq!(said("rust", "save")?, "pub method save(conn: &Conn, count: u32): u32");
     assert_eq!(said("typescript", "save")?, "pub method save(conn: Conn, count: number): number");

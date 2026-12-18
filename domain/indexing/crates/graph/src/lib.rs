@@ -7,11 +7,11 @@
 mod border;
 mod coupling;
 mod file;
+mod graph;
+mod link;
 mod module;
 mod name;
-mod outline;
 mod package;
-mod project;
 mod reference;
 mod resolve;
 mod search;
@@ -21,11 +21,10 @@ mod target;
 
 pub use coupling::{Link, Links};
 pub use file::File;
+pub use graph::Graph;
 pub use lang::{Allow, Kind, Node, Param, Shape, Signature, Span, Syntax};
 pub use manifest::{Package, Workspace};
 pub use name::Name;
-pub use outline::Outline;
-pub use project::Graph;
 pub use reference::Reference;
 pub use search::{Document, Mention, Terms};
 pub use target::{Origin, Target};
