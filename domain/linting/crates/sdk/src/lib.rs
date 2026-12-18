@@ -4,7 +4,7 @@
 //! fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
 //!     let max: u32 = setting.property("max")?;
 //!     let mut found = Vec::new();
-//!     for path in &place.code {
+//!     for path in &place.sources {
 //!         let long = repository.code(path).declarations().into_iter().filter(|it| it.span.lines > max);
 //!         found.extend(long.map(|it| Finding::at(path, it.span.first, "is too long")));
 //!     }

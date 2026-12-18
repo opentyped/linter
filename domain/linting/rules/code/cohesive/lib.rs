@@ -22,8 +22,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     let but: Option<String> = setting.property("but")?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.code);
-    for path in filter.select(&place.code) {
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         let declarations = repository.code(path).declarations();
         for declaration in declarations
             .iter()

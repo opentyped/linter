@@ -9,13 +9,13 @@ pub struct Place {
     /// them: `runtime`, `runtime/host`.
     pub beside: Vec<Layer>,
     /// The layers inside it in the same way, or all of them at the top.
-    pub inside: Vec<Layer>,
+    pub within: Vec<Layer>,
     /// Each directory or file that is an instance of the layer: the root at the top.
     pub instances: Vec<Path>,
     /// Every file in them, Git ignoring none.
     pub files: Vec<Path>,
     /// Those of them in a language the linter reads, tests aside.
-    pub code: Vec<Path>,
+    pub sources: Vec<Path>,
     /// Those of them Git does not track yet.
     pub untracked: Vec<Path>,
 }
@@ -30,10 +30,10 @@ impl From<Request> for Place {
         Self {
             layer: names.into_iter().collect(),
             beside: layers(beside),
-            inside: layers(within),
+            within: layers(within),
             instances: paths(instances),
             files: paths(files),
-            code: paths(sources),
+            sources: paths(sources),
             untracked: paths(untracked),
         }
     }

@@ -33,9 +33,9 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         (setting.property("lines")?, setting.property("decisions")?, setting.property("most")?);
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.code);
+    let mut found = filter.faults(&place.sources);
     let mut packages: BTreeMap<Path, Vec<Weight>> = BTreeMap::new();
-    for path in filter.select(&place.code) {
+    for path in filter.select(&place.sources) {
         let Some(package) = repository.file(path).package else { continue };
         packages.entry(package.manifest).or_default().extend(weights(repository, path));
     }

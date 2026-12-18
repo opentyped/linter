@@ -22,7 +22,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     if globs.is_empty() || to.name() != "to" || layers.is_empty() {
         return Err(SHAPE.into());
     }
-    if let Some(odd) = layers.iter().find(|layer| !place.inside.contains(layer)) {
+    if let Some(odd) = layers.iter().find(|layer| !place.within.contains(layer)) {
         return Err(format!("there is no layer `{odd}` here").into());
     }
     let mut found = Vec::new();

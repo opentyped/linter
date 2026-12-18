@@ -17,7 +17,7 @@ use sdk::{
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let own = Pattern::from(setting.texts()?);
     let mut found = Vec::new();
-    for path in &place.code {
+    for path in &place.sources {
         let lost = lost(repository, path).filter(|named| !is(&own, named));
         found.extend(lost.map(|named| {
             let name = named.name.text();

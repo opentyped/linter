@@ -19,8 +19,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.code);
-    for path in filter.select(&place.code) {
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         found.extend(makers(repository, path, &kinds).map(|(function, of)| {
             let message = format!(
                 "`{}` makes a `{}` out of nothing else here",

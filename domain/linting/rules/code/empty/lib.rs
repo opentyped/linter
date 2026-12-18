@@ -22,8 +22,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     let path: Option<String> = setting.property("path")?;
     let own = setting.property::<Option<bool>>("own")?.unwrap_or_default();
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.code);
-    for path in filter.select(&place.code) {
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         let all = repository.code(path).declarations();
         let declarations =
             all.iter().filter(|declaration| kinds.has(declaration.symbol.kind)).cloned();

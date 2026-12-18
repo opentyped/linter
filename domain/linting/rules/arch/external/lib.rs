@@ -12,7 +12,7 @@ use sdk::{Finding, Line, Path, Pattern, Place, Programs, Repository, Setting, Ve
 
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = Pattern::from(setting.texts()?);
-    let lost = place.code.iter().find(|path| repository.file(path).package.is_none());
+    let lost = place.sources.iter().find(|path| repository.file(path).package.is_none());
     if let Some(lost) = lost {
         return Err(format!("no manifest says what `{lost}` has from outside").into());
     }

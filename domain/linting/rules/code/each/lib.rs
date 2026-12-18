@@ -20,8 +20,8 @@ use sdk::{Filter, Place, Programs, Repository, Setting, Verdict, declaration::Ki
 fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let each = Each::read(setting, place, repository)?;
     let filter = Filter::from(each.select.path.clone());
-    let mut found = filter.faults(&place.code);
-    for path in filter.select(&place.code) {
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
             repository.code(path).says_each(*kind)?;
         }

@@ -15,7 +15,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         return Err("`calls` denies nothing".into());
     }
     let mut found = Vec::new();
-    for path in &place.code {
+    for path in &place.sources {
         let pieces = repository.code(path).pieces();
         for call in pieces.iter().filter(|piece| piece.shape == Shape::Call) {
             let Some(glob) = denied.find(call.text.as_str()) else {

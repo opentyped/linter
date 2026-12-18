@@ -19,8 +19,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.code);
-    for path in filter.select(&place.code) {
+    let mut found = filter.faults(&place.sources);
+    for path in filter.select(&place.sources) {
         let types =
             repository.code(path).declarations().into_iter().filter(|it| kinds.has(it.symbol.kind));
         for of in types {

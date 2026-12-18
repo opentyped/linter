@@ -13,7 +13,7 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     repository.languages().admit(&kinds, place)?;
     let mut first: BTreeMap<(Path, String), (&Path, Line)> = BTreeMap::new();
     let mut found = Vec::new();
-    for path in &place.code {
+    for path in &place.sources {
         // What no manifest has is together in what is checked.
         let package =
             repository.file(path).package.map(|package| package.manifest).unwrap_or_default();
