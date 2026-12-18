@@ -3,10 +3,13 @@
 
 mod config;
 mod doc;
+mod fault;
 mod level;
+mod refusal;
 mod value;
 
-pub use config::{Config, Result};
+pub use config::Config;
 pub use doc::doc;
 pub use level::{Level, NoLevel};
+pub use refusal::Refusal;
 pub use value::Value;

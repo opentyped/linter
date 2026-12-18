@@ -2,10 +2,7 @@ use std::{collections::BTreeMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::Value;
-
-/// What was read, or what is wrong with it.
-pub type Result<T> = std::result::Result<T, String>;
+use crate::{Refusal, Value, fault::Fault};
 
 /// A node of the spec: `name arg… key=value… { children }`. It remembers what was read of
 /// it, so that what nobody read can be refused.
@@ -69,16 +66,16 @@ impl Config {
     /// # Errors
     ///
     /// When it is not a `T`, or not there and has to be.
-    pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T> {
+    pub fn prop<T: DeserializeOwned>(&self, key: &str) -> Result<T, Refusal> {
         let Some(property) = self.props.get(key) else {
             // Only what may be left out takes nothing, as an `Option` is `None`: why else is not the
             // person's to read, who cannot write nothing.
             let absent = serde_json::from_value(serde_json::Value::Null).ok();
-            return absent.ok_or_else(|| format!("`{}` takes `{key}=`", self.name));
+            return absent.ok_or_else(|| self.refuse(Fault::MissingProperty(key.to_owned())));
         };
         property.read.get_or_init(|| ());
         serde_json::from_value(serde_json::Value::from(&property.value))
-            .map_err(|error| format!("`{}`: `{key}` is something else: {error}", self.name))
+            .map_err(|error| self.refuse(Fault::WrongKind { key: key.to_owned(), error }))
     }
 
     /// Its arguments, all of them text.
@@ -86,10 +83,10 @@ impl Config {
     /// # Errors
     ///
     /// When one is not.
-    pub fn words(&self) -> Result<Vec<String>> {
+    pub fn words(&self) -> Result<Vec<String>, Refusal> {
         let word = |value: &Value| match value {
             Value::Text(text) => Ok(text.clone()),
-            other => Err(format!("`{}`: expected text, found {other}", self.name)),
+            other => Err(self.refuse(Fault::NotText(other.clone()))),
         };
         self.args().iter().map(word).collect()
     }
@@ -99,9 +96,9 @@ impl Config {
     /// # Errors
     ///
     /// When there is none, more than one, or it is not text.
-    pub fn word(&self) -> Result<String> {
+    pub fn word(&self) -> Result<String, Refusal> {
         let word = self.words()?.try_into().ok();
-        let [word] = word.ok_or_else(|| format!("`{}` takes one name", self.name))?;
+        let [word] = word.ok_or_else(|| self.refuse(Fault::NotOne))?;
         Ok(word)
     }
 
@@ -110,19 +107,23 @@ impl Config {
     /// # Errors
     ///
     /// With the first part of it, or of a node inside, that was not.
-    pub fn spent(&self) -> Result<()> {
-        let (name, read) = (&self.name, &self.read);
+    pub fn spent(&self) -> Result<(), Refusal> {
+        let read = &self.read;
         if read.args.get().is_none() && !self.args.is_empty() {
-            return Err(format!("`{name}` takes no argument: {}", self.args[0]));
+            return Err(self.refuse(Fault::UnreadArgument(self.args[0].clone())));
         }
         let mut props = self.props.iter();
         if let Some((key, _)) = props.find(|(_, property)| property.read.get().is_none()) {
-            return Err(format!("`{name}` has no property `{key}`"));
+            return Err(self.refuse(Fault::UnreadProperty(key.clone())));
         }
         if let Some(child) = self.children.first().filter(|_| read.children.get().is_none()) {
-            return Err(format!("`{name}` has nothing inside it, not `{}`", child.name));
+            return Err(self.refuse(Fault::UnreadInside(child.name.clone())));
         }
         self.children.iter().try_for_each(Self::spent)
+    }
+
+    fn refuse(&self, fault: Fault) -> Refusal {
+        Refusal::new(&self.name, fault)
     }
 }
 
@@ -138,17 +139,19 @@ mod tests {
         let child =
             Config::new("inner", vec![Value::Text("x".into())], BTreeMap::new(), Vec::new());
         let config = Config::new("outer", Vec::new(), BTreeMap::new(), vec![child]);
-        assert!(config.spent().is_err_and(|error| error.contains("nothing inside")));
+        let refused = || config.spent().map_err(|refusal| refusal.to_string());
+        assert!(refused().is_err_and(|error| error.contains("nothing inside")));
         let inner = &config.children()[0];
-        assert!(config.spent().is_err_and(|error| error.contains("`inner` takes no argument")));
-        assert_eq!(inner.word().as_deref(), Ok("x"));
-        assert_eq!(config.spent(), Ok(()));
+        assert!(refused().is_err_and(|error| error.contains("`inner` takes no argument")));
+        assert_eq!(inner.word().ok().as_deref(), Some("x"));
+        assert_eq!(refused(), Ok(()));
     }
 
     #[test]
     fn a_property_left_out_is_none_or_asked_for() {
         let config = Config::new("lines", Vec::new(), BTreeMap::new(), Vec::new());
-        assert_eq!(config.prop::<Option<u32>>("max"), Ok(None));
-        assert_eq!(config.prop::<u32>("max"), Err("`lines` takes `max=`".to_owned()));
+        assert_eq!(config.prop::<Option<u32>>("max").ok(), Some(None));
+        let refusal = config.prop::<u32>("max").map_err(|refusal| refusal.to_string());
+        assert_eq!(refusal, Err("`lines` takes `max=`".to_owned()));
     }
 }
