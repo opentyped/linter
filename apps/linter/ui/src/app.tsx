@@ -5,14 +5,14 @@ import type { Grouping } from "./model/box";
 import { arrange, type Layout } from "./model/layout";
 import { check, type File, load, type Problem, type Repo } from "./model/repo";
 import { hues, theme } from "./model/theme";
-import { splits, strays } from "./model/home";
+import { strays } from "./model/home";
 import { Inside } from "./view/panel/box";
 import { About, Files } from "./view/panel/file";
 import { Header } from "./view/header";
 import { Layers } from "./view/panel/layer";
 import { Legend } from "./view/map/legend";
 import { Problems } from "./view/panel/problem";
-import { Splits } from "./view/panel/split";
+import { Clusters } from "./view/panel/cluster";
 import { Strays } from "./view/panel/stray";
 
 export function App() {
@@ -104,7 +104,7 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
   if (file) return [<About key="file" file={file} onSelect={open} />, told];
   if (box) return [<Inside key="box" box={box} onSelect={open} onPackage={onSelect} />, told];
   if (by === "package") return [<Layers key="layers" {...{ layout, onSelect }} />, told];
-  return [<Parts key="parts" repo={repo} onSelect={open} />, told];
+  return [<Clusters key="clusters" repo={repo} onSelect={open} />, told];
 }
 
 type ToldProps = {
@@ -135,11 +135,6 @@ function Told({ repo, problems, at, onSelect }: ToldProps) {
       />
     </>
   );
-}
-
-function Parts({ repo, onSelect }: { repo: Repo; onSelect: (file: File) => void }) {
-  const split = useMemo(() => splits(repo), [repo]);
-  return <Splits parts={repo.clusters.length} splits={split} onSelect={onSelect} />;
 }
 
 type FoundProps = { repo: Repo; query: string; onSelect: (file: File | null) => void };
