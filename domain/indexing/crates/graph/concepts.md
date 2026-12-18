@@ -1,8 +1,8 @@
 # Concepts: the linked code of a project
 
 A compiler's linker for names, over many languages. What reading found comes in (`source::Code`). A `Graph` goes
-out: every written name bound to where it leads, and the documents, mentions and ties that search and the page are
-made of.
+out: every written name bound to where it leads, and the mentions, ties and text of the files that search and the
+page are made of.
 
 ## 1. The concepts
 
@@ -50,10 +50,10 @@ made of.
   `MemberMap`, `NamespaceMap`, `Overloads`, `PartialMap` (a type written in parts), `ArityMap`.
 - `Table`: these nine, and `has(type, name)`: what a type has by a name in all its parts.
 
-**Packages**, `package.rs`:
+**Packages**, `package.rs` and `package/borders.rs`:
 
 - `Package`, `Packages`, `Dependency`, `Workspace`: `packaging`'s.
-- `Borders`: what the code of each file may reach of the project's packages: the package each file is in, found
+- `Borders` (`package/borders.rs`): what the code of each file may reach of the project's packages: the package each file is in, found
   once by one rule (`package::holding`: its manifest's own, else the nearest of its language, which the `Graph`
   asks too), the package that bounds what its code sees, and what each such one sees; and the project's aliases
   for paths. Asked `of_file`, `get_by_path`, `of(language)`, `local(language, directory)` (the package of the
@@ -80,7 +80,7 @@ made of.
 - `Site` (`site.rs`): where a name is written: the units, the declaration's number, the language, the byte, whether
   it is meant from outside. Made `new`, `of(occurrence)`, `import(import)` (where an import is written); asked
   `file`, `upward`, `module`, `namespace`, `near`, `start(module)`.
-- `Want` (`want.rs`): what a declaration must be to be named there: a `Role` (value, type, member, member-or-value
+- `Role`, `Want` (`role.rs`): what a declaration must be to be named there: a `Role` (value, type, member, member-or-value
   `Near`, path) and an arity; `From` an `Occurrence`. Asked `fits(declaration, arity, language)`, `pick(units, ids,
   left)`, `around()`. Every lookup takes a `Site` and a `Want`.
 - `Scope`: a region names are bound in where files are modules: `Body`, `Ancestors`, `Imports`, `Module`,
@@ -102,7 +102,7 @@ made of.
 - `Supertypes` (`supertypes.rs`): an iterator over the types a type extends, then theirs, each once, nearest first;
   each is `Known(Id)` or `Unknown`. `member(want, language, name)` → `Member`: `Declared(ids)` of the first that has
   it, else `Unknown` if one was not here; each lookup makes its own answer of that.
-- `Relay`, `Trail` (`locator.rs`): how a file passes on what it names by a name (the imports that give it, else its
+- `Relay`, `Trail` (`path.rs`, path resolution): how a file passes on what it names by a name (the imports that give it, else its
   imports of everything that pass on), and the places and imports a chase through re-exports has passed.
   `follow(env, place)` (the declaration a place passes on) and `passed(env, place)` (what it passes on from
   outside) both ask `Relay` and follow an import by one step each (`declared`, `origins`).
@@ -119,14 +119,13 @@ made of.
   (`linking/signature.rs`): the `Types` of each declaration of a file, in their order: its owner (from those before
   it), what it makes, each parameter's type.
 
-**What search and the page are made of**, `document.rs`, `mention.rs`, `text.rs` and `coupling.rs`:
+**What search and the page are made of**, `mention.rs`, `text.rs` and `tie.rs`:
 
-- `Document` (`document.rs`): the searchable text of a declaration (`DeclarationId`): its title (its name with the
-  one around) and its lines. The store cuts it into words.
 - `Mention` (`mention.rs`, at the crate's root beside `Reference`): a declared name written in code with no
   reference, from a `DeclarationId`.
-- `text::read` (`text.rs`): the files' text, read all at once for the documents and the mentions.
-- `Tie`, `Ties` (`coupling.rs`): how often one file names another, sure and unsure. `Ties::clusters`.
+- `text::read` (`text.rs`, `graph::text`): the files' text, read all at once, for the mentions and for the store's
+  `Document`s, the searchable text of each declaration, which are the store's (`store/src/search/document.rs`).
+- `Tie`, `Ties` (`tie.rs`): how often one file names another, sure and unsure. `Ties::clusters`.
 
 ## 2. How the smaller make the larger
 
@@ -139,7 +138,7 @@ Graph ─ File, Declaration (Types), Reference ─ Name, Target, Origin (Outside
                                  └─ Borders
            lookups ─ Occurrence → Site + Want;  look → modular (Scope → Binding → Resolution) | global
                      (qualified::View → qualified::Match, Chase);  Supertypes;  Relay, Trail
-Document;  Mention;  text;  coupling ─ Tie, Ties
+Mention;  text;  tie ─ Tie, Ties
 ```
 
 ## 3. The order
@@ -148,13 +147,13 @@ Document;  Mention;  text;  coupling ─ Tie, Ties
 |-------|------------------------------------------------------------------------|-------------|
 | 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration/signature`, `declaration`, `file`, `unit`, `resolve/occurrence` | nothing |
 | 1     | `symbol/*` (the maps, `Import`, `Table`)                               | 0           |
-| 1     | `package`                                                              | 0           |
+| 1     | `package/borders`, then `package`, which names it                      | 0           |
 | 2     | `module/*`                                                             | 0–1         |
-| 3     | `resolve/resolution`, `binding`, `site`, `want`, `environment`         | 0–2         |
-| 4     | `resolve/qualified`, `scope`, `supertypes`, `locator`                  | 0–3         |
+| 3     | `resolve/resolution`, `binding`, `site`, `role`, `environment`         | 0–2         |
+| 4     | `resolve/qualified`, `scope`, `supertypes`, `path`                     | 0–3         |
 | 5     | `resolve/global`, `resolve/modular`, then `resolve.rs`'s `look`        | 0–4         |
 | 6     | `linking/signature`, `linking`, `graph`                                | 0–5         |
-| 7     | `text`, `document`, `mention`, `coupling`                              | 0–6         |
+| 7     | `text`, `mention`, `tie`                                               | 0–6         |
 
 No file uses one that uses it. Where two seemed to need each other:
 
@@ -194,17 +193,17 @@ resolve::look(site, want, path)                        # resolve.rs
   else:                                                modular::look
 
 modular::look(site, want, path)                        # resolve/modular.rs
-  Path:     locator::lead, else the first of Module/Siblings that binds it, else a file by its path
+  Path:     path::lead, else the first of Module/Siblings that binds it, else a file by its path
   Member:   the first of Body, and where a value fits too, Ancestors
-  rooted:   locator::lead
+  rooted:   path::lead
   Near:     as a member, else as a value
   else:     local → none; chain = Imports, Module, Siblings, Globs; settle each Binding:
-            Declared → it; Imported → locator::lead from the import; Globs → open_in:
+            Declared → it; Imported → path::lead from the import; Globs → open_in:
             the declaration all agree on, else the one that passes something on; Inherited → Supertypes::member
             for each type around; Unknown → unknown; Unbound → next
-            nothing: one part → unknown, several → locator::lead
+            nothing: one part → unknown, several → path::lead
 
-locator::lead(site, want, path, more)                  # where a path leads
+path::lead(site, want, path, more)                     # resolve/path.rs: where a path leads
   place = in_namespace (a name in code where a declared namespace is a module: its own namespace first),
           else locate: from the root, from the roots it starts with, beside (by the module system), by alias,
           in a package
@@ -232,7 +231,7 @@ Supertypes::of(type).member(want, language, name)
 
 The module system is `lang`'s `Here`: `Module` (a file is a module: Rust, Python, JavaScript), `Directory` (Go),
 `Namespace` (a declared namespace: Kotlin, Java, PHP), `Nothing` (no file is a module: C#, Scala). It is asked
-where it differs: `module::name::of`, `ModuleMap::under`, `Site::start`, `locator::in_namespace`, `locate` and
+where it differs: `module::name::of`, `ModuleMap::under`, `Site::start`, `path::in_namespace`, `locate` and
 `lead`, `Scope`'s siblings, `QualifiedMap::new`, and `resolve::look`, which hands `Nothing` to `global::look` and
 the rest to `modular::look`. A new language of an existing system is data in its definition.
 
@@ -280,14 +279,26 @@ Where the code is not as the first design was, and why:
   of a crate holds one directory below `src`, and no deeper.
 - A file under another is a part of it, which the other uses: the cycles rule counts `mod` as a use, so a child
   that used its parent would be in a circle with it. So what is made from a declaration or from the files is not
-  below them: `Document` is `document.rs`, not `declaration/document.rs`, for it reads the `Graph`; the files' text
-  is `text.rs`, not `file/text.rs`, for it reads every `File`; and the `Types` are found in `linking/signature.rs`,
+  below them: the files' text is `text.rs`, not `file/text.rs` (`file::read`, as a reviewer asked), for it reads
+  every `File`; and the `Types` are found in `linking/signature.rs`,
   beside the pass that finds them, while the `Types` themselves are `declaration/signature.rs`, a part of the
   `Declaration`: finding them looks names up in the `Environment`, which reads every `Declaration`.
+- For the same reason `holding`, the package a file is in, is in `package/borders.rs` with `Borders`, which finds
+  each file's package by it, and `package.rs` only names both: `package::holding` in `package.rs` would be the
+  parent a child uses.
 - `Occurrence` is `resolve/occurrence.rs`, beside `Site` and `Want`, which are made from it: it is what a lookup
   looks up. In `linking/`, with the pass that looks it up, it made `linking` and `resolve` use each other.
-- The words of a document and of a question (`Terms`: a title counted three times, then the text) are the store's
-  (`store/src/search/terms.rs`): its full-text index is their only user.
+- The searchable text of a declaration (`Document`: its title, its name with the one around, and its lines) is the
+  store's (`store/src/search/document.rs`), as are the words of a document and of a question (`Terms`: a title
+  counted three times, then the text, `store/src/search/terms.rs`): the store's search and embedding are their only
+  users. Graph gives them the files' text through `graph::text::read`, the one public module of the crate.
+- Where a written path leads, where files are modules, is `resolve/path.rs`, path resolution, a kind of name
+  resolution: `resolve/module.rs` would sit beside `src/module/`, the modules of the project, with another meaning.
+  A parameter that holds the written path is called `path` too: `path::lead(env, site, want, path, more)`.
+- `Role` (value, type, member, member-or-value, path) is `lang`'s word for the same cases, and `Want` is a `Role`
+  with the arity what is named must have. Both are in `resolve/role.rs`, the file named for the role; the pair keeps
+  its name, for no word of the field for a role with an arity is free here (`Kind` is a declaration's, `Space` a
+  local's, `Position` a byte's, `Use` a reference's).
 - The path aliases are held by `Borders` and asked `aliased(language, file, text, find)`: `locate` already takes five
   things, and the two that ask find different things by an alias (a module's files, a file by its path). A type of
   their own was taken out in an earlier round, having nothing of its own.
