@@ -1,7 +1,8 @@
 use std::fmt::{self, Formatter};
 
 use anyhow::Result;
-use arch::{Arch, Finding, Line, Report, Setup, Trust};
+use arch::{Arch, Setup};
+use host::{Finding, Line, Report, Trust};
 
 /// What every check of `arch` finds, as far as `trust` lets, of what is in one of `paths`, files or directories as
 /// who asks writes them, or about a directory one of them is in: all of it when there is none.

@@ -10,8 +10,9 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Repository, Setup, locate};
+use arch::{Arch, Setup};
 use graph::{DeclarationId, File, Graph, Reference, Target};
+use host::{Repository, locate};
 use spec::{Chain, Description, Glob, Instance, Layer, Spec};
 
 use self::{extent::Extent, size::Size, top::Top};

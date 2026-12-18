@@ -1,5 +1,6 @@
 use anyhow::Result;
-use arch::{Accepted, Arch, Setup, Trust};
+use arch::{Accepted, Arch, Setup};
+use host::Trust;
 
 /// Forgets what was accepted of `arch` and is found no more, programs asked too. What it did.
 pub(crate) fn forget(arch: &Arch) -> Result<String> {

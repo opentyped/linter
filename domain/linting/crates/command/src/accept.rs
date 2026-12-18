@@ -1,5 +1,6 @@
 use anyhow::Result;
-use arch::{Accepted, Arch, Setup, Trust};
+use arch::{Accepted, Arch, Setup};
+use host::Trust;
 
 /// Accepts all that every rule of `arch` finds now, programs asked too, in place of what was accepted before. What
 /// it did.

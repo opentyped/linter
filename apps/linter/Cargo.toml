@@ -11,6 +11,7 @@ arch.workspace = true
 clap.workspace = true
 command.workspace = true
 graph.workspace = true
+host.workspace = true
 include_dir.workspace = true
 serde.workspace = true
 serde_json.workspace = true

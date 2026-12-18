@@ -10,7 +10,5 @@ mod upgrade;
 pub use accepted::Accepted;
 pub use arch::{Arch, NoLock};
 pub use catalog::Catalog;
-pub use host::{Finding, Line, Report, Repository, Trust, locate};
 pub use setup::Setup;
-pub use spec::{DigestMap, Lock, Stored};
 pub use upgrade::upgrade;

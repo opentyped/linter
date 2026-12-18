@@ -7,11 +7,12 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, DigestMap, Setup};
+use arch::{Arch, Setup};
 use git2::Repository;
 use host::Trust;
 use simple_txtar::{Archive, File};
 use source::Cache;
+use spec::DigestMap;
 
 #[test]
 fn examples_are_found_wrong() -> Result<()> {

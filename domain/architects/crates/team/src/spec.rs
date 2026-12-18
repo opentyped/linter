@@ -3,7 +3,8 @@ mod rule;
 use std::sync::OnceLock;
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Setup, Trust};
+use arch::{Accepted, Arch, Setup};
+use host::Trust;
 use source::Cache;
 
 pub(crate) use rule::Rule;

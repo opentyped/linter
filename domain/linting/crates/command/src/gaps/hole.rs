@@ -4,8 +4,8 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use arch::locate;
 use graph::File;
+use host::locate;
 use spec::{Chain, Instance, Layers};
 
 use super::{entry::Entry, section::Section};

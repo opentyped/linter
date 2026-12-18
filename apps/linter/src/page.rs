@@ -4,7 +4,8 @@
 use std::{net::Ipv4Addr, path::Path};
 
 use anyhow::{Result, anyhow};
-use arch::{Arch, Setup, Trust};
+use arch::{Arch, Setup};
+use host::Trust;
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
 use source::Cache;

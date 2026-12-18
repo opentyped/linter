@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use arch::Report;
+use host::Report;
 use serde::{Serialize, Serializer};
 
 use crate::{

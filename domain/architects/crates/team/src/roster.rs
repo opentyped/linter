@@ -1,7 +1,8 @@
 use std::fmt;
 
 use anyhow::Result;
-use arch::{Accepted, Stored as _};
+use arch::Accepted;
+use spec::Stored as _;
 
 use crate::{
     Architect, Subject, Team,

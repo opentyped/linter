@@ -4,7 +4,8 @@ use graph::Links;
 use std::collections::HashMap;
 
 use anyhow::Result;
-use arch::{Arch, Repository, Setup, locate};
+use arch::{Arch, Setup};
+use host::{Repository, locate};
 use serde::Serialize;
 use spec::{Chain, Layers};
 use ts_rs::TS;
@@ -83,7 +84,7 @@ fn names(layers: Layers) -> Vec<String> {
 mod tests {
     use std::{fs, path::Path};
 
-    use arch::{Finding, Report};
+    use host::{Finding, Report};
     use ts_rs::{Config, TS as _};
 
     use super::{Sent, Told};

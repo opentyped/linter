@@ -3,10 +3,11 @@
 use std::{fs, path::Path};
 
 use anyhow::Result;
-use arch::{Arch, DigestMap, Setup};
+use arch::{Arch, Setup};
 use git2::Repository;
 use host::Trust;
 use source::Cache;
+use spec::DigestMap;
 
 #[test]
 fn installed_code_is_refused() -> Result<()> {

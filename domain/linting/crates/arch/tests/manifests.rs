@@ -7,10 +7,11 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, DigestMap, Setup};
+use arch::{Arch, Setup};
 use git2::Repository;
 use host::{Finding, Line, Trust};
 use source::Cache;
+use spec::DigestMap;
 
 /// Languages, spec lines, files as `path: text`, and what is found.
 type Case<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);

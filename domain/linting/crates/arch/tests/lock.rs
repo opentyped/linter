@@ -7,9 +7,10 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, DigestMap, NoLock};
+use arch::{Arch, NoLock};
 use git2::Repository;
 use source::Cache;
+use spec::DigestMap;
 
 #[test]
 fn an_unreadable_lock_is_no_missing_one() -> Result<()> {

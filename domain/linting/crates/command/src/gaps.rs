@@ -15,9 +15,10 @@ pub(crate) use max::Max;
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Lock, Repository, Setup, Stored};
+use arch::{Accepted, Arch, Setup};
 use graph::File;
-use spec::Spec;
+use host::Repository;
+use spec::{Lock, Spec, Stored};
 
 use self::{counts::CountMap, ending::Ending, hole::Hole, section::Section};
 
