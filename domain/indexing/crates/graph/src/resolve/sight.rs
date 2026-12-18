@@ -2,7 +2,7 @@
 
 use lang::{DeclarationId, definition::scope::Nesting};
 
-use super::{Qualified, Resolution, Resolver, Role, Site, Want};
+use super::{Environment, Qualified, Resolution, Role, Site, Want};
 use crate::{
     Declaration,
     symbol::{Namespace, QualifiedMap},
@@ -11,21 +11,20 @@ use crate::{
 /// What the code where a name is written sees of the project, by qualified name.
 #[derive(Clone, Copy)]
 pub(crate) struct Sight<'r, 'a> {
-    pub(crate) resolver: &'r Resolver<'a>,
+    pub(crate) env: &'r Environment<'a>,
     pub(crate) site: Site<'a>,
 }
 
 impl Sight<'_, '_> {
     /// Whether it sees what is in the file `file`.
     fn sees(self, file: u32) -> bool {
-        self.resolver.borders.sees(self.site.units.file_of(self.site.from), file)
+        self.env.borders.sees(self.site.units.file_of(self.site.from), file)
     }
 
     /// Every declaration it sees that `name` is the qualified name of, and that can be what is
     /// wanted as `want`.
     fn named(self, want: Want, name: &[String]) -> Vec<DeclarationId> {
-        let (units, table, language) =
-            (self.resolver.units, &self.resolver.table, self.site.language);
+        let (units, table, language) = (self.env.units, &self.env.table, self.site.language);
         let mut named = table.qualified.named(language, name);
         named.retain(|node| {
             let node = units.declaration(*node);
@@ -36,7 +35,7 @@ impl Sight<'_, '_> {
 
     /// Whether `name` is a namespace some file it sees is in, or one around that.
     pub(crate) fn is_space(self, name: &[String]) -> bool {
-        let space = self.resolver.table.namespaces.get(self.site.language, name);
+        let space = self.env.table.namespaces.get(self.site.language, name);
         space.is_some_and(|it| it.own.iter().chain(&it.inside).any(|file| self.sees(*file)))
     }
 
@@ -52,13 +51,13 @@ impl Sight<'_, '_> {
         let visible = |files: &[u32]| -> Vec<u32> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
         };
-        let space = self.resolver.table.namespaces.get(self.site.language, name);
+        let space = self.env.table.namespaces.get(self.site.language, name);
         let mut files = space.map_or_else(Vec::new, |Namespace { own, inside }| {
             let own = visible(own);
             if own.is_empty() { visible(inside) } else { own }
         });
         let named = self.named(want, name);
-        files.extend(named.into_iter().map(|node| self.resolver.units.file_of(node)));
+        files.extend(named.into_iter().map(|node| self.env.units.file_of(node)));
         files.sort_unstable();
         files.dedup();
         files
@@ -73,7 +72,7 @@ pub(crate) fn right_inside(
     around: &Declaration,
     parts: &[String],
 ) -> Option<Qualified> {
-    let (units, of) = (sight.resolver.units, sight.resolver.table.partial.of(&around.id));
+    let (units, of) = (sight.env.units, sight.env.table.partial.of(&around.id));
     let is = |node: &&DeclarationId| match around.syntax.parent {
         None => units.file_of(**node) == around.file,
         Some(_) => units.upward(**node).any(|it| of.contains(&it.id)),
@@ -97,7 +96,7 @@ pub(crate) fn one(
     base: &[String],
     parts: &[String],
 ) -> Option<Qualified> {
-    let (units, partial) = (sight.resolver.units, &sight.resolver.table.partial);
+    let (units, partial) = (sight.env.units, &sight.env.table.partial);
     longest(sight, want, base, parts, |name, nodes| {
         let is_one = Resolution::declared(units, partial, nodes).declaration().is_some();
         (is_one || nodes.is_empty() && !sight.is_space(name)).then(|| nodes.to_vec())
@@ -132,7 +131,7 @@ fn longest(
     parts: &[String],
     of: impl Fn(&[String], &[DeclarationId]) -> Option<Vec<DeclarationId>>,
 ) -> Option<Qualified> {
-    let (units, partial) = (sight.resolver.units, &sight.resolver.table.partial);
+    let (units, partial) = (sight.env.units, &sight.env.table.partial);
     // Where modules are in no other, a longer name is another module: only a last member
     // may be left.
     let flat = sight.site.language.definition.modules.scope.nesting == Nesting::Nothing;

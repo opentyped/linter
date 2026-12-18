@@ -6,7 +6,7 @@ use lang::{
     DeclarationId, Language, Name, definition::scope::Inheritance, unit::declaration::Kind,
 };
 
-use super::{Qualified, Resolver, Role, Site, Want};
+use super::{Environment, Qualified, Role, Site, Want};
 
 /// What a type written where another is extended is: how the lookup that asks of supertypes finds
 /// them, for it is that lookup's own question.
@@ -33,7 +33,7 @@ enum Extended {
 /// The types a type extends, then theirs, each before what it extends: the nearest first, and
 /// those a type is said to extend again not again.
 pub(crate) struct Supertypes<'r, 'a> {
-    resolver: &'r Resolver<'a>,
+    env: &'r Environment<'a>,
     look: &'r Look<'r, 'a>,
     /// The types whose supertypes are given already.
     seen: HashSet<DeclarationId>,
@@ -44,20 +44,16 @@ pub(crate) struct Supertypes<'r, 'a> {
 }
 
 impl<'r, 'a> Supertypes<'r, 'a> {
-    /// Those of the type `of`, each found by `look` as `resolver` knows the project.
-    pub(crate) fn of(
-        resolver: &'r Resolver<'a>,
-        of: DeclarationId,
-        look: &'r Look<'r, 'a>,
-    ) -> Self {
+    /// Those of the type `of`, each found by `look` as `env` knows the project.
+    pub(crate) fn of(env: &'r Environment<'a>, of: DeclarationId, look: &'r Look<'r, 'a>) -> Self {
         let (seen, pending) = (HashSet::new(), Vec::new());
-        Self { resolver, look, seen, pending, entered: Some(of) }
+        Self { env, look, seen, pending, entered: Some(of) }
     }
 
     /// What `name`, wanted as `want` in `language`, is of them: of the first that has it, or not
     /// known, when one before is not here.
     pub(crate) fn member(self, want: Want, language: &Language, name: &str) -> Option<Qualified> {
-        let (units, table) = (self.resolver.units, &self.resolver.table);
+        let (units, table) = (self.env.units, &self.env.table);
         let mut unknown = false;
         for supertype in self {
             let Supertype::Known(above) = supertype else {
@@ -74,14 +70,14 @@ impl<'r, 'a> Supertypes<'r, 'a> {
         unknown.then(|| Qualified::named(Vec::new()))
     }
 
-    /// What the part `part` says it extends at `at`, as `look` finds it in what `resolver` knows.
+    /// What the part `part` says it extends at `at`, as `look` finds it in what `env` knows.
     fn read(
-        resolver: &Resolver<'a>,
+        env: &Environment<'a>,
         look: &Look<'_, 'a>,
         part: DeclarationId,
         at: usize,
     ) -> Extended {
-        let units = resolver.units;
+        let units = env.units;
         let node = units.declaration(part);
         let file = &units.files[node.file as usize];
         let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
@@ -118,13 +114,13 @@ impl Iterator for Supertypes<'_, '_> {
         if let Some(entered) = self.entered.take()
             && self.seen.insert(entered)
         {
-            let parts = self.resolver.table.partial.of(&entered).iter().rev();
+            let parts = self.env.table.partial.of(&entered).iter().rev();
             self.pending.extend(parts.map(|part| (*part, 0)));
         }
         loop {
-            let (resolver, look) = (self.resolver, self.look);
+            let (env, look) = (self.env, self.look);
             let (part, at) = self.pending.last_mut()?;
-            let extended = Self::read(resolver, look, *part, *at);
+            let extended = Self::read(env, look, *part, *at);
             *at += 1;
             match extended {
                 Extended::Supertype(Supertype::Known(above)) => {

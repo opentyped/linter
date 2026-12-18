@@ -6,7 +6,7 @@ use lang::{
     unit::declaration::Kind,
 };
 
-use super::{Binding, Resolver, Site};
+use super::{Binding, Environment, Site};
 use crate::{
     Declaration,
     module::{Modules, Place},
@@ -68,9 +68,9 @@ impl<'a> Scope<'a> {
         (!nameless).then_some(Self::Siblings(place))
     }
 
-    /// What `parts`, a name in its parts, is here, as `resolver` knows the project.
-    pub(crate) fn bind(&self, resolver: &Resolver<'a>, parts: &[String]) -> Binding<'a> {
-        let (units, table) = (resolver.units, &resolver.table);
+    /// What `parts`, a name in its parts, is here, as `env` knows the project.
+    pub(crate) fn bind(&self, env: &Environment<'a>, parts: &[String]) -> Binding<'a> {
+        let (units, table) = (env.units, &env.table);
         match self {
             Self::Body(from) => Binding::declared(table.nested.member(units, *from, &parts[0])),
             Self::Ancestors(from) => Self::inherits(units, *from),
@@ -79,7 +79,7 @@ impl<'a> Scope<'a> {
                 .innermost(units, *from, &parts[0])
                 .first()
                 .map_or(Binding::Unbound, |one| Binding::Imported(*one)),
-            Self::Module(from) => Self::enclosing(resolver, *from, parts),
+            Self::Module(from) => Self::enclosing(env, *from, parts),
             Self::Siblings(place) => Binding::declared(place.declared(units, &table.nested)),
             Self::Globs(from) => {
                 Binding::globs(ImportMap::opening(units, *from, &parts[0]).collect())
@@ -99,8 +99,8 @@ impl<'a> Scope<'a> {
     /// What a module around the declaration `from` in its file declares by `parts`. Of what a
     /// function around it declares by that name, whether it is meant there or something outside,
     /// the block it is in and where it is written say: neither is known.
-    fn enclosing(resolver: &Resolver, from: DeclarationId, parts: &[String]) -> Binding<'a> {
-        let units = resolver.units;
+    fn enclosing(env: &Environment, from: DeclarationId, parts: &[String]) -> Binding<'a> {
+        let units = env.units;
         // What is in a type is not called by its name alone.
         let kind = |one: &Declaration| one.syntax.kind;
         let around =
@@ -111,7 +111,7 @@ impl<'a> Scope<'a> {
                 .into_iter()
                 .chain(parts.iter().map(String::as_str))
                 .collect();
-            let Some(node) = resolver.table.nested.get(units.file_of(from), &names) else {
+            let Some(node) = env.table.nested.get(units.file_of(from), &names) else {
                 continue;
             };
             let module = kind(one) == Kind::Module || one.syntax.parent.is_none();

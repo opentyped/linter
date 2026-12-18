@@ -4,66 +4,67 @@
 use itertools::Itertools as _;
 use lang::{DeclarationId, definition::modules::Home};
 
-use super::{Binding, Resolution, Resolver, Role, Scope, Site, Supertypes, Want, global, locator};
+use super::{
+    Binding, Environment, Resolution, Role, Scope, Site, Supertypes, Want, global, locator,
+};
 use crate::{Name, symbol::Import};
 
 /// What `path`, wanted as `want`, is at `site`, and its name in full; nothing when it is local.
 pub(crate) fn look(
-    resolver: &Resolver,
+    env: &Environment,
     site: Site,
     want: Want,
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
     let imports = &site.language.definition.modules;
     if imports.home == Home::Nothing {
-        return global::look(resolver, site, want, path);
+        return global::look(env, site, want, path);
     }
     let written = || Name::new(&path.text);
     match want.role {
-        Role::Path => Some((Name::of(imports, path, &[]), import(resolver, site, path))),
-        Role::Member => member(resolver, site, want, path).map(|lead| (written(), lead)),
-        _ if path.rooted => Some((written(), locator::lead(resolver, site, want, path, &[]))),
+        Role::Path => Some((Name::of(imports, path, &[]), import(env, site, path))),
+        Role::Member => member(env, site, want, path).map(|lead| (written(), lead)),
+        _ if path.rooted => Some((written(), locator::lead(env, site, want, path, &[]))),
         Role::Near => {
-            let near = member(resolver, site, want, path).map(|lead| (written(), lead));
-            near.or_else(|| look(resolver, site, Want { role: Role::Value, ..want }, path))
+            let near = member(env, site, want, path).map(|lead| (written(), lead));
+            near.or_else(|| look(env, site, Want { role: Role::Value, ..want }, path))
         }
-        Role::Value | Role::Type => named(resolver, site, want, path),
+        Role::Value | Role::Type => named(env, site, want, path),
     }
 }
 
 /// Where the import of `path` at `site` leads: a module; else what it is of when it is of no
 /// module, something in the file itself, as in `use Role::Name`, or a file that is no code, as
 /// in `import "./style.css"`.
-fn import(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
-    let found = locator::lead(resolver, site, Want::PATH, path, &[]);
+fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
+    let found = locator::lead(env, site, Want::PATH, path, &[]);
     if !found.is_unknown() {
         return found;
     }
     let imports = &site.language.definition.modules;
     let parts = imports.split(&path.text, &imports.separator);
-    let beside = Scope::beside(site, &resolver.modules, &parts);
-    let bound =
-        |scope: &Scope| settle(resolver, site, Want::PATH, &parts, scope.bind(resolver, &parts));
+    let beside = Scope::beside(site, &env.modules, &parts);
+    let bound = |scope: &Scope| settle(env, site, Want::PATH, &parts, scope.bind(env, &parts));
     let near = beside.iter().find_map(bound);
-    let file = || locator::file(resolver, site, path).map(Resolution::File);
+    let file = || locator::file(env, site, path).map(Resolution::File);
     near.or_else(file).unwrap_or(found)
 }
 
 /// The member of the type around `site` that `path`, wanted as `want`, is, or starts with where it
 /// may be a value too, when nothing local is. Where what a type inherits is its own, and is not
 /// known, that is unknown.
-fn member(resolver: &Resolver, site: Site, want: Want, path: &lang::Name) -> Option<Resolution> {
+fn member(env: &Environment, site: Site, want: Want, path: &lang::Name) -> Option<Resolution> {
     let near = want.role == Role::Near;
     let parts = [if near { site.near(path)? } else { path.text.clone() }];
     let scopes = Scope::members(site.from, near);
-    let bound = |scope: &Scope| settle(resolver, site, want, &parts, scope.bind(resolver, &parts));
+    let bound = |scope: &Scope| settle(env, site, want, &parts, scope.bind(env, &parts));
     scopes.iter().find_map(bound)
 }
 
 /// What `path`, neither a member nor from the root, wanted as `want`, is at `site`, and its name in
 /// full: what the scopes around say, else unknown, or where a path of several parts leads.
 fn named(
-    resolver: &Resolver,
+    env: &Environment,
     site: Site,
     want: Want,
     path: &lang::Name,
@@ -76,25 +77,24 @@ fn named(
         return None;
     }
     let written = || Name::new(&path.text);
-    for scope in Scope::chain(site, &resolver.modules, &parts) {
-        let binding = scope.bind(resolver, &parts);
+    for scope in Scope::chain(site, &env.modules, &parts) {
+        let binding = scope.bind(env, &parts);
         let name = binding.import().map(|one| Name::of(imports, one.bound(), &parts[1..]));
-        if let Some(lead) = settle(resolver, site, want, &parts, binding) {
+        if let Some(lead) = settle(env, site, want, &parts, binding) {
             return Some((name.unwrap_or_else(written), lead));
         }
     }
     // Declared and imported nowhere, the language has it for everyone; what starts with no
     // known name is named all the same, and where it is, is unknown.
     let one = parts.len() == 1;
-    let lead =
-        if one { Resolution::UNKNOWN } else { locator::lead(resolver, site, want, path, &[]) };
+    let lead = if one { Resolution::UNKNOWN } else { locator::lead(env, site, want, path, &[]) };
     Some((written(), lead))
 }
 
 /// What `binding`, a scope's answer for `parts` wanted as `want` at `site`, comes to; nothing when
 /// it is not there.
 fn settle(
-    resolver: &Resolver,
+    env: &Environment,
     site: Site,
     want: Want,
     parts: &[String],
@@ -105,21 +105,20 @@ fn settle(
         Binding::Unknown => Some(Resolution::UNKNOWN),
         Binding::Declared(id) => Some(Resolution::Declaration(id)),
         Binding::Imported(one) => {
-            Some(locator::lead(resolver, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
+            Some(locator::lead(env, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
         }
-        Binding::Globs(globs) => open_in(resolver, site, &globs, parts),
-        Binding::Inherited => inherited(resolver, site, want, &parts[0]),
+        Binding::Globs(globs) => open_in(env, site, &globs, parts),
+        Binding::Inherited => inherited(env, site, want, &parts[0]),
     }
 }
 
 /// What `name`, wanted as `want`, is of what the types around `site` inherit, the innermost first.
 /// It is not known when something they extend is not here, and may have it.
-fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<Resolution> {
-    let look = |site: Site, want: Want, path: &lang::Name| {
-        look(resolver, site, want, path)?.1.declaration()
-    };
+fn inherited(env: &Environment, site: Site, want: Want, name: &str) -> Option<Resolution> {
+    let look =
+        |site: Site, want: Want, path: &lang::Name| look(env, site, want, path)?.1.declaration();
     let types = site.units.upward(site.from).filter(|one| one.syntax.kind.is_type());
-    let supertypes = |of: DeclarationId| Supertypes::of(resolver, of, &look);
+    let supertypes = |of: DeclarationId| Supertypes::of(env, of, &look);
     let mut found = types.map(|of| supertypes(of.id).member(want, site.language, name));
     found.find_map(|found| found).map(|found| found.resolution)
 }
@@ -127,14 +126,14 @@ fn inherited(resolver: &Resolver, site: Site, want: Want, name: &str) -> Option<
 /// What `parts` are of what `opens` give at `site`: the declaration all that know one agree on,
 /// else the one that passes something on from outside.
 fn open_in(
-    resolver: &Resolver,
+    env: &Environment,
     site: Site,
     opens: &[Import],
     parts: &[String],
 ) -> Option<Resolution> {
     let opened = opens
         .iter()
-        .map(|open| locator::lead(resolver, site.import(open), Want::PATH, open.bound(), parts));
+        .map(|open| locator::lead(env, site.import(open), Want::PATH, open.bound(), parts));
     let (known, rest): (Vec<Resolution>, Vec<Resolution>) =
         opened.partition(|found| found.declaration().is_some());
     if !known.is_empty() {
