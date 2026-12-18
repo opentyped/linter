@@ -16,7 +16,7 @@ use crate::{Definition, definition::Grammar};
 pub struct Language {
     /// What its file says.
     pub definition: Definition,
-    /// Its grammars, loaded.
+    /// Its grammars, loaded, in the order the definition has them.
     dialects: Vec<Dialect>,
 }
 
@@ -46,6 +46,7 @@ impl Language {
 
     /// What files ending in `extension` are read with, when they are its.
     pub(crate) fn dialect(&self, extension: &str) -> Option<&Dialect> {
-        self.dialects.iter().find(|dialect| dialect.reads(extension))
+        let mut loaded = self.definition.grammars.iter().zip(&self.dialects);
+        loaded.find(|(grammar, _)| grammar.reads(extension)).map(|(_, dialect)| dialect)
     }
 }

@@ -57,8 +57,7 @@ impl Definition {
     #[must_use]
     pub fn reads(&self, path: &str) -> bool {
         let end = path.rsplit_once('.').map(|(_, end)| end);
-        let known = self.grammars.iter().flat_map(|grammar| &grammar.extensions);
-        end.is_some_and(|end| known.into_iter().any(|known| known == end))
+        end.is_some_and(|end| self.grammars.iter().any(|grammar| grammar.reads(end)))
     }
 
     /// Whether it has no such kind or shape at all, by its word: a rule that asks for one is

@@ -17,3 +17,11 @@ pub struct Grammar {
     #[serde(default)]
     pub query: String,
 }
+
+impl Grammar {
+    /// Whether it reads files that end in `extension`.
+    #[must_use]
+    pub fn reads(&self, extension: &str) -> bool {
+        self.extensions.iter().any(|known| known == extension)
+    }
+}

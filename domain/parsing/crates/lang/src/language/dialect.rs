@@ -17,8 +17,6 @@ use crate::{
 /// A grammar, loaded, with its query: `.tsx` is a dialect of the language of `.ts`.
 #[derive(Debug)]
 pub(crate) struct Dialect {
-    /// What the files it reads end in.
-    extensions: Vec<String>,
     /// The grammar, loaded.
     pub(crate) grammar: tree_sitter::Language,
     /// The language's query and the grammar's own after it, compiled for the grammar.
@@ -44,13 +42,7 @@ impl Dialect {
         let query = Query::new(&loaded, &format!("{}{}", definition.query.text, grammar.query))?;
         let captures = query.capture_names().iter().map(|word| word.parse());
         let captures = captures.collect::<Result<Vec<Capture>>>()?;
-        let extensions = grammar.extensions.clone();
-        Ok(Self { extensions, grammar: loaded, query, captures })
-    }
-
-    /// Whether it reads files that end in `extension`.
-    pub(crate) fn reads(&self, extension: &str) -> bool {
-        self.extensions.iter().any(|known| known == extension)
+        Ok(Self { grammar: loaded, query, captures })
     }
 
     /// Whether its captures have every kind and shape but those `definition` lacks: what makes a
