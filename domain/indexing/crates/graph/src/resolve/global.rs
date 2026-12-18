@@ -43,8 +43,8 @@ pub(crate) fn look(
         found.resolution = Resolution::files(View { env, site }.files(want, &found.path));
     }
     let text = found.path.join(&site.language.definition.modules.separator);
-    let module_end = if want.role == Role::Path { text.len() } else { 0 };
-    Some((Name { text, module_end }, found.resolution))
+    let name = if want.role == Role::Path { Name::imported(text) } else { Name::new(&text) };
+    Some((name, found.resolution))
 }
 
 /// What `path`, wanted as `want`, is at `site`, where `sources` says what imports of everything

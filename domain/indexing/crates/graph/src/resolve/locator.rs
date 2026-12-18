@@ -28,7 +28,7 @@ pub(crate) fn lead(
     more: &[String],
 ) -> Resolution {
     let (modules, borders) = (&env.modules, &env.borders);
-    let own = if want.role == Role::Path { None } else { near(modules, site, path, more) };
+    let own = if want.role == Role::Path { None } else { in_namespace(modules, site, path, more) };
     let Some(place) = own.or_else(|| locate(modules, borders, site, path, more)) else {
         return unplaced(env, site, path);
     };
@@ -282,7 +282,7 @@ fn deepest<'r>(
 /// The module of `modules` that `path`, a name written in code at `site`, leads to from the
 /// namespace it is in, where a declared namespace is a module; then `more` inside it. An import
 /// is from the root.
-fn near<'a>(
+fn in_namespace<'a>(
     modules: &'a Modules,
     site: Site,
     path: &lang::Name,

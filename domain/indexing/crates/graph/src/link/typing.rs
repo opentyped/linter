@@ -36,7 +36,7 @@ pub(crate) fn of(
         let params = declaration.syntax.signature.params.iter();
         let params = params.map(|param| self::param(env, declaration, param, &found)).collect();
         let makes = declaration.syntax.signature.makes.as_ref();
-        let makes = makes.and_then(|makes| kind(env, declaration.id, makes));
+        let makes = makes.and_then(|makes| type_named(env, declaration.id, makes));
         all.push(Types { makes, owner, params });
     }
     all
@@ -52,7 +52,7 @@ fn param(env: &Environment, declaration: &Declaration, param: &Param, found: &Fo
     {
         return ParamType::Outside;
     }
-    let of = param.of.as_ref().and_then(|of| kind(env, declaration.id, of));
+    let of = param.of.as_ref().and_then(|of| type_named(env, declaration.id, of));
     of.map_or(ParamType::Unknown, ParamType::Of)
 }
 
@@ -67,18 +67,18 @@ fn owner(
     let (id, syntax) = (declaration.id, &declaration.syntax);
     let parent = syntax.parent.map(|parent| (parent, env.units.declaration(parent)));
     match parent {
-        _ if syntax.kind == Kind::Impl => kind(env, id, &syntax.name),
+        _ if syntax.kind == Kind::Impl => type_named(env, id, &syntax.name),
         Some((parent, of)) if of.syntax.kind.is_type() => Some(parent),
         // A field some languages have a method declare is its type's.
         Some((parent, of)) if of.syntax.kind == Kind::Impl || syntax.kind == Kind::Field => {
             earlier[(u32::from(parent) - first) as usize].owner
         }
-        _ => syntax.signature.owner.as_ref().and_then(|of| kind(env, id, of)),
+        _ => syntax.signature.owner.as_ref().and_then(|of| type_named(env, id, of)),
     }
 }
 
 /// The type of the project called `name` at `node`.
-fn kind(env: &Environment, node: DeclarationId, name: &str) -> Option<DeclarationId> {
+fn type_named(env: &Environment, node: DeclarationId, name: &str) -> Option<DeclarationId> {
     let units = env.units;
     let language = units.file(node).language.as_ref()?;
     let site = Site::new(units, node, language);

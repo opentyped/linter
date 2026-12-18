@@ -81,11 +81,10 @@ fn found(env: &Environment, at: u32, occurrences: &[Occurrence]) -> Vec<Option<R
 fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Option<Reference> {
     let site = Site::of(env.units, language, occurrence);
     let from = env.units.declaration(occurrence.declaration());
-    let (mut name, lead) = look(env, site, Want::from(occurrence), occurrence.name())?;
+    let (name, lead) = look(env, site, Want::from(occurrence), occurrence.name())?;
     let lead = if occurrence.start() == Start::Receiver { Resolution::UNKNOWN } else { lead };
-    if occurrence.is_open() {
-        name.text = [&name.text, site.language.definition.modules.member(), "*"].concat();
-    }
+    let member = language.definition.modules.member();
+    let name = if occurrence.is_open() { name.everything(member) } else { name };
     let target = lead.told(env.units, &env.table.overloads).target(env.units);
     let (test, imported) = match occurrence {
         Occurrence::Import(import) => (from.test || import.test, true),

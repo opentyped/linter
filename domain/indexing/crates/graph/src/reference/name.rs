@@ -25,6 +25,13 @@ impl Name {
         Self { module_end: text.len(), text }
     }
 
+    /// All that is in what it names, as an import of everything writes it: `std::fs::*`, where
+    /// `member` is what marks a member.
+    #[must_use]
+    pub(crate) fn everything(self, member: &str) -> Self {
+        Self { text: [&self.text, member, "*"].concat(), ..self }
+    }
+
     /// What an import is of, without what it takes from there.
     #[must_use]
     pub fn module(&self) -> &str {
