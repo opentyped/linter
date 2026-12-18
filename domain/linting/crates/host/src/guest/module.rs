@@ -16,17 +16,22 @@ use crate::{
 };
 
 /// A rule's module, as the lock has it, made ready to run.
-pub(crate) struct Module(RulePre<Guest>);
+pub(crate) struct Module {
+    ready: RulePre<Guest>,
+    /// What the rule's line of arch.spec lets it run.
+    permissions: Vec<Command>,
+}
 
 impl Module {
-    /// The rule called `rule`, of which `wasm` is the module.
+    /// `rule`, of which `wasm` is the module.
     ///
     /// # Errors
     ///
     /// When it is not a rule: not a component, or not of this version's contract.
-    pub(crate) fn load(engine: &Engine, rule: &str, wasm: &[u8]) -> Result<Self> {
+    pub(crate) fn load(engine: &Engine, rule: &spec::Rule, wasm: &[u8]) -> Result<Self> {
+        let name = rule.name().to_string();
         let component = Component::new(engine, wasm).map_err(|error| told(&error));
-        let component = component.with_context(|| Rejection::NotAComponent(rule.to_owned()))?;
+        let component = component.with_context(|| Rejection::NotAComponent(name.clone()))?;
         let link = || -> wasmtime::Result<RulePre<Guest>> {
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
@@ -34,22 +39,22 @@ impl Module {
             RulePre::new(linker.instantiate_pre(&component)?)
         };
         let ready = link().map_err(|error| told(&error));
-        Ok(Self(ready.with_context(|| Rejection::OtherVersion(rule.to_owned()))?))
+        let ready = ready.with_context(|| Rejection::OtherVersion(name))?;
+        Ok(Self { ready, permissions: rule.commands().to_vec() })
     }
 
-    /// Runs it as a guest in `repository`, laid out in `layout`, on `request`, where
-    /// `permissions` let it run commands: what it found, and the permissions it used.
+    /// Runs it as a guest in `repository`, laid out in `layout`, on `request`, where its
+    /// permissions let it run commands: what it found, and the permissions it used.
     pub(crate) fn check(
         &self,
         repository: &Arc<Repository>,
         layout: &Arc<Layout>,
-        permissions: &[Command],
         request: &Request,
     ) -> Result<Run> {
         let run = || -> wasmtime::Result<_> {
-            let guest = Guest::new(repository, layout, permissions)?;
-            let mut store = Store::new(self.0.engine(), guest);
-            let found = self.0.instantiate(&mut store)?.call_check(&mut store, request)?;
+            let guest = Guest::new(repository, layout, &self.permissions)?;
+            let mut store = Store::new(self.ready.engine(), guest);
+            let found = self.ready.instantiate(&mut store)?.call_check(&mut store, request)?;
             Ok(found.map(|found| Run { found, used: store.into_data().used() }))
         };
         run().map_err(|error| told(&error))?.map_err(|error| anyhow!(error))

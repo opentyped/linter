@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
-use spec::Check;
+use spec::{Check, Rule};
 
 use crate::{
     bindings::Request,
@@ -22,36 +22,33 @@ use crate::{
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
     let layout = Arc::new(Layout::new(spec, &repository.graph));
-    let run = |check| run(check, repository, &layout, modules, trust);
-    let runs: Vec<Result<Option<Run>>> = spec.checks().par_iter().map(run).collect();
-    // Each is awaited, so that the failure told is the first in the spec's order.
+    let (asked, unasked): (Vec<&Rule>, _) = spec.rules().iter().partition(|rule| trust.lets(rule));
+    let is_asked = |check: &&Check| asked.iter().any(|rule| rule.name() == check.rule());
+    let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();
+    let run = |check: &&Check| run(check, repository, &layout, modules);
+    let runs: Vec<Result<Option<Run>>> = checks.par_iter().map(run).collect();
+    // All are had first, so that the failure told is the first in the spec's order.
     let runs: Vec<Option<Run>> = runs.into_iter().collect::<Result<_>>()?;
-    let ran = spec.checks().iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
-    let unasked = spec.rules().iter().filter(|rule| !trust.lets(rule));
-    Ok(judge(repository, ran.collect(), unasked.map(|rule| rule.name().to_string()).collect()))
+    let ran = checks.into_iter().zip(runs).filter_map(|(check, run)| Some((check, run?)));
+    let unasked = unasked.iter().map(|rule| rule.name().to_string()).collect();
+    Ok(judge(repository, ran.collect(), unasked))
 }
 
 /// What the rule of `check` found and used, run as a guest in `repository`, laid out in
-/// `layout`; nothing when `trust` does not let it be asked, or its layer has no file. One that
-/// fails stops no other.
+/// `layout`; nothing when its layer has no file. One that fails stops no other.
 fn run(
     check: &Check,
     repository: &Arc<Repository>,
     layout: &Arc<Layout>,
     modules: &ModuleMap,
-    trust: Trust,
 ) -> Result<Option<Run>> {
     let ran = || -> Result<Option<Run>> {
-        let (rule, module) = (repository.spec.rules().get(check.rule()), modules.get(check.rule()));
-        let (rule, module) = rule.zip(module).context("its module is not loaded")?;
-        if !trust.lets(rule) {
-            return Ok(None);
-        }
+        let module = modules.get(check.rule()).context("its module is not loaded")?;
         let request = Request::new(check, repository, layout)?;
         if request.files.is_empty() {
             return Ok(None);
         }
-        module.check(repository, layout, rule.commands(), &request).map(Some)
+        module.check(repository, layout, &request).map(Some)
     };
     ran().with_context(|| format!("{}: {}", check.line(), check.rule()))
 }
