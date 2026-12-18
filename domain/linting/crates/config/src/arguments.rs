@@ -35,7 +35,7 @@ impl Arguments {
 
     /// The one there is, a text.
     pub(crate) fn text(&self) -> Result<String, Fault> {
-        let [text] = self.texts()?.try_into().ok().ok_or(Fault::NotOne)?;
+        let [text] = self.texts()?.try_into().ok().ok_or(Fault::NotOneArgument)?;
         Ok(text)
     }
 

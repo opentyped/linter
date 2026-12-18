@@ -88,7 +88,7 @@ impl Config {
             return Some(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
         if let Some(inner) = self.inside.first().filter(|_| !self.inside_read.is_set()) {
-            return Some(self.refuse(Fault::UnreadInside(inner.name.clone())));
+            return Some(self.refuse(Fault::UnreadLine(inner.name.clone())));
         }
         self.inside.iter().find_map(Self::unread)
     }
