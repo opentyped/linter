@@ -1,16 +1,16 @@
 //! A package of the project: one manifest of one family of languages.
 
+mod exports;
+
 use std::sync::Arc;
 
 use lang::Language;
 use word::path::{join, parent, within};
 
+use crate::manifest::{Ancestry, Membership};
 use crate::pack::manifests;
 use crate::{Linking, Name, WorkspaceId};
-use crate::{
-    exports::Exports,
-    manifest::{Ancestry, Membership},
-};
+use exports::Exports;
 
 /// A package of the project.
 #[derive(Clone, Debug)]

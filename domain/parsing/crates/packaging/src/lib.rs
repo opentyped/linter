@@ -2,10 +2,8 @@
 //! what one takes from another, and the names there are for its own files.
 
 pub mod alias;
-mod exports;
 mod glob;
 mod manifest;
-mod members;
 mod pack;
 mod package;
 mod packages;
