@@ -9,6 +9,7 @@ mod guest;
 mod judge;
 mod lint;
 mod module;
+mod modules;
 mod places;
 mod report;
 mod repository;
@@ -16,7 +17,8 @@ mod trust;
 mod verdict;
 
 pub use lint::lint;
-pub use module::{describe, map::ModuleMap};
+pub use module::describe;
+pub use modules::ModuleMap;
 pub use places::Places;
 pub use report::{Report, finding::Finding, line::Line};
 pub use repository::Repository;

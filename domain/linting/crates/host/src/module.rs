@@ -1,4 +1,3 @@
-pub(crate) mod map;
 mod rejection;
 
 use std::sync::Arc;
