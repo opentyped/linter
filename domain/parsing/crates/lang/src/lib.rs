@@ -3,6 +3,7 @@
 //! refers to is for who has all files.
 
 pub mod definition;
+mod dialect;
 mod language;
 mod parser;
 mod reading;

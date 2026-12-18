@@ -1,14 +1,11 @@
 //! A language: a definition with its grammars loaded, ready to read files with.
 
-mod dialect;
-
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use tree_sitter::wasmtime::Engine;
 
-pub(crate) use self::dialect::Dialect;
-use crate::{Definition, definition::Grammar};
+use crate::{Definition, definition::Grammar, dialect::Dialect};
 
 /// A language ready to read files with.
 #[derive(Debug)]

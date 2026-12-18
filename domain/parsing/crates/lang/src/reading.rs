@@ -36,7 +36,7 @@ use self::{
     region::Region,
     test::{test_code, test_modules},
 };
-use crate::{Definition, Unit, language::Dialect, text::Text};
+use crate::{Definition, Unit, dialect::Dialect, text::Text};
 
 /// What `tree`, the syntax of `text`, says, read with `dialect` of the language `definition`
 /// defines; `stem` is the file's name without its extension. Each step takes what those before

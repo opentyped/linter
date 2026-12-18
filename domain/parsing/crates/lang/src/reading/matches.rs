@@ -10,7 +10,7 @@ use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
 use crate::{
     definition::Capture,
-    language::Dialect,
+    dialect::Dialect,
     text::{Span, Spans},
     unit::reference::Role,
 };
