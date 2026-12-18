@@ -1,7 +1,5 @@
-mod digest;
 mod digests;
 
-pub use digest::Digest;
 pub use digests::DigestMap;
 
 use std::{
@@ -11,29 +9,33 @@ use std::{
 
 use anyhow::{Context as _, Error};
 use serde::{Deserialize, Serialize};
+use serde_with::{DisplayFromStr, serde_as};
+use source::Sha256;
 
 use crate::stored::Stored;
 
 /// `arch.lock`: what a spec pins: its own SHA-256, and that of what each URL it names answered.
+#[serde_as]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
-    spec: Digest,
+    #[serde_as(as = "DisplayFromStr")]
+    spec: Sha256,
     #[serde(default, rename = "modules")]
     digests: DigestMap,
 }
 
 impl Lock {
-    /// That of a spec of digest `spec`, whose URLs answered `digests`.
+    /// That of a spec of SHA-256 `spec`, whose URLs answered `digests`.
     #[must_use]
-    pub fn new(spec: Digest, digests: DigestMap) -> Self {
+    pub fn new(spec: Sha256, digests: DigestMap) -> Self {
         Self { spec, digests }
     }
 
     /// The SHA-256 of the spec.
     #[must_use]
-    pub fn spec(&self) -> &Digest {
-        &self.spec
+    pub fn spec(&self) -> Sha256 {
+        self.spec
     }
 
     /// The SHA-256 of what each URL answered.
@@ -59,7 +61,7 @@ impl FromStr for Lock {
 /// Its text: TOML, under a line that says what writes it.
 impl Display for Lock {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        // A digest and a map of them are always TOML.
+        // A SHA-256 and a map of them, each as its hex digits, are always TOML.
         let Ok(toml) = toml::to_string(self) else { return Err(fmt::Error) };
         write!(f, "# Written by `linter lock`.\n{toml}")
     }

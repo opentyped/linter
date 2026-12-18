@@ -6,7 +6,8 @@ use serde::{
     Deserialize as _, Serialize as _,
     de::{IntoDeserializer as _, value},
 };
-use spec::{Digest, Module};
+use source::Sha256;
+use spec::Module;
 
 use super::{
     example::Example,
@@ -24,7 +25,7 @@ pub struct Entry {
     /// Where its module or file is.
     pub url: String,
     /// What that is; nothing when who built this did not build the release too.
-    pub sha256: Option<Digest>,
+    pub sha256: Option<Sha256>,
 }
 
 /// What an [`Entry`] is.

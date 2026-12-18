@@ -34,7 +34,7 @@ pub use glossary::Glossary;
 pub use layer::Layer;
 pub use layers::Layers;
 pub use line::Line;
-pub use lock::{Digest, DigestMap, Lock};
+pub use lock::{DigestMap, Lock};
 pub use mistake::Mistake;
 pub use module::Module;
 pub use name::Name;

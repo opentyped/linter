@@ -1,7 +1,8 @@
 //! The catalog as a release writes it, before its entries are read: in JSON.
 
 use serde::Deserialize;
-use spec::Digest;
+use serde_with::{DisplayFromStr, serde_as};
+use source::Sha256;
 
 use super::example::Example;
 
@@ -20,6 +21,7 @@ pub(super) struct Release {
 
 /// A rule or language, as the catalog of a release writes it: a language is of the subject `language`, and has its
 /// definition's text.
+#[serde_as]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Record {
@@ -37,5 +39,6 @@ pub(super) struct Record {
     /// Where its module or file is.
     pub(super) url: String,
     /// What that is, when the release was built with it.
-    pub(super) sha256: Option<Digest>,
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(super) sha256: Option<Sha256>,
 }

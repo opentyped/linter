@@ -64,7 +64,7 @@ impl Catalog {
         let mut digests = DigestMap::default();
         for entry in &self.entries {
             if let Some(sha256) = &entry.sha256 {
-                digests.keep(&entry.url, sha256.clone());
+                digests.keep(&entry.url, *sha256);
             }
         }
         digests

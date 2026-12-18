@@ -12,19 +12,20 @@ the repository a directory is in, `Repository::files` lists the files below one,
 that is not kept: this package never opens the network itself; and the packages below:
 
 - `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is
-  an error at its line), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`,
+  an error at its line), its `format`, `add` of a line, `Quoted` text; `DigestMap`, `Name`, `Path`,
   `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file
   kept in `arch/` that reads from its text and writes as it.
-- `lang`: a language's `Definition`. `source`: `PinMap`, what a lock pins, whose `Pin` loads the bytes of a
-  location; `Languages`, `Code`, `Selection`, `Installation`, and the one `runtime`. `host`: `Repository`, which is
-  the project; `Finding`, `Report`, `Trust`, `ModuleMap` (the rules loaded), `lint`, which runs them, and
-  `describe`, what a rule's module says of itself. `graph`.
+- `lang`: a language's `Definition`. `source`: `Sha256`, what bytes are, which a lock and a catalog hold as it is;
+  `PinMap`, what a lock pins, whose `Pin` loads the bytes of a location; `Languages`, `Code`, `Selection`,
+  `Installation`, and the one `runtime`. `host`: `Repository`, which is the project; `Finding`, `Report`, `Trust`,
+  `ModuleMap` (the rules loaded), `lint`, which runs them, and `describe`, what a rule's module says of itself.
+  `graph`.
 
 Who uses this package takes these from their own packages: it shows only what is its own.
 
-The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`, `Module::address`): a
-location; one that parses as a `source::Address` is a URL, and only it is locked.
+The design's values `Digest` (a `source::Sha256`), `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are
+those of the packages below. Where a module is, as the spec writes it, is a `spec::Address` (`Address::as_str`,
+`Module::address`): a location; one that parses as a `source::Address` is a URL, and only it is locked.
 
 ### Values
 
@@ -106,7 +107,7 @@ problem is taken by at most as many findings as it counts. An entry has one kind
 |---|---|
 | Subject, Example | nothing |
 | Problem | a finding, a KDL line and `Quoted` below |
-| Entry, Kind | Subject, Example, release::Record, a Definition, a Digest and the line of a module below |
+| Entry, Kind | Subject, Example, release::Record, a Definition, a Sha256 and the line of a module below |
 | Catalog | Entry, release::Release, a DigestMap below |
 | Accepted | Problem, findings and reports below |
 | Arch, NoLock | Catalog, Entry, upgrade's OLD_SPEC, the cache, Git, the disk, the spec below |
