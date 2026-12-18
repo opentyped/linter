@@ -3,11 +3,13 @@
 use std::{collections::BTreeSet, path::Path};
 
 use anyhow::{Context as _, Result};
-use arch::{Arch, Lock};
+use arch::Arch;
 use arch::{Catalog, Entry, Example};
 use serde::Serialize;
 use source::Cache;
 use spec::Name;
+
+use crate::lock;
 
 /// Something a release has, on one line.
 #[derive(Debug, Serialize)]
@@ -121,7 +123,7 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
     let locked = arch.locked().is_ok();
     let new = arch::add(arch, &entries)?;
     if locked {
-        relock(arch, false)?;
+        lock::relock(arch)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
@@ -162,7 +164,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
         }
     }
     arch::readdress(&mut arch, &pairs.iter().cloned().collect::<Vec<_>>())?;
-    relock(&arch, false)?;
+    lock::relock(&arch)?;
     let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
     says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
     says.extend(gone);
@@ -180,19 +182,6 @@ pub(crate) fn format(arch: &mut Arch) -> Result<String> {
     if !arch.rewrite(spec::format(arch.text())?)? {
         return Ok("it is written so already".to_owned());
     }
-    relock(arch, false)?;
+    lock::relock(arch)?;
     Ok("written in its form, and locked".to_owned())
-}
-
-/// Locks `arch` to its spec as it is: what is of the release, to what that was released with; what
-/// was locked already stays so, unless all is asked for `anew`.
-pub(crate) fn relock(arch: &Arch, anew: bool) -> Result<()> {
-    let last = if anew { None } else { arch.read::<Lock>()? };
-    let mut known = last.map(|lock| lock.digests().clone()).unwrap_or_default();
-    // One that was built by hand knows none: what its spec names answers for itself.
-    let offered = Catalog::own()?.filter(|_| !anew);
-    for (url, sha256) in &offered.map(|catalog| catalog.digests()).unwrap_or_default() {
-        known.keep(url, sha256.clone());
-    }
-    arch::lock(arch, &known)
 }

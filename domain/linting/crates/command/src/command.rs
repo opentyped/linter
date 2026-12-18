@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, Max, gaps, offer, overview, place};
+use crate::{Answer, Max, gaps, lock, offer, overview, place};
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
 /// the code is another.
@@ -116,7 +116,8 @@ impl Command {
             }
             Self::Add { names } => Answer::Taken(offer::add(&mut open()?, names)?),
             Self::Lock { update } => {
-                offer::relock(&open()?, *update)?;
+                let arch = open()?;
+                if *update { lock::update(&arch) } else { lock::relock(&arch) }?;
                 Answer::Text("locked".to_owned())
             }
             Self::Accept {} => {
