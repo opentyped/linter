@@ -134,7 +134,7 @@ fn references(resolver: &Resolver, at: u32, found: Vec<Option<Reference>>) -> Ve
     }
     let includes = resolver.files.names[at as usize].includes.iter();
     let files =
-        includes.map(|one| beside_file(resolver, file, one.declaration, one.line, &one.path));
+        includes.map(|one| beside_file(resolver, file, one.declaration, one.point.line, &one.path));
     found.into_iter().flatten().chain(files).collect()
 }
 

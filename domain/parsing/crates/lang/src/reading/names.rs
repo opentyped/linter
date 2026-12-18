@@ -1,6 +1,6 @@
 //! What a file names, and the names it gives.
 
-use super::{Declarations, Source, Tested, imports, locals, references, row};
+use super::{Declarations, Source, Tested, imports, locals, references};
 use crate::{
     ExportMap, Here, Include, Names,
     language::{Capture, Match, Matches},
@@ -53,7 +53,7 @@ fn exports(source: Source, matches: &Matches) -> ExportMap {
 fn includes(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Include> {
     let include = |(_, path)| Include {
         declaration: declarations.around(path),
-        line: row(path),
+        point: path.into(),
         path: source.line(path),
     };
     matches.captured(Capture::Include).map(include).collect()
