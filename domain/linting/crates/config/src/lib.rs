@@ -7,4 +7,4 @@ mod level;
 
 pub use about::about;
 pub use config::{Config, Result};
-pub use level::Level;
+pub use level::{Level, NoLevel};

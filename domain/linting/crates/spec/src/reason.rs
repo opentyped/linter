@@ -1,5 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
+use config::NoLevel;
+
 /// What is wrong with a line of a spec, in the words and names of the line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Reason {
@@ -31,8 +33,8 @@ pub(crate) enum Reason {
     OwnWord(String),
     /// What a layer is for, missing or blank, or only a level.
     NoText,
-    /// A word where a level goes: what is said of it.
-    Level(String),
+    /// A word where a level goes, that names none.
+    Level(NoLevel),
     /// A language or an architect named twice: the word, and where it is.
     TwiceNamed(String, String),
     /// A rule declared twice.
@@ -58,7 +60,8 @@ pub(crate) enum Reason {
 impl Display for Reason {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Kdl(said) | Self::Level(said) => f.write_str(said),
+            Self::Kdl(said) => f.write_str(said),
+            Self::Level(no) => write!(f, "{no}"),
             Self::Model => f.write_str(
                 "`model` is not said here since 0.1.4, as `search` has its own: remove it",
             ),
