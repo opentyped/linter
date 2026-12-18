@@ -1,7 +1,7 @@
 //! Locking a spec: every module it names is pinned by its SHA-256.
 
 use anyhow::Result;
-use arch::{Arch, Catalog, DigestMap, Lock};
+use arch::{Arch, Catalog, Lock};
 
 /// Locks the spec of `arch` as it is: what was locked already stays so, and what is of the release is as it was
 /// released.
@@ -14,9 +14,4 @@ pub(crate) fn relock(arch: &Arch) -> Result<()> {
         known.keep(url, sha256.clone());
     }
     arch::lock(arch, &known)
-}
-
-/// Locks the spec of `arch` anew: every module it names is fetched again, and nothing known is trusted.
-pub(crate) fn update(arch: &Arch) -> Result<()> {
-    arch::lock(arch, &DigestMap::default())
 }

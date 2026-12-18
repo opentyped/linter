@@ -1,14 +1,14 @@
 use std::path::Path;
 
 use anyhow::Result;
-use arch::{Arch, Catalog, Trust};
+use arch::{Arch, Catalog, DigestMap, Trust};
 use clap::Subcommand;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, accept, add, catalog, check, describe::Descriptions, fmt, forget, gaps::Gaps,
+    Answer, Max, accept, add, catalog, check, describe::Descriptions, forget, form, gaps::Gaps,
     lock, overview::Overview, place::Placement, upgrade,
 };
 
@@ -116,13 +116,18 @@ impl Command {
             Self::Add { names } => Answer::Addition(add::add(&mut open()?, names)?),
             Self::Lock { update } => {
                 let arch = open()?;
-                if *update { lock::update(&arch) } else { lock::relock(&arch) }?;
+                // Updated, nothing known is trusted: every module is fetched again.
+                if *update {
+                    arch::lock(&arch, &DigestMap::default())
+                } else {
+                    lock::relock(&arch)
+                }?;
                 Answer::Message("locked".to_owned())
             }
             Self::Accept {} => Answer::Message(accept::accept(&open()?)?),
             Self::Forget {} => Answer::Message(forget::forget(&open()?)?),
             Self::Upgrade {} => Answer::Message(upgrade::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Message(fmt::fmt(&mut open()?)?),
+            Self::Fmt {} => Answer::Message(form::write(&mut open()?)?),
         })
     }
 }
