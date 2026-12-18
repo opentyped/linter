@@ -125,7 +125,7 @@
               for it in linting/rules/arch/*; do rule architecture $it; done
               for it in linting/rules/code/*; do rule code $it; done
               for it in linting/rules/repo/*; do rule files $it; done
-              for it in linting/rules/language/*/*; do rule tool $it; done
+              for it in linting/rules/tool/*; do rule tool $it; done
               for it in parsing/languages/*.toml; do language $it; done
             } | jq -s '{ version: "v${version}", entries: . }' > $out/catalog.json
           '';

@@ -225,7 +225,7 @@ layer "domain" "domain" {
         uses "parsing" "indexing"
         layer "rules" "rules" {
             describe "one directory, one rule, one WASM module"
-            files { only "arch" "code" "repo" "language" }
+            files { only "arch" "code" "repo" "tool" }
             owned
             each "file" name="lib" { has "function" name="check" min=1 max=1 }
             deny "pack" hint="a rule is written with `sdk`"
@@ -238,10 +238,10 @@ layer "domain" "domain" {
                     file "Cargo.toml" "lib.rs" "example.txt" required=#true
                     file "*.rs" case="snake" words=1
                 }
-                calls "*.run" "*::run" hint="a rule that runs a program is of a language"
+                calls "*.run" "*::run" hint="a rule that runs a program is a tool's"
             }
-            layer "language" "language/*/*" {
-                describe "what a tool of one language says"
+            layer "tool" "tool/*" {
+                describe "what another tool says"
                 tree {
                     file "Cargo.toml" "lib.rs" "example.txt" required=#true
                     file "*.rs" case="snake" words=1
