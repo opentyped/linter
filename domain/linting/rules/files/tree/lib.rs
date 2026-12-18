@@ -22,7 +22,7 @@ mod entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use entry::{Contents, Entry};
-use sdk::{Finding, Path, Place, Programs, Repository, Setting, Verdict};
+use sdk::{Area, Finding, Path, Programs, Repository, Setting, Verdict};
 
 /// What may be in a directory, and what the directory around may have, for `again`.
 #[derive(Clone, Copy)]
@@ -31,7 +31,7 @@ struct Scope<'a> {
     outer: Option<&'a Self>,
 }
 
-fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, _: &Repository, _: &Programs) -> Verdict {
     let words = setting.texts()?;
     let contents = Contents::read(setting)?;
     if contents.again {
@@ -43,15 +43,15 @@ fn check(setting: &Setting, place: &Place, _: &Repository, _: &Programs) -> Verd
         _ => return Err("`tree` takes one path".into()),
     };
     let mut found = Vec::new();
-    for instance in &place.instances {
+    for instance in &area.instances {
         let root = instance.join(below);
-        let files = place.files.iter().filter_map(|path| path.inside(&root));
+        let files = area.files.iter().filter_map(|path| path.inside(&root));
         let files: Vec<&str> = files.collect();
         if files.is_empty() {
             // A layer may have files of its own, beside its directories: the instance is one, with or
             // without what it ends in.
             let is = |path: &Path| text::starts(path.text(), root.text(), ".");
-            let is_file = below.is_empty() && place.files.iter().any(is);
+            let is_file = below.is_empty() && area.files.iter().any(is);
             if !is_file {
                 found.push(Finding::unmatched(root.text()));
             }

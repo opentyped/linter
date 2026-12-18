@@ -6,14 +6,14 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Finding, Line, Path, Place, Programs, Repository, Setting, Verdict, declaration::Kinds};
+use sdk::{Area, Finding, Line, Path, Programs, Repository, Setting, Verdict, declaration::Kinds};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, area)?;
     let mut first: BTreeMap<(Path, String), (&Path, Line)> = BTreeMap::new();
     let mut found = Vec::new();
-    for path in &place.sources {
+    for path in &area.sources {
         // What no manifest has is together in what is checked.
         let package =
             repository.file(path).package.map(|package| package.manifest).unwrap_or_default();

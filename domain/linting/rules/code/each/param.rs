@@ -1,4 +1,4 @@
-use sdk::{Declaration, Refusal, Setting, Value, pattern::Subject};
+use sdk::{Declaration, Refusal, Setting, Value, name::Bearer};
 
 /// What a declaration takes at one place: `param 1 name="conn" type="&mut Conn"`.
 pub(crate) struct Param {

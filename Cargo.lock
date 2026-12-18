@@ -443,6 +443,7 @@ dependencies = [
  "clap",
  "graph",
  "host",
+ "relative-path",
  "schemars",
  "serde",
  "source",

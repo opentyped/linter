@@ -1,4 +1,4 @@
-//! One glob of a pattern: alternatives at `|`, `*` any run of characters.
+//! One glob of words, as a pattern has it: alternatives at `|`, `*` any run of characters.
 
 /// Whether all of `text` matches `glob`: `*` is any run of characters, `/` too, and `|` separates
 /// alternatives (`get_*|find_*`).

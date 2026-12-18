@@ -13,18 +13,16 @@
 
 use std::collections::BTreeSet;
 
-use sdk::{
-    Finding, Layer, Path, Place, Programs, Reference, Refusal, Repository, Setting, Verdict,
-};
+use sdk::{Area, Finding, Layer, Path, Programs, Reference, Refusal, Repository, Setting, Verdict};
 
 /// Where a name leads, in another instance beside the file's own: the layers from there on, and the innermost
 /// instance.
 type There = (Layer, Path);
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let allowed = setting.texts()?;
-    let layer = place.layer.name().ok_or("`uses` belongs in a layer")?;
-    let beside: Vec<String> = place.beside.iter().map(ToString::to_string).collect();
+    let layer = area.layer.name().ok_or("`uses` belongs in a layer")?;
+    let beside: Vec<String> = area.beside.iter().map(ToString::to_string).collect();
     order(&allowed, layer, &beside)?;
     let hint = match allowed.as_slice() {
         [] => format!("`{layer}` may use no other layer"),
@@ -32,10 +30,10 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
     };
     let allowed: Vec<Layer> = allowed.iter().map(|name| Layer::from(name.as_str())).collect();
     let mut found = Vec::new();
-    for path in &place.files {
+    for path in &area.files {
         // A file is told once of each thing it should not use.
         let mut told = BTreeSet::new();
-        for (all, reference) in used(place, repository, path) {
+        for (all, reference) in used(area, repository, path) {
             if may(&allowed, &all) || !told.insert(all[0].1.clone()) {
                 continue;
             }
@@ -73,8 +71,8 @@ fn order(allowed: &[String], layer: &str, beside: &[String]) -> Result<(), Refus
 
 /// What the file at `path` names in other layers beside its own, or in others of its own: where each file
 /// it may be in is. Where one of those is no other, it may be that.
-fn used(place: &Place, repository: &Repository, path: &Path) -> Vec<(Vec<There>, Reference)> {
-    let (here, depth) = (repository.file(path).instances, place.layer.depth() - 1);
+fn used(area: &Area, repository: &Repository, path: &Path) -> Vec<(Vec<There>, Reference)> {
+    let (here, depth) = (repository.file(path).instances, area.layer.depth() - 1);
     let other = |to: &Path| {
         let there = repository.file(to).instances;
         let same = |at: usize| there.get(at).map(|it| &it.path) == Some(&here[at].path);

@@ -2,7 +2,6 @@
 
 mod accept;
 mod add;
-mod answer;
 mod catalog;
 mod check;
 mod command;
@@ -11,9 +10,10 @@ mod forget;
 mod format;
 mod gaps;
 mod lock;
+mod output;
 mod overview;
 mod place;
 mod upgrade;
 
-pub use answer::Answer;
 pub use command::Command;
+pub use output::Output;

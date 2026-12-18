@@ -4,9 +4,9 @@ use syn::{
     parse::{ParseStream, Parser},
 };
 
-use crate::{Place, Programs, Repository, Verdict, contract};
+use crate::{Area, Programs, Repository, Verdict, contract};
 
-/// What a rule that checks with `check` answers the linter for one line on one place: what it found, or why
+/// What a rule that checks with `check` answers the linter for one line on one area: what it found, or why
 /// the line cannot be checked. Its own refusal is told as it is; else what the line has that it never read
 /// is refused.
 ///
@@ -14,12 +14,12 @@ use crate::{Place, Programs, Repository, Verdict, contract};
 ///
 /// With why the line cannot be checked.
 pub fn serve(
-    check: fn(&Setting, &Place, &Repository, &Programs) -> Verdict,
+    check: fn(&Setting, &Area, &Repository, &Programs) -> Verdict,
     request: contract::Request,
 ) -> Result<Vec<contract::Finding>, String> {
     let setting: Setting =
         serde_json::from_str(&request.config).map_err(|error| error.to_string())?;
-    let found = check(&setting, &Place::from(request), &Repository::default(), &Programs::told())?;
+    let found = check(&setting, &Area::from(request), &Repository::default(), &Programs::told())?;
     // What the rule did not read, it does not know: a setting is never ignored in silence.
     if let Some(refusal) = setting.unread() {
         return Err(refusal.to_string());

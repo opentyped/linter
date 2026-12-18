@@ -17,13 +17,13 @@ mod requirement;
 mod select;
 
 use requirement::Requirement;
-use sdk::{Filter, Place, Programs, Repository, Setting, Verdict, declaration::Kind};
+use sdk::{Area, Filter, Programs, Repository, Setting, Verdict, declaration::Kind};
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
-    let requirement = Requirement::read(setting, place, repository)?;
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
+    let requirement = Requirement::read(setting, area, repository)?;
     let filter = Filter::from(requirement.select.path.clone());
-    let mut found = filter.faults(&place.sources);
-    for path in filter.select(&place.sources) {
+    let mut found = filter.faults(&area.sources);
+    for path in filter.select(&area.sources) {
         for kind in Kind::ALL.iter().filter(|kind| requirement.counts(**kind)) {
             repository.code(path).says_each(*kind)?;
         }

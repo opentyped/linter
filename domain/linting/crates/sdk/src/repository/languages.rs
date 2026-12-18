@@ -1,5 +1,5 @@
 use crate::{
-    Place, Refusal,
+    Area, Refusal,
     contract::opentyped::linter::code::{self, Kind},
     declaration::Kinds,
 };
@@ -21,15 +21,15 @@ impl Languages {
         self.kinds.contains(&kind)
     }
 
-    /// Nothing, when a language has each of `kinds`, or `place` has no code: what is asked of a kind no
+    /// Nothing, when a language has each of `kinds`, or `area` has no code: what is asked of a kind no
     /// language has would be true whatever is written.
     ///
     /// # Errors
     ///
     /// With the first that none has.
-    pub fn admit(&self, kinds: &Kinds, place: &Place) -> Result<(), Refusal> {
+    pub fn admit(&self, kinds: &Kinds, area: &Area) -> Result<(), Refusal> {
         let lacked =
-            kinds.each().find(|kind| !self.has(*kind)).filter(|_| !place.sources.is_empty());
+            kinds.each().find(|kind| !self.has(*kind)).filter(|_| !area.sources.is_empty());
         lacked.map_or(Ok(()), |kind| Err(format!("no language here has a `{kind}`").into()))
     }
 }

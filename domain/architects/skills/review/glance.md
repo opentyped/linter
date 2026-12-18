@@ -25,6 +25,18 @@ The first part of a package, its name, has no parent in the code to be a sub-con
 names a field, a body of knowledge with words of its own, large enough to hold many children. A name that is itself
 a word of some field, `header` for the first lines of an HTTP message, is the child of a package nobody named.
 
+A directory is a namespace for the parts of one concept, and it earns its place by holding parts: two or more. A
+directory with one file is classed, in this order, and the first that holds decides where the file goes:
+
+1. Generic: it knows nothing of the domain. It goes to a library, or to a generic package, as the generic skill says.
+2. A copy: the same concept is already declared elsewhere, in another package or a library. Its callers use that one.
+3. The parent again: what it holds is the parent's own, split off. It goes back into the parent.
+4. A part only its parent uses: it goes into the parent's file, which may hold the parts its type is made of.
+5. Used beyond its parent: then it is no part of the parent. It goes beside it, or to those who use it.
+
+That it will grow is shown, not said: the next parts its concept holds that this code will need, each fitting under
+it. What cannot be shown so is a part only its parent uses.
+
 A path that reads well:
 
 - Reads as a phrase, from the outside in, and the phrase is true: `shop/order/line.rs` is a line of an order of the

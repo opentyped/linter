@@ -1,4 +1,4 @@
-use sdk::{Declaration, Place, Refusal, Repository, Setting, declaration::Kinds, pattern::Subject};
+use sdk::{Area, Declaration, Refusal, Repository, Setting, declaration::Kinds, name::Bearer};
 
 use crate::pattern::Pattern;
 
@@ -25,7 +25,7 @@ impl Select {
     /// Reads the argument and the properties of `setting`.
     pub(crate) fn read(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
         let word = setting.argument()?;
@@ -34,7 +34,7 @@ impl Select {
             Kinds::any()
         } else {
             let kinds = word.parse()?;
-            repository.languages().admit(&kinds, place)?;
+            repository.languages().admit(&kinds, area)?;
             kinds
         };
         let select = Self {
@@ -52,10 +52,10 @@ impl Select {
     /// The same, of what is inside something, and so in the file of that.
     pub(crate) fn inner(
         setting: &Setting,
-        place: &Place,
+        area: &Area,
         repository: &Repository,
     ) -> Result<(Self, Asked), Refusal> {
-        let (select, asked) = Self::read(setting, place, repository)?;
+        let (select, asked) = Self::read(setting, area, repository)?;
         if select.path.is_some() {
             return Err("`path=` is for the outermost `each`".into());
         }

@@ -9,17 +9,17 @@
 //! list of them, or a type from elsewhere, belongs to none of them.
 
 use sdk::{
-    Declaration, Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict,
+    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
     declaration::{Kind, Kinds, Symbol},
 };
 
-fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
+fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
     let kinds: Kinds = setting.argument()?.parse()?;
-    repository.languages().admit(&kinds, place)?;
+    repository.languages().admit(&kinds, area)?;
     let path: Option<String> = setting.property("path")?;
     let filter = Filter::from(path);
-    let mut found = filter.faults(&place.sources);
-    for path in filter.select(&place.sources) {
+    let mut found = filter.faults(&area.sources);
+    for path in filter.select(&area.sources) {
         found.extend(takers(repository, path, &kinds).map(|(function, of)| {
             let message =
                 format!("`{}` takes a `{}` and nothing else", function.symbol.name, of.name);
