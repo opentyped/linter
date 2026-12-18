@@ -10,7 +10,7 @@ use source::Cache;
 use spec::DigestMap;
 
 use crate::{
-    Answer, accept, add, catalog, check, describe::Descriptions, forget, form, gaps::Gaps, lock,
+    Answer, accept, add, catalog, check, describe::Descriptions, forget, format, gaps::Gaps, lock,
     overview::Overview, place::Placement, upgrade,
 };
 
@@ -134,7 +134,7 @@ impl Command {
             Self::Accept {} => Answer::Message(accept::accept(&open()?)?),
             Self::Forget {} => Answer::Message(forget::forget(&open()?)?),
             Self::Upgrade {} => Answer::Message(upgrade::upgrade(directory, cache)?),
-            Self::Fmt {} => Answer::Message(form::write(&mut open()?)?),
+            Self::Fmt {} => Answer::Message(format::format(&mut open()?)?),
         })
     }
 }

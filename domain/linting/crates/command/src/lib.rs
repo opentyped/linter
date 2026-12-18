@@ -8,7 +8,7 @@ mod check;
 mod command;
 mod describe;
 mod forget;
-mod form;
+mod format;
 mod gaps;
 mod lock;
 mod overview;
