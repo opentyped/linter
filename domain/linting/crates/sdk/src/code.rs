@@ -1,10 +1,8 @@
 //! What a file in a language declares, names and is made of.
 
-mod languages;
 mod piece;
 mod pieces;
 
-pub use languages::Languages;
 pub use piece::Piece;
 pub use pieces::Pieces;
 

@@ -38,7 +38,7 @@ mod place;
 pub mod programs;
 pub mod reference;
 mod refusal;
-mod repository;
+pub mod repository;
 mod rule;
 mod verdict;
 
