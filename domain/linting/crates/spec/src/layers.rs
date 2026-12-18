@@ -2,7 +2,6 @@ use std::{iter::once, slice::Iter};
 
 use crate::{
     layer::{Chain, Claim, File, Files, Instance, Layer, Overlap, Vacancy},
-    name::Name,
     path::Path,
 };
 
@@ -14,11 +13,12 @@ impl<'a> Layers<'a> {
     /// The one of `chain`, at any depth.
     #[must_use]
     pub fn get(self, chain: &Chain) -> Option<&'a Layer> {
-        let walk = |(layers, _): (&'a [Layer], _), name: &Name| {
+        let (mut found, mut layers) = (None, self.0);
+        for name in chain.names() {
             let layer = layers.iter().find(|layer| layer.name() == name)?;
-            Some((layer.inner(), Some(layer)))
-        };
-        chain.names().iter().try_fold((self.0, None), walk)?.1
+            (found, layers) = (Some(layer), layer.inner());
+        }
+        found
     }
 
     /// Those that claim `file`, in the order written, each with its claim.
@@ -99,9 +99,10 @@ impl<'a> Layers<'a> {
     /// All of them for the top, and none for a chain that is not there.
     #[must_use]
     pub fn inside(self, chain: &Chain) -> Vec<Chain> {
-        let layers = match chain.names() {
-            [] => Some(self),
-            _ => self.get(chain).map(|layer| Self(layer.inner())),
+        let layers = if chain.is_top() {
+            Some(self)
+        } else {
+            self.get(chain).map(|layer| Self(layer.inner()))
         };
         let all = layers.map(Self::all).unwrap_or_default();
         all.into_iter().map(|(chain, _)| chain).collect()

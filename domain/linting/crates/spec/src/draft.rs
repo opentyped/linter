@@ -111,7 +111,7 @@ impl Draft {
                     "`model` is not said here since 0.1.4, as `search` has its own: remove it",
                 ));
             }
-            Some(keyword) if !around.names().is_empty() && !keyword.said_inside() => {
+            Some(keyword) if !around.is_top() && !keyword.said_inside() => {
                 return Err(node.refuse(format!("`{keyword}` belongs outside every layer")));
             }
             Some(Keyword::Layer) => {
