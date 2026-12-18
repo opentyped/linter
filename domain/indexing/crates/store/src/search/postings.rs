@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use graph::{Document, Terms};
+use graph::Document;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::SqliteBinOper};
 
+use super::Terms;
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
     database::{fill, rows, run},
@@ -56,7 +57,7 @@ impl Postings<'_> {
         clear.values(["delete-all".into()])?;
         run(self.on, &clear)?;
         let row = |one: &Document| {
-            let words: Vec<String> = one.terms().into_iter().collect();
+            let words: Vec<String> = Terms::from(one).into_iter().collect();
             [u32::from(one.declaration).into(), words.join(" ").into()]
         };
         let columns = [PostingColumn::Rowid, PostingColumn::Words];

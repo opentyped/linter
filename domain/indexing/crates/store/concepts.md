@@ -27,7 +27,7 @@ the notes on it, and it answers questions about all three.
 | `search::Digest` | what a declaration's text is known by: the SHA-256 of it | 32 bytes | equality, order |
 | `Model` | the name of a model of meaning | text | equality |
 | `Vector` | a meaning, as a model gives it | numbers | cosine distance, in `SQLite` |
-| `Question` | what is asked in **about** | text, and the Encoder when there is one | its words (`graph::Terms`) |
+| `Question` | what is asked in **about** | text, and the Encoder when there is one | its words (`search::Terms`) |
 | `Ranking` | declarations, best first | Declarations | the place of each |
 | `Author` | who writes notes | text | equality |
 | `Anchor` | what a note is on: `bank.py:Wallet.save`, or the path alone | Path, Qualified | its text |
@@ -123,7 +123,7 @@ Store
 ├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
 ├── Reach ── Dependent ── Subtree
-├── Postings
+├── Postings ── Terms
 ├── Embeddings ── TextMap ── Digest
 └── Fusion ── Ranking
 given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pattern, Selector, Directory
@@ -137,7 +137,7 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 | 1 values | Id, Line, Span, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
 | 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint, Snapshot | 0, 1 |
 | 3 collections of code | Files, Declarations, References, Mentions, Reach | 0, 1, 2 — each its own table, joined with others in its queries |
-| 4 search | Encoder, Digest, DigestMap, TextMap, Postings, Embeddings, Fusion | 0, 1, 2 |
+| 4 search | Encoder, Digest, DigestMap, TextMap, Terms, Postings, Embeddings, Fusion | 0, 1, 2 |
 | 5 the root | Note, Notes, Store | 0 to 4 |
 
 **Modules.** Layer 0 is `database` (`database.rs`, with `database/schema.rs` and `database/statement.rs`; the text
@@ -280,12 +280,12 @@ certainly. *Holders*: the holder of a member that is reached, and the function o
 reached. *Mentioners*: who calls, by its name alone, a function or a method that is reached; only for the tests
 by mentions too.
 
-**5.4 Rankings** of `about`. *Words*: the question cut by `graph::Terms`, each word quoted and any of them enough
-(`OR` and `NOT` are words), ranked by FTS5's bm25 over each declaration's words, the first 1000. *Meaning*: the
-cosine distance of the question's vector to those the same Model made, nearest first, the first 1000. Fusion: a
-declaration's score is Σ over rankings of 1 / (K + its place there), places from 0, K = 20; each file's is Σ over
-rankings of 1 / (K + how many files came first in that ranking); the final score is the declaration's and its
-file's; `ranked` orders by it, then by Id.
+**5.4 Rankings** of `about`. *Words*: the question cut by `search::Terms` (a document's: its title three times, then its
+text), each word quoted and any of them enough (`OR` and `NOT` are words), ranked by FTS5's bm25 over each declaration's
+words, the first 1000. *Meaning*: the cosine distance of the question's vector to those the same Model made, nearest
+first, the first 1000. Fusion: a declaration's score is Σ over rankings of 1 / (K + its place there), places from 0, K =
+20; each file's is Σ over rankings of 1 / (K + how many files came first in that ranking); the final score is the
+declaration's and its file's; `ranked` orders by it, then by Id.
 
 **5.5 Answers.** The one: a Declaration, or an error that says it is nothing or several. Everything else that can
 fail (the file cannot be read or written, another writer kept it a minute) is an error with its cause.

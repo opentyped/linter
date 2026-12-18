@@ -17,7 +17,6 @@ mod package;
 mod read;
 mod reference;
 mod resolve;
-mod search;
 mod signature;
 mod symbol;
 mod unit;
@@ -37,4 +36,3 @@ pub use lang::{
 pub use mention::Mention;
 pub use packaging::{Package, Packages, Workspace, Workspaces};
 pub use reference::{Name, Origin, Outside, Reference, Target};
-pub use search::Terms;

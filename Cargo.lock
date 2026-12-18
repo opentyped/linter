@@ -3390,6 +3390,7 @@ dependencies = [
  "sha2",
  "sqlite-vec",
  "strum",
+ "word",
 ]
 
 [[package]]

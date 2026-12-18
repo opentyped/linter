@@ -9,10 +9,7 @@ use lang::{
     unit::{declaration::Kind, piece::Shape},
 };
 
-use crate::{Declaration, File, Graph, Terms, read::read};
-
-/// How often the name of something counts as said in it.
-const NAMED: usize = 3;
+use crate::{Declaration, File, Graph, read::read};
 
 /// What is written of one declaration.
 #[derive(Debug)]
@@ -26,12 +23,6 @@ pub struct Document {
 }
 
 impl Document {
-    /// Its words, those of its name as often as that counts.
-    #[must_use]
-    pub fn terms(&self) -> Terms {
-        Terms::of(&self.title).repeated(NAMED, Terms::of(&self.text))
-    }
-
     /// The text of each declaration of `graph` that is not in a function, of the code under `root`; not of
     /// tests.
     ///
