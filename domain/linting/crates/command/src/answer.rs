@@ -3,7 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use arch::Report;
 use serde::Serialize;
 
-use crate::{add::Addition, catalog, check, describe::Description, place::Placed};
+use crate::{add::Addition, catalog, check, describe::Description, place::Placement};
 
 /// What came of it.
 #[derive(Debug, Serialize)]
@@ -13,8 +13,8 @@ pub enum Answer {
     Message(String),
     /// What a check found.
     Report(Report),
-    /// Where a file belongs.
-    Placed(Placed),
+    /// Where a file is, or would be.
+    Placement(Placement),
     /// The rules and languages of the release.
     Catalog(Vec<catalog::Line>),
     /// What each name asked says of itself.
@@ -36,7 +36,7 @@ impl Display for Answer {
         match self {
             Self::Message(text) => f.write_str(text),
             Self::Report(report) => check::write(f, report),
-            Self::Placed(placed) => placed.fmt(f),
+            Self::Placement(placement) => placement.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
             Self::Descriptions(all) => all.iter().try_for_each(|one| write!(f, "{one}")),
             Self::Addition(addition) => addition.fmt(f),
