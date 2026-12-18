@@ -1,3 +1,6 @@
+//! What is of layers: what one says of itself, how general it is, the files it places and what is wrong
+//! of them.
+
 mod description;
 
 pub use description::Description;
