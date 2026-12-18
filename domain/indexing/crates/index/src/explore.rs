@@ -4,7 +4,7 @@ use anyhow::Result;
 use store::{Declaration, Id};
 
 use crate::{
-    found::{Excerpt, Explored, Piece, Place},
+    answer::{Code, Excerpt, Exploration, Piece, Place},
     reader::Reader,
 };
 
@@ -15,7 +15,7 @@ const ROOM: usize = 24_000;
 const WHOLE: u32 = 60;
 
 /// `found`, with its code as far as there is room for it, and how it hangs together.
-pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Explored> {
+pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Exploration> {
     // What is in something that is shown whole is shown with it.
     let is_shown =
         |one: &&Declaration| !found.iter().any(|it| it.holds(one) && is_whole(it, found));
@@ -33,7 +33,7 @@ pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Explored>
         path: path.to_owned(),
         pieces: pieces.into_values().collect(),
     };
-    Ok(Explored { files: files.into_iter().map(part).collect(), links: links(reader, found)? })
+    Ok(Exploration { files: files.into_iter().map(part).collect(), links: links(reader, found)? })
 }
 
 /// Whether all of `one` is shown: what is long is told by what in it was found.
@@ -44,17 +44,20 @@ fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
 
 /// `one`, with its code when it is to be `whole` and there is `room` left.
 fn piece(reader: Reader, one: &Declaration, whole: bool, room: &mut usize) -> Result<Piece> {
-    let code = if whole { Some(reader.code(one)?) } else { None };
-    let cut = code.as_ref().is_some_and(|code| code.len() > *room);
-    let code = code.filter(|_| !cut);
-    *room -= code.as_ref().map_or(0, String::len);
+    let code = match whole.then(|| reader.code(one)).transpose()? {
+        None => Code::Parts,
+        Some(text) if text.len() > *room => Code::NoRoom,
+        Some(text) => {
+            *room -= text.len();
+            Code::Whole(text)
+        }
+    };
     let users = reader.users(one)?;
     Ok(Piece {
         place: Place::from(one),
         notes: reader.notes(one)?,
-        users: users.sure.len(),
-        maybe: users.maybe.len(),
-        cut,
+        users: users.certain().len(),
+        maybe: users.maybe().len(),
         code,
     })
 }

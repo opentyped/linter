@@ -5,7 +5,7 @@ use anyhow::{Result, ensure};
 use graph::Kind;
 use store::{Declaration, Directory, Note};
 
-use crate::found::{Around, Noted, Use};
+use crate::answer::{Callee, Caller, Note as Noted, Remark, Split};
 
 /// Who looks things up in an index.
 #[derive(Clone, Copy)]
@@ -48,20 +48,19 @@ impl Reader<'_> {
     }
 
     /// What uses `one`.
-    pub(crate) fn users(self, one: &Declaration) -> Result<Around> {
-        let sure: Vec<Use> = self.0.store.usages().find_of(one)?.iter().map(Use::by).collect();
-        let maybe = self.0.store.mentions().find_of(one)?;
-        let maybe = maybe.iter().map(|it| Use::of(&it.by, it.line));
-        Ok(Around { maybe: maybe.filter(|it| !sure.contains(it)).collect(), sure })
+    pub(crate) fn users(self, one: &Declaration) -> Result<Split<Caller>> {
+        let certain = self.0.store.usages().find_of(one)?.iter().map(Caller::from).collect();
+        let maybe = self.0.store.mentions().find_of(one)?.iter().map(Caller::from).collect();
+        Ok(Split::new(certain, maybe))
     }
 
     /// What `one` uses, where that is known.
-    pub(crate) fn uses(self, one: &Declaration) -> Result<Vec<Use>> {
-        Ok(self.0.store.usages().find_by(one)?.iter().filter_map(Use::to).collect())
+    pub(crate) fn uses(self, one: &Declaration) -> Result<Vec<Callee>> {
+        Ok(self.0.store.usages().find_by(one)?.iter().filter_map(Callee::of).collect())
     }
 
     /// What was noted on `one`: of a file, also on what is in it.
-    pub(crate) fn notes(self, one: &Declaration) -> Result<Vec<String>> {
+    pub(crate) fn notes(self, one: &Declaration) -> Result<Vec<Remark>> {
         let all = self.0.store.notes().find_in_file(&one.path)?;
         let of =
             all.iter().filter(|note| one.kind == Kind::File || note.qualified == one.qualified);
@@ -69,7 +68,7 @@ impl Reader<'_> {
             "" => format!("{author}: {text}"),
             _ => format!("{author} on {qualified}: {text}"),
         };
-        Ok(of.map(says).collect())
+        Ok(of.map(says).map(Remark::from).collect())
     }
 
     /// All that was noted of what is in `within`.

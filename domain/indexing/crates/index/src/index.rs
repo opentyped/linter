@@ -1,11 +1,12 @@
-use std::{path::Path, sync::OnceLock};
+use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use anyhow::{Context as _, Result};
 use graph::{Document, Graph, Mention};
 use source::{Cache, Code, Files, Folder};
-use store::{Declaration, Reading, Store};
+use store::{Declaration, Directory, Reading, Store};
 
 use crate::{
+    answer::Status,
     embedding::{Definition, Model},
     fingerprint::Fingerprint,
     location::Location,
@@ -126,6 +127,23 @@ impl Index {
             return Ok(Some(self.model.get_or_init(|| model)));
         }
         Ok(self.model.get())
+    }
+
+    /// What is indexed.
+    pub(crate) fn status(&self) -> Result<Status> {
+        let files = self.store.files().find_under(&Directory::default())?;
+        let mut languages = BTreeMap::new();
+        for language in files.iter().filter_map(|file| file.language.clone()) {
+            *languages.entry(language).or_default() += 1;
+        }
+        Ok(Status {
+            languages,
+            root: self.folder.root.display().to_string(),
+            files: files.len(),
+            tests: files.iter().filter(|file| file.test).count(),
+            declared: self.store.declarations().count()?,
+            meaning: self.has_meaning()?,
+        })
     }
 }
 
