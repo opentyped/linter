@@ -10,7 +10,7 @@ mod layers;
 mod max;
 mod section;
 
-pub use max::Max;
+pub(crate) use max::Max;
 
 use std::fmt::{self, Display, Formatter};
 

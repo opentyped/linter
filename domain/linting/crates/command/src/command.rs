@@ -8,8 +8,14 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Answer, Max, accept, add, catalog, check, describe::Descriptions, forget, form, gaps::Gaps,
-    lock, overview::Overview, place::Placement, upgrade,
+    Answer, accept, add, catalog, check,
+    describe::Descriptions,
+    forget, form,
+    gaps::{Gaps, Max},
+    lock,
+    overview::Overview,
+    place::Placement,
+    upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the

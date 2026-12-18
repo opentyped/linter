@@ -18,4 +18,3 @@ mod upgrade;
 
 pub use answer::Answer;
 pub use command::Command;
-pub use gaps::Max;
