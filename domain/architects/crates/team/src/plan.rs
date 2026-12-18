@@ -1,26 +1,15 @@
 //! How to have the architects judge a repository: which agents to start, in which order, and with what.
 
+mod step;
+
 use std::fmt;
 
-use crate::{
-    Architect, Subject, Team,
-    architect::{Globs, Phase, Status},
-    repository::Repository,
-    spec::Spec,
-};
+pub(crate) use step::Step;
+
+use crate::{Architect, Subject, Team, architect::Phase, repository::Repository, spec::Spec};
 
 /// The steps in which one's own agents do the team's work, each done before the next begins.
 pub(crate) struct Plan<'a>(Vec<Step<'a>>);
-
-/// One step of a plan.
-pub(crate) enum Step<'a> {
-    /// One that changes files, alone, whether its work holds, and the files it may change.
-    Alone(&'a Architect, Status, &'a Globs),
-    /// Those that note what is wrong, all at once.
-    Together(Vec<&'a Architect>),
-    /// One that sums up, when all before are done.
-    Last(&'a Architect),
-}
 
 impl<'a> Plan<'a> {
     /// That of `team`, in `repository` and by `spec`: those that change files one after another, those that note
@@ -53,33 +42,5 @@ impl fmt::Display for Plan<'_> {
              only a directory, give it as `subject`. What they find they note here, by their names.\n\n{}",
             steps.join("\n")
         )
-    }
-}
-
-/// Who is started in it, and how.
-impl fmt::Display for Step<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Alone(one, status, writes) => {
-                let (name, state) = (&one.name, one.role.state(status));
-                write!(
-                    f,
-                    "`{name}` ({state}): one agent, told by `architect` name=\"{name}\". It may change {writes}."
-                )
-            }
-            Self::Together(all) => {
-                let all: Vec<String> = all
-                    .iter()
-                    .map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name))
-                    .collect();
-                write!(f, "All at once, one agent each:\n{}", all.join("\n"))
-            }
-            Self::Last(one) => write!(
-                f,
-                "When all of those are done: one agent, told by `architect` name=\"{}\". Its answer is the \
-                 report: give it to the person as it is.",
-                one.name
-            ),
-        }
     }
 }
