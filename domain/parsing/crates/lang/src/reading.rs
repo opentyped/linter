@@ -15,7 +15,6 @@ mod params;
 mod pieces;
 mod references;
 mod region;
-mod specifier;
 mod test;
 
 use tree_sitter::Tree;
@@ -35,7 +34,6 @@ use self::{
     pieces::pieces,
     references::references,
     region::Region,
-    specifier::Specifier,
     test::{test_code, test_modules},
 };
 use crate::{Definition, Unit, language::Dialect, text::Text};
