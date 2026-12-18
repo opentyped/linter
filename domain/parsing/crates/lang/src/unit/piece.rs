@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
-use super::Numbered;
+use super::Renumber;
 use crate::{DeclarationId, Lines};
 
 /// One piece of code inside a declaration.
@@ -23,7 +23,7 @@ pub struct Piece {
     pub text: String,
 }
 
-impl Numbered for Piece {
+impl Renumber for Piece {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }

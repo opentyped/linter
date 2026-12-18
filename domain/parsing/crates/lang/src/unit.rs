@@ -7,13 +7,13 @@ pub mod import;
 mod include;
 pub mod locals;
 mod names;
-mod numbered;
 pub mod piece;
 pub mod reference;
+mod renumber;
 
 pub use self::{
     allow::Allow, exports::ExportMap, include::Include, locals::LocalMap, names::Names,
-    numbered::Numbered,
+    renumber::Renumber,
 };
 use crate::{Declaration, Piece};
 
@@ -41,7 +41,7 @@ pub struct Unit {
     pub broken: Option<u32>,
 }
 
-impl Numbered for Unit {
+impl Renumber for Unit {
     fn after(self, first: u32) -> Self {
         Self {
             declarations: self.declarations.after(first),

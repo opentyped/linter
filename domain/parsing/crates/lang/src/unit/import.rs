@@ -1,6 +1,6 @@
 //! One thing a file imports, and what that binds.
 
-use super::Numbered;
+use super::Renumber;
 use crate::{DeclarationId, Name, Point};
 
 /// One thing an import names, groups spread.
@@ -33,7 +33,7 @@ impl Import {
     }
 }
 
-impl Numbered for Import {
+impl Renumber for Import {
     fn after(self, first: u32) -> Self {
         Self { declaration: self.declaration.after(first), ..self }
     }

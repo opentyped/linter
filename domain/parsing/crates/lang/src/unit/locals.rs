@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::Numbered;
+use super::Renumber;
 use crate::{DeclarationId, Span};
 
 /// The names each declaration gives of its own, and the bytes where each holds: there it hides
@@ -35,7 +35,7 @@ impl LocalMap {
     }
 }
 
-impl Numbered for LocalMap {
+impl Renumber for LocalMap {
     fn after(self, first: u32) -> Self {
         let moved = self.0.into_iter();
         Self(

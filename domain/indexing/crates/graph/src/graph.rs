@@ -4,7 +4,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use lang::{
     DeclarationId, Language,
-    unit::{Numbered as _, declaration::Kind},
+    unit::{Renumber as _, declaration::Kind},
 };
 use packaging::Project;
 use source::Code;

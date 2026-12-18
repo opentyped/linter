@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
-use super::Numbered;
+use super::Renumber;
 use crate::{Lines, Span};
 
 /// Something a file declares; the file is one too.
@@ -53,7 +53,7 @@ impl Declaration {
     }
 }
 
-impl Numbered for Declaration {
+impl Renumber for Declaration {
     fn after(self, first: u32) -> Self {
         Self { parent: self.parent.after(first), ..self }
     }
@@ -87,7 +87,7 @@ impl From<DeclarationId> for u32 {
     }
 }
 
-impl Numbered for DeclarationId {
+impl Renumber for DeclarationId {
     fn after(self, first: u32) -> Self {
         Self(self.0 + first)
     }
