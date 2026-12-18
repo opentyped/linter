@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use sdk::{Refusal, Setting};
 use text::Case;
 
@@ -17,6 +19,8 @@ pub(crate) struct Entry {
     names: Vec<String>,
     case: Option<Case>,
     words: Option<usize>,
+    /// How many a directory holds at the least, files and directories.
+    least: Option<usize>,
     pub(crate) required: bool,
     /// What may be in it: a directory has this, a file nothing.
     pub(crate) contents: Option<Contents>,
@@ -66,8 +70,16 @@ impl Entry {
                 format!("`{}` has no `*` for `case=` or `words=` to be of", names[0]).into()
             );
         }
+        let least: Option<usize> = setting.property("least")?;
+        if least.is_some() && !directory {
+            return Err(format!(
+                "`{}` is a file, and holds nothing for `least=` to count",
+                names[0]
+            )
+            .into());
+        }
         let required: Option<bool> = setting.property("required")?;
-        Ok(Self { names, case, words, required: required.unwrap_or_default(), contents })
+        Ok(Self { names, case, words, least, required: required.unwrap_or_default(), contents })
     }
 
     /// Whether `name` is one of its, and how much of it is as written, without what `*` is.
@@ -93,6 +105,13 @@ impl Entry {
         let count = text::words(star).len();
         let most = self.words.filter(|most| count > *most)?;
         Some(format!("`{star}` is {count} words, more than {most}"))
+    }
+
+    /// What is wrong with how few a directory of its holds: `held` is what is in it, by its paths from it.
+    pub(crate) fn scant(&self, held: &[&str]) -> Option<String> {
+        let names: BTreeSet<&str> = held.iter().filter_map(|path| path.split('/').next()).collect();
+        let least = self.least.filter(|least| names.len() < *least)?;
+        Some(format!("holds {}, fewer than {least}", names.len()))
     }
 
     /// Its names, for a message: a directory's end in `/`.

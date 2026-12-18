@@ -12,7 +12,7 @@ layer "crates" "crates/*" {
         file "Cargo.toml" required=#true
         directory "src" required=#true {
             file "*.rs" case="snake" words=2
-            directory "*" case="snake" { again; file "mod.rs" required=#true }
+            directory "*" case="snake" least=2 { again; file "mod.rs" required=#true }
         }
         directory "assets" { any }
         directory "docs" { file "*" case="snake" words=1 }
@@ -57,6 +57,7 @@ app/blog/[...slug]/helpers.ts: does not belong here
 crates/one/docs/ReadMe.md: `ReadMe` is not called `read_me`
 crates/one/docs/v1.Notes.md: `v1.Notes` is not called `v1_notes`
 crates/one/src/bare: has no `mod.rs`
+crates/one/src/bare: holds 1, fewer than 2
 crates/one/src/deep/er/way_too_many.rs: `way_too_many` is 3 words, more than 2
 crates/three: has no `src/`
 crates/three/build.rs: does not belong here

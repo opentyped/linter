@@ -13,7 +13,8 @@
 //! tree may be as deep as it likes; what stands beside `again` comes first. `any` is whatever
 //! there is. `case` and `words` are about what `*` stands for, of a file that `*` is all of without its extension, and the most exact name counts:
 //! `_components` is not a `*`, and `[...slug]` no `[*]`. What may be there need not be, but with
-//! `required=#true`.
+//! `required=#true`. `directory "*" least=2` holds two at the least, files and directories alike:
+//! a directory is for the parts of one thing, and earns its place by holding them.
 //!
 //! The path is from the layer's directory; without one, it is that.
 
@@ -83,6 +84,8 @@ impl<'a> Scope<'a> {
                 continue;
             };
             found.extend(entry.misnamed(name).map(|wrong| Finding::at(&at(name), None, wrong)));
+            let inside = directories.get(name).map(Vec::as_slice).unwrap_or_default();
+            found.extend(entry.scant(inside).map(|scant| Finding::at(&at(name), None, scant)));
             if let (Some(inside), Some(contents)) = (directories.get(name), &entry.contents) {
                 let inner = Scope { contents, outer: Some(scope) };
                 inner.check(&at(name), inside, found);
