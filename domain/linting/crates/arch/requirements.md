@@ -30,7 +30,8 @@ the architects (the architects a spec names, the rules that run programs, how ma
 - A spec where it was before 0.1.4, `arch.spec` beside the code, is refused: `arch.spec is in arch/ since 0.1.4:
   \`linter upgrade\` moves it`. To upgrade, the nearest such directory without `arch/arch.spec` has `arch.spec`,
   `arch.lock` and `arch.view` moved to `arch/arch.spec`, `arch/arch.lock` and `arch/arch.accepted`, those that are
-  there; who asks is told whether anything moved.
+  there; who asks is told whether anything moved. A spec at `<root>/arch/arch.spec` is where it belongs, and is never
+  moved, wherever who asks is: in `arch/` too.
 - Writing one of its files makes `arch/` when it is not there. A file that is not there is none; one that cannot be
   read is an error that names it.
 

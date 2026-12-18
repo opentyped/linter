@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
-use source::Folder;
+use source::{Files, Folder};
 use spec::{Lock, Spec, Stored as _};
 
 use crate::Accepted;
@@ -20,7 +20,12 @@ const MOVES: [(&str, &str); 3] =
 ///
 /// When a file cannot be moved.
 pub fn upgrade(directory: &Path) -> Result<bool> {
-    let is_old = |above: &Path| above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists();
+    // Below the top of a repository, a directory called `arch` is where a spec is kept since 0.1.4, and is no root.
+    let top = Files::root(directory).ok();
+    let kept = |above: &Path| above.ends_with("arch") && top.as_deref() != Some(above);
+    let is_old = |above: &Path| {
+        above.join(OLD_SPEC).is_file() && !above.join(Spec::FILE).exists() && !kept(above)
+    };
     let Some(Folder { root, .. }) = Folder::find(directory, is_old)? else { return Ok(false) };
     fs::create_dir_all(root.join("arch"))?;
     for (from, to) in MOVES.iter().filter(|(from, _)| root.join(from).is_file()) {
