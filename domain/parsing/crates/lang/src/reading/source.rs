@@ -24,7 +24,7 @@ impl<'a> Source<'a> {
 
     /// `name` without what it is written between.
     pub(crate) fn unmarked(self, name: &str) -> &str {
-        let marks = &self.language.definition.query.marks;
+        let marks = &self.language.definition.syntax.marks;
         name.trim_matches(|it: char| it.is_whitespace() || marks.contains(it))
     }
 

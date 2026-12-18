@@ -12,7 +12,7 @@ use crate::{
 /// beside code is about its line, one on a line of its own about the declaration or statement
 /// after it.
 pub(crate) fn allows(source: Source, matches: &Matches, declarations: &Declarations) -> Vec<Allow> {
-    let closing = source.language.definition.query.closing.as_deref().unwrap_or_default();
+    let closing = source.language.definition.syntax.closing.as_deref().unwrap_or_default();
     let comments = matches.captured(Capture::Shape(Shape::Comment));
     let read = |(_, comment)| {
         let lines = || {

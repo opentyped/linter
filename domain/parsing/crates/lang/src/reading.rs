@@ -69,7 +69,7 @@ fn declarations(source: Source, matches: &Matches, stem: &str) -> Declarations {
     });
     let (mut declarations, map) = Declarations::declare(source, stem, &nested);
     declarations.describe(source, matches, &map);
-    if source.language.definition.query.clauses {
+    if source.language.definition.syntax.clauses {
         declarations.join_clauses();
     }
     declarations.lead(source, matches);
