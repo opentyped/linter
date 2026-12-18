@@ -31,11 +31,8 @@ impl Host for Files {
     }
 
     fn unit(&mut self, path: String) -> String {
-        let file = self.repository.graph.file(&path);
-        if !file
-            .and_then(|file| file.language.as_ref())
-            .is_some_and(|language| language.definition.modules.has_directory_modules())
-        {
+        let language = self.repository.graph.file(&path).and_then(|file| file.language.as_ref());
+        if !language.is_some_and(|language| language.definition.modules.has_directory_modules()) {
             return path;
         }
         // The root is `.` to rules.
