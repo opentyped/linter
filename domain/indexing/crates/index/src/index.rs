@@ -89,7 +89,7 @@ impl Index {
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
         let root = &self.root.directory;
-        let mut files = Repository::open(root)?.files(root)?.all;
+        let mut files = Repository::open(root)?.entries(root)?.all;
         files.retain(|entry| !self.storage.holds(&entry.to_string()));
         let fingerprint = fingerprint::of(root, &files, self.has_model())?;
         if self.store.is_of(&fingerprint)? {

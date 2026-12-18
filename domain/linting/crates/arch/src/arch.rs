@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use lang::Definition;
-use source::{Cache, Files, Location, PinMap, Repository, Root, Sha256};
+use source::{Cache, Entries, Location, PinMap, Repository, Root, Sha256};
 use spec::{Added, Address, Digest, DigestMap, Draft, Lock, Module, Quoted, Spec, Stored};
 
 use crate::{
@@ -73,7 +73,7 @@ impl Arch {
             ensure!(root != directory, "there is an {} already", Spec::FILE);
             bail!("there is an {} above, in {}", Spec::FILE, root.display());
         }
-        let Files { all, .. } = Repository::open(&directory)?.files(&directory)?;
+        let Entries { all, .. } = Repository::open(&directory)?.entries(&directory)?;
         let text = beginning(&all, catalog)?;
         let root = Root { directory: directory.clone(), here: directory };
         let arch = Self { root, text, cache: cache.clone() };

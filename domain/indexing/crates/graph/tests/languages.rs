@@ -25,7 +25,7 @@ fn graphs() -> Result<Vec<(String, Graph)>> {
         let name = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
         let program = root.join("tests/programs").join(&name);
         ensure!(program.is_dir(), "no program in {name} proves that it is read as the others are");
-        let files = source::Repository::open(&program)?.files(&program)?.all;
+        let files = source::Repository::open(&program)?.entries(&program)?.all;
         let root = Root { directory: program.clone(), here: program };
         let code = Code::builtin(&root, files, &cache, &runtime)?;
         graphs.push((name, code.into()));
@@ -279,7 +279,7 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
     for (path, text) in files {
         fs::write(place.join(path), text)?;
     }
-    let files = source::Repository::open(&place)?.files(&place)?.all;
+    let files = source::Repository::open(&place)?.entries(&place)?.all;
     let root = Root { directory: place.clone(), here: place };
     let cache = Cache::locate()?;
     Ok(Code::builtin(&root, files, &cache, &source::runtime::start()?)?.into())

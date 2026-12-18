@@ -11,5 +11,5 @@ pub mod runtime;
 pub use code::{Code, File, Installation, Selection, Suite};
 pub use languages::{Builtins, Languages};
 pub use module::{Address, Cache, Location, Pin, PinMap, Sha256};
-pub use repository::{Entry, Files, Repository};
+pub use repository::{Entries, Entry, Repository};
 pub use root::{Excerpt, Root};

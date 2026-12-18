@@ -1,17 +1,18 @@
-//! The files of a working tree under one of its directories.
+//! What a working tree lists under one of its directories.
 
 use super::Entry;
 
-/// The files of a working tree under one of its directories, each once, sorted by their paths.
+/// What a working tree lists under one of its directories: its files, and the repositories inside
+/// it, each once, sorted by their paths.
 #[derive(Debug, Default)]
-pub struct Files {
+pub struct Entries {
     /// Those it tracks, ignored or not, and those it would add.
     pub all: Vec<Entry>,
     /// Those it would add.
     pub untracked: Vec<Entry>,
 }
 
-impl Files {
+impl Entries {
     /// Has `entry` be one of them, and one it would add when it is `untracked`.
     pub(super) fn add(&mut self, entry: Entry, untracked: bool) {
         if untracked {
