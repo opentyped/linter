@@ -15,7 +15,7 @@ pub use language::Language;
 pub use name::Name;
 pub use parser::Parser;
 pub use unit::{
-    Allow, Include, Unit,
+    Comment, Include, Unit,
     declaration::{Declaration, DeclarationId},
     import::Import,
     piece::Piece,

@@ -1,7 +1,7 @@
 # Reading a language: requirements
 
 Reads source files of any language that has a definition, and says of each the same things in the same words:
-what it declares, what code is in it, what it names and imports, what types it writes, what its comments let off,
+what it declares, what code is in it, what it names and imports, what types it writes, what its comments are about,
 and where it did not parse. It hands on what the definition says to those that find files, packages and meanings.
 
 ## What it is given
@@ -76,9 +76,10 @@ and where it did not parse. It hands on what the definition says to those that f
     by another name or none; the files it names by path, and where; its modules in files of their own that are test
     code; its namespace, and each it is in, the outermost first;
   - the one type a parameter or a return is of (`&Wallet`, not `Vec<Wallet>`), and where a parameter's type is;
-  - what its comments let off: the rules, why, and the lines or the whole file; the first line that did not parse.
+  - its comments, each with its line, its text without what closes it, and the lines it is about; the first line that
+    did not parse.
 - A declaration from a kind, name and lines alone: a manifest is one. What a file says, renumbered, so that many
-  files are one list. A declaration's size: its lines but those of test code. Whether a let-off holds for a finding.
+  files are one list. A declaration's size: its lines but those of test code.
 
 ## Rules
 
@@ -125,10 +126,8 @@ and where it did not parse. It hands on what the definition says to those that f
   `a.{b => _, _}` all of `a` but `b`. It gives its alias, else what it picks out, else as the language says:
   `import a.b` gives `b`, or `a` (and then imports `a`), or what the imported file says it is.
 - A namespace inside another is both, where a name is one in all files; elsewhere the first is the file's.
-- A let-off is a comment whose first line starts, after its marks, `linter:allow`, then rules apart by commas or
-  spaces, then `--` and why; its closing is no part of it. `linter:allow-file` is the whole file. Else it is its
-  own line when code is before it there, or from it to the end of what follows it, attributes left out; with
-  nothing after it, its own line. One of the whole file holds for every finding; another for one on its lines.
+- A comment is about its own line when code is before it there, else from it to the end of what follows it,
+  attributes left out; with nothing after it, its own line.
 - What did not parse is told by its first and innermost line; where all parsed, by the first that the grammar took
   for something it is not and no pattern knows. Where a parameter's type has text in it, it may be a type in words
   (`"Wallet"`): where it is is not given.

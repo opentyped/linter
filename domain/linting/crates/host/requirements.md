@@ -4,7 +4,7 @@ It runs the checks of arch.spec over one repository, each rule a module built ap
 
 ## What it is given
 
-- **The repository, as read**: its root; each file by its path from there, with its language if any, whether it is a test, the line it stops parsing at, and its `linter:allow` comments (rules named, why, the lines they are about, or the whole file with `-file`); the declarations, syntax and names of the code, each name with where it leads; the packages, their manifests and workspaces; the files arch.spec ignores; the files Git does not track yet.
+- **The repository, as read**: its root; each file by its path from there, with its language if any, whether it is a test, the line it stops parsing at, and its comments, each with its line, its text and the lines it is about; the declarations, syntax and names of the code, each name with where it leads; the packages, their manifests and workspaces; the files arch.spec ignores; the files Git does not track yet.
 - **The spec**: layers (name, paths, layers inside, level, line), languages, rules (name, line, the commands each may run), checks (rule, settings, the layer it is in, `except` globs, line), `ignore` and `tests` globs.
 - **Each rule's module**, as the lock has it, and **whether programs may run**: who does not trust the repository yet asks that nothing of it runs.
 
@@ -42,7 +42,7 @@ Then, on asking:
 - What a manifest needs only indirectly is not given: it is there to be named, and nothing is said of it.
 - A rule's finding with no path is of `.`; one of arch.spec is at the check's line.
 - A finding an `except` of its check matches is let stand. An `except` glob that lets nothing stand gets a finding: "`legacy/**` covers nothing". One that names a code file exactly gets one too: the file can say so itself.
-- A `linter:allow` comment lets off the findings of the rules it names, in its file, in its lines; with `-file` all of them, those with no line too. A finding is let off once. A comment that names no rule, names one arch.spec has not, or does not say why gets a finding; so does one that lets a rule off where it finds nothing ("lets `copies` off, which finds nothing here"), unless that rule was not asked.
+- A `linter:allow` comment is one whose first line starts, after its marks, `linter:allow`, the word ending there (`linter:allowed` is none), then names rules apart by commas or spaces, then `--` and why. It lets off the findings of the rules it names, in its file, in the lines the comment is about; with `-file` all of them, those with no line too. A finding is let off once. A comment that names no rule, names one arch.spec has not, or does not say why gets a finding; so does one that lets a rule off where it finds nothing ("lets `copies` off, which finds nothing here"), unless that rule was not asked.
 - A file that stops parsing gets a finding at that line, or on the whole file: "does not parse from here: that part is not checked".
 - What in the spec does nothing gets a finding at its line: an `ignore` or `tests` glob that matches no file; a layer path where nothing is; a language with no file and no manifest; a rule no check uses.
 - Of two layers beside each other that match a file, the first has it; the later is told at its line, once a pair: "`apps` and `domain` both have apps/x.rs and 3 more".

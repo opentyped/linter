@@ -1,8 +1,8 @@
 //! Reading a file into a unit: what its language's query captures in its syntax tree, put in
 //! words that are the same for every language.
 
-mod allows;
 mod broken;
+mod comments;
 mod declarations;
 mod exports;
 mod imports;
@@ -20,8 +20,8 @@ mod test;
 use tree_sitter::Tree;
 
 use self::{
-    allows::allows,
     broken::broken,
+    comments::comments,
     declarations::Declarations,
     exports::exports,
     imports::imports,
@@ -59,7 +59,7 @@ pub(crate) fn read(
         exports: exports(definition, text, &matches),
         namespaces: namespaces(definition, text, &matches),
         test_modules: test_modules(text, &matches, &test_code),
-        allows: allows(definition, text, &matches, &declarations),
+        comments: comments(definition, text, &matches, &declarations),
         broken: broken(tree, &matches),
         declarations: declarations.into(),
     }

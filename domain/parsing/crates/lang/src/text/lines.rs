@@ -34,7 +34,7 @@ impl Lines {
 
     /// Whether `line` is one of them.
     #[must_use]
-    pub(crate) const fn holds(self, line: u32) -> bool {
+    pub const fn holds(self, line: u32) -> bool {
         self.first <= line && line <= self.last
     }
 }

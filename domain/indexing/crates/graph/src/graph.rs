@@ -140,8 +140,8 @@ impl From<Code> for Graph {
             exports.push(unit.exports);
             namespaces.push(unit.namespaces);
             test_modules.push(unit.test_modules);
-            let (pieces, allows, broken) = (unit.pieces, unit.allows, unit.broken);
-            let file = File { path, language, test, broken, pieces, allows, ..File::default() };
+            let (pieces, comments, broken) = (unit.pieces, unit.comments, unit.broken);
+            let file = File { path, language, test, broken, pieces, comments, ..File::default() };
             graph.push(file, unit.declarations);
         }
         let modules = Modules::new(&graph.files, &namespaces);
