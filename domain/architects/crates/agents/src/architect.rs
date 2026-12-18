@@ -5,6 +5,7 @@ mod sight;
 mod waits;
 
 use anyhow::Result;
+use file::File;
 
 pub(crate) use phase::Phase;
 pub(crate) use role::Role;
@@ -37,11 +38,10 @@ impl Architect {
     ///
     /// When it is refused.
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
-        let file::File { name, about, after, writes, reads, skills, done, brief } =
-            file::File::read(text)?;
-        let read = |skill_name: &String| match skill(skill_name) {
+        let File { name, about, after, writes, reads, skills, done, brief } = text.parse()?;
+        let read = |named: &String| match skill(named) {
             Ok(text) => Ok(Skill::from(text.as_str())),
-            Err(error) => Err(Defect::NoSkill(skill_name.clone(), error)),
+            Err(error) => Err(Defect::NoSkill(named.clone(), error)),
         };
         let skills = skills.iter().map(read).collect::<Result<_, _>>()?;
         let waits = Waits::read(&name, after)?;

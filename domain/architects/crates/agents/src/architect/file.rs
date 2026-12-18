@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use serde::Deserialize;
 
 use crate::{Condition, Defect, Name, Template};
@@ -30,14 +32,12 @@ pub(super) struct File {
     pub(super) brief: Template,
 }
 
-impl File {
-    /// The one `text` is.
-    ///
-    /// # Errors
-    ///
-    /// When it is no architect's: it does not read, changes files and does not say when it is done, has nothing to
-    /// do, or a glob of it is none.
-    pub(super) fn read(text: &str) -> Result<Self, Defect> {
+/// When it is no architect's, the first of: it does not read, it changes files and does not say when it is done,
+/// it has nothing to do, a glob of it is none.
+impl FromStr for File {
+    type Err = Defect;
+
+    fn from_str(text: &str) -> Result<Self, Defect> {
         let file: Self =
             serde_saphyr::from_str(text).map_err(|error| Defect::Unreadable(error.into()))?;
         if !file.writes.is_empty() && file.done.is_empty() {

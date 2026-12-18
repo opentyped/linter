@@ -83,18 +83,22 @@ pub fn order(directory: &path::Path, cache: &Cache) -> Result<Vec<Name>> {
 /// The repository `directory` is in, the spec found from there, and its team.
 fn open(directory: &path::Path, cache: &Cache) -> Result<(Repository, Option<Spec>, Team)> {
     let spec = Spec::find(directory, cache)?;
-    let mut own: Vec<Architect> = Vec::new();
-    for (spec, path) in
-        spec.iter().flat_map(|spec| spec.architects().iter().map(move |path| (spec, path)))
-    {
-        let one = architect(spec, path)?;
-        if own.iter().any(|other| other.name == one.name) {
-            return Err(Refusal::Invalid(path.clone(), Defect::Taken(one.name)).into());
-        }
-        own.push(one);
-    }
-    let team = Team::assemble(own, builtin::team()?)?;
+    let team = Team::assemble(architects(spec.as_ref())?, builtin::team()?)?;
     Ok((Repository::of(directory)?, spec, team))
+}
+
+/// Those `spec` names, as it names them: none without one.
+fn architects(spec: Option<&Spec>) -> Result<Vec<Architect>, Refusal> {
+    let Some(spec) = spec else { return Ok(Vec::new()) };
+    let mut all: Vec<Architect> = Vec::new();
+    for path in spec.architects() {
+        let one = architect(spec, path)?;
+        if all.iter().any(|other| other.name == one.name) {
+            return Err(Refusal::Invalid(path.clone(), Defect::Taken(one.name)));
+        }
+        all.push(one);
+    }
+    Ok(all)
 }
 
 /// The architect of the file at `path` that `spec` names: its skills are beside the directory it is in, in

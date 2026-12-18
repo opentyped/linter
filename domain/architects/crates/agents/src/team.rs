@@ -22,23 +22,20 @@ impl Team {
         let builtin: Vec<Architect> =
             builtin.into_iter().filter(|one| given.get(&one.name).is_err()).collect();
         given.0.extend(builtin);
-        given.known()?;
+        let unknown = |one: &Architect| {
+            one.waits.names().iter().find(|name| given.get(name).is_err()).cloned()
+        };
+        if let Some((who, after)) =
+            given.iter().find_map(|one| Some((one.name.clone(), unknown(one)?)))
+        {
+            return Err(Refusal::Unknown { who, after });
+        }
         if let Some(edges) =
             given.iter().find_map(|one| given.circle(one, &mut Vec::new(), &mut Vec::new()))
         {
             return Err(Refusal::Circle(edges));
         }
         Ok(given.ordered())
-    }
-
-    /// Whether each name one comes after is one of them.
-    fn known(&self) -> Result<(), Refusal> {
-        for one in self {
-            if let Some(after) = one.waits.names().iter().find(|name| self.get(name).is_err()) {
-                return Err(Refusal::Unknown { who: one.name.clone(), after: after.clone() });
-            }
-        }
-        Ok(())
     }
 
     /// The first circle of those that wait for each other, walking from `one` along `path`, past those `finished`
