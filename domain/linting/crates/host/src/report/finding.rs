@@ -28,19 +28,19 @@ pub struct Finding {
 impl Finding {
     /// That `rule` finds `message` wrong at `path`, on `line` when it is about one.
     #[must_use]
-    pub fn new(rule: &str, path: &str, line: Option<Line>, message: String) -> Self {
-        let (rule, path) = (rule.to_owned(), path.to_owned());
+    pub fn new(rule: &str, path: &str, line: Option<Line>, message: impl Into<String>) -> Self {
+        let (rule, path, message) = (rule.to_owned(), path.to_owned(), message.into());
         Self { path, line, rule, message, hint: None, spec: None }
     }
 
     /// The same, saying how to fix it.
     #[must_use]
-    pub fn hint(self, hint: &str) -> Self {
-        Self { hint: Some(hint.to_owned()), ..self }
+    pub fn hint(self, hint: impl Into<String>) -> Self {
+        Self { hint: Some(hint.into()), ..self }
     }
 
     /// That `message` is wrong in arch.spec, at `line`, which asks for it.
-    pub(crate) fn of_spec(line: spec::Line, message: String) -> Self {
+    pub(crate) fn of_spec(line: spec::Line, message: impl Into<String>) -> Self {
         let line = Line::from(line);
         Self { spec: Some(line), ..Self::new("spec", Spec::FILE, Some(line), message) }
     }
@@ -62,8 +62,8 @@ impl Finding {
     }
 }
 
-/// As it is sent: the line of arch.spec is 0 where none asks for it. Written out, as a derive would need a
-/// function of `&Option<Line>`, which the lints refuse.
+/// As it is sent: the line of arch.spec is 0 where none asks for it. Written out, as a derive
+/// would need a function of `&Option<Line>`, which the lints refuse.
 impl Serialize for Finding {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sent = serializer.serialize_struct("Finding", 6)?;

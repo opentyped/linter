@@ -156,7 +156,7 @@ impl<'a> Fault<'a> {
     pub(crate) fn finding(self) -> Finding {
         match self {
             Self::ParseStop { path, line } => {
-                let message = "does not parse from here: that part is not checked".to_owned();
+                let message = "does not parse from here: that part is not checked";
                 Finding::new("parse", path, line, message)
                     .hint("fix it, or `ignore` it in arch.spec")
             }
@@ -207,6 +207,6 @@ impl<'a> Fault<'a> {
 /// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
 fn wrong(file: &File, comment: &graph::Allow, message: impl Into<String>) -> Finding {
     let line = Some(Line::from(comment.line));
-    Finding::new("allow", &file.path, line, message.into())
+    Finding::new("allow", &file.path, line, message)
         .hint("linter:allow <rule> -- <why>, or remove it")
 }
