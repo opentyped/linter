@@ -45,7 +45,7 @@ pub mod db {
     use super::{Note, Notes};
     use crate::{
         Store,
-        query::{all, run},
+        db::{rows, run},
         tables::NoteColumn as Column,
     };
 
@@ -89,7 +89,7 @@ pub mod db {
             .order_by(Column::Path, Order::Asc)
             .order_by(Column::Id, Order::Asc)
             .take();
-        store.read(|on| all(on, &query, Note::read)).map(Notes)
+        store.read(|on| rows(on, &query, Note::read)).map(Notes)
     }
 
     /// All that was said, by where it is of.

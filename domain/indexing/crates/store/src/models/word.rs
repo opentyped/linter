@@ -18,8 +18,8 @@ pub(crate) mod db {
     use super::Words;
     use crate::{
         Store,
+        db::{fill, rows, run},
         models::Hits,
-        query::{all, fill, run},
         tables::SymbolColumn as Symbol,
         tables::WordColumn as Column,
     };
@@ -43,7 +43,7 @@ pub(crate) mod db {
             .order_by((Column::Table, Column::Rowid), Order::Asc)
             .limit(max.into())
             .take();
-        store.read(|on| all(on, &query, |row| Ok((row.get(0)?, row.get(1)?))))
+        store.read(|on| rows(on, &query, |row| Ok((row.get(0)?, row.get(1)?))))
     }
 
     /// Keeps `all`, and nothing else.

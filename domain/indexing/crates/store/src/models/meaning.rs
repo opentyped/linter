@@ -15,8 +15,8 @@ pub(crate) mod db {
     use super::Meaning;
     use crate::{
         Store,
+        db::{fill, rows, run},
         models::Hits,
-        query::{all, fill, run},
         tables::MeaningColumn as Column,
         tables::SymbolColumn as Symbol,
     };
@@ -40,7 +40,7 @@ pub(crate) mod db {
             .order_by((Symbol::Table, Symbol::Id), Order::Asc)
             .limit(max.into())
             .take();
-        store.read(|on| all(on, &query, |row| Ok((row.get(0)?, row.get(1)?))))
+        store.read(|on| rows(on, &query, |row| Ok((row.get(0)?, row.get(1)?))))
     }
 
     /// Forgets those of texts that are gone, and those another model than `model` made.
@@ -63,7 +63,7 @@ pub(crate) mod db {
             .from(Column::Table)
             .and_where(Expr::col(Column::Text).eq(text.to_vec()))
             .take();
-        Ok(!all(on, &query, |_| Ok(()))?.is_empty())
+        Ok(!rows(on, &query, |_| Ok(()))?.is_empty())
     }
 
     /// Keeps `all`, which `model` made, beside those there are.

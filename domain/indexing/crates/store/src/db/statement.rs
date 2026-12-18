@@ -1,4 +1,4 @@
-//! Queries as `SQLite` takes them: built, and never written as text.
+//! Statements as `SQLite` takes them: built, and never written as text.
 
 use anyhow::Result;
 use rusqlite::{Connection, Row, params_from_iter, types};
@@ -21,7 +21,7 @@ fn plain(value: Value) -> types::Value {
 }
 
 /// What `read` makes of each row of `query`.
-pub(crate) fn all<T>(
+pub(crate) fn rows<T>(
     on: &Connection,
     query: &impl QueryStatementWriter,
     read: impl Fn(&Row) -> rusqlite::Result<T>,

@@ -13,7 +13,7 @@ pub(crate) mod db {
 
     use super::Origin;
     use crate::{
-        query::{all, run},
+        db::{rows, run},
         tables::OriginColumn as Column,
     };
 
@@ -24,7 +24,7 @@ pub(crate) mod db {
             .from(Column::Table)
             .and_where(Expr::col(Column::Name).eq(origin.name))
             .take();
-        let was: Vec<String> = all(on, &was, |row| row.get(0))?;
+        let was: Vec<String> = rows(on, &was, |row| row.get(0))?;
         Ok(was.first() == Some(&origin.value))
     }
 

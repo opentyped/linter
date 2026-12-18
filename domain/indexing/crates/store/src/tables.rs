@@ -1,4 +1,4 @@
-//! The tables, as a query names them: `init.sql` makes them.
+//! The tables, as a query names them: `schema.sql` makes them.
 
 use sea_query::Iden;
 

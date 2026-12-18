@@ -64,8 +64,8 @@ pub mod db {
     use super::{Symbol, Symbols};
     use crate::{
         Store,
+        db::{fill, rows, run},
         models::file,
-        query::{all, fill, run},
         tables::SymbolColumn as Column,
         tables::{FileColumn as File, MentionColumn as Mention, UsedColumn as Used},
     };
@@ -112,7 +112,7 @@ pub mod db {
     }
 
     fn get(store: &Store, query: &SelectStatement) -> Result<Symbols> {
-        store.read(|on| all(on, query, |row| Symbol::read(row, 0))).map(Symbols)
+        store.read(|on| rows(on, query, |row| Symbol::read(row, 0))).map(Symbols)
     }
 
     fn is_one_of(kinds: &[Kind]) -> Expr {
@@ -271,7 +271,7 @@ pub mod db {
                 .take();
             let read = |row: &Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?));
             let found: Vec<(String, String, Option<u32>)> =
-                store.read(|on| all(on, &query, read))?;
+                store.read(|on| rows(on, &query, read))?;
             let Some((name, kind, parent)) = found.into_iter().next() else { break };
             if kind != Kind::File.as_str() {
                 names.push(name);
@@ -290,7 +290,7 @@ pub mod db {
     pub fn count(store: &Store) -> Result<u32> {
         let query =
             Query::select().expr(Func::count(Expr::col(Column::Id))).from(Column::Table).take();
-        let count = store.read(|on| all(on, &query, |row| row.get(0)))?;
+        let count = store.read(|on| rows(on, &query, |row| row.get(0)))?;
         Ok(count.first().copied().unwrap_or_default())
     }
 

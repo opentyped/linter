@@ -46,8 +46,8 @@ pub mod db {
     use super::{Usage, Usages};
     use crate::{
         Store, Symbol,
+        db::{fill, rows, run},
         models::symbol::db::{other, parts},
-        query::{all, fill, run},
         tables::UsedColumn as Column,
         tables::{FileColumn as File, SymbolColumn as Symbols},
     };
@@ -132,7 +132,7 @@ pub mod db {
             .to_owned();
         let used = query().and_where(filter).take();
         let query = WithClause::new().recursive(true).cte(inside).to_owned().query(used);
-        store.read(|on| all(on, &query, Usage::read)).map(Usages)
+        store.read(|on| rows(on, &query, Usage::read)).map(Usages)
     }
 
     /// Where `one`, or something in it, is used from outside it.

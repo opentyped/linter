@@ -36,7 +36,7 @@ pub mod db {
     use super::{File, Files};
     use crate::{
         Store,
-        query::{all, fill, run},
+        db::{fill, rows, run},
         tables::FileColumn as Column,
     };
 
@@ -70,7 +70,7 @@ pub mod db {
                 test: row.get(3)?,
             })
         };
-        store.read(|on| all(on, &query, read)).map(Files)
+        store.read(|on| rows(on, &query, read)).map(Files)
     }
 
     /// Forgets all of them.

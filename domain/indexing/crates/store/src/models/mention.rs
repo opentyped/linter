@@ -35,8 +35,8 @@ pub mod db {
     use super::{Mention, Mentions};
     use crate::{
         Store, Symbol,
+        db::{fill, rows, run},
         models::symbol::db::parts,
-        query::{all, fill, run},
         tables::{FileColumn as File, MentionColumn as Column, SymbolColumn as Symbols},
     };
 
@@ -74,7 +74,7 @@ pub mod db {
         }
         let read =
             |row: &rusqlite::Row| Ok(Mention { by: Symbol::read(row, 0)?, line: row.get(8)? });
-        store.read(|on| all(on, &query, read)).map(Mentions)
+        store.read(|on| rows(on, &query, read)).map(Mentions)
     }
 
     /// Forgets all of them.

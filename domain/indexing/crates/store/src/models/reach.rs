@@ -38,8 +38,8 @@ pub mod db {
     use super::{Reach, Reached};
     use crate::{
         Store, Symbol,
+        db::rows,
         models::symbol::db::{other, parts},
-        query::all,
         tables::{
             FileColumn as File, MentionColumn as Called, SymbolColumn as Symbols,
             UsedColumn as Used,
@@ -161,7 +161,7 @@ pub mod db {
             .cte(table(REACH, &["id", DEPTH], reach))
             .to_owned();
         let read = |row: &Row| Ok(Reached { symbol: Symbol::read(row, 0)?, depth: row.get(8)? });
-        store.read(|on| all(on, &with.query(found), read)).map(Reach)
+        store.read(|on| rows(on, &with.query(found), read)).map(Reach)
     }
 
     /// The files with a test that uses something in the files at `paths`, by however many uses; or is
@@ -210,6 +210,6 @@ pub mod db {
             .take();
         let with =
             WithClause::new().recursive(true).cte(table(REACH, &["id", DEPTH], reach)).to_owned();
-        store.read(|on| all(on, &with.query(found), |row| row.get(0)))
+        store.read(|on| rows(on, &with.query(found), |row| row.get(0)))
     }
 }
