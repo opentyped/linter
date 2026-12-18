@@ -1,11 +1,9 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fmt::Display};
 
-use config::Config;
+use config::{Config, Fraction, Value};
 use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
 
-use std::fmt::Display;
-
-use crate::{line::Line, refusal::Refusal, value};
+use crate::{line::Line, refusal::Refusal};
 
 /// A line of a spec with what it holds: its word, its arguments and properties, and the lines inside it.
 #[derive(Clone, Copy, Debug)]
@@ -127,7 +125,7 @@ impl<'a> Node<'a> {
     pub(crate) fn config(self, keep: &dyn Fn(Self) -> bool) -> Result<Config, Refusal> {
         let (mut arguments, mut properties) = (Vec::new(), BTreeMap::new());
         for entry in self.kdl.entries() {
-            let value = value::read(entry).map_err(|reason| self.refuse(reason))?;
+            let value = value(entry).map_err(|message| self.refuse(message))?;
             let Some(key) = entry.name() else {
                 arguments.push(value);
                 continue;
@@ -144,4 +142,23 @@ impl<'a> Node<'a> {
         let inside = inside.map(|inner| inner.config(&|_| true)).collect::<Result<_, _>>()?;
         Ok(Config::new(self.word(), arguments, properties, inside))
     }
+}
+
+/// What `entry` gives a rule: a text, a whole number of 64 bits, a fraction, `#true` or `#false`.
+///
+/// # Errors
+///
+/// For `#null`, a number that is neither, and a type annotation.
+fn value(entry: &KdlEntry) -> Result<Value, String> {
+    if let Some(annotation) = entry.ty() {
+        return Err(format!("`({})` is read by nothing: leave it out", annotation.value()));
+    }
+    let refused = || format!("{} is no whole number of 64 bits, nor a fraction", entry.value());
+    Ok(match entry.value() {
+        KdlValue::String(text) => Value::Text(text.clone()),
+        KdlValue::Integer(number) => Value::Whole(i64::try_from(*number).ok().ok_or_else(refused)?),
+        KdlValue::Float(number) => Value::Fraction(Fraction::new(*number).ok_or_else(refused)?),
+        KdlValue::Bool(yes) => Value::Flag(*yes),
+        KdlValue::Null => return Err("`#null` says nothing: leave it out".to_owned()),
+    })
 }

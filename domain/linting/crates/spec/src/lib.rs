@@ -39,7 +39,6 @@ mod spec;
 mod stored;
 mod tests;
 mod unmatched;
-mod value;
 mod word;
 
 pub use add::{Added, add};
