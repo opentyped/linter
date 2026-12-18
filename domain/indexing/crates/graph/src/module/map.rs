@@ -35,40 +35,40 @@ impl ModuleMap {
     /// What is at `parts` under `base`, then `rest` inside it.
     pub(crate) fn under(
         &self,
-        imports: &ModuleSystem,
+        system: &ModuleSystem,
         base: &str,
         parts: &[String],
         rest: &[String],
     ) -> Option<Place<'_>> {
         let all: Vec<String> = parts.iter().chain(rest).cloned().collect();
-        if imports.home == Home::Module {
+        if system.home == Home::Module {
             // `base` may be a module written inside a file: that file is above it.
             let base = base.split('/').filter(|part| !part.is_empty()).map(str::to_owned);
             return self.longest("", &base.chain(all).collect::<Vec<_>>(), 1);
         }
-        if imports.home == Home::Namespace {
+        if system.home == Home::Namespace {
             return self.longest(base, &all, 1);
         }
-        if imports.submodules {
+        if system.submodules {
             return self.longest(base, &all, parts.len());
         }
-        let files = self.exact(imports, base, parts)?;
+        let files = self.exact(system, base, parts)?;
         Some(Place { files: files.into(), rest: rest.to_vec() })
     }
 
     /// The files of the module at `parts` under `base`, all of them.
     pub(crate) fn exact(
         &self,
-        imports: &ModuleSystem,
+        system: &ModuleSystem,
         base: &str,
         parts: &[String],
     ) -> Option<&[u32]> {
-        let exact = |parts: &[String]| self.indexed(imports, base, parts);
+        let exact = |parts: &[String]| self.indexed(system, base, parts);
         exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
             let (last, outer) = parts.split_last()?;
             let stem =
-                imports.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
+                system.endings.iter().find_map(|ending| last.strip_suffix(ending.as_str()))?;
             exact(&[outer, &[stem.to_owned()]].concat())
         })
     }
@@ -76,12 +76,12 @@ impl ModuleMap {
     /// The files of the module at `parts` under `base`: by its name, or as the index file that
     /// stands for its directory. `../index` is the module `..`, when that is no file beside the
     /// directory too.
-    fn indexed(&self, imports: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[u32]> {
+    fn indexed(&self, system: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[u32]> {
         let files = Some(self.get(&join(base, parts))).filter(|it| !it.is_empty());
         files.or_else(|| {
             let (last, outer) = parts.split_last()?;
             let inner = self.get(&join(base, outer));
-            (imports.index.contains(last) && inner.len() == 1).then_some(inner)
+            (system.index.contains(last) && inner.len() == 1).then_some(inner)
         })
     }
 }

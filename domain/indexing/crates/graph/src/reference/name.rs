@@ -32,9 +32,9 @@ impl Name {
     }
 
     /// `path`, as an import has it, and `more` inside it.
-    pub(crate) fn of(imports: &ModuleSystem, path: &lang::Name, more: &[String]) -> Self {
+    pub(crate) fn of(system: &ModuleSystem, path: &lang::Name, more: &[String]) -> Self {
         let names = path.member.iter().chain(more);
-        let text = names.fold(path.text.clone(), |text, name| text + imports.member() + name);
+        let text = names.fold(path.text.clone(), |text, name| text + system.member() + name);
         Self { text, module_end: path.text.len() }
     }
 
@@ -44,12 +44,12 @@ impl Name {
     pub fn cuts(&self, language: Option<&Language>) -> Vec<u32> {
         let Self { text, module_end } = self;
         let Some(language) = language else { return vec![text.len() as u32] };
-        let (imports, (before, after)) = (&language.definition.modules, text.split_at(*module_end));
+        let (system, (before, after)) = (&language.definition.modules, text.split_at(*module_end));
         let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
             text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
         };
         // Code may write all of a name: `\Symfony\Process::run`.
-        let (separator, member, from) = (&imports.separator, imports.member(), before.len());
+        let (separator, member, from) = (&system.separator, system.member(), before.len());
         let inside = [find(after, separator, from), find(after, member, from)].concat();
         let ends = find(before, separator, 0).into_iter().chain(inside).sorted_unstable().dedup();
         ends.chain([text.len()]).map(|end| end as u32).collect()

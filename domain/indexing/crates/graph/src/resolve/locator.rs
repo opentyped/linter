@@ -88,9 +88,9 @@ fn passed_on(env: &Environment, own: u32, place: &Place) -> Resolution {
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
 pub(crate) fn file(env: &Environment, site: Site, path: &lang::Name) -> Option<u32> {
-    let imports = &site.language.definition.modules;
-    let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
-    if imports.home == Home::Directory && imports.roots.contains_key(&first) {
+    let system = &site.language.definition.modules;
+    let first = system.split(&path.text, &system.separator).into_iter().next()?;
+    if system.home == Home::Directory && system.roots.contains_key(&first) {
         return env.units.beside(site.file(), &path.text);
     }
     let (file, units) = (&site.file().path, env.units);
@@ -288,10 +288,10 @@ fn near<'a>(
     path: &lang::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.modules;
-    let parts = imports.split(&path.text, &imports.separator);
-    let rooted = path.rooted || parts.first().is_some_and(|one| imports.roots.contains_key(one));
-    let named = |_: &String| imports.home == Home::Namespace && !rooted;
+    let system = &site.language.definition.modules;
+    let parts = system.split(&path.text, &system.separator);
+    let rooted = path.rooted || parts.first().is_some_and(|one| system.roots.contains_key(one));
+    let named = |_: &String| system.home == Home::Namespace && !rooted;
     let here = site.start(modules.name(site.units.file_of(site.from))).filter(named)?;
     let all: Vec<String> =
         parts.into_iter().chain(path.member.clone()).chain(more.to_vec()).collect();
@@ -307,33 +307,31 @@ pub(crate) fn locate<'a>(
     path: &lang::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.modules;
+    let system = &site.language.definition.modules;
     let map = modules.of(site.language)?;
-    let parts = imports.split(&path.text, &imports.separator);
+    let parts = system.split(&path.text, &system.separator);
     let rest: Vec<String> = path.member.iter().chain(more).cloned().collect();
     let all: Vec<String> = parts.iter().chain(&rest).cloned().collect();
     let here = site.start(modules.name(site.units.file_of(site.from)))?;
     if path.rooted {
-        let found = if imports.home == Home::Namespace { map.longest("", &all, 1) } else { None };
+        let found = if system.home == Home::Namespace { map.longest("", &all, 1) } else { None };
         return found.or_else(|| packaged(modules, borders, site, &parts, &rest));
     }
     let roots: Vec<Anchor> =
-        parts.iter().map_while(|part| imports.roots.get(part).copied()).collect();
+        parts.iter().map_while(|part| system.roots.get(part).copied()).collect();
     if !roots.is_empty() {
         let base = roots.iter().fold(here, |base, root| match root {
             Anchor::Home => base,
             Anchor::Parent => parent(&base).to_owned(),
             Anchor::Package => source(borders, site).unwrap_or(base),
         });
-        return map.under(imports, &base, &parts[roots.len()..], &rest);
+        return map.under(system, &base, &parts[roots.len()..], &rest);
     }
-    let beside = match imports.home {
+    let beside = match system.home {
         Home::Module => map.longest(&here, &all, 1),
         Home::Namespace => map.longest("", &all, 1),
         // Where a path with no root is from here too, nothing is that root.
-        Home::Directory if imports.roots.contains_key("") => {
-            map.under(imports, &here, &parts, &rest)
-        }
+        Home::Directory if system.roots.contains_key("") => map.under(system, &here, &parts, &rest),
         Home::Directory | Home::Nothing => None,
     };
     let aliased = || {
@@ -353,10 +351,10 @@ fn packaged<'a>(
     parts: &[String],
     rest: &[String],
 ) -> Option<Place<'a>> {
-    let imports = &site.language.definition.modules;
+    let system = &site.language.definition.modules;
     let map = modules.of(site.language)?;
-    if imports.home == Home::Directory && imports.submodules {
-        let under = |source: &str| map.under(imports, source, parts, rest);
+    if system.home == Home::Directory && system.submodules {
+        let under = |source: &str| map.under(system, source, parts, rest);
         let own = borders.of_file(site.units.file_of(site.from));
         let near =
             own.and_then(|own| own.manifest.layout.roots.iter().find_map(|source| under(source)));
@@ -369,15 +367,15 @@ fn packaged<'a>(
             found.dedup_by(|a, b| a.files == b.files).exactly_one().ok()
         });
     }
-    let text = parts.join(&imports.separator);
+    let text = parts.join(&system.separator);
     let (package, name) = borders.longest(site.language, site.units.file_of(site.from), &text)?;
-    let after = imports.split(&text[name..], &imports.separator);
-    if let Some(files) = modules.exported(site.units, package, &after.join(&imports.separator)) {
+    let after = system.split(&text[name..], &system.separator);
+    if let Some(files) = modules.exported(site.units, package, &after.join(&system.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
         return Some(Place { files: files.into(), rest: rest.to_vec() });
     }
     let mut sources = package.manifest.layout.roots.iter();
-    let place = sources.find_map(|source| map.under(imports, source, &after, rest));
+    let place = sources.find_map(|source| map.under(system, source, &after, rest));
     // The package is certain even when what is named in it is not.
     place.or_else(|| {
         let entry = package.manifest.layout.roots.iter().map(|source| map.get(source));

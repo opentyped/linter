@@ -6,13 +6,13 @@ use word::path::parent;
 
 /// The module the file at `path`, in `language`, is, in a package of its `namespace`.
 pub(crate) fn of(language: &Language, path: &str, namespace: Option<&str>) -> String {
-    let imports = &language.definition.modules;
-    if imports.home == Home::Namespace {
-        return namespace.unwrap_or_default().replace(&imports.separator, "/");
+    let system = &language.definition.modules;
+    if system.home == Home::Namespace {
+        return namespace.unwrap_or_default().replace(&system.separator, "/");
     }
     let name = path.rfind('/').map_or(0, |at| at + 1);
     let stem = path[name..].rfind('.').map_or(path, |at| &path[..name + at]);
-    let index = imports.index.iter().any(|index| index == "*" || *index == stem[name..]);
+    let index = system.index.iter().any(|index| index == "*" || *index == stem[name..]);
     if index { parent(stem).to_owned() } else { stem.to_owned() }
 }
 

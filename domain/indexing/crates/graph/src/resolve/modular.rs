@@ -14,10 +14,10 @@ pub(crate) fn look(
     want: Want,
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
-    let imports = &site.language.definition.modules;
+    let system = &site.language.definition.modules;
     let written = || Name::new(&path.text);
     match want.role {
-        Role::Path => Some((Name::of(imports, path, &[]), import(env, site, path))),
+        Role::Path => Some((Name::of(system, path, &[]), import(env, site, path))),
         Role::Member => member(env, site, want, path).map(|lead| (written(), lead)),
         _ if path.rooted => Some((written(), locator::lead(env, site, want, path, &[]))),
         Role::Near => {
@@ -36,8 +36,8 @@ fn import(env: &Environment, site: Site, path: &lang::Name) -> Resolution {
     if !found.is_unknown() {
         return found;
     }
-    let imports = &site.language.definition.modules;
-    let parts = imports.split(&path.text, &imports.separator);
+    let system = &site.language.definition.modules;
+    let parts = system.split(&path.text, &system.separator);
     let near = first(env, site, Want::PATH, &parts, Scope::beside(site, &env.modules, &parts));
     let file = || locator::file(env, site, path).map(Resolution::File);
     near.or_else(file).unwrap_or(found)
@@ -71,17 +71,17 @@ fn named(
     want: Want,
     path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
-    let imports = &site.language.definition.modules;
-    let parts = imports.split(&path.text, imports.member());
+    let system = &site.language.definition.modules;
+    let parts = system.split(&path.text, system.member());
     let parts: Vec<String> =
-        parts.iter().flat_map(|part| imports.split(part, &imports.separator)).collect();
+        parts.iter().flat_map(|part| system.split(part, &system.separator)).collect();
     if site.units.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
         return None;
     }
     let written = || Name::new(&path.text);
     for scope in Scope::chain(site, &env.modules, &parts) {
         let binding = scope.bind(env, &parts);
-        let name = binding.import().map(|one| Name::of(imports, one.bound(), &parts[1..]));
+        let name = binding.import().map(|one| Name::of(system, one.bound(), &parts[1..]));
         if let Some(lead) = settle(env, site, want, &parts, binding) {
             return Some((name.unwrap_or_else(written), lead));
         }

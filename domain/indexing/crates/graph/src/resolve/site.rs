@@ -68,8 +68,8 @@ impl<'a> Site<'a> {
 
     /// The first part of `path`, as a member of the type around: none when it is local.
     pub(crate) fn near(self, path: &Name) -> Option<String> {
-        let names = &self.language.definition.modules;
-        let first = names.split(&path.text, names.member()).into_iter().next()?;
+        let system = &self.language.definition.modules;
+        let first = system.split(&path.text, system.member()).into_iter().next()?;
         (!self.units.is_local(self.from, Space::Value, &first, self.at)).then_some(first)
     }
 

@@ -76,9 +76,9 @@ fn lead<'a>(
     parts: &[String],
     chase: &mut Chase<'_, 'a>,
 ) -> qualified::Match {
-    let (imports, view) = (&site.language.definition.modules, View { env, site });
+    let (system, view) = (&site.language.definition.modules, View { env, site });
     let Some(first) = parts.first() else { return qualified::Match::named(Vec::new()) };
-    match imports.roots.get(first) {
+    match system.roots.get(first) {
         Some(Anchor::Home) => return view.resolution(want, &site.module(), &parts[1..]),
         Some(Anchor::Package) => return view.resolution(want, &[], &parts[1..]),
         _ => {}
@@ -120,18 +120,18 @@ fn either<'a>(
     found: qualified::Match,
     chase: &mut Chase<'_, 'a>,
 ) -> qualified::Match {
-    let imports = &site.language.definition.modules;
+    let system = &site.language.definition.modules;
     let units = env.units;
     let is = |id: DeclarationId| {
         let node = units.declaration(id);
-        let kind = node.syntax.signature.returns.as_deref().map(|kind| imports.plain(kind));
+        let kind = node.syntax.signature.returns.as_deref().map(|kind| system.plain(kind));
         let kind = kind.map(|kind| kind.trim_end_matches('?'));
-        let last = kind.and_then(|kind| kind.rsplit(imports.separator.as_str()).next());
+        let last = kind.and_then(|kind| kind.rsplit(system.separator.as_str()).next());
         node.syntax.kind == Kind::Field
             && node.syntax.name == parts[0]
             && last == Some(&node.syntax.name)
     };
-    if !imports.scope.types.either
+    if !system.scope.types.either
         || parts.len() == 1
         || !found.resolution.declaration().is_some_and(is)
     {
@@ -304,7 +304,7 @@ fn gives<'a>(env: &Environment<'a>, from: &Declaration, name: &str) -> Option<Im
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.
 fn split(site: Site, path: &lang::Name) -> Vec<String> {
-    let imports = &site.language.definition.modules;
-    let parts = imports.split(&path.text, &imports.separator).into_iter();
+    let system = &site.language.definition.modules;
+    let parts = system.split(&path.text, &system.separator).into_iter();
     parts.chain(path.member.clone()).collect()
 }

@@ -99,11 +99,11 @@ impl Found<'_, '_> {
     /// Whether all that is named in `span`, in `language`, is known to be of nothing of the
     /// project.
     fn outside(&self, language: &Language, span: Span) -> bool {
-        let imports = &language.definition.modules;
+        let system = &language.definition.modules;
         let ours = |found: &Option<Reference>| {
             let Some(found) = found else { return false };
-            let start = imports.split(&found.name.text, &imports.separator);
-            let rooted = start.first().is_some_and(|start| imports.roots.contains_key(start));
+            let start = system.split(&found.name.text, &system.separator);
+            let rooted = start.first().is_some_and(|start| system.roots.contains_key(start));
             found.target.file().is_some() || (found.target == Target::Unknown && rooted)
         };
         let first = self.occurrences.partition_point(|one| one.point().byte < span.start);
