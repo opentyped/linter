@@ -37,7 +37,9 @@ impl Accepted {
     }
 
     /// Settles `report` with what was accepted: each finding that takes an accepted problem, while one is left, is
-    /// moved to those accepted; each accepted problem left, whose rule was asked, is a finding: it is gone.
+    /// moved to those accepted; each accepted problem left, whose rule was asked, is a finding: it is gone. A firm
+    /// finding is never accepted: the problem it takes is a finding of its own, as one that lets off what nothing
+    /// lets off.
     pub(crate) fn settle(&self, report: &mut Report) {
         let mut untaken: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
@@ -46,6 +48,11 @@ impl Accepted {
         let mut new = Vec::new();
         for found in std::mem::take(&mut report.findings) {
             match untaken.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
+                Some(times) if found.firm => {
+                    *times -= 1;
+                    new.push(Self::firm(&found));
+                    new.push(found);
+                }
                 Some(times) => {
                     *times -= 1;
                     report.accepted.push(found);
@@ -57,6 +64,13 @@ impl Accepted {
         let gone = untaken.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
         new.extend(gone.map(|(problem, _)| Self::gone(problem)));
         report.findings = new;
+    }
+
+    /// That what `found` says was accepted, and nothing lets it off: what is kept does not hold.
+    fn firm(found: &Finding) -> Finding {
+        let Finding { path, message, .. } = found;
+        let message = format!("accepts a problem nothing lets off: {path}: {message}");
+        Finding::new("accepted", Self::FILE, None, message).hint("`linter forget` drops it")
     }
 
     /// That `problem` was accepted, and is found no more: what is kept has to be what is there.
@@ -107,11 +121,12 @@ impl Display for Accepted {
 
 /// What is found, accepted as it is: each problem a rule finds, as often as it is found. What does not parse, or is
 /// wrong in the spec, is not: nothing was checked there. A comment that lets nothing off is not either: it only has
-/// to go.
+/// to go. Nor is what is firm: nothing lets it off.
 impl<'a> FromIterator<&'a Finding> for Accepted {
     fn from_iter<T: IntoIterator<Item = &'a Finding>>(iter: T) -> Self {
-        let acceptable =
-            |found: &&Finding| !matches!(found.rule.as_str(), "parse" | "spec" | "allow");
+        let acceptable = |found: &&Finding| {
+            !found.firm && !matches!(found.rule.as_str(), "parse" | "spec" | "allow")
+        };
         let mut problems: Vec<Problem> =
             iter.into_iter().filter(acceptable).map(Problem::from).collect();
         problems.sort();
@@ -141,6 +156,21 @@ mod tests {
         // One more of what was known twice, and one that is gone.
         assert_eq!((report.accepted.len(), report.findings.len()), (2, 2));
         assert_eq!(report.findings[1].rule, "accepted");
+        Ok(())
+    }
+
+    #[test]
+    fn what_is_firm_is_never_accepted() -> anyhow::Result<()> {
+        let firm = Finding { firm: true, ..found("below", 1) };
+        let accepted: Accepted = [firm.clone(), found("apart", 2)].iter().collect();
+        assert_eq!(accepted.len(), 1);
+        // One kept before, or written by hand, does not cover it: it is told, and so is what it is.
+        let accepted: Accepted = "problems {\n    each \"a.rs\" \"below\"\n}\n".parse()?;
+        let mut report = Report { findings: vec![firm], ..Report::default() };
+        accepted.settle(&mut report);
+        assert!(report.accepted.is_empty());
+        let told: Vec<&str> = report.findings.iter().map(|one| one.rule.as_str()).collect();
+        assert_eq!(told, ["accepted", "each"]);
         Ok(())
     }
 

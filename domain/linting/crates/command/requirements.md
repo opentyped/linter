@@ -84,7 +84,8 @@ error, and what is said of a file names it from the root.
 - **fmt**: writes the spec in its one form and locks it, `written in its form, and locked`; or `it is written so
   already`, and changes nothing.
 - **accept**: needs the lock. Runs every rule, programs too, and accepts all it finds now, in place of what was
-  accepted before: `3 problems are accepted`.
+  accepted before: `3 problems are accepted`; but what is firm, which nothing lets off: `3 problems are accepted,
+  and 1 are not: nothing lets them off, so fix them`.
 - **forget**: needs the lock. Runs every rule, programs too, and keeps of what was accepted only what is still
   found: `1 problems are still accepted`.
 - **upgrade**: moves a spec from where it was before 0.1.4 into `arch/`, then needs the lock. Each module the spec

@@ -85,6 +85,45 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
     Ok(())
 }
 
+/// What nothing lets off is not accepted: `accept` says so, and a check still tells it.
+#[test]
+fn accepts_nothing_firm() -> Result<()> {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("firm");
+    if place.exists() {
+        remove_dir_all(&place)?;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
+    let root = root.display();
+    let spec = format!(
+        "language \"{root}/domain/parsing/languages/rust.toml\"
+rule \"whole\" \"{root}/target/wasm32-wasip2/release/whole.wasm\"
+
+whole
+"
+    );
+    let files = [
+        ("arch/arch.spec", spec.as_str()),
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        ("src/lib.rs", "mod paint;\n"),
+        ("src/paint.rs", "mod brush;\n\npub struct Paint;\n"),
+        ("src/paint/brush.rs", "use super::Paint;\n\nimpl Paint {\n    fn stroke(&self) {}\n}\n"),
+    ];
+    for (path, text) in files {
+        let path = place.join(path);
+        create_dir_all(path.parent().context("it has no directory")?)?;
+        write(path, text)?;
+    }
+    Repository::init(&place)?;
+    run(&place, &["fmt"])?;
+    run(&place, &["lock"])?;
+    let refused = "0 problems are accepted, and 1 are not: nothing lets them off, so fix them\n";
+    assert_eq!(run(&place, &["accept"])?, (Some(0), refused.to_owned()));
+    let (code, says) = run(&place, &["--json", "check"])?;
+    let found: Value = serde_json::from_str(&says)?;
+    ensure!(code == Some(1) && found["findings"][0]["firm"] == true, "{says}");
+    Ok(())
+}
+
 /// What a language has its tests in is test code, and no spec has to say so.
 #[test]
 fn knows_test_code() -> Result<()> {

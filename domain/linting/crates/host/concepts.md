@@ -20,8 +20,8 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 - **Line** (`finding/line.rs`): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
   which comes before line 1. It is shown as 0 only where a finding is printed or sent (`Line::number`). It holds what
   a rule says as the rule says it: the sdk's line is a number too, and a rule's 0 is kept, not made `None`.
-- **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it
-  and the line of arch.spec that asked. *Answers for* its own order: by path, then line, then the rest, so that two
+- **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it,
+  the line of arch.spec that asked, and whether it is firm: nothing lets it off, as its rule said. *Answers for* its own order: by path, then line, then the rest, so that two
   equal findings are one. Made by `new(rule, path, line, message).hint(h)`, `of_spec(line, message)` (rule `spec`,
   path arch.spec, at that line) and `placed(found, check)`: what a guest sent, with no path made `.`, one of
   arch.spec put at the check's line, and the check's line as its spec line. A message and a hint are any text, as

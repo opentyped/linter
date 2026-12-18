@@ -268,7 +268,8 @@ lock: update ? arch.save(arch.pin(nothing known)) : lock.relock(arch)     -- "lo
 fmt:  format.format: arch.rewrite(spec.format(text)) is nothing new → "it is written so already";
       else relock → "written in its form, and locked"
 init: arch.init(dir, Catalog.released(), cache) → the text it wrote
-accept: accepted ← all Linter.locked(arch).lint(programs) finds; save it → "n problems are accepted"
+accept: accepted ← all Linter.locked(arch).lint(programs) finds but the firm; save it → "n problems are accepted",
+        and ", and m are not: nothing lets them off, so fix them" where m are firm
 forget: left ← what Linter.locked(arch).check(programs) knows as accepted; save it → "n problems are still accepted"
 
 upgrade(dir):

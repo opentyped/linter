@@ -81,9 +81,10 @@ those of the packages below. Where a module is, as the spec writes it, is a `spe
   period dropped), `module()` (the line that names it in a spec).
 - **Kind** (`catalog::Kind`): `Rule { subject, about, example }` or `Language(Definition)`. Shown as its subject.
 - **Accepted**: what was accepted, each problem as often as it was found, kept in `arch/arch.accepted`. Asked:
-  `len()`; `settle(report)`, which moves each finding that takes an accepted problem to those known, and adds one
-  for each accepted problem left whose rule was asked. Collected (`FromIterator`) from findings: each a rule found,
-  as often as it was found. Its text begins with a comment, then a `problems` block, a `Problem`'s line each; a
+  `len()`; `settle(report)`, which moves each finding that takes an accepted problem to those known, but a firm one,
+  which stays, beside a finding that the problem it takes lets off what nothing lets off; and adds one for each
+  accepted problem left whose rule was asked. Collected (`FromIterator`) from findings: each a rule found that is
+  not firm, as often as it was found. Its text begins with a comment, then a `problems` block, a `Problem`'s line each; a
   `layers` block, of 0.1.3, is passed over whole, and any other block is an error.
 
 ### Collections, maps and indexes
@@ -207,10 +208,11 @@ linter.lint(trust):
 linter.check(trust):
   report = linter.lint(trust)
   accepted.settle(report)  -- each finding takes a problem accepted, if one is left: known; else new;
+                           -- a firm one stays new, and the problem it took: "accepts a problem nothing lets off: …"
                            -- one accepted and left, whose rule was asked: "knows a problem that is gone: <path>: <message>"
   spec::format(text) ≠ text → a finding of arch/arch.spec: "is not written as `linter fmt` writes it"
 
-accept:  save(Linter::locked(arch).lint(Programs).all().collect::<Accepted>())
+accept:  save(Linter::locked(arch).lint(Programs).all().collect::<Accepted>())   -- the firm left out
 forget:  save(Linter::locked(arch).check(Programs).accepted.iter().collect::<Accepted>())
 
 arch.add(entries):

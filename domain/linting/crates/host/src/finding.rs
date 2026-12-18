@@ -25,6 +25,8 @@ pub struct Finding {
     /// The line of `arch.spec` that asks for it.
     #[ts(as = "u32")]
     pub spec: Option<Line>,
+    /// Whether nothing lets it off: no `linter:allow` comment, no `except`, and nothing accepted.
+    pub firm: bool,
 }
 
 impl Finding {
@@ -32,7 +34,7 @@ impl Finding {
     #[must_use]
     pub fn new(rule: &str, path: &str, line: Option<Line>, message: impl Into<String>) -> Self {
         let (rule, path, message) = (rule.to_owned(), path.to_owned(), message.into());
-        Self { path, line, rule, message, hint: None, spec: None }
+        Self { path, line, rule, message, hint: None, spec: None, firm: false }
     }
 
     /// The same, saying how to fix it.
@@ -60,6 +62,7 @@ impl Finding {
             message: found.message,
             hint: found.hint,
             spec: Some(line),
+            firm: found.firm,
         }
     }
 }
@@ -68,13 +71,14 @@ impl Finding {
 /// would need a function of `&Option<Line>`, which the lints refuse.
 impl Serialize for Finding {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut sent = serializer.serialize_struct("Finding", 6)?;
+        let mut sent = serializer.serialize_struct("Finding", 7)?;
         sent.serialize_field("path", &self.path)?;
         sent.serialize_field("line", &self.line)?;
         sent.serialize_field("rule", &self.rule)?;
         sent.serialize_field("message", &self.message)?;
         sent.serialize_field("hint", &self.hint)?;
         sent.serialize_field("spec", &Line::number(self.spec))?;
+        sent.serialize_field("firm", &self.firm)?;
         sent.end()
     }
 }

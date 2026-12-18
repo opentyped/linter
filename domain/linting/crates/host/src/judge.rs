@@ -47,10 +47,10 @@ pub(crate) fn judge(
     for (check, verdict) in verdicts {
         let mut excepts = Excepts::new(check);
         for found in verdict.found {
-            let (firm, finding) = (found.firm, Finding::placed(found, check));
+            let finding = Finding::placed(found, check);
             // Nothing lets off what is firm. The comments first: an except that covers only what
             // they let off covers nothing.
-            if !firm && (allows.let_off(&finding) || excepts.let_stand(&finding)) {
+            if !finding.firm && (allows.let_off(&finding) || excepts.let_stand(&finding)) {
                 report.excepted.push(finding);
             } else {
                 report.findings.push(finding);
@@ -105,7 +105,8 @@ mod tests {
         };
         let is_it = |finding: &crate::finding::Finding| finding.message == "is wrong";
         let (firm, loose) = (judged(true), judged(false));
-        assert!(firm.excepted.is_empty() && firm.findings.iter().any(is_it));
+        let kept = |finding: &crate::finding::Finding| is_it(finding) && finding.firm;
+        assert!(firm.excepted.is_empty() && firm.findings.iter().any(kept));
         assert!(loose.excepted.iter().any(is_it) && !loose.findings.iter().any(is_it));
         Ok(())
     }

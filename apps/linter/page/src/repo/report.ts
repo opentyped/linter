@@ -24,7 +24,11 @@ hint: string | null,
 /**
  * The line of `arch.spec` that asks for it.
  */
-spec: number, };
+spec: number, 
+/**
+ * Whether nothing lets it off: no `linter:allow` comment, no `except`, and nothing accepted.
+ */
+firm: boolean, };
 
 export type Report = { 
 /**

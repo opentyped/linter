@@ -21,7 +21,7 @@ pub(crate) fn check(arch: &Arch, paths: &[String], trust: Trust) -> Result<Repor
 /// The text of `report` for a person, into `f`: each new finding with its hint below it, then how many there are of
 /// each kind, and the rules that were not asked. A function, as a type of another crate is given no `Display` here.
 pub(crate) fn text(f: &mut Formatter, report: &Report) -> fmt::Result {
-    for Finding { path, line, rule, message, hint, spec } in &report.findings {
+    for Finding { path, line, rule, message, hint, spec, .. } in &report.findings {
         let line = line.map(|line| format!(":{line}")).unwrap_or_default();
         writeln!(f, "{path}{line}: {message} [{rule}, arch.spec:{}]", Line::number(*spec))?;
         if let Some(hint) = hint {

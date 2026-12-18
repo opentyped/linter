@@ -88,6 +88,10 @@ The project is its root, its spec, its code read and its untracked files. Before
   found three times is two known and one new.
 - What was accepted and is found no more is a problem of `arch/arch.accepted`: `knows a problem that is gone:
   a.rs: twice`, hint `` `linter forget` drops it ``; unless its rule was not asked, as nobody knows then.
+- A firm finding, which its rule says nothing lets off, is never accepted: `accept` leaves it out and says how many
+  it left (`2 problems are accepted, and 1 are not: nothing lets them off, so fix them`), and a problem accepted
+  before, or written by hand, that a firm finding takes does not cover it: both are findings, the one of
+  `arch/arch.accepted` `accepts a problem nothing lets off: a.rs: below`, hint `` `linter forget` drops it ``.
 - To forget is to keep only what was accepted and is still found.
 - The file begins with a comment, and has one line for each problem in a `problems` block. Any text reads back as it
   was: quotes, backslashes, line breaks, tabs, other control characters. A `layers` block, kept up to 0.1.3, is
