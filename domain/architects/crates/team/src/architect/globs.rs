@@ -1,5 +1,7 @@
 use std::fmt;
 
+use itertools::Itertools as _;
+
 use crate::{
     Subject, Template,
     architect::{Defect, Glob},
@@ -17,9 +19,7 @@ impl Globs {
 
     /// Each for `subject`, in backticks, one after another.
     pub(crate) fn render(&self, subject: &Subject) -> String {
-        let all: Vec<String> =
-            self.0.iter().map(|it| format!("`{}`", it.render(subject))).collect();
-        all.join(", ")
+        self.0.iter().map(|it| format!("`{}`", it.render(subject))).join(", ")
     }
 }
 
@@ -36,7 +36,6 @@ impl TryFrom<Vec<Template>> for Globs {
 /// As they are written, one after another.
 impl fmt::Display for Globs {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let all: Vec<String> = self.0.iter().map(ToString::to_string).collect();
-        f.write_str(&all.join(", "))
+        f.write_str(&self.0.iter().join(", "))
     }
 }

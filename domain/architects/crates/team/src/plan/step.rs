@@ -1,5 +1,7 @@
 use std::fmt;
 
+use itertools::Itertools as _;
+
 use crate::{Architect, architect::Globs, work::Status};
 
 /// One step of a plan: one of the phases of the team's work.
@@ -24,10 +26,8 @@ impl fmt::Display for Step<'_> {
                 )
             }
             Self::Reviewing(all) => {
-                let all: Vec<String> = all
-                    .iter()
-                    .map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name))
-                    .collect();
+                let mut all =
+                    all.iter().map(|one| format!("- `{0}`: `architect` name=\"{0}\"", one.name));
                 write!(f, "All at once, one agent each:\n{}", all.join("\n"))
             }
             Self::Summing(one) => write!(

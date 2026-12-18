@@ -4,6 +4,8 @@ mod step;
 
 use std::fmt;
 
+use itertools::Itertools as _;
+
 pub(crate) use step::Step;
 
 use crate::{Architect, Subject, Team, architect::Phase, repository::Repository, spec::Spec};
@@ -32,8 +34,7 @@ impl<'a> Plan<'a> {
 /// What an agent is told to do with them, the steps numbered.
 impl fmt::Display for Plan<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let steps: Vec<String> =
-            self.0.iter().enumerate().map(|(at, step)| format!("{}. {step}", at + 1)).collect();
+        let mut steps = self.0.iter().enumerate().map(|(at, step)| format!("{}. {step}", at + 1));
         write!(
             f,
             "Have the architects judge this repository with agents of your own, in these steps: each that is \

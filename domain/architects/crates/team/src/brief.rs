@@ -1,5 +1,7 @@
 use std::{fmt, path};
 
+use itertools::Itertools as _;
+
 use crate::{
     Architect, Refusal, Subject, Team,
     architect::{Name, Phase, Role, Sight},
@@ -111,13 +113,10 @@ impl<'a> Brief<'a> {
     /// What is still missing: nothing, for one that changes nothing.
     fn missing(&self) -> Option<String> {
         match &self.status {
-            Status::ToDo(lacks) => {
-                let lacks: Vec<String> = lacks.iter().map(ToString::to_string).collect();
-                Some(format!(
-                    "The linter says when it is done. Until then:\n\n- {}",
-                    lacks.join("\n- ")
-                ))
-            }
+            Status::ToDo(lacks) => Some(format!(
+                "The linter says when it is done. Until then:\n\n- {}",
+                lacks.iter().join("\n- ")
+            )),
             Status::Holds if self.architect.role.phase() == Phase::Writing => Some(
                 "It is done, as far as the linter can tell: look whether it still is right."
                     .to_owned(),

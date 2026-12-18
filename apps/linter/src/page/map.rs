@@ -7,6 +7,7 @@ use anyhow::Result;
 use arch::{Arch, Linter};
 use graph::Ties;
 use host::{Places, Repository};
+use itertools::Itertools as _;
 use serde::Serialize;
 use spec::{Layers, Name, layer::Instance};
 use ts_rs::TS;
@@ -97,7 +98,7 @@ fn names(layers: Layers) -> Vec<String> {
 
 /// The name the page has for a layer: its own, after those of the layers around it.
 fn title<'a>(chain: impl IntoIterator<Item = &'a Name>) -> String {
-    chain.into_iter().map(Name::as_str).collect::<Vec<_>>().join(" / ")
+    chain.into_iter().map(Name::as_str).join(" / ")
 }
 
 #[cfg(test)]
