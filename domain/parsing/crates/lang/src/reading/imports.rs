@@ -4,7 +4,7 @@ use tree_sitter::Node;
 
 use super::{Declarations, Source, Tested};
 use crate::{
-    Bare, Given, Import, Path,
+    Bare, Given, Import, Name,
     language::{Capture, Match, Matches},
     specifier::Specifier,
 };
@@ -40,7 +40,7 @@ fn import(
         declaration: declarations.around(node),
         point: node.into(),
         gives: selection.gives(source, &specifier),
-        path: Path {
+        name: Name {
             text: specifier.path,
             member: selection.member.clone(),
             rooted: specifier.rooted,
@@ -95,7 +95,7 @@ impl Selection {
             (None, Bare::Inside) => Given::Declared,
             (None, Bare::First) => {
                 let text = parts.next().unwrap_or_default();
-                Given::Root(Path { text, member: self.member.clone(), rooted: specifier.rooted })
+                Given::Root(Name { text, member: self.member.clone(), rooted: specifier.rooted })
             }
         }
     }

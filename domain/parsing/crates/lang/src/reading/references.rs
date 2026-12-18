@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 use super::{Declarations, Source};
 use crate::{
-    Path, Reference, Sought, Span, Start,
+    Name, Reference, Sought, Span, Start,
     language::{Capture, Match, Matches},
 };
 
@@ -94,11 +94,11 @@ fn reference(
     let arity = imports.arity(&text);
     let text: String = imports.plain(&text).split_whitespace().collect();
     let (text, rooted) = imports.unrooted(text.trim_end_matches(imports.member()));
-    let path = Path { text: text.to_owned(), member: None, rooted };
+    let name = Name { text: text.to_owned(), member: None, rooted };
     Reference {
         declaration: declarations.around(node),
         point: node.into(),
-        path,
+        name,
         sought,
         start: Start::Inside,
         arity,
@@ -114,7 +114,7 @@ fn paths(source: Source, tokens: Node, declarations: &Declarations) -> Vec<Refer
         Reference {
             declaration: declarations.around(path[0]),
             point: path[0].into(),
-            path: Path { text, member: None, rooted: false },
+            name: Name { text, member: None, rooted: false },
             sought: Sought::Type,
             start: Start::Inside,
             arity: None,

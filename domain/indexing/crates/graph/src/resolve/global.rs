@@ -5,7 +5,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Given, Inheritance, Kind, Outer, Path, Root};
+use lang::{DeclarationId, Given, Inheritance, Kind, Outer, Root};
 
 use super::sight::{self, Sight};
 use super::{Qualified, Resolution, Resolver, Role, Site, Supertypes, Want};
@@ -30,7 +30,7 @@ pub(crate) fn look(
     resolver: &Resolver,
     site: Site,
     want: Want,
-    path: &Path,
+    path: &lang::Name,
 ) -> Option<(Name, Resolution)> {
     let mut found = find(resolver, &SourceMap::default(), site, want, path)?;
     if found.resolution.is_unknown() {
@@ -48,7 +48,7 @@ fn find<'a>(
     sources: &SourceMap<'a>,
     site: Site<'a>,
     want: Want,
-    path: &Path,
+    path: &lang::Name,
 ) -> Option<Qualified> {
     let parts = split(site, path);
     let first = parts.first()?;
@@ -151,7 +151,7 @@ fn inherited<'a>(
     let language = resolver.files.file(of.id).language.as_deref()?;
     let inherits = language.definition.imports.scope.inherited != Inheritance::Nothing;
     let types = inherits && want.role != Role::Path && of.syntax.kind.is_type();
-    let look = |site: Site<'a>, want: Want, path: &Path| {
+    let look = |site: Site<'a>, want: Want, path: &lang::Name| {
         find(resolver, sources, site, want, path)?.resolution.declaration()
     };
     types.then(|| Supertypes::of(resolver, of.id, &look).member(want, language, name)).flatten()
@@ -294,7 +294,7 @@ fn gives<'a>(resolver: &Resolver<'a>, from: &Declaration, name: &str) -> Option<
 }
 
 /// The parts of `path`, written at `site`, and what it picks out of where they lead.
-fn split(site: Site, path: &Path) -> Vec<String> {
+fn split(site: Site, path: &lang::Name) -> Vec<String> {
     let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator).into_iter();
     parts.chain(path.member.clone()).collect()

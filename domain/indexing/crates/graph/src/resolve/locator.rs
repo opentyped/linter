@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use itertools::Itertools as _;
-use lang::{DeclarationId, Here, Kind, Language, Path, Root};
+use lang::{DeclarationId, Here, Kind, Language, Root};
 use word::path::{parent, within};
 
 use super::{Export, Resolution, Resolver, Role, Site, Want, outside};
@@ -20,7 +20,7 @@ pub(crate) fn lead(
     resolver: &Resolver,
     site: Site,
     want: Want,
-    path: &Path,
+    path: &lang::Name,
     more: &[String],
 ) -> Resolution {
     let (modules, packages) = (&resolver.modules, &resolver.packages);
@@ -56,7 +56,7 @@ pub(crate) fn lead(
 /// Where `path`, at `site`, leads where it is of no module here: which package of the project
 /// it is of is certain, where what it names there is not, for what that package offers may be
 /// there only once it is built; else what is outside.
-fn unplaced(resolver: &Resolver, site: Site, path: &Path) -> Resolution {
+fn unplaced(resolver: &Resolver, site: Site, path: &lang::Name) -> Resolution {
     let (packages, file) = (&resolver.packages, site.files.file_of(site.from));
     let Some((own, _)) = packages.longest(site.language, file, &path.text) else {
         return Resolution::Outside(outside(packages, site, &path.text));
@@ -83,7 +83,7 @@ fn passed_on(resolver: &Resolver, own: u32, place: &Place) -> Resolution {
 
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
-pub(crate) fn file(resolver: &Resolver, site: Site, path: &Path) -> Option<u32> {
+pub(crate) fn file(resolver: &Resolver, site: Site, path: &lang::Name) -> Option<u32> {
     let imports = &site.language.definition.imports;
     let first = imports.split(&path.text, &imports.separator).into_iter().next()?;
     if imports.here == Here::Directory && imports.roots.contains_key(&first) {
@@ -280,7 +280,12 @@ fn deepest<'r>(
 /// The module of `modules` that `path`, a name written in code at `site`, leads to from the
 /// namespace it is in, where a declared namespace is a module; then `more` inside it. An import
 /// is from the root.
-fn near<'a>(modules: &'a Modules, site: Site, path: &Path, more: &[String]) -> Option<Place<'a>> {
+fn near<'a>(
+    modules: &'a Modules,
+    site: Site,
+    path: &lang::Name,
+    more: &[String],
+) -> Option<Place<'a>> {
     let imports = &site.language.definition.imports;
     let parts = imports.split(&path.text, &imports.separator);
     let rooted = path.rooted || parts.first().is_some_and(|one| imports.roots.contains_key(one));
@@ -297,7 +302,7 @@ pub(crate) fn locate<'a>(
     modules: &'a Modules,
     packages: &Packages,
     site: Site,
-    path: &Path,
+    path: &lang::Name,
     more: &[String],
 ) -> Option<Place<'a>> {
     let imports = &site.language.definition.imports;

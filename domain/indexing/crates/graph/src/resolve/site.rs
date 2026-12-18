@@ -1,6 +1,6 @@
 //! Where a name is written, as far as looking it up goes.
 
-use lang::{DeclarationId, Here, Import, Kind, Language, Path, Space, Start};
+use lang::{DeclarationId, Here, Import, Kind, Language, Name, Space, Start};
 use word::path::{join, parent};
 
 use crate::{Declaration, File, file::Files, named::Named, symbol::QualifiedMap};
@@ -62,7 +62,7 @@ impl<'a> Site<'a> {
     }
 
     /// The first part of `path`, as a member of the type around: none when it is local.
-    pub(crate) fn near(self, path: &Path) -> Option<String> {
+    pub(crate) fn near(self, path: &Name) -> Option<String> {
         let names = &self.language.definition.imports;
         let first = names.split(&path.text, names.member()).into_iter().next()?;
         (!self.files.is_local(self.from, Space::Value, &first, self.at)).then_some(first)

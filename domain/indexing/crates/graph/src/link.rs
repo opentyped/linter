@@ -106,7 +106,7 @@ fn found(resolver: &Resolver, at: u32) -> Vec<Option<Reference>> {
 fn find(resolver: &Resolver, language: &Language, named: Named) -> Option<Reference> {
     let site = Site::named(resolver.files, language, named);
     let from = resolver.files.declaration(named.declaration());
-    let (mut name, lead) = look(resolver, site, Want::named(named), named.path())?;
+    let (mut name, lead) = look(resolver, site, Want::named(named), named.name())?;
     let lead = if named.start() == Start::Given { Resolution::UNKNOWN } else { lead };
     if named.is_open() {
         name.text = [&name.text, site.language.definition.imports.member(), "*"].concat();

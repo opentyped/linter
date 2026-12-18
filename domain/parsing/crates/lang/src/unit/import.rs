@@ -1,7 +1,7 @@
 //! One thing a file imports.
 
 use super::{DeclarationId, Given, Numbered};
-use crate::{Path, Point};
+use crate::{Name, Point};
 
 /// One thing an import names, groups spread.
 #[derive(Clone, Debug)]
@@ -11,7 +11,7 @@ pub struct Import {
     /// Where the import starts.
     pub point: Point,
     /// What it imports, as written.
-    pub path: Path,
+    pub name: Name,
     /// What that makes known, and by which name.
     pub gives: Given,
     /// Whether it is test code, though what it is in is not.
@@ -28,17 +28,17 @@ impl Import {
     pub fn name(&self) -> Option<&str> {
         match &self.gives {
             Given::Name(name) => Some(name),
-            Given::Root(path) => Some(&path.text),
+            Given::Root(name) => Some(&name.text),
             Given::Declared | Given::Everything(_) => None,
         }
     }
 
     /// What the name it gives names: what it imports, or the module that starts with.
     #[must_use]
-    pub fn bound(&self) -> &Path {
+    pub fn bound(&self) -> &Name {
         match &self.gives {
-            Given::Root(path) => path,
-            Given::Name(_) | Given::Declared | Given::Everything(_) => &self.path,
+            Given::Root(name) => name,
+            Given::Name(_) | Given::Declared | Given::Everything(_) => &self.name,
         }
     }
 

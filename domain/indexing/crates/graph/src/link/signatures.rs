@@ -1,7 +1,7 @@
 //! The types the signatures of a file's declarations write, looked up: what a function takes and
 //! makes, and the type a member is of.
 
-use lang::{DeclarationId, Kind, Language, Param, Path, Span};
+use lang::{DeclarationId, Kind, Language, Param, Span};
 
 use crate::{
     Declaration, Name, ParamType, Reference, Target, Types,
@@ -81,7 +81,7 @@ fn kind(resolver: &Resolver, node: DeclarationId, name: &str) -> Option<Declarat
     let language = files.file(node).language.as_ref()?;
     let site = Site::new(files, node, language);
     let (name, rooted) = site.language.definition.imports.unrooted(name);
-    let path = Path { text: name.to_owned(), member: None, rooted };
+    let path = lang::Name { text: name.to_owned(), member: None, rooted };
     let (Name { text, .. }, lead) = look(resolver, site, Want::of(Role::Type), &path)?;
     // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
     let qualified = |node: &Declaration| {
