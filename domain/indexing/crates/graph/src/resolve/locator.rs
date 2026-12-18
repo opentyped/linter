@@ -370,7 +370,7 @@ fn packaged<'a>(
     let text = parts.join(&imports.separator);
     let (package, name) = packages.longest(site.language, site.files.file_of(site.from), &text)?;
     let after = imports.split(&text[name..], &imports.separator);
-    if let Some(files) = modules.offered(package, &after.join(&imports.separator)) {
+    if let Some(files) = modules.exported(package, &after.join(&imports.separator)) {
         let files = Some(files).filter(|files| !files.is_empty())?;
         return Some(Place { files: files.into(), rest: rest.to_vec() });
     }

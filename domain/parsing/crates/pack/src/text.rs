@@ -18,8 +18,7 @@ impl Text {
     }
 
     /// The line a byte `place` of the content is on: one past the end is on the last.
-    #[must_use]
-    pub fn line_of(&self, place: usize) -> Line {
+    pub(crate) fn line_of(&self, place: usize) -> Line {
         let place = place.min(self.content.len());
         Line::from(self.starts.partition_point(|start| *start <= place) as u32)
     }

@@ -46,8 +46,12 @@ impl Pack for Maven {
     }
 
     /// A module is taken from here when it is of that very version: a range may be any.
-    fn fits(version: Option<&str>, range: &str) -> Fit {
-        if range.contains(['[', '(', ',']) { Fit::Unknown } else { (version == Some(range)).into() }
+    fn fits(version: Option<&str>, requirement: &str) -> Fit {
+        if requirement.contains(['[', '(', ',']) {
+            Fit::Unknown
+        } else {
+            (version == Some(requirement)).into()
+        }
     }
 }
 

@@ -1,14 +1,17 @@
 mod fit;
 mod requirement;
 
-use crate::Version;
+pub use crate::guest::bindings::opentyped::packages::manifests::Version;
+pub use fit::Fit;
+pub use requirement::Requirement;
 
 impl Version {
     /// The one `text` says, without the blanks around it; none when nothing is left, or there is
     /// no text.
     #[must_use]
     pub fn written(text: Option<&str>) -> Option<Self> {
-        said(text).map(Self::Said)
+        let text = text.map(str::trim).filter(|text| !text.is_empty());
+        text.map(|text| Self::Said(text.to_owned()))
     }
 }
 
@@ -17,10 +20,4 @@ impl Default for Version {
     fn default() -> Self {
         Self::Unsaid
     }
-}
-
-/// `text` without the blanks around it; none when nothing is left, or there is no text.
-fn said(text: Option<&str>) -> Option<String> {
-    let text = text.map(str::trim).filter(|text| !text.is_empty());
-    text.map(str::to_owned)
 }

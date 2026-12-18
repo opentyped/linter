@@ -1,5 +1,7 @@
 //! Packages that are worked on together, and what they have from that.
 
+mod members;
+
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
@@ -7,7 +9,8 @@ use lang::Language;
 use word::path::parent;
 
 use crate::pack::manifests;
-use crate::{Linking, Offers, Pack, Reach, Replacement, Tree, members::Members};
+use crate::{Linking, Offers, Pack, Reach, Replacement, Tree};
+use members::Members;
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
 /// Paths are from the root.

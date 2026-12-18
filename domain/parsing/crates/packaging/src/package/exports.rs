@@ -32,7 +32,7 @@ impl Exports {
         Self { aliases: names.into_iter().map(alias).collect(), closed }
     }
 
-    /// Where `name` leads, when it is offered.
+    /// Where `name` leads, when it is exported.
     pub(crate) fn paths(&self, name: &str) -> Option<Vec<String>> {
         self.aliases.paths(name)
     }

@@ -1,6 +1,4 @@
-use std::path;
-
-use crate::{Subject, architect::Globs};
+use crate::architect::Globs;
 
 /// How an architect sees the code.
 #[derive(Clone, Copy, Debug)]
@@ -9,26 +7,4 @@ pub(crate) enum Sight<'a> {
     Tools,
     /// Only these files, and no tool.
     Files(&'a Globs),
-}
-
-impl Sight<'_> {
-    /// What it is told of how it sees the code of `subject`, in the repository at `root`.
-    pub(crate) fn describe(self, subject: &Subject, root: &path::Path) -> String {
-        let root = root.display();
-        match self {
-            Self::Tools => format!(
-                "The repository is at `{root}`: give that as `directory` to each tool. You work with the tools of \
-                 the MCP server `linter`, all of them. Read the code with them, and with nothing else: they know \
-                 what is declared where, what uses what, and what the spec says."
-            ),
-            Self::Files(reads) => {
-                format!(
-                    "You do not look at the code: what you make is to follow from what is asked, and not from what \
-                     there is. Of the repository at `{root}` you read {}, and nothing else; you use no tool of the MCP \
-                     server `linter`, and no other way to see the code.",
-                    reads.render(subject)
-                )
-            }
-        }
-    }
 }

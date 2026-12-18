@@ -97,7 +97,7 @@ impl Ancestry {
 fn nearest(manifests: &Map, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
     let around = |at: &WorkspaceId| {
         let one = &workspaces[*at];
-        one.path != path && manifests.speaks(one) && within(one.directory(), parent(path))
+        one.path != path && manifests.is_of_family(one) && within(one.directory(), parent(path))
     };
     let around: Vec<WorkspaceId> = workspaces.ids().filter(around).collect();
     let depth = |at: &WorkspaceId| workspaces[*at].directory().len();

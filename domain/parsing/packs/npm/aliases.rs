@@ -5,8 +5,8 @@
 use anyhow::Result;
 use pack::{
     Text,
+    alias::{Alias, Coverage, File, Location, Settings},
     json::{Document, Value},
-    mapping::{Alias, Coverage, File, Location, Mapping},
 };
 
 use crate::offered::leaves;
@@ -15,7 +15,7 @@ use crate::offered::leaves;
 const ASKER: &str = "${configDir}";
 
 /// `imports`: names only the package itself has.
-pub(crate) fn imports(text: &Text) -> Result<Mapping> {
+pub(crate) fn imports(text: &Text) -> Result<Settings> {
     let document = Document::strict(text)?;
     let aliases = document.root().at("imports").map(|all| {
         let rows = all.entries().map(|(key, value)| {
@@ -27,11 +27,11 @@ pub(crate) fn imports(text: &Text) -> Result<Mapping> {
         });
         rows.collect()
     });
-    Ok(Mapping { aliases, ..Mapping::default() })
+    Ok(Settings { aliases, ..Settings::default() })
 }
 
 /// `paths`, and what else says which files they are for.
-pub(crate) fn settings(text: &Text) -> Result<Mapping> {
+pub(crate) fn settings(text: &Text) -> Result<Settings> {
     let document = Document::jsonc(text)?;
     let document = document.root();
     let options = document.at("compilerOptions");
@@ -50,7 +50,7 @@ pub(crate) fn settings(text: &Text) -> Result<Mapping> {
     // A file, or the directory it is in.
     let refers =
         refers.map(|path| File::Beside(vec![path.to_owned(), format!("{path}/tsconfig.json")]));
-    Ok(Mapping {
+    Ok(Settings {
         extends: document.at("extends").into_iter().flat_map(texts).map(other).collect(),
         references: refers.collect(),
         base: option("baseUrl").and_then(Value::text).map(spot),
@@ -76,7 +76,7 @@ fn spot(path: &str) -> Location {
 fn located(path: &str, then: impl Fn(&str) -> String) -> Location {
     match path.strip_prefix(ASKER) {
         Some(rest) => Location::Asker(then(rest.trim_start_matches('/'))),
-        None => Location::File(then(path)),
+        None => Location::Writer(then(path)),
     }
 }
 
@@ -109,7 +109,7 @@ fn glob(path: &str) -> Location {
 mod tests {
     use pack::{
         Text,
-        mapping::{File, Location},
+        alias::{File, Location},
     };
 
     use super::{glob, imports, other, settings};
@@ -124,15 +124,15 @@ mod tests {
         assert_eq!(said.extends, [File::Beside(vec!["./base".into(), "./base.json".into()])]);
         assert_eq!(said.references.len(), 1);
         let include = said.coverage.include.unwrap_or_default();
-        assert_eq!(include, [Location::File("src/**/*".into())]);
+        assert_eq!(include, [Location::Writer("src/**/*".into())]);
         let aliases = said.aliases.unwrap_or_default();
-        let targets = [Location::Asker("src/*".into()), Location::File("./old/*".into())];
+        let targets = [Location::Asker("src/*".into()), Location::Writer("./old/*".into())];
         assert_eq!(aliases[0].targets, targets);
         assert_eq!(other("@a/b"), File::Package(vec!["@a/b/tsconfig.json".into()]));
         for (path, all) in
             [("./**", "./**/*"), (".", "./**/*"), ("a/", "a/**/*"), ("a/*.ts", "a/*.ts")]
         {
-            assert_eq!(glob(path), Location::File(all.into()));
+            assert_eq!(glob(path), Location::Writer(all.into()));
         }
         let broken = settings(&Text::from("{ \"a\": ")).err();
         assert!(broken.is_some_and(|error| error.to_string().contains("line 1")));
