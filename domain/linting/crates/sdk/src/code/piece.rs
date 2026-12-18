@@ -1,6 +1,6 @@
 use crate::{
     Line,
-    bindings::opentyped::linter::code::{self, Shape},
+    contract::opentyped::linter::code::{self, Shape},
     declaration::Id,
 };
 

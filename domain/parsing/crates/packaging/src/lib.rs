@@ -4,12 +4,14 @@
 pub mod alias;
 mod glob;
 mod manifest;
+mod manifests;
 mod pack;
 mod package;
 mod packages;
 mod project;
 mod source;
 mod tree;
+mod version;
 mod wildcard;
 mod workspace;
 mod workspaces;

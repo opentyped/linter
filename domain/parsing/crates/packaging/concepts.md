@@ -15,7 +15,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### Values
 
-- **Fit** (the contract's, given `and` in `manifest/fit.rs`): whether a version is one a requirement takes,
+- **Fit** (the contract's, given `and` in `version/fit.rs`): whether a version is one a requirement takes,
   `Yes | No | Unknown`, as a pack answers it; resolving asks the same of a replacement's version and of a
   `Linking`. Asked: `and(other)`, `No` when either is `No`, else `Unknown` when either is, else `Yes`. It carries
   no reason (see Decided).
@@ -29,7 +29,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   when it leads nowhere; and a list of them. Asked of the list: `paths(text)`, those of the one that fixes most of
   the text with the capture put for `*`, the first on a tie, or none when no alias is for it (which is not an
   empty list). What a package offers after its own name and what an alias file names are both Aliases.
-- **Relative** (`alias/relative.rs`): a path an alias file writes, as written, and what it is from: `Writer {
+- **alias::Path** (`alias/path.rs`): a path an alias file writes, as written, and what it is from: `Writer {
   directory, text } | Asker(text)` (`${configDir}`), made of the contract's `Location` and the writer's
   directory. Asked: `at(asker)`, from the writer's directory or the asking file's; `rebased(base, asker)`, the
   same with a writer's text taken from `base`.
@@ -61,13 +61,14 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### What one file says
 
-- The contract's records, made whole here: a manifest's record (`manifest/package.rs`) makes its paths from the
+- The contract's records, made whole here: a manifest's record (`manifest/record.rs`) makes its paths from the
   root (`root(directory)`: its source and program directories and the directories of what it takes; its entries
   and its parent stay as written, being followed where they are asked) and gives `stated()`, every Dependency it
   states: what it needs and the `by` of what it takes instead. A **Dependency** (`manifest/dependency.rs`) makes
   its own directory from the root; a **Name** (`manifest/name.rs`) gives its `text` where code calls the
-  dependency by one; a workspace's **Offers** (`manifest/offers.rs`) are iterated, known or partial, and say
-  whether they are whole. What the crate adds to the contract's records is under `manifest/`.
+  dependency by one; a workspace's **Offers** (`workspace/offers.rs`) are iterated, known or partial, and say
+  whether they are whole. What the crate adds to the contract's records is under what it is of: a manifest's
+  record, Dependency and Name under `manifest/`, Offers under `workspace/`, Fit under `version/`.
 - **Members** (`workspace/members.rs`): a workspace's globs in order, each including or excluding, its own directory first
   when it is one. Asked: `takes(manifest path, directory)`: the last glob that is the path written as it is, or
   matches the directory, decides; with none, no.
@@ -80,7 +81,7 @@ every Unknown), the code keeps the contract's, and says so under Decided.
 
 ### The project read, of one family
 
-- **manifest::Map** (`manifest/map.rs`): what each manifest of one family says, by its path, in file order, and
+- **ManifestMap** (`manifests.rs`): what each manifest of one family says, by its path, in file order, and
   the family's first language. Made by `read(tree, pack)`. Asked: `get(path)`; `above(path)`, the manifests it
   names as parents by their place, nearest first, as far as they are here and none comes again; `workspaces()`,
   those its manifests declare; `is_of_family(workspace)`; `in_directory(dir)`; `find_by_name(name)`;
@@ -109,9 +110,10 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   path from the root: its directory, `base`, `aliases`, its Coverage, and the Files it refers to, each with none of
   its own. A **Part** is one file of those it is made of: its path and the Settings the pack read. Made by
   `read(pack, tree, packages, path)`. Asked: `speakers(file)`, `paths(text)`.
-- **alias::FileMap** (`alias/map.rs`): the alias Files of one kind, by directory, the first name of the kind
+- **alias::Kind** (`alias/kind.rs`): the alias Files of one kind, by directory, the first name of the kind
   where a directory has several. Made by `read(pack, tree, packages, kind)`. Asked: `nearest(path)`.
-- **alias::Files** (`alias/files.rs`, public): the FileMaps one pack reads, for each kind in order. Asked:
+- **alias::Files** (`alias/files.rs`, public): the Kinds one pack reads, one for each of `Pack::alias_kinds`, in
+  order. Asked:
   `resolve(file, text, find)`, where `find` says what is at a path.
 - **Project** (`project.rs`, public): a project as its packs read it: its Packages, its Workspaces and the
   alias::Files of each family. Made by `read(tree, packs)`.
@@ -124,10 +126,10 @@ Project::read ─┬─ Packages ── Package ─┬─ the manifest's record 
                │                        ├─ WorkspaceId, Linking
                │                        └─ Language
                ├─ Workspaces ── Workspace ── Members ── Glob
-               └─ alias::Files ── FileMap ── alias::File ─┬─ Aliases, Coverage ── Glob
-                                                           └─ Part ── Settings, Relative
+               └─ alias::Files ── Kind ── alias::File ─┬─ Aliases, Coverage ── Glob
+                                                        └─ Part ── Settings, alias::Path
 built from: Tree, Pack
-through:    manifest::Map, Ancestry, Membership, source::resolve
+through:    ManifestMap, Ancestry, Membership, source::resolve
 ```
 
 ## 3. The order
@@ -137,37 +139,39 @@ through:    manifest::Map, Ancestry, Membership, source::resolve
 | 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `alias/aliases`, `alias/coverage` |
 | 1 from outside | Tree | `tree` |
 | 2 packs | Pack, Wasi, the contract | `pack`, `pack/contract` |
-| 3 what a file says | the record's root and stated, Dependency, Name, Offers, Fit · Relative · Members, Workspace, Workspaces, Exports | `manifest/package`, `manifest/dependency`, `manifest/name`, `manifest/offers`, `manifest/fit`, `alias/relative`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
-| 4 the project read | manifest::Map, Ancestry, Membership | `manifest/map`, `manifest/ancestry`, `manifest/membership` |
+| 3 what a file says | the record's root and stated, Dependency, Name, Offers, Fit · alias::Path · Members, Workspace, Workspaces, Exports | `manifest/record`, `manifest/dependency`, `manifest/name`, `workspace/offers`, `version/fit`, `alias/path`, `workspace/members`, `workspace`, `workspaces`, `package/exports` |
+| 4 the project read | ManifestMap, Ancestry, Membership | `manifests`, `manifest/ancestry`, `manifest/membership` |
 | 5 sources | `resolve` | `source` |
 | 6 packages | Package, Packages | `package`, `packages` |
-| 7 names | alias::File, Part, FileMap, alias::Files | `alias/file`, `alias/map`, `alias/files` |
+| 7 names | alias::File, Part, alias::Kind, alias::Files | `alias/file`, `alias/kind`, `alias/files` |
 | 8 the whole | Project | `project` |
 
 Each module uses only those of its own layer before it and of lower layers; there is no circle between files.
-`alias.rs` and `manifest.rs` only name what their directories hold. The circles the design names are broken as it
-says: Workspace knows nothing of manifests (Membership is above both); a manifest is read twice, alone and then
-with its parents' texts; inheriting is Ancestry's; resolving asks the Map and the Membership, and a Package is
-made from their answers; a replacement's source by name is found without replacing; alias Files ask Packages,
-never the other way; the Tree knows only paths and names.
+`alias.rs`, `manifest.rs` and `version.rs` only name what their directories hold: a parent file names its
+children, so what a child uses cannot be in it. `manifest/` holds a manifest's own on two layers: its record,
+Dependency and Name below ManifestMap, which reads them, and Ancestry and Membership above it, which ask it. The
+circles the design names are broken as it says: Workspace knows nothing of manifests (Membership is above both); a
+manifest is read twice, alone and then with its parents' texts; inheriting is Ancestry's; resolving asks the
+ManifestMap and the Membership, and a Package is made from their answers; a replacement's source by name is found
+without replacing; alias Files ask Packages, never the other way; the Tree knows only paths and names.
 
 ## 4. Main flows
 
 ```
 Project::read(tree, packs):
   for each family, its first pack:
-    manifests   = manifest::Map::read(tree, pack)
+    manifests   = ManifestMap::read(tree, pack)
     workspaces += manifests.workspaces(), then Workspace::read of each workspace file
     packages   += packages(manifests, workspaces, pack)
   aliases = for each family's pack: alias::Files::read(pack, tree, packages)
 
-manifest::Map::read(tree, pack):
+ManifestMap::read(tree, pack):
   texts = the files pack.manifest_name() names
   alone = each read with no texts above, made from the root
   again = each whose parents alone.above(path) are here, read again with their texts, nearest first
-  the Map is alone, with again put over it
+  the ManifestMap is alone, with again put over it
 
-Map::above(path):                               -- ends: each manifest is taken once
+ManifestMap::above(path):                       -- ends: each manifest is taken once
   follow Parent::At while the manifest there (or of the same file name in that directory, its name and
   version agreeing) is here, is not path, and was not taken
 
@@ -227,7 +231,7 @@ alias::File::read(path):
   references: each a File of its own, alone
 
 alias::Files::resolve(file, text, find):
-  for each kind's FileMap: the File of the nearest directory above the file that has one, else the next kind
+  for each Kind: the File of the nearest directory above the file that has one, else the next Kind
     speakers(file): itself, when it has no references or covers the file; else the references that cover it;
                     else all of them, when it has no aliases; else itself
     each speaker: the first of paths(text) where find has something; they must all be equal (itertools'
@@ -243,7 +247,7 @@ alias::Files::resolve(file, text, find):
 - **Parent** has three kinds, and a manifest may have none: each one arm of `above` or of Ancestry's end.
 - **Workspace** comes from two kinds of file, which differ only in where they are read.
 - **Alias kinds** are data: a list of names in the language file. alias::Files ask them in order.
-- **Relative**, **Fit**, **Linking** and Members' include or exclude are closed choices.
+- **alias::Path**, **Fit**, **Linking** and Members' include or exclude are closed choices.
 
 ## Decided
 
@@ -251,7 +255,7 @@ alias::Files::resolve(file, text, find):
   and `manifest` would say it reads manifests, which the packs do.
 - One word for alias files: `alias`, here and in the contract, whose interface is `aliases`, read through its
   world `aliaser` by `alias-file`; what one says is the contract's `Settings`. The crate's own are Alias,
-  Aliases, alias::File, Part, FileMap, alias::Files and `Pack::alias_kinds`.
+  Aliases, alias::File, Part, alias::Kind, alias::Path, alias::Files and `Pack::alias_kinds`.
 - Whether a version fits, whether a replacement holds and whether a workspace links are each the contract's
   `Fit`, given `and` here: the crate had its own `Answer` of the same three cases (the design's), turned case
   for case from the pack's.
@@ -297,3 +301,14 @@ alias::Files::resolve(file, text, find):
   `Linking::Unknown` have none, and nobody reads one.
 - Workspaces are found by path as a list finds (`find_by_path`): two families could read one file, so a path is
   not known to name one workspace. A package is got by path, the first there, as its users asked before.
+- Paths: each part is a sub-concept of the one before it. Fit is a version's (`version/fit.rs`, as the pack
+  crate has it); Offers a workspace's; the manifests of a family are `manifests.rs`, beside `packages.rs` and
+  `workspaces.rs`, and their type, which wraps a map by path, is ManifestMap. `pack/contract.rs` stays:
+  contract is the word for a WIT agreement. `source.rs` stays: Cargo's word for where a dependency comes from.
+  `pack.rs` stays until the word changes in every package at once.
+- Alias and Aliases stay in `alias/aliases.rs`, and the record in `manifest/record.rs`, not in `alias.rs` and
+  `manifest.rs` as the paths review asked: alias::File builds Aliases and Ancestry calls the record's `stated`,
+  so either in its parent file would be a circle between that file and its children.
+- alias::Kind is named for the kind of alias file it holds the files of, though it wraps a map by directory.
+- `File::speakers` keeps its name (`covering` was asked): the requirements say a file is spoken for, and when
+  no reference covers a file its speakers are the file itself, or all its references though none covers it.

@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Declaration, Filter, Finding, Path, Place, Programs, Repository, Setting, Verdict,
+    Declaration, Filter, Finding, Line, Path, Place, Programs, Repository, Setting, Verdict,
     code::{Piece, Shape},
     declaration::Kind,
 };
@@ -23,7 +23,8 @@ const NAMED: usize = 5;
 /// One function, and how heavy it is.
 struct Weight {
     name: String,
-    at: String,
+    path: Path,
+    line: Line,
     lines: u32,
     decisions: usize,
 }
@@ -46,7 +47,8 @@ fn check(setting: &Setting, place: &Place, repository: &Repository, _: &Programs
         }
         all.sort_by_key(|it| std::cmp::Reverse((it.decisions, it.lines)));
         let heaviest = all.iter().take(NAMED).map(|it| {
-            format!("`{}` at {}: {} lines, {} decisions", it.name, it.at, it.lines, it.decisions)
+            let Weight { name, path, line, lines, decisions } = it;
+            format!("`{name}` at {path}:{line}: {lines} lines, {decisions} decisions")
         });
         // The counts are in the hint: what was accepted stays known while they change.
         let message = format!("fewer than {most} in a hundred of its functions are slim");
@@ -77,7 +79,8 @@ fn weight(function: &Declaration, pieces: &[Piece], path: &Path) -> Weight {
     };
     Weight {
         name: function.symbol.name.clone(),
-        at: format!("{path}:{}", function.span.first),
+        path: path.clone(),
+        line: function.span.first,
         lines: function.span.lines,
         decisions: pieces.iter().filter(decides).count(),
     }

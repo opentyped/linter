@@ -1,3 +1,5 @@
+use crate::is_letter;
+
 /// Whether all of `text` matches `pattern`: `*` is any run of characters, `|` separates
 /// alternatives (`get_*|find_*`).
 #[must_use]
@@ -20,7 +22,7 @@ pub fn reaches(pattern: &str, start: &str) -> bool {
 /// Whether `text` has `word` by itself: `git` is in `run git add`, and not in `digit`.
 #[must_use]
 pub fn says(text: &str, word: &str) -> bool {
-    let part = |letter: Option<char>| letter.is_some_and(|it| it.is_alphanumeric() || it == '_');
+    let part = |letter: Option<char>| letter.is_some_and(is_letter);
     text.match_indices(word).any(|(at, _)| {
         let (before, after) = (&text[..at], &text[at + word.len()..]);
         !part(before.chars().next_back()) && !part(after.chars().next())

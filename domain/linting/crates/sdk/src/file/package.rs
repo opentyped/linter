@@ -1,4 +1,4 @@
-use crate::{Path, bindings::opentyped::linter::packages};
+use crate::{Path, contract::opentyped::linter::packages};
 
 /// The package a path is in: what the nearest manifest of its language above it makes of it.
 #[derive(Clone, Debug, PartialEq, Eq)]

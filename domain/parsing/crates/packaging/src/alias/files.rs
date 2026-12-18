@@ -4,18 +4,18 @@
 use anyhow::Result;
 use itertools::Itertools as _;
 
-use super::FileMap;
+use super::Kind;
 use crate::{Pack, Packages, Tree};
 
 /// The alias files of a project that one pack reads, for each kind of them in order.
-pub struct Files(Vec<FileMap>);
+pub struct Files(Vec<Kind>);
 
 impl Files {
     /// What those in `tree` say that `pack` reads. What they name in a package is looked for
     /// among `packages`.
     pub(crate) fn read(pack: &Pack, tree: Tree, packages: &Packages) -> Result<Self> {
         let kinds = pack.alias_kinds().iter();
-        kinds.map(|kind| FileMap::read(pack, tree, packages, kind)).collect::<Result<_>>().map(Self)
+        kinds.map(|names| Kind::read(pack, tree, packages, names)).collect::<Result<_>>().map(Self)
     }
 
     /// What `text`, named in the file at `path`, is: of what `find` has at the paths it may be at.

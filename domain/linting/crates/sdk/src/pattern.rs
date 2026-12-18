@@ -1,10 +1,10 @@
-//! Globs of words, and what they can name.
+//! Globs of words, and what they are matched against.
 
-mod named;
+mod subject;
 
 use std::fmt;
 
-pub use named::Named;
+pub use subject::Subject;
 
 /// Globs of words, as a spec writes them: `*` is any text, `|` either side of it. What `filter::Glob` is of
 /// paths, it is of names, packages and calls.
@@ -20,7 +20,7 @@ impl Pattern {
 
     /// The first of its globs that names `it`.
     #[must_use]
-    pub fn find(&self, it: &(impl Named + ?Sized)) -> Option<&str> {
+    pub fn find(&self, it: &(impl Subject + ?Sized)) -> Option<&str> {
         self.0.iter().map(String::as_str).find(|glob| it.is_named(glob))
     }
 }

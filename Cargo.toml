@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "packages/*", "domain/*/crates/*", "domain/parsing/packs/*", "domain/linting/rules/arch/*", "domain/linting/rules/code/*", "domain/linting/rules/repo/*", "domain/linting/rules/language/*/*"]
+members = ["apps/*", "packages/*", "domain/*/crates/*", "domain/parsing/packs/*", "domain/linting/rules/*/*"]
 default-members = ["apps/*"]
 resolver = "3"
 

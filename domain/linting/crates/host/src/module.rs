@@ -87,3 +87,58 @@ pub fn describe(engine: &Engine, wasm: &[u8]) -> Result<String> {
 fn told(error: &wasmtime::Error) -> anyhow::Error {
     anyhow!("{error:#}")
 }
+
+#[cfg(test)]
+mod tests {
+    use anyhow::Result;
+    use spec::Spec;
+    use wasmtime::Engine;
+    use wit_component::{ComponentEncoder, IndexType, StringEncoding};
+    use wit_parser::{ManglingAndAbi, Resolve};
+
+    use super::Module;
+
+    /// The contract, as rules are built from it.
+    const CONTRACT: &str = include_str!("../../../rule.wit");
+
+    /// Loads a rule that does nothing, built for `contract`.
+    fn load(contract: &str) -> Result<Module> {
+        let mut resolve = Resolve::default();
+        let package = resolve.push_str("rule.wit", contract)?;
+        let world = resolve.select_world(&[package], Some("rule"))?;
+        let mut core = wit_component::dummy_module(
+            &resolve,
+            world,
+            ManglingAndAbi::Standard32,
+            IndexType::I32,
+        );
+        wit_component::embed_component_metadata(
+            &mut core,
+            &resolve,
+            world,
+            StringEncoding::UTF8,
+            false,
+        )?;
+        let wasm = ComponentEncoder::default().module(&core)?.validate(true).encode()?;
+        let spec: Spec = r#"rule "nothing" "nothing.wasm""#.parse()?;
+        Module::load(&Engine::default(), &spec.rules()[0], &wasm)
+    }
+
+    #[test]
+    fn a_rule_built_for_this_contract_loads() -> Result<()> {
+        load(CONTRACT)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_rule_built_for_another_version_is_refused_as_such() {
+        // Rules built before its records were renamed: they ask for what is no longer there.
+        let (this, rest) = CONTRACT.split_once('\n').unwrap();
+        let before = "package opentyped:linter@0.2.0;";
+        assert_ne!(this, before);
+        let old = format!("{before}\n{rest}");
+        let error = format!("{:#}", load(&old).err().unwrap());
+        let said = "rule `nothing` was built for another version of the linter";
+        assert!(error.starts_with(said), "{error}");
+    }
+}

@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use crate::{Refusal, bindings::opentyped::linter::code::Kind};
+use crate::{Refusal, contract::opentyped::linter::code::Kind};
 
 /// Kinds of declaration as a spec writes them, joined by `|`: `struct|enum`.
 #[derive(Clone, Debug, PartialEq, Eq)]

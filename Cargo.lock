@@ -1301,6 +1301,8 @@ dependencies = [
  "ts-rs",
  "wasmtime",
  "wasmtime-wasi",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
  "word",
 ]
 
@@ -2857,6 +2859,7 @@ name = "rule-unused"
 version = "0.1.3"
 dependencies = [
  "sdk",
+ "word",
 ]
 
 [[package]]
@@ -3390,6 +3393,7 @@ dependencies = [
  "sha2",
  "sqlite-vec",
  "strum",
+ "word",
 ]
 
 [[package]]

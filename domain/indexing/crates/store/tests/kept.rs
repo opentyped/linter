@@ -214,16 +214,16 @@ fn what_is_asked_is_answered() -> Result<()> {
         maybe.into_iter().map(|it| (it.by, it.line.into())).collect::<Vec<(Declaration, u32)>>(),
         [(save.clone(), 2)]
     );
-    let reached = store.reach().find_dependents(&save, 3)?;
+    let reached = store.dependents().find_of(&save, 3)?;
     assert_eq!(
         reached.into_iter().map(|it| (it.declaration, it.depth)).collect::<Vec<_>>(),
         [(pay, 1)]
     );
     // A file of tests is among its own tests; and who calls by name alone is only among those it may be.
-    let reach = store.reach();
-    assert_eq!(reach.find_tests(&["bank.x".to_owned()])?, ["bank.x"]);
-    assert!(reach.find_tests(&["shop.x".to_owned()])?.is_empty());
-    assert_eq!(reach.find_tests_mentioning(&["shop.x".to_owned()])?, ["bank.x"]);
+    let dependents = store.dependents();
+    assert_eq!(dependents.find_tests(&["bank.x".to_owned()])?, ["bank.x"]);
+    assert!(dependents.find_tests(&["shop.x".to_owned()])?.is_empty());
+    assert_eq!(dependents.find_tests_mentioning(&["shop.x".to_owned()])?, ["bank.x"]);
     let copy = place.join("b.db");
     store.copy(&copy)?;
     assert_eq!(Store::open(&copy)?.declarations().get_named("save")?, save);

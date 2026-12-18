@@ -62,8 +62,3 @@ impl Name {
         ends.chain([text.len()]).map(|end| end as u32).collect()
     }
 }
-
-/// Whether `letter` may be in a name.
-pub(crate) fn is_letter(letter: char) -> bool {
-    letter.is_alphanumeric() || letter == '_'
-}

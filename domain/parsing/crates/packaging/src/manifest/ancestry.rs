@@ -4,7 +4,7 @@ use std::iter;
 
 use word::path::{parent, within};
 
-use super::Map;
+use crate::manifests::ManifestMap;
 use crate::pack::manifests;
 use crate::{
     Dependency, Name, Offer, Parent, Purpose, Requirement, Source, WorkspaceId, Workspaces,
@@ -21,7 +21,7 @@ pub(crate) struct Ancestry {
 
 impl Ancestry {
     /// What the manifest at `path`, of `manifests`, inherits from of `workspaces`.
-    pub(crate) fn of(path: &str, manifests: &Map, workspaces: &Workspaces) -> Self {
+    pub(crate) fn of(path: &str, manifests: &ManifestMap, workspaces: &Workspaces) -> Self {
         let above = manifests.above(path);
         let last = above.last().copied().unwrap_or(path);
         let parent = manifests.get(last).and_then(|one| one.inherits.as_ref());
@@ -94,7 +94,7 @@ impl Ancestry {
 
 /// The workspaces of the family of `manifests` in the nearest directory above the manifest at
 /// `path` that has one, but its own.
-fn nearest(manifests: &Map, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
+fn nearest(manifests: &ManifestMap, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
     let around = |at: &WorkspaceId| {
         let one = &workspaces[*at];
         one.path != path && manifests.is_of_family(one) && within(one.directory(), parent(path))

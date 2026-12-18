@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    contract::opentyped::linter::files::{Host, Place},
+    contract::opentyped::linter::files::{Host, Instance},
     places::Places,
     repository::Repository,
 };
@@ -42,9 +42,9 @@ impl Host for Files {
         }
     }
 
-    fn places(&mut self, path: String) -> Vec<Place> {
+    fn instances(&mut self, path: String) -> Vec<Instance> {
         let Repository { spec, graph, .. } = &*self.repository;
         let instances = self.places.place(spec, graph, &path).into_iter();
-        instances.map(Place::from).collect()
+        instances.map(Instance::from).collect()
     }
 }

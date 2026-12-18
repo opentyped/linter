@@ -41,7 +41,7 @@ fn examples_are_found_wrong() -> Result<()> {
 #[test]
 fn what_runs_programs_can_be_left_out() -> Result<()> {
     let cache = Cache::locate()?;
-    for rule in rules(Path::new("domain/linting/rules/language"))? {
+    for rule in rules(Path::new("domain/linting/rules/tool"))? {
         let (place, _) = apart("unasked", &rule)?;
         let arch = Arch::open(&place, &cache)?;
         arch.save(&arch.pin(&DigestMap::default())?)?;

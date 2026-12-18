@@ -7,7 +7,7 @@ use spec::layer;
 
 use self::opentyped::linter::{
     code::{Kind, Shape},
-    files::{Level, Place},
+    files::{Instance, Level},
     packages::{Dependency, Purpose, Source, Version},
 };
 
@@ -49,11 +49,11 @@ twin!(graph::Shape => Shape: Branch, Arm, Match, Loop, Closure, Call, Return, Li
 twin!(layer::Level => Level: Std, External, Domain, Entrypoint);
 twin!(packaging::Purpose => Purpose: Use, Build, Peer, Development, Indirect);
 
-impl From<layer::Instance> for Place {
+impl From<layer::Instance> for Instance {
     fn from(instance: layer::Instance) -> Self {
         Self {
             layer: instance.layer.to_string(),
-            instance: instance.path.into(),
+            path: instance.path.into(),
             level: instance.level.map(Level::from),
         }
     }

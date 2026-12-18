@@ -1,4 +1,4 @@
-use crate::{Path, bindings::opentyped::linter::code, pattern::Named};
+use crate::{Path, contract::opentyped::linter::code, pattern::Subject};
 
 /// Where a name leads.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl Target {
 }
 
 /// A glob names the package from outside it leads to.
-impl Named for Target {
+impl Subject for Target {
     fn is_named(&self, glob: &str) -> bool {
         self.package().is_some_and(|package| package.is_named(glob))
     }

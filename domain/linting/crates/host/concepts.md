@@ -181,7 +181,7 @@ places.place(spec, graph, path): places.of(path's number) for a file of graph; e
 Files, asked by a rule:
   is_known(p) = p is a file in a language;           exists(p) = p is a file, or one arch.spec ignores
   unit(p) = p's directory ("." at the root) when p's language makes all files of a directory one module, else p
-  places(p) = places.place(spec, graph, p)
+  instances(p) = places.place(spec, graph, p)
 
 Code, asked by a rule:
   declarations(file), members(declaration): the declarations that are no test, with the graph's numbers

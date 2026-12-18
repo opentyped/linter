@@ -1,16 +1,20 @@
 //! What is at a path of the repository.
 
 mod home;
+mod instance;
+mod instances;
 mod package;
 
 use std::{fs, io::ErrorKind};
 
 pub use home::Home;
+pub use instance::Instance;
+pub use instances::Instances;
 pub use package::Package;
 
 use crate::{
-    Instances, Path, Refusal,
-    bindings::opentyped::linter::{files, packages},
+    Path, Refusal,
+    contract::opentyped::linter::{files, packages},
 };
 
 /// What is at one path of the repository, a directory being a file as Unix has it.
@@ -36,7 +40,7 @@ impl File {
             path: path.clone(),
             exists: files::exists(text),
             is_code: files::is_known(text),
-            instances: Instances::from(files::places(text)),
+            instances: Instances::from(files::instances(text)),
             package: packages::packaged(text).map(Package::from),
         }
     }
@@ -61,6 +65,7 @@ impl File {
     ///
     /// When it cannot be read.
     pub fn text(&self) -> Result<Option<String>, Refusal> {
+        // The linter gives a rule the repository at `/`, to read and no more.
         match fs::read_to_string(std::path::Path::new("/").join(self.path.text())) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == ErrorKind::InvalidData => Ok(None),

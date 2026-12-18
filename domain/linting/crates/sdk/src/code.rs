@@ -1,17 +1,15 @@
 //! What a file in a language declares, names and is made of.
 
-mod languages;
 mod piece;
 mod pieces;
 
-pub use languages::Languages;
 pub use piece::Piece;
 pub use pieces::Pieces;
 
-pub use crate::bindings::opentyped::linter::code::Shape;
+pub use crate::contract::opentyped::linter::code::Shape;
 use crate::{
     Declaration, Path, Reference, Refusal,
-    bindings::opentyped::linter::code::{self, Kind},
+    contract::opentyped::linter::code::{self, Kind},
 };
 
 /// One file as the linter reads its language, test code left out. A file in no language has nothing of it.

@@ -1,7 +1,7 @@
-use crate::{Layer, Path, bindings::Request};
+use crate::{Layer, Path, contract::Request};
 
 /// The part of the spec where a line is, and the files there.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Place {
     /// The layer it is in: none at the top of the spec.
     pub layer: Layer,

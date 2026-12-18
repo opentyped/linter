@@ -21,16 +21,14 @@
 //! [`Pattern`] the names, packages and calls its words name. What the rule's file starts with, in `//!`, is what
 //! `linter describe` says of it: its name, what it is for, and a block of `kdl` with how a spec says it.
 
-#[doc(hidden)]
-pub mod bindings;
 pub mod code;
+#[doc(hidden)]
+pub mod contract;
 pub mod declaration;
 pub mod dependency;
 pub mod file;
 mod filter;
 mod finding;
-mod instance;
-mod instances;
 pub mod layer;
 mod line;
 pub mod manifest;
@@ -40,7 +38,7 @@ mod place;
 pub mod programs;
 pub mod reference;
 mod refusal;
-mod repository;
+pub mod repository;
 mod rule;
 mod verdict;
 
@@ -52,8 +50,6 @@ pub use doc::about;
 pub use file::File;
 pub use filter::Filter;
 pub use finding::Finding;
-pub use instance::Instance;
-pub use instances::Instances;
 pub use layer::Layer;
 pub use line::Line;
 pub use manifest::Manifest;

@@ -10,8 +10,8 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, Package, Packages, Reference, Workspaces, file::File, link, module::Modules,
-    package, signature, unit::Units,
+    Declaration, Package, Packages, Reference, Workspaces, declaration, file::File, linking,
+    module::Modules, package, unit::Units,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -112,7 +112,7 @@ impl Graph {
         let nodes = self.declarations_of(&self.files[node.file as usize]).iter();
         let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
         let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
-        signature::line(&node.syntax, parts)
+        declaration::signature::line(&node.syntax, parts)
     }
 
     /// What `node` is in, innermost first.
@@ -154,7 +154,7 @@ impl From<Code> for Graph {
             exports: &exports,
             namespaces: &namespaces,
         };
-        let found = link::link(units, modules, &packages, &aliases);
+        let found = linking::link(units, modules, &packages, &aliases);
         for (at, (references, types)) in found.into_iter().enumerate() {
             let first = graph.references.len() as u32;
             graph.references.extend(references);

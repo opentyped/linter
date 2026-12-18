@@ -4,12 +4,12 @@ mod aliases;
 mod coverage;
 mod file;
 mod files;
-mod map;
-mod relative;
+mod kind;
+mod path;
 
 pub(crate) use aliases::{Alias, Aliases};
 pub(crate) use coverage::Coverage;
 pub(crate) use file::File;
 pub use files::Files;
-pub(crate) use map::FileMap;
-pub(crate) use relative::Relative;
+pub(crate) use kind::Kind;
+pub(crate) use path::Path;

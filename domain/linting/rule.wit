@@ -1,16 +1,16 @@
-package opentyped:linter@0.2.0;
+package opentyped:linter@0.3.0;
 
 /// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
 interface files {
     /// How general a layer is, the most general first.
     enum level { std, external, domain, entrypoint }
 
-    /// Where a file belongs, at one depth of the layers.
-    record place {
+    /// An instance of a layer that a file is in, at one depth of the layers.
+    record instance {
         layer: string,
         /// The directory or file the layer's path matched. A file that its language has be one
         /// with the directory of its name is without what it ends in.
-        instance: string,
+        path: string,
         /// As it says, or as the layer around it; nothing when neither does.
         level: option<level>,
     }
@@ -23,8 +23,8 @@ interface files {
     /// What a file is one module with: its directory, where a language has all files of one be that; itself
     /// otherwise.
     unit: func(path: string) -> string;
-    /// The layers a file is in, outermost first.
-    places: func(path: string) -> list<place>;
+    /// The instances of the layers a file is in, outermost first.
+    instances: func(path: string) -> list<instance>;
 }
 
 /// What a rule may ask of the code in them.
@@ -151,8 +151,8 @@ interface code {
     variant target {
         /// A file of the project.
         file(string),
-        /// All of something that is in several files of it, as a namespace: one file for each place
-        /// in the layers it is in. Only what holds for every one of them is certain.
+        /// All of something that is in several files of it, as a namespace: one file for each
+        /// innermost instance of a layer it is in. Only what holds for every one of them is certain.
         several(list<string>),
         /// A package from outside it that its manifest names.
         external(string),
