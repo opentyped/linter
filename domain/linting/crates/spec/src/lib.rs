@@ -4,6 +4,7 @@
 mod add;
 mod chain;
 mod check;
+mod claim;
 mod description;
 mod digest;
 mod digests;
@@ -15,7 +16,6 @@ mod form;
 mod glob;
 mod globs;
 mod glossary;
-mod instance;
 mod layer;
 mod layers;
 mod line;

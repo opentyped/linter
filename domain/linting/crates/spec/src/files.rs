@@ -10,9 +10,7 @@ impl Files {
     /// Whether `glob` matches where a layer could hold one of them.
     #[must_use]
     pub fn matched_by(&self, glob: &Glob) -> bool {
-        self.0
-            .iter()
-            .any(|file| file.instances().iter().any(|instance| glob.matches(&instance.tried)))
+        self.0.iter().any(|file| file.claims().iter().any(|claim| glob.matches(&claim.tried)))
     }
 
     /// Each, in order.

@@ -33,18 +33,18 @@ impl<'a> Layers<'a> {
     }
 
     fn place_below(self, file: &File, base: &Path) -> Vec<Place> {
-        let Some((layer, instance)) =
+        let Some((layer, claim)) =
             self.0.iter().find_map(|layer| Some((layer, layer.claim(file)?)))
         else {
             return Vec::new();
         };
         let place = Place {
             layer: layer.name().clone(),
-            instance: base.join(&instance.path),
+            instance: base.join(&claim.path),
             level: layer.level(),
         };
         let inner = file
-            .within(&instance)
+            .within(&claim)
             .map(|below| Self(layer.inner()).place_below(&below, &place.instance));
         once(place).chain(inner.into_iter().flatten()).collect()
     }
@@ -62,12 +62,12 @@ impl<'a> Layers<'a> {
 
     fn overlap(self, file: &File, around: &Chain) -> Option<(Chain, Chain)> {
         let mut claims = self.0.iter().filter_map(|layer| Some((layer, layer.claim(file)?)));
-        let (first, instance) = claims.next()?;
+        let (first, claim) = claims.next()?;
         let chain = around.plus(first.name());
         if let Some((second, _)) = claims.next() {
             return Some((chain, around.plus(second.name())));
         }
-        Self(first.inner()).overlap(&file.within(&instance)?, &chain)
+        Self(first.inner()).overlap(&file.within(&claim)?, &chain)
     }
 
     /// The paths of these layers, and of those inside them, that claim none of `files`. Each layer is taken as if it
@@ -88,7 +88,7 @@ impl<'a> Layers<'a> {
                 files.into_iter().filter_map(|file| Some((file, layer.claim(file)?))).collect();
             if !claims.is_empty() {
                 let below: Files =
-                    claims.iter().filter_map(|(file, instance)| file.within(instance)).collect();
+                    claims.iter().filter_map(|(file, claim)| file.within(claim)).collect();
                 all.extend(Self(layer.inner()).unmatched_in(&below, &chain));
             }
         }

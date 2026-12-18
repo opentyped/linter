@@ -1,4 +1,4 @@
-use crate::{instance::Instance, path::Path};
+use crate::{claim::Claim, path::Path};
 
 /// A file to be placed in layers, of one of two kinds.
 #[derive(Clone, Debug)]
@@ -18,34 +18,34 @@ impl File {
         }
     }
 
-    /// Where a layer may hold it, the shortest first: each directory it is in, then the directory of its stem
+    /// What a layer may claim of it, the shortest first: each directory it is in, then the directory of its stem
     /// when it is one with that, then itself. A file of no path has none.
-    pub(crate) fn instances(&self) -> Vec<Instance> {
+    pub(crate) fn claims(&self) -> Vec<Claim> {
         let path = self.path();
         if path.is_root() {
             return Vec::new();
         }
-        let directory = |directory: Path| Instance {
+        let directory = |directory: Path| Claim {
             below: path.below(&directory),
             tried: directory.clone(),
             path: directory,
         };
-        let mut all: Vec<Instance> = path.directories().map(directory).collect();
+        let mut all: Vec<Claim> = path.directories().map(directory).collect();
         let own = match self {
             Self::Plain(_) => path.clone(),
             Self::Stem(_) => {
                 let stem = path.stem();
-                all.push(Instance { tried: stem.clone(), path: stem.clone(), below: None });
+                all.push(Claim { tried: stem.clone(), path: stem.clone(), below: None });
                 stem
             }
         };
-        all.push(Instance { tried: path.clone(), path: own, below: None });
+        all.push(Claim { tried: path.clone(), path: own, below: None });
         all
     }
 
-    /// The same kind of file, at its path below `instance`; nothing when it is the instance itself.
-    pub(crate) fn within(&self, instance: &Instance) -> Option<Self> {
-        let below = instance.below.clone()?;
+    /// The same kind of file, at its path below the instance of `claim`; nothing when it is the instance itself.
+    pub(crate) fn within(&self, claim: &Claim) -> Option<Self> {
+        let below = claim.below.clone()?;
         Some(match self {
             Self::Plain(_) => Self::Plain(below),
             Self::Stem(_) => Self::Stem(below),
