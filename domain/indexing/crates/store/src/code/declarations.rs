@@ -52,20 +52,28 @@ fn qualified(graph: &Graph, node: &graph::Declaration) -> String {
 }
 
 /// What `own` may name, as declared, in the file at `path` where that is not empty: what begins on that line,
-/// where it is a number, and else what is called so, or by its last part after a `.`. Never files or impls.
+/// where it is a number, and else what is called so, or by its last part after a `.`; then its qualified name is
+/// `own`, or ends in it after a `.`. Never files or impls.
 fn named(path: &str, own: &str) -> SelectStatement {
+    let column = |column: DeclarationColumn| Expr::col((DeclarationColumn::Table, column));
     let is_called = own.parse::<u32>().map_or_else(
         |_| {
             // A name may have a dot of its own.
             let last = own.rsplit_once('.').map_or(own, |(_, last)| last);
-            Expr::col((DeclarationColumn::Table, DeclarationColumn::Name)).is_in([own, last])
+            column(DeclarationColumn::Name).is_in([own, last])
         },
-        |line| Expr::col((DeclarationColumn::Table, DeclarationColumn::First)).eq(line),
+        |line| column(DeclarationColumn::First).eq(line),
     );
+    // `let.save` is not `Wallet.save`: a qualified name ends in a name after a dot.
+    let tail = format!(".{own}");
+    let from_end = Expr::val(0).sub(Func::char_length(tail.as_str()));
+    let end = Func::cust("substr").arg(column(DeclarationColumn::Qualified)).arg(from_end);
+    let is_own = column(DeclarationColumn::Qualified).eq(own).or(Expr::expr(end).eq(tail));
     let is_container = |kind| Declarations::CONTAINERS.contains(&kind);
     let mut query = query();
     query
         .and_where(is_called)
+        .and_where_option(own.contains('.').then_some(is_own))
         .and_where(declaration::is_kind(DeclarationColumn::Table, is_container).not())
         .and_where_option((!path.is_empty()).then(|| is_in(path)))
         .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
@@ -128,13 +136,6 @@ impl Declarations<'_> {
             .read(|on| Ok((rows(on, &file, read)?.pop(), rows(on, &named(path, own), read)?)))?;
         if let Some(file) = file {
             return Ok(file);
-        }
-        if own.contains('.') {
-            let is_own = |qualified: &str| {
-                let rest = qualified.strip_suffix(own);
-                rest.is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
-            };
-            found.retain(|one| is_own(&one.qualified));
         }
         match found.len() {
             0 => bail!("`{name}` is nothing that is declared here"),
