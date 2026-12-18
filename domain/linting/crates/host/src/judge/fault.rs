@@ -75,10 +75,11 @@ impl<'a> Fault<'a> {
 
     /// The paths of the layers of `spec` where no file of `layout` is.
     pub(crate) fn empty_layer_paths(spec: &'a Spec, layout: &Layout) -> Vec<Self> {
-        let vacancies = spec.layers().vacancies(layout.files()).into_iter();
-        vacancies
-            .map(|Vacancy { layer, glob }| Self::EmptyLayerPath { layer, path: glob.as_str() })
-            .collect()
+        let layers = spec.layers();
+        let fault = |Vacancy { layer, glob }: Vacancy<'a>| {
+            Some(Self::EmptyLayerPath { layer: layers.get(&layer)?, path: glob.as_str() })
+        };
+        layers.vacancies(layout.files()).into_iter().filter_map(fault).collect()
     }
 
     /// The `ignore` globs of `spec` that match no file `graph` leaves out, and its `tests`

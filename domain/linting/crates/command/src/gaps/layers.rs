@@ -19,9 +19,12 @@ pub(super) fn unchecked(spec: &Spec) -> Vec<String> {
 
 /// Each path of a layer of `spec` that no file of `layout` is in: `idle nowhere/* (arch.spec:23)`.
 pub(super) fn vacancies(spec: &Spec, layout: &Layout) -> Vec<String> {
-    let line =
-        |Vacancy { layer, glob }: Vacancy| format!("{} {glob} ({})", layer.name(), layer.line());
-    spec.layers().vacancies(layout.files()).into_iter().map(line).collect()
+    let layers = spec.layers();
+    let line = |Vacancy { layer, glob }: Vacancy| {
+        let layer = layers.get(&layer)?;
+        Some(format!("{} {glob} ({})", layer.name(), layer.line()))
+    };
+    layers.vacancies(layout.files()).into_iter().filter_map(line).collect()
 }
 
 /// Each layer of `spec` that `holds`, outermost first, as its chain names it, with its line.

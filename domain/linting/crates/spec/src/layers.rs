@@ -75,16 +75,22 @@ impl<'a> Layers<'a> {
     /// instances; inside one that claims none, nothing is told.
     #[must_use]
     pub fn vacancies(self, files: &Files) -> Vec<Vacancy<'a>> {
+        self.vacancies_in(files, &Chain::default())
+    }
+
+    /// The same, of these layers inside those of `around`.
+    fn vacancies_in(self, files: &Files, around: &Chain) -> Vec<Vacancy<'a>> {
         let mut all = Vec::new();
         for layer in self.0 {
+            let chain = around.plus(layer.name());
             let vacant = layer.globs().into_iter().filter(|glob| !files.matched_by(glob));
-            all.extend(vacant.map(|glob| Vacancy { layer, glob }));
+            all.extend(vacant.map(|glob| Vacancy { layer: chain.clone(), glob }));
             let claims: Vec<_> =
                 files.into_iter().filter_map(|file| Some((file, layer.claim(file)?))).collect();
             if !claims.is_empty() {
                 let below: Files =
                     claims.iter().filter_map(|(file, claim)| file.within(claim)).collect();
-                all.extend(Self(layer.inner()).vacancies(&below));
+                all.extend(Self(layer.inner()).vacancies_in(&below, &chain));
             }
         }
         all
