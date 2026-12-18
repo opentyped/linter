@@ -7,7 +7,7 @@ use word::path::{along, parent, starts};
 
 use crate::pack::mapper::opentyped::packages::mappings::{self as said, File};
 use crate::{
-    Pack, Package, Project,
+    Pack, Package, Tree,
     alias::{Alias, Aliases},
     coverage::Coverage,
     glob::Glob,
@@ -36,20 +36,15 @@ struct Layer {
 impl Config {
     /// What the alias file at `path` says, with what it extends and what it refers to. What it
     /// names in a package is looked for among `packages`.
-    pub(crate) fn read(
-        pack: &Pack,
-        project: Project,
-        packages: &[Package],
-        path: &str,
-    ) -> Result<Self> {
+    pub(crate) fn read(pack: &Pack, tree: Tree, packages: &[Package], path: &str) -> Result<Self> {
         let alone = |path: &str| -> Result<(Self, Layer)> {
-            let own = Layer::read(pack, project, path)?;
-            let extended = own.extended(pack, project, packages, &mut vec![path.to_owned()])?;
+            let own = Layer::read(pack, tree, path)?;
+            let extended = own.extended(pack, tree, packages, &mut vec![path.to_owned()])?;
             Ok((Self::of(path, &own, &extended)?, own))
         };
         let (config, own) = alone(path)?;
         let references =
-            own.said.references.iter().filter_map(|one| meant(project, packages, path, one));
+            own.said.references.iter().filter_map(|one| meant(tree, packages, path, one));
         let references = references.map(|one| Ok(alone(&one)?.0)).collect::<Result<_>>()?;
         Ok(Self { references, ..config })
     }
@@ -124,9 +119,9 @@ impl Config {
 
 impl Layer {
     /// What the alias file at `path` says.
-    fn read(pack: &Pack, project: Project, path: &str) -> Result<Self> {
+    fn read(pack: &Pack, tree: Tree, path: &str) -> Result<Self> {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let said = pack.mapping(name, &project.text(path)?).with_context(|| path.to_owned())?;
+        let said = pack.mapping(name, &tree.text(path)?).with_context(|| path.to_owned())?;
         Ok(Self { path: path.to_owned(), said })
     }
 
@@ -135,19 +130,19 @@ impl Layer {
     fn extended(
         &self,
         pack: &Pack,
-        project: Project,
+        tree: Tree,
         packages: &[Package],
         seen: &mut Vec<String>,
     ) -> Result<Vec<Self>> {
         let mut layers = Vec::new();
         let extends = self.said.extends.iter().rev();
-        for other in extends.filter_map(|one| meant(project, packages, &self.path, one)) {
+        for other in extends.filter_map(|one| meant(tree, packages, &self.path, one)) {
             if seen.contains(&other) {
                 continue;
             }
-            let layer = Self::read(pack, project, &other)?;
+            let layer = Self::read(pack, tree, &other)?;
             seen.push(other);
-            let more = layer.extended(pack, project, packages, seen)?;
+            let more = layer.extended(pack, tree, packages, seen)?;
             seen.pop();
             layers.push(layer);
             layers.extend(more);
@@ -165,10 +160,10 @@ impl Layer {
     }
 }
 
-/// The file of `project` that the alias file at `path` means by `file`. One of a package from
+/// The file of `tree` that the alias file at `path` means by `file`. One of a package from
 /// outside is not there.
-fn meant(project: Project, packages: &[Package], path: &str, file: &File) -> Option<String> {
-    let here = |path: &String| project.has(path);
+fn meant(tree: Tree, packages: &[Package], path: &str, file: &File) -> Option<String> {
+    let here = |path: &String| tree.has(path);
     match file {
         File::Beside(paths) => paths.iter().map(|one| along(parent(path), one)).find(here),
         File::Package(names) => names.iter().find_map(|name| {

@@ -7,7 +7,7 @@ use lang::Language;
 use word::path::parent;
 
 use crate::pack::opentyped::packages::manifests;
-use crate::{Pack, Project, contract, members::Members};
+use crate::{Pack, Tree, contract, members::Members};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
 #[derive(Clone, Debug)]
@@ -23,8 +23,8 @@ pub struct Workspace {
 
 impl Workspace {
     /// What the workspace file at `path` says, `pack` reading it.
-    pub(crate) fn read(project: Project, pack: &Pack, path: &str) -> Result<Self> {
-        let says = pack.workspace(&project.text(path)?).with_context(|| path.to_owned());
+    pub(crate) fn read(tree: Tree, pack: &Pack, path: &str) -> Result<Self> {
+        let says = pack.workspace(&tree.text(path)?).with_context(|| path.to_owned());
         let mut says = says?;
         contract::root_workspace(&mut says, parent(path));
         Self::new(&pack.language, path, says)

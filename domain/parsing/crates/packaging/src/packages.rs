@@ -6,7 +6,7 @@ use std::{
 use anyhow::Result;
 
 use crate::pack::opentyped::packages::manifests;
-use crate::{Pack, Package, Project, Settings, Workspace};
+use crate::{Pack, Package, Settings, Tree, Workspace};
 use crate::{
     ancestry::Ancestry, contract, manifests::ManifestMap, membership::Membership, resolve::resolve,
 };
@@ -23,13 +23,13 @@ pub struct Packages {
 }
 
 impl Packages {
-    /// What the manifests, workspace files and alias files in `project` say, read by `packs`.
+    /// What the manifests, workspace files and alias files in `tree` say, read by `packs`.
     /// Languages that share files share their packages: the first pack of each family reads them.
     ///
     /// # Errors
     ///
     /// When one of them cannot be read, or is none.
-    pub fn read(project: Project, packs: &[Arc<Pack>]) -> Result<Self> {
+    pub fn read(tree: Tree, packs: &[Arc<Pack>]) -> Result<Self> {
         let mut families = HashSet::new();
         let packs: Vec<&Arc<Pack>> = packs
             .iter()
@@ -37,16 +37,16 @@ impl Packages {
             .collect();
         let (mut all, mut workspaces) = (Vec::new(), Vec::new());
         for pack in &packs {
-            let manifests = ManifestMap::read(project, pack)?;
+            let manifests = ManifestMap::read(tree, pack)?;
             workspaces.extend(manifests.workspaces()?);
-            let files = pack.workspaces().into_iter().flat_map(|name| project.find_named(name));
+            let files = pack.workspaces().into_iter().flat_map(|name| tree.find_by_name(name));
             for path in files {
-                workspaces.push(Workspace::read(project, pack, path)?);
+                workspaces.push(Workspace::read(tree, pack, path)?);
             }
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
         let settings = packs.iter().map(|pack| {
-            Ok((pack.language.definition.family().to_owned(), Settings::read(pack, project, &all)?))
+            Ok((pack.language.definition.family().to_owned(), Settings::read(pack, tree, &all)?))
         });
         let settings = settings.collect::<Result<_>>()?;
         Ok(Self { all, workspaces, settings })

@@ -6,22 +6,22 @@ use std::collections::{HashMap, hash_map::Entry};
 use anyhow::Result;
 use word::path::{above, parent};
 
-use crate::{Pack, Package, Project, config::Config, pattern::Pattern};
+use crate::{Pack, Package, Tree, config::Config, pattern::Pattern};
 
 /// The alias files of a project that one pack reads, for each kind of them in order, by the
 /// directory they are in: where a directory has several of a kind, the first name of the kind.
 pub struct Settings(Vec<HashMap<String, Config>>);
 
 impl Settings {
-    /// What those in `project` say that `pack` reads. What they name in a package is looked for
+    /// What those in `tree` say that `pack` reads. What they name in a package is looked for
     /// among `packages`.
-    pub(crate) fn read(pack: &Pack, project: Project, packages: &[Package]) -> Result<Self> {
+    pub(crate) fn read(pack: &Pack, tree: Tree, packages: &[Package]) -> Result<Self> {
         let read = |kind: &Vec<String>| {
             let mut all = HashMap::new();
-            let paths = kind.iter().flat_map(|name| project.find_named(Pattern::from(&**name)));
+            let paths = kind.iter().flat_map(|name| tree.find_by_name(Pattern::from(&**name)));
             for path in paths {
                 let Entry::Vacant(first) = all.entry(parent(path).to_owned()) else { continue };
-                first.insert(Config::read(pack, project, packages, path)?);
+                first.insert(Config::read(pack, tree, packages, path)?);
             }
             Ok(all)
         };

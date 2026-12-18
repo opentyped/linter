@@ -19,9 +19,9 @@ mod pack;
 mod package;
 mod packages;
 mod pattern;
-mod project;
 mod resolve;
 mod settings;
+mod tree;
 mod workspace;
 
 pub use pack::{
@@ -33,6 +33,6 @@ pub use pack::{
 };
 pub use package::Package;
 pub use packages::Packages;
-pub use project::Project;
 pub use settings::Settings;
+pub use tree::Tree;
 pub use workspace::Workspace;
