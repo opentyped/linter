@@ -17,8 +17,9 @@ notes. Nothing here runs an agent.
 - **`Subject`**: what is judged: `Directory(Path)` or `Whole`. It alone answers what `{subject}` becomes:
   `fill(text)`, where `{subject}/` is `dir/` or nothing, and a lone `{subject}` is `dir` or `.`.
   `Subject::of(Path?)`: none, or the root, is `Whole`.
-- **`architect::Template`**: a text of an architect's file in which `{subject}` may stand. Asked
-  `render(Subject) -> text`, asking the subject, and `is_blank()`.
+- **`Template`**: a text of an architect's file in which `{subject}` may stand. Asked `render(Subject) -> text`,
+  asking the subject, and `is_blank()`. It is the crate's own, beside `Subject`: an architect's file and what it
+  says of being done both read it, and neither module knows the other through it.
 - **`architect::Glob`**: a pattern of paths, a template that is one, judged as written with `{subject}` as one
   segment: `Glob::try_from(Template) -> Glob | error`. Asked `render(Subject)`. **`architect::Globs`** is the list
   of them, as a file lists them: `Globs::try_from([Template]) -> Globs | BadGlob`; `render(Subject)` gives each in
@@ -30,9 +31,11 @@ Three things this package asks and never makes, each in a file of its own, each 
 
 - **`Repository`**: the files of the repository. `Repository::of(directory)`, `root()`, `has(Path)`: whether
   something is there.
-- **`Index`**: what the indexing knows of the files. `Index::open(directory, cache)`; `has_code(Path)`: whether
-  files of a language that are no tests are under it; `forget(Name, Subject)`: removes the notes that author signed
-  on the code of the subject, tests aside, and all of them for `Whole`.
+- **`Code`**: the code of the repository as the index knows it, with the notes kept on it.
+  `Code::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
+  directory with no files of a language that are no tests under it; `forget(Name, Subject)`: removes the notes that
+  author signed on the code of the subject, tests aside, and all of them for `Whole`. Only it can tell whether a
+  directory has code, so the subject the brief is asked of is taken from it.
 - **`Spec`**: the arch.spec in force. `Spec::find(directory, cache) -> Spec | none | error`, there or above.
   `architects() -> [Path]`; `read(Path) -> text`, from its root; `skill(Path, name) -> text`, the skill of the
   architect whose file is at that path, in `skills` beside the directory of it; `checks(Rule)`; `running() ->
@@ -42,28 +45,30 @@ Three things this package asks and never makes, each in a file of its own, each 
 
 ### Being done
 
-Of one architect, so in `architect`.
+What an architect says under `done:` in its file, what of that is missing, and whether all of it holds: the module
+`done`, which knows no architect.
 
-- **`Lack`**: one thing still missing for an architect's work to hold, said in one line. Kinds: `NoFile(Path)`
-  "there is no `p`", `Unchecked(Rule)` "nothing is checked with `r`", `Found(count)` "`check` finds 3", `NoSpec`
-  "there is no arch.spec", and `Failed(why)`, when `check` cannot tell, said as it is (as "there is no arch.lock:
+- **`done::Lack`**: one thing still missing for an architect's work to hold, said in one line. Kinds: `NoPath(Path)`
+  "there is no `p`", `Unchecked(Rule)` "nothing is checked with `r`", `Problems(count)` "`check` finds 3", `NoSpec`
+  "there is no arch.spec", and `Error(why)`, when `check` cannot tell, said as it is (as "there is no arch.lock:
   run `linter lock`").
-- **`Condition`**: one thing an architect says of being done. Kinds: `File(Template)`, `Checked(Rule)`, `Clean`.
-  It alone answers `lack(Subject, Repository, Spec?) -> Lack | none`.
-- **`Conditions`**: the list of them, read from the `done` section of a file (`files`, `rules`, `clean`) in that
-  order. Asked `is_empty()` and `status(Subject, Repository, Spec?) -> Status`.
-- **`Status`**: whether an architect's work holds: `Holds` or `ToDo([Lack])`, the lacks in the order of its
+- **`done::Condition`**: one thing an architect says of being done. Kinds: `Path(Template)`, something there at
+  it, a file or a directory; `Checked(Rule)`; `Clean`. It alone answers `lack(Subject, Repository, Spec?) -> Lack |
+  none`.
+- **`done::Conditions`**: the list of them, read from the `done` section of a file (`files`, `rules`, `clean`) in
+  that order. Asked `is_empty()` and `status(Subject, Repository, Spec?) -> Status`.
+- **`done::Status`**: whether an architect's work holds: `Holds` or `ToDo([Lack])`, the lacks in the order of its
   conditions, `NoSpec` once, where it first comes. Made from the lacks; asked `lacks()`.
 
 ### Refusal
 
-- **`architect::Defect`**: why one definition is refused: `Unreadable(error)` (no such file, not YAML, a field
-  unknown or missing); `Idle(Name)` "has nothing to do"; `BadGlob(error)`, the error of the glob as the glob
-  library says it; `NoSkill(name, error)` "the skill `naming`", the file that is not there under it;
-  `Contradiction(Name, Clash)`; `NotDone(Name)` "changes files, and does not say when it is done"; `Taken(Name)`
-  "another architect of the spec is called `x`".
-- **`architect::Clash`**: what does not fit together in one definition, named for the two things: `AllAndNamed`
-  (`*` among names), `AllAndAuthor` (after `*`, and files it writes or reads, or when it is done),
+- **`architect::Defect`**: why one definition is refused, its kinds in the order the first is given:
+  `Unreadable(error)` (no such file, not YAML, a field unknown or missing); `NoConditions(Name)` "changes files, and
+  does not say when it is done"; `NoTask(Name)` "has nothing to do"; `BadGlob(error)`, the error of the glob as the
+  glob library says it; `NoSkill(name, error)` "the skill `naming`", the file that is not there under it;
+  `Contradiction(Name, Contradiction)`; `Taken(Name)` "another architect of the spec is called `x`".
+- **`architect::Contradiction`**: what does not fit together in one definition, named for the two things:
+  `AllAndNamed` (`*` among names), `AllAndAuthor` (after `*`, and files it writes or reads, or when it is done),
   `AuthorWithoutWrites` (no file written, and files it reads, or when it is done).
 - **`Refusal`**: why a question has no answer. Kinds: `Invalid(Path, Defect)`, the defect under the path; `Unknown
   { who, after }` "`c` comes after `lost`, and no architect is called so"; `Circle([(Name, Name)])` "`a` after
@@ -77,13 +82,15 @@ Of one architect, so in `architect`.
 - **`After`**: whom an architect comes after: `Named([Name])` or `All` (`*`). `After::read(Name, [Name])`.
   Asked `names()`, and `phrase()`: "after a, b", or nothing for `Named([])`.
 - **`Sight`**: how an architect sees the code: `Tools` (every tool of the MCP server, the root as their
-  directory) or `Files(Globs)` (those, nothing else, no tool). Asked `describe(Subject, root)`.
+  directory) or `Files(Globs)` (those, nothing else, no tool). A value: the brief says what each means.
 - **`Role`**: the kind of work an architect does; the one place where architects differ (section 5). `Author {
   writes, done }`, `BlindAuthor { writes, reads, done }`, `Reviewer`, `Summarizer`; `writes` and `reads` are
   `Globs`, `done` is `Conditions`. Asked: `phase()`, `sight()`, `writes() -> Globs | none`, `status(Subject,
-  Repository, Spec?) -> Status`, `state(Status) -> text`, `ending(Name, Subject) -> text`.
+  Repository, Spec?) -> Status`, `phrase(Status) -> text`, what the roster and the plan say of its work, as
+  `After::phrase` is what they say of whom it comes after.
 - **`architect::File`**: an architect's file as it is written: `name`, `about`, `after`, `writes`, `reads`,
-  `skills`, `done`, `brief`. Read from text, it refuses what it can tell alone: not readable, `NotDone`, `Idle`.
+  `skills`, `done`, and `task`, written `brief:`. Read from text, it refuses what it can tell alone: not readable,
+  `NoConditions`, `NoTask`.
 - **`Architect`** (entity, identity `Name`): one member of the team. Holds name, `about` (what it is for), `After`,
   `Role`, task (`Template`), skills (`[Skill]`, in its order). What it is asked of its work it asks its role.
   `Architect::read(text, skill: name -> text | error) -> Architect | Defect`.
@@ -103,10 +110,12 @@ Of one architect, so in `architect`.
 
 - **`Roster`**: the team listed with whose work holds, the rules it does not ask about, the accepted count.
   `Roster::of(Team, Repository, Spec?)`.
-- **`Plan`** (list of `plan::Step`): the steps in which one's own agents do the team's work. `Step` is
-  `Alone(Architect, Status, Globs)`, `Together([Architect])` or `Last(Architect)`; empty ones are left out;
-  numbered when shown. `Plan::of(Team, Repository, Spec?)`.
-- **`Brief`**: all one architect is told, in parts: `{ architect, subject, status, root }`, shown.
+- **`Plan`** (list of `plan::Step`): the steps in which one's own agents do the team's work. A `Step` is named for
+  its phase: `Writing(Architect, Status, Globs)`, `Reviewing([Architect])` or `Summing(Architect)`; empty ones are
+  left out; numbered when shown. `Plan::of(Team, Repository, Spec?)`.
+- **`Brief`**: all one architect is told: `{ architect, subject, status, root }`. `Brief::of(Team, Name, Subject,
+  Repository, Spec?) -> Brief | Nobody | NotYet`. Every sentence of it is written in brief.rs, one part each:
+  `heading`, `sight`, `scope`, `ending`, `missing`, then the skills; shown, they are joined.
 
 ### Questions
 
@@ -114,20 +123,22 @@ Of one architect, so in `architect`.
   its description, written once and given as is to the MCP server and to the command line, under the same name:
   the tools and the commands are `architects`, `plan` and `architect`. Asked `answer(directory, cache) -> text`:
   `directory` is where it is asked: the one the command line runs in, or the one an MCP tool is given. The names
-  in order, for the program that shows notes, are the team's: `Team::open(directory, cache).names()`.
+  in order, for the program that shows notes, are the team's: `Team::open(directory, cache).names()`. The command
+  line is `architect architects`, `architect plan`, `architect architect <name> [--subject <dir>]`.
 
 ## 2. How the smaller make the larger
 
 ```
 Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Name, After ─ Name
           │                                    │            ├ Role ─┬ Phase, Sight ─ Globs ─ Glob ─ Template ─ Subject ─ Path
-          │                                    │            │       ├ Status ─ Lack ─ Path, Rule
-          │                                    │            │       └ Conditions ─ Condition ─ Template, Rule, Lack
+          │                                    │            │       ├ done::Status ─ done::Lack ─ Path, Rule
+          │                                    │            │       └ done::Conditions ─ done::Condition ─ Template, Rule, Lack
           │                                    │            ├ File ─ Conditions, Template, Name
           │                                    │            └ Skill
           │                                    └ builtin ─ Architect
-          └ Refusal ─ Defect ─ Clash, Name; Lack, Path
-            Repository, Index, Spec (outside)
+          ├ Code ─ Subject, Refusal
+          └ Refusal ─ Defect ─ Contradiction, Name; Lack, Path
+            Repository, Spec (outside)
 ```
 
 ## 3. The order
@@ -139,40 +150,44 @@ What each needs:
 | Path, Name, Rule, Phase | nothing                                             |
 | Subject    | Path                                                             |
 | Template   | Subject                                                          |
-| Glob, Globs | Template, Subject, Defect                                       |
-| Repository, Index, Spec | Path, Name, Subject, Rule                           |
+| Repository, Spec | Path, Rule                                                 |
 | Lack       | Path, Rule                                                       |
 | Condition, Conditions | Template, Rule, Lack, Status, Subject, Repository, Spec |
 | Status     | Lack                                                             |
-| Clash      | nothing                                                          |
-| Defect     | Name, Clash                                                      |
+| Contradiction | nothing                                                       |
+| Defect     | Name, Contradiction                                              |
+| Glob, Globs | Template, Subject, Defect                                       |
 | Skill      | Defect                                                           |
 | Refusal    | Defect, Lack, Name, Path                                         |
-| After      | Name, Defect, Clash                                              |
-| Sight      | Globs, Subject                                                   |
+| Code       | Path, Name, Subject, Refusal                                     |
+| After      | Name, Defect, Contradiction                                      |
+| Sight      | Globs                                                            |
 | Role       | After, Globs, Conditions, Status, Phase, Sight, Subject, Repository, Spec |
 | File       | Name, Template, Conditions, Defect                               |
 | Architect  | File, Name, After, Role, Template, Skill, Globs, Defect          |
 | builtin    | Architect, Refusal                                               |
 | Team       | Architect, builtin, Spec, Phase, Name, Refusal                   |
 | Roster, Plan, Step | Team, Architect, Status, Globs, Phase, Repository, Spec  |
-| Brief      | Architect, Subject, Status, Sight, Phase                         |
+| Brief      | Team, Architect, Name, Role, Sight, Phase, Subject, Status, Refusal, Repository, Spec |
 | Question   | all of the above                                                 |
 
 | Layer | Concepts                                                    | Module                                   |
 |-------|-------------------------------------------------------------|------------------------------------------|
-| 0     | Path, Rule, Name, Subject, Phase                            | `repository/path`, `spec/rule`, `architect/name`, `subject`, `architect/phase` |
-| 1     | Repository, Index, Spec                                     | `repository`, `index`, `spec`            |
-| 2     | Template, Lack, Status, Condition, Conditions               | `architect/…`                            |
-| 3     | Clash, Defect, Skill, Glob, Globs; Refusal                  | `architect/…`; `refusal`                 |
+| 0     | Path, Rule, Name, Subject, Phase; Template                   | `repository/path`, `spec/rule`, `architect/name`, `subject`, `architect/phase`; `template` |
+| 1     | Repository, Spec                                            | `repository`, `spec`                     |
+| 2     | Lack, Status, Condition, Conditions                         | `done`, `done/…`                         |
+| 3     | Contradiction, Defect, Skill, Glob, Globs; Refusal; Code    | `architect/…`; `refusal`; `code`         |
 | 4     | After, Sight, Role, File, Architect                         | `architect`, `architect/…`               |
 | 5     | builtin; Team                                               | `builtin`, `team`                        |
 | 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `plan/step`, `brief`   |
 | 7     | Question                                                    | `question`                               |
 
-No circle: each needs only those below it. `architect/` holds all that is of one architect, so a path says it:
-`architect::Name`, `architect::Defect`; what is of the repository or of the spec is under them:
-`repository::Path`, `spec::Rule`. `Condition` asks `Spec` and `Repository`, never an architect. `Status` is a value
+No circle: each needs only those below it, and so does each module. `architect/` holds all that is of one
+architect, so a path says it: `architect::Name`, `architect::Defect`; what is of the repository or of the spec is
+under them: `repository::Path`, `spec::Rule`; being done is `done/`, which `architect` uses and which knows no
+architect, so `Template`, which both read, is at the top beside `Subject`. `Condition` asks `Spec` and `Repository`,
+never an architect. `Code` knows `Refusal` to refuse a subject with no code; `Subject` knows neither, as `Refusal`
+names an architect's `Name` and `Defect`, and `architect` knows `Subject`. `Status` is a value
 of lacks and judges nothing: the architect's role makes it, and the answers ask each architect; the team never
 judges. `Refusal` names a `Name` and a `Lack`, never an `Architect`, so reading one can be refused.
 `Architect::read` gives a `Defect`, not a refusal: the file it came from is the team's to add. `Architect` does not
@@ -184,14 +199,15 @@ not know `Team`. `Roster`, `Plan` and `Brief` do not know each other. Nothing kn
 ```
 File::from_str(text):
   fields = YAML of text                       # not YAML, a field unknown, or no name, about or brief: Unreadable
-  if writes given and done empty: NotDone
-  if brief is blank: Idle
+  if writes given and done empty: NoConditions
+  if task is blank: NoTask
 
 Architect::read(text, skill):
   file = File::from_str(text)
   writes, reads = Globs::try_from(each)                 # the first that is no glob: BadGlob
   skills = each name: Skill::read(name, skill)          # not there: NoSkill(name, why)
   after = After::read(name, after): missing: Named([]); "*": All; names: Named(names)   # "*" among names: AllAndNamed
+                                                        # each Contradiction is Defect::Contradiction(name, it)
   role  = Role::read(name, after, writes, reads, done):
           after All:             nothing else said: Summarizer; else AllAndAuthor
           nothing else said:     Reviewer
@@ -228,42 +244,46 @@ role.status(subject, repository, spec):
   Author, BlindAuthor: done.status(...): each c: c.lack(...), NoSpec kept once; Holds when none, else ToDo(lacks)
 
 condition.lack(subject, repository, spec):
-  File(t):    p = Path(t.render(subject)); repository.has(p) ? none : NoFile(p)
+  Path(t):    p = Path(t.render(subject)); repository.has(p) ? none : NoPath(p)
   Checked(r): no spec: NoSpec; spec.checks(r) ? none : Unchecked(r)
-  Clean:      no spec: NoSpec; spec.problems(): 0: none; n: Found(n); why: Failed(why)
+  Clean:      no spec: NoSpec; spec.problems(): 0: none; n: Problems(n); why: Error(why)
 
 Question::answer(directory, cache):
   spec = Spec::find(directory, cache); team = Team::of(spec); repository = Repository::of(directory)
   Architects: Roster::of(team, repository, spec)
   Plan:       Plan::of(team, repository, spec)
   Architect { name, subject }:
-    index = Index::open(directory, cache)
-    subject = Subject::of(subject?)              # Directory(p) and not index.has_code(p): NoCode(p)
-    a = team.get(name)                           # Nobody(name)
-    each b of team.find_before(a), in team order:
-      if b.role.status(subject, …) is ToDo(lacks): NotYet(b.name, lacks)   # the first only
-    brief = Brief { a, subject, a.role.status(subject, …), repository.root() }
-    index.forget(a.name, subject)
+    code = Code::open(directory, cache)
+    subject = code.subject(subject?)             # Subject::of; Directory(p) with no code under it: NoCode(p)
+    brief = Brief::of(team, name, subject, repository, spec)
+    code.forget(name, subject)
     brief
+
+Brief::of(team, name, subject, repository, spec):
+  a = team.get(name)                             # Nobody(name)
+  each b of team.find_before(a), in team order:
+    if b.role.status(subject, …) is ToDo(lacks): NotYet(b.name, lacks)     # the first only
+  Brief { a, subject, a.role.status(subject, …), repository.root() }
 
 Roster::of(team, repository, spec):
   each a of team: s = a.role.status(Whole, repository, spec)
-    line "{a.name} ({a.role.state(s)}{", " + a.after.phrase() when there is one}): {a.about}"
+    line "{a.name} ({a.role.phrase(s)}{", " + a.after.phrase() when there is one}): {a.about}"
     each lack of s: one line, indented
   with a spec: running = spec.running(); when some: "not asked, as they run programs: a, b; `linter check`
     does"; n = spec.accepted(); when n > 0: "n problems are accepted in arch/arch.accepted, and still there"
 
 Plan::of(team, repository, spec):
-  each a of team with a.role.writes() = w: Alone(a, a.role.status(Whole, …), w)
-  Together(team.find_by_phase(Reviewing)) unless empty; Last(a) for each of team.find_by_phase(Summing); number
+  each a of team with a.role.writes() = w: Writing(a, a.role.status(Whole, …), w)
+  Reviewing(team.find_by_phase(Reviewing)) unless empty; Summing(a) for each of team.find_by_phase(Summing); number
 
-Brief, shown:
-  who:     "# name", about, task.render(subject)
-  sight:   a.role.sight().describe(subject, root)
-  subject: Directory(p): "Your subject is what is in `p`: judge that." and, for Tools, that it may look anywhere
+Brief, shown, each part written in brief.rs:
+  heading: "# name", about, task.render(subject)
+  sight:   by a.role.sight(): Tools: the root, and the tools of the MCP server, all of them; Files(reads): reads
+           rendered for the subject, and nothing else, no tool
+  scope:   Directory(p): "Your subject is what is in `p`: judge that." and, for Tools, that it may look anywhere
            else; Whole: left out
-  ending:  a.role.ending(a.name, subject)
-  status:  ToDo(lacks): the lacks; Holds of a writer: "done as far as the linter can tell: look whether it still is
+  ending:  by a.role: what it may change or write, or that it changes nothing, and what its answer is (section 5)
+  missing: ToDo(lacks): the lacks; Holds of a writer: "done as far as the linter can tell: look whether it still is
            right"; Holds of one that changes nothing: left out
   skills:  each skill of a, whole, in its order
 ```
@@ -271,24 +291,26 @@ Brief, shown:
 ## 5. Where the cases differ
 
 **`Role`.** All share name, about, after, task, skills. Each says, in its own place: its phase, its sight, its
-status, its state in the roster, its ending, its step.
+status, its phrase in the roster and the plan; the brief says its ending, matching on it; the plan gives it its step.
 
-| Role        | Phase     | Sight        | Status            | Roster state                       | Ending                                                     | Step     |
+| Role        | Phase     | Sight        | Status            | Phrase                             | Ending                                                     | Step     |
 |-------------|-----------|--------------|-------------------|------------------------------------|------------------------------------------------------------|----------|
-| Author      | Writing   | Tools        | of its `done`     | holds / to do                      | may change only its own, named; the rest is a proposal; takes what is easiest to undo where it would ask, and says so; answers what it changed, line by line, what it would have asked, and whether `check` is clean | Alone |
-| BlindAuthor | Writing   | Files(reads) | of its `done`     | holds / to do                      | writes only its own, named; decides where it would ask; answers what it wrote | Alone |
-| Reviewer    | Reviewing | Tools        | always holds      | says what is wrong                 | changes nothing; notes with `note`, signed by its name, on the very thing it is about, what is wrong, why it matters and how to fix it, in two or three sentences; answers how many notes it left | Together |
-| Summarizer  | Summing   | Tools        | always holds      | sums up what the others said, last | changes and notes nothing; its answer is the report, short, for whoever has not seen the code | Last |
+| Author      | Writing   | Tools        | of its `done`     | holds / to do                      | may change only its own, named; the rest is a proposal; takes what is easiest to undo where it would ask, and says so; answers what it changed, line by line, what it would have asked, and whether `check` is clean | Writing |
+| BlindAuthor | Writing   | Files(reads) | of its `done`     | holds / to do                      | writes only its own, named; decides where it would ask; answers what it wrote | Writing |
+| Reviewer    | Reviewing | Tools        | always holds      | says what is wrong                 | changes nothing; notes with `note`, signed by its name, on the very thing it is about, what is wrong, why it matters and how to fix it, in two or three sentences; answers how many notes it left | Reviewing |
+| Summarizer  | Summing   | Tools        | always holds      | sums up what the others said, last | changes and notes nothing; its answer is the report, short, for whoever has not seen the code | Summing |
 
-A new role is one more variant with these answers, and one more case in reading; no other role changes.
+A new role is one more variant with these answers, one more case in reading, and one more ending in the brief; no
+other role changes.
 
-**`Condition`.** All share `lack(subject, repository, spec)`. `File` renders its template and asks the repository,
+**`Condition`.** All share `lack(subject, repository, spec)`. `Path` renders its template and asks the repository,
 needing no spec; `Checked` and `Clean` lack `NoSpec` without one. A new one brings its own `Lack` kind.
 
-**`Sight`** and **`Subject`** are two kinds each; each answers alone what it becomes in a text.
+**`Subject`** is two kinds, and answers alone what `{subject}` becomes in a text. **`Sight`** is two kinds, and
+the brief says what each means, in its sight and its scope.
 
-**`Step`.** `Alone` shows the architect's name, its state and the globs it may change, as written; `Together`
-says that all of them run at once, one agent each; `Last` says each runs when all before are done, and that its
+**`Step`.** `Writing` shows the architect's name, its phrase and the globs it may change, as written; `Reviewing`
+says that all of them run at once, one agent each; `Summing` says each runs when all before are done, and that its
 answer is the report, given to the person as it is.
 
 ## Decided
@@ -297,10 +319,11 @@ answer is the report, given to the person as it is.
   `reads` (globs), `skills` (names), `brief`, and `done` with `files` (paths), `rules` (rules) and `clean`
   (`true`). `name`, `about` and `brief` must be there; an unknown field is `Unreadable`. `{subject}` may stand in
   `writes`, `reads`, `done.files` and `brief`. The code calls what `brief` says the architect's task, as `Brief` is
-  all it is told, of which that is the first part.
-- One defect is given per definition, the first in this order: not readable, `NotDone`, `Idle`, `BadGlob`,
-  `NoSkill`, `AllAndNamed`, then a clash of its role. So one after `*` that writes and says nothing of being done
-  is `NotDone`, as it was before this design was written.
+  all it is told, of which that is the first part; the key stays `brief:` as the definitions are written.
+- One defect is given per definition, the first in this order: not readable, `NoConditions`, `NoTask`, `BadGlob`,
+  `NoSkill`, `AllAndNamed`, then a contradiction of its role. So one after `*` that writes and says nothing of
+  being done is `NoConditions`, as it was before this design was written; that is why `File` refuses it, and not
+  `Role::read` with the contradictions.
 - The role is read from the definition: after `*` is a `Summarizer`; else saying nothing of writes, reads and done
   is a `Reviewer`; else given `reads`, even empty, is a `BlindAuthor`; else an `Author`. What does not fit is a
   `Contradiction`.
@@ -315,7 +338,8 @@ answer is the report, given to the person as it is.
   outside the repository has no code in it.
 - Of several circles, the first met walking in given order is said, all its edges. The walk does not go again from
   one it has finished: a chain of architects that each come after the two before would be walked a number of times
-  that doubles with each.
+  that doubles with each. A name nobody has is looked for first, one architect at a time, the first of its names
+  that nobody has.
 - A writer that waits on a reviewer is placed before it all the same: a reviewer always holds, so the wait is
   kept. A writer or a reviewer that waits on a summarizer is a circle, as the summarizer waits on it. Reviewers
   that wait on each other are in that order in the roster, and run together in the plan: each always holds.
@@ -331,3 +355,7 @@ answer is the report, given to the person as it is.
   the rules that run programs is left out when there are none.
 - Loading is the team's: `Team::of` reads the spec's architects and the program's, so that the team and the order
   it keeps are made in one place, and the program that shows notes asks the team for its names.
+- Whether a directory has code is the index's to say, so `Code` takes the subject of `architect` and refuses one
+  with none; `Subject::of` is the subject a path names, as the roster and the plan take `Whole` without the index.
+- When the brief is asked, the code is opened, then the subject is taken, then the architect is looked for: a
+  subject with no code is refused before a name nobody has.
