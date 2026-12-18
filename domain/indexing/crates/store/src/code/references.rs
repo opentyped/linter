@@ -28,17 +28,10 @@ fn query() -> SelectStatement {
     let reference = |column: ReferenceColumn| (ReferenceColumn::Table, column);
     let by = Expr::col((DeclarationColumn::Table, DeclarationColumn::Id));
     Query::select()
-        .columns(Declaration::columns(DeclarationColumn::Table, FileColumn::Table))
-        .columns(
-            [
-                ReferenceColumn::Line,
-                ReferenceColumn::Name,
-                ReferenceColumn::External,
-                ReferenceColumn::Library,
-            ]
-            .map(reference),
-        )
-        .columns(Declaration::columns(target.clone(), file.clone()))
+        .columns(Reference::columns(
+            (DeclarationColumn::Table, FileColumn::Table),
+            (target.clone(), file.clone()),
+        ))
         .from(ReferenceColumn::Table)
         .inner_join(DeclarationColumn::Table, by.equals(reference(ReferenceColumn::By)))
         .inner_join(FileColumn::Table, DeclarationColumn::in_file())

@@ -1,5 +1,5 @@
 use rusqlite::Row;
-use sea_query::Iden;
+use sea_query::{DynIden, Iden, IntoIden};
 
 use super::{Declaration, Line};
 
@@ -13,7 +13,14 @@ pub struct Mention {
 }
 
 impl Mention {
-    /// The one of `row`: the [`Declaration::columns`] of who writes it, then its line.
+    /// The columns it is read from, as [`Mention::read`] takes them: the [`Declaration::columns`] of who writes
+    /// it, of the tables that are called `by` and `by_file` in a query, then its line.
+    pub(crate) fn columns(by: impl IntoIden, by_file: impl IntoIden) -> Vec<(DynIden, DynIden)> {
+        let line = (MentionColumn::Table.into_iden(), MentionColumn::Line.into_iden());
+        Declaration::columns(by, by_file).into_iter().chain([line]).collect()
+    }
+
+    /// The one whose [`Mention::columns`] are `row`.
     pub(crate) fn read(row: &Row) -> rusqlite::Result<Self> {
         Ok(Self { by: Declaration::read(row, 0)?, line: row.get(Declaration::WIDTH)? })
     }
