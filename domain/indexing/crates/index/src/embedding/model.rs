@@ -3,9 +3,10 @@
 
 use anyhow::Result;
 use model2vec_rs::model::StaticModel;
+use source::Cache;
 use store::Encoder;
 
-use crate::definition::{Definition, Part};
+use super::Definition;
 
 /// How many texts are read together.
 const TOGETHER: usize = 64;
@@ -18,18 +19,16 @@ pub(crate) struct Model {
 }
 
 impl Model {
-    /// The one `definition` describes, whose parts `fetch` gets.
+    /// The one `definition` describes, read from its files in `cache`: those that are not there yet are fetched.
     ///
     /// # Errors
     ///
-    /// When a part is not to be had, or is not of such a model.
-    pub(crate) fn new(
-        definition: &Definition,
-        fetch: impl Fn(&Part) -> Result<Vec<u8>>,
-    ) -> Result<Self> {
+    /// When a file cannot be fetched, or is not of such a model.
+    pub(crate) fn fetch(definition: &Definition, cache: &Cache) -> Result<Self> {
         let Definition { name, weights, words, config } = definition;
-        let model =
-            StaticModel::from_bytes(fetch(words)?, fetch(weights)?, fetch(config)?, Some(true))?;
+        let (words, weights, config) =
+            (words.fetch(cache)?, weights.fetch(cache)?, config.fetch(cache)?);
+        let model = StaticModel::from_bytes(words, weights, config, Some(true))?;
         Ok(Self { name: name.clone(), model })
     }
 }

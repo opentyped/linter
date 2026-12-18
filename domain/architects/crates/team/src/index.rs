@@ -19,7 +19,7 @@ impl Index {
 
     /// The paths of the files of code at `path` or under it, tests aside.
     fn code(&self, path: &Path) -> Result<Vec<String>> {
-        let files = self.0.store.files().find_under(&Directory::from(path.to_string()))?;
+        let files = self.0.store().files().find_under(&Directory::from(path.to_string()))?;
         let code = files.iter().filter(|file| !file.test && file.language.is_some());
         Ok(code.map(|file| file.path.clone()).collect())
     }
@@ -42,10 +42,10 @@ impl Index {
         let files = match subject {
             Subject::Directory(path) => self.code(path)?,
             Subject::Whole => {
-                let notes = self.0.store.notes().find_by_author(name.as_ref())?;
+                let notes = self.0.store().notes().find_by_author(name.as_ref())?;
                 notes.iter().map(|it| it.path.clone()).collect()
             }
         };
-        self.0.store.notes().forget(name.as_ref(), &files)
+        self.0.store().notes().forget(name.as_ref(), &files)
     }
 }
