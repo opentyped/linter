@@ -3,10 +3,9 @@
 use anyhow::Result;
 use word::path::parent;
 
-use crate::pack::manifests;
+use crate::pack::manifests::{self, Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    answer::Answer,
     manifest::{Map, Membership},
 };
 
@@ -36,9 +35,9 @@ pub(crate) fn resolve(
     Ok(())
 }
 
-/// Where the package of the project that `one`, stated at `path`, is by its name is: the one
-/// beside it of that name, else the one in the project, when it is by name; when together, the
-/// one beside it where it fits, else a registry.
+/// Where the package of the project that `one`, stated at `path`, is by its name is: the one of
+/// that name that shares a workspace with it, else the one in the project, when it is by name;
+/// when together, the one that shares a workspace with it where it fits, else a registry.
 fn named(
     one: &Dependency,
     path: &str,
@@ -47,10 +46,11 @@ fn named(
     pack: &Pack,
 ) -> Result<Source> {
     let all = manifests.find_by_name(&one.package);
-    let (near, far): (Vec<_>, Vec<_>) = all.partition(|(it, _)| membership.beside(it, path));
+    let (near, far): (Vec<_>, Vec<_>) =
+        all.partition(|(it, _)| membership.shares_workspace(it, path));
     Ok(match (&one.source, near.as_slice(), far.as_slice()) {
         (Source::Linked, [(it, said)], _) => {
-            together(it, said, &one.requirement, membership.links(path), pack)?
+            together(it, said, &one.requirement, membership.linking(path), pack)?
         }
         (Source::Linked, [], _) => Source::Registry,
         (Source::Member, [(it, _)], _) | (Source::Member, [], [(it, _)]) => {
@@ -60,13 +60,13 @@ fn named(
     })
 }
 
-/// Where the manifest at `found`, which says `said`, is taken from, when `needed` is what will do
-/// and its workspaces take a member as `links` says.
+/// Where the manifest at `found`, which says `said`, is taken from, when `requirement` is what will
+/// do and its workspaces take a member as `linking` says.
 fn together(
     found: &str,
     said: &manifests::Package,
-    needed: &Requirement,
-    links: Linking,
+    requirement: &Requirement,
+    linking: Linking,
     pack: &Pack,
 ) -> Result<Source> {
     let own = match &said.version {
@@ -74,16 +74,16 @@ fn together(
         Version::Unsaid => None,
         Version::Unknown => return Ok(Source::Unknown),
     };
-    let Requirement::Said(needed) = needed else { return Ok(Source::Unknown) };
-    let links = match links {
-        Linking::WhenFits => Answer::Yes,
-        Linking::Never => Answer::No,
-        Linking::Unknown => Answer::Unknown,
+    let Requirement::Said(requirement) = requirement else { return Ok(Source::Unknown) };
+    let linked = match linking {
+        Linking::WhenFits => Fit::Yes,
+        Linking::Never => Fit::No,
+        Linking::Unknown => Fit::Unknown,
     };
-    Ok(match pack.fits(own, needed)?.and(links) {
-        Answer::Yes => Source::Local(parent(found).to_owned()),
-        Answer::No => Source::Registry,
-        Answer::Unknown => Source::Unknown,
+    Ok(match pack.fits(own, requirement)?.and(linked) {
+        Fit::Yes => Source::Local(parent(found).to_owned()),
+        Fit::No => Source::Registry,
+        Fit::Unknown => Source::Unknown,
     })
 }
 
@@ -106,20 +106,17 @@ fn replaced(
             continue;
         }
         let of = match (&it.version, &one.requirement) {
-            (Version::Unsaid, _) => Answer::Yes,
-            (Version::Said(of), Requirement::Said(needed)) if of == needed => Answer::Yes,
-            (Version::Said(_), _) => Answer::No,
-            (Version::Unknown, _) => Answer::Unknown,
+            (Version::Unsaid, _) => Fit::Yes,
+            (Version::Said(of), Requirement::Said(requirement)) if of == requirement => Fit::Yes,
+            (Version::Said(_), _) => Fit::No,
+            (Version::Unknown, _) => Fit::Unknown,
         };
-        let fits = if it.when_fits {
-            fits(&it.by, &one.requirement, manifests, pack)?
-        } else {
-            Answer::Yes
-        };
+        let fits =
+            if it.when_fits { fits(&it.by, &one.requirement, manifests, pack)? } else { Fit::Yes };
         match of.and(fits) {
-            Answer::No => {}
-            Answer::Yes => return Ok(Some(source)),
-            Answer::Unknown => return Ok(Some(Source::Unknown)),
+            Fit::No => {}
+            Fit::Yes => return Ok(Some(source)),
+            Fit::Unknown => return Ok(Some(Source::Unknown)),
         }
     }
     Ok(None)
@@ -127,8 +124,8 @@ fn replaced(
 
 /// What the manifest at `path` of `manifests` takes instead of what it asks for, the first that
 /// holds deciding: what its workspaces in the deepest directory that has one say, then the
-/// manifests there, then where one of those workspaces is joint, those beside it. Its own, where
-/// it is in none.
+/// manifests there, then where one of those workspaces is joint, those that share a
+/// workspace with it. Its own, where it is in none.
 fn replacements<'a>(
     path: &str,
     manifests: &'a Map,
@@ -143,17 +140,20 @@ fn replacements<'a>(
     let said = there.iter().flat_map(|one| &one.replacements);
     let roots = manifests.in_directory(nearest).flat_map(|(_, one)| &one.replacements);
     let joint = there.iter().any(|one| one.reach == Reach::Workspace);
-    let beside = manifests.into_iter().filter(|(one, _)| joint && membership.beside(one, path));
-    said.chain(roots).chain(beside.flat_map(|(_, one)| &one.replacements)).collect()
+    let fellows = |(one, _): &(&String, _)| joint && membership.shares_workspace(one, path);
+    let fellows = manifests.into_iter().filter(fellows);
+    said.chain(roots).chain(fellows.flat_map(|(_, one)| &one.replacements)).collect()
 }
 
-/// Whether the package of `manifests` in the directory `by` is taken from is what `needed` asks
-/// for.
-fn fits(by: &Dependency, needed: &Requirement, manifests: &Map, pack: &Pack) -> Result<Answer> {
-    let Source::Local(directory) = &by.source else { return Ok(Answer::Unknown) };
+/// Whether the package of `manifests` in the directory `by` is taken from is one that
+/// `requirement` takes.
+fn fits(by: &Dependency, requirement: &Requirement, manifests: &Map, pack: &Pack) -> Result<Fit> {
+    let Source::Local(directory) = &by.source else { return Ok(Fit::Unknown) };
     let mut there = manifests.in_directory(directory);
-    match (there.next().map(|(_, it)| &it.version), needed) {
-        (Some(Version::Said(own)), Requirement::Said(needed)) => pack.fits(Some(own), needed),
-        _ => Ok(Answer::Unknown),
+    match (there.next().map(|(_, it)| &it.version), requirement) {
+        (Some(Version::Said(own)), Requirement::Said(requirement)) => {
+            pack.fits(Some(own), requirement)
+        }
+        _ => Ok(Fit::Unknown),
     }
 }

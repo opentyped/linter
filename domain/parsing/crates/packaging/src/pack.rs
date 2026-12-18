@@ -12,17 +12,17 @@ use wasmtime::{
 };
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView, p2::add_to_linker_sync};
 
-use crate::{answer::Answer, pattern::Pattern};
+use crate::wildcard::Wildcard;
 use contract::{
     Packager, PackagerPre,
-    mapper::{
-        Mapper, MapperPre,
-        opentyped::packages::mappings::{Coverage, Mapping},
+    aliaser::{
+        Aliaser, AliaserPre,
+        opentyped::packages::aliases::{Coverage, Settings},
     },
     opentyped::packages::manifests::{Fit, Package, Workspace},
 };
 
-pub(crate) use contract::{mapper::opentyped::packages::mappings, opentyped::packages::manifests};
+pub(crate) use contract::{aliaser::opentyped::packages::aliases, opentyped::packages::manifests};
 
 /// A pack, loaded for a language whose packages it knows: it is given texts, and reaches nothing
 /// else.
@@ -31,8 +31,8 @@ pub struct Pack {
     pub language: Arc<Language>,
     engine: Engine,
     packager: PackagerPre<Wasi>,
-    /// The same, when it reads mapping files too.
-    mapper: Option<MapperPre<Wasi>>,
+    /// The same, when it reads alias files too.
+    aliaser: Option<AliaserPre<Wasi>>,
 }
 
 /// What a pack runs with: a system that has nothing but its own memory.
@@ -59,21 +59,21 @@ impl Pack {
             let mut linker = Linker::new(engine);
             add_to_linker_sync(&mut linker)?;
             let module = linker.instantiate_pre(&component)?;
-            Ok((PackagerPre::new(module.clone())?, MapperPre::new(module).ok()))
+            Ok((PackagerPre::new(module.clone())?, AliaserPre::new(module).ok()))
         };
-        let (packager, mapper) =
+        let (packager, aliaser) =
             load().map_err(|error| anyhow!("{error:#}")).context("is not a pack")?;
-        Ok(Self { language, engine: engine.clone(), packager, mapper })
+        Ok(Self { language, engine: engine.clone(), packager, aliaser })
     }
 
     /// What its manifests are called, when it has them.
-    pub(crate) fn manifest_name(&self) -> Option<Pattern> {
-        self.packaging()?.manifest.as_deref().map(Pattern::from)
+    pub(crate) fn manifest_name(&self) -> Option<Wildcard> {
+        self.packaging()?.manifest.as_deref().map(Wildcard::from)
     }
 
     /// What its files are called that only say what a workspace is, when it has them.
-    pub(crate) fn workspace_name(&self) -> Option<Pattern> {
-        self.packaging()?.workspace.as_deref().map(Pattern::from)
+    pub(crate) fn workspace_name(&self) -> Option<Wildcard> {
+        self.packaging()?.workspace.as_deref().map(Wildcard::from)
     }
 
     /// The kinds of its alias files, in order: each the names of which one stands for the next.
@@ -98,23 +98,19 @@ impl Pack {
         said.map_err(|error| anyhow!(error))
     }
 
-    /// Whether a package of `version`, if it says one, is what `needed` asks for.
-    pub(crate) fn fits(&self, version: Option<&str>, needed: &str) -> Result<Answer> {
-        let fit = self.call(|module, store| module.call_fits(store, version, needed))?;
-        Ok(match fit {
-            Fit::Yes => Answer::Yes,
-            Fit::No => Answer::No,
-            Fit::Unknown => Answer::Unknown,
-        })
+    /// Whether a package of `version`, if it says one, is one that `requirement` takes.
+    pub(crate) fn fits(&self, version: Option<&str>, requirement: &str) -> Result<Fit> {
+        self.call(|module, store| module.call_fits(store, version, requirement))
     }
 
     /// What the alias file called `name`, that is `text`, says: nothing, when this one does not
     /// read such files.
-    pub(crate) fn mapping(&self, name: &str, text: &str) -> Result<Mapping> {
-        let Some(mapper) = &self.mapper else { return Ok(nothing()) };
+    pub(crate) fn alias_file(&self, name: &str, text: &str) -> Result<Settings> {
+        let Some(aliaser) = &self.aliaser else { return Ok(nothing()) };
         let mut store = self.store();
-        let module = mapper.instantiate(&mut store);
-        let said = module.and_then(|module: Mapper| module.call_mapping(&mut store, name, text));
+        let module = aliaser.instantiate(&mut store);
+        let said =
+            module.and_then(|module: Aliaser| module.call_alias_file(&mut store, name, text));
         let said = said.map_err(|error| anyhow!("{error:#}"))?;
         said.map_err(|error| anyhow!(error))
     }
@@ -135,7 +131,7 @@ impl Pack {
 }
 
 /// What an alias file says that says nothing.
-const fn nothing() -> Mapping {
+const fn nothing() -> Settings {
     let coverage = Coverage { files: None, include: None, exclude: None };
-    Mapping { extends: Vec::new(), references: Vec::new(), base: None, aliases: None, coverage }
+    Settings { extends: Vec::new(), references: Vec::new(), base: None, aliases: None, coverage }
 }

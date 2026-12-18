@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
 
-use crate::pattern::Pattern;
+use crate::wildcard::Wildcard;
 
 /// The files of a project, and the directory they are in.
 #[derive(Clone, Copy, Debug)]
@@ -20,13 +20,13 @@ impl<'a> Tree<'a> {
         self.paths.binary_search_by(|one| one.as_str().cmp(path)).is_ok()
     }
 
-    /// The files whose name `pattern` fits, wherever they are.
+    /// The files whose name `wildcard` fits, wherever they are.
     pub(crate) fn find_by_name(
         &self,
-        pattern: Pattern,
+        wildcard: Wildcard,
     ) -> impl Iterator<Item = &'a String> + use<'a> {
         let named = move |path: &&String| {
-            path.rsplit('/').next().is_some_and(|name| pattern.fit(name).is_some())
+            path.rsplit('/').next().is_some_and(|name| wildcard.fit(name).is_some())
         };
         self.paths.iter().filter(named)
     }

@@ -11,8 +11,8 @@ use pack::{
     Dependency, Fit, Key, Layout, Line, Linking, Members, Name, Offer, Offers, Pack, Package,
     Parent, Pattern, Purpose, Replacement, Requirement, Source, Text, Version, Visibility,
     Workspace,
+    alias::Settings,
     json::{Document, Value},
-    mapping::Mapping,
 };
 use saphyr::{LoadableYamlNode as _, MarkedYaml, SafelyIndex as _};
 
@@ -103,19 +103,19 @@ impl Pack for Npm {
         })
     }
 
-    /// Whether npm links a package of `version` where `needed` is asked for.
-    fn fits(version: Option<&str>, range: &str) -> Fit {
-        if range == ANY {
+    /// Whether npm links a package of `version` where `requirement` is asked for.
+    fn fits(version: Option<&str>, requirement: &str) -> Fit {
+        if requirement == ANY {
             return Fit::Yes;
         }
         // A name, as `latest`, is a version only the registry knows.
-        let Ok(range) = semver::Range::parse(range) else { return Fit::Unknown };
+        let Ok(range) = semver::Range::parse(requirement) else { return Fit::Unknown };
         let version = version.and_then(|it| semver::Version::parse(it).ok());
         version.is_some_and(|it| it.satisfies(&range)).into()
     }
 
     /// What a `tsconfig.json` or `jsconfig.json` names, or the `imports` of a `package.json`.
-    fn mapping(name: &str, text: &Text) -> Result<Mapping> {
+    fn alias_file(name: &str, text: &Text) -> Result<Settings> {
         if name == "package.json" { aliases::imports(text) } else { aliases::settings(text) }
     }
 }
@@ -228,8 +228,8 @@ fn replacement(key: Key, how: &str, of: Option<&str>) -> Replacement {
 
 /// What `one`, when it is `$name`, is called.
 fn asked(one: &Dependency) -> Option<String> {
-    let Requirement::Said(range) = &one.requirement else { return None };
-    range.strip_prefix('$').map(str::to_owned)
+    let Requirement::Said(requirement) = &one.requirement else { return None };
+    requirement.strip_prefix('$').map(str::to_owned)
 }
 
 /// What the mapping `value` says in text: each key, its line and that.

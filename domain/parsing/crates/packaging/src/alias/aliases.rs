@@ -3,13 +3,13 @@
 
 use word::path::along;
 
-use crate::pattern::Pattern;
+use crate::wildcard::Wildcard;
 
 /// A name, and the paths from the root it leads to, of which the first that is there counts:
 /// none when it leads nowhere, which is not the same as no name.
 #[derive(Clone, Debug)]
 pub(crate) struct Alias {
-    name: Pattern,
+    name: Wildcard,
     paths: Vec<String>,
 }
 
@@ -34,7 +34,7 @@ impl Aliases {
 impl Alias {
     /// `name` for `paths`, where a `*` is what that of the name is.
     pub(crate) fn new(name: &str, paths: Vec<String>) -> Self {
-        Self { name: Pattern::from(name), paths }
+        Self { name: Wildcard::from(name), paths }
     }
 
     /// Its paths, with `capture` for each `*`.

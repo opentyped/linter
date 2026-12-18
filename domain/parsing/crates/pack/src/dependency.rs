@@ -1,4 +1,8 @@
-use crate::{Dependency, Line, Name, Requirement, Source};
+pub use crate::guest::bindings::opentyped::packages::manifests::{
+    Dependency, Name, Purpose, Source,
+};
+
+use crate::{Line, Requirement};
 
 impl Dependency {
     /// `package`, needed at `line`, from the registry, its versions not said, and called by its

@@ -1,16 +1,16 @@
 //! A package of the project: one manifest of one family of languages.
 
+mod exports;
+
 use std::sync::Arc;
 
 use lang::Language;
 use word::path::{join, parent, within};
 
+use crate::manifest::{Ancestry, Membership};
 use crate::pack::manifests;
 use crate::{Linking, Name, WorkspaceId};
-use crate::{
-    exports::Exports,
-    manifest::{Ancestry, Membership},
-};
+use exports::Exports;
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -29,7 +29,7 @@ pub struct Package {
     /// The workspaces it is a member of.
     workspaces: Vec<WorkspaceId>,
     /// When those take one of their members for what it needs.
-    pub links: Linking,
+    pub linking: Linking,
 }
 
 impl Package {
@@ -49,7 +49,7 @@ impl Package {
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
-            links: membership.links(path),
+            linking: membership.linking(path),
         }
     }
 
@@ -61,7 +61,7 @@ impl Package {
 
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
-    pub fn offered(&self, name: &str) -> Vec<String> {
+    pub fn exported(&self, name: &str) -> Vec<String> {
         self.exports.paths(name).unwrap_or_default()
     }
 
@@ -93,15 +93,15 @@ impl Package {
         })
     }
 
-    /// Whether it is worked on together with `other`.
+    /// Whether it is a member of a workspace with `other`.
     #[must_use]
-    pub fn is_beside(&self, other: &Self) -> bool {
+    pub fn shares_workspace(&self, other: &Self) -> bool {
         self.workspaces.iter().any(|workspace| other.workspaces.contains(workspace))
     }
 
-    /// Whether it is written in `language`.
+    /// Whether it is of the family of `language`, whose languages share their packages.
     #[must_use]
-    pub fn speaks(&self, language: &Language) -> bool {
+    pub fn is_of_family(&self, language: &Language) -> bool {
         self.language.definition.family() == language.definition.family()
     }
 

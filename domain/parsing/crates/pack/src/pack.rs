@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::{Fit, Package, Text, Workspace, mapping::Mapping};
+use crate::{Fit, Package, Text, Workspace, alias::Settings};
 
 /// One package manager as the linter knows it: what it answers of the texts it is given. A
 /// question its manager has no file for is answered for it.
@@ -24,16 +24,16 @@ pub trait Pack {
         bail!("this manager has no such file")
     }
 
-    /// What the file called `name`, that is `text`, says of names it gives to paths.
+    /// What the alias file called `name`, that is `text`, says of names it gives to paths.
     ///
     /// # Errors
     ///
     /// When it cannot be read, or nothing of the manager gives such names.
-    fn mapping(_: &str, _: &Text) -> Result<Mapping> {
+    fn alias_file(_: &str, _: &Text) -> Result<Settings> {
         bail!("nothing here has such names")
     }
 
-    /// Whether a package of `version`, if it says one, is one that `range` takes: both as
+    /// Whether a package of `version`, if it says one, is one that `requirement` takes: both as
     /// written, without the blanks around them.
     #[must_use]
     fn fits(_: Option<&str>, _: &str) -> Fit {

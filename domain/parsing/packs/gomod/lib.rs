@@ -109,7 +109,7 @@ fn pinned(one: &Dependency, instead: &[Replacement]) -> Option<Requirement> {
     let mut own = own.filter(|it| it.by.package == one.package);
     let of = |it: &&Replacement| match (&it.version, &one.requirement) {
         (Version::Unsaid, _) => true,
-        (Version::Said(of), Requirement::Said(needed)) => of == needed,
+        (Version::Said(of), Requirement::Said(requirement)) => of == requirement,
         _ => false,
     };
     own.find(of).map(|it| it.by.requirement.clone())

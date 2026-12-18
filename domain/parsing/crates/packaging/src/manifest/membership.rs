@@ -45,16 +45,16 @@ impl<'a> Membership<'a> {
     }
 
     /// Whether the manifests at `path` and at `other` are members of one workspace.
-    pub(crate) fn beside(&self, path: &str, other: &str) -> bool {
+    pub(crate) fn shares_workspace(&self, path: &str, other: &str) -> bool {
         self.workspaces_of(path).iter().any(|at| self.workspaces_of(other).contains(at))
     }
 
     /// Whether the workspaces of the manifest at `path` take a member where its version fits. Two
     /// that do not say the same are of two managers, and which is used is not known.
-    pub(crate) fn links(&self, path: &str) -> Linking {
-        let mut links = self.workspaces(path).map(|one| one.linking);
-        match links.next() {
-            Some(first) if links.all(|one| one == first) => first,
+    pub(crate) fn linking(&self, path: &str) -> Linking {
+        let mut said = self.workspaces(path).map(|one| one.linking);
+        match said.next() {
+            Some(first) if said.all(|one| one == first) => first,
             _ => Linking::Unknown,
         }
     }
@@ -67,7 +67,7 @@ impl<'a> Membership<'a> {
 
 /// The manifests of `manifests` that the globs of `workspace` take itself: none of another family.
 fn taken<'a>(manifests: &'a Map, workspace: &Workspace) -> Vec<&'a str> {
-    if !manifests.speaks(workspace) {
+    if !manifests.is_of_family(workspace) {
         return Vec::new();
     }
     let paths = manifests.into_iter().map(|(path, _)| path.as_str());
