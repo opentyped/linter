@@ -1,8 +1,12 @@
+//! Which of some files a rule looks at.
+
+mod glob;
 mod selection;
 
+use glob::Glob;
 pub use selection::Selection;
 
-use crate::{Finding, Path, glob::Glob};
+use crate::{Finding, Path};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them.
 #[derive(Clone, Debug, Default)]

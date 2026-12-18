@@ -7,7 +7,7 @@
 //!
 //! It comes before all code, attributes of the file aside, and in Python it may be a docstring.
 
-use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Selection, Shape, Verdict};
+use sdk::{Config, Filter, Finding, Path, Place, Programs, Repository, Shape, Verdict, filter};
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
     let globs = config.texts()?;
@@ -16,7 +16,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     if globs.is_empty() {
         return Err("`documented` takes the files that say what something is".into());
     }
-    let Selection { paths, findings: mut found } =
+    let filter::Selection { paths, findings: mut found } =
         Filter::from(Some(globs.join("|"))).select(&place.code);
     for path in &paths {
         let wrong = match said(repository, path) {

@@ -13,7 +13,7 @@
 
 use sdk::{
     Config, Declaration, Filter, Finding, Id, Kind, Kinds, Place, Programs, Reference, Repository,
-    Selection, Verdict,
+    Verdict, filter,
 };
 
 fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) -> Verdict {
@@ -21,7 +21,7 @@ fn check(config: &Config, place: &Place, repository: &Repository, _: &Programs) 
     repository.languages().admit(&kinds, place)?;
     let path: Option<String> = config.prop("path")?;
     let own = config.prop::<Option<bool>>("own")?.unwrap_or_default();
-    let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
+    let filter::Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     for path in &paths {
         let all = repository.code(path).declarations();
         let declarations =
