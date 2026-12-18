@@ -1,4 +1,4 @@
-//! A spec changed by who does not write it by hand: what it names is found however it is written.
+//! A spec's addresses are changed by who does not write it by hand: what it names is found however it is written.
 
 use std::{
     fs::{create_dir_all, read_to_string, remove_dir_all, write},
@@ -21,7 +21,7 @@ fn a_module_is_replaced_whatever_its_text() -> Result<()> {
     let spec = place.join("arch/arch.spec");
     write(&spec, "rule \"a\" \"x\\\\\\\"y\\\".wasm\"\na\n")?;
     let mut arch = Arch::open(&place, &Cache::own()?)?;
-    arch.draft()?.replace(&[("x\\\"y\".wasm".to_owned(), "z.wasm".to_owned())])?;
+    arch::readdress(&mut arch, &[("x\\\"y\".wasm".to_owned(), "z.wasm".to_owned())])?;
     assert_eq!(read_to_string(&spec)?, "rule \"a\" \"z.wasm\"\na\n");
     Ok(())
 }

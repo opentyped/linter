@@ -17,7 +17,7 @@ pub fn describe(arch: &Arch, name: &str) -> Result<Option<String>> {
         let wasm = modules.module(rule.location().as_str())?;
         return host::describe(&engine()?, &wasm).map(Some);
     }
-    for found in definitions(&spec, &modules) {
+    for found in definitions(spec.languages(), &modules) {
         let (_, language) = found?;
         if language.name == name {
             return Ok(Some(language.about()));

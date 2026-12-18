@@ -5,7 +5,7 @@ use host::{Finding, ModuleMap, Report, Repository, Trust};
 use source::{Cache, Files, Folder, Modules, engine};
 use spec::{DigestMap, Lock, Rule, Spec, Stored};
 
-use crate::{Accepted, draft::Draft, kept::Kept, read::read};
+use crate::{Accepted, kept::Kept, read::read};
 
 /// Where what is kept of a repository is.
 const HOME: &str = "arch";
@@ -94,16 +94,6 @@ impl Arch {
         Modules { root: self.folder.root.clone(), cache: self.cache.clone(), locked }
     }
 
-    /// Its spec, to be changed.
-    ///
-    /// # Errors
-    ///
-    /// When what it was locked to does not read.
-    pub fn draft(&mut self) -> Result<Draft<'_>> {
-        let modules = self.modules(&self.kept.last()?);
-        Ok(Draft { kept: &mut self.kept, modules })
-    }
-
     /// What it would be locked to now: the spec as it is, each URL as `known` has it, and only the
     /// others as they answer.
     ///
@@ -152,7 +142,7 @@ impl Arch {
         if let Some(accepted) = self.kept.read::<Accepted>()? {
             accepted.know(&mut checked.report);
         }
-        if !self.kept.is_formatted()? {
+        if spec::format(self.kept.text())? != self.kept.text() {
             let message = "is not written as `linter fmt` writes it".to_owned();
             let finding = Finding::new("spec", Spec::FILE, None, message).hint("linter fmt");
             checked.report.findings.push(finding);

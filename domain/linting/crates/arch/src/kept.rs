@@ -65,28 +65,24 @@ impl Kept {
         Ok(Lock::new(digest(self.text.as_bytes()).parse()?, digests))
     }
 
-    /// Writes its spec in the one form it has, when it is in another; whether it was.
-    ///
-    /// # Errors
-    ///
-    /// When it is no KDL, or cannot be written.
-    pub fn format(&mut self) -> Result<bool> {
-        let formatted = spec::format(&self.text)?;
-        if formatted == self.text {
-            return Ok(false);
-        }
-        self.text = formatted;
-        self.keep()?;
-        Ok(true)
+    /// Its spec's text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
-    /// Whether its spec is written in the one form it has.
+    /// Writes `text` as its spec, when it is another; whether it was.
     ///
     /// # Errors
     ///
-    /// When it is no KDL.
-    pub fn is_formatted(&self) -> Result<bool> {
-        Ok(spec::format(&self.text)? == self.text)
+    /// When `arch.spec` cannot be written.
+    pub fn rewrite(&mut self, text: String) -> Result<bool> {
+        if text == self.text {
+            return Ok(false);
+        }
+        self.text = text;
+        self.keep()?;
+        Ok(true)
     }
 
     /// Writes its spec as it is; that.

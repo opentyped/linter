@@ -7,6 +7,7 @@ use arch::{Arch, DigestMap};
 use arch::{Catalog, Entry, Example};
 use serde::Serialize;
 use source::Cache;
+use spec::Name;
 
 /// Something a release has, on one line.
 #[derive(Debug, Serialize)]
@@ -118,14 +119,21 @@ pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
     };
     let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
     let locked = arch.kept.locked().is_ok();
-    let new = arch.draft()?.add(&entries)?;
+    let new = arch::add(arch, &entries)?;
     if locked {
         relock(arch, false)?;
     }
     let added = names.iter().zip(new).filter(|(_, new)| *new);
     let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
-    let (lacking, idle) = (arch.draft()?.lacking()?, arch.draft()?.idle()?);
-    let idle = added.iter().filter(|name| idle.contains(*name)).cloned().collect();
+    let spec: spec::Draft = arch.kept.text().parse()?;
+    let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
+    // A rule no line uses looks at nothing yet.
+    let idle = |name: &&String| {
+        let name = Name::from(name.as_str());
+        spec.rules().get(&name).is_some()
+            && !spec.checks().iter().any(|check| *check.rule() == name)
+    };
+    let idle = added.iter().filter(idle).cloned().collect();
     Ok(Taken { added, locked, lacking, idle })
 }
 
@@ -153,7 +161,7 @@ pub(crate) fn upgrade(directory: &Path, cache: &Cache) -> Result<String> {
             gone.insert(format!("{version} has no {file}: {url} stays"));
         }
     }
-    arch.draft()?.replace(&pairs.iter().cloned().collect::<Vec<_>>())?;
+    arch::readdress(&mut arch, &pairs.iter().cloned().collect::<Vec<_>>())?;
     relock(&arch, false)?;
     let mut says = vec![format!("{} of {version} now, and locked", pairs.len())];
     says.extend(moved.then(|| "it is in arch/ now, with what is beside it".to_owned()));
@@ -171,7 +179,7 @@ pub(crate) fn init(directory: &Path, cache: &Cache) -> Result<String> {
 
 /// Writes the spec of `arch` in the one form it has, and locks it again: what it says is as it was.
 pub(crate) fn format(arch: &mut Arch) -> Result<String> {
-    if !arch.kept.format()? {
+    if !arch.kept.rewrite(spec::format(arch.kept.text())?)? {
         return Ok("it is written so already".to_owned());
     }
     relock(arch, false)?;

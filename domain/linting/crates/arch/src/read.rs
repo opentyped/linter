@@ -22,7 +22,7 @@ pub(crate) fn read(spec: &Spec, modules: &Modules, all: Vec<String>) -> Result<G
         );
     }
     let owned = |found: Result<(&str, _)>| found.map(|(location, one)| (location.to_owned(), one));
-    let read = definitions(spec, modules).map(owned).collect::<Result<_>>()?;
+    let read = definitions(spec.languages(), modules).map(owned).collect::<Result<_>>()?;
     let languages = Languages::load(modules, read).context("arch.spec")?;
     let read: Vec<String> = all.iter().filter(|path| !ignore(path)).cloned().collect();
     refuse(&Installed::among(&modules.root, &read, &languages.all))?;

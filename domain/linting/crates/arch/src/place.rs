@@ -12,7 +12,7 @@ use crate::{Arch, definitions::definitions};
 pub fn place(arch: &Arch, path: &str) -> Result<File> {
     let spec = arch.kept.spec()?;
     let modules = arch.modules(&arch.kept.last()?);
-    for found in definitions(&spec, &modules) {
+    for found in definitions(spec.languages(), &modules) {
         let (_, language) = found?;
         if language.reads(path) {
             let path = Path::from(path);
