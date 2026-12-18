@@ -24,10 +24,11 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
   and the line of arch.spec that asked. *Answers for* its own order: by path, then line, then the rest, so that two
   equal findings are one. Made by `new(rule, path, line, message).hint(h)`, `of_spec(line, message)` (rule `spec`,
   path arch.spec, at that line) and `placed(found, check)`: what a guest sent, with no path made `.`, one of
-  arch.spec put at the check's line, and the check's line as its spec line. Sent with its spec line as a number, 0
-  for none: `Serialize` is written out, as a derive would need a function of `&Option<Line>`, which the lints refuse.
-- **Request** (`request.rs`; the record is `rule.wit`'s, made in `bindings.rs`): what one check covers, given to its
-  rule before it asks anything: the check's setting as JSON; the names of its layer and those around it, outermost
+  arch.spec put at the check's line, and the check's line as its spec line. A message and a hint are any text, as
+  the sdk's `Finding` takes them. Sent with its spec line as a number, 0 for none: `Serialize` is written out, as a
+  derive would need a function of `&Option<Line>`, which the lints refuse.
+- **Request** (`request.rs`; the record is `rule.wit`'s, generated in `bindings.rs`): what one check covers, given to
+  its rule before it asks anything: the check's setting as JSON; the names of its layer and those around it, outermost
   first (none at the top); the layers beside it and inside each, and the layers inside it, at any depth, as paths
   (all of them at the top, for both); the instances of its layer that hold a file (`""`, the root, at the top); its
   files; of those, the code, in a language and not tests; and those Git does not track.
@@ -45,10 +46,10 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 - **Layout** (`layout.rs`, given to the commands too): where each of the graph's files is in the spec's layers: each
   file as layers see it, and its `Instance`s, outermost first, by the file's number in the graph (graph numbers its
   files with a `u32`, and the layout takes its numbers). *Asked*: `of(at)`, `place(spec, graph, path)` for any path
-  (a path that is no file is placed as written), `iter()` (each file's, in the graph's order) and `files()` (the
-  files as layers see them, for overlaps and vacancies). It is the one place files are placed: a file is placed as
-  `locate(file)`, its own, gives it: one with the directory of its stem when its language `joins` them (`wallet.rs`
-  is `wallet`), else itself.
+  (a path that is no file is placed as written), `iter()` (each file's, in the graph's order, as `&Layout` gives
+  them too) and `files()` (the files as layers see them, for overlaps and vacancies). It is the one place files are
+  placed: a file is placed as `locate(file)`, its own, gives it: one with the directory of its stem when its language
+  `joins` them (`wallet.rs` is `wallet`), else itself.
 - **Files**, **Code**, **Packages**, **Process** (`guest/`): what a rule may ask, each answering the interface of
   `rule.wit` it is named for. Files and Code ask the repository and its layout, Packages the repository. Test code is
   left out of what Code tells, and needs that are only indirect out of what Packages tells. What is absent has an
@@ -166,8 +167,7 @@ judge(repository, layout, answered, unasked):
 Request(check, repository, layout):
   chain = check.chain; depth = its length (0 at the top); outer = chain without its last
   layers = chain's names; beside = spec.layers.inside(outer); within = spec.layers.inside(chain)
-  for each file of graph, by its number:
-    places = layout.of(file)
+  for each file of graph, beside its places in layout:
     if the first `depth` places are of the chain's layers:
       instance = places[depth - 1].instance, "" at the top: once in instances
       files += file; untracked += file when Git does not track it; sources += file when in a language and no test
