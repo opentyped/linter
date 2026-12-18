@@ -3,7 +3,6 @@
 
 pub mod declaration;
 mod declarations;
-mod dependent;
 mod digest;
 mod digests;
 mod directory;
@@ -12,7 +11,7 @@ mod files;
 mod line;
 mod mention;
 mod mentions;
-mod reach;
+pub mod reach;
 mod reading;
 pub mod reference;
 mod references;
@@ -23,7 +22,6 @@ mod subtree;
 pub use declaration::Declaration;
 pub(crate) use declaration::DeclarationColumn;
 pub use declarations::Declarations;
-pub use dependent::Dependent;
 pub(crate) use digest::Digest;
 pub(crate) use digests::DigestMap;
 pub use directory::Directory;

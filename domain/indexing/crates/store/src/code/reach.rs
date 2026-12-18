@@ -1,3 +1,5 @@
+//! How far a change goes, and each declaration it goes to.
+
 use anyhow::Result;
 use graph::Kind;
 use sea_query::{
@@ -6,7 +8,7 @@ use sea_query::{
 };
 
 use super::{
-    Declaration, DeclarationColumn, Dependent, FileColumn, MentionColumn, ReferenceColumn, Subtree,
+    Declaration, DeclarationColumn, FileColumn, MentionColumn, ReferenceColumn, Subtree,
     declaration,
 };
 use crate::database::{Database, rows};
@@ -37,6 +39,15 @@ impl<'a> From<&'a Database> for Reach<'a> {
     fn from(database: &'a Database) -> Self {
         Self { database }
     }
+}
+
+/// What depends on a declaration, and by how many uses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dependent {
+    /// What.
+    pub declaration: Declaration,
+    /// By how many uses, the shortest way.
+    pub depth: u32,
 }
 
 /// Whether a declaration is reached.

@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
-use store::Dependent;
+use store::reach::Dependent;
 
 use super::{Caller, Declaration, User as _};
 
