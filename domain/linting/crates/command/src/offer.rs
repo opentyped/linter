@@ -2,75 +2,12 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use arch::Arch;
 use arch::Catalog;
-use serde::Serialize;
 use source::Cache;
-use spec::Name;
 
 use crate::lock;
-
-/// What became of a spec.
-#[derive(Debug, Serialize)]
-pub struct Taken {
-    /// What it names now and did not before.
-    pub added: Vec<String>,
-    /// Whether it is locked. One that was changed before this is not: that is for who changed it.
-    pub locked: bool,
-    /// The rules it uses, and still does not name.
-    pub lacking: BTreeSet<String>,
-    /// Those it names now, and has no line of: they look at nothing yet.
-    pub idle: Vec<String>,
-}
-
-impl Taken {
-    /// It in words, and what is to be done next.
-    pub(crate) fn says(&self) -> String {
-        let mut says: Vec<String> =
-            self.added.iter().map(|name| format!("arch.spec names `{name}` now")).collect();
-        if self.added.is_empty() {
-            says.push("arch.spec names that already".to_owned());
-        }
-        if !self.idle.is_empty() {
-            let idle = self.idle.join(" ");
-            says.push(format!("no line uses it yet, and how one does: linter describe {idle}"));
-        }
-        let lacking: Vec<&str> = self.lacking.iter().map(String::as_str).collect();
-        if !lacking.is_empty() {
-            says.push(format!("it uses others it does not name: linter add {}", lacking.join(" ")));
-        } else if !self.locked {
-            says.push("it is not locked, as it was changed before: linter lock".to_owned());
-        }
-        says.join("\n")
-    }
-}
-
-/// Has the spec of `arch` name each of `names`: all of them, or none.
-pub(crate) fn add(arch: &mut Arch, names: &[String]) -> Result<Taken> {
-    let catalog = Catalog::released()?;
-    let entry = |name: &String| {
-        catalog.get(name).with_context(|| format!("no rule or language is called `{name}`"))
-    };
-    let entries = names.iter().map(entry).collect::<Result<Vec<_>>>()?;
-    let locked = arch.locked().is_ok();
-    let new = arch::add(arch, &entries)?;
-    if locked {
-        lock::relock(arch)?;
-    }
-    let added = names.iter().zip(new).filter(|(_, new)| *new);
-    let added: Vec<String> = added.map(|(name, _)| name.clone()).collect();
-    let spec: spec::Draft = arch.text().parse()?;
-    let lacking = spec.undeclared().map(|check| check.rule().to_string()).collect();
-    // A rule no line uses looks at nothing yet.
-    let idle = |name: &&String| {
-        let name = Name::from(name.as_str());
-        spec.rules().get(&name).is_some()
-            && !spec.checks().iter().any(|check| *check.rule() == name)
-    };
-    let idle = added.iter().filter(idle).cloned().collect();
-    Ok(Taken { added, locked, lacking, idle })
-}
 
 /// Has the spec of `arch` name what it has of another release as it is in this one, and locks it.
 /// Says what it did.

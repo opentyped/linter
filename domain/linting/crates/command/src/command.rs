@@ -8,7 +8,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use source::Cache;
 
-use crate::{Answer, Max, catalog, describe::Description, gaps, lock, offer, overview, place};
+use crate::{
+    Answer, Max, add::Addition, catalog, describe::Description, gaps, lock, offer, overview, place,
+};
 
 /// Those that are for a person to decide, and for no agent to call: what is wrong may stay, and what holds
 /// the code is another.
@@ -116,7 +118,7 @@ impl Command {
                 let one = |name: &String| Description::of(arch.as_ref(), name);
                 Answer::Descriptions(names.iter().map(one).collect::<Result<_>>()?)
             }
-            Self::Add { names } => Answer::Taken(offer::add(&mut open()?, names)?),
+            Self::Add { names } => Answer::Addition(Addition::of(&mut open()?, names)?),
             Self::Lock { update } => {
                 let arch = open()?;
                 if *update { lock::update(&arch) } else { lock::relock(&arch) }?;

@@ -3,7 +3,7 @@ use std::fmt::{self, Display, Formatter};
 use arch::{Finding, Line, Report};
 use serde::Serialize;
 
-use crate::{catalog, describe::Description, offer::Taken, place::Placed};
+use crate::{add::Addition, catalog, describe::Description, place::Placed};
 
 /// What came of it.
 #[derive(Debug, Serialize)]
@@ -19,8 +19,8 @@ pub enum Answer {
     Catalog(Vec<catalog::Line>),
     /// What each name asked says of itself.
     Descriptions(Vec<Description>),
-    /// What became of the spec.
-    Taken(Taken),
+    /// What `add` did to the spec.
+    Addition(Addition),
 }
 
 impl Answer {
@@ -39,7 +39,7 @@ impl Display for Answer {
             Self::Placed(placed) => placed.fmt(f),
             Self::Catalog(lines) => lines.iter().try_for_each(|line| writeln!(f, "{line}")),
             Self::Descriptions(all) => all.iter().try_for_each(|one| write!(f, "{one}")),
-            Self::Taken(taken) => f.write_str(&taken.says()),
+            Self::Addition(addition) => addition.fmt(f),
         }
     }
 }
