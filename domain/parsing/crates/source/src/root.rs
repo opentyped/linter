@@ -1,7 +1,5 @@
 //! The directory the paths of who asks are said from.
 
-mod excerpt;
-
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -10,8 +8,7 @@ use std::{
 use anyhow::{Context as _, Result, ensure};
 use lang::Lines;
 
-pub use self::excerpt::Excerpt;
-use crate::Repository;
+use crate::{Excerpt, Repository};
 
 /// The directory the paths of who asks are said from, and where in it they are.
 #[derive(Clone, Debug)]
