@@ -8,11 +8,12 @@ Given from below, not designed here; only what is asked of them is named:
 
 - **Git** (`source::Files`): the top of the repository around a directory; the files under it, tracked or not,
   none ignored.
-- **Folder** (`source::Folder`): the root of a repository and the directory who asks is in; a path as written
-  there, from the root (`path`, `existing`), and the lines of a file, numbered or not.
-- **Cache** (`source::Cache`): whether it holds a blob by its SHA-256; get one, fetched where it is not there.
+- **Root** (`source::Root`): the root of a repository and the directory who asks is in; a path as written
+  there, from the root (`path`, `existing`), and an `Excerpt` of a file's lines, shown numbered, or its text.
+- **Cache** (`source::Cache`): whether it holds a blob by its SHA-256; an `Address` loads one, fetched where it is
+  not there.
 - **Reader** (`source::Code`, `graph`): reads files into code: declarations, uses, texts, mentions. Its version
-  is `Languages::mark`.
+  is `Builtins::fingerprint`.
 - **Store** (`store::Store`): one file; keeps a reading of the code under a fingerprint (`is_of`, `keep`), the
   notes, and finds: `about` (words, and meaning with an `Encoder`), `files`, `declarations` (`get_named`,
   `find_called`, `find_outline`, `find_in_file`, `find_unused`, `count`), `references`, `mentions`, `reach`
@@ -52,10 +53,10 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
   Part, Cache.
 - **Model** (`embedding::Model`): that model, read. · What a text means, as vectors (`store::Encoder`). · Its name,
   the model. · `fetch(definition, cache)` (each part not kept is fetched). · Definition.
-- **Index**: the store of one repository's code, kept as the code is. · Being as the code is. · Folder, Store,
+- **Index**: the store of one repository's code, kept as the code is. · Being as the code is. · Root, Store,
   Location, Cache, Definition, the Model once read. · Its users: `open(dir, cache)`, `init(dir, cache)`,
   `refresh() -> bool` (whether it read the code), `has_moved()`, `root()`, `store()`; the crate: `about(text, n)`,
-  `has_model()`, `status()`. · Folder, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store.
+  `has_model()`, `status()`. · Root, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store.
 - **Subject**: what a name stands for in an Index: a declaration, of a file or what is in one. · What notes are on
   and questions about one thing ask. · The Index, the Declaration. · `named(index, name)`, `new(index,
   declaration)`, `declaration`, `notes() -> [Note]` (of a file: also on what is in it), `callers() ->
@@ -104,7 +105,7 @@ text (`Display`), each kind in its file of `answer/`, with the parts only it hol
 
 ```
 Index
-├── Folder (source)
+├── Root (source)
 ├── Location ─── Cache, Store::FILE
 ├── Lock ─── Location
 ├── Fingerprint
@@ -121,11 +122,11 @@ Watcher ─── Index, Debounce
 
 | layer | concepts | needs |
 |---|---|---|
-| 0 | given: Git, Folder, Cache, Reader, Store, Changes, linter's version | — |
+| 0 | given: Git, Root, Cache, Reader, Store, Changes, linter's version | — |
 | 1 | Fingerprint, Debounce, Part, the answers (`answer/`) | 0 |
 | 2 | Definition, Location, Budget | Part, Cache, Store, Code |
 | 3 | Model, Lock | Definition, Location |
-| 4 | Index | Folder, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store, Status |
+| 4 | Index | Root, Git, Location, Lock, Fingerprint, Definition, Model, Reader, Store, Status |
 | 5 | Subject, Watcher | Index, the answers; Debounce |
 | 6 | Question (`question/`) | Index, Subject, Budget, the answers |
 
@@ -147,14 +148,14 @@ hold), `question` (Question; `question/`: `default`, `explore` with its Budget, 
 
 ```
 Index.open(dir, cache):
-  folder = the nearest directory from dir up to the Git top that Location.has_arch, else that top
-  return Index.of(folder, Location.of(root, cache), cache, no model yet)
+  root = the nearest directory from dir up to the Git top that Location.has_arch, else that top
+  return Index.of(root, Location.of(root, cache), cache, no model yet)
 
 Index.init(dir, cache):
-  folder as above; model = Model.fetch(Definition.own(), cache)        or no index is made
-  return Index.of(folder, Location.arch(root), cache, model)
+  root as above; model = Model.fetch(Definition.own(), cache)        or no index is made
+  return Index.of(root, Location.arch(root), cache, model)
 
-Index.of(folder, location, cache, model):
+Index.of(root, location, cache, model):
   location.prepare()
   with Lock.take(location):
     if location.file is not there and Location.cache(root).file is: copy that store to location.file
@@ -173,7 +174,7 @@ Index.refresh():
 Index.has_moved():  location != Location.of(root, cache)
 
 Subject.named(index, name):
-  `::` is `.`; the text before its last `:`, or all, is a path where the asker's folder has it
+  `::` is `.`; the text before its last `:`, or all, is a path where the asker's root has it
   store.declarations().get_named(path:rest, or the text as it was)     -- the store tells a line from a name
 
 Question.answer(index):
@@ -246,7 +247,7 @@ as it was; or the design is not built, for the reason given.
   collections and values, used as they are: a view that only passed calls on would be one more thing to read. A
   name is parsed by the store (`get_named`), and ranking is the store's fusion (k = 20, a file's first places
   lifting each other), not this crate's.
-- The repository and who asks are `source::Folder`: there is no Repository nor Asker of this crate. Who signs a
+- The repository and who asks are `source::Root`: there is no Repository nor Asker of this crate. Who signs a
   note is the `by` argument, whose default the command line and the tool server set.
 - Questions are a clap and serde enum, not Parameters and Arguments of this crate: the libraries refuse an
   unknown argument and read each value. Errors are `anyhow` texts, not one sum of cases.

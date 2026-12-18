@@ -6,10 +6,10 @@ it departs from the first design, what it does and why.
 
 ## 1. The concepts
 
-Given from outside, and not designed here: the disk; Git, through `source` (`Folder::find` walks up to the top of
-the repository a directory is in, `Files::of` lists the files below one, and which are untracked); the `Cache`
-(`source::Cache`), which keeps bytes by SHA-256 and downloads a URL when asked: this package never opens the network
-itself; and the packages below:
+Given from outside, and not designed here: the disk; Git, through `source` (`Root::find` walks up to the top of
+the repository a directory is in, `Repository::files` lists the files below one, and which are untracked); the
+`Cache` (`source::Cache`), which keeps bytes by SHA-256, and a module's `Pin`, which loads it and fetches an address
+that is not kept: this package never opens the network itself; and the packages below:
 
 - `spec`: the spec read strictly (`Spec`, where a check that names an undeclared rule is an error at its line) or
   leniently (`Draft`), its `format`, `add` of a line, `Quoted` text; `Digest`, `DigestMap`, `Name`, `Path`, `File`
@@ -22,7 +22,7 @@ itself; and the packages below:
 Who uses this package takes these from their own packages: it shows only what is its own.
 
 The design's values `Digest`, `Address`, `Path`, `Location`, `Name`, `Trust` and `Finding` are those of the packages
-below. An address is a location that `source::is_remote` says is one; only it is locked. Neither has a type of its
+below. An address is a location that parses as a `source::Address`; only it is locked. Neither has a type of its
 own: a location is the text the spec writes, as `Source::as_str` and `Module::source` give it.
 
 ### Values
@@ -46,7 +46,7 @@ own: a location is the text the spec writes, as `Source::as_str` and `Module::so
 ### Entities
 
 - **Arch**: what is kept of a repository in `arch/`: the text of its spec, the files beside it, and where the
-  repository is (`folder`); with the cache of what its spec names. It is the design's `Repository` with its three
+  repository is (`root`, a `source::Root`); with the cache of what its spec names. It is the design's `Repository` with its three
   `File`s: the spec's text is held, `read::<T>()` and `save(&T)` read and write the files kept beside it (`Lock`,
   `Accepted`), each a `Stored`, and writing makes `arch/` when it is not there. A file that is not there is none;
   one that cannot be read is an error naming it. Asked: `find(here)`, the nearest above with `arch/arch.spec`, none,
@@ -121,7 +121,7 @@ repository walks up a finite chain of directories.
 ## 2. How the smaller make the larger
 
 ```
-Arch ── the spec's text · Folder · Cache
+Arch ── the spec's text · Root · Cache
 └── Lock, Accepted (Stored, beside it in arch/)
 Setup ── &Arch · Spec · Modules
 └── repository ── definitions ── Modules
