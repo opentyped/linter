@@ -1,9 +1,12 @@
 //! What the manifests of a project say together: its packages, which of them are worked on as one,
 //! what one takes from another, and the names there are for its own files.
 
-mod alias;
 mod bindings;
 mod ecosystem;
+mod exports;
+mod lead;
+mod mapping;
+mod mappings;
 mod package;
 mod packager;
 mod packages;

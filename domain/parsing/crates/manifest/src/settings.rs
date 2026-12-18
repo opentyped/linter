@@ -8,11 +8,7 @@ use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use word::path::{above, along, parent, within};
 
 use crate::{Aliasing, Spot};
-use crate::{
-    Ecosystem, Package,
-    alias::{Alias, Aliases},
-    tree::Tree,
-};
+use crate::{Ecosystem, Package, lead::Lead, mapping::Mapping, mappings::Mappings, tree::Tree};
 
 /// What each directory that has such a file says, by its path: for each kind of them, those that
 /// come first before others.
@@ -26,7 +22,7 @@ struct Setting {
     directory: String,
     /// Where every name is looked for that is no alias.
     base: Option<String>,
-    names: Aliases,
+    names: Mappings,
     /// The files it speaks for: all below it, when it does not say.
     files: Option<Vec<String>>,
     include: Option<GlobSet>,
@@ -90,7 +86,7 @@ impl Setting {
         // With a base, paths are from that.
         let from = base.as_deref().unwrap_or(from);
         let names = says.names.iter().flatten().map(|one| {
-            Alias::new(&one.name, one.paths.iter().map(|spot| full(from, spot)).collect())
+            Mapping::new(&one.name, one.paths.iter().map(|spot| full(from, spot)).collect())
         });
         let paths = |all: &Vec<Spot>| all.iter().map(|one| full("", one)).collect::<Vec<_>>();
         let globs = |all| -> Result<GlobSet> {
@@ -141,19 +137,19 @@ impl Setting {
     /// has it, or else below `base`.
     fn paths(&self, text: &str) -> Vec<String> {
         let below = || self.base.iter().map(|base| along(base, text)).collect();
-        self.names.lead(text).unwrap_or_else(below)
+        self.names.lead(text).map_or_else(below, Lead::paths)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Setting;
-    use crate::alias::Alias;
+    use crate::mapping::Mapping;
 
     fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> Setting {
         let own = |text: &&str| (*text).to_owned();
         let names =
-            names.iter().map(|(name, paths)| Alias::new(name, paths.iter().map(own).collect()));
+            names.iter().map(|(name, paths)| Mapping::new(name, paths.iter().map(own).collect()));
         Setting { base: base.map(str::to_owned), names: names.collect(), ..Setting::default() }
     }
 

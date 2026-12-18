@@ -10,26 +10,28 @@ pub(crate) struct Pattern {
 
 /// How a text is as a pattern says.
 pub(crate) struct Fit<'a> {
-    /// How much of its start the pattern says: one without a `*` says the most.
-    pub(crate) length: usize,
+    /// How much of the text the pattern fixes before its `*`: one without a `*` fixes it all.
+    pub(crate) fixed: usize,
     /// What the `*` is.
-    pub(crate) rest: &'a str,
+    pub(crate) capture: &'a str,
 }
 
 impl Pattern {
-    pub(crate) fn new(text: &str) -> Self {
+    /// Whether `text` is as this says, and how.
+    pub(crate) fn fit<'a>(&self, text: &'a str) -> Option<Fit<'a>> {
+        let Some(after) = &self.after else {
+            return (self.before == text).then_some(Fit { fixed: usize::MAX, capture: "" });
+        };
+        let capture = text.strip_prefix(&*self.before)?.strip_suffix(&**after)?;
+        Some(Fit { fixed: self.before.len(), capture })
+    }
+}
+
+impl From<&str> for Pattern {
+    fn from(text: &str) -> Self {
         match text.split_once('*') {
             Some((before, after)) => Self { before: before.into(), after: Some(after.into()) },
             None => Self { before: text.into(), after: None },
         }
-    }
-
-    /// Whether `text` is as this says, and how.
-    pub(crate) fn fits<'a>(&self, text: &'a str) -> Option<Fit<'a>> {
-        let Some(after) = &self.after else {
-            return (self.before == text).then_some(Fit { length: usize::MAX, rest: "" });
-        };
-        let rest = text.strip_prefix(&*self.before)?.strip_suffix(&**after)?;
-        Some(Fit { length: self.before.len(), rest })
     }
 }

@@ -23,8 +23,8 @@ impl Ecosystem {
             return Ok(Default::default());
         };
         let called = |name: &str| {
-            let name = Pattern::new(name);
-            let called = tree.called(|own| name.fits(own).is_some());
+            let name = Pattern::from(name);
+            let called = tree.called(|own| name.fit(own).is_some());
             called.map(|path| Ok((path.clone(), tree.text(path)?))).collect::<Result<Vec<_>>>()
         };
         let manifests = packaging.manifest.as_deref().map(called).transpose()?.unwrap_or_default();

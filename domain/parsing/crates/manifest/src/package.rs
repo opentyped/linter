@@ -1,12 +1,12 @@
 //! Packages: a name, a directory, and what its manifest says it depends on.
 
-use std::{cmp::Reverse, slice, sync::Arc};
+use std::{slice, sync::Arc};
 
 use lang::Language;
 use word::path::{along, join, parent, within};
 
-use crate::alias::{Alias, Aliases};
-use crate::{Dependency, Entry, Manifest, Parent, Place, Source, Version};
+use crate::{Dependency, Manifest, Parent, Place, Source, Version};
+use crate::{exports::Exports, lead::Lead};
 
 /// Makes the directory `one` is taken from, when it is, start at the root: it is said from
 /// `directory`.
@@ -14,19 +14,6 @@ pub(crate) fn rooted(one: &mut Dependency, directory: &str) {
     if let Source::Directory(path) = &mut one.source {
         *path = along(directory, path);
     }
-}
-
-/// What `entries` of the package in `directory` lead to. Of two names that say as much of the start,
-/// the longer is meant: it is first.
-fn offers(directory: &str, entries: &[Entry]) -> Aliases {
-    let mut names: Vec<&str> = entries.iter().map(|one| &*one.name).collect();
-    names.sort_by_key(|name| (Reverse(name.len()), *name));
-    names.dedup();
-    let alias = |name| {
-        let paths = entries.iter().filter(|one| one.name == name && !one.path.is_empty());
-        Alias::new(name, paths.map(|one| along(directory, &one.path)).collect())
-    };
-    names.into_iter().map(alias).collect()
 }
 
 /// A package of the project.
@@ -42,7 +29,7 @@ pub struct Package {
     /// The workspaces it may inherit from, the nearest first.
     pub inherits: Vec<usize>,
     /// What it has for others, by the names after its own.
-    pub(crate) offers: Aliases,
+    offers: Exports,
     /// The workspaces it is in.
     pub(crate) workspaces: Vec<usize>,
     /// Whether one of those is taken where it fits, when that is known.
@@ -65,7 +52,7 @@ impl Package {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            offers: offers(parent(path), &manifest.entries),
+            offers: Exports::new(parent(path), &manifest.entries),
             manifest,
             inherits: Vec::new(),
             workspaces: Vec::new(),
@@ -109,13 +96,13 @@ impl Package {
     /// Where the files may be that it has for others by `name`, after its own.
     #[must_use]
     pub fn offered(&self, name: &str) -> Vec<String> {
-        self.offers.lead(name).unwrap_or_default()
+        self.offers.lead(name).map(Lead::paths).unwrap_or_default()
     }
 
     /// Whether it has nothing for others but what it says.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        self.manifest.entries.iter().any(|one| one.path.is_empty())
+        self.offers.is_closed()
     }
 
     /// What code of others calls it; nothing when that is not known.
