@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Value, fault::Fault, mark::Mark};
+use crate::{Value, fault::Fault, tick::Tick};
 
 /// The values written after a line's name, in order. They are read as a whole: asking for any is asking for all.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -8,12 +8,12 @@ use crate::{Value, fault::Fault, mark::Mark};
 pub(crate) struct Arguments {
     values: Vec<Value>,
     #[serde(skip)]
-    read: Mark,
+    read: Tick,
 }
 
 impl From<Vec<Value>> for Arguments {
     fn from(values: Vec<Value>) -> Self {
-        Self { values, read: Mark::default() }
+        Self { values, read: Tick::default() }
     }
 }
 
