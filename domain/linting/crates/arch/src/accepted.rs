@@ -39,24 +39,24 @@ impl Accepted {
     /// Settles `report` with what was accepted: each finding that takes an accepted problem, while one is left, is
     /// moved to those accepted; each accepted problem left, whose rule was asked, is a finding: it is gone.
     pub(crate) fn settle(&self, report: &mut Report) {
-        let mut seen: BTreeMap<&Problem, usize> = BTreeMap::new();
+        let mut untaken: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
-            *seen.entry(problem).or_default() += 1;
+            *untaken.entry(problem).or_default() += 1;
         }
-        let mut left = Vec::new();
+        let mut new = Vec::new();
         for found in std::mem::take(&mut report.findings) {
-            match seen.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
+            match untaken.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
                 Some(times) => {
                     *times -= 1;
                     report.accepted.push(found);
                 }
-                None => left.push(found),
+                None => new.push(found),
             }
         }
         let asked = |problem: &Problem| !report.unasked.contains(&problem.rule);
-        let gone = seen.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
-        left.extend(gone.map(|(problem, _)| Self::gone(problem)));
-        report.findings = left;
+        let gone = untaken.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
+        new.extend(gone.map(|(problem, _)| Self::gone(problem)));
+        report.findings = new;
     }
 
     /// That `problem` was accepted, and is found no more: what is kept has to be what is there.
