@@ -100,7 +100,7 @@ impl Setting {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::{collections::BTreeMap, error::Error};
 
     use super::{Refusal, Setting};
     use crate::{Float, Value};
@@ -165,14 +165,16 @@ mod tests {
     }
 
     #[test]
-    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), serde_json::Error> {
-        let float = Float::new(2.0).map(Value::Float);
-        let values = [Value::Integer(2), Value::Text("a".into()), Value::Flag(true)];
+    fn reads_back_from_its_text_as_written_with_nothing_read() -> Result<(), Box<dyn Error>> {
+        let float = Value::Float(Float::new(2.0).ok_or("2.0 is finite")?);
+        let values = vec![Value::Integer(2), Value::Text("a".into()), Value::Flag(true), float];
         let properties = BTreeMap::from([("max".to_owned(), Value::Integer(3))]);
         let inner = Setting::new("inner", Vec::new(), properties, Vec::new());
-        let values = values.into_iter().chain(float).collect();
         let written = Setting::new("outer", values, BTreeMap::new(), vec![inner]);
-        assert_eq!(written.arguments().len(), 4);
+        let shown: Vec<String> = written.arguments().iter().map(ToString::to_string).collect();
+        assert_eq!(shown, ["2", "\"a\"", "#true", "2.0"]);
+        assert_eq!(written.inside()[0].property::<u32>("max").ok(), Some(3));
+        assert!(written.unread().is_none());
         let text = serde_json::to_string(&written)?;
         let read: Setting = serde_json::from_str(&text)?;
         assert_eq!(serde_json::to_string(&read)?, text);
