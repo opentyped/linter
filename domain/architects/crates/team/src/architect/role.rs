@@ -1,6 +1,7 @@
 use crate::{
     Subject,
-    architect::{After, Clash, Conditions, Defect, Globs, Name, Phase, Sight, Status},
+    architect::{After, Clash, Defect, Globs, Name, Phase, Sight},
+    done::{Conditions, Status},
     repository::Repository,
     spec::Spec,
 };

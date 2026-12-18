@@ -1,9 +1,6 @@
 use std::fmt;
 
-use crate::{
-    Architect,
-    architect::{Globs, Status},
-};
+use crate::{Architect, architect::Globs, done::Status};
 
 /// One step of a plan.
 pub(crate) enum Step<'a> {

@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::{
     Subject, Template,
-    architect::{Condition, Status},
+    done::{Condition, Status},
     repository::Repository,
     spec::{Rule, Spec},
 };

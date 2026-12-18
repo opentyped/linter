@@ -7,11 +7,8 @@ use serde::Deserialize;
 use source::Cache;
 
 use crate::{
-    Architect, Brief, Plan, Refusal, Roster, Subject, Team,
-    architect::{Name, Status},
-    code::Code,
-    repository::Repository,
-    spec::Spec,
+    Architect, Brief, Plan, Refusal, Roster, Subject, Team, architect::Name, code::Code,
+    done::Status, repository::Repository, spec::Spec,
 };
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.

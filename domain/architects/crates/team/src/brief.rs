@@ -2,7 +2,8 @@ use std::{fmt, path};
 
 use crate::{
     Architect, Subject,
-    architect::{Phase, Sight, Status},
+    architect::{Phase, Sight},
+    done::Status,
 };
 
 /// All that one architect is told, in the order it is told: who it is and what it is to do, how it sees the code,

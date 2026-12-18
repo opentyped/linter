@@ -6,7 +6,7 @@ use spec::Stored as _;
 
 use crate::{
     Architect, Subject, Team,
-    architect::Status,
+    done::Status,
     repository::Repository,
     spec::{Rule, Spec},
 };
