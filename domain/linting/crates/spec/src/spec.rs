@@ -2,12 +2,13 @@ use std::str::FromStr;
 
 use crate::{
     address::Address,
-    document::{Document, Node},
+    document::Document,
     keyword::Keyword,
     layer::{Chain, Layer, Level},
     layers::Layers,
     mistake::Mistake,
     module::Module,
+    node::Node,
     rule::{Check, Rule},
     rules::Rules,
     scope::Scope,

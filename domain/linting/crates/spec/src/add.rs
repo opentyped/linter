@@ -1,8 +1,4 @@
-use crate::{
-    document::{Document, Node},
-    mistake::Mistake,
-    module::Module,
-};
+use crate::{document::Document, mistake::Mistake, module::Module, node::Node};
 
 /// What becomes of a spec a module is named in.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,7 +1,3 @@
-mod digests;
-
-pub use digests::DigestMap;
-
 use std::{
     fmt::{self, Display, Formatter},
     str::FromStr,
@@ -11,7 +7,7 @@ use anyhow::{Context as _, Error};
 use download::Sha256;
 use serde::{Deserialize, Serialize};
 
-use crate::stored::Stored;
+use crate::{DigestMap, stored::Stored};
 
 /// `arch.lock`: what a spec pins: its own SHA-256, and that of what each URL it names answered.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

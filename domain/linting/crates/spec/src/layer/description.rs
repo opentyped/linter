@@ -1,5 +1,5 @@
 use super::level::Level;
-use crate::{document::Node, mistake::Mistake};
+use crate::{mistake::Mistake, node::Node};
 
 /// What a layer says of itself: what it is for, and how general it is, when it says so.
 #[derive(Clone, Debug)]

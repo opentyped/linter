@@ -21,9 +21,7 @@ pub use level::{Level, UnknownLevel};
 pub use overlap::Overlap;
 pub use vacancy::Vacancy;
 
-use crate::{
-    document::Node, globs::Globs, keyword::Keyword, line::Line, mistake::Mistake, name::Name,
-};
+use crate::{globs::Globs, keyword::Keyword, line::Line, mistake::Mistake, name::Name, node::Node};
 
 /// A part of the repository, named, and the layers inside it.
 #[derive(Clone, Debug)]

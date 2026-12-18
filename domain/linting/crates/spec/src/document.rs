@@ -1,12 +1,8 @@
 //! A text read as KDL, and its nodes: the lines of a spec, each with what it holds.
 
-mod node;
-
-pub(crate) use node::Node;
-
 use kdl::KdlDocument;
 
-use crate::{keyword::Keyword, line::Line, mistake::Mistake};
+use crate::{keyword::Keyword, line::Line, mistake::Mistake, node::Node};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]

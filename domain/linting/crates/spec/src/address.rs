@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::{document::Node, line::Line, mistake::Mistake};
+use crate::{line::Line, mistake::Mistake, node::Node};
 
 /// Where a file the spec names is, as written at its line: a URL, or a path from the root.
 #[derive(Clone, Debug)]

@@ -9,11 +9,11 @@ a line of the spec is read through `setting`, as its rules read theirs; a keywor
 ## 1. The concepts
 
 Each is a type of its own, in a file of its own named for it: `Line` in `line.rs`. `src/` has one file per concept
-and `lib.rs`, which only says what is in it. Three concepts are namespaces too, for what is of them: `layer::` (in
+and `lib.rs`, which only says what is in it. Two concepts are namespaces too, for what is of them: `layer::` (in
 `layer/`: `Level` and `UnknownLevel`, `Chain`, `Description`, `Claim`, `File`, `Files`, `Instance`, `Overlap`,
-`Vacancy`), `rule::` (`rule/permission.rs`, `rule/check.rs`) and, inside the crate, `document` (`document/node.rs`);
-`Layer` and `Rule` are named at the top of the crate as well. The lock's `DigestMap` is in `lock/`, and named at
-the top.
+`Vacancy`) and `rule::` (`rule/permission.rs`, `rule/check.rs`); `Layer` and `Rule` are named at the top of the
+crate as well. A document's `Node` (`node.rs`) and the lock's `DigestMap` (`digests.rs`) are used beyond the
+document and the lock, and are beside them.
 
 **Primitive values**
 
