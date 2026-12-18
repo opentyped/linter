@@ -20,7 +20,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         Filter::from(Some(globs.join("|"))).select(&place.code);
     let files = paths.iter().map(|path| project.file(path));
     for file in files {
-        let wrong = match said(file) {
+        let wrong = match said(project, file) {
             0 => "does not start with what it is for".to_owned(),
             lines if lines > max => format!("says what it is in {lines} lines, more than {max}"),
             _ => continue,
@@ -31,12 +31,13 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// How many lines of comment `file` starts with: none when there is code before them.
-fn said(file: File) -> u32 {
+fn said(project: &Project, file: File) -> u32 {
     let pieces = file.pieces();
     let comments = || pieces.iter().filter(|piece| piece.shape == Shape::Comment);
     let Some(start) = comments().next().map(|first| first.line) else { return 0 };
     // A file is a declaration too, and starts where it starts.
-    let declared = file.declarations().into_iter().skip(1).map(|one| one.line);
+    let declared = project.code(file.path).declarations().into_iter().skip(1);
+    let declared = declared.map(|one| u32::from(one.span.first));
     let named = file.references().into_iter().filter(|one| one.imported).map(|one| one.line);
     let code = pieces.iter().filter(|it| it.shape != Shape::Comment && !it.attribute);
     let code = code.map(|it| it.line);

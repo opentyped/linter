@@ -6,26 +6,27 @@
 
 use std::collections::BTreeMap;
 
-use sdk::{Config, Finding, Line, Path, Place, Project, Verdict};
+use sdk::{Config, Finding, Kinds, Line, Path, Place, Project, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
-    let kinds = project.kinds(config.word()?, place)?;
-    let mut first: BTreeMap<(String, String), (&Path, u32)> = BTreeMap::new();
+    let kinds: Kinds = config.word()?.parse()?;
+    project.languages().admit(&kinds, place)?;
+    let mut first: BTreeMap<(String, String), (&Path, Line)> = BTreeMap::new();
     let mut found = Vec::new();
     for path in &place.code {
         let file = project.file(path);
         // What no manifest has is together in what is checked.
         let package = file.package().map(|package| package.manifest).unwrap_or_default();
-        let nodes = file.declarations().into_iter();
-        for node in nodes.filter(|node| word::matches(&kinds, node.kind.word())) {
-            let key = (package.clone(), node.name.clone());
-            let (there, line) = *first.entry(key).or_insert((file.path, node.line));
-            if (there, line) == (file.path, node.line) {
+        let nodes = project.code(file.path).declarations().into_iter();
+        for node in nodes.filter(|node| kinds.has(node.symbol.kind)) {
+            let key = (package.clone(), node.symbol.name.clone());
+            let (there, line) = *first.entry(key).or_insert((file.path, node.span.first));
+            if (there, line) == (file.path, node.span.first) {
                 continue;
             }
-            let message = format!("`{}` is in {there} too", node.name);
+            let message = format!("`{}` is in {there} too", node.symbol.name);
             found.push(
-                Finding::at(file.path, Line::from(node.line), message)
+                Finding::at(file.path, node.span.first, message)
                     .hint("name each for what it is, or make them one"),
             );
         }

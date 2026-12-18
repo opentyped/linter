@@ -24,6 +24,7 @@
 mod allowed;
 #[doc(hidden)]
 pub mod bindings;
+mod code;
 mod command;
 mod declaration;
 mod exit;
@@ -32,7 +33,10 @@ mod filter;
 mod finding;
 mod glob;
 mod instance;
+mod kind;
+mod kinds;
 mod known;
+mod languages;
 mod layer;
 mod line;
 mod package;
@@ -42,25 +46,31 @@ mod project;
 mod reference;
 mod refusal;
 mod root;
+mod span;
+mod symbol;
 mod verdict;
 
 pub use allowed::Allowed;
 pub use bindings::opentyped::linter::{
-    code::{Declaration, Declared, Kind, Name, Origin, Param, Piece, Reference, Shape, Target},
+    code::{Kind, Name, Origin, Piece, Reference, Shape, Target},
     files::{Level, Place as Instance},
     packages::{Dependency, Offer, Package, Purpose, Source, Version},
 };
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
+pub use code::Code;
 pub use command::Command;
 pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
+pub use declaration::{Declaration, Id, Param, Signature};
 pub use exit::Exit;
 pub use file::File;
 pub use filter::{Filter, Selection};
 pub use finding::{Finding, Location};
 pub use glob::Glob;
+pub use kinds::Kinds;
+pub use languages::Languages;
 pub use layer::Layer;
 pub use line::Line;
 pub use package::Manifest;
@@ -71,6 +81,8 @@ pub use project::Project;
 pub use project::run;
 pub use refusal::Refusal;
 pub use root::Root;
+pub use span::Span;
+pub use symbol::Symbol;
 pub use verdict::Verdict;
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.

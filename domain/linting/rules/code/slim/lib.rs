@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use sdk::{
-    Config, Declaration, File, Filter, Finding, Kind, Path, Piece, Place, Project, Selection,
+    Config, Declaration, File, Filter, Finding, Id, Kind, Path, Piece, Place, Project, Selection,
     Shape, Verdict,
 };
 
@@ -36,7 +36,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let mut packages: BTreeMap<String, Vec<Weight>> = BTreeMap::new();
     for file in files {
         let Some(package) = file.package() else { continue };
-        packages.entry(package.manifest).or_default().extend(weights(file));
+        packages.entry(package.manifest).or_default().extend(weights(project, file));
     }
     for (manifest, mut all) in packages {
         let slim = all.iter().filter(|it| it.lines <= lines && it.decisions <= decisions).count();
@@ -60,24 +60,24 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 }
 
 /// The functions of `file` that are not tests, each with how heavy it is.
-fn weights(file: File) -> Vec<Weight> {
+fn weights(project: &Project, file: File) -> Vec<Weight> {
     let pieces = file.pieces();
-    let functions = file.declarations().into_iter();
-    let functions =
-        functions.filter(|it| matches!(it.kind, Kind::Function | Kind::Method) && it.lines > 0);
+    let functions = project.code(file.path).declarations().into_iter();
+    let functions = functions
+        .filter(|it| matches!(it.symbol.kind, Kind::Function | Kind::Method) && it.span.lines > 0);
     functions.map(|function| weight(&function, &pieces, file.path)).collect()
 }
 
 /// How heavy `function` is, of the `pieces` of its file at `path`.
 fn weight(function: &Declaration, pieces: &[Piece], path: &Path) -> Weight {
     let decides = |piece: &&Piece| {
-        piece.node == function.id
+        Id::from(piece.node) == function.id
             && matches!(piece.shape, Shape::Branch | Shape::Match | Shape::Loop | Shape::Return)
     };
     Weight {
-        name: function.name.clone(),
-        at: format!("{path}:{}", function.line),
-        lines: function.lines,
+        name: function.symbol.name.clone(),
+        at: format!("{path}:{}", function.span.first),
+        lines: function.span.lines,
         decisions: pieces.iter().filter(decides).count(),
     }
 }

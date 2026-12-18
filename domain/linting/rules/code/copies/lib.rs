@@ -36,7 +36,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     if least < 2 {
         return Err("`copies` takes how many lines are a copy: 2 or more".into());
     }
-    let bodies = place.code.iter().map(|path| bodies(project.file(path)));
+    let bodies = place.code.iter().map(|path| bodies(project, project.file(path)));
     let bodies: Vec<Body> = bodies.collect::<Result<Vec<_>, Refusal>>()?.concat();
     let mut seen: BTreeMap<Vec<&str>, Vec<Start>> = BTreeMap::new();
     let mut found = Vec::new();
@@ -65,7 +65,7 @@ fn same(one: &[(u32, String)], other: &[(u32, String)]) -> usize {
 }
 
 /// The functions in `file` that are in no other.
-fn bodies(file: File) -> Result<Vec<Body>, Refusal> {
+fn bodies<'a>(project: &Project, file: File<'a>) -> Result<Vec<Body<'a>>, Refusal> {
     let text = file.text()?.unwrap_or_default();
     let comments = file.pieces().into_iter().filter(|it| it.shape == Shape::Comment);
     // One that starts after code leaves that code where it is.
@@ -78,16 +78,17 @@ fn bodies(file: File) -> Result<Vec<Body>, Refusal> {
         .collect();
     let mut end = 0;
     let mut bodies = Vec::new();
-    for node in file.declarations() {
-        let called = matches!(node.kind, Kind::Function | Kind::Method | Kind::Macro);
-        if !called || node.line < end {
+    for node in project.code(file.path).declarations() {
+        let called = matches!(node.symbol.kind, Kind::Function | Kind::Method | Kind::Macro);
+        if !called || u32::from(node.span.first) < end {
             continue;
         }
-        end = node.line + node.lines;
-        let lines = (1..).zip(text.lines()).skip(node.line as usize - 1).take(node.lines as usize);
+        end = u32::from(node.span.first) + node.span.lines;
+        let lines = (1..).zip(text.lines()).skip(node.span.first.index());
+        let lines = lines.take(node.span.lines as usize);
         let lines = lines.map(|(at, line)| (at, line.trim().to_owned()));
         let lines = lines.filter(|(at, line)| !line.is_empty() && !comments.contains(at));
-        bodies.push(Body { file, name: node.name, lines: lines.collect() });
+        bodies.push(Body { file, name: node.symbol.name, lines: lines.collect() });
     }
     Ok(bodies)
 }

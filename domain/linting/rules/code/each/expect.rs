@@ -94,26 +94,31 @@ impl Expect {
     }
 
     /// What is wrong with `node`, in the file called `file`.
-    pub(crate) fn fails(&self, file: &str, node: &Declaration) -> Option<String> {
-        let what = format!("`{}`", node.name);
+    pub(crate) fn fails(
+        &self,
+        project: &Project,
+        file: &str,
+        node: &Declaration,
+    ) -> Option<String> {
+        let what = format!("`{}`", node.symbol.name);
         match self {
             Self::Name { .. } => self.misnamed(node, file),
             Self::Param { .. } => self.wrong(node),
             Self::Params { max } => {
-                let count = node.params.len();
+                let count = node.signature.params.len();
                 (count > *max).then(|| format!("{what} takes {count} parameters, more than {max}"))
             }
             Self::Lines { max } => {
-                let lines = node.lines;
+                let lines = node.span.lines;
                 (lines > *max).then(|| format!("{what} is {lines} lines, more than {max}"))
             }
             Self::Returns(glob) => {
-                let returns = node.returns.as_deref().unwrap_or_default();
+                let returns = node.signature.returns.as_deref().unwrap_or_default();
                 (!word::matches(glob, returns)).then(|| format!("{what} does not return `{glob}`"))
             }
             Self::Avoids(globs) => {
-                let taken = node.params.iter().filter_map(|param| param.type_.as_deref());
-                let mut all = taken.chain(node.returns.as_deref());
+                let taken = node.signature.params.iter().filter_map(|param| param.type_.as_deref());
+                let mut all = taken.chain(node.signature.returns.as_deref());
                 let is = |kind: &&str| globs.iter().any(|glob| word::matches(glob, kind));
                 all.find(is)
                     .map(|kind| format!("{what} says `{kind}`, which says nothing of what it is"))
@@ -124,7 +129,7 @@ impl Expect {
             Self::Public(public) => (*public != node.public)
                 .then(|| format!("{what} is {}public", if node.public { "" } else { "not " })),
             Self::Has { select, min, max, .. } => {
-                let inside = node.members();
+                let inside = project.members(node);
                 let meant = |inner: &&Declaration| select.is(inner, file, Some(node));
                 let count = inside.iter().filter(meant).count();
                 let wanted = select.describe(file, node);
@@ -145,16 +150,18 @@ impl Expect {
         let like = |glob: &Option<String>, text: &str| {
             glob.as_ref().is_none_or(|glob| word::matches(glob, text))
         };
-        let param = node.params.get(at - 1);
+        let param = node.signature.params.get(at - 1);
         let is = param.is_some_and(|param| {
             like(name, &param.name) && like(kind, param.type_.as_deref().unwrap_or_default())
         });
-        (!is).then(|| format!("parameter {at} of `{}` is not {}", node.name, wanted.join(", ")))
+        (!is).then(|| {
+            format!("parameter {at} of `{}` is not {}", node.symbol.name, wanted.join(", "))
+        })
     }
 
     fn misnamed(&self, node: &Declaration, file: &str) -> Option<String> {
         let Self::Name { globs, not, case, words } = self else { return None };
-        let name = &node.name;
+        let name = &node.symbol.name;
         let what = format!("`{name}` is {}", one(node));
         let like = |glob: &Pattern| word::matches(&glob.fill(file, name), name);
         if !globs.is_empty() && !globs.iter().any(like) {
@@ -175,7 +182,7 @@ impl Expect {
 
 /// `a function`, `an enum`.
 fn one(node: &Declaration) -> String {
-    let word = node.kind.word();
+    let word = node.symbol.kind.to_string();
     let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
     format!("{article} {word}")
 }

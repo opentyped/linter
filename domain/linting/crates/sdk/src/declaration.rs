@@ -1,40 +1,47 @@
-//! Something declared.
+mod id;
+mod param;
+mod signature;
 
-use std::sync::LazyLock;
+pub use id::Id;
+pub use param::Param;
+pub use signature::Signature;
 
-use word::Case;
+use crate::{Line, Path, Span, Symbol, bindings::opentyped::linter::code};
 
-use crate::bindings::opentyped::linter::code::{self, Declaration, Kind};
-
-impl Declaration {
-    /// What is directly in it, and, of a type, what is written for it elsewhere: an `impl` and its methods, a
-    /// method with a receiver.
-    #[must_use]
-    pub fn members(&self) -> Vec<Self> {
-        code::members(self.id)
-    }
+/// Something a file declares, the file itself among them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Declaration {
+    /// Which it is.
+    pub id: Id,
+    /// The one it is declared in; none for a file.
+    pub parent: Option<Id>,
+    /// What it is, its name and its file; a file's name is without what it ends in.
+    pub symbol: Symbol,
+    /// The lines it is on.
+    pub span: Span,
+    /// Whether it can be named from outside.
+    pub public: bool,
+    /// What it says beside its name.
+    pub signature: Signature,
 }
 
-/// The kinds, by their names.
-macro_rules! kinds {
-    ($($kind:ident),* $(,)?) => {
-        impl Kind {
-            /// Every one.
-            pub const ALL: &[Self] = &[$(Self::$kind),*];
-
-            /// What it is called in a spec: `enum-member`.
-            #[must_use]
-            pub fn word(self) -> &'static str {
-                static WORDS: LazyLock<Vec<String>> =
-                    LazyLock::new(|| [$(stringify!($kind)),*].map(|it| Case::Kebab.of(it)).into());
-                match self { $(Self::$kind => &WORDS[Self::$kind as usize]),* }
-            }
+impl From<code::Declaration> for Declaration {
+    fn from(told: code::Declaration) -> Self {
+        let signature = Signature {
+            params: told.params.into_iter().map(Param::from).collect(),
+            returns: told.returns,
+            makes: told.makes.map(Symbol::from),
+            owner: told.owner.map(Id::from),
+            implements: told.implements,
+            attributes: told.attributes,
+        };
+        Self {
+            id: told.id.into(),
+            parent: told.parent.map(Id::from),
+            symbol: Symbol { kind: told.kind, name: told.name, path: Path::from(told.path) },
+            span: Span { first: Line::from(told.line), lines: told.lines },
+            public: told.public,
+            signature,
         }
-    };
-}
-
-// In the order of the contract.
-kinds! {
-    File, Module, Class, Struct, Union, Interface, Trait, Impl, Enum, EnumMember, TypeAlias,
-    Function, Method, Field, Constant, Variable, Macro,
+    }
 }

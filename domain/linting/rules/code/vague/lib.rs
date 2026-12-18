@@ -37,9 +37,14 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     }
     for path in &place.code {
         let file = project.file(path);
-        let nodes = file.declarations().into_iter().filter(is_named);
+        let nodes = project.code(file.path).declarations().into_iter().filter(is_named);
         found.extend(nodes.filter_map(|node| {
-            Some(tell(file.path, Some(Line::from(node.line)), &node.name, &vague(&node.name)?))
+            Some(tell(
+                file.path,
+                Some(node.span.first),
+                &node.symbol.name,
+                &vague(&node.symbol.name)?,
+            ))
         }));
     }
     Ok(found)
@@ -57,7 +62,7 @@ fn parts<'a>(place: &'a Place, path: &'a str) -> impl Iterator<Item = &'a str> {
 /// path, an `impl` is called as its type.
 fn is_named(node: &Declaration) -> bool {
     !matches!(
-        node.kind,
+        node.symbol.kind,
         Kind::File | Kind::Impl | Kind::Field | Kind::EnumMember | Kind::Constant | Kind::Variable
     )
 }

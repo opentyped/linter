@@ -5,7 +5,7 @@ use std::{fs, io::ErrorKind, path::Path};
 use crate::{
     Path as RepositoryPath, Refusal,
     bindings::opentyped::linter::{
-        code::{self, Declaration, Kind, Piece, Reference},
+        code::{self, Piece, Reference},
         files::{self, Place as Instance},
         packages::Package,
     },
@@ -64,12 +64,6 @@ impl File<'_> {
 
 /// What it says, when it is code. Test code is left out.
 impl File<'_> {
-    /// What it declares, itself first, in its order.
-    #[must_use]
-    pub fn declarations(self) -> Vec<Declaration> {
-        code::declarations(self.path.text())
-    }
-
     /// Its code, in its order: the same tree in every language.
     #[must_use]
     pub fn pieces(self) -> Vec<Piece> {
@@ -80,21 +74,6 @@ impl File<'_> {
     #[must_use]
     pub fn references(self) -> Vec<Reference> {
         code::references(self.path.text())
-    }
-
-    /// Whether its language says each `kind` there is by its syntax alone. Where it does not, none found is
-    /// not none there.
-    ///
-    /// # Errors
-    ///
-    /// With what to tell who asked for a count of them.
-    pub fn tells(self, kind: Kind) -> Result<(), Refusal> {
-        let word = kind.word();
-        code::tells(self.path.text(), kind).then_some(()).ok_or_else(|| {
-            let path = self.path;
-            format!("the language of {path} does not say each {word} there is: give a `path`")
-                .into()
-        })
     }
 }
 

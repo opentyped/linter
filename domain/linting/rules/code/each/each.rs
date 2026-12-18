@@ -1,5 +1,5 @@
 // linter:allow-file cycles -- an `each` expects things, and one of them is another `each`
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Project, Refusal};
+use sdk::{Config, Declaration, Finding, Kind, Place, Project, Refusal};
 
 use crate::{
     expect::Expect,
@@ -52,28 +52,32 @@ impl Each {
     /// Whether it counts, or asks for, something of `kind`.
     pub(crate) fn counts(&self, kind: Kind) -> bool {
         self.expects.iter().any(|expect| match expect {
-            Expect::Has { select, .. } => word::matches(&select.kind, kind.word()),
+            Expect::Has { select, .. } => select.kinds.has(kind),
             Expect::Each(each) => each.counts(kind),
             _ => false,
         })
     }
 
-    /// Checks `node`, when it is one of these, in the file called `file`.
-    pub(crate) fn look(&self, file: &str, node: &Declaration, found: &mut Vec<Finding>) {
+    /// Checks `node` of `project`, when it is one of these, in the file called `file`.
+    pub(crate) fn look(
+        &self,
+        project: &Project,
+        (file, node): (&str, &Declaration),
+        found: &mut Vec<Finding>,
+    ) {
         if !self.select.is(node, file, None) {
             return;
         }
         for expect in &self.expects {
             if let Expect::Each(each) = expect {
-                for inner in node.members() {
-                    each.look(file, &inner, found);
+                for inner in project.members(node) {
+                    each.look(project, (file, &inner), found);
                 }
                 continue;
             }
-            found.extend(expect.fails(file, node).map(|message| {
+            found.extend(expect.fails(project, file, node).map(|message| {
                 let hint = expect.hint().or(self.hint.as_ref()).cloned();
-                Finding::at(&Path::from(node.path.as_str()), Line::from(node.line), message)
-                    .hinted(hint)
+                Finding::at(&node.symbol.path, node.span.first, message).hinted(hint)
             }));
         }
     }

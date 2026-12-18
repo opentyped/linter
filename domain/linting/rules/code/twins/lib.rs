@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sdk::{Config, Declaration, Finding, Kind, Line, Path, Place, Project, Verdict};
+use sdk::{Config, Declaration, Finding, Id, Kind, Place, Project, Verdict};
 
 fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let fields: Option<usize> = config.prop("fields")?;
@@ -17,7 +17,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
         return Err("`twins` takes fields=, members= or both".into());
     }
     let nodes: Vec<Declaration> =
-        place.code.iter().flat_map(|path| project.file(path).declarations()).collect();
+        place.code.iter().flat_map(|path| project.code(path).declarations()).collect();
     let fields = fields.map(|least| twins(&nodes, Kind::Field, least));
     let members = members.map(|least| twins(&nodes, Kind::EnumMember, least));
     Ok(fields.into_iter().chain(members).flatten().collect())
@@ -25,17 +25,20 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 
 /// The types that share `least` or more of their parts of `kind`.
 fn twins(nodes: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
-    let types: BTreeMap<u32, &Declaration> = nodes.iter().map(|node| (node.id, node)).collect();
+    let types: BTreeMap<Id, &Declaration> = nodes.iter().map(|node| (node.id, node)).collect();
     // Several variants of one enum may have the same: that is one thing it has.
-    let mut owners: BTreeMap<(&str, Option<&str>), BTreeSet<u32>> = BTreeMap::new();
-    for part in nodes.iter().filter(|node| node.kind == kind) {
+    let mut owners: BTreeMap<(&str, Option<&str>), BTreeSet<Id>> = BTreeMap::new();
+    for part in nodes.iter().filter(|node| node.symbol.kind == kind) {
         // A field without a type says too little to be the same as another.
-        let said = kind != Kind::Field || part.returns.is_some();
-        if let Some(of) = part.owner.filter(|_| said) {
-            owners.entry((&part.name, part.returns.as_deref())).or_default().insert(of);
+        let said = kind != Kind::Field || part.signature.returns.is_some();
+        if let Some(of) = part.signature.owner.filter(|_| said) {
+            owners
+                .entry((&part.symbol.name, part.signature.returns.as_deref()))
+                .or_default()
+                .insert(of);
         }
     }
-    let mut common: BTreeMap<(u32, u32), usize> = BTreeMap::new();
+    let mut common: BTreeMap<(Id, Id), usize> = BTreeMap::new();
     for owners in owners.values() {
         for (at, one) in owners.iter().enumerate() {
             let others = owners.iter().skip(at + 1);
@@ -43,12 +46,14 @@ fn twins(nodes: &[Declaration], kind: Kind, least: usize) -> Vec<Finding> {
         }
     }
     let twins = common.into_iter().filter(|(_, count)| *count >= least);
-    let tell = |((one, other), count): ((u32, u32), usize)| {
+    let tell = |((one, other), count): ((Id, Id), usize)| {
         let (one, other) = (types[&one], types[&other]);
         let parts = if kind == Kind::Field { "fields" } else { "members" };
-        let message =
-            format!("`{}` has {count} {parts} of `{}` in {}", other.name, one.name, one.path);
-        Finding::at(&Path::from(other.path.as_str()), Line::from(other.line), message)
+        let message = format!(
+            "`{}` has {count} {parts} of `{}` in {}",
+            other.symbol.name, one.symbol.name, one.symbol.path
+        );
+        Finding::at(&other.symbol.path, other.span.first, message)
             .hint("keep one, or put what they share in a type both have")
     };
     twins.map(tell).collect()

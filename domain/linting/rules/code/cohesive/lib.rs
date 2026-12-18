@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sdk::{
-    Config, Declaration, Filter, Finding, Kind, Line, Path, Place, Project, Refusal, Selection,
+    Config, Declaration, Filter, Finding, Id, Kind, Path, Place, Project, Refusal, Selection,
     Verdict,
 };
 
@@ -24,17 +24,20 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let Selection { paths, findings: mut found } = Filter::from(path).select(&place.code);
     let files = paths.iter().map(|path| project.file(path));
     for file in files {
-        let nodes = file.declarations();
-        for node in nodes.iter().filter(|node| matches!(node.kind, Kind::Struct | Kind::Class)) {
-            file.tells(Kind::Field)?;
+        let nodes = project.code(file.path).declarations();
+        for node in
+            nodes.iter().filter(|node| matches!(node.symbol.kind, Kind::Struct | Kind::Class))
+        {
+            project.code(file.path).says_each(Kind::Field)?;
             let groups = groups(project, node, but.as_deref())?;
             if groups.len() < 2 {
                 continue;
             }
             let parts: Vec<String> = groups.iter().map(Group::says).collect();
-            let message = format!("`{}` is {} types: {}", node.name, parts.len(), parts.join("; "));
+            let message =
+                format!("`{}` is {} types: {}", node.symbol.name, parts.len(), parts.join("; "));
             found.push(
-                Finding::at(file.path, Line::from(node.line), message)
+                Finding::at(file.path, node.span.first, message)
                     .hint("give each a type, named for what it is, and let one have the other"),
             );
         }
@@ -66,36 +69,37 @@ impl Group {
 
 /// The groups the functions of `node` are in, of those that make one.
 fn groups(project: &Project, node: &Declaration, but: Option<&str>) -> Result<Vec<Group>, Refusal> {
-    let inside = node.members();
-    let names = |kind: Kind| inside.iter().filter(move |one| one.kind == kind);
-    let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.name.as_str()).collect();
-    let makes = |one: &Declaration| one.makes.as_ref().is_some_and(|it| it.name == node.name);
-    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.name));
+    let inside = project.members(node);
+    let names = |kind: Kind| inside.iter().filter(move |one| one.symbol.kind == kind);
+    let fields: BTreeSet<&str> = names(Kind::Field).map(|one| one.symbol.name.as_str()).collect();
+    let makes = |one: &Declaration| {
+        one.signature.makes.as_ref().is_some_and(|it| it.name == node.symbol.name)
+    };
+    let left = |one: &Declaration| but.is_some_and(|but| word::matches(but, &one.symbol.name));
     // What is written for a trait is in an `impl` of it.
-    let given: BTreeSet<u32> = inside
+    let given: BTreeSet<Id> = inside
         .iter()
-        .filter(|one| one.kind == Kind::Impl && !one.implements.is_empty())
+        .filter(|one| one.symbol.kind == Kind::Impl && !one.signature.implements.is_empty())
         .map(|one| one.id)
         .collect();
     let is_given = |one: &Declaration| one.parent.is_some_and(|parent| given.contains(&parent));
     let own = names(Kind::Method).filter(|one| !makes(one) && !left(one) && !is_given(one));
     let own: Vec<&Declaration> = own.collect();
-    let called: BTreeSet<&str> = own.iter().map(|one| one.name.as_str()).collect();
-    let mut texts: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    let called: BTreeSet<&str> = own.iter().map(|one| one.symbol.name.as_str()).collect();
+    let mut texts: BTreeMap<&Path, Option<String>> = BTreeMap::new();
     let mut groups: Vec<Group> = Vec::new();
     for one in &own {
-        if !texts.contains_key(one.path.as_str()) {
-            let path = Path::from(one.path.as_str());
-            texts.insert(&one.path, project.file(&path).text()?);
+        if !texts.contains_key(&one.symbol.path) {
+            texts.insert(&one.symbol.path, project.file(&one.symbol.path).text()?);
         }
-        let Some(Some(text)) = texts.get(one.path.as_str()) else { continue };
-        let lines = text.lines().skip(one.line as usize - 1).take(one.lines as usize);
+        let Some(Some(text)) = texts.get(&one.symbol.path) else { continue };
+        let lines = text.lines().skip(one.span.first.index()).take(one.span.lines as usize);
         let words =
             lines.flat_map(|line| line.split(|it: char| !it.is_alphanumeric() && it != '_'));
         let words: BTreeSet<&str> = words.collect();
         let mut group = Group::default();
         group.functions.extend(words.intersection(&called).map(|name| (*name).to_owned()));
-        group.functions.insert(one.name.clone());
+        group.functions.insert(one.symbol.name.clone());
         group.fields.extend(words.intersection(&fields).map(|name| (*name).to_owned()));
         let touches = |other: &Group| {
             !other.functions.is_disjoint(&group.functions)

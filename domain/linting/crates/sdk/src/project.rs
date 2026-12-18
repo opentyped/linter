@@ -3,13 +3,10 @@
 use config::Config;
 
 use crate::{
-    Command, Exit, Path, Place, Refusal, Root, Verdict,
+    Code, Command, Declaration, Exit, Languages, Path, Place, Refusal, Root, Verdict,
     bindings::{
         self, Request,
-        opentyped::linter::{
-            code::{self, Kind},
-            process,
-        },
+        opentyped::linter::{code, process},
     },
     file::File,
     known::Known,
@@ -40,21 +37,24 @@ impl Project {
         home(one) == home(other)
     }
 
-    /// `words`, kinds joined by `|`, when each is one that a language here has.
-    ///
-    /// # Errors
-    ///
-    /// With the first that is not: what asks for it is true of whatever is written.
-    pub fn kinds(&self, words: String, place: &Place) -> Result<String, Refusal> {
-        for word in words.split('|') {
-            let kind = Kind::ALL.iter().find(|kind| kind.word() == word);
-            let known = || Kind::ALL.iter().map(|kind| kind.word()).collect::<Vec<_>>().join(", ");
-            let kind = kind.ok_or_else(|| format!("`{word}` is no kind: {}", known()))?;
-            if !place.code.is_empty() && !code::is_spoken(*kind) {
-                return Err(format!("no language here has a `{word}`").into());
-            }
-        }
-        Ok(words)
+    /// What the file at `path` is as code.
+    #[must_use]
+    pub fn code(&self, path: &Path) -> Code {
+        Code::new(path)
+    }
+
+    /// What is directly in `declaration`, and, of a type, what is written for it elsewhere: an `impl` and its
+    /// methods, a method with a receiver.
+    #[must_use]
+    pub fn members(&self, declaration: &Declaration) -> Vec<Declaration> {
+        let members = code::members(declaration.id.number());
+        members.into_iter().map(Declaration::from).collect()
+    }
+
+    /// The languages of the project.
+    #[must_use]
+    pub fn languages(&self) -> Languages {
+        Languages::told()
     }
 
     /// Runs `command`, when the spec lets this rule.

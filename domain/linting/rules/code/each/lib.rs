@@ -24,11 +24,11 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let paths = paths.iter().map(|path| project.file(path));
     for file in paths {
         for kind in Kind::ALL.iter().filter(|kind| each.counts(**kind)) {
-            file.tells(*kind)?;
+            project.code(file.path).says_each(*kind)?;
         }
-        let nodes = file.declarations();
+        let nodes = project.code(file.path).declarations();
         for node in &nodes {
-            each.look(&nodes[0].name, node, &mut found);
+            each.look(project, (&nodes[0].symbol.name, node), &mut found);
         }
     }
     Ok(found)

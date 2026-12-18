@@ -55,7 +55,7 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
 /// what others do, it is not known which.
 fn declares(project: &Project, reference: Reference) -> Option<String> {
     let Target::File(target) = reference.target else { return None };
-    let says = |path: &String| project.file(&Path::from(path.as_str())).declarations().len() > 1;
+    let says = |path: &String| project.code(&Path::from(path.as_str())).declarations().len() > 1;
     reference.declared.or_else(|| Some(target).filter(says))
 }
 
