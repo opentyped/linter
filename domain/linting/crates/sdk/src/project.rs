@@ -3,7 +3,7 @@
 use config::Config;
 
 use crate::{
-    Code, Command, Declaration, Exit, Languages, Path, Place, Refusal, Root, Verdict,
+    Code, Command, Declaration, Exit, Languages, Manifest, Path, Place, Refusal, Root, Verdict,
     bindings::{
         self, Request,
         opentyped::linter::{code, process},
@@ -49,6 +49,12 @@ impl Project {
     pub fn members(&self, declaration: &Declaration) -> Vec<Declaration> {
         let members = code::members(declaration.id.number());
         members.into_iter().map(Declaration::from).collect()
+    }
+
+    /// What the file at `path` says as a manifest.
+    #[must_use]
+    pub fn manifest(&self, path: &Path) -> Manifest {
+        Manifest::new(path)
     }
 
     /// The languages of the project.

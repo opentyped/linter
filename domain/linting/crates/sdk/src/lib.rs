@@ -27,6 +27,7 @@ pub mod bindings;
 mod code;
 mod command;
 mod declaration;
+mod dependency;
 mod exit;
 mod file;
 mod filter;
@@ -39,9 +40,10 @@ mod known;
 mod languages;
 mod layer;
 mod line;
+mod manifest;
 mod node;
 mod nodes;
-mod package;
+mod offer;
 mod path;
 mod pattern;
 mod place;
@@ -57,7 +59,7 @@ pub use allowed::Allowed;
 pub use bindings::opentyped::linter::{
     code::{Kind, Shape},
     files::{Level, Place as Instance},
-    packages::{Dependency, Offer, Package, Purpose, Source, Version},
+    packages::Package,
 };
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
@@ -67,6 +69,7 @@ pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
 pub use declaration::{Declaration, Id, Param, Signature};
+pub use dependency::{Dependency, Need, Source, Version};
 pub use exit::Exit;
 pub use file::File;
 pub use filter::{Filter, Selection};
@@ -76,9 +79,10 @@ pub use kinds::Kinds;
 pub use languages::Languages;
 pub use layer::Layer;
 pub use line::Line;
+pub use manifest::Manifest;
 pub use node::Node;
 pub use nodes::Nodes;
-pub use package::Manifest;
+pub use offer::Offer;
 pub use path::Path;
 pub use pattern::Pattern;
 pub use place::Place;

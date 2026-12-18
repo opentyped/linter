@@ -9,7 +9,6 @@ use crate::{
         packages::Package,
     },
     known::Known,
-    package::Manifest,
 };
 
 /// One, whatever is in it.
@@ -62,16 +61,10 @@ impl File<'_> {
 }
 
 /// What it has to do with packages.
-impl<'a> File<'a> {
+impl File<'_> {
     /// The package it is in, when a manifest above it says.
     #[must_use]
     pub fn package(self) -> Option<Package> {
         self.known.package(self.path.text())
-    }
-
-    /// What it says as a manifest: nothing, when it is none.
-    #[must_use]
-    pub fn manifest(self) -> Manifest<'a> {
-        Manifest { path: self.path.text() }
     }
 }
