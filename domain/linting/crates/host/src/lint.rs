@@ -63,8 +63,11 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
     let (spec, graph) = (&repository.spec, &repository.graph);
     let mut report = Report { unasked, ..Report::default() };
     let faults = Fault::parse_stops(graph).chain(Fault::overlaps(spec, graph));
+    let faults = faults.chain(Fault::empty_layer_paths(spec, graph));
+    let faults = faults.chain(Fault::unused_globs(spec, graph));
     let faults =
-        faults.chain(Fault::unused(spec, graph)).chain(Fault::unused_permissions(spec, &ran));
+        faults.chain(Fault::unused_languages(spec, graph)).chain(Fault::unused_rules(spec));
+    let faults = faults.chain(Fault::unused_permissions(spec, &ran));
     // Before comments let findings off: one that names a rule the spec calls `parse` or `spec`
     // lets the host's off as well.
     report.findings.extend(faults.map(Fault::finding));
@@ -75,7 +78,7 @@ fn judge(repository: &Repository, ran: Vec<(&Check, Run)>, unasked: Vec<String>)
     for file in &graph.files {
         allows::let_off(file, spec.rules(), &mut report);
     }
-    report.findings.extend(excepts::code_files(spec, graph).map(Fault::finding));
+    report.findings.extend(Fault::excepted_code_files(spec, graph).into_iter().map(Fault::finding));
     report.findings.sort();
     report.findings.dedup();
     report
