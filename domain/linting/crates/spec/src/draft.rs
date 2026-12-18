@@ -49,7 +49,7 @@ impl Draft {
     /// The outermost layers.
     #[must_use]
     pub fn layers(&self) -> Layers<'_> {
-        Layers::from(&self.layers[..])
+        Layers(&self.layers)
     }
 
     /// Every check, at any depth, in the order written.

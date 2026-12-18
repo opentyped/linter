@@ -9,7 +9,7 @@ use crate::{
 
 /// Layers beside each other, in the order written.
 #[derive(Clone, Copy, Debug)]
-pub struct Layers<'a>(&'a [Layer]);
+pub struct Layers<'a>(pub(crate) &'a [Layer]);
 
 impl<'a> Layers<'a> {
     /// The one of `chain`, at any depth.
@@ -116,12 +116,6 @@ impl<'a> Layers<'a> {
             once((chain, layer)).chain(inside).collect::<Vec<_>>()
         };
         self.0.iter().flat_map(each).collect()
-    }
-}
-
-impl<'a> From<&'a [Layer]> for Layers<'a> {
-    fn from(layers: &'a [Layer]) -> Self {
-        Self(layers)
     }
 }
 
