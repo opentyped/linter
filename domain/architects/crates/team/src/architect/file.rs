@@ -2,7 +2,10 @@ use std::str::FromStr;
 
 use serde::Deserialize;
 
-use crate::{Condition, Defect, Template, Templates, architect::Name};
+use crate::{
+    Condition, Defect,
+    architect::{Name, Template},
+};
 
 /// An architect's file, as it is written.
 #[derive(Deserialize)]
@@ -18,11 +21,11 @@ pub(super) struct File {
     pub(super) after: Vec<Name>,
     /// The files it may change, as globs: one that changes none says what is wrong, as notes on the code.
     #[serde(default, rename = "writes")]
-    pub(super) changes: Templates,
+    pub(super) changes: Vec<Template>,
     /// The files it may read, and nothing else, not even with the tools: all of the code when it says none. One
     /// that is to design from what is asked, and not from what there is, reads only what is asked.
     #[serde(default)]
-    pub(super) reads: Templates,
+    pub(super) reads: Vec<Template>,
     /// What it should know, by the names of its skills.
     #[serde(default)]
     pub(super) skills: Vec<String>,
@@ -35,7 +38,7 @@ pub(super) struct File {
 }
 
 /// When it is no architect's, the first of: it does not read, it changes files and does not say when it is done,
-/// it has nothing to do, a glob of it is none.
+/// it has nothing to do.
 impl FromStr for File {
     type Err = Defect;
 
@@ -47,9 +50,6 @@ impl FromStr for File {
         }
         if file.task.is_blank() {
             return Err(Defect::Idle(file.name));
-        }
-        for pattern in file.changes.iter().chain(file.reads.iter()) {
-            pattern.glob().map_err(Defect::BadGlob)?;
         }
         Ok(file)
     }

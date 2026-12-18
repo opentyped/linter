@@ -1,12 +1,12 @@
 use crate::{
-    Clash, Condition, Defect, Status, Subject, Templates,
-    architect::{Name, Phase, Sight, Waits},
+    Clash, Condition, Defect, Status, Subject,
+    architect::{Globs, Name, Phase, Sight, Waits},
     repository::Repository,
     spec::Spec,
 };
 
 /// What one that changes nothing may change.
-static NONE: Templates = Templates::NONE;
+static NONE: Globs = Globs::NONE;
 
 /// The kind of work an architect does: where architects differ.
 #[derive(Debug)]
@@ -14,16 +14,16 @@ pub(crate) enum Role {
     /// Changes files, seeing all of the code.
     Author {
         /// The files it may change, as globs.
-        changes: Templates,
+        changes: Globs,
         /// What it says of being done.
         done: Vec<Condition>,
     },
     /// Changes files, reading only some and no code, so that what it makes follows from what is asked.
     BlindAuthor {
         /// The files it may change, as globs.
-        changes: Templates,
+        changes: Globs,
         /// The files it reads, as globs.
-        reads: Templates,
+        reads: Globs,
         /// What it says of being done.
         done: Vec<Condition>,
     },
@@ -42,8 +42,8 @@ impl Role {
     pub(crate) fn read(
         name: &Name,
         waits: &Waits,
-        changes: Templates,
-        reads: Templates,
+        changes: Globs,
+        reads: Globs,
         done: Vec<Condition>,
     ) -> Result<Self, Defect> {
         // One that says nothing of files changed, files read or being done notes, or sums up.
@@ -77,7 +77,7 @@ impl Role {
     }
 
     /// The files it may change, as globs: none, for one that changes nothing.
-    pub(crate) fn changes(&self) -> &Templates {
+    pub(crate) fn changes(&self) -> &Globs {
         match self {
             Self::Author { changes, .. } | Self::BlindAuthor { changes, .. } => changes,
             Self::Reviewer | Self::Summarizer => &NONE,

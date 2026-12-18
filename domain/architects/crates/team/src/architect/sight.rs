@@ -1,6 +1,6 @@
 use std::path;
 
-use crate::{Subject, Templates, repository::Path};
+use crate::{Subject, architect::Globs, repository::Path};
 
 /// How an architect sees the code.
 #[derive(Clone, Copy, Debug)]
@@ -8,7 +8,7 @@ pub(crate) enum Sight<'a> {
     /// With every tool of the MCP server, the root as their directory.
     Tools,
     /// Only these files, and no tool.
-    Files(&'a Templates),
+    Files(&'a Globs),
 }
 
 impl Sight<'_> {

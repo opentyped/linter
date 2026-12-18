@@ -19,7 +19,6 @@ mod spec;
 mod status;
 mod subject;
 mod team;
-mod template;
 
 pub(crate) use architect::Architect;
 pub use architect::Name;
@@ -34,4 +33,3 @@ pub(crate) use roster::Roster;
 pub(crate) use status::Status;
 pub(crate) use subject::Subject;
 pub(crate) use team::Team;
-pub(crate) use template::{Template, Templates};

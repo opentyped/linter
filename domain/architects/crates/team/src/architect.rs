@@ -1,22 +1,28 @@
 mod file;
+mod glob;
+mod globs;
 mod name;
 mod phase;
 mod role;
 mod sight;
 mod skill;
+mod template;
 mod waits;
 
 use anyhow::Result;
 use file::File;
 
+pub(crate) use glob::Glob;
+pub(crate) use globs::Globs;
 pub use name::Name;
 pub(crate) use phase::Phase;
 pub(crate) use role::Role;
 pub(crate) use sight::Sight;
 pub(crate) use skill::Skill;
+pub(crate) use template::Template;
 pub(crate) use waits::Waits;
 
-use crate::{Defect, Template};
+use crate::Defect;
 
 /// One member of the team, known by its name.
 #[derive(Debug)]
@@ -43,6 +49,7 @@ impl Architect {
     /// When it is refused.
     pub(crate) fn read(text: &str, skill: impl Fn(&str) -> Result<String>) -> Result<Self, Defect> {
         let File { name, purpose, after, changes, reads, skills, done, task } = text.parse()?;
+        let (changes, reads) = (Globs::try_from(changes)?, Globs::try_from(reads)?);
         let read = |named: &String| match skill(named) {
             Ok(text) => Ok(Skill::from(text.as_str())),
             Err(error) => Err(Defect::NoSkill(named.clone(), error)),
