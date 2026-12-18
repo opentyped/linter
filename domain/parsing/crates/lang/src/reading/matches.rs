@@ -1,6 +1,9 @@
 //! What a dialect's query found in a tree.
 
-use std::{cmp::Reverse, collections::HashSet};
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+};
 
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
@@ -57,7 +60,28 @@ impl<'t> Matches<'t> {
             all.push(Match { pattern: found.pattern_index, captures: captures.collect() });
         }
         all.sort_by_key(|one| one.pattern);
-        Self(all)
+        Self(Self::taken_back(all))
+    }
+
+    /// `all`, in the order the query writes their patterns, without what an `@not` takes back: what
+    /// syntax is, and what is said of it, captured before the `@not` on it. The `@not`s go too.
+    fn taken_back(mut all: Vec<Match<'t>>) -> Vec<Match<'t>> {
+        // Where the last `@not` of each node is, in the order captures come.
+        let mut not = HashMap::new();
+        for (at, (capture, node)) in all.iter().flat_map(|one| &one.captures).enumerate() {
+            if *capture == Capture::Not {
+                not.insert(node.id(), at);
+            }
+        }
+        let mut at = 0;
+        for one in &mut all {
+            one.captures.retain(|(capture, node)| {
+                let taken = not.get(&node.id()).is_some_and(|not| *not > at) && capture.claims();
+                at += 1;
+                *capture != Capture::Not && !taken
+            });
+        }
+        all
     }
 
     /// Each match that captured something as `capture`, and the first it captured so.
@@ -80,14 +104,10 @@ impl<'t> Matches<'t> {
         all.map(|(.., node)| node.id()).collect()
     }
 
-    /// What is said of declarations, in the order it is written, each with its match: what `@not`
-    /// takes back left out, and what a parameter that is a function takes.
+    /// What is said of declarations, in the order it is written, each with its match: what a
+    /// parameter that is a function takes left out.
     pub(crate) fn said(&self) -> Vec<(&Match<'t>, Capture, Node<'t>)> {
-        let not: HashSet<usize> = self.captured(Capture::Not).map(|(_, node)| node.id()).collect();
-        let said = self
-            .captures()
-            .filter(|(_, capture, node)| capture.says() && !not.contains(&node.id()));
-        let mut said: Vec<_> = said.collect();
+        let mut said: Vec<_> = self.captures().filter(|(_, capture, _)| capture.says()).collect();
         said.sort_by_key(|(.., node)| node.start_byte());
         let mut end = 0;
         said.retain(|(_, capture, node)| {

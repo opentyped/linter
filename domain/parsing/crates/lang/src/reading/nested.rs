@@ -23,7 +23,7 @@ pub(crate) struct Nested<'t, M> {
 
 impl<'t, M: Copy> Nested<'t, M> {
     /// Every syntax whose capture has a `meaning`, in the order they start, each under the one
-    /// around it. When patterns disagree on one, the last decides; `@not` takes it back.
+    /// around it. When patterns disagree on one, the last decides.
     pub(crate) fn all(matches: &Matches<'t>, meaning: impl Fn(Capture) -> Option<M>) -> Vec<Self> {
         // By where each starts and ends: one syntax may go on to several ends.
         let mut latest: HashMap<usize, HashMap<usize, Self>> = HashMap::new();
@@ -34,8 +34,6 @@ impl<'t, M: Copy> Nested<'t, M> {
                     let (last, arguments) = (one.last(node), one.get(Capture::Arguments));
                     let nested = Self { meaning, node, last, name, kind, arguments, parent: None };
                     latest.entry(node.id()).or_default().insert(last.id(), nested);
-                } else if capture == Capture::Not {
-                    latest.remove(&node.id());
                 }
             }
         }

@@ -96,6 +96,11 @@ impl Capture {
         )
     }
 
+    /// Whether it says what syntax is, or something of it, which a later `@not` takes back.
+    pub(crate) const fn claims(self) -> bool {
+        matches!(self, Self::Kind(_) | Self::Shape(_)) || self.says()
+    }
+
     /// Whether it marks the declaration it stands before: an attribute, a derive, a test mark.
     pub(crate) const fn marks(self) -> bool {
         matches!(self, Self::Attribute | Self::Derives | Self::Test)
