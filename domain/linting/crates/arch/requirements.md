@@ -69,8 +69,8 @@ The project is its root, its spec, its code read and its untracked files. Before
 
 ## Checking
 
-- A check reads the project, loads every rule the spec names from its module, and runs them; who asks gets the
-  project and what was found. With programs left out, the rules that run them are not asked and are listed as
+- A check reads the project, loads every rule the spec names from its module, and runs them; who asks gets what was
+  found. With programs left out, the rules that run them are not asked and are listed as
   such: nothing they would find, nor any finding about them, is there.
 - A judgment is a check against the lock, then: what was accepted is told apart from what is new (below), and a
   spec not written as `linter fmt` writes it is one more problem, of the spec, with that hint.

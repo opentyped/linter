@@ -69,7 +69,7 @@ packages below: the spec's reader and formatter, a language's `Definition`, a ru
 - **Rule**: a rule the spec names, with its module loaded. Made by `Rule::of(name, location, module)`. Asked:
   `name()`, `location()`, `description()`, `runs_programs()`.
 - **Project**: what was read for one check: its root, its `Spec`, its code (the graph below), its untracked files.
-  Answers for the map the page shows. Made only by `read` (section 4). Asked: `spec()`.
+  Answers for the map the page shows. Made only by `read` (section 4).
 - **Obstacle**: what stops a project being read: `Inner(directory)` or `Installed(directory, files)`. Each says its
   own message and how to mend it.
 - **Judgment**: what checking against what was accepted gives. Answers for what the person must still do. Holds the
@@ -250,15 +250,15 @@ check(repository, trust, cache):
   project = read(repository, spec, lock, cache)
   rules = Rules::load(spec.rules(), lock, cache, repository)
   asked, not_asked = rules.split(trust)
-  project, Findings::of(run(asked, project), not_asked)
+  Findings::of(run(asked, project), not_asked)
 
 judge(repository, trust, cache):
-  project, findings = check(repository, trust, cache)
+  findings = check(repository, trust, cache)
   judgment = Accepted::parse(repository.accepted().read()).judge(findings)
-  spec = project.spec()
+  spec = Spec::strict(repository.spec().read())
   spec.formatted() ≠ spec.text() → judgment.add(Problem(Spec, arch/arch.spec,
                                      "is not written as `linter fmt` writes it", hint "`linter fmt` writes it so"))
-  project, judgment
+  judgment
 
 accepted.judge(findings):
   left = the counts
@@ -269,14 +269,14 @@ accepted.judge(findings):
   Judgment(known, new, gone, findings.not_asked())
 
 accept(repository, trust, cache):
-  _, findings = check(repository, trust, cache)
+  findings = check(repository, trust, cache)
   previous = Accepted::parse(repository.accepted().read())
   repository.accepted().write(previous.accept(findings).text())
     -- each problem found whose origin is acceptable(), as often as it was found;
     -- and, whole, those of previous whose rule findings did not ask
 
 forget(repository, trust, cache):
-  _, findings = check(repository, trust, cache)
+  findings = check(repository, trust, cache)
   previous = Accepted::parse(repository.accepted().read())
   repository.accepted().write(previous.forget(findings).text())
     -- of each problem, as many as were accepted and are still found;
