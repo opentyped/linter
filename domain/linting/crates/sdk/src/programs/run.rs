@@ -11,7 +11,7 @@ pub struct Run {
     /// What it printed.
     pub printed: String,
     /// What it complained of.
-    pub complained: String,
+    complained: String,
     root: Root,
 }
 
