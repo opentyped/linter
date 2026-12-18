@@ -1,4 +1,4 @@
-/// What `source`, a file of code, says of itself: the `//!` lines it begins with, that `linter describe` answers.
+/// What `source`, a file of code, says of itself: the `//!` lines it begins with.
 #[must_use]
 pub fn doc(source: &str) -> String {
     let lines = source.lines().map_while(|line| line.strip_prefix("//!"));

@@ -35,7 +35,7 @@ impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Flag(yes) => write!(f, "#{yes}"),
-            // A number and a text are written in JSON as in KDL.
+            // A number is written in JSON as in KDL, and a text in the same quotes, escaped as JSON escapes it.
             other => serde_json::Value::from(other).fmt(f),
         }
     }

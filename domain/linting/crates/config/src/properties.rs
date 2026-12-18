@@ -28,7 +28,7 @@ impl PropertyMap {
 
     /// The key of a property never asked for: the first in order, so the same each time.
     pub(crate) fn unread(&self) -> Option<&str> {
-        let mut unread = self.0.iter().filter(|(_, property)| !property.is_read());
-        unread.next().map(|(key, _)| key.as_str())
+        let unread = self.0.iter().find(|(_, property)| !property.is_read());
+        unread.map(|(key, _)| key.as_str())
     }
 }
