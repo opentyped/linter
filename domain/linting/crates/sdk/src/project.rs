@@ -3,7 +3,7 @@
 use config::Config;
 
 use crate::{
-    Path, Place, Refusal, Verdict,
+    Command, Exit, Path, Place, Refusal, Root, Verdict,
     bindings::{
         self, Request,
         opentyped::linter::{
@@ -13,7 +13,6 @@ use crate::{
     },
     file::File,
     known::Known,
-    program::Output,
 };
 
 /// The repository a rule reads, by path.
@@ -58,17 +57,14 @@ impl Project {
         Ok(words)
     }
 
-    /// Runs `program` in `directory`, a path from the root, when the spec lets this rule. One with a `/` is
-    /// a file of the repository, in `directory` or the nearest one above it.
+    /// Runs `command`, when the spec lets this rule.
     ///
     /// # Errors
     ///
     /// When it does not, or the program does not start.
-    pub fn run(&self, program: &str, args: &[&str], directory: &Path) -> Result<Output, Refusal> {
-        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
-        let process::Output { status, stdout, stderr } =
-            process::run(program, &args, directory.text())?;
-        Ok(Output { directory: directory.clone(), status, stdout, stderr })
+    pub fn run(&self, command: Command) -> Result<Exit, Refusal> {
+        let output = process::run(command.program(), command.args(), command.directory().text())?;
+        Ok(Exit::new(command, output, Root::from(process::root())))
     }
 }
 

@@ -5,7 +5,7 @@
 //! layer "page" "ui" { eslint "src" }
 //! ```
 
-use sdk::{Config, Finding, Line, Path, Place, Project, Verdict};
+use sdk::{Command, Config, Finding, Line, Path, Place, Project, Verdict};
 use serde_json::Value;
 
 /// What it ends with when all it has to say is what it found.
@@ -23,16 +23,16 @@ fn check(config: &Config, place: &Place, project: &Project) -> Verdict {
     let args: Vec<&str> = std::iter::once("--format=json").chain(paths).collect();
     let mut found = Vec::new();
     for directory in &place.instances {
-        let output = project.run(PROGRAM, &args, directory)?;
-        if !matches!(output.status, 0 | FOUND) {
-            found.push(output.failed("eslint"));
+        let exit = project.run(Command::new(PROGRAM, &args, directory))?;
+        if !matches!(exit.status, 0 | FOUND) {
+            found.push(exit.failure("eslint"));
             continue;
         }
-        let files: Vec<Value> = serde_json::from_str(&output.stdout)
+        let files: Vec<Value> = serde_json::from_str(&exit.printed)
             .map_err(|error| format!("eslint printed something else: {error}"))?;
         found.extend(files.iter().flat_map(|file| {
             let path = file["filePath"].as_str().unwrap_or_default();
-            let path = output.path(path);
+            let path = exit.locate(path);
             let messages = file["messages"].as_array().into_iter().flatten();
             messages.filter_map(|message| read(&path, message)).collect::<Vec<_>>()
         }));

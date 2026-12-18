@@ -24,7 +24,9 @@
 mod allowed;
 #[doc(hidden)]
 pub mod bindings;
+mod command;
 mod declaration;
+mod exit;
 mod file;
 mod filter;
 mod finding;
@@ -36,10 +38,10 @@ mod line;
 mod package;
 mod path;
 mod place;
-mod program;
 mod project;
 mod reference;
 mod refusal;
+mod root;
 mod verdict;
 
 pub use allowed::Allowed;
@@ -50,9 +52,11 @@ pub use bindings::opentyped::linter::{
 };
 #[doc(hidden)]
 pub use bindings::{Guest, Request, export};
+pub use command::Command;
 pub use config::Config;
 #[doc(hidden)]
 pub use config::about;
+pub use exit::Exit;
 pub use file::File;
 pub use filter::{Filter, Selection};
 pub use finding::{Finding, Location};
@@ -62,11 +66,11 @@ pub use line::Line;
 pub use package::Manifest;
 pub use path::Path;
 pub use place::Place;
-pub use program::Output;
 pub use project::Project;
 #[doc(hidden)]
 pub use project::run;
 pub use refusal::Refusal;
+pub use root::Root;
 pub use verdict::Verdict;
 
 /// Makes a function the rule of its module. It is said in `lib.rs`.
