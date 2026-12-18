@@ -4,15 +4,14 @@
 pub mod answer;
 mod debounce;
 mod embedding;
-mod explore;
 mod fingerprint;
 mod index;
 mod location;
 mod lock;
-mod query;
-mod reader;
+mod question;
+mod subject;
 mod watcher;
 
 pub use index::Index;
-pub use query::Query;
+pub use question::Question;
 pub use watcher::Watcher;

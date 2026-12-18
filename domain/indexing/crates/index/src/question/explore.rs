@@ -4,8 +4,9 @@ use anyhow::Result;
 use store::{Declaration, Id};
 
 use crate::{
+    Index,
     answer::{Code, Excerpt, Exploration, Piece, Place},
-    reader::Reader,
+    subject::Subject,
 };
 
 /// How many letters of code are shown: more at once is not read.
@@ -15,14 +16,14 @@ const ROOM: usize = 24_000;
 const WHOLE: u32 = 60;
 
 /// `found`, with its code as far as there is room for it, and how it hangs together.
-pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Exploration> {
+pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration> {
     // What is in something that is shown whole is shown with it.
     let is_shown =
         |one: &&Declaration| !found.iter().any(|it| it.holds(one) && is_whole(it, found));
     let mut room = ROOM;
     let mut files: Vec<(&str, BTreeMap<Id, Piece>)> = Vec::new();
     for one in found.iter().filter(is_shown) {
-        let piece = piece(reader, one, is_whole(one, found), &mut room)?;
+        let piece = piece(index, one, is_whole(one, found), &mut room)?;
         let at = files.iter().position(|(path, _)| *path == one.path).unwrap_or(files.len());
         if at == files.len() {
             files.push((&one.path, BTreeMap::new()));
@@ -33,7 +34,7 @@ pub(crate) fn explore(reader: Reader, found: &[Declaration]) -> Result<Explorati
         path: path.to_owned(),
         pieces: pieces.into_values().collect(),
     };
-    Ok(Exploration { files: files.into_iter().map(part).collect(), links: links(reader, found)? })
+    Ok(Exploration { files: files.into_iter().map(part).collect(), links: links(index, found)? })
 }
 
 /// Whether all of `one` is shown: what is long is told by what in it was found.
@@ -43,8 +44,9 @@ fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
 }
 
 /// `one`, with its code when it is to be `whole` and there is `room` left.
-fn piece(reader: Reader, one: &Declaration, whole: bool, room: &mut usize) -> Result<Piece> {
-    let code = match whole.then(|| reader.code(one)).transpose()? {
+fn piece(index: &Index, one: &Declaration, whole: bool, room: &mut usize) -> Result<Piece> {
+    let subject = Subject::new(index, one.clone());
+    let code = match whole.then(|| subject.code()).transpose()? {
         None => Code::Parts,
         Some(text) if text.len() > *room => Code::NoRoom,
         Some(text) => {
@@ -52,10 +54,10 @@ fn piece(reader: Reader, one: &Declaration, whole: bool, room: &mut usize) -> Re
             Code::Whole(text)
         }
     };
-    let users = reader.users(one)?;
+    let users = subject.callers()?;
     Ok(Piece {
         place: Place::from(one),
-        notes: reader.notes(one)?,
+        notes: subject.notes()?,
         users: users.certain().len(),
         maybe: users.maybe().len(),
         code,
@@ -63,10 +65,10 @@ fn piece(reader: Reader, one: &Declaration, whole: bool, room: &mut usize) -> Re
 }
 
 /// Which of `found` uses which.
-fn links(reader: Reader, found: &[Declaration]) -> Result<Vec<String>> {
+fn links(index: &Index, found: &[Declaration]) -> Result<Vec<String>> {
     let mut links = BTreeSet::new();
     for to in found {
-        let used = reader.0.store.usages().find_of(to)?;
+        let used = index.store.usages().find_of(to)?;
         links.extend(used.iter().filter_map(|used| {
             let is_user = |from: &&Declaration| from.id == used.by.id || from.holds(&used.by);
             let from = found.iter().find(is_user).filter(|from| !from.holds(to))?;

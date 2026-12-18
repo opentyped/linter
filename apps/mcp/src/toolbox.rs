@@ -6,10 +6,9 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use command::Command;
-use index::{Index, Query};
+use index::Index;
 use serde_json::{Map, Value, json};
 use source::Cache;
-use team::Question;
 
 use crate::tool::Tool;
 
@@ -73,7 +72,8 @@ impl Toolbox {
 
     /// Every tool, and all of each: what is for the person too.
     fn all() -> Vec<Tool> {
-        [Tool::of::<Query>(), Tool::of::<Command>(), Tool::of::<Question>()].concat()
+        [Tool::of::<index::Question>(), Tool::of::<Command>(), Tool::of::<team::Question>()]
+            .concat()
     }
 
     fn answer(&self, name: &str, mut arguments: Map<String, Value>) -> Result<String> {
@@ -91,12 +91,12 @@ impl Toolbox {
             return Ok(command.run(&self.place(said.as_ref())?, &self.cache)?.to_string());
         }
         let directory = self.place(said.as_ref())?;
-        if has(&Tool::of::<Query>()) {
-            let query: Query = serde_json::from_value(call)?;
-            return Ok(query.answer(&*self.index(&directory)?)?.to_string());
+        if has(&Tool::of::<index::Question>()) {
+            let question: index::Question = serde_json::from_value(call)?;
+            return Ok(question.answer(&*self.index(&directory)?)?.to_string());
         }
-        if has(&Tool::of::<Question>()) {
-            return serde_json::from_value::<Question>(call)?.answer(&directory, &self.cache);
+        if has(&Tool::of::<team::Question>()) {
+            return serde_json::from_value::<team::Question>(call)?.answer(&directory, &self.cache);
         }
         bail!("there is no tool `{name}`")
     }
