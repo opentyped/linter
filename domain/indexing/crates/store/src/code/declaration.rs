@@ -1,8 +1,13 @@
-use graph::Kind;
-use rusqlite::{Row, types::Type};
-use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden};
+//! Something declared, and what it is known by.
 
-use super::{CALLABLES, FileColumn, Id, Line, Span};
+use graph::Kind;
+use rusqlite::{
+    Row,
+    types::{FromSql, FromSqlResult, Type, ValueRef},
+};
+use sea_query::{DynIden, Expr, ExprTrait as _, Iden, IntoIden, Value};
+
+use super::{CALLABLES, FileColumn, Line, Span};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +94,23 @@ impl Declaration {
             test: row.get(at + 8)?,
             lead: row.get(at + 9)?,
         })
+    }
+}
+
+/// What a declaration is known by until the code is read again: of two in a file, the one declared first is
+/// the less.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Id(u32);
+
+impl FromSql for Id {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        u32::column_result(value).map(Self)
+    }
+}
+
+impl From<Id> for Value {
+    fn from(id: Id) -> Self {
+        id.0.into()
     }
 }
 

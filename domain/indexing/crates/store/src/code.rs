@@ -1,7 +1,7 @@
 //! The code as last read: its files, what is declared in them, what uses what, and the names written where
 //! it is not known of what.
 
-mod declaration;
+pub mod declaration;
 mod declarations;
 mod dependent;
 mod digest;
@@ -9,7 +9,6 @@ mod directory;
 mod extent;
 mod file;
 mod files;
-mod id;
 mod kinds;
 mod line;
 mod mention;
@@ -32,7 +31,6 @@ use extent::Extent;
 pub use file::File;
 pub(crate) use file::FileColumn;
 pub use files::Files;
-pub use id::Id;
 pub(crate) use kinds::CONTAINERS;
 use kinds::{CALLABLES, MEMBERS};
 pub use line::Line;

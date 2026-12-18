@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use crate::code::{Declaration, Id};
+use crate::code::{Declaration, declaration};
 
 /// The k of reciprocal rank fusion: how little the first places of a ranking differ.
 /// <https://dl.acm.org/doi/10.1145/1571941.1572114>
@@ -11,7 +11,7 @@ const K: f64 = 20.0;
 #[derive(Default)]
 pub(crate) struct Fusion {
     /// What is found, and how much its places count.
-    found: BTreeMap<Id, (Declaration, f64)>,
+    found: BTreeMap<declaration::Id, (Declaration, f64)>,
     /// The paths of their files, and how much their first places count.
     files: BTreeMap<String, f64>,
 }

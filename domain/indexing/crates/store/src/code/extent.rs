@@ -3,10 +3,10 @@ use sea_query::{
     UnionType, WithClause,
 };
 
-use super::{DeclarationColumn, Id};
+use super::{DeclarationColumn, declaration};
 
 /// A declaration and all it holds, at any depth, as a query has them.
-pub(crate) struct Extent(Id);
+pub(crate) struct Extent(declaration::Id);
 
 impl Extent {
     /// The `with` of a query that asks for it: the table of its ids.
@@ -37,8 +37,8 @@ impl Extent {
     }
 }
 
-impl From<Id> for Extent {
-    fn from(id: Id) -> Self {
+impl From<declaration::Id> for Extent {
+    fn from(id: declaration::Id) -> Self {
         Self(id)
     }
 }

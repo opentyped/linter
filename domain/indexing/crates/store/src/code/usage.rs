@@ -1,7 +1,7 @@
 use rusqlite::Row;
 use sea_query::Iden;
 
-use super::{Declaration, Id, Line, Target};
+use super::{Declaration, Line, Target, declaration};
 
 /// One declaration using something, on a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,7 +24,7 @@ impl Usage {
         let (package, library): (Option<String>, Option<String>) =
             (row.get(after + 2)?, row.get(after + 3)?);
         let of = after + 4;
-        let target = match (row.get::<_, Option<Id>>(of)?, package, library) {
+        let target = match (row.get::<_, Option<declaration::Id>>(of)?, package, library) {
             (Some(_), ..) => Target::Declaration(Declaration::read(row, of)?),
             (None, Some(package), _) => Target::Package(package),
             (None, None, Some(library)) => Target::Library(library),
