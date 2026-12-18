@@ -53,15 +53,17 @@ impl Declarations {
         let file = Declaration::bare(Kind::File, stem, text.lines());
         let mut all = vec![Declared { declaration: file, span: Span::ALL }];
         let mut by_node = HashMap::new();
+        // The file is first: each region declares the one after its place.
+        let id = |at: u32| DeclarationId::from(at + 1);
         for (at, one) in regions.iter().enumerate() {
             let lines = Lines::of(one.node, one.last);
             let bare = Declaration::bare(one.meaning, &name(text, regions, at), lines);
-            let parent = Some(one.parent.map_or(DeclarationId::FILE, |parent| (parent + 1).into()));
+            let parent = Some(one.parent.map_or(DeclarationId::FILE, id));
             let mut declaration = Declaration { parent, ..bare };
             declaration.signature.returns =
                 one.found.get(Capture::Type).map(|kind| text.flat(kind));
             let span = Span::from(one.node.start_byte()..one.last.end_byte());
-            by_node.insert(one.node.id(), (at as u32 + 1).into());
+            by_node.insert(one.node.id(), id(at as u32));
             all.push(Declared { declaration, span });
         }
         Self { all, by_node }
