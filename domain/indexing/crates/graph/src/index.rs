@@ -17,7 +17,7 @@ use crate::{
     declarations::Declarations,
     found::Found,
     imported::{Imported, from},
-    memory::Memory,
+    memory::{Memory, kept},
     packages::Packages,
     scope::{Scope, Site, only},
     symbols::Symbols,
@@ -213,10 +213,10 @@ impl<'a> Index<'a> {
             }
             return Some((Spelled::of(imports, path, &[]), found));
         };
-        let written = || Spelled { text: path.text.clone(), path: 0 };
+        let written = || Spelled::new(&path.text);
         if space == Space::Member {
             let node = site.scope.member(&path.text)?;
-            return Some((written(), Found::at(Target::File(self.code.file(node)), Some(node))));
+            return Some((written(), Found::node(self.code.graph, node)));
         }
         if path.rooted {
             return Some((written(), self.imported().resolve(site, path, &[])));
@@ -258,7 +258,7 @@ impl<'a> Index<'a> {
         if site.scope.is_local(Space::Value, &first, site.at) {
             return None;
         }
-        let at = |node: u32| Found::at(Target::File(self.code.file(node)), Some(node));
+        let at = |node: u32| Found::node(self.code.graph, node);
         if let Some(own) = site.scope.member(&first) {
             return Some(at(own));
         }
@@ -276,8 +276,7 @@ impl<'a> Index<'a> {
         if opens.is_empty() {
             return None;
         }
-        let key =
-            (opens.iter().map(|one| std::ptr::from_ref(*one).addr()).collect(), parts.to_vec());
+        let key = (opens.iter().map(|one| kept(one)).collect(), parts.to_vec());
         self.memory.opened(site.scope.node.file, key, || self.open_in(site, &opens, parts))
     }
 

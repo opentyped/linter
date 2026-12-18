@@ -62,8 +62,13 @@ impl Trail {
     /// Whether `open`, an import of everything, is not being looked through yet. What is in it
     /// by a longer name is not: it would be asked what its own path is.
     pub(crate) fn open(&mut self, open: &Binding) -> bool {
-        self.opened.insert(std::ptr::from_ref(open).addr())
+        self.opened.insert(kept(open))
     }
+}
+
+/// Which import `binding` is: where it is kept.
+pub(crate) fn kept(binding: &Binding) -> usize {
+    std::ptr::from_ref(binding).addr()
 }
 
 /// The imports of everything that may give a name, by where they are kept, and the name.

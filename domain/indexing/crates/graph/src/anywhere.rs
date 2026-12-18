@@ -13,7 +13,7 @@ use crate::{
     borders::Borders,
     code::Code,
     found::Found,
-    memory::Memory,
+    memory::{Memory, kept},
     scope::{Scope, Site, only},
     sight::Sight,
 };
@@ -40,11 +40,7 @@ impl<'i> Anywhere<'i, '_> {
         }
         let mut found = self.lead(site, &parts, &mut Vec::new());
         if found.to.is_none() && found.target == Target::Unknown {
-            found.target = match self.sight(site).files(&found.name).as_slice() {
-                [] => Target::Unknown,
-                [file] => Target::File(*file),
-                files => Target::Several(files.to_vec()),
-            };
+            found.target = Target::of(self.sight(site).files(&found.name));
         }
         let text = found.name.join(&site.language.imports().separator);
         let path = if site.space.is_none() { text.len() } else { 0 };
@@ -241,11 +237,6 @@ impl<'i> Anywhere<'i, '_> {
 /// The import right in `scope` that gives `name`.
 fn gives<'a>(scope: Scope<'a>, name: &str) -> Option<&'a Binding> {
     scope.given(name).into_iter().find(|one| matches!(one.gives, Gives::Name(_)))
-}
-
-/// Which import `binding` is: where it is kept.
-pub(crate) fn kept(binding: &Binding) -> usize {
-    std::ptr::from_ref(binding).addr()
 }
 
 pub(crate) fn split(site: Site, path: &Path) -> Vec<String> {

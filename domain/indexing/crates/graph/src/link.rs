@@ -30,7 +30,7 @@ impl From<Code> for Graph {
             let first = graph.references.len() as u32;
             graph.references.extend(references);
             graph.files[at].references = first..graph.references.len() as u32;
-            graph.learn(known);
+            known.write(&mut graph);
         }
         graph.packages = packages.all;
         graph.workspaces = packages.workspaces;

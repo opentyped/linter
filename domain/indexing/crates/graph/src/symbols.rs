@@ -81,12 +81,6 @@ impl<'a> Symbols<'a> {
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.parts(first).contains(node))
         });
-        let files: Vec<u32> = files.into_iter().collect();
-        let target = match files.as_slice() {
-            [] => Target::Unknown,
-            [file] => Target::File(*file),
-            _ => Target::Several(files),
-        };
-        Found::at(target, one)
+        Found::at(Target::of(files.into_iter().collect()), one)
     }
 }

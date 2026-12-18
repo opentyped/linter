@@ -1,17 +1,11 @@
-use std::{collections::HashMap, ops::Range, sync::Arc};
+use std::{collections::HashMap, fs, ops::Range, path::Path, sync::Arc};
+
+use anyhow::{Context as _, Result};
+use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
 use lang::{Allow, Language, Node, Syntax};
 
-use crate::{Package, Workspace};
-
-/// A name in full.
-#[derive(Clone, Debug)]
-pub struct Spelled {
-    /// All of it.
-    pub text: String,
-    /// How much of it is as an import writes it; after it are members.
-    pub(crate) path: usize,
-}
+use crate::{Package, Spelled, Workspace};
 
 /// What a name is outside the project.
 #[derive(Clone, Debug)]
@@ -56,6 +50,17 @@ pub enum Target {
     Library(String),
     /// Not known: code that is generated, a mistake.
     Unknown,
+}
+
+impl Target {
+    /// Where something is that is declared in `files`: none, one, or all of them.
+    pub(crate) fn of(files: Vec<u32>) -> Self {
+        match files.as_slice() {
+            [] => Self::Unknown,
+            [file] => Self::File(*file),
+            _ => Self::Several(files),
+        }
+    }
 }
 
 /// A file of the project.
@@ -112,30 +117,6 @@ impl Graph {
     #[must_use]
     pub fn nodes_of(&self, file: &File) -> &[Node] {
         &self.nodes[file.nodes.start as usize..file.nodes.end as usize]
-    }
-
-    /// Where each part of `name`, written at `reference`, ends in its text, as the language
-    /// there joins them: what comes after is in it. `std`, `std::fs` and `std::fs::read`.
-    #[must_use]
-    pub fn parts(&self, reference: &Reference, name: &Spelled) -> Vec<u32> {
-        let Spelled { text, path } = name;
-        let language = &self.files[self.nodes[reference.from as usize].file as usize].language;
-        let mut ends = Vec::new();
-        if let Some(language) = language {
-            let imports = &language.imports();
-            let (before, after) = text.split_at(*path);
-            let find = |text: &str, joint: &str, from: usize| -> Vec<usize> {
-                text.match_indices(joint).map(|(at, _)| from + at).filter(|at| *at > 0).collect()
-            };
-            ends = find(before, &imports.separator, 0);
-            // Code may write all of a name: `\Symfony\Process::run`.
-            ends.extend(find(after, &imports.separator, before.len()));
-            ends.extend(find(after, imports.member(), before.len()));
-            ends.sort_unstable();
-            ends.dedup();
-        }
-        ends.push(text.len());
-        ends.into_iter().map(|end| end as u32).collect()
     }
 
     /// What `file` names.
@@ -201,5 +182,41 @@ impl Graph {
     pub fn around<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = &'a Node> {
         let outer = |node: &&Node| node.parent.map(|parent| &self.nodes[parent as usize]);
         std::iter::successors(outer(&node), outer)
+    }
+
+    /// What `each` makes of the text of every file of it that `wanted` says, all read at once from under `root`, as
+    /// text even where it is not UTF-8.
+    ///
+    /// # Errors
+    ///
+    /// When one cannot be read: the first, the same one every time.
+    pub(crate) fn texts<T: Send>(
+        &self,
+        root: &Path,
+        wanted: impl Fn(&File) -> bool + Sync,
+        each: impl Fn(&File, &str) -> Vec<T> + Sync,
+    ) -> Result<Vec<T>> {
+        let read = |file: &File| -> Result<Vec<T>> {
+            if !wanted(file) {
+                return Ok(Vec::new());
+            }
+            let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
+            Ok(each(file, &String::from_utf8_lossy(&text)))
+        };
+        let read: Vec<_> = self.files.par_iter().map(read).collect();
+        let mut all = Vec::new();
+        for made in read {
+            all.extend(made?);
+        }
+        Ok(all)
+    }
+
+    /// The name of `node`, after those of what it is in, the outermost first; not that of its file.
+    pub(crate) fn names_of<'a>(&'a self, node: &'a Node) -> Vec<&'a str> {
+        let around = self.around(node).filter(|node| node.parent.is_some());
+        let mut names: Vec<&str> =
+            std::iter::once(node).chain(around).map(|node| node.name.as_str()).collect();
+        names.reverse();
+        names
     }
 }

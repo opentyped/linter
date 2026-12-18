@@ -1,9 +1,6 @@
 //! What is declared, by its names.
 
-use std::{
-    collections::{HashMap, HashSet},
-    iter::once,
-};
+use std::collections::{HashMap, HashSet};
 
 use lang::{Around, Binding, Here, Kind, Language, Names, Node};
 
@@ -90,13 +87,10 @@ impl<'a> Declarations<'a> {
         let mut declared = HashMap::new();
         for node in graph.nodes.iter().filter(|node| !matches!(node.kind, Kind::Impl | Kind::File))
         {
-            let around = graph.around(node).filter(|node| node.parent.is_some());
-            let mut names: Vec<&'a str> =
-                once(node).chain(around).map(|node| node.name.as_str()).collect();
+            let mut names = graph.names_of(node);
             if let (1, Some(of)) = (names.len(), &node.signature.of) {
-                names.push(of);
+                names.insert(0, of);
             }
-            names.reverse();
             declared.entry((node.file, names)).or_insert(node.id);
         }
         declared
@@ -119,10 +113,10 @@ impl<'a> Declarations<'a> {
             if made.is_some() || around.iter().any(|node| node.kind == Kind::Impl) {
                 continue;
             }
-            let mut names: Vec<&'a str> =
-                once(node).chain(around).map(|node| node.name.as_str()).collect();
-            names.extend(said[node.file as usize].namespace.as_deref());
-            names.reverse();
+            let mut names = graph.names_of(node);
+            if let Some(space) = said[node.file as usize].namespace.as_deref() {
+                names.insert(0, space);
+            }
             let name = (language.family(), names.join(&language.imports().separator));
             known.entry(name).or_default().push(node.id);
         }
@@ -151,13 +145,7 @@ impl<'a> Declarations<'a> {
             let modules = graph.nodes_of(file).iter().filter(|node| {
                 language.imports().scope.around == Around::All && node.kind == Kind::Module
             });
-            let modules = modules.map(|module| {
-                let around = graph.around(module).filter(|node| node.parent.is_some());
-                let mut names: Vec<&'a str> =
-                    once(module).chain(around).map(|node| node.name.as_str()).collect();
-                names.reverse();
-                names.join(separator)
-            });
+            let modules = modules.map(|module| graph.names_of(module).join(separator));
             let all: Vec<String> = names.spaces.iter().cloned().chain(modules).collect();
             for space in &all {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);

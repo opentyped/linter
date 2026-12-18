@@ -9,6 +9,7 @@ use crate::{
     found::Found,
     index::Index,
     scope::{Scope, Site},
+    words::is_letter,
 };
 
 /// The types of a file's declarations, looked up.
@@ -93,26 +94,26 @@ impl Typing<'_, '_> {
         // What is in a type that is not known is not that type: `Wallet.Kind` is no `Wallet`.
         let whole = |node: &Node| {
             let rest = text.strip_suffix(node.name.as_str());
-            rest.is_some_and(|rest| !rest.ends_with(|it: char| it.is_alphanumeric() || it == '_'))
+            rest.is_some_and(|rest| !rest.ends_with(is_letter))
         };
         let node = &self.index.code.graph.nodes[to? as usize];
         Some(node.id).filter(|_| node.kind.is_type() && whole(node))
     }
 }
 
-impl Graph {
-    /// Adds what is `known` of the types of declarations in one file.
-    pub(crate) fn learn(&mut self, known: Known) {
-        for (node, part, of) in known.types {
-            let signature = &mut self.nodes[node as usize].signature;
+impl Known {
+    /// Writes what it knows of the types of declarations in one file into `graph`.
+    pub(crate) fn write(self, graph: &mut Graph) {
+        for (node, part, of) in self.types {
+            let signature = &mut graph.nodes[node as usize].signature;
             match part {
                 Part::Param(param) => signature.params[param].of = Some(of),
                 Part::Returns => signature.makes = Some(of),
             }
         }
-        for (node, param) in known.outside {
-            self.nodes[node as usize].signature.params[param].outside = true;
+        for (node, param) in self.outside {
+            graph.nodes[node as usize].signature.params[param].outside = true;
         }
-        self.own(known.owners);
+        graph.own(self.owners);
     }
 }

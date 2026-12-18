@@ -34,11 +34,6 @@ impl<'i> Imported<'i, '_> {
         })
     }
 
-    /// The node `place` names in what its files pass on from others, each looked at once.
-    pub(crate) fn through(&self, place: &Place) -> Option<u32> {
-        self.follow(place, &mut Trail::default())
-    }
-
     fn follow(&self, place: &Place, trail: &mut Trail) -> Option<u32> {
         for at in place.files.iter() {
             let file = &self.code.graph.files[*at as usize];
@@ -143,7 +138,7 @@ impl<'i> Imported<'i, '_> {
                 continue;
             };
             if one.node.kind == Kind::Module || one.node.parent.is_none() {
-                return Some(Found::at(Target::File(self.code.file(node)), Some(node)));
+                return Some(Found::node(self.code.graph, node));
             }
             return Some(Found::at(Target::Unknown, None));
         }
@@ -153,7 +148,7 @@ impl<'i> Imported<'i, '_> {
             language.imports().here == Here::Namespace && self.addresses.home(file).is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
         let node = if nameless { None } else { self.within(&place) }?;
-        Some(Found::at(Target::File(self.code.file(node)), Some(node)))
+        Some(Found::node(self.code.graph, node))
     }
 
     /// What an import is of when it is of no module: something in the file itself, as in
@@ -202,8 +197,7 @@ impl<'i> Imported<'i, '_> {
             let module = self.code.graph.nodes[node as usize].kind == Kind::Module;
             let origins =
                 if module { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
-            let target = Target::File(self.code.file(node));
-            return Found { origins, ..Found::at(target, Some(node)) };
+            return Found { origins, ..Found::node(self.code.graph, node) };
         }
         // A namespace can be in many files: only a declaration says which.
         if imports.here == Here::Namespace && place.files.len() > 1 {
@@ -211,7 +205,8 @@ impl<'i> Imported<'i, '_> {
             let all = place.rest.is_empty().then(|| Target::Several(place.files.to_vec()));
             return Found::at(all.unwrap_or(Target::Unknown), None);
         }
-        let to = self.through(&place);
+        // What its files pass on from others, each looked at once.
+        let to = self.follow(&place, &mut Trail::default());
         let origins =
             if to.is_none() { self.passed(&place, &mut Trail::default()) } else { Vec::new() };
         Found { origins, ..Found::at(Target::File(place.file(site.scope.node.file)), to) }

@@ -1,11 +1,10 @@
 //! The text of each declaration. Every line is of one, the innermost it is in, with the comment
 //! right above it.
 
-use std::{fs, ops::Range, path::Path};
+use std::{ops::Range, path::Path};
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use lang::{Kind, Node, Shape, Span};
-use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
 use crate::{File, Graph};
 
@@ -28,19 +27,8 @@ impl Text {
     ///
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
-        let files = graph.files.iter().filter(|file| !file.test && !file.nodes.is_empty());
-        let files: Vec<&File> = files.collect();
-        let read = |file: &&File| -> Result<Vec<Self>> {
-            let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
-            Ok(texts(graph, file, &String::from_utf8_lossy(&text)))
-        };
-        // The first that fails is told of, the same one every time.
-        let read: Vec<_> = files.par_iter().map(read).collect();
-        let mut all = Vec::new();
-        for texts in read {
-            all.extend(texts?);
-        }
-        Ok(all)
+        let wanted = |file: &File| !file.test && !file.nodes.is_empty();
+        graph.texts(root, wanted, |file, text| texts(graph, file, text))
     }
 }
 

@@ -4,15 +4,13 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
-    fs,
     path::Path,
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use lang::Shape;
-use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-use crate::{File, Graph};
+use crate::{File, Graph, words::is_letter};
 
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,20 +35,8 @@ impl Mention {
         // A file is named by its path.
         let names = graph.nodes.iter().filter(|node| node.parent.is_some());
         let names: HashSet<&str> = names.map(|node| node.name.as_str()).collect();
-        let read = |file: &File| -> Result<Vec<Self>> {
-            if file.language.is_none() || file.nodes.is_empty() {
-                return Ok(Vec::new());
-            }
-            let text = fs::read(root.join(&file.path)).with_context(|| file.path.clone())?;
-            Ok(within(graph, file, &String::from_utf8_lossy(&text), &names))
-        };
-        // The first that fails is told of, the same one every time.
-        let read: Vec<_> = graph.files.par_iter().map(read).collect();
-        let mut all = Vec::new();
-        for mentions in read {
-            all.extend(mentions?);
-        }
-        Ok(all)
+        let wanted = |file: &File| file.language.is_some() && !file.nodes.is_empty();
+        graph.texts(root, wanted, |file, text| within(graph, file, text, &names))
     }
 }
 
@@ -106,11 +92,10 @@ fn uncommented(file: &File, text: &str) -> String {
 
 /// Each word of `line` that may be a name, and what comes after it.
 fn words(line: &str) -> impl Iterator<Item = (&str, &str)> {
-    let is_part = |letter: char| letter.is_alphanumeric() || letter == '_';
     let mut rest = line;
     std::iter::from_fn(move || {
-        rest = rest.trim_start_matches(|letter| !is_part(letter));
-        let end = rest.find(|letter| !is_part(letter)).unwrap_or(rest.len());
+        rest = rest.trim_start_matches(|letter| !is_letter(letter));
+        let end = rest.find(|letter| !is_letter(letter)).unwrap_or(rest.len());
         let (word, after) = rest.split_at(end);
         rest = after;
         (!word.is_empty()).then_some((word, after))

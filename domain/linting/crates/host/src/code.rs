@@ -89,10 +89,9 @@ impl Host for Code {
         let graph = &project.graph;
         let Some(file) = graph.file(&path) else { return Vec::new() };
         let references = graph.references_of(file).iter().filter(|reference| !reference.test);
-        let spell = |reference: &graph::Reference, name: &graph::Spelled| Name {
-            text: name.text.clone(),
-            parts: graph.parts(reference, name),
-        };
+        let language = file.language.as_deref();
+        let spell =
+            |name: &graph::Spelled| Name { text: name.text.clone(), parts: name.ends(language) };
         let mut aim = |target: &Place| match target {
             Place::File(file) => Target::File(graph.files[*file as usize].path.clone()),
             Place::Several(files) => Target::Several(self.several(files)),
@@ -103,14 +102,11 @@ impl Host for Code {
         let refer = |reference: &graph::Reference| Reference {
             path: path.clone(),
             line: reference.line,
-            name: spell(reference, &reference.name),
+            name: spell(&reference.name),
             origins: reference
                 .origins
                 .iter()
-                .map(|origin| Origin {
-                    name: spell(reference, &origin.name),
-                    target: aim(&origin.target),
-                })
+                .map(|origin| Origin { name: spell(&origin.name), target: aim(&origin.target) })
                 .collect(),
             target: aim(&reference.target),
             imported: reference.imported,

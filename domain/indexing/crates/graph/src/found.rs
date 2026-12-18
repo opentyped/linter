@@ -1,8 +1,6 @@
 //! The answer: what a name is.
 
-use lang::{Imports, Path};
-
-use crate::{Origin, Spelled, Target};
+use crate::{Graph, Origin, Target};
 
 /// What looking a name up came to.
 #[derive(Clone)]
@@ -21,6 +19,11 @@ impl Found {
         Self { name: Vec::new(), target, to, origins: Vec::new() }
     }
 
+    /// The declaration `node` of `graph`.
+    pub(crate) fn node(graph: &Graph, node: u32) -> Self {
+        Self::at(Target::File(graph.nodes[node as usize].file), Some(node))
+    }
+
     /// What is called `name`, and nothing else is known of.
     pub(crate) fn named(name: Vec<String>) -> Self {
         Self { name, ..Self::at(Target::Unknown, None) }
@@ -30,26 +33,5 @@ impl Found {
     pub(crate) fn inside(mut self, rest: &[String]) -> Self {
         self.name.extend_from_slice(rest);
         self
-    }
-}
-
-impl Spelled {
-    /// What is called `text`, as it is.
-    #[must_use]
-    pub fn new(text: &str) -> Self {
-        Self { text: text.to_owned(), path: 0 }
-    }
-
-    /// What an import is of, without what it takes from there.
-    #[must_use]
-    pub fn whole(&self) -> &str {
-        &self.text[..self.path]
-    }
-
-    /// `path`, as an import has it, and `more` inside it.
-    pub(crate) fn of(imports: &Imports, path: &Path, more: &[String]) -> Self {
-        let names = path.member.iter().chain(more);
-        let text = names.fold(path.text.clone(), |text, name| text + imports.member() + name);
-        Self { text, path: path.text.len() }
     }
 }

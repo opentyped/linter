@@ -5,12 +5,16 @@ use crate::Text;
 /// How often the name of something counts as said in it.
 const NAMED: u32 = 3;
 
+/// Whether `letter` may be in a name.
+pub(crate) fn is_letter(letter: char) -> bool {
+    letter.is_alphanumeric() || letter == '_'
+}
+
 /// The words of `text`, as they are looked for: a name by its parts, and as a whole.
 #[must_use]
 pub fn spoken(text: &str) -> Vec<String> {
-    let is_part = |letter: char| letter.is_alphanumeric() || letter == '_';
     let mut words = Vec::new();
-    for name in text.split(|letter| !is_part(letter)).filter(|name| !name.is_empty()) {
+    for name in text.split(|letter| !is_letter(letter)).filter(|name| !name.is_empty()) {
         let parts = word::split(name);
         if parts.len() > 1 {
             words.push(name.to_lowercase());
