@@ -1,9 +1,9 @@
 //! The tables, as `schema.sql` makes them, and how a file made in another form is made in this one.
 
 use anyhow::Result;
+use hash::Sha256;
 use rusqlite::Connection;
 use sea_query::{Alias, Query, SqliteQueryBuilder, Table};
-use sha2::{Digest as _, Sha256};
 
 use super::run;
 
@@ -19,7 +19,7 @@ const VERSION: &str = "user_version";
 
 /// The form the tables are in: another when `schema.sql` is.
 fn version() -> i32 {
-    let [a, b, c, d, ..] = <[u8; 32]>::from(Sha256::digest(SQL));
+    let [a, b, c, d, ..] = <[u8; 32]>::from(Sha256::of(SQL.as_bytes()));
     i32::from_be_bytes([a, b, c, d])
 }
 

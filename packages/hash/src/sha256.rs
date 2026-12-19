@@ -48,6 +48,20 @@ impl Sha256 {
     }
 }
 
+/// As its 32 bytes were kept.
+impl From<[u8; 32]> for Sha256 {
+    fn from(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+}
+
+/// Its 32 bytes, to keep.
+impl From<Sha256> for [u8; 32] {
+    fn from(sha256: Sha256) -> Self {
+        sha256.0
+    }
+}
+
 /// 64 hex digits, in either case.
 impl FromStr for Sha256 {
     type Err = Malformed;

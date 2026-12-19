@@ -24,7 +24,7 @@ the notes on it, and it answers questions about all three.
 | `declaration::Subtree` | a declaration and all it holds, at any depth | its Id | as a table of a query: `with`, `ids`, `has(column)` |
 | `Pattern` | a name asked for in **called so** | text; with `*` the whole name must fit | — |
 | `Selector` | a name asked for in **the one** | text | its readings (§5.5) |
-| `embedding::Digest` | what a declaration's text is known by: the SHA-256 of it | 32 bytes | equality, order |
+| `embedding::Digest` | what a declaration's text is known by: the SHA-256 of it | a `hash::Sha256`, kept as its 32 bytes | equality, order |
 | `Model` | the name of a model of meaning | text | equality |
 | `Vector` | a meaning, as a model gives it | numbers | cosine distance, in `SQLite` |
 | `Question` | what is asked in **about** | text, and the Encoder when there is one | its words (`search::Terms`) |

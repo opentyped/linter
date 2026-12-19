@@ -3452,10 +3452,10 @@ version = "0.1.3"
 dependencies = [
  "anyhow",
  "graph",
+ "hash",
  "lang",
  "rusqlite",
  "sea-query",
- "sha2",
  "sqlite-vec",
  "strum",
  "text",
