@@ -12,7 +12,7 @@ the repository a directory is in, `Repository::files` lists the files below one,
 that is not kept: this package never opens the network itself; and the packages below:
 
 - `spec`: the spec as read (`Spec`), and finished (`Spec::finished`, where a check that names an undeclared rule is
-  an error at its line), its `format`, `add` of a line, `Quoted` text; `DigestMap`, `Name`, `Path`,
+  an error at its line), its `format`, `add` of a line, a KDL string `Literal`; `DigestMap`, `Name`, `Path`,
   `layer::File` (a file as layers see it), `Address` (where a language is); `Lock`, and `Stored`, a file
   kept in `arch/` that reads from its text and writes as it.
 - `lang`: a language's `Definition`. `hash`: `Sha256`, what bytes are, which a lock and a catalog hold as it
@@ -35,7 +35,7 @@ those of the packages below. Where a module is, as the spec writes it, is a `spe
 - **Example** (`catalog::Example`): a spec and what it finds, as an entry of the catalog shows it.
 - **Problem** (`accepted::Problem`): a finding without its line: its rule, its path, its message. A problem that
   moved is the same problem. It reads from its line of `arch/arch.accepted` (`TryFrom<&KdlNode>`), a line that says
-  no more than it, and writes as it (`Display`): the rule, the path and the message, each in `Quoted` form. Nobody
+  no more than it, and writes as it (`Display`): the rule, the path and the message, each a `Literal`. Nobody
   but `Accepted` asks for it.
 - **NoLock**: that there is no lock of a spec's very text, and why: `Missing`, there is no lock; `Changed`, the
   lock is of another text. It is what `Arch::locked` answers, and lives beside `Arch`, in `arch.rs`. It shows as
@@ -110,7 +110,7 @@ problem is taken by at most as many findings as it counts. An entry has one kind
 | concept | needs |
 |---|---|
 | Subject, Example | nothing |
-| Problem | a finding, a KDL line and `Quoted` below |
+| Problem | a finding, a KDL line and `Literal` below |
 | Entry, Kind | Subject, Example, their Record, a Definition, a Sha256 and the line of a module below |
 | Catalog | Entry, a DigestMap below |
 | Accepted | Problem, findings and reports below |
@@ -274,7 +274,7 @@ linter.file(path):       -- Linter::last_locked
   told after, the outermost of each, with how many files Git lists in it that the spec does not ignore.
 - `run` is given only the rules asked, and a report says which were not; what was accepted of a rule not asked is
   never gone.
-- `arch/arch.accepted`: a line is three quoted texts, the rule, the path, the message, in `Quoted` form, and no
+- `arch/arch.accepted`: a line is three quoted texts, the rule, the path, the message, each a `Literal`, and no
   more: another value, a property or lines below it are refused, showing the line. An empty text reads as it is
   written: the requirements refuse a line without a path or a message, and leave an empty one open, so the code
   kept its answer. Sorted, a problem found twice is two equal lines. Its block is matched once: `problems` is read,
