@@ -17,7 +17,7 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
 
 - **`Excerpt`**: some whole lines of a text, the number of the first and each line. *Asked:* `Display` (each line
   after its number and a tab), `text()` (the lines alone, which the `like` tool searches with). *Departs:* the
-  design's `Line`s. The span asked for is a `lang::text::Lines`; `first` 0 is 1, past the end gives what there is,
+  design's `Line`s. The span asked for is a `position::Lines`; `first` 0 is 1, past the end gives what there is,
   and a last before the first gives none rather than a panic. It is the crate's, not the root's: the root only reads the
   file it is cut from.
 - **`Entry`**: one listed path: `File(path)` or `Repository(path)`, shown as `inner/`. *Asked:* `file()`, the path
@@ -87,7 +87,7 @@ Code.read ← Selection ── Entry;  Languages ── lang::Language, packagin
 Selection.written ← Installation ── Mark;  Languages
 Languages.builtin ── the built-in definitions, each at its wasm::module::Location;  Languages.load
 Languages.load ── Location.beside ── wasm::module::Pin.load(root.directory, download::Cache)
-Root ── Repository (top);  Excerpt ── lang::text::Lines
+Root ── Repository (top);  Excerpt ── position::Lines
 Repository ── Entries ── Entry
 ```
 
@@ -95,7 +95,7 @@ Repository ── Entries ── Entry
 
 | Layer | Namespace | Uses |
 |---|---|---|
-| 0 | `repository` (Repository, Entries, Entry); `excerpt` | Git, `lang` |
+| 0 | `repository` (Repository, Entries, Entry); `excerpt` | Git, `position` |
 | 1 | `root` (Root) | 0 |
 | 2 | `languages` (Languages) | 0–1, `lang`, `packaging`, `wasm`, `download`, `hash` |
 | 3 | `code` (Code, File, Selection, Suite, Installation, Mark) | 0–2, `wasm::runtime` |

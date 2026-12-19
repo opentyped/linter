@@ -2,7 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use graph::{Comment, File, Lines};
+use graph::{Comment, File};
+use position::Lines;
 use spec::{Name, Rules};
 
 use super::fault::Fault;
@@ -101,7 +102,8 @@ impl<'a> Allow<'a> {
 
 #[cfg(test)]
 mod tests {
-    use graph::{Comment, File, Lines};
+    use graph::{Comment, File};
+    use position::Lines;
 
     use super::{Allow, Reach};
 

@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use lang::{Declaration, Language, Parser, Unit, text::Lines, unit::declaration::Kind};
+use lang::{Declaration, Language, Parser, Unit, unit::declaration::Kind};
 use packaging::Package;
+use position::Lines;
 
 use crate::Root;
 

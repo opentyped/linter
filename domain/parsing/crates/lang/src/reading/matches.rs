@@ -1,5 +1,6 @@
 //! What a dialect's query found in a tree.
 
+use position::{Span, Spans};
 use std::{
     cmp::Reverse,
     collections::{HashMap, HashSet},
@@ -8,12 +9,7 @@ use std::{
 use strum::VariantArray as _;
 use tree_sitter::{Node, QueryCursor, StreamingIterator as _, Tree};
 
-use crate::{
-    definition::Capture,
-    dialect::Dialect,
-    text::{Span, Spans},
-    unit::reference::Role,
-};
+use crate::{definition::Capture, dialect::Dialect, unit::reference::Role};
 
 /// One match of the query: what each capture of its pattern captured.
 pub(crate) struct Match<'t> {

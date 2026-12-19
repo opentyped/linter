@@ -4,9 +4,10 @@ use super::{Declarations, Matches, imports, references};
 use crate::{
     Definition, Include,
     definition::Capture,
-    text::{Spans, Text},
+    text::{Text, point},
     unit::Links,
 };
+use position::Spans;
 
 /// What `text` links to, as `matches` capture it, in `declarations`, read as `definition` writes
 /// names; `test_code` is what is test code.
@@ -28,7 +29,7 @@ pub(crate) fn links(
 fn includes(text: Text, matches: &Matches, declarations: &Declarations) -> Vec<Include> {
     let include = |(_, path)| Include {
         declaration: declarations.around(path),
-        point: path.into(),
+        point: point(path),
         path: text.flat(path),
     };
     matches.captured(Capture::Include).map(include).collect()

@@ -1,7 +1,9 @@
 //! A file another names by its path.
 
 use super::Renumber;
-use crate::{DeclarationId, text::Point};
+use position::Point;
+
+use crate::DeclarationId;
 
 /// A file named by its path from the directory of the one that names it.
 #[derive(Clone, Debug)]

@@ -71,7 +71,8 @@ pub(crate) fn judge(
 mod tests {
     use std::{collections::BTreeSet, path::PathBuf};
 
-    use graph::{Comment, File, Graph, Lines};
+    use graph::{Comment, File, Graph};
+    use position::Lines;
 
     use super::judge;
     use crate::{contract, places::Places, repository::Repository, verdict::Verdict};

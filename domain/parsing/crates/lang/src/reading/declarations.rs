@@ -1,5 +1,6 @@
 //! A file's declarations while it is read.
 
+use position::Span;
 use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
@@ -8,7 +9,7 @@ use super::{Match, Matches, ParamTypes, Region, written_on};
 use crate::{
     Declaration, DeclarationId, Definition,
     definition::Capture,
-    text::{Lines, Point, Span, Text},
+    text::{Text, lines, point},
     unit::{
         declaration::{Kind, Param, Test},
         piece::Shape,
@@ -58,7 +59,7 @@ impl Declarations {
         // The file is first: each region declares the one after its place.
         let id = |at: u32| DeclarationId::from(at + 1);
         for (at, one) in regions.iter().enumerate() {
-            let lines = Lines::of(one.node, one.last);
+            let lines = lines(one.node, one.last);
             let bare = Declaration::bare(one.meaning, &name(definition, text, regions, at), lines);
             let parent = Some(one.parent.map_or(DeclarationId::FILE, id));
             let mut declaration = Declaration { parent, ..bare };
@@ -104,7 +105,7 @@ impl Declarations {
             };
             let declaration = &mut self.all[at.index()].declaration;
             if capture.annotates() {
-                declaration.lead = declaration.lead.min(Point::from(node).line);
+                declaration.lead = declaration.lead.min(point(node).line);
             }
             say(declaration, capture, text.flat(node), || types.param(text, one, node));
         }
@@ -162,7 +163,7 @@ impl Declarations {
         let alone = comments.filter(|(_, comment)| text.starts_line(*comment));
         // The first line of each, by its last.
         let above: HashMap<u32, u32> = alone
-            .map(|(_, comment)| Lines::of(comment, comment))
+            .map(|(_, comment)| lines(comment, comment))
             .map(|lines| (lines.last, lines.first))
             .collect();
         for one in &mut self.all[1..] {

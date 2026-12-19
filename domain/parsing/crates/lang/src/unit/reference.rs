@@ -3,7 +3,9 @@
 use strum::VariantArray;
 
 use super::{Name, Renumber};
-use crate::{DeclarationId, text::Point};
+use position::Point;
+
+use crate::DeclarationId;
 
 /// One place where a name is used.
 #[derive(Clone, Debug)]

@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use super::Renumber;
-use crate::{DeclarationId, text::Span};
+use position::Span;
+
+use crate::DeclarationId;
 
 /// The names each declaration gives of its own, and the bytes where each holds: there it hides
 /// what is declared outside.

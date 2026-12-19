@@ -7,7 +7,7 @@ mod dialect;
 mod language;
 mod parser;
 mod reading;
-pub mod text;
+mod text;
 pub mod unit;
 
 pub use definition::Definition;

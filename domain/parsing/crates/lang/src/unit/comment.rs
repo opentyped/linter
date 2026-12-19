@@ -1,6 +1,6 @@
 //! A comment, and what it is about.
 
-use crate::text::Lines;
+use position::Lines;
 
 /// A comment of a file, and the lines it is about.
 #[derive(Clone, Debug)]

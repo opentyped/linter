@@ -2,13 +2,13 @@
 
 use lang::{
     DeclarationId, Import, Reference,
-    text::Point,
     unit::{
         Links, Name,
         import::Binding,
         reference::{Role, Start},
     },
 };
+use position::Point;
 
 /// A name a file writes that is looked up: what its code names, or what it imports.
 #[derive(Clone, Copy)]

@@ -6,7 +6,8 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{DeclarationId, File, Graph, Kind, Lines, Mention, Name, Reference, Target};
+use graph::{DeclarationId, File, Graph, Kind, Mention, Name, Reference, Target};
+use position::Lines;
 use rusqlite::Connection;
 use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
 

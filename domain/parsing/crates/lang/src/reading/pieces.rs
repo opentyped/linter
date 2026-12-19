@@ -4,7 +4,7 @@ use super::{Declarations, Matches, Region};
 use crate::{
     Definition, Piece,
     definition::Capture,
-    text::{Lines, Text},
+    text::{Text, lines},
     unit::piece::Shape,
 };
 
@@ -25,7 +25,7 @@ pub(crate) fn pieces(
         shape: one.meaning,
         parent: parent(&shaped, one),
         declaration: declarations.around(one.node),
-        lines: Lines::of(one.node, one.last),
+        lines: lines(one.node, one.last),
         // What an attribute says is said of a declaration, and not by its code.
         attribute: attributes.hold(one.node.byte_range().into()),
         text: said(definition, text, one),

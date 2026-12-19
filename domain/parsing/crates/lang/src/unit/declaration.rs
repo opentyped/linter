@@ -1,10 +1,10 @@
 //! Something a file declares, and what is said of it.
 
+use position::{Lines, Span};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
 use super::Renumber;
-use crate::text::{Lines, Span};
 
 /// Something a file declares; the file is one too.
 #[derive(Clone, Debug, Default)]

@@ -4,7 +4,8 @@
 use std::{ops::Range, path::Path};
 
 use anyhow::Result;
-use graph::{Declaration, DeclarationId, File, Graph, Kind, Lines, Shape};
+use graph::{Declaration, DeclarationId, File, Graph, Kind, Shape};
+use position::Lines;
 
 /// What is written of one declaration.
 #[derive(Debug)]

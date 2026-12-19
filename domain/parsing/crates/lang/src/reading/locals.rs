@@ -1,11 +1,8 @@
 //! The names a file's declarations give of their own.
 
 use super::{Declarations, Match, Matches};
-use crate::{
-    definition::Capture,
-    text::{Span, Text},
-    unit::LocalMap,
-};
+use crate::{definition::Capture, text::Text, unit::LocalMap};
+use position::Span;
 
 /// The names each declaration of `declarations` gives of its own, as `matches` capture them in
 /// `text`, and where they are known: in all of it, but where a statement gives them, after it.

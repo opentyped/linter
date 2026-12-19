@@ -1,8 +1,6 @@
-//! A run of bytes of a file's text.
-
 use std::ops::Range;
 
-/// The bytes of a file's text from `start`, up to `end` and without it.
+/// The bytes of a text from `start`, up to `end` and without it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
     /// The first.
@@ -13,11 +11,11 @@ pub struct Span {
 
 impl Span {
     /// All there are.
-    pub(crate) const ALL: Self = Self { start: 0, end: usize::MAX };
+    pub const ALL: Self = Self { start: 0, end: usize::MAX };
 
     /// Whether `byte` is one of them.
     #[must_use]
-    pub(crate) const fn holds(self, byte: usize) -> bool {
+    pub const fn holds(self, byte: usize) -> bool {
         self.start <= byte && byte < self.end
     }
 }

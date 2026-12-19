@@ -1,5 +1,6 @@
 //! What a file writes of the types its parameters take.
 
+use position::{Span, Spans};
 use std::collections::HashMap;
 
 use tree_sitter::Node;
@@ -7,7 +8,7 @@ use tree_sitter::Node;
 use super::{Match, Matches};
 use crate::{
     definition::Capture,
-    text::{Span, Spans, Text},
+    text::Text,
     unit::{
         declaration::{Param, WrittenType},
         piece::Shape,

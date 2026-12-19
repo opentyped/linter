@@ -1,10 +1,8 @@
-//! Runs of bytes of a file's text, asked which holds what.
+use crate::Span;
 
-use super::Span;
-
-/// Runs of bytes of a file's text, in the order they start.
+/// Runs of bytes of a text, in the order they start.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Spans {
+pub struct Spans {
     /// Each, in the order they start.
     all: Vec<Span>,
     /// Of each, the furthest any of those up to it ends: what is held at most from there.
@@ -13,13 +11,15 @@ pub(crate) struct Spans {
 
 impl Spans {
     /// Whether one of them holds all of `span`.
-    pub(crate) fn hold(&self, span: Span) -> bool {
+    #[must_use]
+    pub fn hold(&self, span: Span) -> bool {
         let before = self.all.partition_point(|one| one.start <= span.start);
         before.checked_sub(1).is_some_and(|last| span.end <= self.reach[last])
     }
 
     /// Whether one of them is all in `span`.
-    pub(crate) fn inside(&self, span: Span) -> bool {
+    #[must_use]
+    pub fn inside(&self, span: Span) -> bool {
         let first = self.all.partition_point(|one| one.start < span.start);
         let mut from = self.all[first..].iter().take_while(|one| one.start <= span.end);
         from.any(|one| one.end <= span.end)
@@ -42,7 +42,7 @@ impl FromIterator<Span> for Spans {
 #[cfg(test)]
 mod tests {
     use super::Spans;
-    use crate::text::Span;
+    use crate::Span;
 
     #[test]
     fn an_outer_one_holds_what_an_inner_one_ends_before() {

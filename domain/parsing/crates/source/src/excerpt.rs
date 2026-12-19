@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use lang::text::Lines;
+use position::Lines;
 
 /// Some whole lines of a text, one after another.
 #[derive(Debug)]

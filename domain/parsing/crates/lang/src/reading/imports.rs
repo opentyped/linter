@@ -1,12 +1,13 @@
 //! What a file imports: each path its text names, and what its match selects beside them.
 
+use position::Spans;
 use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches};
 use crate::{
     Definition, Import,
     definition::{Capture, ModuleSystem, modules::Naming},
-    text::{Spans, Text},
+    text::{Text, point},
     unit::{Name, import::Binding},
 };
 
@@ -41,7 +42,7 @@ fn import(
     let selection = Selection::of(modules, text, one, &out);
     let import = |specifier: Specifier| Import {
         declaration: declarations.around(node),
-        point: node.into(),
+        point: point(node),
         binds: selection.binds(modules, &specifier),
         name: Name {
             text: specifier.path,

@@ -1,12 +1,10 @@
 //! A file's test code, known by its test annotations.
 
+use position::Spans;
 use tree_sitter::Node;
 
 use super::{Matches, written_on};
-use crate::{
-    definition::Capture,
-    text::{Spans, Text},
-};
+use crate::{definition::Capture, text::Text};
 
 /// The test code of a file, as `matches` annotate it, `declares` telling which syntax is a
 /// declaration: what a test annotation is said `@of`, else what it is written on.

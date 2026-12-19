@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use tree_sitter::{Node, Tree};
 
 use super::Matches;
-use crate::{definition::Capture, text::Point};
+use crate::{definition::Capture, text::point};
 
 /// The line of the first part of `tree` that did not parse, the innermost; where all did, of the
 /// first syntax `matches` say the grammar took for what it is not.
@@ -16,7 +16,7 @@ pub(crate) fn error(tree: &Tree, matches: &Matches) -> Option<u32> {
     let misread = matches
         .captures()
         .filter(|(_, capture, node)| *capture == Capture::Broken && !known.contains(&node.id()));
-    let misread = || misread.map(|(.., node)| Point::from(node).line).min();
+    let misread = || misread.map(|(.., node)| point(node).line).min();
     unparsed(tree.root_node()).or_else(misread)
 }
 
@@ -27,5 +27,5 @@ fn unparsed(node: Node) -> Option<u32> {
     }
     let mut cursor = node.walk();
     let inside = node.children(&mut cursor).find_map(unparsed);
-    inside.or_else(|| Some(Point::from(node).line))
+    inside.or_else(|| Some(point(node).line))
 }

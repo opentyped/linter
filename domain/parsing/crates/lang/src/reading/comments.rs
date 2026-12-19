@@ -1,12 +1,13 @@
 //! The comments of a file, and what each is about.
 
+use position::{Lines, Span, Spans};
 use tree_sitter::Node;
 
 use super::{Declarations, Matches, siblings};
 use crate::{
     Definition,
     definition::Capture,
-    text::{Lines, Point, Span, Spans, Text},
+    text::{Text, lines, point},
     unit::{Comment, piece::Shape},
 };
 
@@ -22,7 +23,7 @@ pub(crate) fn comments(
     let closing = definition.query.closing.as_deref().unwrap_or_default();
     let attributes = matches.spans(Capture::Attribute);
     let comment = |(_, node)| {
-        let line = Point::from(node).line;
+        let line = point(node).line;
         let written = text.text(node).trim();
         let about = about(text, node, &attributes, declarations);
         Comment {
@@ -51,5 +52,5 @@ fn about(
         attributes.inside(span) && declarations.around(*node) == declarations.around(comment)
     };
     let next = siblings(comment).find(|next| !is_attribute(next))?;
-    Some(Lines::of(comment, next))
+    Some(lines(comment, next))
 }

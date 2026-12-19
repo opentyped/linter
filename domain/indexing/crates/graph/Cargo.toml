@@ -16,6 +16,7 @@ leiden-rs.workspace = true
 packaging.workspace = true
 path.workspace = true
 pathfinding.workspace = true
+position.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
 source.workspace = true

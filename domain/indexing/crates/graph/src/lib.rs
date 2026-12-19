@@ -23,7 +23,6 @@ pub use file::File;
 pub use graph::Graph;
 pub use lang::{
     Comment, DeclarationId, Piece,
-    text::Lines,
     unit::{
         declaration::{Kind, Param},
         piece::Shape,

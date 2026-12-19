@@ -1,5 +1,6 @@
 //! What a file's code names.
 
+use position::{Span, Spans};
 use std::collections::HashSet;
 
 use tree_sitter::Node;
@@ -8,7 +9,7 @@ use super::{Declarations, Match, Matches};
 use crate::{
     Reference,
     definition::{Capture, ModuleSystem},
-    text::{Span, Spans, Text},
+    text::{Text, point},
     unit::{
         Name,
         reference::{Role, Start},
@@ -47,7 +48,7 @@ fn used(
     let reference = |(role, one, node): (Role, &Match, Node)| {
         let (name, arity) = written(modules, text, one, node);
         let start = start(role, one.bytes(node), &extended, &receivers);
-        let (declaration, point) = (declarations.around(node), node.into());
+        let (declaration, point) = (declarations.around(node), point(node));
         Reference { declaration, point, name, role, start, arity }
     };
     let used = matches
@@ -98,7 +99,7 @@ fn paths(
         let text = path.iter().map(|part| text.text(*part)).collect::<Vec<_>>().join(joint);
         Reference {
             declaration: declarations.around(path[0]),
-            point: path[0].into(),
+            point: point(path[0]),
             name: Name { text, member: None, rooted: false },
             role: Role::Type,
             start: Start::Inside,

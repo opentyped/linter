@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 use anyhow::Result;
-use lang::text::Lines;
+use position::Lines;
 use source::Root;
 
 /// Lines are numbered from 1: line 0 is the first, and past the end are those there are.

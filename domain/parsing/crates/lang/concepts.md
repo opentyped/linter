@@ -11,16 +11,14 @@ source order.
 
 ### A file's text (module `text`, layer 0)
 
-The places in a file's text are of no language: `text.rs` holds `Text`, and `text/` one file for each place in it.
-They are read as `lang::text::Lines`.
+The places in a file's text are of no language, and are `position`'s: a `Point` (a line and a byte), a `Span` and
+`Spans` of bytes, `Lines`. What is lang's own is the file's text, and where a node of its tree is in it: `text.rs`.
 
 | Name | What it is | Holds | Asked |
 |---|---|---|---|
 | `Text` | a file's text (the crate's own) | the text | `text(node)`; `flat(node)`: on one line, by `text::flat`; `called(call, arguments)`: what a call calls; `starts_line(node)`; `lines()`: all its lines, one where it has none |
-| `Point` | a place in a text | line, byte | made `from` a syntax node: where it starts |
-| `Span` | a run of bytes | start, end | `holds(byte)`; `ALL` |
-| `Spans` | runs of bytes, in the order they start (the crate's own) | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is in it |
-| `Lines` | a run of whole lines | first, last | `one(line)`, `count()`, `holds(line)`; of a node to the end of another: what ends with a line's break ends on that line |
+| `point` | where a node starts | — | `point(node)`: a `Point` |
+| `lines` | the lines of a node | — | `lines(node, last)`: `Lines` from a node to the end of another; what ends with a line's break ends on that line |
 
 A node's line is its `Point`'s. A name of a declaration, an extension, a glob and a module's address are text:
 nothing is asked of them here but their text. A module's digest is a `hash::Sha256`, read when its definition is,
@@ -216,13 +214,13 @@ Unit
 | 4 | `reading` | language, definition, unit, 0 |
 | 3 | `language` | definition, unit |
 | 2 | `definition` | unit (`Kind`, `Shape`, `Role`, `Space`) |
-| 1 | `unit` | 0 |
-| 0 | `text` | nothing (but tree-sitter's node, which `Text`, `Point` and `Lines` read) |
+| 1 | `unit` | nothing (but `position`'s places) |
+| 0 | `text` | nothing (but tree-sitter's node, which `Text`, `point` and `lines` read) |
 
 There is no circle. The unit holds no language, so a unit can be made, numbered and asked with no grammar; the
 definition names the unit's kinds (what it cannot count, what a type inherits by), and the unit knows nothing of
 it. A `Capture` says what `Role` a reference has and what a `Space` is, so the definition, whose query it is a word
-of, sits above the unit. `Text` holds no language, for the unit's places are in `text` and a language stands on the
+of, sits above the unit. `Text` holds no language, for the unit's places are `position`'s and a language stands on the
 unit: reading hands each step the definition with the text. The parser is above what it reads with and what it
 reads into. A `Specifier` and the `Matches` are read with a module system and a dialect, for one file: they are
 reading's, and the unit's `Import` holds neither.

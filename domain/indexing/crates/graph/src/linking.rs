@@ -5,13 +5,13 @@ use std::collections::HashMap;
 
 use lang::{
     DeclarationId, Include, Language,
-    text::Span,
     unit::{
         declaration::{Kind, Param},
         reference::Start,
     },
 };
 use packaging::{Dependency, Package, Purpose, Source, alias};
+use position::Span;
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use relative_path::RelativePath;
 

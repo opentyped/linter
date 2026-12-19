@@ -1,14 +1,7 @@
-//! A file's text, and the places in it: its lines and its bytes.
+//! A file's text, and where a node of its tree is in it.
 
-mod lines;
-mod point;
-mod span;
-mod spans;
-
+use position::{Lines, Point};
 use tree_sitter::Node;
-
-pub(crate) use self::spans::Spans;
-pub use self::{lines::Lines, point::Point, span::Span};
 
 /// The text of a file.
 #[derive(Clone, Copy)]
@@ -53,4 +46,17 @@ impl<'a> Text<'a> {
     pub(crate) fn lines(self) -> Lines {
         Lines { first: 1, last: self.text.lines().count().max(1) as u32 }
     }
+}
+
+/// Where `node` starts.
+pub(crate) fn point(node: Node) -> Point {
+    Point { line: node.start_position().row as u32 + 1, byte: node.start_byte() }
+}
+
+/// The lines from `node` to the end of `last`: what ends with a line's break ends on that line.
+pub(crate) fn lines(node: Node, last: Node) -> Lines {
+    let first = node.start_position().row as u32 + 1;
+    let end = last.end_position();
+    let last = if end.column == 0 { end.row } else { end.row + 1 };
+    Lines { first, last: (last as u32).max(first) }
 }

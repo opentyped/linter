@@ -1,5 +1,6 @@
 use anyhow::{Result, ensure};
-use graph::{Kind, Lines};
+use graph::Kind;
+use position::Lines;
 use store::Declaration;
 
 use crate::{
