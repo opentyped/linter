@@ -1,4 +1,4 @@
-import type { Grouping } from "./map/box";
+import type { Grouping } from "./map/tree";
 import type { Problem, Repo } from "./repo/read";
 
 type Props = {

@@ -1,4 +1,4 @@
-import type { Box } from "../map/box";
+import type { Box } from "../map/tree";
 import type { Layout } from "../map/layout";
 
 type Props = { layout: Layout; onSelect: (key: string) => void };

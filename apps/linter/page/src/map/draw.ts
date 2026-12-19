@@ -6,9 +6,9 @@ import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
 import type { File, Link } from "../repo/read";
 import type { Color, Theme } from "../theme";
-import type { Box, Flow } from "./box";
 import { curve, type Point } from "./curve";
 import { type Cell, type Layout, type Rect, TITLE } from "./layout";
+import type { Box, Flow } from "./tree";
 
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */
 const FLOWS = 3000;

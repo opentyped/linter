@@ -1,4 +1,4 @@
-import { type Box, ties } from "../map/box";
+import { type Box, ties } from "../map/tree";
 import type { File } from "../repo/read";
 import type { Tie } from "../repo/tie";
 import { Files } from "./file";

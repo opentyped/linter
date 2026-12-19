@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Header } from "./header";
-import { type Grouping, home } from "./map/box";
 import { Canvas } from "./map/canvas";
 import type { Picked } from "./map/draw";
 import { arrange, type Layout } from "./map/layout";
 import { Legend } from "./map/legend";
+import { type Grouping, home } from "./map/tree";
 import { Inside } from "./panel/box";
 import { Clusters } from "./panel/cluster";
 import { About } from "./panel/file";

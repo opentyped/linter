@@ -4,7 +4,7 @@
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 
 import type { File, Repo } from "../repo/read";
-import { type Box, type Flow, type Grouping, plain, type Tree, tree } from "./box";
+import { type Box, type Flow, type Grouping, plain, type Tree, tree } from "./tree";
 
 /** Where something is drawn: its corner nearest the origin, its width and its height. */
 export type Rect = { x: number; y: number; w: number; h: number };
