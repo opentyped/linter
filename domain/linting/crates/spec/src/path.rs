@@ -9,14 +9,16 @@ pub struct Path(String);
 impl Path {
     /// The directories it is in, the shortest first.
     pub(crate) fn directories(&self) -> impl Iterator<Item = Self> {
-        self.0.match_indices('/').map(|(at, _)| Self(self.0[..at].to_owned()))
+        let above = RelativePath::new(&self.0).ancestors().skip(1).map(RelativePath::as_str);
+        let mut above: Vec<Self> = above.filter(|it| !it.is_empty()).map(Self::from).collect();
+        above.reverse();
+        above.into_iter()
     }
 
     /// What it is below `directory`, one it is in; nothing when it is not in it, or is it.
     #[must_use]
     pub(crate) fn below(&self, directory: &Self) -> Option<Self> {
-        let rest = self.0.strip_prefix(&directory.0)?.strip_prefix('/')?;
-        Some(Self(rest.to_owned()))
+        path::below(&self.0, &directory.0).map(Self::from)
     }
 
     /// `path`, which is from here, from the root.
@@ -28,9 +30,9 @@ impl Path {
     /// It less the ending of its last name: `a/b.tar.gz` is `a/b.tar`, and `.gitignore` has none.
     #[must_use]
     pub(crate) fn stem(&self) -> Self {
-        let name = self.0.rfind('/').map_or(0, |at| at + 1);
-        let ending = self.0[name..].rfind('.').filter(|at| *at > 0);
-        Self(ending.map_or(&*self.0, |at| &self.0[..name + at]).to_owned())
+        let ending = RelativePath::new(&self.0).extension();
+        let stem = ending.and_then(|ending| self.0.strip_suffix(ending)?.strip_suffix('.'));
+        Self::from(stem.unwrap_or(&self.0))
     }
 
     /// Whether it is the root.

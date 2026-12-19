@@ -13,8 +13,7 @@ impl Root {
         if !printed.starts_with('/') && !directory.is_root() {
             return Path::from(format!("{directory}/{printed}"));
         }
-        let inside = printed.strip_prefix(&self.0).and_then(|path| path.strip_prefix('/'));
-        Path::from(inside.unwrap_or(printed))
+        Path::from(path::below(printed, &self.0).unwrap_or(printed))
     }
 }
 

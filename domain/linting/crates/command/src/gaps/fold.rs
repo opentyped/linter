@@ -3,12 +3,14 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
+use relative_path::RelativePath;
+
 use super::{counts::CountMap, extension::Extension};
 
 /// Files of a section of the gaps as one line, folded: a directory that stands for all its files, or a file alone.
 #[derive(Debug)]
 pub(super) enum Fold<'a> {
-    /// A directory, `new/`, and how many of its files have each extension.
+    /// A directory, `new`, and how many of its files have each extension.
     Directory(&'a str, CountMap<Extension<'a>>),
     /// A file, `a.sh`.
     File(&'a str),
@@ -23,38 +25,37 @@ impl<'a> Fold<'a> {
             paths.iter().flat_map(|path| above(path)).collect()
         };
         let (of_chosen, of_all) = (directories(chosen), directories(all));
+        let whole = |directory: &&str| of_chosen.get(directory) == of_all.get(directory);
         // A file is told by the largest directory it is in of which every file is chosen, or else by itself.
-        let told_by = |path: &'a str| {
-            let whole = |directory: &&str| of_chosen.get(directory) == of_all.get(directory);
-            above(path).find(whole).unwrap_or(path)
-        };
-        let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let mut folds = Vec::new();
+        let mut told: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for path in chosen {
-            groups.entry(told_by(path)).or_default().push(path);
+            match above(path).find(whole) {
+                Some(directory) => told.entry(directory).or_default().push(path),
+                None => folds.push(Self::File(path)),
+            }
         }
-        groups.into_iter().map(|(path, paths)| Self::of(path, &paths)).collect()
-    }
-
-    /// The fold of `paths` at `path`, a directory when it ends in `/`.
-    fn of(path: &'a str, paths: &[&'a str]) -> Self {
-        if path.ends_with('/') {
-            Self::Directory(path, paths.iter().copied().map(Extension::from).collect())
-        } else {
-            Self::File(path)
-        }
+        let extensions = |paths: Vec<&'a str>| paths.into_iter().map(Extension::from).collect();
+        folds
+            .extend(told.into_iter().map(|(path, paths)| Self::Directory(path, extensions(paths))));
+        // In the order they are shown: `new.sh` before `new/`.
+        folds.sort_by_cached_key(ToString::to_string);
+        folds
     }
 }
 
-/// The directories `path` is in, the outermost first, each with its `/`: `new/`, `new/deep/`.
+/// The directories `path` is in, the outermost first: `new`, `new/deep`.
 fn above(path: &str) -> impl Iterator<Item = &str> {
-    path.match_indices('/').map(move |(at, _)| &path[..=at])
+    let above = RelativePath::new(path).ancestors().skip(1).map(RelativePath::as_str);
+    let above: Vec<&str> = above.filter(|it| !it.is_empty()).collect();
+    above.into_iter().rev()
 }
 
 /// `new/: 2 .ts, 1 .sql`, or `a.sh`.
 impl Display for Fold<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Self::Directory(path, extensions) => write!(f, "{path}: {extensions}"),
+            Self::Directory(path, extensions) => write!(f, "{path}/: {extensions}"),
             Self::File(path) => f.write_str(path),
         }
     }

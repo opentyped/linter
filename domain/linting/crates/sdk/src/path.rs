@@ -25,7 +25,7 @@ impl Path {
     /// The last of its names: `lib.rs` of `src/lib.rs`.
     #[must_use]
     pub fn name(&self) -> &str {
-        self.0.rsplit('/').next().unwrap_or_default()
+        RelativePath::new(&self.0).file_name().unwrap_or_default()
     }
 
     /// The directory it is in: the root, for what is in the root.
@@ -46,10 +46,7 @@ impl Path {
     /// Where it is from `directory`, when it is inside it: `src/lib.rs` in `app` of `app/src/lib.rs`.
     #[must_use]
     pub fn inside(&self, directory: &Self) -> Option<&str> {
-        if directory.is_root() {
-            return Some(&self.0);
-        }
-        self.0.strip_prefix(&directory.0)?.strip_prefix('/')
+        path::below(&self.0, &directory.0)
     }
 }
 

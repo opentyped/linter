@@ -60,8 +60,8 @@ fn parts<'a>(instances: &'a [Path], path: &'a str) -> impl Iterator<Item = &'a s
     let within =
         instances.iter().filter(|instance| RelativePath::new(path).starts_with(instance.text()));
     let start = within.map(|instance| instance.text().len()).max().unwrap_or_default();
-    let directories = path.match_indices('/').map(|(at, _)| &path[..at]);
-    directories.chain(std::iter::once(path)).filter(move |part| part.len() >= start)
+    let parts = RelativePath::new(path).ancestors().map(RelativePath::as_str);
+    parts.filter(move |part| !part.is_empty() && part.len() >= start)
 }
 
 /// Whether `declaration` is called what its author chose, and others call it. A file is told by its
@@ -85,7 +85,7 @@ mod tests {
     fn a_path_is_in_an_instance_by_its_directories() {
         let instances = [Path::from("a"), Path::from("a/b")];
         let all: Vec<&str> = parts(&instances, "a/bc/d.rs").collect();
-        assert_eq!(all, ["a", "a/bc", "a/bc/d.rs"]);
-        assert_eq!(parts(&[Path::default()], "a/b").collect::<Vec<_>>(), ["a", "a/b"]);
+        assert_eq!(all, ["a/bc/d.rs", "a/bc", "a"]);
+        assert_eq!(parts(&[Path::default()], "a/b").collect::<Vec<_>>(), ["a/b", "a"]);
     }
 }

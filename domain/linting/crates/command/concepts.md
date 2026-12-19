@@ -93,7 +93,7 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
   `and n more`.
 - `gaps::Fold`: chosen files as one line, folded: `Directory(path, CountMap<Extension>)` (`new/: 2 .ts, 1 .sql`), a
   directory that stands for all its files, or `File(path)` (`a.sh`). `Fold::all(chosen, all)` gives those of the
-  chosen files, by path: each largest directory, not the root, whose files in `all` are all chosen, and each other
+  chosen files, in the order they are shown: each largest directory, not the root, whose files in `all` are all chosen, and each other
   chosen file.
 - `gaps::Hole`: where the spec has no layer for a file: `Outside` (in no layer at all), or `Inside(chain)` (in a
   layer that has layers inside it, and in none of them). It titles its section (`in no layer`, ``in `sdk`, and in
