@@ -24,7 +24,6 @@ mod pack;
 mod text;
 pub mod toml;
 
-pub use ::text::Line;
 #[doc(hidden)]
 pub use contract::export;
 pub use contract::manifests::{
@@ -34,5 +33,6 @@ pub use contract::manifests::{
 };
 pub use key::Key;
 pub use pack::Pack;
+pub use position::Line;
 
 pub use self::text::Text;

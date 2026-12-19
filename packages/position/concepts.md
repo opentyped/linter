@@ -9,6 +9,7 @@ file, its path and its language are not in it: who holds a position says of what
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
+| `Line` | a line of a text, counted from 1 | that it counts from 1, and is shown, sent and kept as its number | the number | `next()`; `index()`, from 0, among a text's lines; made from and turned into a `u32`; shown (`Display`) and serialized as it | `serde` |
 
 ## What it would hold next
 

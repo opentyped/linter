@@ -15,7 +15,7 @@ the notes on it, and it answers questions about all three.
 | `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … (`graph::Kind`) | a name | `is_callable`, `is_member` (§5.1) |
 | `Name` | what a declaration is called | text | in small letters, for **called so** |
 | `Qualified` | its own name after the names of all that hold it, the file left out: `Wallet.save`; a file's is empty | text, worked out when the code is kept | ends with a name, where a name of it begins |
-| `Line` | a line, counted from 1 | number | order, its text |
+| `Line` | a line, counted from 1 (`position::Line`, the generic package's); kept as its number, read back by `code::line::read`, as Rust lets no crate but position's say how a SQL value is one | number | order, its text |
 | `Span` | the first and last line of something | two Lines | `holds(Span)` |
 | `Signature` | the one line that says a declaration | text | — |
 | `Place` | where a declaration begins: `bank.py:12` | Path, Line | its text |

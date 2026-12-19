@@ -3,7 +3,7 @@
 `text` is what the standard library's `str` would have, and has not, for text as code writes it. Its boundary is
 that of Go's `strings` and Rust's `str`: it takes and gives text, and knows nothing of a spec, a rule or a language.
 Paths are not in it (relative-path has them), nor the spec's patterns (`sdk::name` has them), nor a file's doc
-(syn reads it, in `sdk::about`). Where in a text something is, as Go's `text/scanner` counts it, is: a `Line`.
+(syn reads it, in `sdk::about`), nor where in a text something is (`position` has it).
 Every concept is a function of text, or a value read from it; none holds state.
 
 ## 1. The concepts
@@ -16,7 +16,6 @@ Every concept is a function of text, or a value read from it; none holds state.
 | `names` | the names written in a text | which characters may be in a name, and where each name starts | — | `is_letter(c)`; `names(text)` → each name with where it starts | — |
 | `says` | a term said in a text by itself | that no character of a name touches it | — | `says(text, term)` | `is_letter` |
 | `starts` | a name inside another | where a qualified name's outer ends | — | `starts(text, name, separator)` | — |
-| `Line` | a line of a text, counted from 1 | that it counts from 1, and is told as its number | the number | made from and turned into a `u32`; shown and sent as it | — |
 | `parts` | a text cut outside its groups | at which marks a text parts | — | `parts(text, next, [(open, close)…])` → the parts | — |
 | `flat` | a text on one line | that each run of white space is one space | — | `flat(text)` → it on one line | — |
 | `shorten` | a text cut to whole lines | where a text that is too long ends, and how much is left | — | `shorten(text, bytes)` → the head, and how many lines are left | — |
@@ -32,7 +31,7 @@ characters around each place of the term. The rest stand alone.
 
 | Layer | Modules | Uses |
 |---|---|---|
-| 0 | `words`, `names`, `starts`, `parts`, `flat`, `shorten`, `line` | nothing |
+| 0 | `words`, `names`, `starts`, `parts`, `flat`, `shorten` | nothing |
 | 1 | `case`, `says` | `words`; `names` |
 
 No module uses one of its own layer or above it, so there is no circle.

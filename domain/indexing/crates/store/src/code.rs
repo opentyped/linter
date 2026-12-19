@@ -24,7 +24,6 @@ pub use file::File;
 pub(crate) use file::FileColumn;
 pub use files::Files;
 pub use fingerprint::Fingerprint;
-pub use line::Line;
 pub use mention::Mention;
 use mention::MentionColumn;
 pub use mentions::Mentions;

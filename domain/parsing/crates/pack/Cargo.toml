@@ -11,7 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 jsonc-parser.workspace = true
-text.workspace = true
+position.workspace = true
 toml.workspace = true
 wit-bindgen.workspace = true
 

@@ -1,7 +1,8 @@
 use std::fmt::{self, Display, Formatter};
 
+use position::Line;
 use serde::Serialize;
-use store::{Declaration, Line, Mention, Reference};
+use store::{Declaration, Mention, Reference};
 
 use super::User;
 

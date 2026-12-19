@@ -24,7 +24,8 @@ is listed in section 3.
     *Asked*: `matches(path)`, of a path's text. What the spec makes of one is the crate's own, in `glob.rs`: `read`,
     the glob of a text or why it is no path; `anywhere`, the same with `**/` in front when it has no `/`. Filter and
     Modules use them.
-- **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
+- **Line** (`position::Line`, the generic package's, named here as `sdk::Line`): a line number, counted from 1.
+  *Asked*: `next`, `index` (from 0, to find it among a text's lines).
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
   line's number. Made from any text, as the refusals of `setting` are.
 - **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, a hint or none, and whether it is firm:

@@ -1,25 +1,7 @@
-use std::fmt;
+use position::Line;
+use rusqlite::Row;
 
-use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
-
-/// A line of a file, counted from 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Line(u32);
-
-impl FromSql for Line {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        u32::column_result(value).map(Self)
-    }
-}
-
-impl From<Line> for u32 {
-    fn from(line: Line) -> Self {
-        line.0
-    }
-}
-
-impl fmt::Display for Line {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
+/// The line kept at column `at` of `row`, as its number.
+pub(crate) fn read(row: &Row, at: usize) -> rusqlite::Result<Line> {
+    row.get::<_, u32>(at).map(Line::from)
 }

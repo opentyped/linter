@@ -8,5 +8,8 @@ description = "Where something is in a text, beside the standard library: its li
 [lib]
 doctest = false
 
+[dependencies]
+serde.workspace = true
+
 [lints]
 workspace = true

@@ -1,6 +1,7 @@
 //! Something declared, what it is known by, and it with all it holds.
 
 use graph::Kind;
+use position::Line;
 use rusqlite::{
     Row,
     types::{FromSql, FromSqlResult, Type, ValueRef},
@@ -11,7 +12,7 @@ use sea_query::{
 };
 use strum::VariantArray as _;
 
-use super::{FileColumn, Line, Span};
+use super::{FileColumn, Span, line};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,9 +89,9 @@ impl Declaration {
             name: row.get(at + 3)?,
             qualified: row.get(at + 4)?,
             signature: row.get(at + 5)?,
-            span: Span { first: row.get(at + 6)?, last: row.get(at + 7)? },
+            span: Span { first: line::read(row, at + 6)?, last: line::read(row, at + 7)? },
             test: row.get(at + 8)?,
-            lead: row.get(at + 9)?,
+            lead: line::read(row, at + 9)?,
         })
     }
 }

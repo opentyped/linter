@@ -1,6 +1,6 @@
+use position::Line;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
 use spec::{Spec, rule::Check};
-use text::Line;
 use ts_rs::TS;
 
 use crate::contract;

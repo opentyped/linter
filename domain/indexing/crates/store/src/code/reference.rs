@@ -1,9 +1,10 @@
 //! A use of something by a declaration, and what that is.
 
+use position::Line;
 use rusqlite::Row;
 use sea_query::{DynIden, Iden, IntoIden};
 
-use super::{Declaration, Line, declaration};
+use super::{Declaration, declaration, line};
 
 /// A use of something by a declaration, on a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +51,7 @@ impl Reference {
         };
         Ok(Self {
             by: Declaration::read(row, 0)?,
-            line: row.get(after)?,
+            line: line::read(row, after)?,
             name: row.get(after + 1)?,
             target,
         })

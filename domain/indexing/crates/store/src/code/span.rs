@@ -1,4 +1,4 @@
-use super::Line;
+use position::Line;
 
 /// The lines something is written on: the first, and the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

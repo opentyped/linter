@@ -17,7 +17,7 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
 
 ### Values
 
-- **Line** (`text::Line`, the generic package's): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
+- **Line** (`position::Line`, the generic package's): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
   which comes before line 1. It is shown as 0 only where a finding is printed or sent. It holds what
   a rule says as the rule says it: the sdk's line is a number too, and a rule's 0 is kept, not made `None`.
 - **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it,

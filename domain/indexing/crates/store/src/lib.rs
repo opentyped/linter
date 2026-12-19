@@ -15,8 +15,8 @@ mod snapshot;
 mod store;
 
 pub use code::{
-    Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Line, Mention,
-    Mentions, Reference, References, Span, declaration, dependents, reference,
+    Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
+    Reference, References, Span, declaration, dependents, reference,
 };
 pub use embedding::Encoder;
 pub use note::Note;

@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{Comment, File, Graph};
+use position::Line;
 use spec::{
     Address, Globs, Layer, Path, Rule, Scope, Spec,
     layer::{Chain, Vacancy},
     rule::{Check, Permission},
 };
-use text::Line;
 
 use crate::{finding::Finding, places::Places, verdict::Verdict};
 
