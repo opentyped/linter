@@ -21,6 +21,18 @@ impl Sha256 {
         Self(sha2::Sha256::digest(bytes).into())
     }
 
+    /// That of `parts`, in their order, each with its length before it in 8 bytes, the most significant
+    /// first: bytes moved from one part to the next make another.
+    #[must_use]
+    pub fn of_parts<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> Self {
+        let mut digest = sha2::Sha256::new();
+        for part in parts {
+            digest.update((part.len() as u64).to_be_bytes());
+            digest.update(part);
+        }
+        Self(digest.finalize().into())
+    }
+
     /// Whether `bytes` are what it is.
     ///
     /// # Errors
@@ -95,6 +107,15 @@ mod tests {
             let refused = text.parse::<Sha256>().err().map(|error| error.to_string());
             assert_eq!(refused, Some(format!("`{text}` is no SHA-256")));
         }
+    }
+
+    /// Parts are told apart where they end: those that run together into the same bytes make two.
+    #[test]
+    fn tells_parts_apart() {
+        let (one, two): ([&[u8]; 2], [&[u8]; 2]) = ([b"ab", b"c"], [b"a", b"bc"]);
+        assert_ne!(Sha256::of_parts(one), Sha256::of_parts(two));
+        assert_eq!(Sha256::of_parts(one), Sha256::of_parts([b"ab".as_slice(), b"c"]));
+        assert_ne!(Sha256::of_parts([b"".as_slice()]), Sha256::of_parts([]));
     }
 
     /// Bytes are checked against what they must be, and those that are another are told with both.

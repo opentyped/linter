@@ -42,8 +42,8 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
   two of one name, naming the second's location; which one reads a path (the first); which definitions the program
   was built with. *Asked:* `load(definitions, root, cache, runtime)`, `builtin(entries, root, cache, runtime)` (the
   built-in definitions some file of the entries is in, each at the path its file had when built, loaded as `load`
-  does), `fingerprint() -> hash::Sha256` (over the built-in definitions' bytes: it changes whenever one does),
-  `reading(path)`, `iter()` and `IntoIterator`. Each grammar and pack a definition names is a `wasm::module::Pin`
+  does), `fingerprint() -> hash::Sha256` (over the built-in definitions' bytes, each told apart from the next by
+  `Sha256::of_parts`: it changes whenever one does), `reading(path)`, `iter()` and `IntoIterator`. Each grammar and pack a definition names is a `wasm::module::Pin`
   at `location.beside(module)`, loaded from the root's directory or the `download::Cache`; one at an address
   without a SHA-256 is refused (`<definition> gives no sha256 of <module>`). The definitions are given each with
   its `wasm::module::Location`. *Departs:* the design's `Builtins` is no type: it only carried the definitions from

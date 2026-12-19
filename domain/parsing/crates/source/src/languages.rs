@@ -85,7 +85,7 @@ impl Languages {
     /// What changes whenever a definition a program was built with does.
     #[must_use]
     pub fn fingerprint() -> Sha256 {
-        Sha256::of(&DEFINITIONS.files().flat_map(File::contents).copied().collect::<Vec<u8>>())
+        fingerprint(&DEFINITIONS)
     }
 
     /// Has the language of `definition` be one of them, loaded in `runtime`, with the bytes of
@@ -125,5 +125,28 @@ impl<'a> IntoIterator for &'a Languages {
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
+    }
+}
+
+/// What changes whenever a file of `definitions` does: each file's bytes, told apart from the next.
+fn fingerprint(definitions: &Dir) -> Sha256 {
+    Sha256::of_parts(definitions.files().map(File::contents))
+}
+
+#[cfg(test)]
+mod tests {
+    use include_dir::{Dir, DirEntry, File};
+
+    use super::fingerprint;
+
+    /// Bytes moved from one definition to the next change the fingerprint: with the files run together, `ab`, `c`
+    /// and `a`, `bc` were one.
+    #[test]
+    fn tells_bytes_moved_between_files() {
+        const ONE: [DirEntry; 2] =
+            [DirEntry::File(File::new("a.toml", b"ab")), DirEntry::File(File::new("b.toml", b"c"))];
+        const TWO: [DirEntry; 2] =
+            [DirEntry::File(File::new("a.toml", b"a")), DirEntry::File(File::new("b.toml", b"bc"))];
+        assert_ne!(fingerprint(&Dir::new("", &ONE)), fingerprint(&Dir::new("", &TWO)));
     }
 }
