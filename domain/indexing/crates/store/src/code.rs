@@ -8,7 +8,6 @@ mod directory;
 mod file;
 mod files;
 mod fingerprint;
-mod line;
 mod mention;
 mod mentions;
 pub mod reference;

@@ -12,7 +12,8 @@ use sea_query::{
 };
 use strum::VariantArray as _;
 
-use super::{FileColumn, line};
+use super::FileColumn;
+use crate::database::line;
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,7 +82,7 @@ impl Declaration {
         let kind: String = row.get(at + 2)?;
         let wrong =
             |error| rusqlite::Error::FromSqlConversionFailure(at + 2, Type::Text, Box::new(error));
-        let lines = Lines { first: line::read(row, at + 6)?, last: line::read(row, at + 7)? };
+        let lines = Lines { first: line(row, at + 6)?, last: line(row, at + 7)? };
         Ok(Self {
             id: row.get(at)?,
             path: row.get(at + 1)?,
@@ -91,7 +92,7 @@ impl Declaration {
             signature: row.get(at + 5)?,
             lines,
             test: row.get(at + 8)?,
-            shown: Lines { first: line::read(row, at + 9)?, last: lines.last },
+            shown: Lines { first: line(row, at + 9)?, last: lines.last },
         })
     }
 }
