@@ -37,7 +37,7 @@ impl Index {
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
         let root = repository(directory)?;
-        let model = Model::fetch(&Definition::POTION, cache)?;
+        let model = Model::fetch(&Definition::potion()?, cache)?;
         let storage = Storage::arch(&root.directory);
         Self::of(root, storage, cache, Some(model))
     }
@@ -84,7 +84,7 @@ impl Index {
         let root = &self.root.directory;
         let mut files = Repository::open(root)?.entries(root)?.all;
         files.retain(|entry| !self.storage.holds(&entry.to_string()));
-        let fingerprint = fingerprint::of(root, &files, self.has_model())?;
+        let fingerprint = fingerprint::of(root, &files, self.has_model()?)?;
         if self.store.is_of(&fingerprint)? {
             return Ok(false);
         }
@@ -143,14 +143,18 @@ impl Index {
     }
 
     /// Whether the model is in the cache: then it is searched by what a question means, beside its words.
-    pub(crate) fn has_model(&self) -> bool {
-        Definition::POTION.is_kept(&self.cache)
+    ///
+    /// # Errors
+    ///
+    /// When the model offered is not written right.
+    pub(crate) fn has_model(&self) -> Result<bool> {
+        Ok(Definition::potion()?.is_kept(&self.cache))
     }
 
     /// What it is searched with beside words: nothing until that was downloaded.
     fn model(&self) -> Result<Option<&Model>> {
-        if self.model.get().is_none() && self.has_model() {
-            let model = Model::fetch(&Definition::POTION, &self.cache)?;
+        if self.model.get().is_none() && self.has_model()? {
+            let model = Model::fetch(&Definition::potion()?, &self.cache)?;
             return Ok(Some(self.model.get_or_init(|| model)));
         }
         Ok(self.model.get())
@@ -169,7 +173,7 @@ impl Index {
             files: files.len(),
             tests: files.iter().filter(|file| file.test).count(),
             declared: self.store.declarations().count()?,
-            model: self.has_model(),
+            model: self.has_model()?,
         })
     }
 }

@@ -38,7 +38,7 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 - **Budget** (explore's own): the room left for code in an exploration. · The 24 000 (`ROOM`), counted in
   characters. · Characters left. · `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
 - **Download** (`embedding::Download`): one of the model's three files. · Whether that file is the one meant. ·
-  Address, SHA-256. · `is_kept(cache)`, `fetch(cache)`. · Cache.
+  Address, `hash::Sha256`, read when it is made. · `new(url, sha256)`, `is_kept(cache)`, `fetch(cache)`. · Cache.
 
 ### Entities
 
@@ -50,7 +50,7 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
   directory, locked, as `SQLite` has locks of its own on the file. · `take(storage)`, given up when dropped. ·
   Storage.
 - **Definition** (`embedding::Definition`): the model that finds code by meaning. · Whether meaning can be
-  searched. · Name, three Downloads. · `POTION`, the one offered (potion-code-16M, a constant), `is_kept(cache)`
+  searched. · Name, three Downloads. · `potion()`, the one offered (potion-code-16M, its digests read as it is made), `is_kept(cache)`
   (all three, nothing fetched). · Download, Cache.
 - **Model** (`embedding::Model`): that model, read. · What a text means, as vectors (`store::Encoder`). · Its name,
   the model. · `fetch(definition, cache)` (each part not kept is fetched). · Definition.
@@ -159,7 +159,7 @@ Index.open(dir, cache):
   return Index.of(root, Storage.of(root, cache), cache, no model yet)
 
 Index.init(dir, cache):
-  root as above; model = Model.fetch(Definition::POTION, cache)       or no index is made
+  root as above; model = Model.fetch(Definition::potion(), cache)       or no index is made
   return Index.of(root, Storage.arch(root), cache, model)
 
 Index.of(root, storage, cache, model):
@@ -275,9 +275,10 @@ as it was; or the design is not built, for the reason given.
   `answer::impact::Dependent`), and explore's Budget in `question/explore.rs`, not in a directory of their own.
 - Show and explore give each note as its line, in JSON too, as before; only `notes` says whether what a note is
   of is there no more, which takes a read of what is declared in its file.
-- The model offered is one, a constant of the code: `Definition::POTION`. It keeps the name `Definition`, which a
-  reviewer would have made `Manifest`: that word is a rule's manifest in `sdk`, as `Definition` is a language's in
-  `lang`, and `embedding::Definition` says of what it is.
+- The model offered is one, written in the code: `Definition::potion()`, whose digests are read as it is made, and
+  read by a test, so that a misspelt one is found there and not when the model is downloaded. It keeps the name
+  `Definition`, which a reviewer would have made `Manifest`: that word is a rule's manifest in `sdk`, as
+  `Definition` is a language's in `lang`, and `embedding::Definition` says of what it is.
 - The answers that hold users and uses keep their names, `Users`, `Uses` and `Tests`, which a reviewer would have
   made `Callers`, `Callees` and `Suites`: then `Answer` would share five of `Question`'s members, which
   `arch/arch.spec`'s `twins` refuses.
