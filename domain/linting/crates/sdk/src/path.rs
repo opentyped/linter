@@ -31,7 +31,7 @@ impl Path {
     /// The directory it is in: the root, for what is in the root.
     #[must_use]
     pub fn parent(&self) -> Self {
-        Self(RelativePath::new(&self.0).parent().map_or("", RelativePath::as_str).to_owned())
+        Self(path::directory(&self.0).to_owned())
     }
 
     /// `path`, written from here, from the root: itself, when `path` is empty.

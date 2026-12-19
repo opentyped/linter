@@ -10,9 +10,9 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-path.workspace = true
 hash.workspace = true
 kdl.workspace = true
+path.workspace = true
 relative-path.workspace = true
 serde.workspace = true
 setting.workspace = true

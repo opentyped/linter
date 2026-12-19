@@ -12,7 +12,7 @@ doctest = false
 anyhow.workspace = true
 download.workspace = true
 hash.workspace = true
-relative-path.workspace = true
+path.workspace = true
 wasmtime.workspace = true
 
 [lints]

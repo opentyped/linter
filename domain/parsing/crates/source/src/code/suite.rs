@@ -42,11 +42,7 @@ impl<'a> Suite<'a> {
         }
         let manifests = manifests.build()?;
         let packages = files.iter().filter(|path| manifests.is_match(path));
-        let packages = packages
-            .map(|path| {
-                RelativePath::new(path).parent().map_or("", RelativePath::as_str).to_owned()
-            })
-            .collect();
+        let packages = packages.map(|path| path::directory(path).to_owned()).collect();
         Ok(Self { named, globs: globs.build()?, packages })
     }
 

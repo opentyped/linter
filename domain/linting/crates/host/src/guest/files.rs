@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use relative_path::RelativePath;
-
 use crate::{
     contract::files::{Host, Instance},
     places::Places,
@@ -38,7 +36,7 @@ impl Host for Files {
             return path;
         }
         // The root is `.` to rules.
-        match RelativePath::new(&path).parent().map_or("", RelativePath::as_str) {
+        match path::directory(&path) {
             "" => ".".to_owned(),
             directory => directory.to_owned(),
         }

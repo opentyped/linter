@@ -2,7 +2,6 @@
 //! `src/models/mod.rs` is `src/models`, and a namespace `App\Models` is `App/Models`.
 
 use lang::{Language, definition::modules::Home};
-use relative_path::RelativePath;
 
 /// The module the file at `path`, in `language`, is, in a package of its `namespace`.
 pub(crate) fn of(language: &Language, path: &str, namespace: Option<&str>) -> String {
@@ -13,9 +12,7 @@ pub(crate) fn of(language: &Language, path: &str, namespace: Option<&str>) -> St
     let name = path.rfind('/').map_or(0, |at| at + 1);
     let stem = path[name..].rfind('.').map_or(path, |at| &path[..name + at]);
     let index = system.index.iter().any(|index| index == "*" || *index == stem[name..]);
-    let directory =
-        || RelativePath::new(stem).parent().map_or(String::new(), RelativePath::to_string);
-    if index { directory() } else { stem.to_owned() }
+    if index { path::directory(stem).to_owned() } else { stem.to_owned() }
 }
 
 /// The module the file at `path`, in `language`, is where it has none of its own but describes

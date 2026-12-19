@@ -11,9 +11,13 @@ empty path. Nothing else: no disk, no system, no setting. The same question has 
 
 ## What it gives back
 
-1. **A glob** read from its text, or why it is none; whether it matches a path; its text as written.
+1. **A directory**: the one a path is in.
+2. **A glob** read from its text, or why it is none; whether it matches a path; its text as written.
 
 ## Rules
+
+**A directory** of a path is the path less its last name, as relative-path's `parent` has it, and the root of what
+is in the root: `src` of `src/lib.rs`, the empty path of `lib.rs` and of the root itself.
 
 **A glob** matches the whole of a path: `*` is any text within one name, and never crosses `/`, as in Go's
 `path.Match`; `**` is any number of whole names; `?`, `[...]` and `{a,b}` as a shell has them. `src/*.rs` matches
@@ -23,5 +27,5 @@ refused with why.
 ## No requirements
 
 - The system's paths, `\` on Windows, and the disk: those are `std::path` and `std::fs`.
-- What relative-path already gives of a slash path: its names, its last name, its parent, its ancestors, two joined,
-  one in another by its names. It is used as it is, and nothing of it is written again here.
+- What relative-path already gives of a slash path: its names, its last name, its ancestors, two joined, one in
+  another by its names. It is used as it is, and nothing of it is written again here.

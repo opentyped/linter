@@ -14,6 +14,7 @@ itertools.workspace = true
 lang.workspace = true
 leiden-rs.workspace = true
 packaging.workspace = true
+path.workspace = true
 pathfinding.workspace = true
 rayon.workspace = true
 relative-path.workspace = true

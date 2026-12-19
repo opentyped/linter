@@ -47,10 +47,7 @@ impl Package {
         Self {
             language: Arc::clone(language),
             path: path.to_owned(),
-            exports: Exports::new(
-                RelativePath::new(path).parent().map_or("", RelativePath::as_str),
-                &manifest.layout.entries,
-            ),
+            exports: Exports::new(path::directory(path), &manifest.layout.entries),
             manifest,
             inherits: ancestry.workspaces(),
             workspaces: membership.workspaces_of(path).to_vec(),
@@ -61,7 +58,7 @@ impl Package {
     /// Where its manifest is.
     #[must_use]
     pub fn directory(&self) -> &str {
-        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
+        path::directory(&self.path)
     }
 
     /// Where the files may be that it has for others by `name`, after its own.

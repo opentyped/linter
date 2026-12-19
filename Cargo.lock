@@ -1236,6 +1236,7 @@ dependencies = [
  "lang",
  "leiden-rs",
  "packaging",
+ "path",
  "pathfinding",
  "rayon",
  "relative-path",
@@ -1318,6 +1319,7 @@ dependencies = [
  "anyhow",
  "graph",
  "packaging",
+ "path",
  "rayon",
  "relative-path",
  "serde",
@@ -2283,6 +2285,7 @@ name = "path"
 version = "0.1.3"
 dependencies = [
  "globset",
+ "relative-path",
 ]
 
 [[package]]
@@ -3370,6 +3373,7 @@ dependencies = [
  "include_dir",
  "lang",
  "packaging",
+ "path",
  "rayon",
  "relative-path",
  "thread_local",
@@ -4079,7 +4083,7 @@ dependencies = [
  "anyhow",
  "download",
  "hash",
- "relative-path",
+ "path",
  "wasmtime",
 ]
 

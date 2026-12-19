@@ -3,7 +3,6 @@
 use std::fmt::{self, Display, Formatter};
 
 use download::Address;
-use relative_path::RelativePath;
 
 /// Where a module is, as it is written.
 #[derive(Debug)]
@@ -20,7 +19,7 @@ impl Location {
     #[must_use]
     pub fn beside(&self, text: &str) -> Self {
         let written = self.to_string();
-        let directory = RelativePath::new(&written).parent().map_or("", RelativePath::as_str);
+        let directory = path::directory(&written);
         match Self::from(text) {
             Self::File(path) if !path.starts_with('/') && !directory.is_empty() => {
                 Self::from(format!("{directory}/{path}").as_str())

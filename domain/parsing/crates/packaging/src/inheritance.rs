@@ -97,8 +97,7 @@ impl Ancestry {
 fn nearest(manifests: &ManifestMap, workspaces: &Workspaces, path: &str) -> Vec<WorkspaceId> {
     let around = |at: &WorkspaceId| {
         let one = &workspaces[*at];
-        let directory =
-            RelativePath::new(RelativePath::new(path).parent().map_or("", RelativePath::as_str));
+        let directory = RelativePath::new(path::directory(path));
         one.path != path && manifests.is_of_family(one) && directory.starts_with(one.directory())
     };
     let around: Vec<WorkspaceId> = workspaces.ids().filter(around).collect();

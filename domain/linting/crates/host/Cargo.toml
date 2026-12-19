@@ -12,6 +12,7 @@ doctest = false
 anyhow.workspace = true
 graph.workspace = true
 packaging.workspace = true
+path.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
 serde.workspace = true

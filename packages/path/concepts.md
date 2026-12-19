@@ -10,6 +10,7 @@ language or a package manager. relative-path holds the slash path itself (`Relat
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
+| `directory` | the directory a path is in | that the root's is the empty path, as a repository writes the root | — | `directory(path)` | relative-path |
 | `Glob` | a pattern of paths, `*` within one name, `**` any number of them | which paths it matches | the matcher, and its text | read from text (`FromStr`), or why it is none; `matches(path)`; `as_str`, `Display` | `globset` |
 
 The glob is `globset`'s, built so that `*` stops at `/`: nothing of matching is written here.

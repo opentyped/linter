@@ -25,9 +25,7 @@ impl Kind {
         let mut all = HashMap::new();
         let paths = names.iter().flat_map(|name| tree.find_by_name(Wildcard::from(&**name)));
         for path in paths {
-            let Entry::Vacant(first) = all.entry(
-                RelativePath::new(path).parent().map_or("", RelativePath::as_str).to_owned(),
-            ) else {
+            let Entry::Vacant(first) = all.entry(path::directory(path).to_owned()) else {
                 continue;
             };
             first.insert(File::read(pack, tree, packages, path)?);

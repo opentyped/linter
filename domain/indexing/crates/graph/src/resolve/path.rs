@@ -322,9 +322,7 @@ pub(crate) fn locate<'a>(
     if !roots.is_empty() {
         let base = roots.iter().fold(here, |base, root| match root {
             Anchor::Home => base,
-            Anchor::Parent => {
-                RelativePath::new(&base).parent().map_or(String::new(), RelativePath::to_string)
-            }
+            Anchor::Parent => path::directory(&base).to_owned(),
             Anchor::Package => source(borders, site).unwrap_or(base),
         });
         return map.under(system, &base, &parts[roots.len()..], &rest);

@@ -49,7 +49,7 @@ impl Workspace {
             mut replacements,
             reach,
         } = said;
-        let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
+        let directory = path::directory(path);
         let members = Members::new(directory, &members).with_context(|| path.to_owned())?;
         let replaced = replacements.iter_mut().map(|one| &mut one.by);
         for one in offers.iter_mut().map(|one| &mut one.dependency).chain(replaced) {
@@ -60,12 +60,12 @@ impl Workspace {
     }
 
     pub(crate) fn directory(&self) -> &str {
-        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
+        path::directory(&self.path)
     }
 
     /// Whether its globs take the package whose manifest is at `path`.
     pub(crate) fn takes(&self, path: &str) -> bool {
-        self.members.takes(path, RelativePath::new(path).parent().map_or("", RelativePath::as_str))
+        self.members.takes(path, path::directory(path))
     }
 }
 

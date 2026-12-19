@@ -126,7 +126,7 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     let at = units.beside(file, path);
     // One in no known language has no node.
     let lead = at.map_or(Resolution::UNKNOWN, |at| Resolution::file(units, at));
-    let directory = RelativePath::new(&file.path).parent().unwrap_or_else(|| RelativePath::new(""));
+    let directory = RelativePath::new(path::directory(&file.path));
     let name = directory.join_normalized(path).into_string();
     let (name, target) = (Name::imported(name), lead.target(units));
     let test = units.declaration(*declaration).test;

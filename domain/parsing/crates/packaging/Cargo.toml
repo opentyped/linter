@@ -10,9 +10,9 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-path.workspace = true
 itertools.workspace = true
 lang.workspace = true
+path.workspace = true
 pathfinding.workspace = true
 relative-path.workspace = true
 text.workspace = true

@@ -35,8 +35,7 @@ impl<'a> Units<'a> {
 
     /// The file at `path` from the directory of `file`.
     pub(crate) fn beside(self, file: &File, path: &str) -> Option<u32> {
-        let directory =
-            RelativePath::new(&file.path).parent().unwrap_or_else(|| RelativePath::new(""));
+        let directory = RelativePath::new(path::directory(&file.path));
         self.get_by_path(directory.join_normalized(path).as_str())
     }
 

@@ -20,7 +20,8 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   `Linking`. Asked: `and(other)`, `No` when either is `No`, else `Unknown` when either is, else `Yes`. It carries
   no reason (see Decided).
 - **Path**: a text from the project's root, with `.` and `..` followed by relative-path (`join_normalized`,
-  `parent`, `starts_with`, `ancestors`, `join`). There is no type of its own.
+  `file_name`, `starts_with`, `ancestors`, `join`), and its directory, the root's empty, by `path::directory`. There
+  is no type of its own.
 - **Glob** (`path::Glob`, of the package `path`): a pattern over paths, `*` within one directory and `**` any
   number of them. Read from its text (`FromStr`), which refuses what is no glob. Asked: `matches(path)`, `as_str()`.
 - **Wildcard** (`wildcard.rs`): a name with at most one `*`. Asked: `fit(text)` gives a **Match**: how much of the

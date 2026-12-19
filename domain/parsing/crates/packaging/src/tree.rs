@@ -3,6 +3,7 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
+use relative_path::RelativePath;
 
 use crate::wildcard::Wildcard;
 
@@ -26,7 +27,7 @@ impl<'a> Tree<'a> {
         wildcard: Wildcard,
     ) -> impl Iterator<Item = &'a String> + use<'a> {
         let named = move |path: &&String| {
-            path.rsplit('/').next().is_some_and(|name| wildcard.fit(name).is_some())
+            RelativePath::new(path).file_name().is_some_and(|name| wildcard.fit(name).is_some())
         };
         self.paths.iter().filter(named)
     }

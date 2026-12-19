@@ -76,7 +76,7 @@ impl<'a> Mark<'a> {
     /// Whether it marks `directory`, from `root`. The file is looked for on disk: Git may ignore
     /// it.
     fn marks(&self, root: &Path, directory: &str) -> bool {
-        let named = |name: &str| directory.rsplit('/').next() == Some(name);
+        let named = |name: &str| RelativePath::new(directory).file_name() == Some(name);
         match *self {
             Self::Name(name) => named(name),
             Self::File { name, file } => {

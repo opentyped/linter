@@ -17,6 +17,7 @@ hash.workspace = true
 include_dir.workspace = true
 lang.workspace = true
 packaging.workspace = true
+path.workspace = true
 rayon.workspace = true
 relative-path.workspace = true
 thread_local.workspace = true

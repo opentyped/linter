@@ -53,7 +53,7 @@ impl File {
     /// What holds for the file at `path`, which says `own` and takes from `extended`: each
     /// thing from the first that says it.
     fn of(path: &str, own: &Part, extended: &[Part]) -> Result<Self> {
-        let directory = RelativePath::new(path).parent().map_or("", RelativePath::as_str);
+        let directory = path::directory(path);
         let parts: Vec<&Part> = iter::once(own).chain(extended).collect();
         let at = |(part, all): (&Part, &Vec<contract::aliases::Location>)| -> Vec<String> {
             part.locate(all).iter().map(|one| one.at(directory)).collect()
@@ -154,7 +154,7 @@ impl Part {
     }
 
     fn directory(&self) -> &str {
-        RelativePath::new(&self.path).parent().map_or("", RelativePath::as_str)
+        path::directory(&self.path)
     }
 
     /// Where `locations`, written in this file, are.
@@ -182,9 +182,7 @@ fn meant(
     let here = |path: &String| tree.has(path);
     match file {
         contract::aliases::File::Beside(paths) => {
-            let directory = RelativePath::new(
-                RelativePath::new(path).parent().map_or("", RelativePath::as_str),
-            );
+            let directory = RelativePath::new(path::directory(path));
             paths.iter().map(|one| directory.join_normalized(one).into_string()).find(here)
         }
         contract::aliases::File::Package(names) => names.iter().find_map(|name| {

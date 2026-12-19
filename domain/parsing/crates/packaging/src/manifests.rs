@@ -30,7 +30,7 @@ impl ManifestMap {
                     above: &[String]|
          -> Result<(String, contract::manifests::Manifest)> {
             let mut manifest = pack.manifest(text, above).with_context(|| path.to_owned())?;
-            manifest.root(RelativePath::new(path).parent().map_or("", RelativePath::as_str));
+            manifest.root(path::directory(path));
             Ok((path.to_owned(), manifest))
         };
         let alone = texts.iter().map(|(path, text)| read(path, text, &[]));
@@ -68,12 +68,13 @@ impl ManifestMap {
     /// The path of the one the manifest at `path` names as its parent at `place`: the manifest
     /// there, or of the same file name in the directory there, whose name and version agree.
     fn parent(&self, path: &str, place: &Place) -> Option<&str> {
-        let directory = |path: &str| {
-            RelativePath::new(path).parent().map(RelativePath::to_owned).unwrap_or_default()
+        let full = RelativePath::new(path::directory(path)).join_normalized(&place.path);
+        let name = RelativePath::new(path).file_name();
+        let at = |one: &str| {
+            one == full
+                || RelativePath::new(path::directory(one)) == full
+                    && RelativePath::new(one).file_name() == name
         };
-        let full = directory(path).join_normalized(&place.path);
-        let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
-        let at = |one: &str| one == full || directory(one) == full && name(one) == name(path);
         let called =
             |one: &contract::manifests::Manifest| place.name.is_none() || one.name == place.name;
         let of = |one: &contract::manifests::Manifest| match (&place.version, &one.version) {
@@ -102,9 +103,7 @@ impl ManifestMap {
         &'a self,
         directory: &'a str,
     ) -> impl Iterator<Item = (&'a String, &'a contract::manifests::Manifest)> {
-        self.map.iter().filter(move |(path, _)| {
-            RelativePath::new(path).parent().map_or("", RelativePath::as_str) == directory
-        })
+        self.map.iter().filter(move |(path, _)| path::directory(path) == directory)
     }
 
     /// Those that `name` is what other manifests call.
