@@ -2,6 +2,7 @@
 //! grammar loaded.
 
 mod capture;
+mod digest;
 mod grammar;
 pub mod modules;
 mod packaging;
@@ -115,5 +116,23 @@ mod tests {
         assert!(refused(&grammar).is_some_and(|told| told.contains("is no SHA-256")));
         let package = rust.replacen("[package]\n", "[package]\nsha256 = \"24c89bd\"\n", 1);
         assert!(refused(&package).is_some_and(|told| told.contains("`24c89bd` is no SHA-256")));
+    }
+
+    /// A digest a person writes is read in either case, and is the same digest: a grammar's, and that of what reads
+    /// its packages.
+    #[test]
+    fn reads_a_digest_in_either_case() -> anyhow::Result<()> {
+        let rust = include_str!("../../../languages/rust.toml");
+        let grammar =
+            |definition: &Definition| definition.grammars.first().map(|grammar| grammar.sha256);
+        let lower = rust.parse::<Definition>()?;
+        let digest = grammar(&lower).map(|digest| digest.to_string()).unwrap_or_default();
+        let upper = rust.replacen(&digest, &digest.to_uppercase(), 1).parse::<Definition>()?;
+        assert!(digest.bytes().any(|digit| digit.is_ascii_lowercase()));
+        assert_eq!(grammar(&upper), grammar(&lower));
+        let package = format!("[package]\nsha256 = \"{}\"\n", digest.to_uppercase());
+        let package = rust.replacen("[package]\n", &package, 1).parse::<Definition>()?;
+        assert_eq!(package.package.and_then(|package| package.sha256), grammar(&lower));
+        Ok(())
     }
 }

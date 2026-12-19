@@ -24,7 +24,8 @@ They are read as `lang::text::Lines`.
 
 A node's line is its `Point`'s. A name of a declaration, an extension, a glob and a module's address are text:
 nothing is asked of them here but their text. A module's digest is a `hash::Sha256`, read when its definition is,
-so that one misspelt is refused then and not when its module loads.
+in either case as a person writes it (`definition::digest::written`, by `FromStr`), so that one misspelt is refused
+then and not when its module loads.
 
 ### The unit (module `unit`, layer 1)
 

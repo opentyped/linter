@@ -23,6 +23,9 @@ of a message under a key; a digest of a file read as it streams.
 
 ## Decided
 
-- `Deserialize` reads lower-case digits only, while `FromStr` reads either case: what a program serialized is read
-  back as it was written, and a lock or a catalog written otherwise is refused.
+- Two readings, one strict. `Deserialize` reads lower-case digits only: it reads back what a tool serialized, a lock
+  or a catalog, which this program wrote in lower case, so one written otherwise was not written by it and is
+  refused. `FromStr` reads either case: what a person writes (a language's definition, whose digests `lang` reads
+  through it) or another tool gives (`cacache`'s hex) is a digest whatever the case of its letters. Both refuse
+  what is not 64 hex digits.
 - A SHA-256 is its 32 bytes, not its text: two texts of one digest, in two cases, are one value.

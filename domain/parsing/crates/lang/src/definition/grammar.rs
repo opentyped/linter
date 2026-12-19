@@ -3,6 +3,8 @@
 use hash::Sha256;
 use serde::Deserialize;
 
+use super::digest;
+
 /// What some files of a language are read with.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -10,6 +12,7 @@ pub(crate) struct Grammar {
     /// The URL of its WASM module, or its path from the language's file.
     pub(crate) module: String,
     /// What that is: who takes the language takes the grammar it was written for.
+    #[serde(deserialize_with = "digest::written")]
     pub(crate) sha256: Sha256,
     /// What the files end in, without the dot; nothing when they are known by name.
     #[serde(default)]
