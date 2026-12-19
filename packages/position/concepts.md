@@ -1,0 +1,20 @@
+# Concepts: where something is in a text
+
+`position` is what the standard library would have beside `str`, and has not: a place in a text, as a number that is
+a type of its own. Its boundary is Go's `go/token` (a position in a text: its offset, its line and column, the table
+of where each line starts) with `text/scanner`'s `Position`. What text is, its words and its names, is `text`'s; a
+file, its path and its language are not in it: who holds a position says of what text it is.
+
+## The concepts
+
+| Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
+|---|---|---|---|---|---|
+
+## What it would hold next
+
+Each would fit under it without changing what is there: a column, counted in bytes or characters, beside a point's
+line; the table of where each line of a text starts, asked the line and column of a byte in a binary search (Go's
+`token.File`, and the `line-index` crate, the nearest published library: where a reader asks the line of many bytes
+of one text, as the spec does of each of its nodes, it would serve, and it is not in the cache, so it is not used);
+a byte turned into a column in UTF-16, as the language server protocol counts it; a set of files laid end to end,
+each a base of positions (Go's `token.FileSet`); a run of lines cut from a text.

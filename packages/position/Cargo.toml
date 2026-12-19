@@ -1,0 +1,12 @@
+[package]
+name = "position"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Where something is in a text, beside the standard library: its line, its byte, the lines and bytes it covers"
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
