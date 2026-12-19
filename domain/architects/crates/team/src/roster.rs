@@ -45,7 +45,8 @@ impl fmt::Display for Roster<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut lines = Vec::new();
         for (one, status) in &self.rows {
-            let after = one.after.phrase().map(|after| format!(", {after}")).unwrap_or_default();
+            let after =
+                one.predecessors.phrase().map(|after| format!(", {after}")).unwrap_or_default();
             let role = one.role.phrase(status);
             lines.push(format!("{} ({role}{after}): {}", one.name, one.about));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));

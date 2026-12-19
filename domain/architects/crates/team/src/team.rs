@@ -12,7 +12,7 @@ pub(crate) use flaw::Flaw;
 
 use crate::{
     Architect, Refusal,
-    architect::{self, After, Name, Phase},
+    architect::{self, Name, Phase, Predecessors},
     spec::Spec,
 };
 
@@ -74,10 +74,13 @@ impl Team {
             builtin.into_iter().filter(|one| !given.names().any(|it| *it == one.name)).collect();
         given.0.extend(builtin);
         for one in &given {
-            let unknown =
-                one.after.names().iter().find(|after| !given.names().any(|it| it == *after));
-            if let Some(after) = unknown {
-                return Err(Flaw::Unknown { who: one.name.clone(), after: after.clone() });
+            let predecessors = one.predecessors.names();
+            let unknown = predecessors.iter().find(|it| !given.names().any(|known| known == *it));
+            if let Some(predecessor) = unknown {
+                return Err(Flaw::Unknown {
+                    who: one.name.clone(),
+                    predecessor: predecessor.clone(),
+                });
             }
         }
         if let Some(edges) = given.circle() {
@@ -115,7 +118,7 @@ impl Team {
     fn ordered(self) -> Self {
         let (mut all, mut ordered) = (self.0, Vec::new());
         let is_ready = |one: &Architect, left: &[Architect]| {
-            !one.after.names().iter().any(|name| left.iter().any(|it| it.name == *name))
+            !one.predecessors.names().iter().any(|name| left.iter().any(|it| it.name == *name))
         };
         for phase in Phase::iter() {
             let mut left: Vec<Architect>;
@@ -139,9 +142,11 @@ impl Team {
     /// Those `one` comes after: those it names, as it names them; for one after all the others, each that is not,
     /// in their order.
     pub(crate) fn find_before(&self, one: &Architect) -> Vec<&Architect> {
-        match &one.after {
-            After::All => self.0.iter().filter(|other| other.after != After::All).collect(),
-            After::Named(names) => names
+        match &one.predecessors {
+            Predecessors::All => {
+                self.0.iter().filter(|other| other.predecessors != Predecessors::All).collect()
+            }
+            Predecessors::Named(names) => names
                 .iter()
                 .filter_map(|name| self.0.iter().find(|one| one.name == *name))
                 .collect(),
