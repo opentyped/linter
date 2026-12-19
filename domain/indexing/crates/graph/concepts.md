@@ -13,7 +13,7 @@ page are made of.
 - `Target` (`reference/target.rs`): where a name leads, one choice of cases: a `Declaration` (its id, the file it
   is reached in, its own or one that passes it on, and what a module passes on from outside), a `File` (and what it
   passes on), `Several` files, `External`, `Library`, `Unknown`. Asked `declaration()`, `file()`, `origins()`.
-- `Origin`, `Outside` (`reference/outside.rs`): what a name is outside the project where a file only passes it on:
+- `Origin`, `Outside` (`reference/origin.rs`, named for the type it declares): what a name is outside the project where a file only passes it on:
   its name there and where `Outside` it is from: a package, the language's library, or not known.
 - `Declaration` (`declaration.rs`): a declaration of the project: what its file says of it (`syntax`, lang's
   `lang::Declaration`), its number (`DeclarationId`, lang's), its file, whether it is test code, and its `Types`.
@@ -52,11 +52,11 @@ page are made of.
   `MemberMap`, `NamespaceMap`, `Overloads`, `PartialMap` (a type written in parts), `ArityMap`.
 - `Table`: these nine, and `has(type, name)`: what a type has by a name in all its parts.
 
-**Packages**, `package.rs`:
+**Packages**, `resolve/borders.rs`:
 
 - `Package`, `Packages`, `Dependency`, `Workspace`: `packaging`'s.
-- `Borders` (`package.rs`): what the code of each file may reach of the project's packages: the package each file is in, found
-  once by one rule (`package::holding`: its manifest's own, else the nearest of its language, which the `Graph`
+- `Borders` (`resolve/borders.rs`): what the code of each file may reach of the project's packages: the package each file is in, found
+  once by one rule (`resolve::holding`: its manifest's own, else the nearest of its language, which the `Graph`
   asks too), the package that bounds what its code sees, and what each such one sees; and the project's aliases
   for paths. Asked `of_file`, `get_by_path`, `of(language)`, `local(language, directory)` (the package of the
   project a local dependency is), `bound(file)`, `sees(from, to)`, `dependency`,
@@ -121,12 +121,12 @@ page are made of.
   `Types` of each declaration of a file, in their order: its owner (from those before
   it), what it makes, each parameter's type, and where the names of the type it is written for and of what an `impl` implements lead.
 
-**What search and the page are made of**, `mention.rs`, `text.rs` and `tie.rs`:
+**What search and the page are made of**, `mention.rs`, `contents.rs` and `tie.rs`:
 
 - `Mention` (`mention.rs`, at the crate's root beside `Reference`): a declared name written in code with no
   reference, from a `DeclarationId`.
-- `text::read` (`text.rs`, `graph::text`): the files' text, read all at once, for the mentions and for the store's
-  `Document`s, the searchable text of each declaration, which are the store's (`store/src/search/document.rs`).
+- `contents::read` (`contents.rs`, `graph::contents`): the files' text, read all at once, for the mentions and for the store's
+  `Document`s, the searchable text of each declaration, which are the store's (`store/src/document.rs`).
 - `Tie`, `Ties` (`tie.rs`): how often one file names another, sure and unsure. `Ties::clusters`.
 
 ## 2. How the smaller make the larger
@@ -149,13 +149,13 @@ Mention;  text;  tie ─ Tie, Ties
 |-------|------------------------------------------------------------------------|-------------|
 | 0     | `reference/*` (and `reference.rs`, which uses only them), `declaration`, `file`, `unit`, `resolve/occurrence` | nothing |
 | 1     | `symbol/*` (the maps, `Import`, `Table`)                               | 0           |
-| 1     | `package`                                                              | 0           |
+| 1     | `resolve/borders`                                                      | 0           |
 | 2     | `module/*`                                                             | 0–1         |
 | 3     | `resolve/resolution`, `binding`, `site`, `role`, `environment`         | 0–2         |
 | 4     | `resolve/qualified`, `scope`, `supertypes`, `path`                     | 0–3         |
 | 5     | `resolve/global`, `resolve/modular`, then `resolve.rs`'s `look`        | 0–4         |
 | 6     | `linking`, `graph`                                                     | 0–5         |
-| 7     | `text`, `mention`, `tie`                                               | 0–6         |
+| 7     | `contents`, `mention`, `tie`                                           | 0–6         |
 
 No file uses one that uses it. Where two seemed to need each other:
 
@@ -281,17 +281,21 @@ Where the code is not as the first design was, and why:
   of a crate holds one directory below `src`, and no deeper.
 - A file under another is a part of it, which the other uses: the cycles rule counts `mod` as a use, so a child
   that used its parent would be in a circle with it. So what is made from a declaration or from the files is not
-  below them: the files' text is `text.rs`, not `file/text.rs` (`file::read`, as a reviewer asked), for it reads
-  every `File`; and the `Types` are found in `linking.rs`, by the pass that finds what names are, while the
+  below them: the files' text is `contents.rs`, not `file/text.rs` (as a reviewer asked twice), for it reads
+  every `File`; so is `tie.rs`, not `file/tie.rs`, for a `Tie` is counted from every `Reference` and `File`, and
+  is every user's word; and the `Types` are found in `linking.rs`, by the pass that finds what names are, while the
   `Types` themselves are in `declaration.rs`, a part of the `Declaration`: finding them looks names up in the
   `Environment`, which reads every `Declaration`.
-- `holding`, the package a file is in, is in `package.rs` with `Borders`, which finds each file's package by it.
+- `holding`, the package a file is in, is in `resolve/borders.rs` with `Borders`, which finds each file's package
+  by it: only linking and resolution use them, through the `Environment`, and the `Graph` asks `holding` there.
+  `package.rs` promised a package, which is `packaging`'s.
 - `Occurrence` is `resolve/occurrence.rs`, beside `Site` and `Want`, which are made from it: it is what a lookup
   looks up. In `linking/`, with the pass that looks it up, it made `linking` and `resolve` use each other.
 - The searchable text of a declaration (`Document`: its title, its name with the one around, and its lines) is the
-  store's (`store/src/search/document.rs`), as are the words of a document and of a question (`Terms`: a title
+  store's (`store/src/document.rs`, beside its search, embedding and `Snapshot`, which all read it), as are the words of a document and of a question (`Terms`: a title
   counted three times, then the text, `store/src/search/terms.rs`): the store's search and embedding are their only
-  users. Graph gives them the files' text through `graph::text::read`, the one public module of the crate.
+  users. Graph gives them the files' text through `graph::contents::read`, the one public module of the crate:
+  `text.rs` said too little, and shadowed the `text` package inside the crate.
 - Where a written path leads, where files are modules, is `resolve/path.rs`, path resolution, a kind of name
   resolution: `resolve/module.rs` would sit beside `src/module/`, the modules of the project, with another meaning.
   A parameter that holds the written path is called `path` too: `path::lead(env, site, want, path, more)`.
@@ -321,3 +325,5 @@ Where the code is not as the first design was, and why:
   several files is one. One rule would answer differently where these differ.
 - `Borders` is one type, though its bounds and its packages are asked apart: both are what the code of a file may
   reach, and graph's own `Packages` had the name of `packaging`'s.
+- `ModuleMap` (`module/map.rs`) keeps its name, though a reviewer asked for `module::Family`: it wraps a map, the
+  files of each module by its name, and a type that wraps a map is named by what it holds, with `Map`.
