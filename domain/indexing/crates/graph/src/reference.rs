@@ -5,6 +5,7 @@ mod outside;
 mod target;
 
 use lang::DeclarationId;
+use position::Line;
 
 pub use name::Name;
 pub use outside::{Origin, Outside};
@@ -15,8 +16,8 @@ pub use target::Target;
 pub struct Reference {
     /// The innermost declaration it is in.
     pub from: DeclarationId,
-    /// Its line, from 1.
-    pub line: u32,
+    /// Its line.
+    pub line: Line,
     /// What is named, an imported alias replaced by its import.
     pub name: Name,
     /// Where that leads.

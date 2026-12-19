@@ -40,7 +40,7 @@ fn code() -> (Graph, Vec<Document>) {
         |path: &str, declarations| File { path: path.to_owned(), declarations, ..File::default() };
     let used = Reference {
         from: 3.into(),
-        line: 7,
+        line: Line::from(7),
         name: Name::new("bank.save"),
         target: Target::Declaration { id: 1.into(), file: FileId::from(0), origins: Vec::new() },
         test: false,

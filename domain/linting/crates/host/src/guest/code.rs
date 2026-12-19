@@ -39,7 +39,7 @@ impl Code {
             .map(|to| graph.path(&graph.declarations[to.index()]).to_owned());
         Reference {
             path: file.path.clone(),
-            line: reference.line,
+            line: reference.line.into(),
             name: name(&reference.name),
             origins: reference.target.origins().iter().map(origin).collect(),
             target: target(graph, &self.places, &reference.target),

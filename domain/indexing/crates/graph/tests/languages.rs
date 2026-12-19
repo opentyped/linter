@@ -6,6 +6,7 @@ use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
 use graph::{Declaration, DeclarationId, FileId, Graph, Kind, Reference, Shape, Target};
+use position::Line;
 use source::{Code, Languages, Root, Selection};
 use wasm::runtime::{self, Engine};
 
@@ -399,7 +400,7 @@ fn what_is_in_a_function_is_taken_for_nothing_else() -> Result<()> {
     let used = |path: &str, line: u32, name: &str| {
         let file = graph.file(path).with_context(|| path.to_owned())?;
         let mut all = graph.references_of(file).iter();
-        let found = all.find(|one| one.line == line && one.name.text == name);
+        let found = all.find(|one| one.line == Line::from(line) && one.name.text == name);
         Ok::<_, anyhow::Error>(found.with_context(|| format!("{path}:{line}"))?.target.clone())
     };
     for (path, line, name) in [

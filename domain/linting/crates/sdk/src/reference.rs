@@ -12,6 +12,7 @@ pub use target::Target;
 
 use crate::{Line, Name, Path, contract::code, name::Bearer};
 
+// linter:allow twins -- the graph's reference and a rule's, the two ends of rule.wit: a rule runs as WASM and cannot take graph
 /// A name written in a file, that means something declared elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reference {

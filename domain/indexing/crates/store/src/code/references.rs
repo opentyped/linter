@@ -102,7 +102,7 @@ impl References<'_> {
             let name = one.name.text.as_str();
             [
                 u32::from(one.from).into(),
-                one.line.into(),
+                u32::from(one.line).into(),
                 name.into(),
                 one.target.declaration().map(u32::from).into(),
                 one.target.file().map(u32::from).into(),

@@ -11,7 +11,7 @@ use lang::{
     },
 };
 use packaging::{Dependency, Package, Purpose, Source, alias};
-use position::Span;
+use position::{Line, Span};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use relative_path::RelativePath;
 
@@ -93,14 +93,7 @@ fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Optio
         Occurrence::Import(import) => (from.test || import.test, true),
         Occurrence::Reference(_) => (from.test, false),
     };
-    Some(Reference {
-        from: from.id,
-        line: occurrence.point().line.into(),
-        name,
-        target,
-        test,
-        imported,
-    })
+    Some(Reference { from: from.id, line: occurrence.point().line, name, target, test, imported })
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
@@ -137,7 +130,7 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     let name = directory.join_normalized(path).into_string();
     let (name, target) = (Name::imported(name), lead.target(units));
     let test = units.declaration(*declaration).test;
-    Reference { from: *declaration, line: point.line.into(), name, target, test, imported: true }
+    Reference { from: *declaration, line: point.line, name, target, test, imported: true }
 }
 
 fn depends(
@@ -165,7 +158,14 @@ fn depends(
     // What code calls it, so that both say the same; a manifest's own name where it cannot be.
     let text = stated.called.text().unwrap_or(&stated.package).to_owned();
     let (name, target) = (Name::imported(text), lead.target(units));
-    Reference { from: node, line: stated.line, name, target, test: false, imported: true }
+    Reference {
+        from: node,
+        line: Line::from(stated.line),
+        name,
+        target,
+        test: false,
+        imported: true,
+    }
 }
 
 /// What each name a file writes was found to be, in the order written.

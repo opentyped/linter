@@ -309,9 +309,10 @@ Where the code is not as the first design was, and why:
   that read the `Graph`. It was a bare `u32`, which a line, a count and a declaration's number are too: a function
   that took a file took any of them, and only its name said which. A file's place is the graph's own, not a place
   in a text: it is not `position`'s.
-- A line is a `position::Line`, but a `Reference`'s, which is still a `u32`: as a `Line`, it and `sdk::Reference`,
-  what a rule is told of one across the contract, have four fields of one name and type, and `twins` finds them one
-  type written twice. Neither may use the other, and nothing lets the finding off.
+- Every line is a `position::Line`, a `Reference`'s too. So `Reference` and `sdk::Reference`, what a rule is told of
+  one across `rule.wit`, have four fields of one name and type, and `twins` finds them one type written twice. They
+  are the two ends of the contract: a rule runs as WASM and cannot take graph. A `linter:allow twins` on
+  `sdk::Reference`, where the finding stands, says so.
 - `Site` holds the `Units`, not the `Environment`: a site is made while the `Environment` is not yet, to locate an
   import that gives what the imported file calls itself.
 - What several imports of everything give a name is decided by each lookup its own way: `open_in` takes the
