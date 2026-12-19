@@ -3,7 +3,6 @@
 
 mod add;
 mod address;
-mod digests;
 mod document;
 mod form;
 mod globs;
@@ -28,7 +27,6 @@ mod stored;
 
 pub use add::{Added, add};
 pub use address::Address;
-pub use digests::DigestMap;
 pub use form::format;
 pub use globs::Globs;
 pub use glossary::Glossary;
@@ -36,7 +34,7 @@ pub use layer::Layer;
 pub use layers::Layers;
 pub use line::Line;
 pub use literal::Literal;
-pub use lock::Lock;
+pub use lock::{DigestMap, Lock};
 pub use mistake::Mistake;
 pub use module::Module;
 pub use name::Name;
