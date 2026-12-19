@@ -9,7 +9,7 @@ use serde::{
 };
 use spec::Module;
 
-use super::{example::Example, record::Record, subject::Subject};
+use super::{example::Example, subject::Subject};
 
 /// A rule or language of a release.
 #[derive(Debug, Deserialize)]
@@ -80,6 +80,28 @@ impl Entry {
             Kind::Rule { .. } => Module::Rule { name: &self.name, address: &self.url },
         }
     }
+}
+
+/// A rule or language, as the catalog of a release writes it: a language is of the subject `language`, and has its
+/// definition's text. Nothing but [`Entry`] is read from it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Record {
+    /// What a spec calls it.
+    name: String,
+    /// What it is about, or `language`.
+    subject: String,
+    /// What a rule says of itself.
+    #[serde(default)]
+    about: String,
+    /// What a rule finds in a small repository.
+    example: Option<Example>,
+    /// A language's definition, as its file has it.
+    definition: Option<String>,
+    /// Where its module or file is.
+    url: String,
+    /// What that is, when the release was built with it.
+    sha256: Option<Sha256>,
 }
 
 /// One is read from its form in a release: a language's definition is named when it does not read.
