@@ -1,31 +1,8 @@
 // The repository as the server tells it: its map, and what is wrong with it.
 
+import type { File, Problem, Repo } from ".";
 import type * as map from "./map";
 import type { Finding, Report } from "./report";
-
-/** Something wrong; `known` when it was accepted before, and is not new. */
-export type Problem = Finding & { known: boolean };
-
-/** `sure`: it is that file, and not just something in its package. */
-export type Link = { file: File; count: number; sure: boolean };
-
-export type File = Omit<map.File, "places"> & {
-  /** Outermost first: the package, then what is inside it. */
-  places: [map.Place, ...map.Place[]];
-  /** The innermost layer, with those around it. */
-  layer: string;
-  /** The package it is in. */
-  home: string;
-  uses: Link[];
-  usedBy: Link[];
-};
-
-export type Repo = Omit<map.Map, "files" | "links"> & {
-  /** The package each is around: the one whose files the others name most. */
-  clusters: string[];
-  files: File[];
-  byPath: Map<string, File>;
-};
 
 /** Where the server tells it. */
 export const MAP = "/map.json";

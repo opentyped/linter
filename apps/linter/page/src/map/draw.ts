@@ -4,7 +4,7 @@
 import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import type { File, Link } from "../repo/read";
+import type { File, Link } from "../repo";
 import type { Color, Theme } from "../theme";
 import { curve, type Point } from "./curve";
 import { type Cell, type Layout, type Rect, TITLE } from "./layout";

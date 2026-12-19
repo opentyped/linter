@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { File, Repo } from "../repo/read";
+import type { File, Repo } from "../repo";
 import { strays } from "../repo/stray";
 import { List } from "./list";
 

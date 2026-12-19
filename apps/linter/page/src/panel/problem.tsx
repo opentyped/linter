@@ -1,4 +1,4 @@
-import type { File, Problem } from "../repo/read";
+import type { File, Problem } from "../repo";
 import { List } from "./list";
 
 type Props = {

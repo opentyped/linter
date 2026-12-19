@@ -1,6 +1,6 @@
 // A file in another cluster than most of its package.
 
-import type { File, Repo } from "./read";
+import type { File, Repo } from ".";
 
 /**
  * A file of a package whose files do not all belong together: most do, this one belongs with

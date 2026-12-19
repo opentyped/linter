@@ -1,5 +1,5 @@
 import { type Box, ties } from "../map/tree";
-import type { File } from "../repo/read";
+import type { File } from "../repo";
 import type { Tie } from "../repo/tie";
 import { Files } from "./file";
 import { Head } from "./head";

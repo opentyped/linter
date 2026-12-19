@@ -1,6 +1,6 @@
 // The packages links reach, each with how often, from the most.
 
-import type { File, Link } from "./read";
+import type { File, Link } from ".";
 
 /** A package, how often it is linked, and the files of it that are, the most first. */
 export type Tie = { name: string; count: number; files: File[] };

@@ -1,6 +1,6 @@
 // A file used more by another package than by its own.
 
-import type { File, Repo } from "./read";
+import type { File, Repo } from ".";
 import { tally } from "./tie";
 
 /** A file that another package uses more than its own has to do with it. */

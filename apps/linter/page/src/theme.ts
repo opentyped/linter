@@ -1,6 +1,6 @@
 // The page's colors, as the map needs them: the style sheet has them once.
 
-import type { Repo } from "./repo/read";
+import type { Repo } from "./repo";
 
 export type Color = [number, number, number];
 

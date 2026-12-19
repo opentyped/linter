@@ -13,7 +13,8 @@ import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
 import { Search } from "./panel/search";
 import { Strays } from "./panel/stray";
-import { check, type File, load, type Problem, type Repo } from "./repo/read";
+import type { File, Problem, Repo } from "./repo";
+import { check, load } from "./repo/read";
 import type { Tie } from "./repo/tie";
 import { hues, theme } from "./theme";
 
