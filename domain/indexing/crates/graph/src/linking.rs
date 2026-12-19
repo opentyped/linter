@@ -19,8 +19,7 @@ use crate::{
     Declaration, FileId, Name, Outside, ParamType, Reference, Target, Types,
     file::File,
     module::Modules,
-    package::Borders,
-    resolve::{Environment, Occurrence, Resolution, Role, Site, Want, locate, look},
+    resolve::{Borders, Environment, Occurrence, Resolution, Role, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
     unit::Units,
 };

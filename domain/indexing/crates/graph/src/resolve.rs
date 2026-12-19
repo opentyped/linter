@@ -2,6 +2,7 @@
 //! around it where files are modules, and by its qualified name where none is.
 
 mod binding;
+mod borders;
 mod environment;
 mod global;
 mod modular;
@@ -15,6 +16,7 @@ mod site;
 mod supertypes;
 
 pub(crate) use binding::Binding;
+pub(crate) use borders::{Borders, holding};
 pub(crate) use environment::Environment;
 pub(crate) use occurrence::Occurrence;
 pub(crate) use path::locate;

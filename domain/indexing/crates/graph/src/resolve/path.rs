@@ -11,11 +11,10 @@ use lang::{
 };
 use relative_path::RelativePath;
 
-use super::{Environment, Export, Resolution, Role, Site, Want};
+use super::{Borders, Environment, Export, Resolution, Role, Site, Want};
 use crate::{
     FileId, Name, Origin,
     module::{Modules, Place},
-    package::Borders,
     symbol::Import,
 };
 

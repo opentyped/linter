@@ -10,7 +10,6 @@ mod graph;
 mod linking;
 mod mention;
 mod module;
-mod package;
 mod reference;
 mod resolve;
 mod symbol;
