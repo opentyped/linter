@@ -21,11 +21,14 @@ is listed in section 3.
   how paths are spelled. *Holds*: its text. *Asked*: `text`, `name`, `parent`, `join` (an empty part adds nothing),
   `inside(directory)` (where it is from there, when it is inside it).
   - **Glob** (`path::Glob`, of the package `path`): one path pattern, in which `*` never crosses `/` and `**` does.
-    *Asked*: `matches(path)`, of a path's text. What the spec makes of one is the crate's own, in `glob.rs`: `read`,
-    the glob of a text or why it is no path; `anywhere`, the same with `**/` in front when it has no `/`. Filter and
-    Modules use them.
+    *Asked*: `matches(path)`, of a path's text. What the spec makes of one is the crate's own: `read`, in `path.rs`,
+    the glob of a text or the sentence that it is no path, which Filter and Modules both use; and Filter's own
+    `anywhere`, the same glob with `**/` in front when it has no `/`, which only its hint asks.
 - **Line** (`position::Line`, the generic package's, named here as `sdk::Line`): a line number, counted from 1.
   *Asked*: `next`, `index` (from 0, to find it among a text's lines).
+- **Symbol** (`symbol.rs`, `sdk::Symbol`): a declaration of the project as something names it: the struct `Wallet`
+  in `src/wallet.rs`. *Holds*: its Kind, name and file's Path. A Declaration is named by one, and a Param, a
+  Signature and a Resolution name one.
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
   line's number. Made from any text, as the refusals of `setting` are.
 - **Finding**: one thing the rule found wrong. *Holds*: a Location, a message, a hint or none, and whether it is firm:
@@ -96,15 +99,12 @@ is listed in section 3.
   `any()`, which `*` means; `has(kind)`; written as they were.
 - **Span**: the lines a declaration is on. *Holds*: its first Line and how many lines it has, test code inside it
   aside, as the linter counts them. *Asked*: `end`, the line after it as counted.
-- **Symbol**: a declaration of the project as something names it. *Holds*: its Kind, name and file's Path.
 - **Param**: one parameter, the receiver never one. *Holds*: its name, its type as written, the Symbol of the
   project's type it is one of or none, and whether its type is from outside.
 - **Signature**: what a declaration says beside its name, as written. *Holds*: its Params, what it returns (or a
   field's type), the Symbol of the project's type it makes, the Id of the type it is a member of, what it implements
-  or extends, and its attributes; the Lead of the type it is written for (an `impl`'s, a receiver's written outside its type) and, of an `impl`,
-  of each it implements.
-- **Lead** (`declaration/lead.rs`): where a name a declaration says of itself leads, as a Reference's does. *Holds*:
-  its Target, and the Symbol it names when the project declares that.
+  or extends, and its attributes; the Resolution of the type it is written for (an `impl`'s, a receiver's written
+  outside its type) and, of an `impl`, of each it implements.
 
 ### `reference`: a name written, and where it leads
 
@@ -118,6 +118,9 @@ is listed in section 3.
 - **Origin**: what a name stands for. *Holds*: its Name and its Target (`child_process.exec`, which leads to the
   package `child_process`). It is a Bearer.
 - **Origins**: what one name stands for, one of these. *Asked*: `packages`; written as each name joined by "or".
+- **Resolution** (`reference/resolution.rs`): what a name a declaration says of itself resolves to, as a Reference's
+  does: the type an `impl` is for, a trait it implements. *Holds*: its Target, and the Symbol it names when the
+  project declares that.
 - A glob names a Target when it names the package it leads to; an
   Origin by its name, its target, or some of all it opens, as from outside; a Reference by the same, the opening
   only outside the project, or by one of its origins.
@@ -194,9 +197,10 @@ rule! ─ about, serve ─ Setting;  Area ─ Layer, Path;  Repository;  Program
 Repository
 ├─ File ─ Path, Instances ─ Instance ─ Layer, Path, Level;  Package ─ Path;  Home ─ Path
 ├─ Code
-│   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id;  Lead ─ Target, Symbol
+│   ├─ Declaration ─ Id, Symbol ─ Kind, Path;  Span ─ Line;  Signature ─ Param ─ Symbol;  Symbol;  Id;  Resolution
 │   ├─ Pieces ─ Piece ─ Shape, Id, Line
 │   └─ Reference ─ Line, Name, Origins ─ Origin ─ Name, Target;  Target ─ Path;  each a Bearer
+│       Resolution ─ Target, Symbol
 ├─ Manifest ─ Dependency ─ Purpose, Source, Line;  Offer ─ Path, Dependency
 └─ Languages ─ Kind, Kinds
 Programs ─ Run ─ Command ─ Path;  Root
@@ -211,11 +215,11 @@ Name ─ Pattern ─ Bearer;  glob      Path ─ Glob
 |---|---|---|
 | 0 | the contract (`contract.rs`, from `rule.wit`): Kind, Shape, Level, what the linter sends; Setting | — |
 | 1 | Path, Glob, Line; Name, Pattern, Bearer (`name/`) | 0 |
-| 2 | Refusal, Finding, Location, Verdict | 0, 1 |
+| 2 | Refusal, Finding, Location, Verdict; Symbol | 0, 1 |
 | 3 | Layer, Level's word; Filter; Programs, Command, Run, Root | 0–2 |
 | 4 | Area; Instance, Instances (`file/`) | 0–3 |
-| 4 | Declaration, Id, Kind's words, Kinds, Span, Symbol, Param, Signature, Lead | 0–2, Target |
-| 4 | Reference, Target, Origin, Origins | 0, 1 |
+| 4 | Declaration, Id, Kind's words, Kinds, Span, Param, Signature | 0–2, Resolution |
+| 4 | Reference, Target, Origin, Origins, Resolution | 0–2 |
 | 4 | Dependency, Purpose, Source, Manifest, Offer | 0, 1 |
 | 5 | File, Home, Package | 0–4 |
 | 5 | Code, Piece, Pieces; Languages | 0–4 |
@@ -234,7 +238,12 @@ Where a circle would have come in, and how each is avoided:
   Bearer, and each of them says in its own file whether a glob names it: the Pattern, a part of `name/` beside
   Bearer, knows none of them, and Name, which has both as parts, uses them.
 - A Glob is of paths, and a Path is what it takes; Filter and Modules use it, and Path does not. So it is the
-  package `path`'s, takes a path's text, and the two know nothing of each other.
+  package `path`'s, takes a path's text, and the two know nothing of each other; `path.rs` only reads one.
+- A Resolution is reference's, and holds the Symbol the project declares where it leads; a Signature holds
+  Resolutions. As a part of `declaration/`, Symbol would have had declaration and reference use each other: it is
+  below both, `symbol.rs`, and only declaration uses reference.
+- An Offer holds the Dependency it offers. As a part of `dependency/` it would use the concept it is a part of, and
+  `dependency.rs` and it would be a circle, as the check says: it is beside it, `offer.rs`.
 - An Instance is of a Layer, and holds it. So Instance and Instances are not parts of `layer/`, which they use, but
   of `file/`: they are what a file is in, and know nothing of File.
 - A Run turns printed text into a Path. Root does that, a part of Programs beside it, so Run does not need Programs.
@@ -409,6 +418,9 @@ rustfmt:
 - A file's unit is the linter's text, `.` at the root: its one reader writes it out, and a type that turned `.` into
   the empty path and back would answer nothing.
 - Two files are together when they have one **Home**, a value, and not a predicate of a pair.
+- `Root::locate` puts a relative path below its directory as text, `<directory>/<printed>`, and not by
+  `Path::join`: `clippy` locates `""` for a finding of the whole directory, which is then the directory with a `/`
+  after it, and `join`, to which an empty part adds nothing, would answer otherwise.
 - What is left unread is refused by `setting`, naming the first unread part; its wordings are setting's.
 - Kinds refuse the first word that is no kind, before any is admitted; `admit` refuses the first kind, in written
   order, no language has; `says_each` the first kind the rule counts that the file's language does not say each of.
@@ -417,7 +429,7 @@ rustfmt:
 - A **Pattern** is a part of **Name**, `sdk::name::Pattern`, with its **Bearer** and how one glob of words
   matches: rules match names, package names, file names and calls by it, and a pattern's globs are of names as a
   Glob of `path` is of paths. What a glob may name bears a name. `pattern` alone said no more than that it matches
-  something, and beside a `glob.rs` nobody could tell which was of paths.
+  something, and beside a glob of paths nobody could tell which was which.
 - The part of the spec a line is in, with its files, is an **Area**. In linting a place is where a file is in the
   layers, as the `place` command and the host's places say: one word for two things would mislead who knows
   either. A Scope is the spec's word for the paths an `ignore`, `tests` or `except` line names, so it is not that
@@ -429,8 +441,13 @@ rustfmt:
 - The spec lets `src/` have one level of directories. So a concept's parts are one directory, and subjects that
   would nest are siblings: `declaration/` and `reference/` beside `code/`, `name/` beside `reference/`,
   `dependency/` beside `manifest/`.
-- A directory holds two parts or more. Glob, Offer and Languages, each used beyond the concept it was under, are
-  beside it: `glob.rs`, `offer.rs`, `languages.rs`. Location, which only Finding uses, is in `finding.rs`.
+- A directory holds two parts or more. Offer, Languages and Symbol, each used beyond the concept it was under, are
+  beside it: `offer.rs`, `languages.rs`, `symbol.rs`. Location, which only Finding uses, is in `finding.rs`. Reading a
+  path glob as the spec does is a function, not a concept: `read` is beside Path, whose globs it reads, and
+  `anywhere`, which only Filter's hint asks, is Filter's.
+- What a name a declaration says of itself resolves to is a **Resolution**, a thing and no verb, and reference's: it
+  is a name resolved, a Target and a Symbol. `rule.wit` calls its record `resolution` too; with that record renamed
+  the contract is `opentyped:linter@0.6.0`, and a rule built for an earlier one is refused by its version.
 - What no rule reads is the crate's own though the requirements tell it: a file's stem, read by its claims for
   Modules, and what a run complained of, read by its failure. `claims` is a method of File, not of Modules: a
   function of a File alone is the File's, as `free` holds.
