@@ -12,7 +12,7 @@ use download::Cache;
 use hash::Sha256;
 use lang::Definition;
 use source::{Entries, Repository, Root};
-use spec::{Added, Address, DigestMap, Lock, Module, Quoted, Spec, Stored};
+use spec::{Added, Address, DigestMap, Literal, Lock, Module, Spec, Stored};
 use wasm::module::{Location, PinMap};
 
 use crate::{
@@ -199,10 +199,10 @@ impl Arch {
     ///
     /// When the spec does not read then, or cannot be written.
     pub fn replace(&mut self, addresses: &BTreeMap<String, String>) -> Result<()> {
-        let quoted = |text: &str| Quoted(text).to_string();
+        let literal = |text: &str| Literal(text).to_string();
         let text = addresses
             .iter()
-            .fold(self.text.clone(), |text, (from, to)| text.replace(&quoted(from), &quoted(to)));
+            .fold(self.text.clone(), |text, (from, to)| text.replace(&literal(from), &literal(to)));
         text.parse::<Spec>()?;
         self.rewrite(text).map(drop)
     }

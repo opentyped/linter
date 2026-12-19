@@ -1,5 +1,3 @@
-//! A text read as KDL, and its nodes: the lines of a spec, each with what it holds.
-
 use kdl::KdlDocument;
 
 use crate::{keyword::Keyword, line::Line, mistake::Mistake, node::Node};

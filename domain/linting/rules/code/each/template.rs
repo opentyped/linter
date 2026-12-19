@@ -4,10 +4,10 @@ use sdk::Refusal;
 use serde::{Deserialize, Deserializer, de};
 use text::Case;
 
-/// A glob over names that may speak of the file or the declaration around it:
-/// `{file}`, `{name.pascal}s`.
+/// A glob over names with holes for the file and the declaration around it, `{file}` and
+/// `{name.pascal}s`: filled, it is the glob.
 #[derive(Clone, Debug)]
-pub(crate) struct Pattern {
+pub(crate) struct Template {
     text: String,
     parts: Vec<Part>,
 }
@@ -19,7 +19,7 @@ enum Part {
     Name(Option<Case>),
 }
 
-impl FromStr for Pattern {
+impl FromStr for Template {
     type Err = Refusal;
 
     fn from_str(text: &str) -> Result<Self, Refusal> {
@@ -52,14 +52,14 @@ impl FromStr for Pattern {
 }
 
 /// It as it is written: `"{name.pascal}s"`.
-impl<'de> Deserialize<'de> for Pattern {
+impl<'de> Deserialize<'de> for Template {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
     }
 }
 
-impl Pattern {
-    /// Itself, for the file called `file` and the declaration called `name` in it.
+impl Template {
+    /// The glob it is in the file called `file`, around the declaration called `name`.
     pub(crate) fn fill(&self, file: &str, name: &str) -> String {
         let written = |text: &str, case: &Option<Case>| match case {
             Some(case) => case.write(text),
@@ -73,7 +73,7 @@ impl Pattern {
         self.parts.iter().map(part).collect()
     }
 
-    /// Whether it says the same everywhere.
+    /// It as it is written, its holes unfilled.
     pub(crate) fn text(&self) -> &str {
         &self.text
     }
