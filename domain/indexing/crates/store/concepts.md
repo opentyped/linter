@@ -15,8 +15,8 @@ the notes on it, and it answers questions about all three.
 | `Kind` | the sort of thing declared: file, module, class, impl, function, method, field, enum member, … (`graph::Kind`) | a name | `is_callable`, `is_member` (§5.1) |
 | `Name` | what a declaration is called | text | in small letters, for **called so** |
 | `Qualified` | its own name after the names of all that hold it, the file left out: `Wallet.save`; a file's is empty | text, worked out when the code is kept | ends with a name, where a name of it begins |
-| `Line` | a line, counted from 1 (`position::Line`, the generic package's); kept as its number, read back by `code::line::read`, as Rust lets no crate but position's say how a SQL value is one | number | order, its text |
-| `Span` | the first and last line of something | two Lines | `holds(Span)` |
+| `Line` | a line, counted from 1 (`position::Line`, the generic package's); kept as its number, read back from a row by `database::line`, beside `rows` and `row`, as Rust lets no crate but position's say how a SQL value is one | number | order, its text |
+| `Lines` | the first and last line of something (`position::Lines`) | two Lines | `holds(lines)`, `count` |
 | `Signature` | the one line that says a declaration | text | — |
 | `Place` | where a declaration begins: `bank.py:12` | Path, Line | its text |
 | `Fingerprint` | which state of the code was read, as who read it tells it: the index makes it of the files, the model and itself | text | `is_kept`, `keep` |
@@ -36,8 +36,8 @@ the notes on it, and it answers questions about all three.
 
 - **`File`** — a file of the code. Holds Path (its identity), Language when known, whether it is of tests.
 - **`Declaration`** — something declared; a file is one too. Holds Id, Path, Kind, Name, Qualified, Signature,
-  Span (`span`), the Line it begins on with the comments and attributes right above it (`lead`, which the index
-  shows its code from), test code. Asked: its Place, `holds(other)`: both in one file, its lines around the other's,
+  its Lines (`lines`), the Lines it is shown on, with the comments and attributes right above it (`shown`, which
+  the index shows its code on), test code. Asked: its Place, `holds(other)`: both in one file, its lines around the other's,
   and the other declared after it; whether it can be called is asked of its Kind. What holds it, whether that
   implements something, and the Digest of its text are kept with it and asked only in queries.
 - **`reference::Target`** — what a use is of, as it is given back: a Declaration, an External package
@@ -54,10 +54,10 @@ the notes on it, and it answers questions about all three.
   It knows no Id, so it outlives every snapshot.
 - **`Encoder`** (`embedding`) — the model of meaning, from outside: a Model (`name`) and `vectors(texts)`. It
   makes the vectors of the texts kept and of the question asked, so both are of one model.
-- **`Document`** (`search`) — what search reads of a declaration that has a text: its id, its title (its name
+- **`Document`** (at the root) — what search and embedding read of a declaration that has a text: its id, its title (its name
   with the one around it) and its text (its file's path, then its lines and the comments right above, less those
   of what is in it that has its own and of test code). `Document::all(graph, root)` makes them, reading the files
-  through graph's `text::read`; the index asks for them and hands them over in the Snapshot.
+  through graph's `contents::read`; the index asks for them and hands them over in the Snapshot.
 
 ### The snapshot
 
@@ -96,7 +96,7 @@ fails.
   that text. `is_current`, and `remake`: the tables the file has go, those of `schema.sql` are made, and the
   survivors (`embedding`, `note`) come back with the columns both forms have.
 - **`database::statement`** — what sea-query builds, run on a connection: `rows`, `row`, `run`, `fill`, `clear`; a
-  value of a kind the store never gives `SQLite` is an error.
+  value of a kind the store never gives `SQLite` is an error; and `line`, a Line read back from a column of a row.
 
 ### Following and ranking
 
@@ -122,7 +122,7 @@ Store
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
 ├── Fingerprint
 ├── Files ── File ── Path, Language
-├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Span (Line), lead (Line), Place
+├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Lines (lines, shown), Place
 ├── DigestMap ── Digest
 ├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
@@ -138,18 +138,18 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 | Layer | Concepts | Needs |
 |---|---|---|
 | 0 `database` | Database, schema, statement | nothing of the store |
-| 1 values | Id, Line, Span, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
+| 1 values | Id, Line, Lines, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
 | 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint | 0, 1 |
 | 3 collections of code | Files, Declarations, References, Mentions, Dependents | 0, 1, 2 — each its own table, joined with others in its queries |
 | 4 search | Document, Terms, Postings, Fusion | 0, 1, 2 |
-| 5 embedding | Encoder, Digest, DigestMap, TextMap, Vectors | 0, 1, 2, and the Document of 4 |
+| 5 embedding | Encoder, Digest, DigestMap, TextMap, Vectors | 0, 1, 2, and the Document |
 | 6 the root | Snapshot, Note, Notes, Store | 0 to 5 |
 
 **Modules.** Layer 0 is `database` (`database.rs`, with `database/schema.rs` and `database/statement.rs`; the text
 `schema.sql` is at the root of `src`). Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
-other way round, and layer 5 is `embedding`, which needs `code` and the Document of `search`. The root holds
-Snapshot, Note, Notes and Store; Snapshot needs the Fingerprint of `code` and the Document of `search`, which is why
-it is not in `code`; Notes needs `code` for the Directory, and Store needs all.
+other way round, and layer 5 is `embedding`, which needs `code` and the Document. The root holds the Document
+(`document.rs`), which search, embedding and the Snapshot all read, so it is part of none of them; and Snapshot,
+Note, Notes and Store; Snapshot needs the Fingerprint of `code` and the Document, which is why it is not in `code`; Notes needs `code` for the Directory, and Store needs all.
 Outside the crate a Declaration's Id is `store::declaration::Id`, a use's Target `store::reference::Target`, and a
 step of a reach `store::dependents::Dependent`; the rest is at the top, `store::Declaration` and so on.
 No collection knows the Store or the Snapshot: the Store gives each the Database or a connection, and the parts
@@ -299,7 +299,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
 
 ## Decided
 
-- The snapshot is kept as it is given. The design checked it (one file declaration first, holders by lines, spans
+- The snapshot is kept as it is given. The design checked it (one file declaration first, holders by lines, Lines
   that never cross) and refused a malformed one; nothing asked for that, and today's store never refused one, so it
   does not. A Subtree is therefore a recursive table of what holds what, not a range of Ids.
 - An Id is the node's ordinal in the snapshot, and stale Ids are not told apart: nobody asks by an Id, and the
@@ -325,7 +325,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   vectors is `embedding`, keyed by `digest`; those kept as `meaning` before are made again once.
 - The question is compared only with vectors of the encoder's own model.
 - `Snapshot` carries the fingerprint with the code, so `keep` takes what was read and the encoder, and no more.
-  It is at the root, not in `code`: it carries the Documents, which are `search`'s. The Fingerprint is one type for the index and the store: the store's,
+  It is at the root, not in `code`: it carries the Documents, which are at the root too. The Fingerprint is one type for the index and the store: the store's,
   which the index makes of the files, the model and itself (`index::fingerprint::of`); the index has no type of
   its own for it.
 - One thing has one word across graph, store and index: a use is a `Reference`, as graph keeps it, and a package
@@ -337,8 +337,9 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   other crates take it from. The
   tree of arch.spec allows Rust files one directory below `src` at most, so none has a file of its own below its
   owner's; for the same reason `schema.sql` is at the root of `src`, beside the module `database` that reads it.
-- A Declaration keeps the line it leads with, `lead`, which the requirements leave out and the index shows a
-  declaration's code from.
+- A Declaration keeps the lines it is shown on, `shown`: from the line it leads with, which the requirements leave
+  out, to its last. The index, its one reader, shows a declaration's code on them; and a lone `lead` line beside
+  its `lines` would make four fields of lang's Declaration again (twins).
 - A use of what is not known for certain is kept as graph gives it, as a use of a file but not of what in it counts
   for the tests of that file; it is no Target. **Uses by** may leave out what is not certain, and does, in its query:
   the index's callees, its one user, dropped it.
