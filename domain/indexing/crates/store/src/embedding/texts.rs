@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, btree_map::Iter};
 
 use super::Digest;
-use crate::search::Document;
+use crate::Document;
 
 /// The texts of the declarations, each once, by what it is known by.
 pub(crate) struct TextMap<'a>(BTreeMap<Digest, &'a str>);

@@ -1,6 +1,6 @@
 //! The words of a text, as the full-text index has them.
 
-use super::Document;
+use crate::Document;
 
 /// How often the name of a declaration counts as said in its text.
 const NAMED: usize = 3;
