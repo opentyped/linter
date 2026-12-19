@@ -1,37 +1,37 @@
 use sdk::{Declaration, Refusal, Setting, name::Bearer};
 use text::Case;
 
-use crate::pattern::Pattern;
+use crate::template::Template;
 
 /// What a declaration is to be called: `name "get_*|find_*" not="*_impl" case="snake" words=3`.
 pub(crate) struct Name {
-    globs: Vec<Pattern>,
-    not: Option<Pattern>,
+    templates: Vec<Template>,
+    not: Option<Template>,
     case: Option<Case>,
     words: Option<usize>,
 }
 
 impl Name {
     pub(crate) fn read(setting: &Setting) -> Result<Self, Refusal> {
-        let (not, case): (Option<Pattern>, Option<Case>) =
+        let (not, case): (Option<Template>, Option<Case>) =
             (setting.property("not")?, setting.property("case")?);
-        let globs = setting.texts()?;
+        let texts = setting.texts()?;
         let words: Option<usize> = setting.property("words")?;
-        if globs.is_empty() && not.is_none() && case.is_none() && words.is_none() {
+        if texts.is_empty() && not.is_none() && case.is_none() && words.is_none() {
             return Err("`name` says nothing of what a name is to be".into());
         }
-        let globs = globs.iter().map(|glob| glob.parse()).collect::<Result<_, _>>()?;
-        Ok(Self { globs, not, case, words })
+        let templates = texts.iter().map(|text| text.parse()).collect::<Result<_, _>>()?;
+        Ok(Self { templates, not, case, words })
     }
 
     /// What is wrong with how `declaration`, in the file called `file`, is called.
     pub(crate) fn fails(&self, declaration: &Declaration, file: &str) -> Option<String> {
         let name = &declaration.symbol.name;
         let what = format!("`{name}` is {}", one(declaration));
-        let like = |glob: &Pattern| name.is_named(&glob.fill(file, name));
-        if !self.globs.is_empty() && !self.globs.iter().any(like) {
-            let globs: Vec<&str> = self.globs.iter().map(Pattern::text).collect();
-            return Some(format!("{what} not named `{}`", globs.join("|")));
+        let like = |template: &Template| name.is_named(&template.fill(file, name));
+        if !self.templates.is_empty() && !self.templates.iter().any(like) {
+            let templates: Vec<&str> = self.templates.iter().map(Template::text).collect();
+            return Some(format!("{what} not named `{}`", templates.join("|")));
         }
         if let Some(not) = self.not.as_ref().filter(|not| like(not)) {
             return Some(format!("{what} named `{}`", not.text()));
