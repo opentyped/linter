@@ -21,8 +21,8 @@ every Unknown), the code keeps the contract's, and says so under Decided.
   no reason (see Decided).
 - **Path**: a text from the project's root, with `.` and `..` followed by relative-path (`join_normalized`,
   `parent`, `starts_with`, `ancestors`, `join`). There is no type of its own.
-- **Glob** (`glob.rs`): a pattern over paths, `*` within one directory and `**` any number of them. Read from its
-  text (`FromStr`), which refuses what is no glob. Asked: `matches(path)`, `text()`.
+- **Glob** (`path::Glob`, of the package `path`): a pattern over paths, `*` within one directory and `**` any
+  number of them. Read from its text (`FromStr`), which refuses what is no glob. Asked: `matches(path)`, `as_str()`.
 - **Wildcard** (`wildcard.rs`): a name with at most one `*`. Asked: `fit(text)` gives a **Match**: how much of the
   text it fixes before its `*` (all of it, without one) and what the `*` stands for.
 - **Alias** and **Aliases** (`aliases.rs`): a name (a Wildcard) and the paths from the root it leads to, none
@@ -137,7 +137,7 @@ through:    ManifestMap, Ancestry, Membership, source::resolve
 
 | Layer | Concepts | Module |
 |---|---|---|
-| 0 values | Glob · Wildcard · Alias, Aliases · Coverage | `glob`, `wildcard`, `aliases`, `alias/coverage` |
+| 0 values | Wildcard · Alias, Aliases · Coverage | `wildcard`, `aliases`, `alias/coverage` |
 | 1 from outside | Tree | `tree` |
 | 2 packs | Pack, Wasi, the contract, and Manifest's root and stated, Dependency, Name, Offers, Fit | `pack`, `contract` |
 | 3 what a file says | alias::Path · Members, Workspace, Workspaces, Exports | `alias/path`, `workspace`, `workspaces`, `package` |

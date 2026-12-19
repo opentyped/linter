@@ -2,7 +2,7 @@
 
 Made from `requirements.md` alone, then brought to the code: this says the code as it is. Where the code departs
 from what was designed, it says what the code does, and why, under **Departed**. KDL is read and written by a KDL
-library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, globs by `globset`, and
+library that keeps every byte (spaces, comments, `\`), the lock's TOML by a TOML library, a glob is `path::Glob`, and
 a line of the spec is read through `setting`, as its rules read theirs; a keyword is read from its word by
 `strum`: none of them is written here. A SHA-256 is `hash::Sha256`, which serializes as its hex digits.
 
@@ -43,8 +43,8 @@ document and the lock, and are beside them.
 - `layer::Chain`: the address of a layer: the names of layers one inside the other, outermost first; the empty
   chain is the top. Asked: `plus(name)`, `around()` (the chain of the layer around its last), `is_top()`,
   `names()`, its text (`apps/api`); made of names (`FromIterator`).
-- `Glob`: a path of the spec as written; `*` is one name, `**` any number of them. Asked: `read(text)` (none when
-  no glob), `matches(path)` (all of it), its text.
+- A glob (`path::Glob`, of the package `path`): a path of the spec as written; `*` is one name, `**` any number of
+  them. Asked: `matches(path)` (all of it, by its text), its text.
 - `layer::Claim`: what a layer would claim of a file, were one of its globs to match: the path tried, the
   instance's path, the file's path below it (none when the file is its instance).
 - `document::Node`: a line of a spec with what it holds, a view of the KDL library's node and the text it is in, a part
@@ -144,7 +144,7 @@ Each layer uses only those below it; within a layer, none uses another. What eac
 | | concept (needs) |
 |-|-|
 | 0 | Line, Name, Path, Level, Section, Permission, Quoted, Stored: none |
-| 1 | Mistake (Line); Keyword (Section); Chain (Name); Glob (Path); Claim (Path); DigestMap (Sha256); Glossary |
+| 1 | Mistake (Line); Keyword (Section); Chain (Name); Claim (Path); DigestMap (Sha256); Glossary |
 | 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Sha256, DigestMap, Stored) |
 | 3 | Document (Node, Line, Mistake, Keyword); Address (Node, Line, Mistake); Description (Level, Node, Mistake); Files (File, Glob, Path); Scope (Globs, Node, Line, Mistake) |
 | 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
@@ -363,7 +363,7 @@ What the design said, and the code does not, and why:
   reader. An architect's file is no module, and its address is an `Address` all the same: it is written and read
   as a language's is, and nothing asks it apart. **`Ignore`, `Tests`, `Except`**: each is a `Scope`, with two readers,
   as nobody asks a reason.
-- **`Name.read` refusing a blank name, `Glob.read` refusing what `globset` takes, `Globs.holds` also matching
+- **`Name.read` refusing a blank name, `Globs.read` refusing what `globset` takes, `Globs.holds` also matching
   a directory the path is in, `Tests` needing a path, `describe` refused at the top**: each was the design deciding
   what the requirements left open, where the code answered otherwise; the code's answer stays (see Decided).
 - **`Check` holds its `Node`**: it holds the `setting::Setting` made of it, which is what its rule is given and what

@@ -4,7 +4,6 @@
 pub mod alias;
 mod aliases;
 mod contract;
-mod glob;
 mod inheritance;
 mod manifests;
 mod membership;

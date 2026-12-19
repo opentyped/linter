@@ -1,42 +1,17 @@
-use std::{fmt, str::FromStr};
+//! What a spec makes of a glob of paths: the sentence it refuses one with, and the same glob in every directory.
 
-use globset::{GlobBuilder, GlobMatcher};
+use path::Glob;
 
-/// A pattern of paths, as layers have them: `*` is any part of one name, `**` any number of names.
-#[derive(Clone, Debug)]
-pub(crate) struct Glob(GlobMatcher);
-
-impl Glob {
-    /// Whether it takes `path`, a path's text.
-    #[must_use]
-    pub(crate) fn matches(&self, path: &str) -> bool {
-        self.0.is_match(path)
-    }
-
-    /// The same in every directory, `**/` before it, when it is one in no directory of its own.
-    #[must_use]
-    pub(crate) fn anywhere(&self) -> Option<Self> {
-        let text = self.0.glob().glob();
-        if text.contains('/') {
-            return None;
-        }
-        format!("**/{text}").parse().ok()
-    }
+/// The glob `text` writes, or that it is no path, and why: one sentence of the spec.
+pub(crate) fn read(text: &str) -> Result<Glob, String> {
+    text.parse().map_err(|why| format!("`{text}` is no path: {why}"))
 }
 
-impl fmt::Display for Glob {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(self.0.glob().glob())
+/// `glob` in every directory, `**/` before it, when it is one in no directory of its own.
+pub(crate) fn anywhere(glob: &Glob) -> Option<Glob> {
+    let text = glob.as_str();
+    if text.contains('/') {
+        return None;
     }
-}
-
-impl FromStr for Glob {
-    /// That it is no path, and why: one sentence of the spec.
-    type Err = String;
-
-    fn from_str(text: &str) -> Result<Self, String> {
-        let glob = GlobBuilder::new(text).literal_separator(true).build();
-        let glob = glob.map_err(|why| format!("`{text}` is no path: {why}"))?;
-        Ok(Self(glob.compile_matcher()))
-    }
+    format!("**/{text}").parse().ok()
 }

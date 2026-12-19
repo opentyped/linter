@@ -1,8 +1,7 @@
 //! The files an alias file speaks for.
 
+use path::Glob;
 use relative_path::RelativePath;
-
-use crate::glob::Glob;
 
 /// The files an alias file speaks for: those it lists, and those `include` matches that `exclude`
 /// does not; all below it, when it says neither. Paths are from the root.

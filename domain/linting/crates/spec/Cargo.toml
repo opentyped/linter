@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-globset.workspace = true
+path.workspace = true
 hash.workspace = true
 kdl.workspace = true
 relative-path.workspace = true

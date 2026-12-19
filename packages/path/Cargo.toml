@@ -9,6 +9,7 @@ description = "Slash-separated paths, the same on every system, beside the stand
 doctest = false
 
 [dependencies]
+globset.workspace = true
 
 [lints]
 workspace = true

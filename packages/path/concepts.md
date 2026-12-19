@@ -8,7 +8,11 @@ language or a package manager. relative-path holds the slash path itself (`Relat
 
 ## The concepts
 
-None yet: each comes with what asks it.
+| Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
+|---|---|---|---|---|---|
+| `Glob` | a pattern of paths, `*` within one name, `**` any number of them | which paths it matches | the matcher, and its text | read from text (`FromStr`), or why it is none; `matches(path)`; `as_str`, `Display` | `globset` |
+
+The glob is `globset`'s, built so that `*` stops at `/`: nothing of matching is written here.
 
 ## What it would hold next
 

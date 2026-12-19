@@ -13,8 +13,9 @@ use anyhow::Result;
 use arch::{Arch, Linter};
 use graph::{DeclarationId, File, Graph, Reference, Target};
 use host::{Places, Repository};
+use path::Glob;
 use spec::{
-    Glob, Layer, Spec,
+    Layer, Spec,
     layer::{Chain, Instance},
 };
 

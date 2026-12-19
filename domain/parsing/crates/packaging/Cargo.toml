@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-globset.workspace = true
+path.workspace = true
 itertools.workspace = true
 lang.workspace = true
 pathfinding.workspace = true

@@ -1,5 +1,6 @@
+use path::Glob;
+
 use super::chain::Chain;
-use crate::glob::Glob;
 
 /// A path of a layer where no file is: one that claims none.
 #[derive(Clone, Debug)]

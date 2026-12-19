@@ -3,6 +3,7 @@
 use std::iter;
 
 use anyhow::{Context as _, Result};
+use path::Glob;
 use relative_path::RelativePath;
 use text::starts;
 
@@ -11,7 +12,6 @@ use crate::contract;
 use crate::{
     Pack, Packages, Tree,
     aliases::{Alias, Aliases},
-    glob::Glob,
 };
 
 /// An alias file, with what it extends: what holds for the files below it. Paths are from the

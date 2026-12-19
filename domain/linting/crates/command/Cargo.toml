@@ -15,6 +15,7 @@ clap.workspace = true
 download.workspace = true
 graph.workspace = true
 host.workspace = true
+path.workspace = true
 relative-path.workspace = true
 schemars.workspace = true
 serde.workspace = true

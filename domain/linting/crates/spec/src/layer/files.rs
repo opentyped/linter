@@ -1,7 +1,8 @@
 use std::slice::Iter;
 
+use path::Glob;
+
 use super::file::File;
-use crate::glob::Glob;
 
 /// Files to be placed in layers: all there are, or those below the instances of a layer.
 #[derive(Clone, Debug, Default)]
@@ -11,7 +12,7 @@ impl Files {
     /// Whether `glob` matches where a layer could hold one of them.
     #[must_use]
     pub(crate) fn matched_by(&self, glob: &Glob) -> bool {
-        self.0.iter().any(|file| file.claim(|path| glob.matches(path)).is_some())
+        self.0.iter().any(|file| file.claim(|path| glob.matches(path.as_str())).is_some())
     }
 
     /// Each, in order.

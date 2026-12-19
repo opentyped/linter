@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use lang::Language;
+use path::Glob;
 use relative_path::RelativePath;
 
-use crate::{Linking, Offers, Pack, Reach, Replacement, Tree, contract, glob::Glob};
+use crate::{Linking, Offers, Pack, Reach, Replacement, Tree, contract};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
 /// Paths are from the root.
@@ -100,7 +101,7 @@ impl Members {
     /// Whether the package whose manifest is at `path`, in `directory`, is one. A manifest is
     /// matched only by its own path, written as it is.
     pub(crate) fn takes(&self, path: &str, directory: &str) -> bool {
-        let matches = |glob: &Glob| glob.text() == path || glob.matches(directory);
+        let matches = |glob: &Glob| glob.as_str() == path || glob.matches(directory);
         let last = self.0.iter().rev().find(|one| matches(one.glob()));
         matches!(last, Some(Clause::Include(_)))
     }

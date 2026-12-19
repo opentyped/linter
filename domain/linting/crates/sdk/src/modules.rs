@@ -1,4 +1,6 @@
-use crate::{File, Finding, Path, Refusal, glob::Glob};
+use path::Glob;
+
+use crate::{File, Finding, Path, Refusal, glob};
 
 /// The modules path globs name: each directory or file one of them matches, with all that is in it, as a layer's
 /// path names its instances. A file its language has be one with the directory of its stem is one module with it.
@@ -30,7 +32,7 @@ impl TryFrom<Vec<String>> for Modules {
     type Error = Refusal;
 
     fn try_from(globs: Vec<String>) -> Result<Self, Refusal> {
-        let read = |text: &String| text.parse::<Glob>().map_err(Refusal::from);
+        let read = |text: &String| glob::read(text).map_err(Refusal::from);
         globs.iter().map(read).collect::<Result<_, _>>().map(Self)
     }
 }

@@ -20,9 +20,10 @@ is listed in section 3.
 - **Path**: where something is in the repository, written from the root, the root being the empty path. *Alone*:
   how paths are spelled. *Holds*: its text. *Asked*: `text`, `name`, `parent`, `join` (an empty part adds nothing),
   `inside(directory)` (where it is from there, when it is inside it).
-  - **Glob** (`glob.rs`, beside `path.rs`, the crate's own): one path pattern, in which `*` never crosses `/` and
-    `**` does. *Asked*: read from text, or why it is no path; `matches(path)`, of a path's text; `anywhere()`, the
-    same with `**/` in front when it has no `/`. Filter and Modules use it.
+  - **Glob** (`path::Glob`, of the package `path`): one path pattern, in which `*` never crosses `/` and `**` does.
+    *Asked*: `matches(path)`, of a path's text. What the spec makes of one is the crate's own, in `glob.rs`: `read`,
+    the glob of a text or why it is no path; `anywhere`, the same with `**/` in front when it has no `/`. Filter and
+    Modules use them.
 - **Line**: a line number, counted from 1. *Asked*: `next`, `index` (from 0, to find it among a text's lines).
 - **Refusal**: one sentence telling the spec's author why the line cannot be checked; the linter puts it after the
   line's number. Made from any text, as the refusals of `setting` are.
@@ -231,8 +232,8 @@ Where a circle would have come in, and how each is avoided:
 - A Pattern finds the glob that names a Reference, a Name, a Target or an Origin. So the Pattern takes any
   Bearer, and each of them says in its own file whether a glob names it: the Pattern, a part of `name/` beside
   Bearer, knows none of them, and Name, which has both as parts, uses them.
-- A Glob is of paths, and a Path is what it takes; Filter and Modules use it, and Path does not. So it is
-  beside `path.rs`, takes a path's text, and the two know nothing of each other.
+- A Glob is of paths, and a Path is what it takes; Filter and Modules use it, and Path does not. So it is the
+  package `path`'s, takes a path's text, and the two know nothing of each other.
 - An Instance is of a Layer, and holds it. So Instance and Instances are not parts of `layer/`, which they use, but
   of `file/`: they are what a file is in, and know nothing of File.
 - A Run turns printed text into a Path. Root does that, a part of Programs beside it, so Run does not need Programs.

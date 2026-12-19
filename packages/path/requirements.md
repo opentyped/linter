@@ -11,7 +11,14 @@ empty path. Nothing else: no disk, no system, no setting. The same question has 
 
 ## What it gives back
 
-Nothing yet: what is asked of it comes to it, each with its rule here.
+1. **A glob** read from its text, or why it is none; whether it matches a path; its text as written.
+
+## Rules
+
+**A glob** matches the whole of a path: `*` is any text within one name, and never crosses `/`, as in Go's
+`path.Match`; `**` is any number of whole names; `?`, `[...]` and `{a,b}` as a shell has them. `src/*.rs` matches
+`src/lib.rs` and not `src/glob/mod.rs`; `src/**/*.rs` matches both. A text that is no glob, an unclosed `[`, is
+refused with why.
 
 ## No requirements
 
