@@ -1,13 +1,13 @@
 use sdk::{Area, Declaration, Refusal, Repository, Setting, declaration::Kinds, name::Bearer};
 
-use crate::pattern::Pattern;
+use crate::template::Template;
 
 /// Which declarations are meant: `"function" name="get_*" public=#true`.
 pub(crate) struct Select {
     /// The kinds it is of; `*` is any.
     pub(crate) kinds: Kinds,
-    name: Option<Pattern>,
-    not: Option<Pattern>,
+    name: Option<Template>,
+    not: Option<Template>,
     attribute: Option<String>,
     public: Option<bool>,
     /// The files it is in.
@@ -63,7 +63,7 @@ impl Select {
         let within =
             within.map_or(declaration.symbol.name.as_str(), |declaration| &declaration.symbol.name);
         let like =
-            |pattern: &Pattern| declaration.symbol.name.is_named(&pattern.fill(file, within));
+            |template: &Template| declaration.symbol.name.is_named(&template.fill(file, within));
         self.kinds.has(declaration.symbol.kind)
             && self.name.as_ref().is_none_or(like)
             && !self.not.as_ref().is_some_and(like)
@@ -78,7 +78,7 @@ impl Select {
             Some(false) => "private ",
             None => "",
         };
-        let written = |pattern: &Pattern| pattern.fill(file, &within.symbol.name);
+        let written = |template: &Template| template.fill(file, &within.symbol.name);
         let name = self.name.as_ref().map(|name| format!(" named `{}`", written(name)));
         let attribute = self.attribute.as_ref().map(|glob| format!(" with `{glob}`"));
         [access, &self.kinds.to_string(), &name.unwrap_or_default(), &attribute.unwrap_or_default()]
