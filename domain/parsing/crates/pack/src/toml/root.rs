@@ -7,7 +7,7 @@ use anyhow::Result;
 use super::Item;
 use crate::Text;
 
-/// A TOML text, read: the table at its root, as TOML calls the top of a document.
+/// The table at the top of a TOML text, which TOML calls its root table, read from the text.
 pub struct Root<'a> {
     text: &'a Text,
     table: Spanned<DeValue<'a>>,
@@ -25,7 +25,7 @@ impl<'a> Root<'a> {
         Ok(Self { text, table: Spanned::new(span, DeValue::Table(table.into_inner())) })
     }
 
-    /// The table it is.
+    /// The table, as an item to ask what is in it.
     #[must_use]
     pub fn item(&self) -> Item<'_> {
         Item::new(&self.table, self.text)
