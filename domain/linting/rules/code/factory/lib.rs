@@ -10,8 +10,8 @@
 //! which of the two it belongs to is not for a rule to say. Nor is it when a type is not written.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
-    declaration::{Kind, Kinds, Symbol},
+    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Symbol, Verdict,
+    declaration::{Kind, Kinds},
 };
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {

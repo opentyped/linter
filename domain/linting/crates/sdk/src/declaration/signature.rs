@@ -1,4 +1,5 @@
-use super::{Id, Lead, Param, Symbol};
+use super::{Id, Lead, Param};
+use crate::Symbol;
 
 /// What a declaration says beside its name: what it takes and gives, what it is a member of and implements,
 /// and its attributes.

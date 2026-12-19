@@ -9,8 +9,8 @@
 //! list of them, or a type from elsewhere, belongs to none of them.
 
 use sdk::{
-    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
-    declaration::{Kind, Kinds, Symbol},
+    Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Symbol, Verdict,
+    declaration::{Kind, Kinds},
 };
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {

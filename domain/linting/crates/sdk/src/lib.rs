@@ -42,6 +42,7 @@ pub mod reference;
 mod refusal;
 pub mod repository;
 mod rule;
+mod symbol;
 mod verdict;
 
 pub use area::Area;
@@ -67,4 +68,5 @@ pub use rule::about;
 #[doc(hidden)]
 pub use rule::serve;
 pub use setting::{Setting, Value};
+pub use symbol::Symbol;
 pub use verdict::Verdict;

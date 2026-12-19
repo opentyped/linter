@@ -6,7 +6,6 @@ mod lead;
 mod param;
 mod signature;
 mod span;
-mod symbol;
 
 pub use id::Id;
 pub use kinds::Kinds;
@@ -14,10 +13,9 @@ pub use lead::Lead;
 pub use param::Param;
 pub use signature::Signature;
 pub use span::Span;
-pub use symbol::Symbol;
 
 pub use crate::contract::code::Kind;
-use crate::{Line, Path, contract::code};
+use crate::{Line, Path, Symbol, contract::code};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]
