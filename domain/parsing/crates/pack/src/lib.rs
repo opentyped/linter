@@ -34,5 +34,4 @@ pub use contract::manifests::{
 pub use key::Key;
 pub use pack::Pack;
 pub use position::Line;
-
-pub use self::text::Text;
+pub use text::Text;
