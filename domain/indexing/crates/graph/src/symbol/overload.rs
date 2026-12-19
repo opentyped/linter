@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use lang::{DeclarationId, unit::declaration::Kind};
 
-use crate::unit::Units;
+use crate::{FileId, unit::Units};
 
 /// The functions that have another of their name beside them: which is called, the types of what is passed say.
 pub(crate) struct Overloads(HashSet<DeclarationId>);
@@ -12,7 +12,7 @@ pub(crate) struct Overloads(HashSet<DeclarationId>);
 impl Overloads {
     /// Of each function, whether another of its name is beside it.
     pub(crate) fn new(units: Units) -> Self {
-        let mut by_name: HashMap<(u32, Option<DeclarationId>, &str), Vec<DeclarationId>> =
+        let mut by_name: HashMap<(FileId, Option<DeclarationId>, &str), Vec<DeclarationId>> =
             HashMap::new();
         let called = units
             .declarations

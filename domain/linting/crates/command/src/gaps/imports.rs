@@ -21,7 +21,7 @@ pub(super) fn unlocated(graph: &Graph) -> Vec<String> {
         graph.packages.iter().map(|package| package.path.as_str()).collect();
     let of_manifest = |reference: &Reference| {
         let to = reference.target.file();
-        to.is_some_and(|to| manifests.contains(graph.files[to as usize].path.as_str()))
+        to.is_some_and(|to| manifests.contains(graph.files[to.index()].path.as_str()))
     };
     let names: CountMap<&str> = imports(graph)
         .filter(|(_, reference)| of_manifest(reference))

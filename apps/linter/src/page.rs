@@ -7,7 +7,7 @@ use std::{collections::HashMap, io::Write, net::Ipv4Addr, path::Path};
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
 use download::Cache;
-use graph::Ties;
+use graph::{FileId, Ties};
 use host::{Places, Repository, Trust};
 use include_dir::{Dir, include_dir};
 use itertools::Itertools as _;
@@ -142,25 +142,26 @@ impl Map {
             cluster_of.extend(cluster.iter().map(|path| (*path, at)));
         }
         // The page counts files from 0: only those with code.
-        let code = |at: &usize| {
-            let file = &graph.files[*at];
+        let code = |at: &FileId| {
+            let file = &graph.files[at.index()];
             file.language.is_some() && !file.declarations.is_empty()
         };
-        let shown: Vec<usize> = (0..graph.files.len()).filter(code).collect();
-        let number: HashMap<u32, usize> =
-            shown.iter().enumerate().map(|(at, file)| (*file as u32, at)).collect();
+        let all = (0..graph.files.len() as u32).map(FileId::from);
+        let shown: Vec<FileId> = all.filter(code).collect();
+        let number: HashMap<FileId, usize> =
+            shown.iter().enumerate().map(|(at, file)| (*file, at)).collect();
         let places = Places::new(&spec, &graph);
         let place = |instance: &Instance| Place {
             layer: title(instance.around.names().iter().chain([&instance.layer])),
             instance: instance.path.to_string(),
         };
-        let file = |at: &usize| {
-            let file = &graph.files[*at];
+        let file = |at: &FileId| {
+            let file = &graph.files[at.index()];
             File {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
-                places: places.of(*at as u32).iter().map(place).collect(),
+                places: places.of(*at).iter().map(place).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };

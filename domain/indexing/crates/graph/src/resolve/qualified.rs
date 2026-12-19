@@ -5,7 +5,7 @@ use lang::{DeclarationId, definition::scope::Nesting};
 
 use super::{Environment, Resolution, Role, Site, Want};
 use crate::{
-    Declaration,
+    Declaration, FileId,
     symbol::{Namespace, PartialMap, QualifiedMap},
     unit::Units,
 };
@@ -47,7 +47,7 @@ pub(crate) struct View<'r, 'a> {
 
 impl View<'_, '_> {
     /// Whether it sees what is in the file `file`.
-    fn sees(self, file: u32) -> bool {
+    fn sees(self, file: FileId) -> bool {
         self.env.borders.sees(self.site.units.file_of(self.site.from), file)
     }
 
@@ -77,8 +77,8 @@ impl View<'_, '_> {
 
     /// The files it sees that declare what is called `name` and wanted as `want`, or are in the
     /// namespace: those in any inside it, when none is right in it.
-    pub(crate) fn files(self, want: Want, name: &[String]) -> Vec<u32> {
-        let visible = |files: &[u32]| -> Vec<u32> {
+    pub(crate) fn files(self, want: Want, name: &[String]) -> Vec<FileId> {
+        let visible = |files: &[FileId]| -> Vec<FileId> {
             files.iter().copied().filter(|file| self.sees(*file)).collect()
         };
         let space = self.env.table.namespaces.get(self.site.language, name);

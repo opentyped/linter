@@ -13,7 +13,7 @@ use pathfinding::directed::dfs::dfs_reach;
 use relative_path::RelativePath;
 use text::starts;
 
-use crate::{File, Outside};
+use crate::{File, FileId, Outside};
 
 /// Of each file of the project, the package it is in and the one that bounds what its code sees,
 /// where a manifest does; and the names the project has for paths of its own.
@@ -87,8 +87,8 @@ impl<'a> Borders<'a> {
     }
 
     /// The package the file `file` is in.
-    pub(crate) fn of_file(&self, file: u32) -> Option<&'a Package> {
-        self.holders[file as usize]
+    pub(crate) fn of_file(&self, file: FileId) -> Option<&'a Package> {
+        self.holders[file.index()]
     }
 
     /// The package whose manifest is at `path`.
@@ -107,13 +107,13 @@ impl<'a> Borders<'a> {
     }
 
     /// Which of those whose code sees only what they refer to the file `file` is in.
-    pub(crate) fn bound(&self, file: u32) -> Option<usize> {
-        self.bounds[file as usize]
+    pub(crate) fn bound(&self, file: FileId) -> Option<usize> {
+        self.bounds[file.index()]
     }
 
     /// Whether code in the file `from` sees what is in `to`. What is in no bounded package is seen
     /// by all: which it is built into is not said.
-    pub(crate) fn sees(&self, from: u32, to: u32) -> bool {
+    pub(crate) fn sees(&self, from: FileId, to: FileId) -> bool {
         let (Some(from), Some(to)) = (self.bound(from), self.bound(to)) else { return true };
         self.sees[from].contains(&to)
     }
@@ -123,11 +123,11 @@ impl<'a> Borders<'a> {
     pub(crate) fn dependency(
         &self,
         language: &Language,
-        file: u32,
+        file: FileId,
         text: &str,
     ) -> Option<&'a Dependency> {
         let separator = &language.definition.modules.separator;
-        let around = around(self.all, language, &self.files[file as usize].path);
+        let around = around(self.all, language, &self.files[file.index()].path);
         let far = self.of_file(file)?.manifest.visibility == Visibility::Installed;
         around.into_iter().take(if far { usize::MAX } else { 1 }).find_map(|package| {
             let needs = package.manifest.dependencies.iter();
@@ -143,7 +143,7 @@ impl<'a> Borders<'a> {
     pub(crate) fn longest(
         &self,
         language: &Language,
-        file: u32,
+        file: FileId,
         text: &str,
     ) -> Option<(&'a Package, usize)> {
         let separator = &language.definition.modules.separator;
@@ -174,7 +174,7 @@ impl<'a> Borders<'a> {
     /// Where `text`, named in the file `file` in `language`, leads when it is in no file here: the
     /// package from outside that a manifest around it needs, the root of the language's own
     /// library it starts with, or nothing known.
-    pub(crate) fn outside(&self, language: &Language, file: u32, text: &str) -> Outside {
+    pub(crate) fn outside(&self, language: &Language, file: FileId, text: &str) -> Outside {
         if let Some(one) = self.dependency(language, file, text) {
             return match one.source {
                 Source::Local(_) => Outside::Unknown,

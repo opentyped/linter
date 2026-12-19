@@ -260,7 +260,7 @@ impl Declarations<'_> {
         let row = |node: &graph::Declaration| {
             [
                 u32::from(node.id).into(),
-                node.file.into(),
+                u32::from(node.file).into(),
                 node.syntax.parent.map(u32::from).into(),
                 <&str>::from(node.syntax.kind).into(),
                 node.syntax.name.as_str().into(),

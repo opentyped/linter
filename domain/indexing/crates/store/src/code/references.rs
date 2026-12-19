@@ -105,7 +105,7 @@ impl References<'_> {
                 one.line.into(),
                 name.into(),
                 one.target.declaration().map(u32::from).into(),
-                one.target.file().into(),
+                one.target.file().map(u32::from).into(),
                 external.into(),
                 library.into(),
             ]

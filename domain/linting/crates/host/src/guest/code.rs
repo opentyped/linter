@@ -1,6 +1,6 @@
 use std::{collections::HashSet, sync::Arc};
 
-use graph::{DeclarationId, Graph, ParamType};
+use graph::{DeclarationId, FileId, Graph, ParamType};
 
 use crate::{
     contract::code::{
@@ -147,14 +147,14 @@ impl Host for Code {
 /// Where a name leads, as rules are told: of what several files write together, the first file
 /// of `graph` in each innermost instance of a layer it is in by `places`, and the first in none.
 fn target(graph: &Graph, places: &Places, target: &graph::Target) -> Target {
-    let path = |file: &u32| graph.files[*file as usize].path.clone();
+    let path = |file: &FileId| graph.files[file.index()].path.clone();
     match target {
         graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
             Target::File(path(file))
         }
         graph::Target::Several(files) => {
             let mut seen = HashSet::new();
-            let innermost = |file: &u32| places.of(*file).last().map(|instance| &instance.path);
+            let innermost = |file: &FileId| places.of(*file).last().map(|instance| &instance.path);
             let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
             Target::Several(one_each.map(path).collect())
         }

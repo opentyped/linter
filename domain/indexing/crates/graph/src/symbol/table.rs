@@ -6,7 +6,7 @@ use super::{
     ArityMap, ImportMap, MemberMap, NamespaceMap, NestedMap, Overloads, PartialMap, PreludeMap,
     QualifiedMap,
 };
-use crate::unit::Units;
+use crate::{FileId, unit::Units};
 
 /// The symbol table: every declaration and import of the program, indexed each way a name is
 /// looked for.
@@ -29,7 +29,7 @@ impl<'a> Table<'a> {
         units: Units<'a>,
         imports: ImportMap<'a>,
         prelude: PreludeMap<'a>,
-        bound: impl Fn(u32) -> Option<usize>,
+        bound: impl Fn(FileId) -> Option<usize>,
     ) -> Self {
         let qualified = QualifiedMap::new(units);
         let arity = ArityMap::new(units);

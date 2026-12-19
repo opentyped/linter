@@ -3,7 +3,7 @@
 use lang::DeclarationId;
 
 use crate::{
-    Origin, Outside, Target,
+    FileId, Origin, Outside, Target,
     symbol::{Overloads, PartialMap},
     unit::Units,
 };
@@ -14,15 +14,15 @@ pub(crate) enum Resolution {
     /// One declaration of the project, in its one file.
     Declaration(DeclarationId),
     /// One type written in parts, in these files: its first part stands for all.
-    Parts(DeclarationId, Vec<u32>),
+    Parts(DeclarationId, Vec<FileId>),
     /// A file of the project, which passes on what is declared elsewhere.
-    Reexport(u32, Export),
+    Reexport(FileId, Export),
     /// A module declared in a file, which passes on these from outside.
     Passes(DeclarationId, Vec<Origin>),
     /// A file of the project, and no declaration in it.
-    File(u32),
+    File(FileId),
     /// All of something that is in these files: which of them, the name does not say.
-    Several(Vec<u32>),
+    Several(Vec<FileId>),
     /// Nothing of the project: a package from outside, the language's own library, or nothing
     /// known.
     Outside(Outside),
@@ -42,7 +42,7 @@ impl Resolution {
     pub(crate) const UNKNOWN: Self = Self::Outside(Outside::Unknown);
 
     /// Somewhere in `files`: none, one, or all of them.
-    pub(crate) fn files(files: Vec<u32>) -> Self {
+    pub(crate) fn files(files: Vec<FileId>) -> Self {
         match files.as_slice() {
             [] => Self::UNKNOWN,
             [file] => Self::File(*file),
@@ -68,8 +68,8 @@ impl Resolution {
     }
 
     /// The file at `file` of `units`, by the declaration that is the file itself where it has one.
-    pub(crate) fn file(units: Units, file: u32) -> Self {
-        let nodes = &units.files[file as usize].declarations;
+    pub(crate) fn file(units: Units, file: FileId) -> Self {
+        let nodes = &units.files[file.index()].declarations;
         if nodes.is_empty() { Self::File(file) } else { Self::Declaration(units.root(file)) }
     }
 
@@ -81,7 +81,7 @@ impl Resolution {
 
     /// The file at `file`, which passes on `origins` from outside: the file where it passes on
     /// nothing.
-    pub(crate) fn reexport(file: u32, origins: Vec<Origin>) -> Self {
+    pub(crate) fn reexport(file: FileId, origins: Vec<Origin>) -> Self {
         if origins.is_empty() {
             Self::File(file)
         } else {

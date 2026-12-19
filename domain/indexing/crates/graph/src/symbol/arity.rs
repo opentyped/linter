@@ -15,7 +15,7 @@ pub(crate) struct ArityMap(HashMap<DeclarationId, usize>);
 impl ArityMap {
     pub(crate) fn new(units: Units) -> Self {
         let language = |node: DeclarationId| -> Option<&Arc<Language>> {
-            units.files[units.file_of(node) as usize].language.as_ref()
+            units.files[units.file_of(node).index()].language.as_ref()
         };
         let mut arity = HashMap::new();
         for (node, space, _) in units.locals.iter().flat_map(LocalMap::names) {

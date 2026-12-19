@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::Result;
-use graph::{DeclarationId, File, Graph, Kind, Mention, Name, Reference, Target};
+use graph::{DeclarationId, File, FileId, Graph, Kind, Mention, Name, Reference, Target};
 use position::{Line, Lines};
 use rusqlite::Connection;
 use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
@@ -31,7 +31,7 @@ fn node(id: u32, file: u32, kind: Kind, name: &str) -> graph::Declaration {
     let parent = (kind != Kind::File).then_some(DeclarationId::from(if file == 0 { 0 } else { 2 }));
     let bare = lang::Declaration::bare(kind, name, Lines::one(Line::from(id + 1)));
     let declaration = lang::Declaration { parent, ..bare };
-    graph::Declaration::new(declaration, id.into(), file, false)
+    graph::Declaration::new(declaration, id.into(), FileId::from(file), false)
 }
 
 /// `save` in `bank.x` is used by `pay` in `shop.x`.
@@ -42,7 +42,7 @@ fn code() -> (Graph, Vec<Document>) {
         from: 3.into(),
         line: 7,
         name: Name::new("bank.save"),
-        target: Target::Declaration { id: 1.into(), file: 0, origins: Vec::new() },
+        target: Target::Declaration { id: 1.into(), file: FileId::from(0), origins: Vec::new() },
         test: false,
         imported: false,
     };

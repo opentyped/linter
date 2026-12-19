@@ -4,13 +4,13 @@ use std::collections::HashMap;
 
 use lang::{Language, definition::scope::Nesting, unit::declaration::Kind};
 
-use crate::unit::Units;
+use crate::{FileId, unit::Units};
 
 /// The files of a namespace: right in it, and in those inside it.
 #[derive(Default)]
 pub(crate) struct Namespace {
-    pub(crate) own: Vec<u32>,
-    pub(crate) inside: Vec<u32>,
+    pub(crate) own: Vec<FileId>,
+    pub(crate) inside: Vec<FileId>,
 }
 
 /// The namespaces there are, whole and up to each part, by family.
@@ -34,10 +34,10 @@ impl<'a> NamespaceMap<'a> {
                 let ends = space.match_indices(separator.as_str()).map(|(at, _)| at);
                 for end in ends {
                     let around = (language.definition.family(), space[..end].to_owned());
-                    spaces.entry(around).or_default().inside.push(at as u32);
+                    spaces.entry(around).or_default().inside.push(FileId::from(at as u32));
                 }
                 let own = (language.definition.family(), space.clone());
-                spaces.entry(own).or_default().own.push(at as u32);
+                spaces.entry(own).or_default().own.push(FileId::from(at as u32));
             }
         }
         Self(spaces)

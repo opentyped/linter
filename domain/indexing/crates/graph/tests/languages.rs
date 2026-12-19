@@ -5,7 +5,7 @@ use std::{collections::HashSet, fs, path::Path};
 use anyhow::{Context as _, Result, ensure};
 use download::Cache;
 use git2::Repository;
-use graph::{Declaration, DeclarationId, Graph, Kind, Reference, Shape, Target};
+use graph::{Declaration, DeclarationId, FileId, Graph, Kind, Reference, Shape, Target};
 use source::{Code, Languages, Root, Selection};
 use wasm::runtime::{self, Engine};
 
@@ -56,7 +56,7 @@ fn node<'a>(graph: &'a Graph, name: &str) -> Result<&'a Declaration> {
 
 /// What `node` and everything in it names outside itself, each once.
 fn dependencies<'a>(graph: &'a Graph, node: &Declaration) -> Vec<&'a Reference> {
-    let file = &graph.files[node.file as usize];
+    let file = &graph.files[node.file.index()];
     let mut inside = HashSet::from([node.id]);
     for other in graph.declarations_of(file) {
         if other.syntax.parent.is_some_and(|parent| inside.contains(&parent)) {
@@ -72,7 +72,7 @@ fn dependencies<'a>(graph: &'a Graph, node: &Declaration) -> Vec<&'a Reference> 
 
 /// Whether the language `node` is in says that it has no `word`.
 fn lacks(graph: &Graph, node: &Declaration, word: &str) -> bool {
-    let language = graph.files[node.file as usize].language.as_ref();
+    let language = graph.files[node.file.index()].language.as_ref();
     language.is_some_and(|language| language.definition.lacks(word))
 }
 
@@ -120,7 +120,7 @@ fn a_declaration_starts_with_its_comments() -> Result<()> {
 fn code_is_the_same() -> Result<()> {
     for (language, graph) in graphs()? {
         let save = node(&graph, "save")?;
-        let pieces = &graph.files[save.file as usize].pieces;
+        let pieces = &graph.files[save.file.index()].pieces;
         let inside = pieces.iter().filter(|one| one.declaration == save.id);
         let plain = inside.filter(|one| !matches!(one.shape, Shape::Literal | Shape::Comment));
         let shapes: Vec<&str> = plain.map(|one| one.shape.into()).collect();
@@ -206,7 +206,7 @@ fn a_type_is_one_thing() -> Result<()> {
     let lines = |from: &str| -> Result<Vec<String>> {
         let place = |id: DeclarationId| {
             let node = &graph.declarations[id.index()];
-            let file = graph.files[node.file as usize].path.rsplit('/').next();
+            let file = graph.files[node.file.index()].path.rsplit('/').next();
             format!("{}:{}", file.unwrap_or_default(), node.syntax.lines.first)
         };
         let found = dependencies(&graph, node(&graph, from)?);
@@ -376,8 +376,10 @@ fn what_is_ambiguous_is_nothing_shorter() -> Result<()> {
         all.next().map(|one| one.target.clone()).with_context(|| name.to_owned())
     };
     let at = |path: &str| graph.files.iter().position(|file| file.path == path);
-    let both: Vec<u32> =
-        ["new.scala", "old.scala"].iter().filter_map(|path| at(path)?.try_into().ok()).collect();
+    let both: Vec<FileId> = ["new.scala", "old.scala"]
+        .iter()
+        .filter_map(|path| Some(FileId::from(u32::try_from(at(path)?).ok()?)))
+        .collect();
     assert_eq!(of("Both")?, Target::Several(both.clone()));
     // What is in one of them is in one of their files.
     assert_eq!(of("more")?, Target::Several(both));
@@ -412,7 +414,9 @@ fn what_is_in_a_function_is_taken_for_nothing_else() -> Result<()> {
     let one = graph.file("one.rs").context("no file")?;
     assert_eq!(
         used("one.rs", 9, "One")?.file(),
-        Some(graph.files.iter().position(|it| std::ptr::eq(it, one)).context("")? as u32)
+        Some(FileId::from(
+            graph.files.iter().position(|it| std::ptr::eq(it, one)).context("")? as u32
+        ))
     );
     Ok(())
 }

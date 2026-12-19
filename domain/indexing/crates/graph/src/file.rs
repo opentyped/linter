@@ -26,3 +26,27 @@ pub struct File {
     /// Its references; a package's manifest has its dependencies.
     pub references: Range<u32>,
 }
+
+/// A file of the graph, known by its place among the graph's files, which are in path order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FileId(u32);
+
+impl FileId {
+    /// Its place among the graph's files.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl From<u32> for FileId {
+    fn from(number: u32) -> Self {
+        Self(number)
+    }
+}
+
+impl From<FileId> for u32 {
+    fn from(id: FileId) -> Self {
+        id.0
+    }
+}

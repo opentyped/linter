@@ -19,7 +19,7 @@ impl<'a> QualifiedMap<'a> {
             .iter()
             .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
-            let language = units.files[node.file as usize].language.as_ref();
+            let language = units.files[node.file.index()].language.as_ref();
             let Some(language) = language.filter(|it| it.definition.modules.home == Home::Nothing)
             else {
                 continue;

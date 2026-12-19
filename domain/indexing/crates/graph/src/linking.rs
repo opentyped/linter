@@ -16,7 +16,7 @@ use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use relative_path::RelativePath;
 
 use crate::{
-    Declaration, Name, Outside, ParamType, Reference, Target, Types,
+    Declaration, FileId, Name, Outside, ParamType, Reference, Target, Types,
     file::File,
     module::Modules,
     package::Borders,
@@ -34,13 +34,13 @@ pub(crate) fn link(
     aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
     let env = environment(units, modules, all, aliases);
-    let each = |file: u32| {
-        let occurrences = Occurrence::all(&env.units.links[file as usize]);
+    let each = |file: FileId| {
+        let occurrences = Occurrence::all(&env.units.links[file.index()]);
         let found = found(&env, file, &occurrences);
         let types = types(&env, file, &occurrences, &found);
         (references(&env, file, found), types)
     };
-    (0..units.files.len() as u32).into_par_iter().map(each).collect()
+    (0..units.files.len() as u32).into_par_iter().map(FileId::from).map(each).collect()
 }
 
 /// What is known of `units`, whose packages are `all`, and which have `aliases` for their paths,
@@ -67,7 +67,7 @@ fn nameless<'a>(
     borders: &Borders,
     import: Import,
 ) -> Option<&'a str> {
-    let language = units.files[import.file as usize].language.as_ref()?;
+    let language = units.files[import.file.index()].language.as_ref()?;
     let site = Site::new(units, import.declaration, language);
     let place = locate(modules, borders, site, import.bound(), &[])?;
     units.namespace(place.files[0])
@@ -75,8 +75,8 @@ fn nameless<'a>(
 
 /// What each of `occurrences`, the names the file at `at` writes, is in `env`; `None` where there
 /// is nothing to say of it: a local variable.
-fn found(env: &Environment, at: u32, occurrences: &[Occurrence]) -> Vec<Option<Reference>> {
-    let Some(language) = &env.units.files[at as usize].language else { return Vec::new() };
+fn found(env: &Environment, at: FileId, occurrences: &[Occurrence]) -> Vec<Option<Reference>> {
+    let Some(language) = &env.units.files[at.index()].language else { return Vec::new() };
     occurrences.iter().map(|occurrence| find(env, language, *occurrence)).collect()
 }
 
@@ -105,12 +105,12 @@ fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Optio
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
 /// path, or a manifest's dependencies.
-fn references(env: &Environment, at: u32, found: Vec<Option<Reference>>) -> Vec<Reference> {
-    let file = &env.units.files[at as usize];
+fn references(env: &Environment, at: FileId, found: Vec<Option<Reference>>) -> Vec<Reference> {
+    let file = &env.units.files[at.index()];
     if file.language.is_none() {
         return dependencies(env, file);
     }
-    let includes = env.units.links[at as usize].includes.iter();
+    let includes = env.units.links[at.index()].includes.iter();
     let files = includes.map(|one| beside_file(env, file, one));
     found.into_iter().flatten().chain(files).collect()
 }
@@ -178,12 +178,12 @@ struct Found<'f, 'a> {
 /// each of `occurrences`, the names the file writes, is.
 fn types(
     env: &Environment,
-    at: u32,
+    at: FileId,
     occurrences: &[Occurrence],
     found: &[Option<Reference>],
 ) -> Vec<Types> {
     let units = env.units;
-    let file = &units.files[at as usize];
+    let file = &units.files[at.index()];
     let found = Found { occurrences, found };
     let mut all: Vec<Types> = Vec::new();
     for declaration in units.declarations_of(file) {

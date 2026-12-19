@@ -17,8 +17,8 @@ page are made of.
   its name there and where `Outside` it is from: a package, the language's library, or not known.
 - `Declaration` (`declaration.rs`): a declaration of the project: what its file says of it (`syntax`, lang's
   `lang::Declaration`), its number (`DeclarationId`, lang's), its file, whether it is test code, and its `Types`.
-  Every function of this crate that passes a declaration passes a `DeclarationId`; a file is still a bare `u32`,
-  its index in the graph's files.
+  Every function of this crate that passes a declaration passes a `DeclarationId`, and one that passes a file a
+  `FileId`.
 - `Types`, `ParamType` (`declaration.rs`): what the types a declaration's signature writes were found to
   be: what it makes, its owner, each parameter's type; the `Target` of the type it is written for (an `impl`'s name, the receiver of a method written outside its type)
   and, of an `impl`, that of
@@ -31,7 +31,7 @@ page are made of.
 **What reading found**, `file.rs` and `unit.rs`:
 
 - `File` (entity, by path): one file as read: language, test, unparsed line, its declarations, pieces, comments,
-  references.
+  references. `FileId`: a file known by its place among the graph's files, which are in path order; asked `index()`.
 - `Units` (value, `unit.rs`): what reading found in every file, numbered and borrowed: the files, all declarations,
   and of each file what its unit names, gives its declarations of their own (parameters, locals), exports by
   another name and is in. Asked by path (`get_by_path`,
@@ -305,7 +305,10 @@ Where the code is not as the first design was, and why:
 - `Units` holds the files and declarations it was made of, not the `Graph`: the `Graph` is made by `linking`, which
   reads the `Units`, so a `Units` of the `Graph` would make a circle of files. `Graph::file` and
   `Units::get_by_path` are each one binary search of the files by path.
-- A file is a bare `u32`, its index in the graph's files, in this crate and in those that read the `Graph`.
+- A file is a `FileId` (`file.rs`, beside `File`), its place among the graph's files, in this crate and in those
+  that read the `Graph`. It was a bare `u32`, which a line, a count and a declaration's number are too: a function
+  that took a file took any of them, and only its name said which. A file's place is the graph's own, not a place
+  in a text: it is not `position`'s.
 - `Site` holds the `Units`, not the `Environment`: a site is made while the `Environment` is not yet, to locate an
   import that gives what the imported file calls itself.
 - What several imports of everything give a name is decided by each lookup its own way: `open_in` takes the

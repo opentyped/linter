@@ -10,8 +10,8 @@ use packaging::Project;
 use source::Code;
 
 use crate::{
-    Declaration, Package, Packages, Reference, Workspaces, declaration, file::File, linking,
-    module::Modules, package, unit::Units,
+    Declaration, FileId, Package, Packages, Reference, Workspaces, declaration, file::File,
+    linking, module::Modules, package, unit::Units,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -57,7 +57,7 @@ impl Graph {
 
     /// Adds `file` and its `declarations`, whose numbers follow the ones here.
     pub(crate) fn push(&mut self, mut file: File, declarations: Vec<lang::Declaration>) {
-        let (at, first) = (self.files.len() as u32, self.declarations.len() as u32);
+        let (at, first) = (FileId::from(self.files.len() as u32), self.declarations.len() as u32);
         let ids = (first..).map(DeclarationId::from);
         let nodes = ids.zip(declarations).map(|(id, one)| Declaration::new(one, id, at, file.test));
         self.declarations.extend(nodes);
@@ -66,8 +66,8 @@ impl Graph {
     }
 
     /// Makes test code of the file `file`, and of all it declares.
-    fn test(&mut self, file: u32) {
-        let file = &mut self.files[file as usize];
+    fn test(&mut self, file: FileId) {
+        let file = &mut self.files[file.index()];
         file.test = true;
         let own = file.declarations.start as usize..file.declarations.end as usize;
         self.declarations[own].iter_mut().for_each(|one| one.test = true);
@@ -92,14 +92,14 @@ impl Graph {
     /// The path of the file `node` is in.
     #[must_use]
     pub fn path(&self, node: &Declaration) -> &str {
-        &self.files[node.file as usize].path
+        &self.files[node.file.index()].path
     }
 
     /// What is directly in `node`, and, of a type, what is written for it elsewhere: an `impl`
     /// and its methods, a method with a receiver.
     #[must_use]
     pub fn inside(&self, node: &Declaration) -> Vec<&Declaration> {
-        let own = self.declarations_of(&self.files[node.file as usize]).iter();
+        let own = self.declarations_of(&self.files[node.file.index()]).iter();
         let own = own.filter(|inner| inner.syntax.parent == Some(node.id));
         let elsewhere = self.owned.get(&node.id).into_iter().flatten();
         own.chain(elsewhere.map(|at| &self.declarations[at.index()])).collect()
@@ -109,7 +109,7 @@ impl Graph {
     /// members: `pub method save(conn: &Conn, count: u32): u32`.
     #[must_use]
     pub fn signature(&self, node: &Declaration) -> String {
-        let nodes = self.declarations_of(&self.files[node.file as usize]).iter();
+        let nodes = self.declarations_of(&self.files[node.file.index()]).iter();
         let parts = nodes.map(|part| &part.syntax).filter(|part| part.parent == Some(node.id));
         let parts = parts.filter(|part| matches!(part.kind, Kind::Field | Kind::EnumMember));
         declaration::signature(&node.syntax, parts)

@@ -18,12 +18,12 @@ use super::{
     Environment, Member, Resolution, Role, Site, Supertypes, Want,
     qualified::{self, View},
 };
-use crate::{Declaration, Name, Package, symbol::Import};
+use crate::{Declaration, FileId, Name, Package, symbol::Import};
 
 /// What each import of everything is of, by its qualified name, by the file that asks and the
 /// import: found while one name is looked up.
 #[derive(Default)]
-struct SourceMap<'a>(RefCell<HashMap<(u32, Import<'a>), Vec<String>>>);
+struct SourceMap<'a>(RefCell<HashMap<(FileId, Import<'a>), Vec<String>>>);
 
 /// One chase through imports: those it has followed, and what imports of everything are of.
 struct Chase<'s, 'a> {
@@ -197,7 +197,7 @@ fn elsewhere<'a>(
     }
     let ours = |source: &Vec<String>| view.has(want, source);
     let hidden = scope.hides && !sources.iter().all(ours);
-    let spaces = &site.units.namespaces[site.units.file_of(site.from) as usize];
+    let spaces = &site.units.namespaces[site.units.file_of(site.from).index()];
     let separator = site.language.definition.modules.separator.as_str();
     for space in spaces.iter().rev() {
         let space: Vec<String> = space.split(separator).map(str::to_owned).collect();

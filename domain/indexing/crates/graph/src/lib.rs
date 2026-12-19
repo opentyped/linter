@@ -19,7 +19,7 @@ mod tie;
 mod unit;
 
 pub use declaration::{Declaration, ParamType, Types};
-pub use file::File;
+pub use file::{File, FileId};
 pub use graph::Graph;
 pub use lang::{
     Comment, DeclarationId, Piece,

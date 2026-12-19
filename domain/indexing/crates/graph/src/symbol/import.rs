@@ -8,13 +8,13 @@ use std::{
 
 use lang::{DeclarationId, unit::import::Binding};
 
-use crate::unit::Units;
+use crate::{FileId, unit::Units};
 
 /// An import, known by the file it is written in and its place among that file's imports.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Import<'a> {
-    /// The file, an index into the project's files.
-    pub(crate) file: u32,
+    /// The file.
+    pub(crate) file: FileId,
     /// Its place among the imports of the file.
     pub(crate) at: usize,
     /// What the file says of it.
@@ -23,8 +23,8 @@ pub(crate) struct Import<'a> {
 
 impl<'a> Import<'a> {
     /// Those written in the file `file` of `units`, in their order.
-    pub(crate) fn of(units: Units<'a>, file: u32) -> impl Iterator<Item = Self> {
-        let all = units.links[file as usize].imports.iter().enumerate();
+    pub(crate) fn of(units: Units<'a>, file: FileId) -> impl Iterator<Item = Self> {
+        let all = units.links[file.index()].imports.iter().enumerate();
         all.map(move |(at, syntax)| Self { file, at, syntax })
     }
 
@@ -78,7 +78,9 @@ impl<'a> ImportMap<'a> {
     /// `nameless` finds for it.
     pub(crate) fn new(units: Units<'a>, nameless: impl Fn(Import<'a>) -> Option<&'a str>) -> Self {
         let mut given: HashMap<_, Vec<Import>> = HashMap::new();
-        for import in (0..units.files.len() as u32).flat_map(|file| Import::of(units, file)) {
+        for import in
+            (0..units.files.len() as u32).map(FileId::from).flat_map(|file| Import::of(units, file))
+        {
             let name = match &import.binds {
                 Binding::Declared => nameless(import),
                 Binding::Name(_) | Binding::Root(_) | Binding::Everything(_) => {

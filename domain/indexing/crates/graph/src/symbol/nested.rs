@@ -4,10 +4,10 @@ use std::collections::HashMap;
 
 use lang::{DeclarationId, unit::declaration::Kind};
 
-use crate::{Declaration, unit::Units};
+use crate::{Declaration, FileId, unit::Units};
 
 /// What each file declares, by its name and the names around it.
-pub(crate) struct NestedMap<'a>(HashMap<(u32, Vec<&'a str>), DeclarationId>);
+pub(crate) struct NestedMap<'a>(HashMap<(FileId, Vec<&'a str>), DeclarationId>);
 
 impl<'a> NestedMap<'a> {
     /// Every declaration by its file, its name and those around it. What is in an `impl` is in its
@@ -29,7 +29,7 @@ impl<'a> NestedMap<'a> {
     }
 
     /// What the file `file` declares by `names`, the outermost first.
-    pub(crate) fn get(&self, file: u32, names: &[&'a str]) -> Option<DeclarationId> {
+    pub(crate) fn get(&self, file: FileId, names: &[&'a str]) -> Option<DeclarationId> {
         self.0.get(&(file, names.to_vec())).copied()
     }
 

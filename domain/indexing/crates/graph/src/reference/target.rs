@@ -4,6 +4,8 @@ use lang::DeclarationId;
 
 use super::{Origin, Outside};
 
+use crate::FileId;
+
 /// Where a name leads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -11,22 +13,21 @@ pub enum Target {
     Declaration {
         /// Which.
         id: DeclarationId,
-        /// The file it is reached in, an index into the project's files: its own, or one that
-        /// passes it on.
-        file: u32,
+        /// The file it is reached in: its own, or one that passes it on.
+        file: FileId,
         /// What a module that passes on what is outside the project passes on: one of these.
         origins: Vec<Origin>,
     },
     /// A file of the project, and no declaration in it.
     File {
-        /// Which, an index into the project's files.
-        file: u32,
+        /// Which.
+        file: FileId,
         /// What it passes on from outside the project, where it does: one of these.
         origins: Vec<Origin>,
     },
     /// All of something that is in these files, as a namespace: which of them, the name does not
     /// say.
-    Several(Vec<u32>),
+    Several(Vec<FileId>),
     /// In a package from outside the project that its manifest names.
     External(String),
     /// Of what the language has itself: the root of it that is named, as `std`.
@@ -44,7 +45,7 @@ impl Target {
 
     /// The file it is in, or that passes it on, when it is one.
     #[must_use]
-    pub const fn file(&self) -> Option<u32> {
+    pub const fn file(&self) -> Option<FileId> {
         match self {
             Self::Declaration { file, .. } | Self::File { file, .. } => Some(*file),
             _ => None,

@@ -7,20 +7,22 @@ use relative_path::RelativePathBuf;
 
 use super::Place;
 
+use crate::FileId;
+
 /// The files of one family of languages by the module they are.
 #[derive(Default)]
 pub(crate) struct ModuleMap {
     /// A module may be several files: some languages have one be all of a directory.
-    files: HashMap<String, Vec<u32>>,
+    files: HashMap<String, Vec<FileId>>,
 }
 
 impl ModuleMap {
-    pub(crate) fn insert(&mut self, module: String, file: u32) {
+    pub(crate) fn insert(&mut self, module: String, file: FileId) {
         self.files.entry(module).or_default().push(file);
     }
 
     /// The files of `module`.
-    pub(crate) fn get(&self, module: &str) -> &[u32] {
+    pub(crate) fn get(&self, module: &str) -> &[FileId] {
         self.files.get(module).map_or(&[], Vec::as_slice)
     }
 
@@ -64,7 +66,7 @@ impl ModuleMap {
         system: &ModuleSystem,
         base: &str,
         parts: &[String],
-    ) -> Option<&[u32]> {
+    ) -> Option<&[FileId]> {
         let exact = |parts: &[String]| self.indexed(system, base, parts);
         exact(parts).or_else(|| {
             // `./wallet.js` is the module `./wallet`.
@@ -78,7 +80,7 @@ impl ModuleMap {
     /// The files of the module at `parts` under `base`: by its name, or as the index file that
     /// stands for its directory. `../index` is the module `..`, when that is no file beside the
     /// directory too.
-    fn indexed(&self, system: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[u32]> {
+    fn indexed(&self, system: &ModuleSystem, base: &str, parts: &[String]) -> Option<&[FileId]> {
         let module = |parts: &[String]| -> RelativePathBuf {
             [base].into_iter().chain(parts.iter().map(String::as_str)).collect()
         };

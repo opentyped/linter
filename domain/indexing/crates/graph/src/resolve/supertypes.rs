@@ -89,7 +89,7 @@ impl<'r, 'a> Supertypes<'r, 'a> {
     ) -> Extended {
         let units = env.units;
         let node = units.declaration(part);
-        let file = &units.files[node.file as usize];
+        let file = &units.files[node.file.index()];
         let (Some(language), Some(parent)) = (&file.language, node.syntax.parent) else {
             return Extended::Nothing;
         };

@@ -2,7 +2,7 @@
 
 use std::iter::successors;
 
-use crate::{Declaration, File};
+use crate::{Declaration, File, FileId};
 use lang::{
     DeclarationId,
     unit::{ExportMap, Links, LocalMap, locals::Space},
@@ -28,13 +28,13 @@ pub(crate) struct Units<'a> {
 
 impl<'a> Units<'a> {
     /// The file at `path`, from the root.
-    pub(crate) fn get_by_path(self, path: &str) -> Option<u32> {
+    pub(crate) fn get_by_path(self, path: &str) -> Option<FileId> {
         let at = self.files.binary_search_by(|file| file.path.as_str().cmp(path));
-        at.ok().map(|at| at as u32)
+        at.ok().map(|at| FileId::from(at as u32))
     }
 
     /// The file at `path` from the directory of `file`.
-    pub(crate) fn beside(self, file: &File, path: &str) -> Option<u32> {
+    pub(crate) fn beside(self, file: &File, path: &str) -> Option<FileId> {
         let directory = RelativePath::new(path::directory(&file.path));
         self.get_by_path(directory.join_normalized(path).as_str())
     }
@@ -45,19 +45,19 @@ impl<'a> Units<'a> {
     }
 
     /// The declaration that is the file at `at` itself.
-    pub(crate) fn root(self, at: u32) -> DeclarationId {
-        self.files[at as usize].declarations.start.into()
+    pub(crate) fn root(self, at: FileId) -> DeclarationId {
+        self.files[at.index()].declarations.start.into()
     }
 
     /// The file the declaration `id` is in.
-    pub(crate) fn file_of(self, id: DeclarationId) -> u32 {
+    pub(crate) fn file_of(self, id: DeclarationId) -> FileId {
         self.declaration(id).file
     }
 
     /// `rest`, what is named in the file at `at`, by the names used in there: what it exports by
     /// another.
-    pub(crate) fn declared_as(self, at: u32, rest: &[String]) -> Vec<String> {
-        let exports = &self.exports[at as usize];
+    pub(crate) fn declared_as(self, at: FileId, rest: &[String]) -> Vec<String> {
+        let exports = &self.exports[at.index()];
         let own = rest.first().and_then(|first| exports.get(first));
         own.into_iter().chain(&rest[usize::from(own.is_some())..]).cloned().collect()
     }
@@ -69,12 +69,12 @@ impl<'a> Units<'a> {
 
     /// The file the declaration `id` is in.
     pub(crate) fn file(self, id: DeclarationId) -> &'a File {
-        &self.files[self.file_of(id) as usize]
+        &self.files[self.file_of(id).index()]
     }
 
     /// The namespace the file at `at` is in: the innermost.
-    pub(crate) fn namespace(self, at: u32) -> Option<&'a str> {
-        self.namespaces[at as usize].last().map(String::as_str)
+    pub(crate) fn namespace(self, at: FileId) -> Option<&'a str> {
+        self.namespaces[at.index()].last().map(String::as_str)
     }
 
     /// The declaration `id`, and what it is in, the innermost first.
@@ -96,7 +96,7 @@ impl<'a> Units<'a> {
     /// Whether `name`, at the byte `at`, is one of the declaration `id`'s own, or of what is around
     /// it: a parameter, a variable. It hides what is declared outside.
     pub(crate) fn is_local(self, id: DeclarationId, space: Space, name: &str, at: usize) -> bool {
-        let locals = &self.locals[self.file_of(id) as usize];
+        let locals = &self.locals[self.file_of(id).index()];
         self.upward(id).any(|node| {
             let mut params = node.syntax.signature.params.iter().filter(|_| space == Space::Value);
             params.any(|param| param.name == name) || locals.holds(node.id, space, name, at)

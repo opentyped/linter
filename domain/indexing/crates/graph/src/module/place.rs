@@ -3,18 +3,18 @@
 use lang::DeclarationId;
 use std::borrow::Cow;
 
-use crate::{symbol::NestedMap, unit::Units};
+use crate::{FileId, symbol::NestedMap, unit::Units};
 
 /// Where a path leads: the files of one module, and the names left over inside them.
 #[derive(Debug)]
 pub(crate) struct Place<'a> {
-    pub(crate) files: Cow<'a, [u32]>,
+    pub(crate) files: Cow<'a, [FileId]>,
     pub(crate) rest: Vec<String>,
 }
 
 impl Place<'_> {
     /// Its file: `own`, when that is among them.
-    pub(crate) fn file(&self, own: u32) -> u32 {
+    pub(crate) fn file(&self, own: FileId) -> FileId {
         if self.files.contains(&own) { own } else { self.files[0] }
     }
 

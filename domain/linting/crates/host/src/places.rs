@@ -1,6 +1,6 @@
 use std::slice::Iter;
 
-use graph::{File, Graph};
+use graph::{File, FileId, Graph};
 use spec::{
     Path, Spec,
     layer::{self, Files, Instance},
@@ -23,10 +23,10 @@ impl Places {
         Self { files, instances }
     }
 
-    /// The layers the file at `at` among the graph's files is in, outermost first.
+    /// The layers the file `at` of the graph is in, outermost first.
     #[must_use]
-    pub fn of(&self, at: u32) -> &[Instance] {
-        &self.instances[at as usize]
+    pub fn of(&self, at: FileId) -> &[Instance] {
+        &self.instances[at.index()]
     }
 
     /// Where `path` is in the layers of `spec`: as a file of `graph`, its place here; a path

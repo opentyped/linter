@@ -13,7 +13,7 @@ use relative_path::RelativePath;
 
 use super::{Environment, Export, Resolution, Role, Site, Want};
 use crate::{
-    Name, Origin,
+    FileId, Name, Origin,
     module::{Modules, Place},
     package::Borders,
     symbol::Import,
@@ -78,7 +78,7 @@ fn declared(env: &Environment, place: &Place, node: DeclarationId) -> Resolution
 }
 
 /// What the files of `place`, `own` among them, pass on from others, each looked at once.
-fn passed_on(env: &Environment, own: u32, place: &Place) -> Resolution {
+fn passed_on(env: &Environment, own: FileId, place: &Place) -> Resolution {
     match Trail::default().follow(env, place) {
         Some(to) => Resolution::Reexport(own, Export::Declaration(to)),
         None => Resolution::reexport(own, Trail::default().passed(env, place)),
@@ -87,7 +87,7 @@ fn passed_on(env: &Environment, own: u32, place: &Place) -> Resolution {
 
 /// The file of the project `path`, imported at `site`, is by its path: from the directory of
 /// the file where the language says so, else by a name the project has for it.
-pub(crate) fn file(env: &Environment, site: Site, path: &lang::unit::Name) -> Option<u32> {
+pub(crate) fn file(env: &Environment, site: Site, path: &lang::unit::Name) -> Option<FileId> {
     let system = &site.language.definition.modules;
     let first = system.split(&path.text, &system.separator).into_iter().next()?;
     if system.home == Home::Directory && system.roots.contains_key(&first) {
@@ -122,7 +122,7 @@ impl<'a> Relay<'a> {
 /// Where a search through what files pass on was already.
 #[derive(Default)]
 pub(crate) struct Trail<'a> {
-    places: HashSet<(u32, Vec<String>)>,
+    places: HashSet<(FileId, Vec<String>)>,
     opened: HashSet<Import<'a>>,
 }
 
@@ -132,7 +132,7 @@ impl<'a> Trail<'a> {
     fn follow(&mut self, env: &Environment<'a>, place: &Place) -> Option<DeclarationId> {
         let units = env.units;
         for at in place.files.iter() {
-            let language = units.files[*at as usize].language.as_deref()?;
+            let language = units.files[at.index()].language.as_deref()?;
             if !self.places.insert((*at, place.rest.clone())) {
                 continue;
             }
@@ -192,7 +192,7 @@ impl<'a> Trail<'a> {
     fn passed(&mut self, env: &Environment<'a>, place: &Place) -> Vec<Origin> {
         let units = env.units;
         for at in place.files.iter() {
-            let Some(language) = units.files[*at as usize].language.as_deref() else { continue };
+            let Some(language) = units.files[at.index()].language.as_deref() else { continue };
             let rest = units.declared_as(*at, &place.rest);
             let Some((root, rest)) = deepest(env, *at, &rest) else { continue };
             if !self.places.insert((*at, place.rest.clone())) {
@@ -262,7 +262,7 @@ impl<'a> Trail<'a> {
 /// of that; nothing when all of it is declared there.
 fn deepest<'r>(
     env: &Environment,
-    at: u32,
+    at: FileId,
     rest: &'r [String],
 ) -> Option<(DeclarationId, &'r [String])> {
     let names: Vec<&str> = rest.iter().map(String::as_str).collect();

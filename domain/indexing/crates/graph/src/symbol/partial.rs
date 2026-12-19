@@ -8,7 +8,7 @@ use std::{
 };
 
 use super::{ArityMap, QualifiedMap};
-use crate::unit::Units;
+use crate::{FileId, unit::Units};
 
 /// Of each type written in several parts, all of them, by every one.
 pub(crate) struct PartialMap(HashMap<DeclarationId, Arc<[DeclarationId]>>);
@@ -18,13 +18,13 @@ impl PartialMap {
         units: Units,
         qualified: &QualifiedMap,
         arity: &ArityMap,
-        bound: impl Fn(u32) -> Option<usize>,
+        bound: impl Fn(FileId) -> Option<usize>,
     ) -> Self {
         let mut all = HashMap::new();
         for nodes in qualified.all().filter(|nodes| nodes.len() > 1) {
             let mut types: HashMap<_, Vec<DeclarationId>> = HashMap::new();
             let parts = |id: DeclarationId| {
-                let file = &units.files[units.file_of(id) as usize];
+                let file = &units.files[units.file_of(id).index()];
                 file.language.as_ref().is_some_and(|it| it.definition.modules.scope.parts)
             };
             for id in nodes.iter().copied().filter(|id| parts(*id)) {
@@ -53,9 +53,9 @@ impl PartialMap {
         &self,
         units: Units,
         nodes: &[DeclarationId],
-    ) -> (Vec<u32>, Option<DeclarationId>) {
+    ) -> (Vec<FileId>, Option<DeclarationId>) {
         let parts = nodes.iter().flat_map(|node| self.of(node));
-        let files: BTreeSet<u32> = parts.map(|node| units.file_of(*node)).collect();
+        let files: BTreeSet<FileId> = parts.map(|node| units.file_of(*node)).collect();
         let first = nodes.first().copied();
         let one = first.filter(|first| {
             files.len() == 1 || nodes.iter().all(|node| self.of(first).contains(node))
