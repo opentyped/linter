@@ -19,7 +19,8 @@ file, its path and its language are not in it: who holds a position says of what
 
 Each would fit under it without changing what is there: a column, counted in bytes or characters, beside a point's
 line; the table of where each line of a text starts, asked the line and column of a byte in a binary search (Go's
-`token.File`, and the `line-index` crate, the nearest published library: where a reader asks the line of many bytes
-of one text, as the spec does of each of its nodes, it would serve, and it is not in the cache, so it is not used);
+`token.File`, and the `line-index` crate, the nearest published library, which is not in the cache, so it is not
+used: it would serve where the line of many bytes of one text is asked, which `pack`'s `Text::line_of` answers by a
+table of its own and `spec`'s `Line::at` by counting the breaks before each node);
 a byte turned into a column in UTF-16, as the language server protocol counts it; a set of files laid end to end,
 each a base of positions (Go's `token.FileSet`); a run of lines cut from a text.
