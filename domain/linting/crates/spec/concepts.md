@@ -12,8 +12,9 @@ Each is a type of its own, in a file of its own named for it: `Line` in `line.rs
 and `lib.rs`, which only says what is in it. Two concepts are namespaces too, for what is of them: `layer::` (in
 `layer/`: `Level` and `UnknownLevel`, `Chain`, `Description`, `Claim`, `File`, `Files`, `Instance`, `Overlap`,
 `Vacancy`) and `rule::` (`rule/permission.rs`, `rule/check.rs`); `Layer` and `Rule` are named at the top of the
-crate as well. A document's `Node` (`node.rs`) and the lock's `DigestMap` (`digests.rs`) are used beyond the
-document and the lock, and are beside them.
+crate as well. A document's `Node` (`node.rs`) is used beyond the document, and is beside it. A lock's `DigestMap`
+is the one part that shares a file: it is the lock's `modules` table, in `lock.rs` with `Lock`, which alone holds
+it; arch's `pin` builds one for `Lock::new`.
 
 **Primitive values**
 
@@ -29,9 +30,9 @@ document and the lock, and are beside them.
 - `Section`: a kind of line at the top, in the order of the form: languages, rules, scopes, checks, layers.
 - `rule::Permission`: what a rule may run: a program and the words its arguments start with, as one text. Asked:
   `read(text)` (none when blank), `lets(program, arguments)`. The host runs a rule's commands by it.
-- `Quoted`: a text as KDL writes it, between quotes, with `"`, `\`, control characters, line breaks and what turns
-  the direction of text escaped. Every place that writes a KDL string writes it so: a module's line, `arch.accepted`,
-  and arch's `readdress`.
+- `Literal`: a KDL string literal: a text between quotes, with `"`, `\`, control characters, line breaks and what
+  turns the direction of text escaped, read back as the text it was. Every place that writes a KDL string writes
+  one: a module's line, a problem of `arch.accepted`, and the addresses arch's `replace` looks for.
 
 **Entities**
 
@@ -62,8 +63,8 @@ document and the lock, and are beside them.
   `language` and an `architect` line are each one; a rule has one. Asked: `read(node)`, its text, `line()`.
 - `Module`: a file of code the spec names by where it is, of one of two kinds (§5): a language (its address), a
   rule (its name and address). Answers for its own line. Asked: `keyword()`, `texts()`, `address()`, `anchors()`
-  (the keywords after whose last line it goes, in turn), and its line as text: `rule "uses" "<url>"`, through
-  `Quoted`.
+  (the keywords after whose last line it goes, in turn), and its line as text: `rule "uses" "<url>"`, each text a
+  `Literal`.
 - `layer::File`: a file to place, of one of two kinds (§5): `Plain`, or `Stem` (one with the directory of its stem).
   Answers for what may be claimed of it. Asked: `path()`, `stem()` (the directory it is one with, when it is),
   `claim(matches)` (the first of its claims, shortest first, whose path to try `matches`), `within(claim)` (the same
@@ -114,7 +115,7 @@ document and the lock, and are beside them.
 **Interfaces**
 
 - `Stored`: a file kept beside the spec in `arch/`: its path, read from its text (`FromStr`) and written as it
-  (`Display`). `Lock` is one, and so is arch's `Accepted`; arch's `Kept` reads and saves any of them alike.
+  (`Display`). `Lock` is one, and so is arch's `Accepted`; `Arch` reads and saves any of them alike (`read`, `save`).
 
 **Processes, the verbs**
 
@@ -143,9 +144,9 @@ Each layer uses only those below it; within a layer, none uses another. What eac
 
 | | concept (needs) |
 |-|-|
-| 0 | Line, Name, Path, Level, Section, Permission, Quoted, Stored: none |
+| 0 | Line, Name, Path, Level, Section, Permission, Literal, Stored: none |
 | 1 | Mistake (Line); Keyword (Section); Chain (Name); Claim (Path); DigestMap (Sha256); Glossary |
-| 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Quoted); Lock (Sha256, DigestMap, Stored) |
+| 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Literal); Lock (Sha256, DigestMap, Stored) |
 | 3 | Document (Node, Line, Mistake, Keyword); Address (Node, Line, Mistake); Description (Level, Node, Mistake); Files (File, Glob, Path); Scope (Globs, Node, Line, Mistake) |
 | 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
 | 5 | Rules (Rule, Name, Mistake); Layers (Layer, Claim, File, Files, Path, Chain, Instance, Overlap, Vacancy) |
@@ -164,9 +165,9 @@ Where a circle threatened, it was cut so:
   needs the layer asks `Layers.get(chain)`. A vacancy in `layer/` that held its `Layer` would be in a circle with
   `layer.rs`, which declares both.
 - `add` and `format` need only `Document`, never the spec.
-- A file that declares modules holds no type those modules use: `layer.rs`, `rule.rs`, `document.rs` and `lock.rs`
-  declare theirs, which use their siblings and nothing of them (`Permission` and `Check` know no rule, `Node` no
-  document); every other file is beside the others, declared by `lib.rs`.
+- A file that declares modules holds no type those modules use: `layer.rs` and `rule.rs` declare theirs, which use
+  their siblings and nothing of them (`Permission` and `Check` know no rule); every other file is beside the others,
+  declared by `lib.rs`. `Node` knows no document: `Document` gives nodes, and is beside it.
 
 ## 4. The main flows
 
@@ -350,8 +351,9 @@ Glossary.about(word):  points = those that have `word` in backticks, alone or as
 What the design said, and the code does not, and why:
 
 - **Modules of concepts** (`text`, `kdl`, `path`, `layer`, `spec`, `form`, `add`, `lock`, `words`): the crate is flat,
-  but for `layer::` and `rule::`, the namespaces of what is of a layer and of a rule, `document`, whose `Node` is a
-  part of the KDL document, and `lock/`. A module file that holds a type its children use is in a circle with them
+  but for `layer::` and `rule::`, the namespaces of what is of a layer and of a rule. A directory of one file is
+  refused (`tree`): `Node` is beside `Document`, and `DigestMap` is in `lock.rs`, not each in a directory of
+  its own. A module file that holds a type its children use is in a circle with them
   (`cycles "files"`), and a type named as its module (`path/path.rs`) is refused by the compiler's lints: so `Layer`
   is in `layer.rs` with its namespace, and `Layers`, which uses a layer, is beside it, not in it.
 - **`Draft`, and a `Spec` made of it**: one `Spec`. `Draft` named a manner of reading, not a thing: what is read is
@@ -376,7 +378,7 @@ What the design said, and the code does not, and why:
 - **`Lock.of`**: `Lock::new`. **`Glossary` is the head of `glossary.rs`**, as `about.rs` was; a point is its text.
 - **`add` between two line breaks where more follows the anchor on its line**: the code puts the line after the
   anchor, before what followed, which reads the same; it did so before.
-- **`Stored`, `DigestMap`, `Quoted`, `Vacancy`, `Claim`** were not designed: the reviewers asked for one interface of
+- **`Stored`, `DigestMap`, `Literal`, `Vacancy`, `Claim`** were not designed: the reviewers asked for one interface of
   the files of `arch/`, a map of digests is named by what it holds, a text written into KDL has one writer (the KDL
   library's own writes a text that could be a name bare, `rule uses …`, and a NUL as itself, which KDL refuses), a path
   of a layer where no file is is a thing its users hold, and what a layer may claim of a file is not yet the `Instance`

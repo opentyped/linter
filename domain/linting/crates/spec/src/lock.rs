@@ -1,4 +1,5 @@
 use std::{
+    collections::{BTreeMap, btree_map::Iter},
     fmt::{self, Display, Formatter},
     str::FromStr,
 };
@@ -7,7 +8,7 @@ use anyhow::{Context as _, Error};
 use hash::Sha256;
 use serde::{Deserialize, Serialize};
 
-use crate::{DigestMap, stored::Stored};
+use crate::stored::Stored;
 
 /// `arch.lock`: what a spec pins: its own SHA-256, and that of what each URL it names answered.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +58,38 @@ impl Display for Lock {
         // A SHA-256 and a map of them are always TOML.
         let Ok(toml) = toml::to_string(self) else { return Err(fmt::Error) };
         write!(f, "# Written by `linter lock`.\n{toml}")
+    }
+}
+
+/// The `modules` of a lock: the SHA-256 of what each URL answered, by URL, in the order of the URLs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct DigestMap(BTreeMap<String, Sha256>);
+
+impl DigestMap {
+    /// The SHA-256 of what `url` answered.
+    #[must_use]
+    pub fn get(&self, url: &str) -> Option<Sha256> {
+        self.0.get(url).copied()
+    }
+
+    /// Has `url` answer `digest`, unless it has one already.
+    pub fn keep(&mut self, url: &str, digest: Sha256) {
+        self.0.entry(url.to_owned()).or_insert(digest);
+    }
+
+    /// Each URL and its SHA-256, in the order of the URLs.
+    pub fn iter(&self) -> Iter<'_, String, Sha256> {
+        self.0.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a DigestMap {
+    type Item = (&'a String, &'a Sha256);
+    type IntoIter = Iter<'a, String, Sha256>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }
 

@@ -1,10 +1,11 @@
 use std::fmt::{self, Display, Formatter, Write as _};
 
-/// A text as KDL writes it: in quotes, and what may not stand there as itself escaped.
+/// A KDL string literal: a text between quotes, with what may not stand there as itself escaped, read back as it
+/// was.
 #[derive(Clone, Copy, Debug)]
-pub struct Quoted<'a>(pub &'a str);
+pub struct Literal<'a>(pub &'a str);
 
-impl Quoted<'_> {
+impl Literal<'_> {
     /// Whether KDL refuses `letter` as itself between quotes: a control character, a line break, or one that turns
     /// the direction of text.
     fn is_refused(letter: char) -> bool {
@@ -14,7 +15,7 @@ impl Quoted<'_> {
     }
 }
 
-impl Display for Quoted<'_> {
+impl Display for Literal<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_char('"')?;
         for letter in self.0.chars() {
@@ -35,14 +36,14 @@ impl Display for Quoted<'_> {
 mod tests {
     use kdl::KdlDocument;
 
-    use super::Quoted;
+    use super::Literal;
 
     #[test]
     fn every_character_comes_back_as_it_went() -> anyhow::Result<()> {
         let all: Vec<char> = (0..=u32::from(char::MAX)).filter_map(char::from_u32).collect();
         for part in all.chunks(0x4000) {
             let text: String = part.iter().collect();
-            let document = KdlDocument::parse(&format!("a {}", Quoted(&text)))?;
+            let document = KdlDocument::parse(&format!("a {}", Literal(&text)))?;
             let read = document.nodes()[0].entries()[0].value().as_string();
             assert_eq!(read, Some(text.as_str()), "{:x}", u32::from(part[0]));
         }
