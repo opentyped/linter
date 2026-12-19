@@ -1,12 +1,12 @@
 //! A comment, and what it is about.
 
-use position::Lines;
+use position::{Line, Lines};
 
 /// A comment of a file, and the lines it is about.
 #[derive(Clone, Debug)]
 pub struct Comment {
     /// The line it starts on.
-    pub line: u32,
+    pub line: Line,
     /// Its text, without what closes it (`*/`). What opens it is kept: the definition does not say
     /// it.
     pub text: String,

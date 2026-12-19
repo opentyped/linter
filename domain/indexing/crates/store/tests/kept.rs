@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Result;
 use graph::{DeclarationId, File, Graph, Kind, Mention, Name, Reference, Target};
-use position::Lines;
+use position::{Line, Lines};
 use rusqlite::Connection;
 use store::{Declaration, Directory, Document, Encoder, Fingerprint, Note, Snapshot, Store};
 
@@ -29,7 +29,7 @@ impl Encoder for Letters {
 
 fn node(id: u32, file: u32, kind: Kind, name: &str) -> graph::Declaration {
     let parent = (kind != Kind::File).then_some(DeclarationId::from(if file == 0 { 0 } else { 2 }));
-    let bare = lang::Declaration::bare(kind, name, Lines::one(id + 1));
+    let bare = lang::Declaration::bare(kind, name, Lines::one(Line::from(id + 1)));
     let declaration = lang::Declaration { parent, ..bare };
     graph::Declaration::new(declaration, id.into(), file, false)
 }
@@ -183,7 +183,8 @@ fn what_is_asked_is_answered() -> Result<()> {
     let (mut graph, texts) = code();
     // `bank.x` is of tests, and `save` calls something called `pay` that nobody says the type of.
     graph.files[0].test = true;
-    let mentions = [Mention { from: 1.into(), line: 2, name: "pay".to_owned(), called: true }];
+    let mentions =
+        [Mention { from: 1.into(), line: Line::from(2), name: "pay".to_owned(), called: true }];
     let snapshot = Snapshot {
         fingerprint: &fingerprint("first"),
         graph: &graph,

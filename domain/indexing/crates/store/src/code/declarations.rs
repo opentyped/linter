@@ -267,9 +267,9 @@ impl Declarations<'_> {
                 node.syntax.name.to_lowercase().into(),
                 qualified(graph, node).into(),
                 graph.signature(node).into(),
-                node.syntax.lines.first.into(),
-                node.syntax.lines.last.into(),
-                node.syntax.lead.into(),
+                u32::from(node.syntax.lines.first).into(),
+                u32::from(node.syntax.lines.last).into(),
+                u32::from(node.syntax.lead).into(),
                 node.test.into(),
                 is_implementing(node).into(),
             ]

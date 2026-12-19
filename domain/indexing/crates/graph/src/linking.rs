@@ -93,7 +93,14 @@ fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Optio
         Occurrence::Import(import) => (from.test || import.test, true),
         Occurrence::Reference(_) => (from.test, false),
     };
-    Some(Reference { from: from.id, line: occurrence.point().line, name, target, test, imported })
+    Some(Reference {
+        from: from.id,
+        line: occurrence.point().line.into(),
+        name,
+        target,
+        test,
+        imported,
+    })
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by
@@ -130,7 +137,7 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     let name = directory.join_normalized(path).into_string();
     let (name, target) = (Name::imported(name), lead.target(units));
     let test = units.declaration(*declaration).test;
-    Reference { from: *declaration, line: point.line, name, target, test, imported: true }
+    Reference { from: *declaration, line: point.line.into(), name, target, test, imported: true }
 }
 
 fn depends(

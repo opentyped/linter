@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use graph::{Comment, File};
-use position::Lines;
+use position::{Line, Lines};
 use spec::{Name, Rules};
 
 use super::fault::Fault;
@@ -75,7 +75,7 @@ impl<'a> Allow<'a> {
 
     /// Lets `finding` off when it is in its file, of a rule it names, and on its lines.
     pub(crate) fn let_off(&mut self, finding: &Finding) -> bool {
-        let here = finding.path == self.file.path && self.reaches(finding.line.map(u32::from));
+        let here = finding.path == self.file.path && self.reaches(finding.line);
         let named = self.rules.iter().copied().find(|rule| *rule == finding.rule);
         let Some(rule) = named.filter(|_| here) else { return false };
         self.reached.insert(rule);
@@ -83,7 +83,7 @@ impl<'a> Allow<'a> {
     }
 
     /// Whether it holds on `line`; what is on no line is the file's.
-    fn reaches(&self, line: Option<u32>) -> bool {
+    fn reaches(&self, line: Option<Line>) -> bool {
         match self.reach {
             Reach::File => true,
             Reach::Lines(lines) => line.is_some_and(|line| lines.holds(line)),
@@ -103,7 +103,7 @@ impl<'a> Allow<'a> {
 #[cfg(test)]
 mod tests {
     use graph::{Comment, File};
-    use position::Lines;
+    use position::{Line, Lines};
 
     use super::{Allow, Reach};
 
@@ -111,11 +111,18 @@ mod tests {
     fn its_word_ends_where_its_rules_start() {
         let file = File::default();
         let read = |text: &str| {
-            let comment = Comment { line: 1, text: text.to_owned(), about: Lines::one(1) };
+            let comment = Comment {
+                line: Line::from(1),
+                text: text.to_owned(),
+                about: Lines::one(Line::from(1)),
+            };
             Allow::read(&file, &comment).map(|allow| allow.reach)
         };
         assert_eq!(read("// linter:allow-file nesting, slim -- why"), Some(Reach::File));
-        assert_eq!(read("// linter:allow nesting -- why"), Some(Reach::Lines(Lines::one(1))));
+        assert_eq!(
+            read("// linter:allow nesting -- why"),
+            Some(Reach::Lines(Lines::one(Line::from(1))))
+        );
         assert!(read("// linter:allowed nesting").is_none());
         assert!(read("// linter:allow-filed nesting").is_none());
     }

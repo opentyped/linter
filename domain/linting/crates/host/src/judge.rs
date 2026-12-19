@@ -72,7 +72,7 @@ mod tests {
     use std::{collections::BTreeSet, path::PathBuf};
 
     use graph::{Comment, File, Graph};
-    use position::Lines;
+    use position::{Line, Lines};
 
     use super::judge;
     use crate::{contract, places::Places, repository::Repository, verdict::Verdict};
@@ -81,7 +81,11 @@ mod tests {
     fn nothing_lets_off_what_is_firm() -> anyhow::Result<()> {
         let spec = "rule \"x\" \"x.wasm\"\nx {\n    except \"src/**\" reason=\"as it was\"\n}\n";
         let allow = "// linter:allow x -- as it was";
-        let comment = Comment { line: 1, text: allow.to_owned(), about: Lines::one(2) };
+        let comment = Comment {
+            line: Line::from(1),
+            text: allow.to_owned(),
+            about: Lines::one(Line::from(2)),
+        };
         let mut graph = Graph::default();
         graph.files.push(File {
             path: "src/a.rs".to_owned(),

@@ -4,11 +4,13 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
+    iter,
     path::Path,
 };
 
 use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
+use position::Line;
 
 use crate::{File, Graph, text};
 
@@ -17,8 +19,8 @@ use crate::{File, Graph, text};
 pub struct Mention {
     /// The innermost declaration it is in.
     pub from: DeclarationId,
-    /// Its line, from 1.
-    pub line: u32,
+    /// Its line.
+    pub line: Line,
     /// The name.
     pub name: String,
     /// Whether it is called there.
@@ -43,12 +45,14 @@ impl Mention {
 /// Those in `file`, which says `text`, of `names`.
 fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<Mention> {
     // What is declared on a line, and what is known to be named there.
-    let mut known: HashSet<(u32, &str)> = HashSet::new();
+    let mut known: HashSet<(Line, &str)> = HashSet::new();
     for node in graph.declarations_of(file) {
         known.insert((node.syntax.lines.first, &node.syntax.name));
     }
-    for (line, to) in
-        graph.references_of(file).iter().filter_map(|it| Some((it.line, it.target.declaration()?)))
+    for (line, to) in graph
+        .references_of(file)
+        .iter()
+        .filter_map(|it| Some((Line::from(it.line), it.target.declaration()?)))
     {
         known.insert((line, &graph.declarations[to.index()].syntax.name));
     }
@@ -57,19 +61,19 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     // Those inside others come after them: the last that takes a line has it.
     let mut of = vec![DeclarationId::from(file.declarations.start); lines as usize + 1];
     for node in graph.declarations_of(file) {
-        of[node.syntax.lines.first.min(lines) as usize
-            ..=node.syntax.lines.last.min(lines) as usize]
-            .fill(node.id);
+        let (first, last) = (u32::from(node.syntax.lines.first), u32::from(node.syntax.lines.last));
+        of[first.min(lines) as usize..=last.min(lines) as usize].fill(node.id);
     }
     let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
-    for (line, written) in (1..).zip(text.lines()) {
+    let numbers = iter::successors(Some(Line::from(1)), |line| Some(line.next()));
+    for (line, written) in numbers.zip(text.lines()) {
         for (at, name) in ::text::names(written).filter(|(_, name)| names.contains(name)) {
             let rest = &written[at + name.len()..];
             if known.contains(&(line, name)) {
                 continue;
             }
             let called = rest.trim_start_matches('!').trim_start().starts_with('(');
-            let from = of[line as usize];
+            let from = of[u32::from(line) as usize];
             let one = || Mention { from, line, name: name.to_owned(), called };
             let before = found.entry((from, name)).or_insert_with(one);
             if called && !before.called {
@@ -83,10 +87,10 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
 /// `text`, where the comments of `file` are blank.
 fn uncommented(file: &File, text: &str) -> String {
     let starts: Vec<usize> =
-        std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+        iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect();
     let mut blank = text.to_owned();
     for comment in file.pieces.iter().filter(|it| it.shape == Shape::Comment) {
-        let Some(start) = starts.get(comment.lines.first as usize - 1) else { continue };
+        let Some(start) = starts.get(comment.lines.first.index()) else { continue };
         let Some(at) = text[*start..].find(comment.text.as_str()) else { continue };
         let own = start + at..start + at + comment.text.len();
         let spaces = text[own.clone()].bytes().map(|it| if it == b'\n' { '\n' } else { ' ' });

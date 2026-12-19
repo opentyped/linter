@@ -61,7 +61,12 @@ impl Mentions<'_> {
         clear(on, MentionColumn::Table)?;
         let row = |one: &graph::Mention| {
             let graph::Mention { from, line, name, called } = one;
-            [u32::from(*from).into(), (*line).into(), name.as_str().into(), (*called).into()]
+            [
+                u32::from(*from).into(),
+                u32::from(*line).into(),
+                name.as_str().into(),
+                (*called).into(),
+            ]
         };
         let columns =
             [MentionColumn::By, MentionColumn::Line, MentionColumn::Name, MentionColumn::Called];

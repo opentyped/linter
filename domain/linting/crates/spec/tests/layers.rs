@@ -1,6 +1,7 @@
 //! Where a file is among the layers of a spec, and what is wrong of layers against the files there are.
 
 use anyhow::Result;
+use position::Line;
 use spec::{
     Name, Path, Spec,
     layer::{Chain, File, Files},
@@ -110,7 +111,7 @@ fn the_layers_inside_a_chain_are_named_from_there() -> Result<()> {
     assert_eq!(inside(&["a"]), ["x", "y"]);
     assert_eq!(inside(&["q"]), Vec::<String>::new());
     let line = spec.layers().get(&chain(&["a", "y"])).map(|layer| layer.line().number());
-    assert_eq!(line, Some(4));
+    assert_eq!(line, Some(Line::from(4)));
     assert!(spec.layers().get(&chain(&["y"])).is_none());
     Ok(())
 }

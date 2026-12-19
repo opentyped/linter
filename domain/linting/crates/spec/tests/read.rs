@@ -1,6 +1,7 @@
 //! A spec, read: what each line means, or why it does not read, at its line.
 
 use anyhow::Result;
+use position::Line;
 use spec::{
     Layer, Spec,
     layer::{Description, Level},
@@ -68,7 +69,10 @@ fn checks_know_their_layers() -> Result<()> {
     let text = "rule \"r\" \"r.wasm\"\nlayer \"a\" \"a\" {\n layer \"b\" \"b\" {\n  r 1 x=#true { y }\n }\n}";
     let spec: Spec = text.parse()?;
     let check = &spec.checks()[0];
-    assert_eq!((check.chain().to_string(), check.line().number()), ("a/b".to_owned(), 4));
+    assert_eq!(
+        (check.chain().to_string(), check.line().number()),
+        ("a/b".to_owned(), Line::from(4))
+    );
     assert_eq!(check.setting().inside()[0].name(), "y");
     let described = |inside: &str| format!("layer \"a\" \"a\" {{ {inside} }}");
     for wrong in ["describe", "describe \" \"", "describe std", "describe a b \"c\""] {

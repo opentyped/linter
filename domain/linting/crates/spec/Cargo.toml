@@ -13,6 +13,7 @@ anyhow.workspace = true
 hash.workspace = true
 kdl.workspace = true
 path.workspace = true
+position.workspace = true
 relative-path.workspace = true
 serde.workspace = true
 setting.workspace = true

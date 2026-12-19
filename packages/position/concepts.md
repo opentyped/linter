@@ -9,9 +9,9 @@ file, its path and its language are not in it: who holds a position says of what
 
 | Concept | What it is | What it alone answers for | Holds | Can be asked | Needs |
 |---|---|---|---|---|---|
-| `Line` | a line of a text, counted from 1 | that it counts from 1, and is shown, sent and kept as its number | the number | `next()`; `index()`, from 0, among a text's lines; made from and turned into a `u32`; shown (`Display`) and serialized as it | `serde` |
-| `Lines` | a run of whole lines | that its first and last are both in it | first, last | `one(line)`; `count()`; `holds(line)` | — |
-| `Point` | a place in a text | — (data) | its line, its byte | — | — |
+| `Line` | a line of a text, counted from 1 | that it counts from 1, and is shown, sent and kept as its number | the number | `next()`; `previous()`, none before the first; `index()`, from 0, among a text's lines; made from and turned into a `u32`; shown (`Display`) and serialized as it | `serde` |
+| `Lines` | a run of whole lines | that its first and last are both in it | its first and last `Line` | `one(line)`; `count()`; `holds(line)` | `Line` |
+| `Point` | a place in a text | — (data) | its `Line`, its byte | — | `Line` |
 | `Span` | a run of bytes, its end not in it | that its end is not in it | start, end | `holds(byte)`; `ALL`, every byte; made from a `Range` | — |
 | `Spans` | runs of bytes, in the order they start | which of them holds what, each asked in a binary search | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is all in it; made from any number of spans (`FromIterator`) | `Span` |
 

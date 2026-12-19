@@ -1,13 +1,13 @@
 //! Something a file declares, and what is said of it.
 
-use position::{Lines, Span};
+use position::{Line, Lines, Span};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumString, IntoStaticStr, VariantArray};
 
 use super::Renumber;
 
 /// Something a file declares; the file is one too.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Declaration {
     /// The one it is declared in; none for a file.
     pub parent: Option<DeclarationId>,
@@ -19,7 +19,7 @@ pub struct Declaration {
     pub lines: Lines,
     /// The line it starts on with what is written right above it of it: its comments and
     /// attributes. Its first line where there are none.
-    pub lead: u32,
+    pub lead: Line,
     /// Whether it can be named from outside.
     pub public: bool,
     /// How much of it is test code.
@@ -34,7 +34,17 @@ impl Declaration {
     /// A `kind` called `name` on `lines`, of which nothing else is known: a manifest is one.
     #[must_use]
     pub fn bare(kind: Kind, name: &str, lines: Lines) -> Self {
-        Self { kind, name: name.to_owned(), lines, lead: lines.first, ..Self::default() }
+        Self {
+            parent: None,
+            kind,
+            name: name.to_owned(),
+            lines,
+            lead: lines.first,
+            public: false,
+            test: Test::default(),
+            signature: Signature::default(),
+            attributes: Vec::new(),
+        }
     }
 
     /// Whether all of it is test code.
@@ -45,7 +55,7 @@ impl Declaration {
 
     /// How many lines it has, but those of test code in it.
     #[must_use]
-    pub const fn size(&self) -> u32 {
+    pub fn size(&self) -> u32 {
         match self.test {
             Test::All => self.lines.count(),
             Test::Part(test) => self.lines.count().saturating_sub(test),

@@ -84,6 +84,6 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
 
 /// Where the lines of `span` are among `all` of them.
 fn range(span: Lines, all: usize) -> Range<usize> {
-    let end = (span.last as usize).min(all);
-    (span.first.max(1) as usize - 1).min(end)..end
+    let end = (u32::from(span.last) as usize).min(all);
+    span.first.index().min(end)..end
 }

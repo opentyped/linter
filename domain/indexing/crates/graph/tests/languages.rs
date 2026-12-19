@@ -111,7 +111,7 @@ fn declarations_are_the_same() -> Result<()> {
 fn a_declaration_starts_with_its_comments() -> Result<()> {
     for (language, graph) in graphs()? {
         let save = &node(&graph, "save")?.syntax;
-        assert_eq!(save.lead, save.lines.first - 1, "{language}");
+        assert_eq!(Some(save.lead), save.lines.first.previous(), "{language}");
     }
     Ok(())
 }

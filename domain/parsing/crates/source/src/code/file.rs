@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result};
 use lang::{Declaration, Language, Parser, Unit, unit::declaration::Kind};
 use packaging::Package;
-use position::Lines;
+use position::{Line, Lines};
 
 use crate::Root;
 
@@ -28,7 +28,9 @@ impl File {
     pub(crate) fn unread(path: String, test: bool, packages: &[Package]) -> Self {
         let package = packages.iter().find(|package| package.path == path);
         let name = package.map(|package| package.manifest.name.as_deref().unwrap_or_default());
-        let node = name.map(|name| Declaration::bare(Kind::File, name, Lines::default()));
+        // On no line, before the first: nothing of it is read.
+        let nowhere = Lines::one(Line::from(0));
+        let node = name.map(|name| Declaration::bare(Kind::File, name, nowhere));
         let unit = Unit { declarations: node.into_iter().collect(), ..Unit::default() };
         Self { path, test, unit, ..Self::default() }
     }
@@ -48,7 +50,7 @@ impl File {
         parser: &mut Parser,
     ) -> Result<Self> {
         if root.directory.join(&path).is_symlink() {
-            let unit = Unit { error: Some(0), ..Unit::default() };
+            let unit = Unit { error: Some(Line::from(0)), ..Unit::default() };
             return Ok(Self { path, test, unit, ..Self::default() });
         }
         let code = String::from_utf8_lossy(&root.read(&path)?).into_owned();

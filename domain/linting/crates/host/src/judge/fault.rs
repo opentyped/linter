@@ -47,7 +47,7 @@ impl<'a> Fault<'a> {
         let stop = |file: &'a File| {
             // At 0, none of it parses.
             let line = file.broken?;
-            Some(Self::ParseStop { path: &file.path, line: (line > 0).then(|| Line::from(line)) })
+            Some(Self::ParseStop { path: &file.path, line: (u32::from(line) > 0).then_some(line) })
         };
         graph.files.iter().filter_map(stop).collect()
     }
@@ -203,7 +203,7 @@ impl<'a> Fault<'a> {
 
 /// That `message` is wrong with `comment`, a `linter:allow` comment of `file`.
 fn wrong(file: &File, comment: &Comment, message: impl Into<String>) -> Finding {
-    let line = Some(Line::from(comment.line));
+    let line = Some(comment.line);
     Finding::new("allow", &file.path, line, message)
         .hint("linter:allow <rule> -- <why>, or remove it")
 }

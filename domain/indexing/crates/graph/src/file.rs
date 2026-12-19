@@ -3,6 +3,7 @@
 use std::{ops::Range, sync::Arc};
 
 use lang::{Comment, Language, Piece};
+use position::Line;
 
 /// A file of the project.
 #[derive(Clone, Debug, Default)]
@@ -15,7 +16,7 @@ pub struct File {
     pub test: bool,
     /// The line of the first part that did not parse, and is missing from the graph; none when all
     /// did.
-    pub broken: Option<u32>,
+    pub broken: Option<Line>,
     /// Its declarations, itself first; none when nothing is known of it.
     pub declarations: Range<u32>,
     /// Its code, in source order.

@@ -1,6 +1,6 @@
 //! A file's text, and where a node of its tree is in it.
 
-use position::{Lines, Point};
+use position::{Line, Lines, Point};
 use tree_sitter::Node;
 
 /// The text of a file.
@@ -44,19 +44,19 @@ impl<'a> Text<'a> {
 
     /// All its lines; one where it has none.
     pub(crate) fn lines(self) -> Lines {
-        Lines { first: 1, last: self.text.lines().count().max(1) as u32 }
+        Lines { first: Line::from(1), last: Line::from(self.text.lines().count().max(1) as u32) }
     }
 }
 
 /// Where `node` starts.
 pub(crate) fn point(node: Node) -> Point {
-    Point { line: node.start_position().row as u32 + 1, byte: node.start_byte() }
+    Point { line: Line::from(node.start_position().row as u32 + 1), byte: node.start_byte() }
 }
 
 /// The lines from `node` to the end of `last`: what ends with a line's break ends on that line.
 pub(crate) fn lines(node: Node, last: Node) -> Lines {
-    let first = node.start_position().row as u32 + 1;
+    let first = Line::from(node.start_position().row as u32 + 1);
     let end = last.end_position();
-    let last = if end.column == 0 { end.row } else { end.row + 1 };
-    Lines { first, last: (last as u32).max(first) }
+    let last = Line::from(if end.column == 0 { end.row } else { end.row + 1 } as u32);
+    Lines { first, last: last.max(first) }
 }

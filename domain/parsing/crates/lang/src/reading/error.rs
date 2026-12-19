@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use position::Line;
 use tree_sitter::{Node, Tree};
 
 use super::Matches;
@@ -9,7 +10,7 @@ use crate::{definition::Capture, text::point};
 
 /// The line of the first part of `tree` that did not parse, the innermost; where all did, of the
 /// first syntax `matches` say the grammar took for what it is not.
-pub(crate) fn error(tree: &Tree, matches: &Matches) -> Option<u32> {
+pub(crate) fn error(tree: &Tree, matches: &Matches) -> Option<Line> {
     // What a pattern knows by a `@_name` is no mistake of the grammar.
     let known = matches.captures().filter(|(_, capture, _)| *capture == Capture::Own);
     let known: HashSet<usize> = known.map(|(.., node)| node.id()).collect();
@@ -21,7 +22,7 @@ pub(crate) fn error(tree: &Tree, matches: &Matches) -> Option<u32> {
 }
 
 /// The line of the first thing in `node` that did not parse.
-fn unparsed(node: Node) -> Option<u32> {
+fn unparsed(node: Node) -> Option<Line> {
     if !node.has_error() {
         return None;
     }

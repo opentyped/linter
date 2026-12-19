@@ -96,7 +96,7 @@ impl<'a> Subject<'a> {
         if one.kind == Kind::File {
             return Ok(String::new());
         }
-        let lines = Lines { first: one.lead.into(), last: one.span.last.into() };
+        let lines = Lines { first: one.lead, last: one.span.last };
         Ok(format!("{}\n", self.index.root.lines(&one.path, lines)?))
     }
 
@@ -108,7 +108,7 @@ impl<'a> Subject<'a> {
     /// When there is none, or the index cannot be read.
     pub(crate) fn like(&self, max: usize) -> Result<Vec<Declaration>> {
         let one = &self.declaration;
-        let lines = Lines { first: one.span.first.into(), last: one.span.last.into() };
+        let lines = Lines { first: one.span.first, last: one.span.last };
         let text = self.index.root.lines(&one.path, lines)?.text();
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();

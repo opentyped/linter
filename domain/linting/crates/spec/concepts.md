@@ -17,8 +17,8 @@ document and the lock, and are beside them.
 
 **Primitive values**
 
-- `Line`: where in the text of a spec a line is, counted from 1; it shows itself as `arch.spec:2`. Asked: `at(text,
-  offset)`, `number()`.
+- `Line`: where in the text of a spec a line is: a `position::Line` of that text, which it shows as `arch.spec:2`.
+  Asked: `at(text, offset)`, `number()`: that `position::Line`.
 - `Name`: what a rule or a layer is called by. Asked: its text.
 - `Path`: a place in the repository from the root, its names apart by `/`; the empty path is the root. Asked:
   `directories()` (those it is in, shortest first), `below(directory)`, `join(path)`, `stem()` (the last name less

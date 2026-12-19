@@ -16,6 +16,8 @@ pub use self::{
     comment::Comment, exports::ExportMap, include::Include, links::Links, locals::LocalMap,
     name::Name, renumber::Renumber,
 };
+use position::Line;
+
 use crate::{Declaration, Piece};
 
 /// What one file says. A declaration, a piece of code and what is named are known by their
@@ -39,7 +41,7 @@ pub struct Unit {
     /// Its comments, in the order they start.
     pub comments: Vec<Comment>,
     /// The line of the first part of it that did not parse.
-    pub error: Option<u32>,
+    pub error: Option<Line>,
 }
 
 impl Renumber for Unit {

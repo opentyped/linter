@@ -1,6 +1,6 @@
 //! A file's declarations while it is read.
 
-use position::Span;
+use position::{Line, Span};
 use std::collections::{HashMap, HashSet};
 
 use tree_sitter::Node;
@@ -162,13 +162,13 @@ impl Declarations {
         let comments = matches.captured(Capture::Shape(Shape::Comment));
         let alone = comments.filter(|(_, comment)| text.starts_line(*comment));
         // The first line of each, by its last.
-        let above: HashMap<u32, u32> = alone
+        let above: HashMap<Line, Line> = alone
             .map(|(_, comment)| lines(comment, comment))
             .map(|lines| (lines.last, lines.first))
             .collect();
         for one in &mut self.all[1..] {
             let lead = &mut one.declaration.lead;
-            while let Some(first) = lead.checked_sub(1).and_then(|line| above.get(&line)) {
+            while let Some(first) = lead.previous().and_then(|line| above.get(&line)) {
                 *lead = *first;
             }
         }

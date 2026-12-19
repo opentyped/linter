@@ -1,14 +1,17 @@
 //! Some lines of a text.
 
-use std::fmt::{self, Display, Formatter};
+use std::{
+    fmt::{self, Display, Formatter},
+    iter,
+};
 
-use position::Lines;
+use position::{Line, Lines};
 
 /// Some whole lines of a text, one after another.
 #[derive(Debug)]
 pub struct Excerpt {
-    /// The number of the first, from 1.
-    first: u32,
+    /// The first.
+    first: Line,
     /// Each of them, without its break.
     lines: Vec<String>,
 }
@@ -16,9 +19,9 @@ pub struct Excerpt {
 impl Excerpt {
     /// The `lines` of `text`: those it has, where they go past its end.
     pub(crate) fn of(text: &str, lines: Lines) -> Self {
-        let first = lines.first.max(1);
-        let count = lines.last.saturating_sub(first - 1) as usize;
-        let taken = text.lines().skip(first as usize - 1).take(count);
+        let first = lines.first.max(Line::from(1));
+        let count = u32::from(lines.last).saturating_sub(first.index() as u32) as usize;
+        let taken = text.lines().skip(first.index()).take(count);
         Self { first, lines: taken.map(str::to_owned).collect() }
     }
 
@@ -32,7 +35,8 @@ impl Excerpt {
 /// Each line after its number and a tab, one on a line.
 impl Display for Excerpt {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        for (at, line) in (self.first..).zip(&self.lines) {
+        let numbers = iter::successors(Some(self.first), |at| Some(at.next()));
+        for (at, line) in numbers.zip(&self.lines) {
             if at > self.first {
                 f.write_str("\n")?;
             }

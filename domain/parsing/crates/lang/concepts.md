@@ -6,7 +6,7 @@ that differs between languages is in the definition, as data. No language is cod
 
 ## 1. The concepts
 
-Lines are counted from 1, bytes from 0. "Gives" means "returns", "or none" means an `Option`, and every list keeps
+Lines are counted from 1, each a `position::Line`, bytes from 0. "Gives" means "returns", "or none" means an `Option`, and every list keeps
 source order.
 
 ### A file's text (module `text`, layer 0)
@@ -279,7 +279,7 @@ reading::read:
     exports; namespaces (each in the one before where Home is Nothing, else only the first; `reading::namespaces`);
         test modules (those test_code holds)
     comments: each @comment, trimmed, without the closing; beside code it is about its line, else from it to the
-        end of the next sibling that is no attribute of the same declaration (`Lines::of`), else its own line
+        end of the next sibling that is no attribute of the same declaration (`text::lines`), else its own line
     error: the line of the first and innermost node that did not parse; where all did, of the first @broken
         that no @_x knows
 
@@ -345,9 +345,9 @@ Where the code departs from what was designed first, and why:
   declare, and test code is the `Spans` of it, which reach what is no declaration too (an import, a module in a file
   of its own). "Mark" has one meaning in the code, the punctuation a name is written between (the file's `marks`);
   what stands before a declaration is an annotation.
-- The places in a file's text are `lang::text`'s, not the root's: a span or a line is of a text, not of a language.
+- The places in a file's text are `position`'s, not the root's: a span or a line is of a text, not of a language.
   `Text` is a file's text alone, with no language, for the module would otherwise stand on the language, which
-  stands on the unit, which stands on `text`: reading hands the steps the definition beside it, and the marks a name
+  stands on the unit: reading hands the steps the definition beside it, and the marks a name
   is written between are taken off by the `Query` that says them.
 - A `Comment` is a part of the unit, given at the root with the unit's other entities; the `linter:allow` syntax is
   the host's judge's, which alone lets findings off. `Capture` is the query's, in `definition/capture.rs`, and the

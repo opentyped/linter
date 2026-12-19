@@ -3400,6 +3400,7 @@ dependencies = [
  "hash",
  "kdl",
  "path",
+ "position",
  "relative-path",
  "serde",
  "setting",

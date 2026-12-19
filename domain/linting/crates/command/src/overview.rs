@@ -116,7 +116,7 @@ impl Overview {
 /// How many lines `file` of `graph` has: where its first node, the file itself, ends. Of what no language reads, none
 /// are known.
 fn lines(graph: &Graph, file: &File) -> usize {
-    graph.declarations_of(file).first().map_or(0, |node| node.syntax.lines.last as usize)
+    graph.declarations_of(file).first().map_or(0, |node| u32::from(node.syntax.lines.last) as usize)
 }
 
 /// The layers of each file and of each it names, test code left out, as `places` has them: as the rule `uses` sees

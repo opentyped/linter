@@ -14,6 +14,12 @@ impl Line {
         Self(self.0 + 1)
     }
 
+    /// The one before it; none before the first.
+    #[must_use]
+    pub fn previous(self) -> Option<Self> {
+        (self.0 > 1).then(|| Self(self.0 - 1))
+    }
+
     /// Where it is among the lines of a text, the first being at 0.
     #[must_use]
     pub fn index(self) -> usize {
