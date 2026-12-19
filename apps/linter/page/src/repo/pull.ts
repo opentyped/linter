@@ -1,7 +1,7 @@
 // The files other packages pull on harder than their own does.
 
 import type { File, Repo } from ".";
-import { tally } from "./tie";
+import { tally } from "./neighbor";
 
 /** A file that another package uses more than its own has to do with it. */
 export type Pull = { file: File; by: string; count: number; own: number };

@@ -14,8 +14,8 @@ import { Problems } from "./panel/problem";
 import { Pulls } from "./panel/pull";
 import { Search } from "./panel/search";
 import type { File, Problem, Repo } from "./repo";
+import type { Neighbor } from "./repo/neighbor";
 import { check, load } from "./repo/read";
-import type { Tie } from "./repo/tie";
 import { hues, theme } from "./theme";
 
 export function App() {
@@ -108,8 +108,8 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
   };
   const files = file ? [file] : (box?.files ?? null);
   // A package has a box of its own, or one in each cluster its files are in.
-  const openPackage = (tie: Tie) => {
-    const found = home(layout.boxes, tie.files);
+  const openPackage = (neighbor: Neighbor) => {
+    const found = home(layout.boxes, neighbor.files);
     if (found) onSelect(found.key);
   };
   return (
@@ -117,7 +117,7 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
       {file ? (
         <About file={file} onSelect={open} />
       ) : box ? (
-        <Inside box={box} onSelect={open} onTie={openPackage} />
+        <Inside box={box} onSelect={open} onNeighbor={openPackage} />
       ) : by === "package" ? (
         <Layers {...{ layout, onSelect }} />
       ) : (
