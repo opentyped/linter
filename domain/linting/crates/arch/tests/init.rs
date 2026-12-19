@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Catalog};
+use arch::{Arch, catalog::Catalog};
 use download::Cache;
 use git2::Repository;
 use serde_json::{Value, json};

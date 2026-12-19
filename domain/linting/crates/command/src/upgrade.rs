@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Catalog};
+use arch::{Arch, catalog::Catalog};
 use download::Cache;
 use spec::{Module, Spec};
 

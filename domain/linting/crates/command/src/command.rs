@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use anyhow::Result;
-use arch::{Arch, Catalog};
+use arch::{Arch, catalog::Catalog};
 use clap::Subcommand;
 use download::Cache;
 use host::Trust;

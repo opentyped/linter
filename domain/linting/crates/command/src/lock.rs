@@ -1,7 +1,7 @@
 //! Locking a spec: every module it names is pinned by its SHA-256.
 
 use anyhow::Result;
-use arch::{Arch, Catalog};
+use arch::{Arch, catalog::Catalog};
 use spec::Lock;
 
 /// Locks the spec of `arch` as it is: what was locked already stays so, and what is of the release is as it was
