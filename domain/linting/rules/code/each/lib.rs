@@ -12,9 +12,9 @@
 mod expect;
 mod name;
 mod param;
-mod pattern;
 mod requirement;
 mod select;
+mod template;
 
 use requirement::Requirement;
 use sdk::{Area, Filter, Programs, Repository, Setting, Verdict, declaration::Kind};
