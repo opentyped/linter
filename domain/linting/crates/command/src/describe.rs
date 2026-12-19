@@ -5,8 +5,8 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use arch::{
-    Arch, Catalog, Linter,
-    catalog::{Entry, Example},
+    Arch, Linter,
+    catalog::{Catalog, Entry, Example},
 };
 use download::Cache;
 use serde::{Serialize, Serializer, ser::SerializeStruct as _};
