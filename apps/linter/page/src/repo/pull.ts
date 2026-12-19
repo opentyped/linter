@@ -1,13 +1,14 @@
-// A file used more by another package than by its own.
+// The files other packages pull on harder than their own does.
 
 import type { File, Repo } from ".";
 import { tally } from "./tie";
 
 /** A file that another package uses more than its own has to do with it. */
-export type Stray = { file: File; by: string; count: number; own: number };
+export type Pull = { file: File; by: string; count: number; own: number };
 
-export function strays(repo: Repo): Stray[] {
-  const strays = repo.files.flatMap((file): Stray[] => {
+/** The files other packages pull on, the hardest pull first. */
+export function pulls(repo: Repo): Pull[] {
+  const pulls = repo.files.flatMap((file): Pull[] => {
     const others = tally(
       file.usedBy.filter((link) => link.sure && !link.file.test && link.file.home !== file.home),
     );
@@ -18,5 +19,5 @@ export function strays(repo: Repo): Stray[] {
       ? [{ file, by: most.name, count: most.count, own }]
       : [];
   });
-  return strays.sort((a, b) => b.count - b.own - (a.count - a.own));
+  return pulls.sort((a, b) => b.count - b.own - (a.count - a.own));
 }

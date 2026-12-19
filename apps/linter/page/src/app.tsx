@@ -11,8 +11,8 @@ import { Clusters } from "./panel/cluster";
 import { About } from "./panel/file";
 import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
+import { Pulls } from "./panel/pull";
 import { Search } from "./panel/search";
-import { Strays } from "./panel/stray";
 import type { File, Problem, Repo } from "./repo";
 import { check, load } from "./repo/read";
 import type { Tie } from "./repo/tie";
@@ -98,7 +98,10 @@ type BesideProps = Picked & {
   onSelect: (to: string) => void;
 };
 
-/** The map in words, or what is looked at; then what is wrong there, and what strays. */
+/**
+ * The map in words, or what is looked at; then what is wrong there, and the files other packages
+ * pull on.
+ */
 function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps) {
   const open = (file: File | null) => {
     onSelect(file?.path ?? "");
@@ -121,7 +124,7 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
         <Clusters repo={repo} onSelect={open} />
       )}
       <Problems problems={problems} files={files} onSelect={onSelect} />
-      <Strays repo={repo} files={files} onSelect={open} />
+      <Pulls repo={repo} files={files} onSelect={open} />
     </>
   );
 }
