@@ -16,7 +16,7 @@ mod store;
 
 pub use code::{
     Declaration, Declarations, Dependents, Directory, File, Files, Fingerprint, Mention, Mentions,
-    Reference, References, Span, declaration, dependents, reference,
+    Reference, References, declaration, dependents, reference,
 };
 pub use embedding::Encoder;
 pub use note::Note;

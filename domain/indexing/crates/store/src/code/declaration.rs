@@ -1,7 +1,7 @@
 //! Something declared, what it is known by, and it with all it holds.
 
 use graph::Kind;
-use position::Line;
+use position::Lines;
 use rusqlite::{
     Row,
     types::{FromSql, FromSqlResult, Type, ValueRef},
@@ -12,7 +12,7 @@ use sea_query::{
 };
 use strum::VariantArray as _;
 
-use super::{FileColumn, Span, line};
+use super::{FileColumn, line};
 
 /// Something declared: a file, a type, a function.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,10 +30,9 @@ pub struct Declaration {
     /// It in one line: what it takes and returns.
     pub signature: String,
     /// Its first and last line.
-    pub span: Span,
-    /// The line it starts on with the comments and attributes right above it; its first where
-    /// there are none.
-    pub lead: Line,
+    pub lines: Lines,
+    /// The lines it is shown on: its own, and the comments and attributes right above it.
+    pub shown: Lines,
     /// Whether it is test code.
     pub test: bool,
 }
@@ -45,14 +44,14 @@ impl Declaration {
     /// Where it is: its path, and its first line.
     #[must_use]
     pub fn place(&self) -> String {
-        format!("{}:{}", self.path, self.span.first)
+        format!("{}:{}", self.path, self.lines.first)
     }
 
     /// Whether `other` is in it.
     #[must_use]
     pub fn holds(&self, other: &Self) -> bool {
         // Of two on the same lines, the one that comes later is in the other.
-        self.id < other.id && self.path == other.path && self.span.holds(other.span)
+        self.id < other.id && self.path == other.path && self.lines.holds(other.lines)
     }
 
     /// The columns it is read from, of the tables that are called `declaration` and `file` in a query, as
@@ -82,6 +81,7 @@ impl Declaration {
         let kind: String = row.get(at + 2)?;
         let wrong =
             |error| rusqlite::Error::FromSqlConversionFailure(at + 2, Type::Text, Box::new(error));
+        let lines = Lines { first: line::read(row, at + 6)?, last: line::read(row, at + 7)? };
         Ok(Self {
             id: row.get(at)?,
             path: row.get(at + 1)?,
@@ -89,9 +89,9 @@ impl Declaration {
             name: row.get(at + 3)?,
             qualified: row.get(at + 4)?,
             signature: row.get(at + 5)?,
-            span: Span { first: line::read(row, at + 6)?, last: line::read(row, at + 7)? },
+            lines,
             test: row.get(at + 8)?,
-            lead: line::read(row, at + 9)?,
+            shown: Lines { first: line::read(row, at + 9)?, last: lines.last },
         })
     }
 }
