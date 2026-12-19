@@ -1,5 +1,5 @@
-use super::{Id, Lead, Param};
-use crate::Symbol;
+use super::{Id, Param};
+use crate::{Symbol, reference::Resolution};
 
 /// What a declaration says beside its name: what it takes and gives, what it is a member of and implements,
 /// and its attributes.
@@ -16,11 +16,11 @@ pub struct Signature {
     pub owner: Option<Id>,
     /// What it is by declaring it, as written: the trait of an `impl`, a class it extends.
     pub implements: Vec<String>,
-    /// Where the type it is written for leads: of an `impl`, the type its name says; of a method
+    /// What the type it is written for resolves to: of an `impl`, the type its name says; of a method
     /// written outside its type, its receiver's.
-    pub receiver: Option<Lead>,
-    /// Of an `impl`, where each of `implements` leads, in its order.
-    pub implemented: Vec<Lead>,
+    pub receiver: Option<Resolution>,
+    /// Of an `impl`, what each of `implements` resolves to, in its order.
+    pub implemented: Vec<Resolution>,
     /// Its attributes, as written: `deprecated(since = "1")`.
     pub attributes: Vec<String>,
 }

@@ -2,20 +2,18 @@
 
 mod id;
 mod kinds;
-mod lead;
 mod param;
 mod signature;
 mod span;
 
 pub use id::Id;
 pub use kinds::Kinds;
-pub use lead::Lead;
 pub use param::Param;
 pub use signature::Signature;
 pub use span::Span;
 
 pub use crate::contract::code::Kind;
-use crate::{Line, Path, Symbol, contract::code};
+use crate::{Line, Path, Symbol, contract::code, reference::Resolution};
 
 /// Something a file declares, the file itself among them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,8 +40,8 @@ impl From<code::Declaration> for Declaration {
             makes: told.makes.map(Symbol::from),
             owner: told.owner.map(Id::new),
             implements: told.implements,
-            receiver: told.receiver.map(Lead::from),
-            implemented: told.implemented.into_iter().map(Lead::from).collect(),
+            receiver: told.receiver.map(Resolution::from),
+            implemented: told.implemented.into_iter().map(Resolution::from).collect(),
             attributes: told.attributes,
         };
         Self {
