@@ -2,7 +2,7 @@
 
 use path::Glob;
 
-use crate::{Finding, Path, glob};
+use crate::{Finding, Path};
 
 /// Which of some files a rule looks at: globs of paths joined by `|`, or all of them. A glob that is no path
 /// takes nothing, and is a fault of the spec.
@@ -42,18 +42,27 @@ fn unmatched(glob: &Glob, paths: &[Path]) -> Option<Finding> {
         return None;
     }
     let found = Finding::unmatched(&glob.to_string());
-    let anywhere = glob::anywhere(glob)
-        .filter(|anywhere| paths.iter().any(|path| anywhere.matches(path.text())));
+    let anywhere =
+        anywhere(glob).filter(|anywhere| paths.iter().any(|path| anywhere.matches(path.text())));
     Some(match anywhere {
         Some(anywhere) => found.hint(format!("`{anywhere}` is in every directory")),
         None => found,
     })
 }
 
+/// `glob` in every directory, `**/` before it, when it is one in no directory of its own.
+fn anywhere(glob: &Glob) -> Option<Glob> {
+    let text = glob.as_str();
+    if text.contains('/') {
+        return None;
+    }
+    format!("**/{text}").parse().ok()
+}
+
 /// Its globs, each trimmed; none takes all.
 impl From<Option<String>> for Filter {
     fn from(globs: Option<String>) -> Self {
-        let read = |text: &str| glob::read(text).map_err(Finding::of_spec);
+        let read = |text: &str| crate::path::read(text).map_err(Finding::of_spec);
         Self(globs.map(|globs| globs.split('|').map(str::trim).map(read).collect()))
     }
 }

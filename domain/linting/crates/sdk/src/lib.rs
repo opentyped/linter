@@ -30,7 +30,6 @@ pub mod dependency;
 pub mod file;
 mod filter;
 mod finding;
-mod glob;
 mod languages;
 pub mod layer;
 pub mod manifest;
