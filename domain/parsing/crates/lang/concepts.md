@@ -16,7 +16,7 @@ They are read as `lang::text::Lines`.
 
 | Name | What it is | Holds | Asked |
 |---|---|---|---|
-| `Text` | a file's text (the crate's own) | the text | `text(node)`; `flat(node)`: on one line; `called(call, arguments)`: what a call calls; `starts_line(node)`; `lines()`: all its lines, one where it has none |
+| `Text` | a file's text (the crate's own) | the text | `text(node)`; `flat(node)`: on one line, by `text::flat`; `called(call, arguments)`: what a call calls; `starts_line(node)`; `lines()`: all its lines, one where it has none |
 | `Point` | a place in a text | line, byte | made `from` a syntax node: where it starts |
 | `Span` | a run of bytes | start, end | `holds(byte)`; `ALL` |
 | `Spans` | runs of bytes, in the order they start (the crate's own) | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is in it |

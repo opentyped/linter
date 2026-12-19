@@ -2,8 +2,8 @@
 
 What Rust's `str` and Go's `strings` would have, and have not, for text as code writes it: the words of a name, how
 a name is written, the names in a text, a term said by itself, a name inside another, a text cut outside its
-groups, and a text shortened to whole lines. The rules that judge names ask it, and so do reading imports, linking
-code, search, and an answer too long for an agent.
+groups, a text on one line, and a text shortened to whole lines. The rules that judge names ask it, and so do
+reading imports, linking code, search, and an answer too long for an agent.
 
 ## What it is given
 
@@ -13,7 +13,8 @@ Text, and nothing else: no disk, no clock, no setting. The same question has the
 - **The name of a case**, as a spec writes it: `snake`, `kebab`, `camel`, `pascal`, `upper`.
 - **A text and a term** looked for in it: a line of code, `git`, `.json`.
 - **A qualified name**, a name, and the separator of their language: `serde::de`, `serde`, `::`.
-- **A text with groups**: `a::{b, c as d}`, with the marks that open, part and close them.
+- **A text with groups**: `a::{b, c as d}`, with the mark that parts it and the pairs of marks that open and close
+  its groups: `,`, and `<` with `>`, `(` with `)`.
 - **A text and a number of bytes** it is to fit in: an answer, and 40,000.
 
 ## What it gives back
@@ -24,6 +25,7 @@ Text, and nothing else: no disk, no clock, no setting. The same question has the
 - Whether a text says a term by itself.
 - Whether a qualified name is a name or something in it.
 - The parts of a text between its marks outside every group.
+- A text on one line.
 - The longest head of a text in whole lines within a number of bytes, and how many lines are left after it.
 
 ## Rules
@@ -49,7 +51,11 @@ if any, may be in no name: `git` is said in `run git add`, not in `digit` nor in
 not in `package.json`. Capitals count.
 
 **Groups.** A text is cut at each mark that parts, where it is outside every group: `a.{b, c}, d` at `,` with `{`
-and `}` is `a.{b, c}` and ` d`. What a group holds is what is before its close, cut so at the close itself.
+and `}` is `a.{b, c}` and ` d`. What a group holds is what is before its close, cut so at the close itself. Groups of
+several pairs are counted as one depth, whatever pair opens or closes: `K, Map<(A, B)>, V` at `,` is three parts.
+
+**One line.** A text on one line is its words apart by white space, the ends of lines too, joined by one space, with
+none before or after them: `fn a(\n    b: u8,\n)` is `fn a( b: u8, )`.
 
 **Shortening.** A text within its bytes is all of it, with no line left. One longer is cut at the end of its last
 line within them, the end of the line not kept, and the lines left after it that are not empty are counted:

@@ -71,16 +71,8 @@ impl ModuleSystem {
     pub fn arity(&self, name: &str) -> Option<usize> {
         let start = self.spelling.generics.as_ref().filter(|_| self.scope.types.arity)?;
         let Some((_, rest)) = name.split_once(start.as_str()) else { return Some(0) };
-        let mut depth = 0;
-        let parts = rest.chars().filter(|letter| {
-            match letter {
-                '<' | '(' | '[' => depth += 1,
-                '>' | ')' | ']' => depth -= 1,
-                _ => {}
-            }
-            *letter == ',' && depth == 0
-        });
-        Some(parts.count() + 1)
+        // The `>` that closes them is in `rest`, and parts nothing.
+        Some(text::parts(rest, ',', &[('<', '>'), ('(', ')'), ('[', ']')]).count())
     }
 
     /// The parts of `path`, which `joint` joins. Where that is a root too, each one `path`
@@ -177,4 +169,19 @@ pub(crate) enum Naming {
     /// What the imported file's `@namespace` says. The file's word is `inside`.
     #[serde(rename = "inside")]
     Declared,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ModuleSystem;
+
+    #[test]
+    fn arity_counts_the_arguments_outside_their_brackets() {
+        let toml = "separator = \".\"\nhere = \"anywhere\"\nscope.types.arity = true\nnames.generics = \"<\"";
+        let system: ModuleSystem = toml::from_str(toml).unwrap();
+        assert_eq!(system.arity("Wallet"), Some(0));
+        assert_eq!(system.arity("Wallet<T>"), Some(1));
+        assert_eq!(system.arity("Map<K, Func<(A, B), C[]>, V>"), Some(3));
+        assert_eq!(system.arity("Map<K, Tuple<A, B[2, 3]>>"), Some(2));
+    }
 }

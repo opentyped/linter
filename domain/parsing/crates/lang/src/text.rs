@@ -25,7 +25,7 @@ impl<'a> Text<'a> {
 
     /// The text of `node` on one line.
     pub(crate) fn flat(self, node: Node) -> String {
-        self.text(node).split_whitespace().collect::<Vec<_>>().join(" ")
+        text::flat(self.text(node))
     }
 
     /// What `call` calls: all of it before its `arguments`. A chain over several lines reads
