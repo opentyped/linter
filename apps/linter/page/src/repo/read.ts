@@ -1,6 +1,7 @@
 // The repository as the server tells it: its map, and what is wrong with it.
 
 import type { File, Problem, Repo } from ".";
+import { clusters } from "./cluster";
 import type * as map from "./map";
 import type { Finding, Report } from "./report";
 
@@ -32,19 +33,7 @@ export async function load(): Promise<Repo> {
     to.usedBy.push({ file: from, count, sure });
   }
   const byPath = new Map(files.map((file) => [file.path, file]));
-  return { ...rest, layers: [...layers, NONE], clusters: centers(files), files, byPath };
-}
-
-function centers(files: File[]): string[] {
-  const named: Map<string, number>[] = [];
-  for (const { cluster, home, usedBy } of files) {
-    if (cluster === null) continue;
-    const packages = (named[cluster] ??= new Map<string, number>());
-    const count = usedBy.reduce((sum, link) => sum + link.count, 0);
-    packages.set(home, (packages.get(home) ?? 0) + count);
-  }
-  const most = (packages: Map<string, number>) => [...packages].sort(([, a], [, b]) => b - a)[0];
-  return named.map((packages) => most(packages)?.[0] ?? "");
+  return { ...rest, layers: [...layers, NONE], clusters: clusters(files), files, byPath };
 }
 
 /** What is wrong with it: this runs every rule, and whatever tools the spec names. */

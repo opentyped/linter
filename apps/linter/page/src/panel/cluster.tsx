@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { File, Repo } from "../repo";
-import { splits } from "../repo/split";
+import { splits } from "../repo/cluster";
 import { List } from "./list";
 
 type Props = { repo: Repo; onSelect: (file: File) => void };
