@@ -1,5 +1,6 @@
 //! One grammar of a language.
 
+use hash::Sha256;
 use serde::Deserialize;
 
 /// What some files of a language are read with.
@@ -8,8 +9,8 @@ use serde::Deserialize;
 pub(crate) struct Grammar {
     /// The URL of its WASM module, or its path from the language's file.
     pub(crate) module: String,
-    /// What that is, in hex: who takes the language takes the grammar it was written for.
-    pub(crate) sha256: String,
+    /// What that is: who takes the language takes the grammar it was written for.
+    pub(crate) sha256: Sha256,
     /// What the files end in, without the dot; nothing when they are known by name.
     #[serde(default)]
     pub(crate) extensions: Vec<String>,

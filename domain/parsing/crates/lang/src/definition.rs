@@ -98,3 +98,22 @@ impl fmt::Display for Definition {
         write!(f, "{}", self.query)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Definition;
+
+    /// A digest misspelt is refused when the definition is read, not when its module loads: a grammar's, and that of
+    /// what reads its packages.
+    #[test]
+    fn refuses_a_misspelt_digest() {
+        let rust = include_str!("../../../languages/rust.toml");
+        let refused =
+            |text: &str| text.parse::<Definition>().err().map(|error| format!("{error:#}"));
+        assert_eq!(refused(rust), None);
+        let grammar = rust.replacen("sha256 = \"", "sha256 = \"g", 1);
+        assert!(refused(&grammar).is_some_and(|told| told.contains("is no SHA-256")));
+        let package = rust.replacen("[package]\n", "[package]\nsha256 = \"24c89bd\"\n", 1);
+        assert!(refused(&package).is_some_and(|told| told.contains("`24c89bd` is no SHA-256")));
+    }
+}

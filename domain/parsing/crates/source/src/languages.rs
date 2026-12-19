@@ -47,8 +47,8 @@ impl Languages {
             let twice = languages.all.iter().any(|known| known.definition.name == *name);
             ensure!(!twice, "`{name}` is there twice: {location} is another file of it");
             // What it names is beside its file.
-            let module = |module: &str, sha256: Option<&str>| {
-                let pin = Pin::new(location.beside(module), sha256.map(str::parse).transpose()?);
+            let module = |module: &str, sha256: Option<Sha256>| {
+                let pin = Pin::new(location.beside(module), sha256);
                 pin.with_context(|| format!("{location} gives no sha256 of {module}"))?
                     .load(&root.directory, cache)
             };
@@ -94,12 +94,11 @@ impl Languages {
         &mut self,
         definition: Definition,
         runtime: &Engine,
-        module: impl Fn(&str, Option<&str>) -> Result<Vec<u8>>,
+        module: impl Fn(&str, Option<Sha256>) -> Result<Vec<u8>>,
     ) -> Result<()> {
         let language = Language::new(runtime, definition, |name, sha| module(name, Some(sha)))?;
         if let Some(Packaging { module: name, sha256, .. }) = language.definition.package.as_ref() {
-            let pack =
-                Pack::load(runtime, &module(name, sha256.as_deref())?, Arc::clone(&language));
+            let pack = Pack::load(runtime, &module(name, *sha256)?, Arc::clone(&language));
             self.packs.push(Arc::new(pack.with_context(|| name.clone())?));
         }
         self.all.push(language);

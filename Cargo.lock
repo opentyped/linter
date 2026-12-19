@@ -1722,6 +1722,7 @@ name = "lang"
 version = "0.1.3"
 dependencies = [
  "anyhow",
+ "hash",
  "serde",
  "strum",
  "text",

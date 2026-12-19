@@ -22,8 +22,9 @@ They are read as `lang::text::Lines`.
 | `Spans` | runs of bytes, in the order they start (the crate's own) | each, and how far those up to each reach | `hold(span)`: one holds all of it; `inside(span)`: one is in it |
 | `Lines` | a run of whole lines | first, last | `one(line)`, `count()`, `holds(line)`; of a node to the end of another: what ends with a line's break ends on that line |
 
-A node's line is its `Point`'s. A name of a declaration, an extension, a glob, a module's address and its digest are
-text: nothing is asked of them here but their text.
+A node's line is its `Point`'s. A name of a declaration, an extension, a glob and a module's address are text:
+nothing is asked of them here but their text. A module's digest is a `hash::Sha256`, read when its definition is,
+so that one misspelt is refused then and not when its module loads.
 
 ### The unit (module `unit`, layer 1)
 

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use hash::Sha256;
 use serde::Deserialize;
 
 /// How its packages are known.
@@ -19,8 +20,8 @@ pub struct Packaging {
     pub aliases: Vec<Vec<String>>,
     /// What reads them: the URL of a WASM module, or its path from the language's file.
     pub module: String,
-    /// What that is, in hex: needed when it is not here.
-    pub sha256: Option<String>,
+    /// What that is: needed when it is not here.
+    pub sha256: Option<Sha256>,
     /// The packages that come with the language, which no manifest names and no code but their own may be:
     /// what a path starting with one is of. `std`.
     #[serde(default)]

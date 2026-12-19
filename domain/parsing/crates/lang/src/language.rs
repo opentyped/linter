@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
+use hash::Sha256;
 use tree_sitter::wasmtime::Engine;
 
 use crate::{Definition, definition::Grammar, dialect::Dialect};
@@ -26,10 +27,10 @@ impl Language {
     pub fn new(
         engine: &Engine,
         definition: Definition,
-        load: impl Fn(&str, &str) -> Result<Vec<u8>>,
+        load: impl Fn(&str, Sha256) -> Result<Vec<u8>>,
     ) -> Result<Arc<Self>> {
         let dialect = |grammar: &Grammar| {
-            let wasm = load(&grammar.module, &grammar.sha256)?;
+            let wasm = load(&grammar.module, grammar.sha256)?;
             let dialect = Dialect::load(engine, &definition, grammar, &wasm).and_then(|dialect| {
                 dialect.covers(&definition)?;
                 Ok(dialect)
