@@ -10,7 +10,7 @@ use pack::{
     Dependency, Fit, Line, Manifest, Members, Name, Pack, Parent, Pattern, Place, Purpose,
     Requirement, Source, Text, Version, Workspace,
 };
-use pom::Pom;
+use pom::Element;
 use roxmltree::{Document, Node};
 
 /// Maven, as its projects say.
@@ -25,7 +25,7 @@ impl Pack for Maven {
         let project = documents[0].root_element();
         // What a profile adds is there when it is on: who reads this cannot know that it is not.
         let parts: Vec<Node> = std::iter::once(project).chain(project.profiles()).collect();
-        let needed = parts.iter().flat_map(Pom::needed);
+        let needed = parts.iter().flat_map(Element::needed);
         let modules = parts.iter().flat_map(|part| {
             // Maven 4 calls them so.
             [part.listed("modules", "module"), part.listed("subprojects", "subproject")].concat()
