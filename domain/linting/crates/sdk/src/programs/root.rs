@@ -7,11 +7,12 @@ pub(crate) struct Root(String);
 
 impl Root {
     /// `printed`, a path a program that ran in `directory` printed, from the root: one that is relative is from
-    /// `directory`, and one that is outside the repository is as it was printed.
+    /// `directory`, the empty one being `directory` itself, and one that is outside the repository is as it was
+    /// printed.
     #[must_use]
     pub(crate) fn locate(&self, printed: &str, directory: &Path) -> Path {
-        if !printed.starts_with('/') && !directory.is_root() {
-            return Path::from(format!("{directory}/{printed}"));
+        if !printed.starts_with('/') {
+            return directory.join(printed);
         }
         Path::from(path::below(printed, &self.0).unwrap_or(printed))
     }
@@ -35,5 +36,6 @@ mod tests {
         assert_eq!(root.locate("/home/repo/apps/a.rs", &app), Path::from("apps/a.rs"));
         assert_eq!(root.locate("/usr/lib/a.rs", &app), Path::from("/usr/lib/a.rs"));
         assert_eq!(root.locate("a.rs", &Path::default()), Path::from("a.rs"));
+        assert_eq!(root.locate("", &app), app);
     }
 }

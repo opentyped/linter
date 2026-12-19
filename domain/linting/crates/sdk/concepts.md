@@ -318,7 +318,7 @@ file.text: the file as text; none when it is not text; Refusal("<path>: <why>") 
   that is not there among them
 
 root.locate(printed, directory):
-  relative, and directory is not the root  → "<directory>/<printed>"
+  relative                                 → directory.join(printed): the directory itself when it is empty
   starting with the root and a "/"         → printed without them
   else                                     → as printed
 
@@ -418,9 +418,9 @@ rustfmt:
 - A file's unit is the linter's text, `.` at the root: its one reader writes it out, and a type that turned `.` into
   the empty path and back would answer nothing.
 - Two files are together when they have one **Home**, a value, and not a predicate of a pair.
-- `Root::locate` puts a relative path below its directory as text, `<directory>/<printed>`, and not by
-  `Path::join`: `clippy` locates `""` for a finding of the whole directory, which is then the directory with a `/`
-  after it, and `join`, to which an empty part adds nothing, would answer otherwise.
+- `Root::locate` puts a relative path below its directory by `Path::join`: a path of this repository is never
+  written with a `/` at its end, so the empty one, which `clippy` locates for an error in no place, is the
+  directory itself, `apps/linter`, and no longer `apps/linter/` as when it was joined as text.
 - What is left unread is refused by `setting`, naming the first unread part; its wordings are setting's.
 - Kinds refuse the first word that is no kind, before any is admitted; `admit` refuses the first kind, in written
   order, no language has; `says_each` the first kind the rule counts that the file's language does not say each of.

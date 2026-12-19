@@ -17,12 +17,6 @@ impl Path {
         &self.0
     }
 
-    /// Whether it is the root's, the empty path.
-    #[must_use]
-    pub(crate) fn is_root(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// The last of its names: `lib.rs` of `src/lib.rs`.
     #[must_use]
     pub fn name(&self) -> &str {
