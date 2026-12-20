@@ -8,7 +8,7 @@ use itertools::Itertools as _;
 use relative_path::RelativePath;
 
 use super::File;
-use crate::{Pack, Tree, wildcard::Wildcard};
+use crate::{Listing, Pack, wildcard::Wildcard};
 
 /// The alias files of a project that one pack reads, for each kind of them in order.
 pub struct Files(Vec<FileMap>);
@@ -17,15 +17,15 @@ pub struct Files(Vec<FileMap>);
 struct FileMap(HashMap<String, File>);
 
 impl Files {
-    /// What those in `tree` say that `pack` reads. Where what they name in a package is, `locate`
+    /// What those in `listing` say that `pack` reads. Where what they name in a package is, `locate`
     /// says.
     pub(crate) fn read(
         pack: &Pack,
-        tree: Tree,
+        listing: Listing,
         locate: impl Fn(&str) -> Option<String>,
     ) -> Result<Self> {
         let kinds = pack.alias_kinds().iter();
-        let kinds = kinds.map(|names| FileMap::read(pack, tree, &locate, names));
+        let kinds = kinds.map(|names| FileMap::read(pack, listing, &locate, names));
         kinds.collect::<Result<_>>().map(Self)
     }
 
@@ -47,21 +47,21 @@ impl Files {
 }
 
 impl FileMap {
-    /// The files in `tree` of the kind called `names`, of which one stands for the next: where a
+    /// The files in `listing` of the kind called `names`, of which one stands for the next: where a
     /// directory has several, the first. Where what they name in a package is, `locate` says.
     fn read(
         pack: &Pack,
-        tree: Tree,
+        listing: Listing,
         locate: &impl Fn(&str) -> Option<String>,
         names: &[String],
     ) -> Result<Self> {
         let mut all = HashMap::new();
-        let paths = names.iter().flat_map(|name| tree.find_by_name(Wildcard::from(&**name)));
+        let paths = names.iter().flat_map(|name| listing.find_by_name(Wildcard::from(&**name)));
         for path in paths {
             let Entry::Vacant(first) = all.entry(path::directory(path).to_owned()) else {
                 continue;
             };
-            first.insert(File::read(pack, tree, locate, path)?);
+            first.insert(File::read(pack, listing, locate, path)?);
         }
         Ok(Self(all))
     }

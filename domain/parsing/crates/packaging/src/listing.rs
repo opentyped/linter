@@ -1,4 +1,4 @@
-//! The files of a project, from its root.
+//! The files of a project, as they are listed from its root.
 
 use std::{fs, path::Path};
 
@@ -7,16 +7,16 @@ use relative_path::RelativePath;
 
 use crate::wildcard::Wildcard;
 
-/// The files of a project, and the directory they are in.
+/// The files of a project as they are listed, and the directory they are in.
 #[derive(Clone, Copy, Debug)]
-pub struct Tree<'a> {
+pub struct Listing<'a> {
     /// The directory paths are from.
     pub root: &'a Path,
     /// Every file, from the root, sorted, but those that are not read.
     pub paths: &'a [String],
 }
 
-impl<'a> Tree<'a> {
+impl<'a> Listing<'a> {
     pub(crate) fn has(&self, path: &str) -> bool {
         self.paths.binary_search_by(|one| one.as_str().cmp(path)).is_ok()
     }

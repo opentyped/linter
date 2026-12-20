@@ -47,7 +47,7 @@ pin.load(root, cache):
 
 ## Decided
 
-- `Pin::load` takes the directory of the root, as `packaging::Tree` does, and reads the file itself: `source::Root`
+- `Pin::load` takes the directory of the root, as `packaging::Listing` does, and reads the file itself: `source::Root`
   is above this crate, since `source::Languages` loads its modules here. A path is joined to the root, or taken as
   it is when absolute.
 - Definitions of languages are TOML, not WebAssembly, but a spec names them, and is locked to them, as it does

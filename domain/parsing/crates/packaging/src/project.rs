@@ -9,7 +9,7 @@ use anyhow::Result;
 
 use crate::contract;
 use crate::{
-    Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
+    Listing, Pack, Package, Packages, Workspace, Workspaces, alias, inheritance::Ancestry,
     manifests::ManifestMap, membership::Membership, resolution,
 };
 
@@ -26,28 +26,29 @@ pub struct Project {
 }
 
 impl Project {
-    /// What the manifests, workspace files and alias files in `tree` say, read by `packs`.
+    /// What the manifests, workspace files and alias files in `listing` say, read by `packs`.
     /// Languages that share files share their packages: the first pack of each family reads them.
     ///
     /// # Errors
     ///
     /// When one of them cannot be read, or is none.
-    pub fn read(tree: Tree, packs: &[Arc<Pack>]) -> Result<Self> {
+    pub fn read(listing: Listing, packs: &[Arc<Pack>]) -> Result<Self> {
         let packs = firsts(packs);
         let (mut all, mut workspaces) = (Vec::new(), Workspaces::default());
         for pack in &packs {
-            let manifests = ManifestMap::read(tree, pack)?;
+            let manifests = ManifestMap::read(listing, pack)?;
             workspaces.extend(manifests.workspaces()?);
-            let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
+            let files =
+                pack.workspace_name().into_iter().flat_map(|name| listing.find_by_name(name));
             for path in files {
-                workspaces.extend([Workspace::read(tree, pack, path)?]);
+                workspaces.extend([Workspace::read(listing, pack, path)?]);
             }
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
         let packages = Packages::from(all);
         let aliases = packs.iter().map(|pack| {
             let family = pack.language.definition.family().to_owned();
-            Ok((family, alias::Files::read(pack, tree, |name| packages.locate(name))?))
+            Ok((family, alias::Files::read(pack, listing, |name| packages.locate(name))?))
         });
         let aliases = aliases.collect::<Result<_>>()?;
         Ok(Self { packages, workspaces, aliases })
