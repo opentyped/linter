@@ -32,8 +32,8 @@ The architecture below is not designed here. This crate asks it for these:
   declares), `Layers` with `place(file)` (the `layer::Instance`s of a file, outermost first: layer, path, level, and its
   `chain`), `get(chain)`, `all()` (each layer with its chain, those inside it right after it) and `vacancies(files)`
   (each `layer::Vacancy`: a path of a layer no file is in, with its layer's chain); `layer::Places`: the instances
-  each of the files is in, by its path (`get(path)`), with the files as layers see them (`files()`); `Layer`, `layer::Chain` (names of
-  layers one inside the other), `rule::Check`, `Glossary` (what arch.spec's own words say).
+  each of the files is in, by its path (`get(path)`), with the files as layers see them (`files()`); `Layer`,
+  `layer::Chain` (names of layers one inside the other), `rule::Check`, `Glossary` (what arch.spec's own words say).
 - `graph::Graph`: the files (each with its language, if one reads it), their nodes and references, the packages
   and what was ignored.
 
