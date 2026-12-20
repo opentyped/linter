@@ -1,7 +1,7 @@
 // linter:allow-file once -- each manager has words of its own, and some are the same
 use roxmltree::{Document, Node};
 
-use crate::pom::Pom;
+use crate::pom::Element;
 
 /// A project and those it inherits from, the nearest first: what is said in one is filled in
 /// with what the first says. Where the project's end and more is above, or a profile says
@@ -76,7 +76,7 @@ impl<'a, 'i> Chain<'a, 'i> {
             let mut all = all.children().filter(Node::is_element);
             Some(all.find(|one| one.tag_name().name() == name)?.text().unwrap_or_default().trim())
         };
-        let mut profiles = self.projects.iter().flat_map(Pom::profiles);
+        let mut profiles = self.projects.iter().flat_map(Element::profiles);
         let varies = profiles.any(|profile| of(&profile).is_some());
         self.projects.iter().find_map(of).filter(|_| !varies)
     }
@@ -85,7 +85,8 @@ impl<'a, 'i> Chain<'a, 'i> {
     pub(crate) fn managed(&self, one: Node) -> Managed {
         let key = self.key(one);
         for project in &self.projects {
-            let all = project.child(MANAGEMENT).map(|all| Pom::needed(&all)).unwrap_or_default();
+            let all =
+                project.child(MANAGEMENT).map(|all| Element::needed(&all)).unwrap_or_default();
             // One in scope `import` stands for all that another file manages.
             let more = all.iter().any(|it| it.text_of("scope") == Some("import"));
             let varies = project.profiles().iter().any(|one| one.child(MANAGEMENT).is_some());

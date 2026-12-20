@@ -142,8 +142,9 @@ is read as one of an alias file.
   `at(name) -> Value?` (the last of a key said twice), `entries` (of an object, each `Key` once, where its last
   stands, with the line of that last, and what is under it; none of anything else), `items` (of a list, in order;
   none of anything else), `line`.
-- **`toml::Root`**: a TOML text, read: the table at its top, which TOML calls its root. Made by `read(Text)`.
-  Asked: `item -> toml::Item`.
+- **`toml::Root`**: the table at the top of a TOML text, which TOML calls its root table, read from the text.
+  Made by `read(Text)`, failing as an error. Asked: `item -> toml::Item`, that table to ask what is in it. Its
+  `root` and `json::Document`'s `root` say one thing: the top of what was read.
 - **`toml::Item`**: a value in a TOML document. Asked: `at(steps) -> Item?` (a path of keys, as `["package",
   "version"]`; a step on what is not a table finds nothing), `text?` (only of a string), `boolean?`, `items`,
   `texts` (the strings of a list, in order: `["a", 1]` is `a`), `entries` (of a table, each `Key` with its line,
@@ -217,12 +218,14 @@ The modules, each using only those in rows above it:
 
 | Layer | Module                        | Concepts                                         | Uses                    |
 |-------|-------------------------------|--------------------------------------------------|-------------------------|
-| 0     | `text`                        | Text, Line                                       | nothing                 |
-| 1     | `key`                         | Key                                              | text                    |
-| 1     | `contract`                    | the records, made from `package.wit`, and their makers and defaults | text |
-| 2     | `json`, `toml`                | Document, Value, Root, Item                      | text, key               |
-| 3     | `pack`                        | Pack                                             | text, contract          |
-| 4     | `guest`                       | the guest                                        | pack, text, contract    |
+| 0     | `text`                        | Text                                             | nothing of this crate   |
+| 0     | `key`                         | Key                                              | nothing of this crate   |
+| 0     | `contract`                    | the records, made from `package.wit`, and their makers and defaults | nothing of this crate |
+| 1     | `json`, `toml`                | Document, Value, Root, Item                      | text, key               |
+| 1     | `pack`                        | Pack                                             | text, contract          |
+| 2     | `guest`                       | the guest                                        | pack, text, contract    |
+
+`Line` is `position`'s, and each module that holds one takes it from there.
 
 Every arrow points down a row; none points along one, and within a module none points back. The places a circle
 could hide:
@@ -363,4 +366,6 @@ value, and JSON looser than JSON with comments are not here, since nobody asks f
   from the writer's directory is `Location::Writer`, which pairs with `Asker`. The design's `Alias` had a line
   and its `Coverage` patterns; no caller asks for either.
 - **The readers' names**: `json::Document::jsonc`, not `settings`, names its grammar; TOML's are `Root` and
-  `Item`, since one crate has one type of a name.
+  `Item`, since one crate has one type of a name. `toml::Document` and `toml::Value`, beside JSON's, would say
+  one concept in one word, but the linter's `unique` refuses a second `Document` and a second `Value` in one
+  package; they come with the generic package that would hold both readers, if each is a package of its own.

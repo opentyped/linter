@@ -3,7 +3,7 @@ use roxmltree::Node;
 
 /// What is asked of an element of a POM, by the local names of what is in it: a `pom.xml` may be in
 /// Maven's namespace, or in none.
-pub(crate) trait Pom<'a, 'i: 'a>: Sized {
+pub(crate) trait Element<'a, 'i: 'a>: Sized {
     /// Each `name` right inside it.
     fn all(&self, name: &'static str) -> impl Iterator<Item = Node<'a, 'i>>;
 
@@ -34,7 +34,7 @@ pub(crate) trait Pom<'a, 'i: 'a>: Sized {
     }
 }
 
-impl<'a, 'i> Pom<'a, 'i> for Node<'a, 'i> {
+impl<'a, 'i> Element<'a, 'i> for Node<'a, 'i> {
     fn all(&self, name: &'static str) -> impl Iterator<Item = Node<'a, 'i>> {
         self.children().filter(move |child| child.is_element() && child.tag_name().name() == name)
     }
