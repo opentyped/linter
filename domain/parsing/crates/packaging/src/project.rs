@@ -7,10 +7,9 @@ use std::{
 
 use anyhow::Result;
 
-use crate::contract;
 use crate::{
-    Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
-    manifests::ManifestMap, membership::Membership, source::resolve,
+    Listing, Pack, Package, Packages, Workspace, Workspaces, alias, contract,
+    inheritance::Ancestry, manifests::ManifestMap, membership::Membership, resolution,
 };
 
 /// A project, as its packs read it: its packages, the workspaces they are in, and the names it has
@@ -26,28 +25,29 @@ pub struct Project {
 }
 
 impl Project {
-    /// What the manifests, workspace files and alias files in `tree` say, read by `packs`.
+    /// What the manifests, workspace files and alias files in `listing` say, read by `packs`.
     /// Languages that share files share their packages: the first pack of each family reads them.
     ///
     /// # Errors
     ///
     /// When one of them cannot be read, or is none.
-    pub fn read(tree: Tree, packs: &[Arc<Pack>]) -> Result<Self> {
+    pub fn read(listing: Listing, packs: &[Arc<Pack>]) -> Result<Self> {
         let packs = firsts(packs);
         let (mut all, mut workspaces) = (Vec::new(), Workspaces::default());
         for pack in &packs {
-            let manifests = ManifestMap::read(tree, pack)?;
+            let manifests = ManifestMap::read(listing, pack)?;
             workspaces.extend(manifests.workspaces()?);
-            let files = pack.workspace_name().into_iter().flat_map(|name| tree.find_by_name(name));
+            let files =
+                pack.workspace_name().into_iter().flat_map(|name| listing.find_by_name(name));
             for path in files {
-                workspaces.extend([Workspace::read(tree, pack, path)?]);
+                workspaces.extend([Workspace::read(listing, pack, path)?]);
             }
             all.extend(packages(&manifests, &workspaces, pack)?);
         }
         let packages = Packages::from(all);
         let aliases = packs.iter().map(|pack| {
             let family = pack.language.definition.family().to_owned();
-            Ok((family, alias::Files::read(pack, tree, &packages)?))
+            Ok((family, alias::Files::read(listing, pack, |name| packages.locate(name))?))
         });
         let aliases = aliases.collect::<Result<_>>()?;
         Ok(Self { packages, workspaces, aliases })
@@ -71,7 +71,7 @@ fn packages(manifests: &ManifestMap, workspaces: &Workspaces, pack: &Pack) -> Re
     let package = |(path, manifest): (&String, &contract::manifests::Manifest)| {
         let mut manifest = manifest.clone();
         for one in manifest.stated() {
-            resolve(one, path, &inherited, &membership, pack)?;
+            resolution::resolve(one, path, &inherited, &membership, pack)?;
         }
         Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))
     };

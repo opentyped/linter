@@ -8,11 +8,13 @@ use relative_path::RelativePath;
 
 use crate::{
     Entry, Linking, Name, WorkspaceId,
-    aliases::{Alias, Aliases},
+    alias::{Alias, Aliases},
     contract,
     inheritance::Ancestry,
     membership::Membership,
 };
+#[cfg(test)]
+use crate::{Version, Visibility};
 
 /// A package of the project.
 #[derive(Clone, Debug)]
@@ -111,6 +113,48 @@ impl Package {
     #[must_use]
     pub fn holds(&self, path: &str) -> bool {
         RelativePath::new(path).starts_with(self.directory())
+    }
+}
+
+#[cfg(test)]
+impl Package {
+    /// One that code calls `called`, whose manifest is at `path` and says nothing else, of a
+    /// language without grammars.
+    pub(crate) fn bare(called: &str, path: &str) -> anyhow::Result<Self> {
+        let definition = r#"
+            name = "bare"
+            grammars = []
+            installed = []
+            imports = { separator = "/", here = "anywhere" }
+            query = { text = "" }
+        "#;
+        let none = |_: &str, _| Ok(Vec::new());
+        let language = Language::new(&wasmtime::Engine::default(), definition.parse()?, none)?;
+        let layout = contract::manifests::Layout {
+            roots: Vec::new(),
+            programs: Vec::new(),
+            entries: Vec::new(),
+        };
+        let manifest = contract::manifests::Manifest {
+            name: None,
+            called: Some(called.to_owned()),
+            version: Version::Unsaid,
+            inherits: None,
+            workspace: None,
+            layout,
+            dependencies: Vec::new(),
+            visibility: Visibility::Declared,
+            replacements: Vec::new(),
+        };
+        Ok(Self {
+            language,
+            path: path.to_owned(),
+            exports: Exports::new(path::directory(path), &manifest.layout.entries),
+            manifest,
+            inherits: Vec::new(),
+            workspaces: Vec::new(),
+            linking: Linking::Unknown,
+        })
     }
 }
 
