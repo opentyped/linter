@@ -1,5 +1,4 @@
-use super::Symbol;
-use crate::contract::code;
+use crate::{Symbol, contract::code};
 
 /// One thing a function takes, its receiver aside.
 #[derive(Clone, Debug, PartialEq, Eq)]

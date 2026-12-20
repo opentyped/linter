@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use path::Glob;
 use relative_path::RelativePath;
 
 /// Where something is in the repository: its names from the root, `/` between them. The root is the empty
@@ -14,12 +15,6 @@ impl Path {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.0
-    }
-
-    /// Whether it is the root's, the empty path.
-    #[must_use]
-    pub(crate) fn is_root(&self) -> bool {
-        self.0.is_empty()
     }
 
     /// The last of its names: `lib.rs` of `src/lib.rs`.
@@ -48,6 +43,11 @@ impl Path {
     pub fn inside(&self, directory: &Self) -> Option<&str> {
         path::below(&self.0, &directory.0)
     }
+}
+
+/// The glob of paths `text` writes, or that it is no path, and why: one sentence of the spec.
+pub(crate) fn read(text: &str) -> Result<Glob, String> {
+    text.parse().map_err(|why| format!("`{text}` is no path: {why}"))
 }
 
 impl fmt::Display for Path {

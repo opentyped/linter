@@ -18,8 +18,8 @@
 
 use sdk::{
     Area, Declaration, Filter, Finding, Path, Programs, Repository, Setting, Verdict,
-    declaration::{Kind, Kinds, Lead},
-    reference::Target,
+    declaration::{Kind, Kinds},
+    reference::{Resolution, Target},
 };
 
 fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) -> Verdict {
@@ -38,20 +38,20 @@ fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) 
 /// That `of`, an `impl` or a method with a receiver in the file at `path`, is written apart from the type it is
 /// for, when it is.
 fn apart(path: &Path, of: &Declaration) -> Option<Finding> {
-    let (lead, line) = (of.signature.receiver.as_ref()?, of.span.first);
-    if is_in(lead, path) || of.signature.implemented.iter().any(|it| is_in(it, path)) {
+    let (receiver, line) = (of.signature.receiver.as_ref()?, of.span.first);
+    if is_in(receiver, path) || of.signature.implemented.iter().any(|it| is_in(it, path)) {
         return None;
     }
     let is_impl = of.symbol.kind == Kind::Impl;
     // What a method is written for is told by its name only where the project declares it.
-    let name = match &lead.declared {
+    let name = match &receiver.declared {
         Some(declared) => &declared.name,
         None if is_impl => &of.symbol.name,
         None => return None,
     };
     let what = if is_impl { "an `impl`".to_owned() } else { format!("`{}`", of.symbol.name) };
     let message = format!("{what} of `{name}` is written apart from it");
-    let hint = match (&lead.declared, &lead.target) {
+    let hint = match (&receiver.declared, &receiver.target) {
         (Some(declared), _) if below(path, &declared.path) => {
             let message = format!("{what} of `{name}` is written below its directory");
             let hint =
@@ -73,9 +73,9 @@ fn apart(path: &Path, of: &Declaration) -> Option<Finding> {
     Some(Finding::at(path, line, message).hint(hint))
 }
 
-/// Whether `lead` leads to what the file at `path` declares or makes.
-fn is_in(lead: &Lead, path: &Path) -> bool {
-    match (&lead.declared, &lead.target) {
+/// Whether `resolution` is what the file at `path` declares or makes.
+fn is_in(resolution: &Resolution, path: &Path) -> bool {
+    match (&resolution.declared, &resolution.target) {
         (Some(declared), _) => declared.path == *path,
         (None, Target::File(file)) => file == path,
         (None, _) => false,

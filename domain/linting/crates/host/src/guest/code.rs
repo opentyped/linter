@@ -5,7 +5,8 @@ use spec::layer::Places;
 
 use crate::{
     contract::code::{
-        Declaration, Declared, Host, Kind, Lead, Name, Origin, Param, Piece, Reference, Target,
+        Declaration, Declared, Host, Kind, Name, Origin, Param, Piece, Reference, Resolution,
+        Target,
     },
     repository::Repository,
 };
@@ -79,18 +80,18 @@ impl Code {
             of: signature.owner.clone(),
             owner: node.types.owner.map(u32::from),
             implements: signature.implements.clone(),
-            receiver: node.types.receiver.as_ref().map(|to| self.lead(to)),
-            implemented: node.types.implemented.iter().map(|to| self.lead(to)).collect(),
+            receiver: node.types.receiver.as_ref().map(|to| self.resolution(to)),
+            implemented: node.types.implemented.iter().map(|to| self.resolution(to)).collect(),
             attributes: node.syntax.attributes.clone(),
             scope,
         }
     }
 
-    /// Where a name a declaration says of itself leads, at `to`, as rules are told.
-    fn lead(&self, to: &graph::Target) -> Lead {
+    /// What a name a declaration says of itself resolves to, at `to`, as rules are told.
+    fn resolution(&self, to: &graph::Target) -> Resolution {
         let graph = &self.repository.graph;
         let declared = to.declaration().map(|at| declared(graph, at));
-        Lead { target: target(graph, &self.places, to), declared }
+        Resolution { target: target(graph, &self.places, to), declared }
     }
 }
 
