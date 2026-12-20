@@ -36,9 +36,9 @@ the notes on it, and it answers questions about all three.
 
 - **`File`** — a file of the code. Holds Path (its identity), Language when known, whether it is of tests.
 - **`Declaration`** — something declared; a file is one too. Holds Id, Path, Kind, Name, Qualified, Signature,
-  its Lines (`lines`), the Lines it is shown on, with the comments and attributes right above it (`shown`, which
-  the index shows its code on), test code. Asked: its Place, `holds(other)`: both in one file, its lines around the other's,
-  and the other declared after it; whether it can be called is asked of its Kind. What holds it, whether that
+  its own Lines (`body`), its Lines with what leads it, the comments and attributes right above it (`lines`, which
+  the index shows its code on), test code. Asked: its Place, `holds(other)`: both in one file, its body around the
+  other's, and the other declared after it; whether it can be called is asked of its Kind. What holds it, whether that
   implements something, and the Digest of its text are kept with it and asked only in queries.
 - **`reference::Target`** — what a use is of, as it is given back: a Declaration, an External package
   (`requests`, graph's word), or the Library (`std`). A use of what is not known for certain (one of several, a
@@ -122,7 +122,7 @@ Store
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
 ├── Fingerprint
 ├── Files ── File ── Path, Language
-├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Lines (lines, shown), Place
+├── Declarations ── Declaration ── Id, Kind, Name, Qualified, Signature, Lines (body, lines), Place
 ├── DigestMap ── Digest
 ├── References ── Reference ── Declaration, Line, Target ── Subtree
 ├── Mentions ── Mention ── Declaration, Line
@@ -299,7 +299,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
 
 ## Decided
 
-- The snapshot is kept as it is given. The design checked it (one file declaration first, holders by lines, Lines
+- The snapshot is kept as it is given. The design checked it (one file declaration first, holders by lines, bodies
   that never cross) and refused a malformed one; nothing asked for that, and today's store never refused one, so it
   does not. A Subtree is therefore a recursive table of what holds what, not a range of Ids.
 - An Id is the node's ordinal in the snapshot, and stale Ids are not told apart: nobody asks by an Id, and the
@@ -337,9 +337,10 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
   other crates take it from. The
   tree of arch.spec allows Rust files one directory below `src` at most, so none has a file of its own below its
   owner's; for the same reason `schema.sql` is at the root of `src`, beside the module `database` that reads it.
-- A Declaration keeps the lines it is shown on, `shown`: from the line it leads with, which the requirements leave
-  out, to its last. The index, its one reader, shows a declaration's code on them; and a lone `lead` line beside
-  its `lines` would make four fields of lang's Declaration again (twins).
+- A Declaration keeps its lines with what leads it, `lines`: from the line its comments and attributes right above
+  it start on, which the requirements leave out, to its last; its own are its `body`. The index, the one reader of
+  the first, shows a declaration's code on them; a lone `lead` line beside its own `lines` would make four
+  fields of lang's Declaration again (twins).
 - A use of what is not known for certain is kept as graph gives it, as a use of a file but not of what in it counts
   for the tests of that file; it is no Target. **Uses by** may leave out what is not certain, and does, in its query:
   the index's callees, its one user, dropped it.

@@ -95,7 +95,7 @@ impl<'a> Subject<'a> {
         if one.kind == Kind::File {
             return Ok(String::new());
         }
-        Ok(format!("{}\n", self.index.root.lines(&one.path, one.shown)?))
+        Ok(format!("{}\n", self.index.root.lines(&one.path, one.lines)?))
     }
 
     /// The `max` things that are most like it, by what is written in them: of its kind, where a function and a
@@ -106,7 +106,7 @@ impl<'a> Subject<'a> {
     /// When there is none, or the index cannot be read.
     pub(crate) fn like(&self, max: usize) -> Result<Vec<Declaration>> {
         let one = &self.declaration;
-        let text = self.index.root.lines(&one.path, one.lines)?.text();
+        let text = self.index.root.lines(&one.path, one.body)?.text();
         // All that is about it, so that no guess of how many are of another kind leaves out what is like it.
         let found = self.index.about(&text, usize::MAX)?.into_iter();
         let found = found.filter(|other| {
