@@ -34,8 +34,7 @@ pub(crate) fn answer(index: &Index, found: &[Declaration]) -> Result<Exploration
 
 /// Whether all of `one` is given: what is long is told by what in it was found.
 fn is_whole(one: &Declaration, found: &[Declaration]) -> bool {
-    let (first, last) = one.span.into();
-    last - first + 1 < LINES || !found.iter().any(|other| one.holds(other))
+    one.body.count() < LINES || !found.iter().any(|other| one.holds(other))
 }
 
 /// `subject`, with what is given of its `code`.

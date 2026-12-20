@@ -1,6 +1,7 @@
-//! Statements built with sea-query, run on `SQLite`: how their values reach it.
+//! Statements built with sea-query, run on `SQLite`: how their values reach it, and how a line is read back.
 
 use anyhow::{Result, bail};
+use position::Line;
 use rusqlite::{Connection, ParamsFromIter, Row, params_from_iter, types};
 use sea_query::{Expr, IntoIden, Query, QueryStatementWriter, SqliteQueryBuilder, Value};
 
@@ -42,6 +43,11 @@ pub(crate) fn row<T>(
 ) -> Result<T> {
     let (text, values) = query.build(SqliteQueryBuilder);
     Ok(on.prepare_cached(&text)?.query_row(params(values)?, read)?)
+}
+
+/// The line kept at column `at` of `row`, as its number.
+pub(crate) fn line(row: &Row, at: usize) -> rusqlite::Result<Line> {
+    row.get::<_, u32>(at).map(Line::from)
 }
 
 /// Has `change` made.

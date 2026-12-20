@@ -75,6 +75,7 @@ pub(crate) fn signature<'a>(
     format!("{seen}{}{}", says(declaration), braced(&parts))
 }
 
+/// `parts` in braces, after a space; nothing where there are none.
 fn braced(parts: &[String]) -> String {
     if parts.is_empty() { String::new() } else { format!(" {{ {} }}", parts.join(", ")) }
 }
@@ -96,6 +97,7 @@ fn typed(declaration: &lang::Declaration) -> String {
     kind.map_or_else(|| name.clone(), |kind| format!("{name}: {}", text::flat(kind)))
 }
 
+/// `params` in parentheses, each its name and the type it is written with.
 fn taken(params: &[Param]) -> String {
     let one = |param: &Param| match &param.written {
         Some(kind) => format!("{}: {}", text::flat(&param.name), text::flat(&kind.text)),

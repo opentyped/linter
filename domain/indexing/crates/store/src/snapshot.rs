@@ -1,6 +1,6 @@
 use graph::{Graph, Mention};
 
-use crate::{code::Fingerprint, search::Document};
+use crate::{Document, code::Fingerprint};
 
 /// The code as it was read, given whole: what is declared, what uses what, the texts and the mentions, and
 /// which state of the code that is.

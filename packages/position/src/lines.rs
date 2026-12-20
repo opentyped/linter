@@ -22,9 +22,16 @@ impl Lines {
         (u32::from(self.last) + 1).saturating_sub(self.first.into())
     }
 
-    /// Whether `line` is one of them.
+    /// Whether `other`, a line or lines, is among them.
     #[must_use]
-    pub fn holds(self, line: Line) -> bool {
-        self.first <= line && line <= self.last
+    pub fn holds(self, other: impl Into<Self>) -> bool {
+        let other = other.into();
+        self.first <= other.first && other.last <= self.last
+    }
+}
+
+impl From<Line> for Lines {
+    fn from(line: Line) -> Self {
+        Self::one(line)
     }
 }

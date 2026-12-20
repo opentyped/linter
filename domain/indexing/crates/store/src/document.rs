@@ -27,7 +27,7 @@ impl Document {
     /// When a file cannot be read.
     pub fn all(graph: &Graph, root: &Path) -> Result<Vec<Self>> {
         let wanted = |file: &File| !file.test && !file.declarations.is_empty();
-        graph::text::read(graph, root, wanted, |file, text| documents(graph, file, text))
+        graph::contents::read(graph, root, wanted, |file, text| documents(graph, file, text))
     }
 }
 
