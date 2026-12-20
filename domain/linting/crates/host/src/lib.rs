@@ -11,7 +11,6 @@ mod judge;
 mod lint;
 mod module;
 mod modules;
-mod process;
 mod report;
 mod repository;
 mod trust;
