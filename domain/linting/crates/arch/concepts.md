@@ -66,19 +66,20 @@ those of the packages below. Where a module is, as the spec writes it, is a `spe
   `Linter::last_locked(&arch)` takes the last lock as it is, or none. Asked: `repository()`, the project read for a
   check; `lint(trust)`; `check(trust)`; `describe(name)`; `file(path)`. Its `definitions()`, the walk over the
   spec's languages each with its definition, read only when it is come to, is its own.
-- **Catalog**: the release built into the program: its version and its entries. `Catalog::own()` is the release,
-  or none when the program was built by hand; a text that does not read is an error, `is no catalog`, and of a
-  language's definition that does not read, the error names it. `released()` is the same where there must be one, else
-  `this program was built by hand, …`. Asked: `get(name)`, the entry of that exact name, or the error ``no rule or
-  language is called `<name>` ``; `digests()`, what the release was built with, by URL. A release's
-  `catalog.json` is the catalog itself: it reads from it (`FromStr`) as it derives `Deserialize`, each entry
-  through its record, and says `is no catalog` where it reads.
-- **Entry** (`catalog::Entry`): a rule or language of the catalog: its name, its `Kind`, its URL, and its SHA-256
-  when who built the program built the release too. It is read from a `record::Record`, the entry as the catalog's
-  JSON writes it, in `catalog/record.rs` (`#[serde(try_from = "Record")]`): serde keeps only the message of an
-  error, so a definition that does not read is named with its reason in it. Asked: `about()`,
-  `example()`, `summary()` (the first sentence, after `` `<name>`: `` where it begins so, line breaks as spaces, the
-  period dropped), `module()` (the line that names it in a spec).
+- **Catalog** (`catalog::Catalog`, its one address, beside its entries): the release built into the program: its version
+  and its entries. `Catalog::own()` is the release, or none when the program was built by hand; a text that does not
+  read is an error, `is no catalog`, and of a language's definition that does not read, the error names it. `released()`
+  is the same where there must be one, else `this program was built by hand, …`. Asked: `get(name)`, the entry of that
+  exact name, or the error ``no rule or language is called `<name>` ``; `digests()`, what the release was built with, by
+  URL. A release's `catalog.json` is the catalog itself: it reads from it (`FromStr`) as it derives `Deserialize`, each
+  entry through its record, and says `is no catalog` where it reads.
+- **Entry** (`catalog::Entry`): a rule or language of the catalog: its name, its `Kind`, its URL, and its SHA-256 when
+  who built the program built the release too. It is read from a `Record`, the entry as the catalog's JSON writes it,
+  private in `catalog/entry.rs` beside it, as `Problem` is in `accepted.rs` (`#[serde(try_from = "Record")]`): a record
+  and an entry are one item of a catalog, and only the entry reads its record. Serde keeps only the message of an error,
+  so a definition that does not read is named with its reason in it. Asked: `about()`, `example()`, `summary()` (the
+  first sentence, after `` `<name>`: `` where it begins so, line breaks as spaces, the period dropped), `module()` (the
+  line that names it in a spec).
 - **Kind** (`catalog::Kind`): `Rule { subject, about, example }` or `Language(Definition)`. Shown as its subject.
 - **Accepted**: what was accepted, each problem as often as it was found, kept in `arch/arch.accepted`. Asked:
   `len()`; `settle(report)`, which moves each finding that takes an accepted problem to those known, but a firm one,
@@ -110,7 +111,7 @@ problem is taken by at most as many findings as it counts. An entry has one kind
 |---|---|
 | Subject, Example | nothing |
 | Problem | a finding, a KDL line and `Literal` below |
-| Entry, Kind | Subject, Example, record::Record, a Definition, a Sha256 and the line of a module below |
+| Entry, Kind | Subject, Example, their Record, a Definition, a Sha256 and the line of a module below |
 | Catalog | Entry, a DigestMap below |
 | Accepted | Problem, findings and reports below |
 | Arch, NoLock | Catalog, Entry, upgrade's OLD_SPEC, the cache, Git, the disk, the spec below |
@@ -133,7 +134,7 @@ Linter ── &Arch · Spec · PinMap · runtime
 └── repository ── definitions ── Arch::module
 Accepted ── Problem
 Catalog ── Entry ── Kind ── Subject · Example | Definition
-           └─ record::Record
+           └─ Record (its form in a release, private)
 ```
 
 ## 3. The order
@@ -141,17 +142,16 @@ Catalog ── Entry ── Kind ── Subject · Example | Definition
 | layer | files | uses |
 |---|---|---|
 | 0 | `catalog/subject`, `catalog/example` | the packages below |
-| 1 | `catalog/record` | 0 |
-| 2 | `catalog/entry` | 0, 1 |
-| 3 | `catalog`, `accepted` | 0, 2 |
-| 4 | `upgrade` | 3 |
-| 5 | `arch` | 2, 3, 4 |
-| 6 | `linter` | 3, 5 |
+| 1 | `catalog/entry` | 0 |
+| 2 | `catalog`, `accepted` | 0, 1 |
+| 3 | `upgrade` | 2 |
+| 4 | `arch` | 1, 2, 3 |
+| 5 | `linter` | 2, 4 |
 
 No circle: each uses only those of the layers before it. Where two seemed to need each other, a third was taken out:
 
-- Catalog and Entry: an entry's form in a release, `record::Record`, is read into an entry; an entry knows nothing of
-  the catalog. The parts of the catalog take each other from their own files (`example`, `subject`, `record`), and
+- Catalog and Entry: an entry's form in a release, its `Record`, is read into an entry in `entry.rs`; an entry knows
+  nothing of the catalog. The parts of the catalog take each other from their own files (`example`, `subject`), and
   not through what `catalog.rs` shows.
 - Arch and Linter: a linter borrows its arch and is made from it (`Linter::locked(&arch)`); Arch knows nothing
   of Linter. What both need, the bytes of a module the spec names, is `Arch::module(pins, location)`, with
@@ -285,5 +285,7 @@ linter.file(path):       -- Linter::last_locked
   rule of a name the spec has is refused by `spec::add`'s reading of the new text, as any line that does not read.
 - An entry not in the catalog is told by `Catalog::get`: ``no rule or language is called `<name>` ``, to `linter
   add` and to `init` alike; `linter describe`, which may find none, does not take it as an error.
+- The catalog is in `arch`, as `arch::catalog`, by the user's word, though no repository keeps it: it is what a spec
+  begins with and grows by. `Catalog` has that one path, and is not shown at the crate's top as well.
 - `Linter` is in `arch`, in `linter.rs`. A linter uses an arch and is no part of it, so it may belong above this
   package, with what runs the whole lint; that is a question for the next design, and no rename answers it.

@@ -2,7 +2,6 @@
 
 mod entry;
 mod example;
-mod record;
 mod subject;
 
 pub use entry::{Entry, Kind};
