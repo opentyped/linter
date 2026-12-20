@@ -1,6 +1,7 @@
 //! What names are looked up in.
 
-use crate::{module::Modules, package::Borders, symbol::Table, unit::Units};
+use super::Borders;
+use crate::{module::Modules, symbol::Table, unit::Units};
 
 /// What names are looked up in: the project as it is linked, its units, its symbol table, its modules, and what the code of
 /// each file may reach of its packages, all of it made before a name is looked up and never

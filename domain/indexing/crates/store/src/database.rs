@@ -15,7 +15,7 @@ use rusqlite::{
     auto_extension::{RawAutoExtension, register_auto_extension},
 };
 
-pub(crate) use statement::{clear, fill, row, rows, run};
+pub(crate) use statement::{clear, fill, line, row, rows, run};
 
 /// How long it is waited for another program that writes.
 const PATIENCE: Duration = Duration::from_mins(1);

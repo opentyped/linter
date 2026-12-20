@@ -1,4 +1,4 @@
-//! The text of the files of a project, read all at once for the documents of its declarations and its mentions.
+//! The contents of the files of a project, read all at once for the documents of its declarations and its mentions.
 
 use std::{fs, path::Path};
 

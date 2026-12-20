@@ -8,12 +8,10 @@ mod directory;
 mod file;
 mod files;
 mod fingerprint;
-mod line;
 mod mention;
 mod mentions;
 pub mod reference;
 mod references;
-mod span;
 
 pub use declaration::Declaration;
 pub(crate) use declaration::DeclarationColumn;
@@ -30,4 +28,3 @@ pub use mentions::Mentions;
 pub use reference::Reference;
 use reference::ReferenceColumn;
 pub use references::References;
-pub use span::Span;

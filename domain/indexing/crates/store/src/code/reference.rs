@@ -4,7 +4,8 @@ use position::Line;
 use rusqlite::Row;
 use sea_query::{DynIden, Iden, IntoIden};
 
-use super::{Declaration, declaration, line};
+use super::{Declaration, declaration};
+use crate::database::line;
 
 /// A use of something by a declaration, on a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,7 +52,7 @@ impl Reference {
         };
         Ok(Self {
             by: Declaration::read(row, 0)?,
-            line: line::read(row, after)?,
+            line: line(row, after)?,
             name: row.get(after + 1)?,
             target,
         })

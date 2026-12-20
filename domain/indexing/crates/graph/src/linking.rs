@@ -19,8 +19,7 @@ use crate::{
     Declaration, FileId, Name, Outside, ParamType, Reference, Target, Types,
     file::File,
     module::Modules,
-    package::Borders,
-    resolve::{Environment, Occurrence, Resolution, Role, Site, Want, locate, look},
+    resolve::{Borders, Environment, Occurrence, Resolution, Role, Site, Want, locate, look},
     symbol::{Import, ImportMap, PreludeMap, Table},
     unit::Units,
 };
@@ -133,6 +132,8 @@ fn beside_file(env: &Environment, file: &File, include: &Include) -> Reference {
     Reference { from: *declaration, line: point.line, name, target, test, imported: true }
 }
 
+/// What `stated`, a dependency the manifest of `from` names, is, as the declaration `node` of the
+/// manifest names it.
 fn depends(
     env: &Environment,
     from: &Package,
