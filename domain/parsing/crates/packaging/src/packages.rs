@@ -51,3 +51,28 @@ impl<'a> IntoIterator for &'a Packages {
         self.0.iter()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Packages;
+    use crate::Package;
+
+    #[test]
+    fn a_name_is_of_the_package_with_the_longest_name_it_starts_with() -> anyhow::Result<()> {
+        let short = Package::bare("a/b", "packages/short/manifest")?;
+        let long = Package::bare("a/b/c", "packages/long/manifest")?;
+        // Whichever comes first.
+        for all in [[short.clone(), long.clone()], [long, short]] {
+            let packages = Packages::from(Vec::from(all));
+            let locate = |name| packages.locate(name);
+            assert_eq!(locate("a/b/c/base").as_deref(), Some("packages/long/base"));
+            assert_eq!(locate("a/b/base").as_deref(), Some("packages/short/base"));
+            assert_eq!(locate("a/b/c").as_deref(), Some("packages/long"));
+            assert_eq!(locate("a/b").as_deref(), Some("packages/short"));
+            // One that only shares letters with a package's name is not in it.
+            assert_eq!(locate("a/bc"), None);
+            assert_eq!(locate("other/base"), None);
+        }
+        Ok(())
+    }
+}
