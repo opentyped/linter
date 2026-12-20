@@ -1,4 +1,4 @@
-import type { File, Repo } from "../repo/read";
+import type { File, Repo } from "../repo";
 import { Files } from "./file";
 
 type Props = { repo: Repo; query: string; onSelect: (file: File | null) => void };

@@ -2,8 +2,8 @@
 // the packages they reach into, and the files of each. And what a box has to do with the
 // packages around it.
 
-import type { File, Repo } from "../repo/read";
-import { type Tie, tally } from "../repo/tie";
+import type { File, Repo } from "../repo";
+import { type Neighbor, tally } from "../repo/neighbor";
 
 export type Grouping = "package" | "cluster";
 
@@ -151,8 +151,8 @@ export function home(boxes: Box[], files: File[]): Box | null {
 }
 
 /** The packages `box` uses, or is used by, itself left out. */
-export function ties(box: Box, side: "uses" | "usedBy"): Tie[] {
+export function neighbors(box: Box, side: "uses" | "usedBy"): Neighbor[] {
   const inside = new Set(box.files);
-  const links = box.files.flatMap((file) => file[side]);
-  return tally(links.filter((link) => !inside.has(link.file)));
+  const ties = box.files.flatMap((file) => file[side]);
+  return tally(ties.filter((tie) => !inside.has(tie.file)));
 }
