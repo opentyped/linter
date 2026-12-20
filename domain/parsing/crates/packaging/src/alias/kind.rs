@@ -7,7 +7,7 @@ use anyhow::Result;
 use relative_path::RelativePath;
 
 use super::File;
-use crate::{Pack, Packages, Tree, wildcard::Wildcard};
+use crate::{Pack, Tree, wildcard::Wildcard};
 
 /// The alias files of one kind, by the directory they are in: where a directory has several, the
 /// first name of the kind.
@@ -15,11 +15,11 @@ pub(crate) struct Kind(HashMap<String, File>);
 
 impl Kind {
     /// The files in `tree` called one of `names`, of which one stands for the next, as `pack`
-    /// reads them. What they name in a package is looked for among `packages`.
+    /// reads them. Where what they name in a package is, `locate` says.
     pub(crate) fn read(
         pack: &Pack,
         tree: Tree,
-        packages: &Packages,
+        locate: &impl Fn(&str) -> Option<String>,
         names: &[String],
     ) -> Result<Self> {
         let mut all = HashMap::new();
@@ -28,7 +28,7 @@ impl Kind {
             let Entry::Vacant(first) = all.entry(path::directory(path).to_owned()) else {
                 continue;
             };
-            first.insert(File::read(pack, tree, packages, path)?);
+            first.insert(File::read(pack, tree, locate, path)?);
         }
         Ok(Self(all))
     }

@@ -2,6 +2,9 @@
 
 use std::{ops::Deref, slice};
 
+use relative_path::RelativePath;
+use text::starts;
+
 use crate::Package;
 
 /// The packages of a project, one for each manifest of each family of languages, each filled in
@@ -14,6 +17,15 @@ impl Packages {
     #[must_use]
     pub fn get_by_path(&self, path: &str) -> Option<&Package> {
         self.0.iter().find(|one| one.path == path)
+    }
+
+    /// The path `name` is for, which starts with what code calls a package, the longest of them:
+    /// `@org/settings/base.json` is `base.json` in the directory of `@org/settings`.
+    pub(crate) fn locate(&self, name: &str) -> Option<String> {
+        let named = self.0.iter().filter(|one| starts(name, one.called(), "/"));
+        let package = named.max_by_key(|one| one.called().len())?;
+        let rest = &name[package.called().len()..];
+        Some(RelativePath::new(package.directory()).join_normalized(rest).into_string())
     }
 }
 

@@ -47,7 +47,7 @@ impl Project {
         let packages = Packages::from(all);
         let aliases = packs.iter().map(|pack| {
             let family = pack.language.definition.family().to_owned();
-            Ok((family, alias::Files::read(pack, tree, &packages)?))
+            Ok((family, alias::Files::read(pack, tree, |name| packages.locate(name))?))
         });
         let aliases = aliases.collect::<Result<_>>()?;
         Ok(Self { packages, workspaces, aliases })
