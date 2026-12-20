@@ -20,12 +20,12 @@ impl Files {
     /// What those in `listing` say that `pack` reads. Where what they name in a package is, `locate`
     /// says.
     pub(crate) fn read(
-        pack: &Pack,
         listing: Listing,
+        pack: &Pack,
         locate: impl Fn(&str) -> Option<String>,
     ) -> Result<Self> {
         let kinds = pack.alias_kinds().iter();
-        let kinds = kinds.map(|names| FileMap::read(pack, listing, &locate, names));
+        let kinds = kinds.map(|names| FileMap::read(listing, pack, &locate, names));
         kinds.collect::<Result<_>>().map(Self)
     }
 
@@ -50,8 +50,8 @@ impl FileMap {
     /// The files in `listing` of the kind called `names`, of which one stands for the next: where a
     /// directory has several, the first. Where what they name in a package is, `locate` says.
     fn read(
-        pack: &Pack,
         listing: Listing,
+        pack: &Pack,
         locate: &impl Fn(&str) -> Option<String>,
         names: &[String],
     ) -> Result<Self> {
@@ -61,7 +61,7 @@ impl FileMap {
             let Entry::Vacant(first) = all.entry(path::directory(path).to_owned()) else {
                 continue;
             };
-            first.insert(File::read(pack, listing, locate, path)?);
+            first.insert(File::read(listing, pack, locate, path)?);
         }
         Ok(Self(all))
     }

@@ -33,14 +33,14 @@ impl File {
     /// What the alias file at `path` says, with what it extends and what it refers to. Where what
     /// it names in a package is, `locate` says.
     pub(crate) fn read(
-        pack: &Pack,
         listing: Listing,
+        pack: &Pack,
         locate: &impl Fn(&str) -> Option<String>,
         path: &str,
     ) -> Result<Self> {
         let alone = |path: &str| -> Result<(Self, Part)> {
-            let own = Part::read(pack, listing, path)?;
-            let extended = own.extended(pack, listing, locate, &mut vec![path.to_owned()])?;
+            let own = Part::read(listing, pack, path)?;
+            let extended = own.extended(listing, pack, locate, &mut vec![path.to_owned()])?;
             Ok((Self::of(path, &own, &extended)?, own))
         };
         let (file, own) = alone(path)?;
@@ -122,7 +122,7 @@ impl File {
 
 impl Part {
     /// What the alias file at `path` says.
-    fn read(pack: &Pack, listing: Listing, path: &str) -> Result<Self> {
+    fn read(listing: Listing, pack: &Pack, path: &str) -> Result<Self> {
         let name = RelativePath::new(path).file_name().unwrap_or(path);
         let settings =
             pack.alias_file(name, &listing.text(path)?).with_context(|| path.to_owned())?;
@@ -133,8 +133,8 @@ impl Part {
     /// of `seen`, which it is extended along, is not again.
     fn extended(
         &self,
-        pack: &Pack,
         listing: Listing,
+        pack: &Pack,
         locate: &impl Fn(&str) -> Option<String>,
         seen: &mut Vec<String>,
     ) -> Result<Vec<Self>> {
@@ -144,9 +144,9 @@ impl Part {
             if seen.contains(&other) {
                 continue;
             }
-            let part = Self::read(pack, listing, &other)?;
+            let part = Self::read(listing, pack, &other)?;
             seen.push(other);
-            let more = part.extended(pack, listing, locate, seen)?;
+            let more = part.extended(listing, pack, locate, seen)?;
             seen.pop();
             parts.push(part);
             parts.extend(more);
