@@ -1,4 +1,4 @@
-//! Where what a manifest takes is taken from.
+//! The resolution of a dependency: where what a manifest takes is taken from.
 
 use anyhow::Result;
 

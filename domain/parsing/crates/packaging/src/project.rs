@@ -10,7 +10,7 @@ use anyhow::Result;
 use crate::contract;
 use crate::{
     Pack, Package, Packages, Tree, Workspace, Workspaces, alias, inheritance::Ancestry,
-    manifests::ManifestMap, membership::Membership, source::resolve,
+    manifests::ManifestMap, membership::Membership, resolution,
 };
 
 /// A project, as its packs read it: its packages, the workspaces they are in, and the names it has
@@ -71,7 +71,7 @@ fn packages(manifests: &ManifestMap, workspaces: &Workspaces, pack: &Pack) -> Re
     let package = |(path, manifest): (&String, &contract::manifests::Manifest)| {
         let mut manifest = manifest.clone();
         for one in manifest.stated() {
-            resolve(one, path, &inherited, &membership, pack)?;
+            resolution::resolve(one, path, &inherited, &membership, pack)?;
         }
         Ok(Package::new(&pack.language, path, manifest, ancestry(path), &membership))
     };

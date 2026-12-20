@@ -11,7 +11,7 @@ mod pack;
 mod package;
 mod packages;
 mod project;
-mod source;
+mod resolution;
 mod tree;
 mod wildcard;
 mod workspace;
