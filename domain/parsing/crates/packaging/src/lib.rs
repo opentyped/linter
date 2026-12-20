@@ -2,7 +2,6 @@
 //! what one takes from another, and the names there are for its own files.
 
 pub mod alias;
-mod aliases;
 mod contract;
 mod inheritance;
 mod manifests;

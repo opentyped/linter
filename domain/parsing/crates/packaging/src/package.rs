@@ -8,7 +8,7 @@ use relative_path::RelativePath;
 
 use crate::{
     Entry, Linking, Name, WorkspaceId,
-    aliases::{Alias, Aliases},
+    alias::{Alias, Aliases},
     contract,
     inheritance::Ancestry,
     membership::Membership,

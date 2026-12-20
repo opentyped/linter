@@ -6,12 +6,8 @@ use anyhow::{Context as _, Result};
 use path::Glob;
 use relative_path::RelativePath;
 
-use super::{Coverage, Path};
-use crate::contract;
-use crate::{
-    Pack, Tree,
-    aliases::{Alias, Aliases},
-};
+use super::{Alias, Aliases, Coverage, Path};
+use crate::{Pack, Tree, contract};
 
 /// An alias file, with what it extends: what holds for the files below it. Paths are from the
 /// root.
@@ -198,7 +194,7 @@ fn meant(
 #[cfg(test)]
 mod tests {
     use super::File;
-    use crate::{alias::Coverage, aliases::Alias};
+    use crate::alias::{Alias, Coverage};
 
     fn named(base: Option<&str>, names: &[(&str, &[&str])]) -> File {
         let own = |text: &&str| (*text).to_owned();
