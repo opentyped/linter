@@ -3,10 +3,11 @@ use std::path;
 use anyhow::Result;
 use clap::Subcommand;
 use download::Cache;
+use index::Index;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::{Brief, Plan, Roster, Team, architect::Name, codebase::Codebase, spec::Spec};
+use crate::{Brief, Plan, Roster, Subject, Team, architect::Name, notes::Notes, spec::Spec};
 
 /// What can be asked of the architects: by an agent, each as a tool, and by a person, each as a command.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Subcommand)]
@@ -45,12 +46,12 @@ impl Question {
             Self::Architects {} => Ok(Roster::of(&team, &repository, spec)?.to_string()),
             Self::Plan {} => Ok(Plan::of(&team, &repository, spec).to_string()),
             Self::Architect { name, subject } => {
-                let codebase = Codebase::open(directory, cache)?;
-                let subject = codebase.subject(subject.as_deref())?;
+                let index = Index::open(directory, cache)?;
+                let subject = Subject::of(subject.as_deref(), index.store())?;
                 let name = Name::from(name.clone());
                 let brief = Brief::of(&team, &name, &subject, &repository, spec)?.to_string();
                 // Who looks again says it again: what it noted before, there, is forgotten.
-                codebase.forget(&name, &subject)?;
+                Notes::from(index.store()).forget(&name, &subject)?;
                 Ok(brief)
             }
         }

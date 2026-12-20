@@ -1,9 +1,10 @@
-use std::sync::OnceLock;
+use std::{fmt, sync::OnceLock};
 
 use anyhow::Result;
 use arch::{Accepted, Arch, Linter};
 use download::Cache;
 use host::Trust;
+use itertools::Itertools as _;
 use relative_path::{RelativePath, RelativePathBuf};
 use spec::Name;
 
@@ -69,11 +70,6 @@ impl Spec {
         self.checks.contains(rule)
     }
 
-    /// Those of its rules that run programs.
-    pub(crate) fn running(&self) -> &[Name] {
-        &self.running
-    }
-
     /// How many problems `check` finds without the rules that run programs, those accepted not counted, and one
     /// more when the spec is not written as `linter fmt` writes it; or why it cannot tell. It is asked once.
     pub(crate) fn problems(&self) -> Result<usize, String> {
@@ -92,5 +88,17 @@ impl Spec {
     /// When what is accepted does not read.
     pub(crate) fn accepted(&self) -> Result<usize> {
         Ok(self.arch.read::<Accepted>()?.map_or(0, |accepted| accepted.len()))
+    }
+}
+
+/// What it leaves to `linter check`: the rules that run programs, which the architects do not ask about; nothing
+/// when there are none.
+impl fmt::Display for Spec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.running.is_empty() {
+            return Ok(());
+        }
+        let running = self.running.iter().join(", ");
+        write!(f, "not asked, as they run programs: {running}; `linter check` does")
     }
 }

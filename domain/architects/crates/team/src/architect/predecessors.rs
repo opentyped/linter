@@ -7,17 +7,17 @@ use crate::architect::{Contradiction, Defect, Name};
 /// What `after` says of one that comes after all the others.
 const ALL: &str = "*";
 
-/// Whom an architect comes after.
+/// Those an architect comes after: whose work holds before it starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum After {
+pub(crate) enum Predecessors {
     /// Those it names.
     Named(Vec<Name>),
     /// All the others, whose work it sums up: `*`.
     All,
 }
 
-impl After {
-    /// What `after` of the architect `name` says: `*` alone is all the others.
+impl Predecessors {
+    /// Those `after` of the architect `name` says: `*` alone is all the others.
     ///
     /// # Errors
     ///
@@ -30,7 +30,7 @@ impl After {
         }
     }
 
-    /// What the list of the team says of it: nothing, after nobody.
+    /// What the list of the team says of them: nothing, for none.
     pub(crate) fn phrase(&self) -> Option<String> {
         (*self != Self::Named(Vec::new())).then(|| format!("after {self}"))
     }
@@ -44,8 +44,8 @@ impl After {
     }
 }
 
-/// As `after` says it.
-impl fmt::Display for After {
+/// As `after` says them.
+impl fmt::Display for Predecessors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Named(names) => f.write_str(&names.iter().join(", ")),
@@ -56,13 +56,13 @@ impl fmt::Display for After {
 
 #[cfg(test)]
 mod tests {
-    use super::After;
+    use super::Predecessors;
 
     #[test]
-    fn it_is_said_as_written() {
-        let named = After::Named(vec!["a".to_owned().into(), "b".to_owned().into()]);
+    fn they_are_said_as_written() {
+        let named = Predecessors::Named(vec!["a".to_owned().into(), "b".to_owned().into()]);
         assert_eq!(
-            (named.to_string(), After::All.to_string()),
+            (named.to_string(), Predecessors::All.to_string()),
             ("a, b".to_owned(), "*".to_owned())
         );
     }

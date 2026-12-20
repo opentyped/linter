@@ -1,4 +1,3 @@
-mod after;
 mod contradiction;
 mod defect;
 mod file;
@@ -6,6 +5,7 @@ mod glob;
 mod globs;
 mod name;
 mod phase;
+mod predecessors;
 mod role;
 mod sight;
 mod skill;
@@ -15,13 +15,13 @@ use file::File;
 
 use crate::Template;
 
-pub(crate) use after::After;
 pub(crate) use contradiction::Contradiction;
 pub(crate) use defect::Defect;
 pub(crate) use glob::Glob;
 pub(crate) use globs::Globs;
 pub use name::Name;
 pub(crate) use phase::Phase;
+pub(crate) use predecessors::Predecessors;
 pub(crate) use role::Role;
 pub(crate) use sight::Sight;
 pub(crate) use skill::Skill;
@@ -33,8 +33,8 @@ pub struct Architect {
     pub(crate) name: Name,
     /// What it is for, in a few words.
     pub(crate) about: String,
-    /// Whom it comes after.
-    pub(crate) after: After,
+    /// Those it comes after.
+    pub(crate) predecessors: Predecessors,
     /// The work it does.
     pub(crate) role: Role,
     /// What it is to do.
@@ -54,8 +54,8 @@ impl Architect {
         let (writes, reads) = (Globs::try_from(writes)?, Globs::try_from(reads)?);
         let skills =
             skills.iter().map(|name| Skill::read(name, &skill)).collect::<Result<_, _>>()?;
-        let after = After::read(&name, after)?;
-        let role = Role::read(&name, &after, writes, reads, done)?;
-        Ok(Self { name, about, after, role, task, skills })
+        let predecessors = Predecessors::read(&name, after)?;
+        let role = Role::read(&name, &predecessors, writes, reads, done)?;
+        Ok(Self { name, about, predecessors, role, task, skills })
     }
 }
