@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::Result;
-use arch::{Arch, Catalog};
+use arch::{Arch, catalog::Catalog};
 use serde::Serialize;
 use spec::{Name, Spec};
 
