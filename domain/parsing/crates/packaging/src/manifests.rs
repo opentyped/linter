@@ -6,8 +6,7 @@ use anyhow::{Context as _, Result};
 use lang::Language;
 use relative_path::RelativePath;
 
-use crate::contract;
-use crate::{Listing, Pack, Parent, Place, Version, Workspace};
+use crate::{Listing, Pack, Parent, Place, Version, Workspace, contract};
 
 /// What each manifest of a family of languages says, by its path, in the order of the files. Paths
 /// are from the root.

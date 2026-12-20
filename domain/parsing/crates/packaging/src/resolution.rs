@@ -2,10 +2,11 @@
 
 use anyhow::Result;
 
-use crate::contract::{self, manifests::Fit};
 use crate::{
     Dependency, Linking, Name, Pack, Reach, Replacement, Requirement, Source, Version, Workspace,
-    manifests::ManifestMap, membership::Membership,
+    contract::{self, manifests::Fit},
+    manifests::ManifestMap,
+    membership::Membership,
 };
 
 /// Has `one`, which the manifest at `path` of `manifests` states, be from where it is taken: a

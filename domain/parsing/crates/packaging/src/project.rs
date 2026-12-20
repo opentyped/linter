@@ -7,10 +7,9 @@ use std::{
 
 use anyhow::Result;
 
-use crate::contract;
 use crate::{
-    Listing, Pack, Package, Packages, Workspace, Workspaces, alias, inheritance::Ancestry,
-    manifests::ManifestMap, membership::Membership, resolution,
+    Listing, Pack, Package, Packages, Workspace, Workspaces, alias, contract,
+    inheritance::Ancestry, manifests::ManifestMap, membership::Membership, resolution,
 };
 
 /// A project, as its packs read it: its packages, the workspaces they are in, and the names it has
