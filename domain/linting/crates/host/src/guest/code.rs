@@ -1,12 +1,12 @@
 use std::{collections::HashSet, sync::Arc};
 
 use graph::{DeclarationId, FileId, Graph, ParamType};
+use spec::layer::Places;
 
 use crate::{
     contract::code::{
         Declaration, Declared, Host, Kind, Lead, Name, Origin, Param, Piece, Reference, Target,
     },
-    places::Places,
     repository::Repository,
 };
 
@@ -147,16 +147,16 @@ impl Host for Code {
 /// Where a name leads, as rules are told: of what several files write together, the first file
 /// of `graph` in each innermost instance of a layer it is in by `places`, and the first in none.
 fn target(graph: &Graph, places: &Places, target: &graph::Target) -> Target {
-    let path = |file: &FileId| graph.files[file.index()].path.clone();
+    let path = |file: &FileId| graph.files[file.index()].path.as_str();
     match target {
         graph::Target::Declaration { file, .. } | graph::Target::File { file, .. } => {
-            Target::File(path(file))
+            Target::File(path(file).to_owned())
         }
         graph::Target::Several(files) => {
             let mut seen = HashSet::new();
-            let innermost = |file: &FileId| places.of(*file).last().map(|instance| &instance.path);
+            let innermost = |file: &FileId| Some(&places.get(path(file))?.last()?.path);
             let one_each = files.iter().filter(|file| seen.insert(innermost(file)));
-            Target::Several(one_each.map(path).collect())
+            Target::Several(one_each.map(|file| path(file).to_owned()).collect())
         }
         graph::Target::External(name) => Target::External(name.clone()),
         graph::Target::Library(name) => Target::Library(name.clone()),

@@ -7,11 +7,11 @@ use graph::{Comment, File, Graph};
 use position::Line;
 use spec::{
     Address, Globs, Layer, Path, Rule, Scope, Spec,
-    layer::{Chain, Vacancy},
+    layer::{Chain, Places, Vacancy},
     rule::{Check, Permission},
 };
 
-use crate::{finding::Finding, places::Places, verdict::Verdict};
+use crate::{finding::Finding, verdict::Verdict};
 
 /// Something wrong that the host tells itself.
 pub(crate) enum Fault<'a> {

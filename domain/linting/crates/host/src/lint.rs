@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
-use spec::{Rule, rule::Check};
+use spec::{Rule, layer::Places, rule::Check};
 
 use crate::{
-    contract::Request, judge::judge, modules::ModuleMap, places::Places, report::Report,
-    repository::Repository, trust::Trust, verdict::Verdict,
+    contract::Request, judge::judge, modules::ModuleMap, report::Report, repository::Repository,
+    trust::Trust, verdict::Verdict,
 };
 
 /// Runs every check of the spec of `repository` with `modules`, as far as `trust` lets, and
@@ -17,7 +17,7 @@ use crate::{
 /// When a check fails: the first in the spec, every time.
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
     let spec = &repository.spec;
-    let places = Arc::new(Places::new(spec, &repository.graph));
+    let places = Arc::new(repository.places());
     let (asked, unasked): (Vec<&Rule>, _) = spec.rules().iter().partition(|rule| trust.lets(rule));
     let is_asked = |check: &&Check| asked.iter().any(|rule| rule.name() == check.rule());
     let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();

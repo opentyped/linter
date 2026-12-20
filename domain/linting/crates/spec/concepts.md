@@ -11,8 +11,8 @@ a line of the spec is read through `setting`, as its rules read theirs; a keywor
 Each is a type of its own, in a file of its own named for it: `Line` in `line.rs`. `src/` has one file per concept
 and `lib.rs`, which only says what is in it. Two concepts are namespaces too, for what is of them: `layer::` (in
 `layer/`: `Level` and `UnknownLevel`, `Chain`, `Description`, `Claim`, `File`, `Files`, `Instance`, `Overlap`,
-`Vacancy`) and `rule::` (`rule/permission.rs`, `rule/check.rs`); `Layer` and `Rule` are named at the top of the
-crate as well. A document's `Node` (`node.rs`) is used beyond the document, and is beside it. A lock's `DigestMap`
+`Places`, `Vacancy`) and `rule::` (`rule/permission.rs`, `rule/check.rs`); `Layer` and `Rule` are named at the top of
+the crate as well. A document's `Node` (`node.rs`) is used beyond the document, and is beside it. A lock's `DigestMap`
 is the one part that shares a file: it is the lock's `modules` table, in `lock.rs` with `Lock`, which alone holds
 it; arch's `pin` builds one for `Lock::new`.
 
@@ -103,6 +103,10 @@ it; arch's `pin` builds one for `Lock::new`.
   none of them).
 - `layer::Files`: files to be placed: all there are, or those below the instances of a layer. Asked: `iter()`,
   `matched_by(glob)` (it matches where a layer could claim one).
+- `layer::Places`: where each of some files is in the layers: the `Instance`s it is in, outermost first, by its path.
+  Collected from each file with its instances, in any order. Asked: `get(path)` (the instances; nothing for a path that
+  is none of the files), `file(path)` (the file as layers see it), `files()` (all of them, for overlaps and
+  vacancies). It knows no `Layers`, which use what is in `layer/`: who has them places each file, as the host does.
 - `Layers`: layers beside each other, in the order written; a view over a list of `Layer`, made by the spec and,
   inside the crate, of the layers inside one. Asked: `get(chain)`, `place(file)` (its instances), `overlaps(files)`,
   `vacancies(files)`, `all()` (every layer with its chain, each followed by those inside it), `inside(chain)` (the
@@ -135,6 +139,7 @@ Spec
 ├─ Layers ─ Layer ─ Name, Description ─ Level; Level, Globs, Layer*
 └─ modules() ─ Module* ─ Keyword
 Layers.place(File ─ Path, Claim*) ─ Instance*     Layers.overlaps(Files) ─ Overlap*     Layers.vacancies(Files) ─ Vacancy*
+Places ─ Files; Instance*
 Document ─ Node ─ Line, Setting        Mistake ─ Line        Lock ─ Sha256, DigestMap        Glossary
 ```
 
@@ -148,7 +153,7 @@ Each layer uses only those below it; within a layer, none uses another. What eac
 | 1 | Mistake (Line); Keyword (Section); Chain (Name); Claim (Path); DigestMap (Sha256); Glossary |
 | 2 | Node (Line, Mistake, Keyword); Globs (Glob, Path); File (Claim, Path); Instance (Chain, Name, Path, Level); Overlap (Chain, Path); Vacancy (Chain, Glob); Module (Keyword, Literal); Lock (Sha256, DigestMap, Stored) |
 | 3 | Document (Node, Line, Mistake, Keyword); Address (Node, Line, Mistake); Description (Level, Node, Mistake); Files (File, Glob, Path); Scope (Globs, Node, Line, Mistake) |
-| 4 | Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
+| 4 | Places (File, Files, Instance); Layer (Name, Description, Level, Globs, File, Claim, Keyword, Node, Mistake, Line); Check (Name, Node, Chain, Scope, Mistake, Line); Rule (Name, Keyword, Address, Permission, Module, Node, Mistake, Line); format (Document, Keyword, Section, Mistake); add (Document, Module, Node, Mistake) |
 | 5 | Rules (Rule, Name, Mistake); Layers (Layer, Claim, File, Files, Path, Chain, Instance, Overlap, Vacancy) |
 | 6 | Spec (Address, Rules, Rule, Check, Scope, Layer, Layers, Level, Module, Document, Node, Keyword, Chain, Mistake) |
 

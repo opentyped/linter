@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
+use spec::{Path, layer, layer::Places};
+
 use crate::{
     contract::files::{Host, Instance},
-    places::Places,
     repository::Repository,
 };
 
@@ -43,13 +44,15 @@ impl Host for Files {
     }
 
     fn stem(&mut self, path: String) -> Option<String> {
-        let file = self.places.file(&self.repository.graph, &path)?;
-        file.stem().map(String::from)
+        self.places.file(&path)?.stem().map(String::from)
     }
 
     fn instances(&mut self, path: String) -> Vec<Instance> {
-        let Repository { spec, graph, .. } = &*self.repository;
-        let instances = self.places.place(spec, graph, &path).into_iter();
-        instances.map(Instance::from).collect()
+        // A path that is no file is placed as written.
+        let instances = self.places.get(&path).map_or_else(
+            || self.repository.spec.layers().place(&layer::File::Plain(Path::from(&*path))),
+            <[_]>::to_vec,
+        );
+        instances.into_iter().map(Instance::from).collect()
     }
 }

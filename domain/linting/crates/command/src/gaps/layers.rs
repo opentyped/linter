@@ -1,9 +1,8 @@
 //! What the spec leaves unsaid of its layers, a line each: `api (arch.spec:18)`.
 
-use host::Places;
 use spec::{
     Layer, Spec,
-    layer::{Chain, Vacancy},
+    layer::{Chain, Places, Vacancy},
 };
 
 /// Each layer of `spec` that does not `describe` what it is, or of which neither it nor one around it says how

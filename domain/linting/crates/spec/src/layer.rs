@@ -1,5 +1,6 @@
 //! A layer, and what is of layers: what one says of itself and how general it is, the chain that names it, the
-//! files layers place and the instances they place them in, and the overlaps and vacancies found among those files.
+//! files layers place, the instances they place them in and where each file is, and the overlaps and vacancies found
+//! among those files.
 
 mod chain;
 mod claim;
@@ -9,6 +10,7 @@ mod files;
 mod instance;
 mod level;
 mod overlap;
+mod places;
 mod vacancy;
 
 pub use chain::Chain;
@@ -19,6 +21,7 @@ pub use files::Files;
 pub use instance::Instance;
 pub use level::{Level, UnknownLevel};
 pub use overlap::Overlap;
+pub use places::Places;
 pub use vacancy::Vacancy;
 
 use crate::{globs::Globs, keyword::Keyword, line::Line, mistake::Mistake, name::Name, node::Node};

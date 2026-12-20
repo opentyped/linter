@@ -15,7 +15,7 @@ use std::fmt::{self, Display, Formatter};
 use anyhow::Result;
 use arch::{Accepted, Arch, Linter};
 use graph::File;
-use host::{Places, Repository};
+use host::Repository;
 use spec::{Lock, Spec, Stored, layer::Instance};
 
 use self::{hole::Hole, section::Section};
@@ -31,11 +31,12 @@ impl Gaps {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch, max: usize) -> Result<Self> {
-        let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
+        let repository = Linter::locked(arch)?.repository()?;
+        let places = repository.places();
+        let Repository { spec, graph, .. } = repository;
         // What the spec itself is kept in is nothing to describe.
         let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
-        let places = Places::new(&spec, &graph);
-        let described = graph.files.iter().zip(places.iter().map(Vec::as_slice));
+        let described = graph.files.iter().filter_map(|file| Some((file, places.get(&file.path)?)));
         let described: Vec<(&File, &[Instance])> =
             described.filter(|(file, _)| !own.contains(&&*file.path)).collect();
         // A directory stands for its files only where it holds nothing else, the spec's own files too.

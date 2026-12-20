@@ -11,12 +11,12 @@ use std::{
 
 use anyhow::Result;
 use arch::{Arch, Linter};
-use graph::{DeclarationId, File, Graph, Reference, Target};
-use host::{Places, Repository};
+use graph::{DeclarationId, File, FileId, Graph, Reference, Target};
+use host::Repository;
 use path::Glob;
 use spec::{
     Layer, Spec,
-    layer::{Chain, Instance},
+    layer::{Chain, Instance, Places},
 };
 
 use self::{directory::Directory, extent::Extent, size::Size};
@@ -44,8 +44,9 @@ impl Overview {
     ///
     /// When it is not locked, or cannot be read.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { spec, graph, .. } = Linter::locked(arch)?.repository()?;
-        let places = Places::new(&spec, &graph);
+        let repository = Linter::locked(arch)?.repository()?;
+        let places = repository.places();
+        let Repository { spec, graph, .. } = repository;
         let mut overview = Self {
             spec,
             extents: BTreeMap::new(),
@@ -53,8 +54,10 @@ impl Overview {
             unlayered: BTreeMap::new(),
             ignored: graph.ignored.len(),
         };
-        for (file, instances) in graph.files.iter().zip(&places) {
-            overview.add(&file.path, instances, lines(&graph, file));
+        for file in &graph.files {
+            if let Some(instances) = places.get(&file.path) {
+                overview.add(&file.path, instances, lines(&graph, file));
+            }
         }
         for (from, to) in uses(&graph, &places) {
             if let Some((from, to)) = parting(from, to) {
@@ -126,13 +129,14 @@ fn uses<'a>(
     places: &'a Places,
 ) -> impl Iterator<Item = (&'a [Instance], &'a [Instance])> {
     let file = |node: DeclarationId| graph.declarations[node.index()].file;
+    let instances = |file: FileId| places.get(&graph.files[file.index()].path);
     let named = move |reference: &Reference| {
         let to = match &reference.target {
             Target::Declaration { id, .. } => file(*id),
             Target::File { file, .. } => *file,
             _ => return None,
         };
-        Some((places.of(file(reference.from)), places.of(to)))
+        Some((instances(file(reference.from))?, instances(to)?))
     };
     graph.references.iter().filter(|reference| !reference.test).filter_map(named)
 }

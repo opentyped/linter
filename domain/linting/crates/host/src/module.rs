@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, anyhow};
-use spec::rule::Permission;
+use spec::{layer::Places, rule::Permission};
 use wasmtime::{
     Engine, Store,
     component::{Component, Linker},
@@ -14,7 +14,6 @@ use wasmtime_wasi::p2::add_to_linker_sync;
 use crate::{
     contract::{Request, Rule, RulePre},
     guest::Guest,
-    places::Places,
     repository::Repository,
     verdict::Verdict,
 };

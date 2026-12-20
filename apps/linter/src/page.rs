@@ -8,7 +8,7 @@ use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
 use download::Cache;
 use graph::{FileId, Ties};
-use host::{Places, Repository, Trust};
+use host::{Repository, Trust};
 use include_dir::{Dir, include_dir};
 use itertools::Itertools as _;
 use serde::Serialize;
@@ -134,7 +134,9 @@ struct Place {
 impl Map {
     /// The map of the repository of `arch`.
     pub(crate) fn of(arch: &Arch) -> Result<Self> {
-        let Repository { root, spec, graph, .. } = Linter::locked(arch)?.repository()?;
+        let repository = Linter::locked(arch)?.repository()?;
+        let places = repository.places();
+        let Repository { root, spec, graph, .. } = repository;
         let ties = Ties::of(&graph);
         let clusters = ties.clusters(&graph)?;
         let mut cluster_of = HashMap::new();
@@ -150,7 +152,6 @@ impl Map {
         let shown: Vec<FileId> = all.filter(code).collect();
         let number: HashMap<FileId, usize> =
             shown.iter().enumerate().map(|(at, file)| (*file, at)).collect();
-        let places = Places::new(&spec, &graph);
         let place = |instance: &Instance| Place {
             layer: title(instance.around.names().iter().chain([&instance.layer])),
             instance: instance.path.to_string(),
@@ -161,7 +162,7 @@ impl Map {
                 path: file.path.clone(),
                 lines: graph.declarations_of(file)[0].syntax.size(),
                 test: file.test,
-                places: places.of(*at).iter().map(place).collect(),
+                places: places.get(&file.path).into_iter().flatten().map(place).collect(),
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };

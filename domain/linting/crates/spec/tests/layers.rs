@@ -4,7 +4,7 @@ use anyhow::Result;
 use position::Line;
 use spec::{
     Name, Path, Spec,
-    layer::{Chain, File, Files},
+    layer::{Chain, File, Files, Places},
 };
 
 const LAYERS: &str = r#"
@@ -53,6 +53,24 @@ fn a_plain_file_is_only_itself() -> Result<()> {
         places("apps/server/src/main.rs"),
         ["apps apps/server", "main apps/server/src/main.rs"]
     );
+    Ok(())
+}
+
+#[test]
+fn files_are_found_by_path() -> Result<()> {
+    let spec: Spec = LAYERS.parse()?;
+    let file = |path| File::Plain(Path::from(path));
+    let paths = ["packages/a/b.txt", "README.md", "apps/server/Cargo.toml"];
+    let place = |path| (file(path), spec.layers().place(&file(path)));
+    let places: Places = paths.into_iter().map(place).collect();
+    let instances = |path| -> Option<Vec<&str>> {
+        Some(places.get(path)?.iter().map(|instance| instance.path.as_str()).collect())
+    };
+    assert_eq!(instances("apps/server/Cargo.toml"), Some(vec!["apps/server"]));
+    assert_eq!(instances("README.md"), Some(vec![]));
+    assert_eq!(instances("apps/server"), None);
+    let found = places.file("packages/a/b.txt").map(|file| file.path().as_str());
+    assert_eq!(found, Some("packages/a/b.txt"));
     Ok(())
 }
 

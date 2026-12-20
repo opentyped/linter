@@ -4,14 +4,18 @@
 
 use anyhow::Result;
 use graph::File;
-use spec::{Name, layer, layer::Chain, rule::Check};
+use spec::{
+    Name, layer,
+    layer::{Chain, Places},
+    rule::Check,
+};
 
 use self::{
     code::{Kind, Shape},
     files::{Instance, Level},
     packages::{Dependency, Purpose, Source, Version},
 };
-use crate::{places::Places, repository::Repository};
+use crate::repository::Repository;
 
 /// Made from `rule.wit`.
 mod wit {
@@ -121,8 +125,10 @@ impl Request {
             sources: Vec::new(),
             untracked: Vec::new(),
         };
-        for (file, instances) in repository.graph.files.iter().zip(places) {
-            if instances.iter().map(|place| &place.layer).take(depth).eq(chain.names()) {
+        for file in &repository.graph.files {
+            if let Some(instances) = places.get(&file.path)
+                && instances.iter().map(|place| &place.layer).take(depth).eq(chain.names())
+            {
                 // At the top, the instance is the root.
                 let instance =
                     depth.checked_sub(1).map_or("", |innermost| instances[innermost].path.as_str());

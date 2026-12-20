@@ -6,7 +6,7 @@ use super::file::File;
 
 /// Files to be placed in layers: all there are, or those below the instances of a layer.
 #[derive(Clone, Debug, Default)]
-pub struct Files(Vec<File>);
+pub struct Files(pub(crate) Vec<File>);
 
 impl Files {
     /// Whether `glob` matches where a layer could hold one of them.

@@ -6,12 +6,10 @@ mod allows;
 mod excepts;
 mod fault;
 
-use spec::rule::Check;
+use spec::{layer::Places, rule::Check};
 
 use self::{allow::Allow, allows::Allows, excepts::Excepts, fault::Fault};
-use crate::{
-    finding::Finding, places::Places, report::Report, repository::Repository, verdict::Verdict,
-};
+use crate::{finding::Finding, report::Report, repository::Repository, verdict::Verdict};
 
 /// What the checks of `verdicts` found, as `linter:allow` comments and the spec's excepts let
 /// what is not firm of it stand, and what the host finds itself of `repository`, its files placed
@@ -75,7 +73,7 @@ mod tests {
     use position::{Line, Lines};
 
     use super::judge;
-    use crate::{contract, places::Places, repository::Repository, verdict::Verdict};
+    use crate::{contract, repository::Repository, verdict::Verdict};
 
     #[test]
     fn nothing_lets_off_what_is_firm() -> anyhow::Result<()> {
@@ -94,7 +92,7 @@ mod tests {
         });
         let (root, untracked) = (PathBuf::new(), BTreeSet::new());
         let repository = Repository { root, spec: spec.parse()?, graph, untracked };
-        let places = Places::new(&repository.spec, &repository.graph);
+        let places = repository.places();
         let check = &repository.spec.checks()[0];
         let judged = |firm| {
             let message = "is wrong".to_owned();
