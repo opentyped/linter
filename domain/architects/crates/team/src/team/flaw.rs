@@ -13,8 +13,8 @@ pub(crate) enum Flaw {
     Unknown {
         /// Who comes after.
         who: Name,
-        /// The name nobody has.
-        after: Name,
+        /// The one it comes after, by a name nobody has.
+        predecessor: Name,
     },
     /// Some wait for each other: each who waits, and for whom.
     Circle(Vec<(Name, Name)>),
@@ -24,8 +24,8 @@ impl fmt::Display for Flaw {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid(path, _) => write!(f, "{path}"),
-            Self::Unknown { who, after } => {
-                write!(f, "`{who}` comes after `{after}`, and no architect is called so")
+            Self::Unknown { who, predecessor } => {
+                write!(f, "`{who}` comes after `{predecessor}`, and no architect is called so")
             }
             Self::Circle(edges) => {
                 for (at, (who, after)) in edges.iter().enumerate() {

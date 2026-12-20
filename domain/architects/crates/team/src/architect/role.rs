@@ -2,7 +2,7 @@ use source::Repository;
 
 use crate::{
     Subject,
-    architect::{After, Contradiction, Defect, Globs, Name, Phase, Sight},
+    architect::{Contradiction, Defect, Globs, Name, Phase, Predecessors, Sight},
     spec::Spec,
     work::{Conditions, Status},
 };
@@ -33,7 +33,7 @@ pub(crate) enum Role {
 }
 
 impl Role {
-    /// The one of the architect `name`, who comes `after` others, writes and reads what it says, and says so of being
+    /// The one of the architect `name`, who comes after its `predecessors`, writes and reads what it says, and says so of being
     /// done.
     ///
     /// # Errors
@@ -41,7 +41,7 @@ impl Role {
     /// When what it says does not fit together.
     pub(crate) fn read(
         name: &Name,
-        after: &After,
+        predecessors: &Predecessors,
         writes: Globs,
         reads: Globs,
         done: Conditions,
@@ -49,15 +49,15 @@ impl Role {
         // One that says nothing of files written, files read or being done notes, or sums up.
         let says_nothing = writes.is_empty() && reads.is_empty() && done.is_empty();
         let contradiction = |how| Err(Defect::Contradiction(name.clone(), how));
-        match after {
-            After::All if says_nothing => Ok(Self::Summarizer),
-            After::All => contradiction(Contradiction::AllAndAuthor),
-            After::Named(_) if says_nothing => Ok(Self::Reviewer),
-            After::Named(_) if writes.is_empty() => {
+        match predecessors {
+            Predecessors::All if says_nothing => Ok(Self::Summarizer),
+            Predecessors::All => contradiction(Contradiction::AllAndAuthor),
+            Predecessors::Named(_) if says_nothing => Ok(Self::Reviewer),
+            Predecessors::Named(_) if writes.is_empty() => {
                 contradiction(Contradiction::AuthorWithoutWrites)
             }
-            After::Named(_) if reads.is_empty() => Ok(Self::Author { writes, done }),
-            After::Named(_) => Ok(Self::BlindAuthor { writes, reads, done }),
+            Predecessors::Named(_) if reads.is_empty() => Ok(Self::Author { writes, done }),
+            Predecessors::Named(_) => Ok(Self::BlindAuthor { writes, reads, done }),
         }
     }
 

@@ -16,7 +16,9 @@ notes. Nothing here runs an agent.
 - **`architect::Skill`**: a named text an architect is given whole. `Skill::read(name, text) -> Skill | NoSkill`.
 - **`Subject`**: what is judged: `Directory(Path)` or `Whole`. It alone answers what `{subject}` becomes:
   `fill(text)`, where `{subject}/` is `dir/` or nothing, and a lone `{subject}` is `dir` or `.`.
-  `Subject::of(Path?)`: none, or the root, is `Whole`.
+  `Subject::of(Path?, store) -> Subject | no code`: none, or the root, is `Whole`; a directory with no files of a
+  language that are no tests under it, as the index's store knows them, is refused: "there is no code in `docs`".
+  `code(store) -> [path]`: those files.
 - **`Template`**: a text of an architect's file in which `{subject}` may stand. Asked `render(Subject) -> text`,
   asking the subject, and `is_blank()`. It is the crate's own, beside `Subject`: an architect's file and what it
   says of being done both read it, and neither module knows the other through it.
@@ -27,21 +29,21 @@ notes. Nothing here runs an agent.
 
 ### From outside
 
-Three things this package asks and never makes, each in a file of its own, each over another crate.
+Three things this package asks and does not make, each over another crate: the repository is the source crate's
+own; the notes and the spec are each a file of this one.
 
 - **`Repository`**: the files of the repository: the source crate's `source::Repository`. `open(directory)`,
   `top()`, from which a `Path` is found there or not.
-- **`Codebase`**: the code of the repository as the index knows it, with the notes kept on it.
-  `Codebase::open(directory, cache)`; `subject(Path?) -> Subject | NoCode`: `Subject::of` the path, refused when it is a
-  directory with no files of a language that are no tests under it; `forget(Name, Subject)`: removes the notes that
-  author signed on the code of the subject, tests aside, and all of them for `Whole`. Only it can tell whether a
-  directory has code, so the subject the brief is asked of is taken from it.
+- **`Notes`**: what the architects noted on the code, as the store of the index crate's `Index` keeps them; the
+  question that asks for a brief opens the index. `Notes::from(store)`; `forget(Name, Subject)`: removes the notes
+  that author signed on the subject's `code`, and all of them for `Whole`.
 - **`Spec`**: the arch.spec in force. `Spec::find(directory, cache) -> Spec | none | error`, there or above.
   `architects() -> [Path]`; `read(Path) -> text`, from its root; `skill(Path, name) -> text`, the skill of the
-  architect whose file is at that path, in `skills` beside the directory of it; `checks(Rule)`; `running() ->
-  [Rule]`, those that run programs; `problems() -> count | why`, what `check` finds without the rules that run
-  programs, accepted ones not counted, and one more when the spec is not as `linter fmt` writes it, judged once;
-  `accepted() -> count`, problems accepted and still there.
+  architect whose file is at that path, in `skills` beside the directory of it; `checks(Rule)`; `problems() -> count
+  | why`, what `check` finds without the rules that run programs, accepted ones not counted, and one more when the
+  spec is not as `linter fmt` writes it, judged once; `accepted() -> count | error`, problems accepted and still
+  there. Shown, it says what it leaves to `linter check`: "not asked, as they run programs: a, b; `linter check`
+  does", and nothing when no rule of it runs a program.
 
 ### The work
 
@@ -71,31 +73,32 @@ holds: the module `work`, which knows no architect.
   `AllAndNamed` (`*` among names), `AllAndAuthor` (after `*`, and files it writes or reads, or when it is done),
   `AuthorWithoutWrites` (no file written, and files it reads, or when it is done).
 - **`team::Flaw`**: why the team cannot be formed from the files of its architects. Kinds: `Invalid(Path,
-  Defect)`, the defect under the path; `Unknown { who, after }` "`c` comes after `lost`, and no architect is called
-  so"; `Circle([(Name, Name)])` "`a` after `b`, and `b` after `a`". It is not called `Defect` too, as one package
-  has one type of a name; a defect is of one definition, a flaw of the team.
-- **`Refusal`**: why the brief of an architect is refused. Kinds: `NoCode(Path)` "there is no code in `docs`";
-  `Nobody(Name)` "no architect is called `x`"; `NotYet(Name, [Lack])` "`requirements` comes first: there is no …". A
-  spec that does not read, or a team with a flaw, refuses every question with its own error.
+  Defect)`, the defect under the path; `Unknown { who, predecessor }` "`c` comes after `lost`, and no architect is
+  called so"; `Circle([(Name, Name)])` "`a` after `b`, and `b` after `a`". It is not called `Defect` too, as one
+  package has one type of a name; a defect is of one definition, a flaw of the team.
+- **`Refusal`**: why the brief of an architect is refused. Kinds: `Nobody(Name)` "no architect is called `x`";
+  `NotYet(Name, [Lack])` "`requirements` comes first: there is no …". A subject with no code is refused by
+  `Subject::of`; a spec that does not read, or a team with a flaw, refuses every question with its own error.
 
 ### The architect
 
 - **`Phase`**: the part of the team's work an architect takes, in the order they are declared, as strum's `EnumIter`
   gives them: `Writing`, `Reviewing`, `Summing`.
-- **`After`**: whom an architect comes after: `Named([Name])` or `All` (`*`). `After::read(Name, [Name])`.
-  Asked `names()`, and `phrase()`: "after a, b", or nothing for `Named([])`.
+- **`Predecessors`**: those an architect comes after: `Named([Name])` or `All` (`*`), read from `after:`.
+  `Predecessors::read(Name, [Name])`. Asked `names()`, and `phrase()`: "after a, b", or nothing for `Named([])`.
 - **`Sight`**: how an architect sees the code: `Tools` (every tool of the MCP server, the root as their
   directory) or `Files(Globs)` (those, nothing else, no tool). A value: the brief says what each means.
 - **`Role`**: the kind of work an architect does; the one place where architects differ (section 5). `Author {
   writes, done }`, `BlindAuthor { writes, reads, done }`, `Reviewer`, `Summarizer`; `writes` and `reads` are
   `Globs`, `done` is `Conditions`. Asked: `phase()`, `sight()`, `writes() -> Globs | none`, `status(Subject,
   Repository, Spec?) -> Status`, `phrase(Status) -> text`, what the roster and the plan say of its work, as
-  `After::phrase` is what they say of whom it comes after.
+  `Predecessors::phrase` is what they say of whom it comes after.
 - **`architect::File`**: an architect's file as it is written: `name`, `about`, `after`, `writes`, `reads`,
   `skills`, `done`, and `task`, written `brief:`. Read from text, it refuses what it can tell alone: not readable,
   `NoConditions`, `NoTask`.
-- **`Architect`** (entity, identity `Name`): one member of the team. Holds name, `about` (what it is for), `After`,
-  `Role`, task (`Template`), skills (`[Skill]`, in its order). What it is asked of its work it asks its role.
+- **`Architect`** (entity, identity `Name`): one member of the team. Holds name, `about` (what it is for),
+  `Predecessors`, `Role`, task (`Template`), skills (`[Skill]`, in its order). What it is asked of its work it asks
+  its role.
   `Architect::read(text, skill: name -> text | error) -> Architect | Defect`.
 
 ### The team
@@ -112,8 +115,8 @@ holds: the module `work`, which knows no architect.
 
 ### The answers
 
-- **`Roster`**: the team listed with whose work holds, the rules it does not ask about, the accepted count.
-  `Roster::of(Team, Repository, Spec?)`.
+- **`Roster`**: the team listed with whose work holds, then the spec as it shows itself, then the accepted count.
+  `Roster::of(Team, Repository, Spec?) -> Roster | error`, when what is accepted does not read.
 - **`Plan`** (list of `Step`, in `plan.rs`): the steps in which one's own agents do the team's work. A `Step` is named for
   its phase: `Writing(Architect, Status, Globs)`, `Reviewing([Architect])` or `Summing(Architect)`; empty ones are
   left out; numbered when shown. `Plan::of(Team, Repository, Spec?)`.
@@ -133,7 +136,7 @@ holds: the module `work`, which knows no architect.
 ## 2. How the smaller make the larger
 
 ```
-Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Name, After ─ Name
+Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Name, Predecessors ─ Name
           │                                    │            ├ Role ─┬ Phase, Sight ─ Globs ─ Glob ─ Template ─ Subject ─ Path
           │                                    │            │       ├ work::Status ─ work::Lack ─ Path, Rule
           │                                    │            │       └ work::Conditions ─ work::Condition ─ Template, Rule, Lack
@@ -141,8 +144,8 @@ Question ─┬ Roster, Plan ─ Step, Brief ─ Team ─┬ Architect ─┬ Na
           │                                    │            └ Skill
           │                                    ├ builtin ─ Architect, Flaw
           │                                    └ Flaw ─ Defect ─ Contradiction, Name; Path
-          ├ Codebase ─ Subject, Refusal, Name
-          └ Refusal ─ Name, Lack, Path
+          ├ Subject ─ Path; Notes ─ Subject, Name
+          └ Refusal ─ Name, Lack
             Repository, Spec (outside)
 ```
 
@@ -153,7 +156,7 @@ What each needs:
 | Concept    | Needs                                                            |
 |------------|------------------------------------------------------------------|
 | Path, Name, Rule, Phase | nothing                                             |
-| Subject    | Path                                                             |
+| Subject    | Path, the index's store                                          |
 | Template   | Subject                                                          |
 | Repository, Spec | Path, Rule                                                 |
 | Lack       | Path, Rule                                                       |
@@ -164,13 +167,13 @@ What each needs:
 | Glob, Globs | Template, Subject, Defect                                       |
 | Skill      | Defect                                                           |
 | Flaw       | Defect, Name, Path                                               |
-| Refusal    | Lack, Name, Path                                                 |
-| Codebase   | Path, Name, Subject, Refusal                                     |
-| After      | Name, Defect, Contradiction                                      |
+| Refusal    | Lack, Name                                                       |
+| Notes      | Name, Subject                                                    |
+| Predecessors | Name, Defect, Contradiction                                    |
 | Sight      | Globs                                                            |
-| Role       | After, Globs, Conditions, Status, Phase, Sight, Subject, Repository, Spec |
+| Role       | Predecessors, Globs, Conditions, Status, Phase, Sight, Subject, Repository, Spec |
 | File       | Name, Template, Conditions, Defect                               |
-| Architect  | File, Name, After, Role, Template, Skill, Globs, Defect          |
+| Architect  | File, Name, Predecessors, Role, Template, Skill, Globs, Defect   |
 | builtin    | Architect, Defect, Flaw                                          |
 | Team       | Architect, builtin, Flaw, Spec, Phase, Name, Defect, Refusal     |
 | Roster, Plan, Step | Team, Architect, Status, Globs, Phase, Repository, Spec  |
@@ -182,8 +185,8 @@ What each needs:
 | 0     | Name, Subject, Phase; Template                               | `architect/name`, `subject`, `architect/phase`; `template` |
 | 1     | Spec                                                        | `spec`                                   |
 | 2     | Lack, Status, Condition, Conditions                         | `work`, `work/…`                         |
-| 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Codebase | `architect/…`; `team/flaw`; `refusal`; `codebase` |
-| 4     | After, Sight, Role, File, Architect                         | `architect`, `architect/…`               |
+| 3     | Contradiction, Defect, Skill, Glob, Globs; Flaw; Refusal; Notes | `architect/…`; `team/flaw`; `refusal`; `notes` |
+| 4     | Predecessors, Sight, Role, File, Architect                  | `architect`, `architect/…`               |
 | 5     | builtin; Team                                               | `team/builtin`, `team`                   |
 | 6     | Roster, Plan, Step, Brief                                   | `roster`, `plan`, `brief`                |
 | 7     | Question                                                    | `question`                               |
@@ -193,9 +196,10 @@ No circle: each needs only those below it, and so does each module, a file and t
 the repository or of the spec is the crates' that know them: `RelativePathBuf`, `spec::Name`; an architect's work, what it is held to
 and whether it holds, is `work/`, which `architect` uses and which knows no architect, so `Template`, which both read,
 is at the top beside `Subject`: under `architect/` it would make `architect` and `work` use each other. `Condition` asks
-`Spec` and `Repository`, never an architect. `Codebase` knows `Refusal` to refuse a subject with no code, and `Subject`
-and `Name` to forget what one noted there; `Subject` knows neither. So `Codebase` is a module of its own at the top.
-`Refusal` is at the top
+`Spec` and `Repository`, never an architect. `Subject` refuses a directory with no code with an error of its own, said
+as it is, and not with a `Refusal`: a refusal names the `Lack`s of `work`, which renders templates for a subject, so
+`subject` and `work` would use each other. `Notes` knows `Subject` and `Name` to forget what one noted there, and is a
+module of its own at the top. `Refusal` is at the top
 too, and not under `brief/`, though only a brief is refused with it: `Team::get` refuses a name nobody has with it, and
 `Brief` knows `Team`, so `brief` and `team` would use each other. `Status` is a value of lacks and judges nothing: the
 architect's role makes it, and the answers ask each architect; the team never judges. `Flaw` and `Refusal` name a
@@ -217,15 +221,16 @@ Architect::read(text, skill):
   file = File::from_str(text)
   writes, reads = Globs::try_from(each)                 # the first that is no glob: BadGlob
   skills = each name: Skill::read(name, skill)          # not there: NoSkill(name, why)
-  after = After::read(name, after): missing: Named([]); "*": All; names: Named(names)   # "*" among names: AllAndNamed
+  predecessors = Predecessors::read(name, after): missing: Named([]); "*": All; names: Named(names)
+                                                        # "*" among names: AllAndNamed
                                                         # each Contradiction is Defect::Contradiction(name, it)
-  role  = Role::read(name, after, writes, reads, done):
-          after All:             nothing else said: Summarizer; else AllAndAuthor
+  role  = Role::read(name, predecessors, writes, reads, done):
+          predecessors All:      nothing else said: Summarizer; else AllAndAuthor
           nothing else said:     Reviewer
           writes empty:          AuthorWithoutWrites
           reads empty:           Author { writes, done }
           else:                  BlindAuthor { writes, reads, done }
-  Architect { name, about, after, role, task, skills }
+  Architect { name, about, predecessors, role, task, skills }
 
 Team::open(directory, cache):
   Team::of(Spec::find(directory, cache))       # the spec does not read: refused with its error
@@ -241,7 +246,7 @@ Team::of(spec?):                               # each refusal here is a Flaw
 
 Team::assemble(named, builtin):
   given = named ++ (builtin without those whose name the spec gave)
-  each a of given, each n of a.after.names(): if given has no n: Unknown { a.name, n }
+  each a of given, each n of a.predecessors.names(): if given has no n: Unknown { a.name, n }
   knots = pathfinding's strongly_connected_components of given through find_before
   the first of given in a knot of several, or that waits for itself, is in a circle:
     Circle(the edges of bfs_loop from it through find_before, the shortest way back)          # a after a too
@@ -264,10 +269,10 @@ Question::answer(directory, cache):
   Architects: Roster::of(team, repository, spec)
   Plan:       Plan::of(team, repository, spec)
   Architect { name, subject }:
-    codebase = Codebase::open(directory, cache)
-    subject = codebase.subject(subject?)             # Subject::of; Directory(p) with no code under it: NoCode(p)
+    index = index::Index::open(directory, cache)
+    subject = Subject::of(subject?, index.store())   # Directory(p) with no code under it: "there is no code in `p`"
     brief = Brief::of(team, name, subject, repository, spec)
-    codebase.forget(name, subject)
+    Notes::from(index.store()).forget(name, subject)
     brief
 
 Brief::of(team, name, subject, repository, spec):
@@ -278,10 +283,10 @@ Brief::of(team, name, subject, repository, spec):
 
 Roster::of(team, repository, spec):
   each a of team: s = a.role.status(Whole, repository, spec)
-    line "{a.name} ({a.role.phrase(s)}{", " + a.after.phrase() when there is one}): {a.about}"
+    line "{a.name} ({a.role.phrase(s)}{", " + a.predecessors.phrase() when there is one}): {a.about}"
     each lack of s: one line, indented
-  with a spec: running = spec.running(); when some: "not asked, as they run programs: a, b; `linter check`
-    does"; n = spec.accepted(); when n > 0: "n problems are accepted in arch/arch.accepted, and still there"
+  with a spec: the spec, shown, when it says anything; n = spec.accepted(); when n > 0: "n problems are accepted in
+    arch/arch.accepted, and still there"
 
 Plan::of(team, repository, spec):
   each a of team with a.role.writes() = w: Writing(a, a.role.status(Whole, …), w)
@@ -363,11 +368,14 @@ answer is the report, given to the person as it is.
   `{subject}` and all, since the plan is for every subject.
 - When `check` cannot tell, the roster and the brief say why as a lack, and the question is answered; a file of
   accepted problems that does not read refuses the roster.
-- When the spec is absent, `running()` and `accepted()` are not asked and their lines are left out; the line of
-  the rules that run programs is left out when there are none.
+- When the spec is absent, it is not shown and `accepted()` is not asked; the line of the rules that run programs is
+  left out when there are none.
+- The spec shows the rules it leaves to `linter check`, and the roster does not say them. The count of what is
+  accepted stays the roster's: reading it can fail and then refuses the roster, which a `Display` cannot do, and read
+  with the spec when it is found it would refuse every question, where today only the roster is refused.
 - Loading is the team's: `Team::of` reads the spec's architects and the program's, so that the team and the order
   it keeps are made in one place, and the program that shows notes asks the team for its names.
-- Whether a directory has code is the index's to say, so `Codebase` takes the subject of `architect` and refuses one
-  with none; `Subject::of` is the subject a path names, as the roster and the plan take `Whole` without the index.
-- When the brief is asked, the codebase is opened, then the subject is taken, then the architect is looked for: a
+- Whether a directory has code is the index's to say, so `Subject::of` asks the index's store and refuses one with
+  none; the roster and the plan take `Whole`, without the index. `Notes` forgets on the same files, `Subject::code`.
+- When the brief is asked, the index is opened, then the subject is taken, then the architect is looked for: a
   subject with no code is refused before a name nobody has.
