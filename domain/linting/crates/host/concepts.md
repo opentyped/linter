@@ -6,27 +6,29 @@ the guests found into one report.
 ## 1. The concepts
 
 **From outside**, used as given and never changed: the `Graph` (its files sorted by path, each with its language,
-whether it is a test, its parse stop and its comments, each a `graph::Comment` with the lines it is about; the declarations, syntax
-and names of the code, each declaration saying whether it is a test; packages, manifests and workspaces; the files
-arch.spec ignores; its languages, those of the spec in the spec's order), the `Spec` (`Layer`s, asked through `Layers`:
-`place`, `overlaps`, `vacancies`, `inside`; `Rule`, with the `rule::Permission`s it has to run commands; `rule::Check`, with
-its `layer::Chain` of layer names, setting and `except`s; languages; `ignore` and `tests` globs; each with its line),
-`Path`, `layer::Files`, `layer::Instance` (a place in a layer) and `Target` (where a name leads). The host's own, made
-by who calls it: `Repository` (its root, spec, graph, and the files Git does not track yet) and `Trust` (`Programs` or
-`Nothing`), which `lets(rule)` be asked when programs may run or the rule runs none.
+whether it is a test, its parse stop and its comments, each a `graph::Comment` with the lines it is about; the
+declarations, syntax and names of the code, each declaration saying whether it is a test; packages, manifests and
+workspaces; the files arch.spec ignores; its languages, those of the spec in the spec's order), the `Spec` (`Layer`s,
+asked through `Layers`: `place`, `overlaps`, `vacancies`, `inside`; `Rule`, with the `rule::Permission`s it has to run
+commands; `rule::Check`, with its `layer::Chain` of layer names, setting and `except`s; languages; `ignore` and `tests`
+globs; each with its line), `Path`, `layer::File` (a file as layers see it), `layer::Instance` (an instance of a layer,
+that a file is in), `layer::Places` (the instances each of the files is in, by its path: `get(path)`, `file(path)`,
+`files()`) and `Target` (where a name leads). The host's own, made by who calls it: `Repository` (its root, spec, graph,
+and the files Git does not track yet) and `Trust` (`Programs` or `Nothing`), which `lets(rule)` be asked when programs
+may run or the rule runs none.
 
 ### Values
 
-- **Line** (`position::Line`, the generic package's): a line of a file, counted from 1. *Answers for* the absence of a line: it is `None`,
-  which comes before line 1. It is shown as 0 only where a finding is printed or sent. It holds what
+- **Line** (`position::Line`, the generic package's): a line of a file, counted from 1. *Answers for* the absence of a
+  line: it is `None`, which comes before line 1. It is shown as 0 only where a finding is printed or sent. It holds what
   a rule says as the rule says it: the sdk's line is a number too, and a rule's 0 is kept, not made `None`.
-- **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it,
-  the line of arch.spec that asked, and whether it is firm: nothing lets it off, as its rule said. *Answers for* its own order: by path, then line, then the rest, so that two
-  equal findings are one. Made by `new(rule, path, line, message).hint(h)`, `of_spec(line, message)` (rule `spec`,
-  path arch.spec, at that line) and `placed(found, check)`: what a guest sent, with no path made `.`, one of
-  arch.spec put at the check's line, and the check's line as its spec line. A message and a hint are any text, as
-  the sdk's `Finding` takes them. Sent with its spec line as a number, 0 for none: `Serialize` is written out, as a
-  derive would need a function of `&Option<Line>`, which the lints refuse.
+- **Finding** (`finding.rs`): one thing wrong. It holds a path, a line, the rule, what is wrong, how to fix it, the line
+  of arch.spec that asked, and whether it is firm: nothing lets it off, as its rule said. *Answers for* its own order:
+  by path, then line, then the rest, so that two equal findings are one. Made by `new(rule, path, line,
+  message).hint(h)`, `of_spec(line, message)` (rule `spec`, path arch.spec, at that line) and `placed(found, check)`:
+  what a guest sent, with no path made `.`, one of arch.spec put at the check's line, and the check's line as its spec
+  line. A message and a hint are any text, as the sdk's `Finding` takes them. Sent with its spec line as a number, 0 for
+  none: `Serialize` is written out, as a derive would need a function of `&Option<Line>`, which the lints refuse.
 - **Request** (`contract.rs`, the record of `rule.wit` generated there, and made there): what one check covers,
   given to its rule before it asks anything: the check's setting as JSON; the names of its layer and those around it,
   outermost first (none at the top); the layers beside it and inside each, and the layers inside it, at any depth, as
@@ -34,23 +36,21 @@ by who calls it: `Repository` (its root, spec, graph, and the files Git does not
   its files; of those, the code, in a language and not tests; and those Git does not track.
 - **Verdict** (`verdict.rs`, the sdk's word): what a check's rule gave back for its request: what it found, as the
   rule says it, and the permissions that let a command it asked for.
-- **Program** (`process/program.rs`): what a command runs: the system's, by its name, or a file of the repository,
-  found from the directory it runs in.
-- **Refusal** (`process/refusal.rs`): why a command is not run, said to the rule.
+- **Program** (`guest/process.rs`, beside the `Process` that alone runs one): what a command runs: the system's, by its
+  name, or a file of the repository, found from the directory it runs in.
+- **Refusal** (`guest/process.rs`, beside the `Process` it is said by): why a command is not run, said to the rule.
 - **Rejection** (`module.rs`, beside the `Module` it refuses): why a module is not run.
 - **Fault** (`judge/fault.rs`): something wrong that the host tells itself. *Asked*: `finding()`, the one place where
   each kind says what is wrong, where, and how to fix it.
 
 ### Entities and lists
 
-- **Places** (`places.rs`, given to the commands too): where each of the graph's files is in the spec's layers: each
-  file as layers see it, and its `Instance`s, outermost first, by the file's number in the graph (graph numbers its
-  files with a `u32`, and the places take its numbers). *Asked*: `of(at)`, `place(spec, graph, path)` for any path
-  (a path that is no file is placed as written), `file(graph, path)` (a file of the graph as layers see it), `iter()` (each file's, in the graph's order, as `&Places` gives
-  them too) and `files()` (the files as layers see them, for overlaps and vacancies). It is the one place files are
-  placed: a file is placed as `locate(file)`, its own, gives it: one with the directory of its stem when its language
-  `joins` them (`wallet.rs` is `wallet`), else itself.
-- **Files**, **Code**, **Packages** (`guest/`), **Process** (`process.rs`): what a rule may ask, each answering the
+- **Repository** (`repository.rs`): what is checked, as it was read. *Asked*: `places()`, the `layer::Places` of its
+  files in the layers of its spec, for the commands and the page too. It is the one that can tell: the spec has the
+  layers, and knows no graph; the graph has the files, and knows no layers. A file is placed as `locate(file)`, its
+  own, gives it: one with the directory of its stem when each file of its language is a module (`wallet.rs` is
+  `wallet`), else itself.
+- **Files**, **Code**, **Packages**, **Process** (`guest/`): what a rule may ask, each answering the
   interface of `rule.wit` it is named for. Files and Code ask the repository and its places, Packages the
   repository. Test code is left out of what Code tells, and needs that are only indirect out of what Packages tells.
   What is absent has an empty answer, never an error. The Process holds the root, the rule's permissions and those
@@ -88,15 +88,15 @@ lint
 ├── judge
 │   ├── Allows ── Allow ── Fault, Finding
 │   ├── Excepts ── Fault, Finding
-│   └── Fault ── Finding, Line, Verdict, Places
+│   └── Fault ── Finding, Line, Verdict
 ├── Verdict  (one per check that ran, from its Module)
 │   ModuleMap ── Module ── Guest, Rejection, Verdict
 │                          Guest
-│                          ├── Files ──── Places
-│                          ├── Code ───── Places
-│                          ├── Packages
+│                          ├── Files ──── Repository
+│                          ├── Code ───── Repository
+│                          ├── Packages ─ Repository
 │                          └── Process ── Program, Refusal
-└── Request ── Places
+└── Request ── Repository
 ```
 
 ## 3. The order
@@ -106,32 +106,32 @@ Each concept needs only those of a lower layer.
 | Layer | Concepts | Needs | Module |
 |---|---|---|---|
 | 0 | Repository, Trust, and what is given | nothing here | `repository`, `trust` |
-| 1 | Places, Program, Refusal, Rejection, rule.wit's types | the outside | `places`, `process`, `module`, `contract` |
-| 2 | Request, Verdict, Finding, Process, Files, Code, Packages | Places; rule.wit's; Line; Program, Refusal; Places; Places; — | `contract`, `verdict`, `finding`, `process`, `guest` |
-| 3 | Guest, Fault, Report | Files, Code, Packages, Process; Finding, Line, Verdict, Places; Finding | `guest`, `judge`, `report` |
-| 4 | Module, Allow, Excepts | Guest, Rejection, Verdict, Request; Fault, Finding; Fault, Finding | `module`, `judge` |
-| 5 | ModuleMap, `describe`, Allows | Module; Rejection; Allow, Fault | `modules`, `module`, `judge` |
-| 6 | `judge` | Allow, Allows, Excepts, Fault, Report, Verdict, Places | `judge` |
-| 7 | `lint` | ModuleMap, Request, Places, `judge`, Report | `lint` |
+| 1 | Refusal, Rejection, rule.wit's types | the outside | `guest`, `module`, `contract` |
+| 2 | Request, Verdict, Finding, Program, Files, Code, Packages | Repository and rule.wit's; rule.wit's; rule.wit's, Line; Refusal and rule.wit's; the last three Repository and rule.wit's | `contract`, `verdict`, `finding`, `guest` |
+| 3 | Process, Fault, Report | Program, Refusal; Finding, Line, Verdict; Finding | `guest`, `judge`, `report` |
+| 4 | Guest, Allow, Excepts | Files, Code, Packages, Process; Fault, Finding; Fault, Finding | `guest`, `judge` |
+| 5 | Module, Allows | Guest, Rejection, Verdict, Request; Allow, Fault | `module`, `judge` |
+| 6 | ModuleMap, `describe`, `judge` | Module; Rejection; Allow, Allows, Excepts, Fault, Report, Verdict, Repository | `modules`, `module`, `judge` |
+| 7 | `lint` | ModuleMap, Request, Repository, Trust, Verdict, `judge`, Report | `lint` |
 
-`locate` is of `places`, and asks only the file's language.
+`Places` is the spec's, and from outside; `locate` is of `repository`, and asks only the file's language.
 
-The modules need each other one way only: `places` needs only the outside; `contract` needs `places` and
-`repository`, for the request it builds; `verdict`, `finding` and `process` need `contract`; `guest` needs
-`contract`, `places`, `process` and `repository`; `module` needs `contract`, `guest`, `places`, `repository` and
-`verdict`; `modules` needs `module`; `report` needs `finding`; `judge` needs `finding`, `places`, `report`,
-`repository` and `verdict`; `lint` needs all of them. There is no circle between modules, and none between concepts,
-since every need points to a lower layer. Below `src` a crate has one directory, and a file a name of one word: the
-request lies under the contract whose record it builds, the program and refusal under the process that alone uses
-them, and the line under the finding that points at it; the map of modules is `modules.rs`, beside `module.rs`.
+The modules need each other one way only: `repository` and `trust` need only the outside; `contract` needs `repository`,
+for the request it builds; `verdict` and `finding` need `contract`; `guest` needs `contract` and `repository`; `module`
+needs `contract`, `guest`, `repository` and `verdict`; `modules` needs `module`; `report` needs `finding`; `judge` needs
+`finding`, `report`, `repository` and `verdict`; `lint` needs all of them but `finding`, `guest` and `module`. There is
+no circle between modules, and none between concepts, since every need points to a lower layer. Below `src` a crate has
+one level of directories, and a file a name of one word: the request lies under the contract whose record it builds, and
+the program and refusal in the file of the process that alone uses them; the map of modules is `modules.rs`, beside
+`module.rs`.
 
 Four places looked as if they might need each other:
 
-- Guest and Process: the process answers the `process` interface of `rule.wit`, so it needs the contract. It lies
+- Guest and Process: the process answers the `process` interface of `rule.wit`, so it needs the contract, which lies
   below both, in `contract.rs`; the guest holds the process, and the process knows no guest.
-- Places and Fault: overlaps and empty layer paths are faults, but the places only place files. A `Fault` asks the
-  spec's `Layers` of the places' files itself.
-- Code and Places: `Code` reduces `Several` by asking `places.of(file)` for the innermost place. The places ask
+- Places and Fault: overlaps and empty layer paths are faults, but the places only say where files are. A `Fault` asks
+  the spec's `Layers` of the places' files itself.
+- Code and Places: `Code` reduces `Several` by asking `places.get(path)` for the innermost instance. The places ask
   nothing of code.
 - Module and Guest: a module is linked to the guest's interfaces and runs one; the guest knows nothing of modules. The
   permissions a check used travel out in its `Verdict`, so no state is shared between checks.
@@ -140,7 +140,7 @@ Four places looked as if they might need each other:
 
 ```
 lint(repository, modules, trust):
-  places = Places(spec, graph)
+  places = repository.places()
   asked, unasked = spec.rules parted by trust.lets(rule)
   checks = spec.checks whose rule is asked
   verdicts = for each of checks, at once: ask(check)
@@ -171,20 +171,19 @@ judge(repository, places, verdicts, unasked):
 Request(check, repository, places):
   chain = check.chain; depth = its length (0 at the top); outer = chain without its last
   layers = chain's names; beside = spec.layers.inside(outer); within = spec.layers.inside(chain)
-  for each file of graph, beside its instances in places:
+  for each file of graph, with its instances, places.get(path):
     if the first `depth` instances are of the chain's layers:
       instance = instances[depth - 1].path, "" at the top: once in instances
       files += file; untracked += file when Git does not track it; sources += file when in a language and no test
 
-Places(spec, graph): for each file, spec.layers.place(locate(file))
+repository.places(): for each file of graph, locate(file) with spec.layers.place(locate(file))
 locate(file): Stem(path) when file's language joins a file with the directory of its stem, else Plain(path)
-places.place(spec, graph, path): places.of(path's number) for a file of graph; else spec.layers.place(Plain(path))
 
 Files, asked by a rule:
   is_known(p) = p is a file in a language;           exists(p) = p is a file, or one arch.spec ignores
   unit(p) = p's directory ("." at the root) when p's language makes all files of a directory one module, else p
-  stem(p) = places.file(graph, p)'s stem: p less its ending, of a Stem; nothing of a Plain file or another path
-  instances(p) = places.place(spec, graph, p)
+  stem(p) = places.file(p)'s stem: p less its ending, of a Stem; nothing of a Plain file or another path
+  instances(p) = places.get(p) for a file of graph; else spec.layers.place(Plain(p)), as written
 
 Code, asked by a rule:
   declarations(file), members(declaration): the declarations that are no test, with the graph's numbers
@@ -307,9 +306,9 @@ Report.narrow(paths):
   `rule.wit`'s export, a preposition, and stays there.
 - `Request` is a record of `rule.wit`, declared where it is generated; what one check covers is the host's own work,
   and is written in `contract.rs` all the same, where the macro declares the record: a type is read whole there.
-- The words are those of the field each part is of: what a rule gives back is its `Verdict`, as the sdk says; the
-  types of `rule.wit` are the `contract`, as a pack's are in packaging's `contract.rs`; where the files are in the layers are
-  their `Places`; the process a rule runs commands through is a module of its own, with its program and refusal; a
-  finding has its own module, with the line it points at. The crate keeps the name `host`, the runtime's word.
+- The words are those of the field each part is of: what a rule gives back is its `Verdict`, as the sdk says; the types
+  of `rule.wit` are the `contract`, as a pack's are in packaging's `contract.rs`; where the files are in the layers are
+  their `Places`, the spec's word and in its `layer/`; the process a rule runs commands through is one of the four that
+  answer a guest, in `guest/`; a finding has its own module. The crate keeps the name `host`, the runtime's word.
 - Paths arrive relative to the root. The root is `.` where a finding or a narrowing names it, and `""` where a
   directory is asked; `.` as a directory goes nowhere down, and is refused.
