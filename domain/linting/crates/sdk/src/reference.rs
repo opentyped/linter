@@ -2,12 +2,14 @@
 
 mod origin;
 mod origins;
+mod resolution;
 mod target;
 
 use std::fmt;
 
 pub use origin::Origin;
 pub use origins::Origins;
+pub use resolution::Resolution;
 pub use target::Target;
 
 use crate::{Line, Name, Path, contract::code, name::Bearer};

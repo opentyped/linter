@@ -1,4 +1,4 @@
-package opentyped:linter@0.5.0;
+package opentyped:linter@0.6.0;
 
 /// What a rule may ask of the files there are. Read only, as all it may ask but for `process`.
 interface files {
@@ -86,9 +86,9 @@ interface code {
         implements: list<string>,
         /// Where the type it is written for leads: of an `impl`, the type its name says; of a
         /// method written outside its type, its receiver's.
-        receiver: option<lead>,
+        receiver: option<resolution>,
         /// Of an `impl`, where each of `implements` leads, in its order.
-        implemented: list<lead>,
+        implemented: list<resolution>,
         attributes: list<string>,
         /// The names of the modules around it, outermost first.
         scope: list<string>,
@@ -119,8 +119,8 @@ interface code {
         outside: bool,
     }
 
-    /// Where a name a declaration says of itself leads, as a reference's does.
-    record lead {
+    /// What a name a declaration says of itself resolves to, as a reference's does.
+    record resolution {
         target: target,
         /// What it names, when the project declares that: past what `target` passes on.
         declared: option<declared>,
