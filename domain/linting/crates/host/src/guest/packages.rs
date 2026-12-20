@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
-use crate::contract::packages::{Dependency, Host, Offer, Package};
-use crate::repository::Repository;
+use crate::{
+    contract::packages::{Dependency, Host, Offer, Package},
+    repository::Repository,
+};
 
 /// What a rule may ask of the repository's packages and their manifests, with the needs that
 /// are only indirect left out.

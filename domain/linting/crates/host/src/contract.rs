@@ -127,7 +127,7 @@ impl Request {
         };
         for file in &repository.graph.files {
             if let Some(instances) = places.get(&file.path)
-                && instances.iter().map(|place| &place.layer).take(depth).eq(chain.names())
+                && instances.iter().map(|instance| &instance.layer).take(depth).eq(chain.names())
             {
                 // At the top, the instance is the root.
                 let instance =

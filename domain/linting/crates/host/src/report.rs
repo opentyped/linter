@@ -45,7 +45,7 @@ impl Report {
     }
 }
 
-/// `path` as `within` takes it: the root, which is asked as `.`, is empty.
+/// `path` from the root: the root itself, which is asked as `.`, is empty.
 fn relative(path: &str) -> &str {
     if path == "." { "" } else { path }
 }
