@@ -7,7 +7,7 @@ use lang::Language;
 use path::Glob;
 use relative_path::RelativePath;
 
-use crate::{Linking, Offers, Pack, Reach, Replacement, Tree, contract};
+use crate::{Linking, Listing, Offers, Pack, Reach, Replacement, contract};
 
 /// What says that packages are worked on together: one of their manifests, or a file of its own.
 /// Paths are from the root.
@@ -31,8 +31,8 @@ pub struct Workspace {
 
 impl Workspace {
     /// What the workspace file at `path` says, `pack` reading it.
-    pub(crate) fn read(tree: Tree, pack: &Pack, path: &str) -> Result<Self> {
-        let said = pack.workspace(&tree.text(path)?).with_context(|| path.to_owned())?;
+    pub(crate) fn read(listing: Listing, pack: &Pack, path: &str) -> Result<Self> {
+        let said = pack.workspace(&listing.text(path)?).with_context(|| path.to_owned())?;
         Self::new(&pack.language, path, said)
     }
 

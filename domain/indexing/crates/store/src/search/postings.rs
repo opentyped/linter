@@ -4,7 +4,8 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Iden, Order, Query, extension::sqlite::SqliteBinOper};
 
-use super::{Document, Terms};
+use super::Terms;
+use crate::Document;
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
     database::{fill, rows, run},

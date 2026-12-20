@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 
 use pathfinding::prelude::dfs_reach;
 
-use crate::manifests::ManifestMap;
-use crate::{Linking, Workspace, WorkspaceId, Workspaces};
+use crate::{Linking, Workspace, WorkspaceId, Workspaces, manifests::ManifestMap};
 
 /// Which of a family's manifests are members of which workspaces: those a workspace's globs take,
 /// and those of a member that is a workspace itself, however deep.

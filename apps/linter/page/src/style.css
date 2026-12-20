@@ -185,14 +185,15 @@ section + section {
 }
 .fill .list {
   flex: 1;
+  max-height: none;
   margin-top: 8px;
 }
-.links .list,
-.ties {
+.list,
+.rows {
   max-height: 210px;
   overflow: auto;
 }
-.ties {
+.rows {
   padding: 0;
   list-style: none;
 }
@@ -200,7 +201,7 @@ section + section {
   max-height: none;
 }
 .list p,
-.ties p {
+.rows p {
   color: var(--soft);
 }
 .title {
@@ -208,9 +209,6 @@ section + section {
   justify-content: space-between;
   align-items: start;
   gap: 8px;
-}
-.list {
-  overflow: auto;
 }
 .list ul {
   position: relative;
@@ -222,7 +220,7 @@ section + section {
   width: 100%;
 }
 .list button,
-.ties button {
+.rows button {
   width: 100%;
   margin-left: -4px;
   padding: 2px 4px;
@@ -233,7 +231,7 @@ section + section {
   text-align: left;
 }
 .list button:hover,
-.ties button:hover {
+.rows button:hover {
   background: var(--plane);
 }
 .problem {

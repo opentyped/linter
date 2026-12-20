@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import type { File, Repo } from "../repo/read";
-import { strays } from "../repo/stray";
+import type { File, Repo } from "../repo";
+import { pulls } from "../repo/pull";
 import { List } from "./list";
 
 type Props = {
@@ -15,13 +15,13 @@ type Props = {
  * Files that another package uses more than their own has to do with them: in all, or in what is
  * looked at.
  */
-export function Strays({ repo, files, onSelect }: Props) {
-  const all = useMemo(() => strays(repo), [repo]);
+export function Pulls({ repo, files, onSelect }: Props) {
+  const all = useMemo(() => pulls(repo), [repo]);
   const here = files && new Set(files);
-  const list = here ? all.filter((stray) => here.has(stray.file)) : all;
+  const list = here ? all.filter((pull) => here.has(pull.file)) : all;
   if (!list.length) return null;
   return (
-    <section className="links">
+    <section>
       <h2>{list.length.toLocaleString()} files are used more elsewhere than at home</h2>
       <List items={list} size={44}>
         {({ file, by, count, own }) => (

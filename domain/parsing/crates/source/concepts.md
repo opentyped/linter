@@ -106,7 +106,7 @@ have gone round, it was decided so:
 - **Root and Repository.** The root search stops at the working tree's top; listing entries needs no root.
 - **Module and Root.** The first design put modules below `root`, with a file location made absolute; then a file
   module was read through `Root::read`, so the modules were above `root`. A module's subject is not the code read,
-  so it is in the crate `wasm`, below this one: `Pin::load` takes the root's directory, as `packaging::Tree` does,
+  so it is in the crate `wasm`, below this one: `Pin::load` takes the root's directory, as `packaging::Listing` does,
   and reads the file itself.
 - **Languages and Code.** `Suite` finds manifest directories by the names definitions give, among the paths; it
   does not wait for the packages, which `Code.read` reads.

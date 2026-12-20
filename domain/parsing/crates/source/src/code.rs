@@ -10,7 +10,7 @@ use std::{cell::RefCell, sync::Arc};
 
 use anyhow::Result;
 use lang::{Language, Parser};
-use packaging::{Project, Tree};
+use packaging::{Listing, Project};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 use thread_local::ThreadLocal;
 use wasm::runtime::Engine;
@@ -48,7 +48,7 @@ impl Code {
     ) -> Result<Self> {
         let Selection { read, left_out } = selection;
         let project =
-            Project::read(Tree { root: &root.directory, paths: &read }, &languages.packs)?;
+            Project::read(Listing { root: &root.directory, paths: &read }, &languages.packs)?;
         let suite = Suite::of(tests, languages, &read)?;
         // A grammar takes longer to load than most files to read: each thread loads it once.
         let parsers = ThreadLocal::new();

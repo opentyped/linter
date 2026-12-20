@@ -7,7 +7,7 @@ use std::{collections::HashMap, io::Write, net::Ipv4Addr, path::Path};
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
 use download::Cache;
-use graph::{FileId, Ties};
+use graph::{FileId, Tie, Ties};
 use host::{Repository, Trust};
 use include_dir::{Dir, include_dir};
 use itertools::Itertools as _;
@@ -106,9 +106,9 @@ pub(crate) struct Map {
     /// As the spec has them, the most generic first.
     layers: Vec<String>,
     files: Vec<File>,
-    /// Which file uses which, by their numbers in `files`; how often; and whether it is that very
+    /// Which file names which, by their numbers in `files`; how often; and whether it is that very
     /// file, and not only something in its package. Without field names, for there are many.
-    links: Vec<(usize, usize, u32, bool)>,
+    ties: Vec<(usize, usize, u32, bool)>,
 }
 
 /// A file with code.
@@ -166,16 +166,16 @@ impl Map {
                 cluster: cluster_of.get(file.path.as_str()).copied(),
             }
         };
-        let links = ties.iter().filter_map(|tie| {
+        let tie = |tie: &Tie| {
             let (from, to) = (*number.get(&tie.from)?, *number.get(&tie.to)?);
             Some((from, to, tie.count, tie.sure))
-        });
+        };
         let name = root.file_name().map(|name| name.to_string_lossy().into_owned());
         Ok(Self {
             name: name.unwrap_or_default(),
             layers: names(spec.layers()),
             files: shown.iter().map(file).collect(),
-            links: links.collect(),
+            ties: ties.iter().filter_map(tie).collect(),
         })
     }
 }

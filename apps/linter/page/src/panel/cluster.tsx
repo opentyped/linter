@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import type { File, Repo } from "../repo/read";
-import { splits } from "../repo/split";
+import type { File, Repo } from "../repo";
+import { splits } from "../repo/cluster";
 import { List } from "./list";
 
 type Props = { repo: Repo; onSelect: (file: File) => void };
@@ -13,7 +13,7 @@ export function Clusters({ repo, onSelect }: Props) {
     ? `${all.length.toLocaleString()} files belong with another package`
     : "Every package is in one part";
   return (
-    <section className="links">
+    <section>
       <h2>By what its files name, this code has {repo.clusters.length} parts</h2>
       <p>Each is named after the package the rest of it is around.</p>
       <h2>{title}</h2>

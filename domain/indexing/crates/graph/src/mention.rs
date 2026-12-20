@@ -12,7 +12,7 @@ use anyhow::Result;
 use lang::{DeclarationId, unit::piece::Shape};
 use position::Line;
 
-use crate::{File, Graph, text};
+use crate::{File, Graph, contents};
 
 /// One, of a name something in the project has.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +38,7 @@ impl Mention {
         let names = graph.declarations.iter().filter(|node| node.syntax.parent.is_some());
         let names: HashSet<&str> = names.map(|node| node.syntax.name.as_str()).collect();
         let wanted = |file: &File| file.language.is_some() && !file.declarations.is_empty();
-        text::read(graph, root, wanted, |file, text| within(graph, file, text, &names))
+        contents::read(graph, root, wanted, |file, text| within(graph, file, text, &names))
     }
 }
 
@@ -65,7 +65,7 @@ fn within(graph: &Graph, file: &File, text: &str, names: &HashSet<&str>) -> Vec<
     let mut found: BTreeMap<(DeclarationId, &str), Mention> = BTreeMap::new();
     let numbers = iter::successors(Some(Line::from(1)), |line| Some(line.next()));
     for (line, written) in numbers.zip(text.lines()) {
-        for (at, name) in ::text::names(written).filter(|(_, name)| names.contains(name)) {
+        for (at, name) in text::names(written).filter(|(_, name)| names.contains(name)) {
             let rest = &written[at + name.len()..];
             if known.contains(&(line, name)) {
                 continue;

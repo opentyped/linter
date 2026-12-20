@@ -1,4 +1,4 @@
-import type { File, Link } from "../repo/read";
+import type { File, Tie } from "../repo";
 import { Head } from "./head";
 import { List } from "./list";
 import { Swatch } from "./swatch";
@@ -18,19 +18,19 @@ export function About({ file, onSelect }: Props) {
       <p>
         {file.layer}, {file.lines.toLocaleString()} lines
       </p>
-      <Links title="Uses" hue="--ink" links={file.uses} onSelect={onSelect} />
-      <Links title="Used by" hue="--focus" links={file.usedBy} onSelect={onSelect} />
+      <Ties title="Uses" hue="--ink" ties={file.uses} onSelect={onSelect} />
+      <Ties title="Used by" hue="--focus" ties={file.usedBy} onSelect={onSelect} />
     </section>
   );
 }
 
-type LinksProps = Pick<Props, "onSelect"> & { title: string; hue: string; links: Link[] };
+type TiesProps = Pick<Props, "onSelect"> & { title: string; hue: string; ties: Tie[] };
 
-function Links({ title, hue, links, onSelect }: LinksProps) {
-  const sure = links.filter((link) => link.sure);
-  const sorted = sure.toSorted((a, b) => b.count - a.count).map((link) => link.file);
+function Ties({ title, hue, ties, onSelect }: TiesProps) {
+  const sure = ties.filter((tie) => tie.sure);
+  const sorted = sure.toSorted((a, b) => b.count - a.count).map((tie) => tie.file);
   return (
-    <div className="links">
+    <div>
       <h3>
         <Swatch hue={hue} />
         {title} {sure.length}

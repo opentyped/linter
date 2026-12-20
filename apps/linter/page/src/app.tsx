@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Header } from "./header";
-import { type Grouping, home } from "./map/box";
 import { Canvas } from "./map/canvas";
 import type { Picked } from "./map/draw";
 import { arrange, type Layout } from "./map/layout";
 import { Legend } from "./map/legend";
+import { type Grouping, home } from "./map/tree";
 import { Inside } from "./panel/box";
 import { Clusters } from "./panel/cluster";
 import { About } from "./panel/file";
 import { Layers } from "./panel/layer";
 import { Problems } from "./panel/problem";
+import { Pulls } from "./panel/pull";
 import { Search } from "./panel/search";
-import { Strays } from "./panel/stray";
-import { check, type File, load, type Problem, type Repo } from "./repo/read";
-import type { Tie } from "./repo/tie";
+import type { File, Problem, Repo } from "./repo";
+import type { Neighbor } from "./repo/neighbor";
+import { check, load } from "./repo/read";
 import { hues, theme } from "./theme";
 
 export function App() {
@@ -97,15 +98,18 @@ type BesideProps = Picked & {
   onSelect: (to: string) => void;
 };
 
-/** The map in words, or what is looked at; then what is wrong there, and what strays. */
+/**
+ * The map in words, or what is looked at; then what is wrong there, and the files other packages
+ * pull on.
+ */
 function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps) {
   const open = (file: File | null) => {
     onSelect(file?.path ?? "");
   };
   const files = file ? [file] : (box?.files ?? null);
   // A package has a box of its own, or one in each cluster its files are in.
-  const openPackage = (tie: Tie) => {
-    const found = home(layout.boxes, tie.files);
+  const openPackage = (neighbor: Neighbor) => {
+    const found = home(layout.boxes, neighbor.files);
     if (found) onSelect(found.key);
   };
   return (
@@ -113,14 +117,14 @@ function Beside({ repo, layout, problems, by, file, box, onSelect }: BesideProps
       {file ? (
         <About file={file} onSelect={open} />
       ) : box ? (
-        <Inside box={box} onSelect={open} onTie={openPackage} />
+        <Inside box={box} onSelect={open} onNeighbor={openPackage} />
       ) : by === "package" ? (
         <Layers {...{ layout, onSelect }} />
       ) : (
         <Clusters repo={repo} onSelect={open} />
       )}
       <Problems problems={problems} files={files} onSelect={onSelect} />
-      <Strays repo={repo} files={files} onSelect={open} />
+      <Pulls repo={repo} files={files} onSelect={open} />
     </>
   );
 }

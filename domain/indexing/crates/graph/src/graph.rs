@@ -11,7 +11,7 @@ use source::Code;
 
 use crate::{
     Declaration, FileId, Package, Packages, Reference, Workspaces, declaration, file::File,
-    linking, module::Modules, package, unit::Units,
+    linking, module::Modules, resolve, unit::Units,
 };
 
 /// Every file, declaration and reference; those of one file are beside each other.
@@ -86,7 +86,7 @@ impl Graph {
     /// The package `file` is in: of its manifest, else the nearest of its language above it.
     #[must_use]
     pub fn package(&self, file: &File) -> Option<&Package> {
-        package::holding(&self.packages, file)
+        resolve::holding(&self.packages, file)
     }
 
     /// The path of the file `node` is in.

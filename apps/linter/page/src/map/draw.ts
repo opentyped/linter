@@ -4,11 +4,11 @@
 import type { PickingInfo } from "@deck.gl/core";
 import { PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import type { File, Link } from "../repo/read";
+import type { File, Tie } from "../repo";
 import type { Color, Theme } from "../theme";
-import type { Box, Flow } from "./box";
 import { curve, type Point } from "./curve";
 import { type Cell, type Layout, type Rect, TITLE } from "./layout";
+import type { Box, Flow } from "./tree";
 
 /** The most arrows and names worth drawing: more are noise, whatever the machine can do. */
 const FLOWS = 3000;
@@ -43,7 +43,7 @@ export function draw(scene: Scene) {
   return [
     ...back.flat(),
     ...cells(scene, near),
-    ...(file ? links(scene, file) : []),
+    ...(file ? ties(scene, file) : []),
     ...names(scene),
   ];
 }
@@ -141,7 +141,7 @@ function arrows(scene: Scene, depth: number) {
 function cells(scene: Scene, near: ReadonlySet<File> | null) {
   const { layout, theme, wrong, file } = scene;
   const data = [...layout.cells.values()];
-  const tied = new Set(file && [file, ...[...file.uses, ...file.usedBy].map((link) => link.file)]);
+  const tied = new Set(file && [file, ...[...file.uses, ...file.usedBy].map((tie) => tie.file)]);
   const shown = (cell: Cell) => (file ? tied.has(cell.file) : !near || near.has(cell.file));
   const hue = (cell: Cell) => theme.layers.get(cell.file.layer) ?? theme.soft;
   const fill = (cell: Cell): [...Color, number] => [...hue(cell), shown(cell) ? 70 : 16];
@@ -168,12 +168,12 @@ function cells(scene: Scene, near: ReadonlySet<File> | null) {
 }
 
 /** Lines from `file` to what it uses, and to it from what uses it. */
-function links({ layout, theme }: Scene, file: File) {
+function ties({ layout, theme }: Scene, file: File) {
   const self = layout.cells.get(file);
   if (!self) return [];
   const middle = ({ x, y, w, h }: Rect): Point => [x + w / 2, y + h / 2];
-  const near = (links: Link[]) =>
-    links.filter((link) => link.sure).flatMap((link) => layout.cells.get(link.file) ?? []);
+  const near = (ties: Tie[]) =>
+    ties.filter((tie) => tie.sure).flatMap((tie) => layout.cells.get(tie.file) ?? []);
   const line = (id: string, data: Cell[], color: Color) =>
     new PathLayer<Cell>({
       id,

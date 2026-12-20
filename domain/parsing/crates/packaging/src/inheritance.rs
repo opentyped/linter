@@ -4,10 +4,9 @@ use std::iter;
 
 use relative_path::RelativePath;
 
-use crate::contract;
-use crate::manifests::ManifestMap;
 use crate::{
     Dependency, Name, Offer, Parent, Purpose, Requirement, Source, WorkspaceId, Workspaces,
+    contract, manifests::ManifestMap,
 };
 
 /// The workspaces a manifest may inherit from, the nearest first: the one it is, then those of
