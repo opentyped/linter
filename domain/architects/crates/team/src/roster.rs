@@ -2,19 +2,18 @@ use std::fmt;
 
 use anyhow::Result;
 use arch::Accepted;
-use itertools::Itertools as _;
 use source::Repository;
-use spec::{Name, Stored as _};
+use spec::Stored as _;
 
 use crate::{Architect, Subject, Team, spec::Spec, work::Status};
 
-/// The team listed in its order, each with whether its work holds; then the rules of the spec it does not ask
-/// about, and how many problems are accepted.
+/// The team listed in its order, each with whether its work holds; then what the spec leaves to `linter check`,
+/// and how many problems are accepted.
 pub(crate) struct Roster<'a> {
     /// Each, with whether its work holds of all of the code.
     rows: Vec<(&'a Architect, Status)>,
-    /// The rules of the spec that run programs.
-    running: &'a [Name],
+    /// The spec they are judged by.
+    spec: Option<&'a Spec>,
     /// How many problems are accepted.
     accepted: usize,
 }
@@ -32,11 +31,8 @@ impl<'a> Roster<'a> {
     ) -> Result<Self> {
         let status = |one: &'a Architect| (one, one.role.status(&Subject::Whole, repository, spec));
         let rows = team.into_iter().map(status).collect();
-        let (running, accepted) = match spec {
-            Some(spec) => (spec.running(), spec.accepted()?),
-            None => (&[][..], 0),
-        };
-        Ok(Self { rows, running, accepted })
+        let accepted = spec.map(Spec::accepted).transpose()?.unwrap_or_default();
+        Ok(Self { rows, spec, accepted })
     }
 }
 
@@ -45,15 +41,13 @@ impl fmt::Display for Roster<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut lines = Vec::new();
         for (one, status) in &self.rows {
-            let after = one.after.phrase().map(|after| format!(", {after}")).unwrap_or_default();
+            let after =
+                one.predecessors.phrase().map(|after| format!(", {after}")).unwrap_or_default();
             let role = one.role.phrase(status);
             lines.push(format!("{} ({role}{after}): {}", one.name, one.about));
             lines.extend(status.lacks().iter().map(|lack| format!("  {lack}")));
         }
-        if !self.running.is_empty() {
-            let running = self.running.iter().join(", ");
-            lines.push(format!("not asked, as they run programs: {running}; `linter check` does"));
-        }
+        lines.extend(self.spec.map(ToString::to_string).filter(|left| !left.is_empty()));
         // It holds because somebody said that it may: who reads this is to know.
         if self.accepted > 0 {
             let accepted = self.accepted;
