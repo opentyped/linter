@@ -1,5 +1,6 @@
-//! The contract between a pack and the linter, `package.wit`, as wit-bindgen makes it, and the makers and
-//! defaults a pack builds its records with. A pack names them by their interface: `contract::aliases::Settings`.
+//! The contract between a pack and the linter, `package.wit`, as wit-bindgen makes it, and the
+//! makers and defaults a pack builds its records with. A pack names them by their interface:
+//! `contract::aliases::Settings`.
 
 pub use wit::opentyped::packages::{aliases, manifests};
 #[doc(hidden)]

@@ -1,26 +1,29 @@
+use std::sync::OnceLock;
+
 use serde::{Deserialize, Serialize};
 
-use crate::{Value, fault::Fault, mark::Mark};
+use crate::{Value, fault::Fault};
 
 /// The values written after a line's name, in order. They are read as a whole: asking for any is asking for all.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
 pub(crate) struct Arguments {
     values: Vec<Value>,
+    /// Set once they are asked for, and never taken back.
     #[serde(skip)]
-    mark: Mark,
+    asked: OnceLock<()>,
 }
 
 impl From<Vec<Value>> for Arguments {
     fn from(values: Vec<Value>) -> Self {
-        Self { values, mark: Mark::default() }
+        Self { values, asked: OnceLock::new() }
     }
 }
 
 impl Arguments {
     /// All of them, as written.
     pub(crate) fn values(&self) -> &[Value] {
-        self.mark.set();
+        self.asked.get_or_init(|| ());
         &self.values
     }
 
@@ -41,6 +44,6 @@ impl Arguments {
 
     /// The first of them, when they were never asked for.
     pub(crate) fn unread(&self) -> Option<&Value> {
-        self.values.first().filter(|_| !self.mark.is_set())
+        self.values.first().filter(|_| self.asked.get().is_none())
     }
 }

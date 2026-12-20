@@ -1,6 +1,6 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::{keyword::Keyword, quoted::Quoted};
+use crate::{keyword::Keyword, literal::Literal};
 
 /// A file of code a spec names by where it is, of one of two kinds.
 #[derive(Clone, Copy, Debug)]
@@ -54,6 +54,6 @@ impl<'a> Module<'a> {
 impl Display for Module<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}", self.keyword())?;
-        self.texts().into_iter().try_for_each(|text| write!(f, " {}", Quoted(text)))
+        self.texts().into_iter().try_for_each(|text| write!(f, " {}", Literal(text)))
     }
 }

@@ -15,7 +15,7 @@ pub trait Pack {
         bail!("there is no manifest to read")
     }
 
-    /// What the file that is `text`, and only says what a workspace is, says.
+    /// What the workspace file that is `text` says: a file that says only what a workspace is.
     ///
     /// # Errors
     ///

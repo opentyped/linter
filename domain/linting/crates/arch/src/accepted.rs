@@ -7,7 +7,7 @@ use std::{
 use anyhow::{Context as _, Error, Result, bail, ensure};
 use host::{Finding, Report};
 use kdl::{KdlDocument, KdlNode};
-use spec::{Quoted, Stored};
+use spec::{Literal, Stored};
 
 /// What its text starts with.
 const HEAD: &str = "// Problems that were accepted. `linter check` tells what is new since.\n";
@@ -174,7 +174,7 @@ impl TryFrom<&KdlNode> for Problem {
 impl Display for Problem {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         let Self { rule, path, message } = self;
-        write!(f, "{} {} {}", Quoted(rule), Quoted(path), Quoted(message))
+        write!(f, "{} {} {}", Literal(rule), Literal(path), Literal(message))
     }
 }
 

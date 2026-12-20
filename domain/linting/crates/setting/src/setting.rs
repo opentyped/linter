@@ -1,10 +1,8 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{
-    Refusal, Value, arguments::Arguments, fault::Fault, mark::Mark, properties::PropertyMap,
-};
+use crate::{Refusal, Value, arguments::Arguments, fault::Fault, properties::PropertyMap};
 
 /// One line of the spec as written, `name value… key=value… { lines inside }`, as its reader reads it. It
 /// remembers what was read of it, so that what nobody read can be refused.
@@ -14,8 +12,10 @@ pub struct Setting {
     arguments: Arguments,
     properties: PropertyMap,
     inside: Vec<Self>,
+    /// Set once the lines inside are asked for, and never taken back. A `OnceLock`, and not a `Cell`, as a line
+    /// is shared by the threads that check; it is no part of the text, so a line read back has read nothing.
     #[serde(skip)]
-    inside_mark: Mark,
+    inside_asked: OnceLock<()>,
 }
 
 impl Setting {
@@ -28,7 +28,7 @@ impl Setting {
         inside: Vec<Self>,
     ) -> Self {
         let (arguments, properties) = (Arguments::from(arguments), PropertyMap::from(properties));
-        Self { name: name.to_owned(), arguments, properties, inside, inside_mark: Mark::default() }
+        Self { name: name.to_owned(), arguments, properties, inside, inside_asked: OnceLock::new() }
     }
 
     /// Its first word: `names`, `each`, `layer`.
@@ -73,7 +73,7 @@ impl Setting {
     /// The lines inside it, in order.
     #[must_use]
     pub fn inside(&self) -> &[Self] {
-        self.inside_mark.set();
+        self.inside_asked.get_or_init(|| ());
         &self.inside
     }
 
@@ -87,7 +87,7 @@ impl Setting {
         if let Some(key) = self.properties.unread() {
             return Some(self.refuse(Fault::UnreadProperty(key.to_owned())));
         }
-        if let Some(inner) = self.inside.first().filter(|_| !self.inside_mark.is_set()) {
+        if let Some(inner) = self.inside.first().filter(|_| self.inside_asked.get().is_none()) {
             return Some(self.refuse(Fault::UnreadLine(inner.name.clone())));
         }
         self.inside.iter().find_map(Self::unread)
