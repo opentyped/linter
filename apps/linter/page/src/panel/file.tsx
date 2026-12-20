@@ -30,7 +30,7 @@ function Ties({ title, hue, ties, onSelect }: TiesProps) {
   const sure = ties.filter((tie) => tie.sure);
   const sorted = sure.toSorted((a, b) => b.count - a.count).map((tie) => tie.file);
   return (
-    <div className="links">
+    <div>
       <h3>
         <Swatch hue={hue} />
         {title} {sure.length}

@@ -21,7 +21,7 @@ export function Pulls({ repo, files, onSelect }: Props) {
   const list = here ? all.filter((pull) => here.has(pull.file)) : all;
   if (!list.length) return null;
   return (
-    <section className="links">
+    <section>
       <h2>{list.length.toLocaleString()} files are used more elsewhere than at home</h2>
       <List items={list} size={44}>
         {({ file, by, count, own }) => (

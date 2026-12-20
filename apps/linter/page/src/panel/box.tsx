@@ -39,7 +39,7 @@ export function Inside({ box, onSelect, onNeighbor }: Props) {
         neighbors={neighbors(box, "usedBy")}
         onNeighbor={onNeighbor}
       />
-      <div className="links">
+      <div>
         <h3>Files {box.files.length}</h3>
         <Files files={box.files.toSorted((a, b) => b.lines - a.lines)} onSelect={onSelect} />
       </div>
@@ -56,12 +56,12 @@ type NeighborsProps = Pick<Props, "onNeighbor"> & {
 function Neighbors({ title, hue, neighbors, onNeighbor }: NeighborsProps) {
   const name = (file: File) => file.path.split("/").at(-1) ?? "";
   return (
-    <div className="links">
+    <div>
       <h3>
         <Swatch hue={hue} />
         {title} {neighbors.length}
       </h3>
-      <ul className="ties">
+      <ul className="rows">
         {neighbors.map((neighbor) => (
           <li key={neighbor.name}>
             <button

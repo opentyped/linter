@@ -13,7 +13,7 @@ export function Clusters({ repo, onSelect }: Props) {
     ? `${all.length.toLocaleString()} files belong with another package`
     : "Every package is in one part";
   return (
-    <section className="links">
+    <section>
       <h2>By what its files name, this code has {repo.clusters.length} parts</h2>
       <p>Each is named after the package the rest of it is around.</p>
       <h2>{title}</h2>
