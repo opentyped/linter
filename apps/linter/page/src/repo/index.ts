@@ -7,7 +7,7 @@ import type { Finding } from "./report";
 export type Problem = Finding & { known: boolean };
 
 /** `sure`: it is that file, and not just something in its package. */
-export type Link = { file: File; count: number; sure: boolean };
+export type Tie = { file: File; count: number; sure: boolean };
 
 export type File = Omit<map.File, "places"> & {
   /** Outermost first: the package, then what is inside it. */
@@ -16,11 +16,11 @@ export type File = Omit<map.File, "places"> & {
   layer: string;
   /** The package it is in. */
   home: string;
-  uses: Link[];
-  usedBy: Link[];
+  uses: Tie[];
+  usedBy: Tie[];
 };
 
-export type Repo = Omit<map.Map, "files" | "links"> & {
+export type Repo = Omit<map.Map, "files" | "ties"> & {
   /** The package each is around: the one whose files the others name most. */
   clusters: string[];
   files: File[];

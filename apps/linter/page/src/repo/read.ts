@@ -13,7 +13,7 @@ const NONE = "no layer";
 
 /** The repository as it is now; an error is what is wrong with its spec. */
 export async function load(): Promise<Repo> {
-  const { links, files: told, layers, ...rest } = (await read(MAP)) as map.Map;
+  const { ties, files: told, layers, ...rest } = (await read(MAP)) as map.Map;
   const files = told.map(({ places, ...file }): File => {
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
     const layer = places.at(-1)?.layer ?? NONE;
@@ -26,7 +26,7 @@ export async function load(): Promise<Repo> {
       usedBy: [],
     };
   });
-  for (const [one, other, count, sure] of links) {
+  for (const [one, other, count, sure] of ties) {
     const [from, to] = [files[one], files[other]];
     if (!from || !to) continue;
     from.uses.push({ file: to, count, sure });

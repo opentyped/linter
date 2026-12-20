@@ -153,6 +153,6 @@ export function home(boxes: Box[], files: File[]): Box | null {
 /** The packages `box` uses, or is used by, itself left out. */
 export function neighbors(box: Box, side: "uses" | "usedBy"): Neighbor[] {
   const inside = new Set(box.files);
-  const links = box.files.flatMap((file) => file[side]);
-  return tally(links.filter((link) => !inside.has(link.file)));
+  const ties = box.files.flatMap((file) => file[side]);
+  return tally(ties.filter((tie) => !inside.has(tie.file)));
 }

@@ -15,7 +15,7 @@ export function clusters(files: File[]): string[] {
   for (const { cluster, home, usedBy } of files) {
     if (cluster === null) continue;
     const packages = (named[cluster] ??= new Map<string, number>());
-    const count = usedBy.reduce((sum, link) => sum + link.count, 0);
+    const count = usedBy.reduce((sum, tie) => sum + tie.count, 0);
     packages.set(home, (packages.get(home) ?? 0) + count);
   }
   const most = (packages: Map<string, number>) => [...packages].sort(([, a], [, b]) => b - a)[0];

@@ -22,7 +22,7 @@ export type Map = { name: string,
  */
 layers: Array<string>, files: Array<File>, 
 /**
- * Which file uses which, by their numbers in `files`; how often; and whether it is that very
+ * Which file names which, by their numbers in `files`; how often; and whether it is that very
  * file, and not only something in its package. Without field names, for there are many.
  */
-links: Array<[number, number, number, boolean]>, };
+ties: Array<[number, number, number, boolean]>, };

@@ -10,10 +10,10 @@ export type Pull = { file: File; by: string; count: number; own: number };
 export function pulls(repo: Repo): Pull[] {
   const pulls = repo.files.flatMap((file): Pull[] => {
     const others = tally(
-      file.usedBy.filter((link) => link.sure && !link.file.test && link.file.home !== file.home),
+      file.usedBy.filter((tie) => tie.sure && !tie.file.test && tie.file.home !== file.home),
     );
-    const near = [...file.uses, ...file.usedBy].filter((link) => link.file.home === file.home);
-    const own = near.reduce((sum, link) => sum + link.count, 0);
+    const near = [...file.uses, ...file.usedBy].filter((tie) => tie.file.home === file.home);
+    const own = near.reduce((sum, tie) => sum + tie.count, 0);
     const [most] = others;
     return most && most.count > own && !file.test
       ? [{ file, by: most.name, count: most.count, own }]
