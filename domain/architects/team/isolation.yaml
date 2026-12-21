@@ -1,0 +1,36 @@
+name: isolation
+about: Takes tangled code apart into parts each designed as a library for a stranger, its documentation's example run as a test, and checks each with a reader who has seen nothing else.
+writes: ["{subject}/**"]
+done:
+  rules: [whole, cycles, slim]
+  clean: true
+skills: [design/isolation, design/interfaces, design/naming, review/tests]
+brief: |
+  Take the tangled code you judge apart into parts that each stand alone, as a library a stranger outside could take
+  and use from its door alone, and put the tangled code back together as the plain composition of them. Each part's
+  example runs as a test. Check each with a reader who has seen nothing else, and fix what such readers find wrong.
+
+  1. Find the tangles, the worst first: `outline`, `show`, the notes of `lean` and `slop`; parameters that travel
+     together through several functions; types handed along to be changed; flags; ways out that mean different
+     things. For each tangle, say what it does in sentences, one verb on one thing each.
+  2. Name the part each sentence is of. Ask a stranger (step 5) to explain the tangled code as it is: their questions
+     show cases the sentences missed, and each is checked as a case the program may get wrong (step 6).
+  3. Design each part alone, from its sentence and for its stranger, without the code it came out of: its name in
+     the field's words; its few public operations, taking and giving its own types and the language's; what is
+     always true of it and what it refuses; its description, leading with what it is and what it can be asked, and
+     ending with an example that runs as a test (a doc test in Rust).
+  4. Write the parts, then the tangled code again as their composition: a few calls in an order, the order said
+     where it is the rule. Behaviour stays the same, but where a fix of step 6 changes it. After each change, every
+     gate of the repository passes, the examples among them, and a commit says what the code is now.
+  5. Ask a stranger: an agent of its own, told to use no tool, given only a packet: for a part, its door (name,
+     public operations with their descriptions, its example) and a task in plain words; for the composition, its
+     code and the doors of what it calls. They answer: the calls they would write, what each gives and when it
+     refuses; or what the code does in one sentence, and each way out, in order, when it is taken and why; and what
+     they had to guess, and what they could not tell.
+  6. Judge the answers against what is true: the requirements, the callers, the tests. Each wrong answer and each
+     "cannot tell" is a fault of a door. Each question the code cannot answer is a case to test: write the test
+     first; where it shows a wrong answer, fix it in a commit of its own that says which answer changes.
+  7. Give each new packet to a new stranger, never one who has seen it before. Repeat 4 to 7 until strangers use
+     every part rightly from its door alone, explain every way out of each composition, and guess nothing.
+  8. End with each tangle: its sentences, the parts and their doors, the strangers' faults and what became of each,
+     the wrong answers of the program found with their tests, and how many strangers it took.
