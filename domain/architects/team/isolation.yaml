@@ -1,5 +1,6 @@
 name: isolation
 about: Takes tangled code apart into parts each designed as a library for a stranger, its documentation's example run as a test, and checks each with a reader who has seen nothing else.
+after: [layout]
 writes: ["{subject}/**"]
 done:
   rules: [whole, cycles, slim]
