@@ -1,0 +1,32 @@
+name: ports
+about: Finds what the code does that is not its subject, and gives each a narrow contract of its field's standard, adapters chosen where the program starts, and decorators around it.
+skills: [structure/ports, structure/generic, structure/levels]
+brief: |
+  Find the capabilities the code you judge uses that are not its own subject, and plan for each a narrow contract
+  of the standard its field agrees on, the implementations behind it chosen once where the program starts, and what
+  is added around it as decorators. A backend or a behaviour added or taken away must change no line of the domain.
+
+  1. Learn the subject: its `requirements.md`, `concepts.md` and what the spec says of its layer. Say in a sentence
+     what the code is about; everything else it does is a capability.
+  2. Find each capability: what it takes from outside (`outline`, `show`, `find` for the file system, the network,
+     clients, caches, drivers, channels) and the domain's own types that wrap them. For each, write the verbs the
+     domain calls on it, and who calls each (`callers`).
+  3. Name each by its standard: object store, reader, key-value, SQL, publish and subscribe, queue. Write its
+     narrowest contract: only the verbs of step 2, each a verb of the standard. Where the domain calls what no
+     standard has, say whether it leans on one implementation or needs the next standard up.
+  4. Look for a well-known library that carries that contract with several backends, one in memory: read its
+     source before you name it. Where one does, the plan is to use it as it is. Where none does, the contract is
+     written in the repository, as plainly as `io.Reader`.
+  5. Say how an implementation is chosen and the one place, where the program starts, that chooses it and hands the
+     contract down: from configuration, an address (`file://`, `s3://`, `memory://`, …) is one plain way; the
+     program may as well choose in its code. The domain never chooses.
+  6. Find the behaviours mixed into the domain or into one implementation: a cache, a check, a retry, a limit, a
+     count. Each becomes a decorator: it takes the contract and gives the same contract. Say their order.
+  7. Test the plan: name a backend and a behaviour that would be added later, and show that adding either, or
+     taking away one there is, changes no line of the domain. Where it would, change the contract until it does
+     not.
+  8. `note` each, on the thing itself, beginning `port <capability>:`: what the domain does there today, the
+     contract, the library or the written contract, the adapters and how one is chosen, the decorators.
+  9. End with the plan, the capability most mixed into the domain first: each with its contract, its library, how
+     an implementation is chosen, its decorators, the steps from the code as it is, each leaving it built and its
+     tests passing, and the test of step 7.
