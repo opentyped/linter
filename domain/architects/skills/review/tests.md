@@ -14,8 +14,12 @@ Tests are of three kinds, and are weighed in this order:
   stands for it. One is written only where the code branches a great deal, or where much depends on it, and a broad
   test would not reach each case. A unit test of plain code a broad test already passes through is weight, not
   safety: it is taken away.
-- Against a real driver: only where the driver is what must hold, SQL on a real database. Elsewhere the test driver
-  stands in: a bus in memory, not a real broker; a store in memory, not a bucket.
+- Against a real driver: where the driver is what must hold. A database is the usual one: a test runs against a
+  real database, each test in a transaction it begins and rolls back, so it leaves nothing and runs alone. No
+  repository layer is made only so that a test can swap the database for another: two implementations kept for
+  the tests' sake cost more than the real one does. Where the code already reaches its data through a contract
+  with another driver, that driver may stand in; it is seldom worth making one. Elsewhere the test driver stands
+  in: a bus in memory, not a real broker; a store in memory, not a bucket.
 
 Every test is deterministic and leaves nothing behind: no real disk outside a place it removes, no network, no port,
 no clock or chance it does not set, no order between tests that matters. Run a thousand times, it answers the same.

@@ -59,6 +59,9 @@ is already narrow, tested and could be used elsewhere is well made, and is not t
 What is extended, is extended from outside: a decorator around a contract, a driver behind it, a plugin it loads,
 each added or taken away alone. Code that must be opened to add one more case has no such place yet.
 
+A database is the usual exception. SQL is already its narrow contract, and its tests run against a real one, each
+in a transaction rolled back; a repository layer is not made only so that a test could swap it for another.
+
 What this is not:
 
 - A framework. A contract is made for a capability the code uses today, with the operations it calls today; its

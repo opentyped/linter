@@ -23,7 +23,8 @@ brief: |
      the rest to take away, each with the broad test that proves what it did. Plan a unit test only where such
      code has none.
   6. Weigh the tests against a real driver: keep them only where the driver is what must hold, and plan the test
-     driver for the others.
+     driver for the others. A database is tested real, each test in a transaction rolled back; do not plan a
+     repository layer only so that tests can swap it.
   7. `note` each, on the test or the code it is about, beginning `tests:`: what it proves or fails to, its kind,
      what touches the world, and what it becomes.
   8. End with the plan: the entrypoints and requirements no test end to end proves, the most used first, each with
