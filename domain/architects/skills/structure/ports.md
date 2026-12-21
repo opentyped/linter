@@ -38,6 +38,27 @@ A local cache in front of a remote store, a check of what was fetched against it
 count. Each is one behaviour; they stack where the program starts, in the order said there, and each can be taken
 away alone. A behaviour written inside the domain, or inside one adapter, is a decorator not yet found.
 
+The Go Cloud Development Kit shows the whole of it: blob, pubsub, docstore, secrets, runtimevar, each a portable
+contract of a few verbs, each with many drivers behind it (a disk, memory, every cloud), opened where the program
+starts, and wrapped as it likes. A program written against them adds or drops a provider and changes no line.
+
+A contract is worth a feature. The giant's contract seldom does all the code does today: a store with no listing, a
+bus with no ordering by key, a cache with no expiry by hand. Each feature it lacks is a trade, weighed so:
+
+- What it is worth: the requirement that asks for it, the user who would miss it, what they would do without it.
+  A feature nobody asked for, made because it could be, is worth nothing.
+- What it costs: the code kept for it, written by hand, that no one else will keep, and the contract it holds
+  wide, so that no giant's implementation fits.
+- What it would be without it: worked around above the contract (a decorator, the caller doing it), or given up.
+
+Where giving it up lets a giant's contract in, and a body of code of mixed make goes with it, it is given up, and
+the commit says what a user loses. Where it is worth more, it stays: as a decorator over the narrow contract where it
+can be one, or by the next standard up. To take code away is the gain only where the code was the problem: code that
+is already narrow, tested and could be used elsewhere is well made, and is not taken away for a library's sake.
+
+What is extended, is extended from outside: a decorator around a contract, a driver behind it, a plugin it loads,
+each added or taken away alone. Code that must be opened to add one more case has no such place yet.
+
 What this is not:
 
 - A framework. A contract is made for a capability the code uses today, with the operations it calls today; its

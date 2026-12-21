@@ -17,16 +17,23 @@ brief: |
   4. Look for a well-known library that carries that contract with several backends, one in memory: read its
      source before you name it. Where one does, the plan is to use it as it is. Where none does, the contract is
      written in the repository, as plainly as `io.Reader`.
-  5. Say how an implementation is chosen and the one place, where the program starts, that chooses it and hands the
+  5. Weigh the trade, for each capability: list every feature the domain uses that the giant's contract lacks.
+     For each, say what it is worth (the requirement, the user who would miss it, what they would do without it)
+     and what it costs (the code kept for it by hand, the contract held wide). Where giving it up lets the giant's
+     contract in and code of mixed make go, plan to give it up and say what a user loses; where it is worth more,
+     keep it as a decorator over the narrow contract, or by the next standard up. Code already narrow, tested and
+     usable elsewhere is well made: do not take it away for a library's sake.
+  6. Say how an implementation is chosen and the one place, where the program starts, that chooses it and hands the
      contract down: from configuration, an address (`file://`, `s3://`, `memory://`, …) is one plain way; the
      program may as well choose in its code. The domain never chooses.
-  6. Find the behaviours mixed into the domain or into one implementation: a cache, a check, a retry, a limit, a
+  7. Find the behaviours mixed into the domain or into one implementation: a cache, a check, a retry, a limit, a
      count. Each becomes a decorator: it takes the contract and gives the same contract. Say their order.
-  7. Test the plan: name a backend and a behaviour that would be added later, and show that adding either, or
+  8. Test the plan: name a backend and a behaviour that would be added later, and show that adding either, or
      taking away one there is, changes no line of the domain. Where it would, change the contract until it does
      not.
-  8. `note` each, on the thing itself, beginning `port <capability>:`: what the domain does there today, the
-     contract, the library or the written contract, the adapters and how one is chosen, the decorators.
-  9. End with the plan, the capability most mixed into the domain first: each with its contract, its library, how
-     an implementation is chosen, its decorators, the steps from the code as it is, each leaving it built and its
-     tests passing, and the test of step 7.
+  9. `note` each, on the thing itself, beginning `port <capability>:`: what the domain does there today, the
+     contract, the library or the written contract, the features traded, the adapters and how one is chosen, the
+     decorators.
+  10. End with the plan, the capability most mixed into the domain first: each with its contract, its library, how
+      an implementation is chosen, its decorators, the features given up with what a user loses, the steps from the
+      code as it is, each leaving it built and its tests passing, and the test of step 8.
