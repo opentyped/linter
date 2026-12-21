@@ -10,8 +10,8 @@ brief: |
   and use from its door alone, and put the tangled code back together as the plain composition of them. Each part's
   example runs as a test. Check each with a reader who has seen nothing else, and fix what such readers find wrong.
 
-  1. Find the tangles, the worst first: `outline`, `show`, the notes of `lean` and `slop`; parameters that travel
-     together through several functions; types handed along to be changed; flags; ways out that mean different
+  1. Find the tangles, the worst first: `outline`, `show`, the notes of `exposure`, `lean` and `slop`; parameters
+     that travel together through several functions; types handed along to be changed; flags; ways out that mean different
      things. For each tangle, say what it does in sentences, one verb on one thing each.
   2. Name the part each sentence is of. Ask a stranger (step 5) to explain the tangled code as it is: their questions
      show cases the sentences missed, and each is checked as a case the program may get wrong (step 6).

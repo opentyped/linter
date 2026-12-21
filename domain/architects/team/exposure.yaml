@@ -1,0 +1,23 @@
+name: exposure
+about: Marks the private functions of the code it judges, keeps the few that are true steps of one operation, and names the rest as parts with an interface a stranger could use.
+skills: [review/exposure, design/isolation, design/interfaces]
+brief: |
+  Mark the private functions of the code you judge: what a user of its package cannot call, whatever its visibility
+  inside. Keep the few that are true steps of one public operation, and name each of the others as the part it is,
+  with the interface a stranger could use.
+
+  1. For each module, count its functions and those of them a user of the package cannot call (`outline`). Say the
+     share; a module with mostly private functions is a finding in itself.
+  2. Take each private function (`show`, `callers`): how many values it takes; which other private functions take
+     the same ones; whether it works mostly on one of its values; how many places call it; how long it is and how
+     much it branches; and the one sentence of what it does.
+  3. Class it, by your skill: a step that may stay private (a short step of one public operation, its owner's state
+     and at most one value more, its sentence of no use to a stranger), or a part hidden: several values, values
+     shared with other private functions, the operation of one of its values, called from more places, a sentence a
+     stranger would ask for, or long and branching.
+  4. For each part hidden, name it as it would be shown: its type, or the type whose operation it is; its few
+     operations, each a verb; what it gives and refuses; a line of it in use. Group the private functions that are
+     one part.
+  5. `note` each, on the function, beginning `exposure:`: its class, why, and for a part, its interface as shown.
+  6. End with the modules from the most hidden, and for each the parts named, the private functions they take in,
+     and those kept private with why; this is what the architect `isolation` takes apart.
