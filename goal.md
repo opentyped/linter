@@ -29,7 +29,29 @@ What that needs:
 3. **Judge.** *Architects*: agents that each know one thing, as layout or domains, and say what to
    improve. What one of them decides goes into `arch.spec`, so that it stays decided.
 
-## Architects
+## Tasks
+
+The ideas the architects express become tasks. A task is one job, written as a Markdown file in
+`domain/architects/tasks/<kind>/<name>.md`: a header (its name, one sentence of what it accomplishes, and its
+output), then a short summary of what it is to accomplish, and the tools it has at its disposal.
+
+- **One job, one output.** Each task leaves something behind that shows it was done: files gone through and marked,
+  files written, or something presented in a set form. Whether it is done is told by that output, never by what the
+  agent says of itself.
+- **Its own tools.** Besides the tools that read code and the spec, a task may get tools made for its job: a
+  **queue**, into which every file the task must go through is put, and the agent takes them one by one and marks
+  each; a **scratchpad**, where a blind designer writes the concepts it defines before anything is written into the
+  repository; a way to **write** the files it may change; a way to **present** its result in its form.
+- **Run through MCP.** An agent asks MCP to queue a task: MCP gives back the job and its tools, and keeps track of
+  what is left to do.
+
+Later, tasks are grouped (tasks that serve one aim and may run at once), groups make workflows (step by step, from an
+input), and all of it is kept in the database, seeded from the command line; any agent runs a whole workflow or one
+task.
+
+The tasks are taken from today's architects, which stay as they are until the tasks hold:
+
+### Architects today
 
 One file each, as a language is one: `domain/architects/team/<name>.yaml`. It is data: no architect is
 known to the program, and a project may bring its own.
