@@ -27,6 +27,7 @@ mod stored;
 
 pub use add::{Added, add};
 pub use address::Address;
+pub use document::syntax;
 pub use form::format;
 pub use globs::Globs;
 pub use glossary::Glossary;
@@ -38,6 +39,7 @@ pub use lock::{DigestMap, Lock};
 pub use mistake::Mistake;
 pub use module::Module;
 pub use name::Name;
+pub use node::Statement;
 pub use path::Path;
 pub use rule::Rule;
 pub use rules::Rules;

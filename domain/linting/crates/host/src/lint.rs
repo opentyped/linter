@@ -16,9 +16,22 @@ use crate::{
 ///
 /// When a check fails: the first in the spec, every time.
 pub fn lint(repository: &Arc<Repository>, modules: &ModuleMap, trust: Trust) -> Result<Report> {
+    lint_rules(repository, modules, trust, repository.spec.rules())
+}
+
+/// Run selected rules against the complete repository. Host diagnostics still cover the whole spec.
+///
+/// # Errors
+/// When a selected check fails.
+pub fn lint_rules(
+    repository: &Arc<Repository>,
+    modules: &ModuleMap,
+    trust: Trust,
+    rules: &[Rule],
+) -> Result<Report> {
     let spec = &repository.spec;
     let places = Arc::new(repository.places());
-    let (asked, unasked): (Vec<&Rule>, _) = spec.rules().iter().partition(|rule| trust.lets(rule));
+    let (asked, unasked): (Vec<&Rule>, _) = rules.iter().partition(|rule| trust.lets(rule));
     let is_asked = |check: &&Check| asked.iter().any(|rule| rule.name() == check.rule());
     let checks: Vec<&Check> = spec.checks().iter().filter(is_asked).collect();
     let ask = |check: &&Check| ask(check, repository, &places, modules);

@@ -1,0 +1,20 @@
+description: "Find missing common contracts across the repository."
+when: "The work concerns duplicated operations, polymorphism or shared interfaces."
+skills:
+  - structure/interfaces
+  - structure/concepts
+  - process/review
+  - structure/simplicity
+  - representation/naming
+goal: |
+  Inventory operations and consumers of the selected types. Search repository-wide for related
+  methods, similarly shaped code and capabilities shared by a collection and its members. Check
+  meaning even when names differ.
+  Compare inputs, output and failure semantics. Try standard interfaces first. Show the signature,
+  adaptations per member, a shared caller and the code that would disappear. Reject false
+  similarities.
+  Name each candidate in the field’s vocabulary. Prefer an established name when its semantics agree
+  and check the proposed name from the caller’s namespace.
+done: >-
+  Each group has one meaning, concrete members and a demonstrated caller benefit or a reason to keep
+  it separate. Rank viable groups by simplification.

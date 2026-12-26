@@ -1,0 +1,8 @@
+description: "Identify limits on the solution."
+when: "The work depends on existing policy, compatibility or the intended environment."
+skills: [purpose/requirements, process/review, process/asking, process/compliance]
+goal: |
+  Read existing goals, architecture, supported versions and deployment constraints. Identify data,
+  external services, compatibility promises and cost limits.
+  For a new project take these from the request and flag missing decisions.
+done: "Each binding constraint has a source and scope. Unknowns are distinguished from hard limits."

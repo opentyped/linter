@@ -1,0 +1,13 @@
+description: "Judge whether a known pattern resolves a recurring problem."
+when: "Repeated construction, branching, combinations or coordination are under review."
+skills: [structure/patterns, structure/simplicity, process/review, structure/concepts]
+goal: |
+  Find repeated construction, growing switches, duplicated sequences and tangled collaboration. Trace
+  consumers and changes. Name each problem before choosing a pattern.
+  Compare current code with the simplest idiomatic alternative on a realistic next case. Include
+  affected callers and what disappears.
+  Identify the domain concept a pattern would clarify. Reject extra machinery when a plain operation
+  on that concept solves the same problem.
+done: >-
+  Each recommendation demonstrates a specific simplification and its costs. Rank the strongest
+  change first or explain why no pattern helps.

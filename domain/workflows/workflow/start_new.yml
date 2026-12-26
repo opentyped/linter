@@ -1,0 +1,27 @@
+description: Establish the goal and enforceable architecture of a project without source.
+steps:
+  - interview:
+      - design/interview
+  - purpose:
+      - describe/scope
+      - describe/requirements
+      - describe/constraints
+      - design/goal
+  - architecture:
+      - describe/alternatives
+      - design/architecture
+      - design/concepts
+      - design/responsibilities
+      - design/interfaces
+      - design/ports
+      - design/specification
+      - design/goal
+  - approval:
+      - design/approval
+  - apply:
+      - change/goal
+      - change/setup
+      - change/specification
+  - verification:
+      - evaluate/compliance
+      - evaluate/report

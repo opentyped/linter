@@ -13,7 +13,7 @@ use wasm::{
 
 use crate::{
     Accepted, Arch,
-    arch::{definition, pins},
+    arch::{definition, module, pins, read_with_path},
 };
 
 /// How many installed directories are listed: a vendored dependency may be one each.
@@ -83,9 +83,48 @@ impl<'a> Linter<'a> {
     /// When the repository cannot be read, or a rule's module cannot be had.
     pub fn lint(&self, trust: Trust) -> Result<Report> {
         let repository = Arc::new(self.repository()?);
-        let module = |rule: &Rule| self.arch.module(&self.pins, rule.address().as_str());
-        let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), module)?;
-        host::lint(&repository, &rules, trust)
+        let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
+        let rules = ModuleMap::load(&self.runtime, repository.spec.rules(), load)?;
+        let mut report = host::lint(&repository, &rules, trust)?;
+        for doc in store::docs::stale(&repository.root)? {
+            for path in doc.changed {
+                let message = format!(
+                    "document '{}' is stale after this file changed or disappeared",
+                    doc.id
+                );
+                let hint = format!(
+                    "Review the source, then update {} in Docs or use docs_read and docs_save.",
+                    doc.id
+                );
+                let mut finding = Finding::new("docs", &path, None, message).hint(hint);
+                finding.firm = true;
+                report.findings.push(finding);
+            }
+        }
+        Ok(report)
+    }
+
+    /// Read the graph and judge selected rules on that same snapshot, without running programs.
+    ///
+    /// # Errors
+    /// When the repository, a module or a check cannot be read.
+    pub fn inspect(&self, names: &[&str]) -> Result<(Arc<Repository>, Report)> {
+        let repository = Arc::new(self.repository()?);
+        let selected = |rule: &&Rule| names.contains(&rule.name().as_str());
+        let rules: Vec<_> = self.spec.rules().iter().filter(selected).cloned().collect();
+        let load = |rule: &Rule| module(self.arch, &self.pins, rule.address().as_str());
+        let modules = ModuleMap::load(&self.runtime, &rules, load)?;
+        let mut report = host::lint_rules(&repository, &modules, Trust::Nothing, &rules)?;
+        self.settle(&mut report)?;
+        report.findings.retain(|f| names.contains(&f.rule.as_str()));
+        Ok((repository, report))
+    }
+
+    fn settle(&self, report: &mut Report) -> Result<()> {
+        if let Some((accepted, source)) = read_with_path::<Accepted>(&self.arch.root.directory)? {
+            accepted.settle(report, source);
+        }
+        Ok(())
     }
 
     /// What every check finds, settled with what was accepted, and the spec itself held to its one form: what
@@ -96,9 +135,7 @@ impl<'a> Linter<'a> {
     /// When a check does not work, or `arch.accepted` does not read.
     pub fn check(&self, trust: Trust) -> Result<Report> {
         let mut report = self.lint(trust)?;
-        if let Some(accepted) = self.arch.read::<Accepted>()? {
-            accepted.settle(&mut report);
-        }
+        self.settle(&mut report)?;
         let text = self.arch.text();
         if spec::format(text)? != text {
             let message = "is not written as `linter fmt` writes it".to_owned();
@@ -115,7 +152,7 @@ impl<'a> Linter<'a> {
     /// When what it names cannot be had, or does not read.
     pub fn describe(&self, name: &str) -> Result<Option<String>> {
         if let Some(rule) = self.spec.rules().get(&Name::from(name)) {
-            let wasm = self.arch.module(&self.pins, rule.address().as_str())?;
+            let wasm = module(self.arch, &self.pins, rule.address().as_str())?;
             return host::describe(&self.runtime, &wasm).map(Some);
         }
         for found in self.definitions() {
@@ -153,7 +190,7 @@ impl<'a> Linter<'a> {
     fn definitions(&self) -> impl Iterator<Item = Result<(&str, Definition)>> {
         self.spec.languages().iter().map(|language| {
             let location = language.as_str();
-            Ok((location, definition(self.arch.module(&self.pins, location)?, location)?))
+            Ok((location, definition(module(self.arch, &self.pins, location)?, location)?))
         })
     }
 

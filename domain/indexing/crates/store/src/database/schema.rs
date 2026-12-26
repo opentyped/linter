@@ -46,7 +46,11 @@ fn copy_of(table: &str) -> String {
 /// Has the tables made as `schema.sql` makes them. What lasts comes along, as far as there is still a column
 /// for it.
 pub(crate) fn remake(on: &Connection) -> Result<()> {
-    let tables = tables(on)?;
+    // Legacy index tables may have obsolete names. The durable namespaces never belong to the index.
+    let mut tables = tables(on)?;
+    tables.retain(|name| {
+        !["workflow_", "architecture_", "docs_"].iter().any(|prefix| name.starts_with(prefix))
+    });
     let survivors: Vec<&String> =
         tables.iter().filter(|it| SURVIVORS.contains(&it.as_str())).collect();
     for table in &survivors {

@@ -142,6 +142,7 @@ pub(crate) enum DeclarationColumn {
     Test,
     /// Whether it is there as what holds it implements something, and is asked for by that.
     Implementing,
+    Entrypoint,
     /// What its text is known by.
     Digest,
 }

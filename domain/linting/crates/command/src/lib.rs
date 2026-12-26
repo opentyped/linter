@@ -5,6 +5,7 @@ mod add;
 mod catalog;
 mod check;
 mod command;
+mod dependencies;
 mod describe;
 mod forget;
 mod format;

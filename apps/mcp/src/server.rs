@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::toolbox::Toolbox;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     model::{
@@ -10,27 +9,19 @@ use rmcp::{
     service::RequestContext,
 };
 use tokio::task::spawn_blocking;
+use toolbox::Toolbox;
 
 /// What an agent is told of all this before it asks for anything.
 const ABOUT: &str = "\
-Finds code in a repository, and holds it to the architecture its `arch/arch.spec` writes down.
-
-To know code: `explore` answers a question in one go, with the code, how it hangs together and what uses it. \
-Ask that before you search text or open files. `like` finds what does the same already: ask before you write \
-it again. `impact` and `affected` say what a change goes to. What is `maybe` is so by its name alone: look \
-before you rely on it.
-
-Where there is an `arch.spec`: `overview` is the whole project. Call `place` before you add or move a file, and \
-`check` with the files you changed before you are done. Fix the code; change the spec only when the person \
-asks for that.
-
-Where there is none, and the person wants structure held: `describe` with `arch.spec` says how one is written, \
-`init` writes one to begin with, `catalog` lists every rule, `describe` gives one whole and `add` takes it in. \
-Propose the layers to the person before you write them. After each change of the spec, `lock`. `gaps` is what \
-is left to describe.
-
-To have a repository judged, as the person asks: `plan` says which agents of your own to start, in which order, each \
-told by `architect`, and who writes the report.";
+Use code_search to locate code or code_outline to browse a package. Pass one or more targets directly to code_expand for source, \
+dependencies and consumers. Use code_impact before changes. Possible matches are unverified. \
+Use arch_overview for layers and placement, arch_dependencies for dependency direction and order violations, arch_rules for reference and arch_check after edits. \
+Read the project goal with docs_read(id=goal) and relevant documents with docs_read(path=...). \
+After edits call docs_read(stale=true), review changed files and update each stale document with docs_save before finishing. \
+List workflows with catalog_read(kind=workflow). Use workflow_start for new work or workflow_status to resume. \
+Follow the current assignment and delegation instructions. workflow_mark returns the next task. \
+For setup interview the person, present the exact arch/arch.spec proposal and wait for UI or CLI approval. \
+Use workflow_apply at change/specification. Never approve or accept findings on the person's behalf.";
 
 /// Who answers agents.
 pub(crate) struct Server {

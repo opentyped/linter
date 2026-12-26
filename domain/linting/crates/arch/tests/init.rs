@@ -72,6 +72,7 @@ fn a_spec_that_cannot_be_written_leaves_no_lock() -> Result<()> {
     // Where the spec would be is a link to where nothing can be written.
     symlink(place.join("none/arch.spec"), place.join("arch/arch.spec"))?;
     assert!(Arch::init(&place, &built(entries()?)?, &Cache::locate()?).is_err());
+    assert!(!place.join("arch/arch.db").exists());
     assert!(!place.join("arch/arch.lock").exists());
     Ok(())
 }

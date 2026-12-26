@@ -1,0 +1,12 @@
+description: "Test whether the public organization makes sense as a whole."
+when: "Reviewing the comprehensibility of a package or larger tree."
+skills: [representation/naming, structure/concepts, process/compliance]
+goal: |
+  Use recorded paths and name predictions, obtaining missing ones from fresh readers. Read each
+  qualified name from package to item. Classify types by concept and find directories mixing subjects,
+  missing namespaces and responsibilities a rename cannot fix.
+  Show a corrected tree with one sentence per entry and the operations moving with each concept. Check
+  proposed paths with architecture(path) where available.
+done: >-
+  The proposed tree accounts for every flagged item, distinguishes siblings and identifies any blocked
+  placements.

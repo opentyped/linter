@@ -1,0 +1,9 @@
+description: Agree on the architectural constraints with the user.
+when: Starting a project or adopting architecture checks.
+skills: [process/asking, purpose/requirements]
+goal: |
+  Ask who uses the project, the first use case, languages, deployment and data requirements.
+  Use established answers. Propose a folder tree, allowed dependency directions, API boundaries,
+  tests and design rules. Show a forbidden example per rule. Ask which choices to change.
+  Record answers and unresolved decisions. Never assume approval. Leave project files untouched.
+done: The user has answered material questions and reviewed a concrete layout and design rules.

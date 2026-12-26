@@ -1,0 +1,22 @@
+description: "Find behavior reusable beyond this domain."
+when: >-
+  A general review or focused assessment examines reuse, placement or extraction.
+skills:
+  - structure/packages
+  - process/review
+  - process/selection
+  - structure/architecture
+  - representation/naming
+goal: |
+  Outside the general layer inspect each operation for domain knowledge in inputs, guarantees and
+  dependencies. Classify by what the main input means. Look for its field in established libraries,
+  then search existing packages and other consumers.
+  Group evidence by field. Distinguish general work, external clients, domain policy and isolated
+  helpers. Flag opportunities for reuse and explain borderline cases.
+  Read existing generic notes by field where available. Mark each candidate in the run by field and
+  source location, including single uses awaiting a second example.
+  Use the declared levels to distinguish an extension of the standard library from a service client.
+  Show the field name in an actual caller expression and check for vocabulary collisions.
+done: >-
+  Every candidate has source locations, evidence of use, a reference boundary and a reason to reuse,
+  extract or defer.

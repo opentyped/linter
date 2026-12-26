@@ -1,0 +1,14 @@
+description: "Apply the agreed architecture policy."
+when: >-
+  Setup or explicitly requested policy work authorizes an agreed specification change.
+skills: [process/compliance]
+goal: |
+  For setup call workflow_apply(run) to write and lock the exact approved spec.
+  For other authorized policy edits preserve unrelated policy, use linter add for required modules
+  and apply the agreed changes to arch/arch.spec. Run linter fmt and linter lock after manual edits.
+  Inspect the lock and verify rule invocations in the intended layers. Leave code and findings untouched.
+  Compare the effective rules with each required group. Never turn a recommendation into a policy change
+  without authorization.
+done: >-
+  The spec matches the agreed proposal and its lock covers the formatted spec and modules. Each
+  required check has evidence of activation. Report missing coverage as incomplete.

@@ -14,6 +14,7 @@ download.workspace = true
 graph.workspace = true
 host.workspace = true
 include_dir.workspace = true
+index.workspace = true
 io.workspace = true
 itertools.workspace = true
 mime_guess.workspace = true
@@ -21,7 +22,9 @@ serde.workspace = true
 serde_json.workspace = true
 spec.workspace = true
 tiny_http.workspace = true
+toolbox.workspace = true
 ts-rs.workspace = true
+workflow.workspace = true
 
 [dev-dependencies]
 git2.workspace = true

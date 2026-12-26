@@ -13,7 +13,7 @@ mod section;
 use std::fmt::{self, Display, Formatter};
 
 use anyhow::Result;
-use arch::{Accepted, Arch, Linter};
+use arch::{Accepted, Arch, DATABASE, Linter};
 use graph::File;
 use host::Repository;
 use spec::{Lock, Spec, Stored, layer::Instance};
@@ -35,7 +35,7 @@ impl Gaps {
         let places = repository.places();
         let Repository { spec, graph, .. } = repository;
         // What the spec itself is kept in is nothing to describe.
-        let own = [Spec::FILE, Lock::FILE, Accepted::FILE];
+        let own = [Spec::FILE, Lock::FILE, Accepted::FILE, DATABASE];
         let described = graph.files.iter().filter_map(|file| Some((file, places.get(&file.path)?)));
         let described: Vec<(&File, &[Instance])> =
             described.filter(|(file, _)| !own.contains(&&*file.path)).collect();

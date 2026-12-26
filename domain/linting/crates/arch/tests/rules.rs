@@ -37,6 +37,24 @@ fn examples_are_found_wrong() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn slim_names_only_failures_and_accepts_the_exact_threshold() -> Result<()> {
+    let (place, _) = apart("boundary", "domain/linting/rules/code/slim")?;
+    let arch = Arch::open(&place, &Cache::locate()?)?;
+    arch.save(&arch.pin(&DigestMap::default())?)?;
+    let check = || Linter::locked(&arch)?.lint(Trust::Nothing);
+    let report = check()?;
+    let failure = report.findings.first().context("2 of 4 should fail a 60% minimum")?;
+    let hint = failure.hint.as_deref().context("missing counts")?;
+    assert!(hint.contains("2/4 pass, 3 required"), "{hint}");
+    assert!(hint.contains("`lead`") && hint.contains("`more`"), "{hint}");
+    assert!(!hint.contains("`one`") && !hint.contains("`two`"), "{hint}");
+
+    fs::write(place.join("src/extra.rs"), "pub fn extra() {}\n")?;
+    assert!(check()?.findings.is_empty(), "3 of 5 must pass a 60% minimum");
+    Ok(())
+}
+
 /// What runs programs can be left out: that is said, and nothing is concluded from it.
 #[test]
 fn what_runs_programs_can_be_left_out() -> Result<()> {
@@ -107,7 +125,7 @@ fn apart(under: &str, rule: &str) -> Result<(PathBuf, String)> {
     }
     Repository::init(&place)?;
     // The lock a test writes is no file of the example.
-    fs::write(place.join(".git/info/exclude"), "/arch/arch.lock\n")?;
+    fs::write(place.join(".git/info/exclude"), "/arch/arch.db\n")?;
     Ok((place, expected))
 }
 

@@ -20,6 +20,12 @@ pub struct Accepted {
 }
 
 impl Accepted {
+    /// Accepted flaws, including repeated occurrences, in stored order.
+    #[must_use]
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+
     /// How many problems it has, each as often as it was accepted.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -36,7 +42,7 @@ impl Accepted {
     /// moved to those accepted; each accepted problem left, whose rule was asked, is a finding: it is gone. A firm
     /// finding is never accepted: the problem it takes is a finding of its own, as one that lets off what nothing
     /// lets off.
-    pub(crate) fn settle(&self, report: &mut Report) {
+    pub(crate) fn settle(&self, report: &mut Report, source: &str) {
         let mut untaken: BTreeMap<&Problem, usize> = BTreeMap::new();
         for problem in &self.problems {
             *untaken.entry(problem).or_default() += 1;
@@ -46,7 +52,7 @@ impl Accepted {
             match untaken.get_mut(&Problem::from(&found)).filter(|times| **times > 0) {
                 Some(times) if found.firm => {
                     *times -= 1;
-                    new.push(Self::firm(&found));
+                    new.push(Self::firm(&found, source));
                     new.push(found);
                 }
                 Some(times) => {
@@ -58,22 +64,22 @@ impl Accepted {
         }
         let asked = |problem: &Problem| !report.unasked.contains(&problem.rule);
         let gone = untaken.into_iter().filter(|(problem, times)| *times > 0 && asked(problem));
-        new.extend(gone.map(|(problem, _)| Self::gone(problem)));
+        new.extend(gone.map(|(problem, _)| Self::gone(problem, source)));
         report.findings = new;
     }
 
     /// That what `found` says was accepted, and nothing lets it off: what is kept does not hold.
-    fn firm(found: &Finding) -> Finding {
+    fn firm(found: &Finding, source: &str) -> Finding {
         let Finding { path, message, .. } = found;
         let message = format!("accepts a problem nothing lets off: {path}: {message}");
-        Finding::new("accepted", Self::FILE, None, message).hint("`linter forget` drops it")
+        Finding::new("accepted", source, None, message).hint("`linter forget` drops it")
     }
 
     /// That `problem` was accepted, and is found no more: what is kept has to be what is there.
-    fn gone(problem: &Problem) -> Finding {
+    fn gone(problem: &Problem, source: &str) -> Finding {
         let Problem { path, message, .. } = problem;
         let message = format!("knows a problem that is gone: {path}: {message}");
-        Finding::new("accepted", Self::FILE, None, message).hint("`linter forget` drops it")
+        Finding::new("accepted", source, None, message).hint("`linter forget` drops it")
     }
 }
 
@@ -132,13 +138,13 @@ impl<'a> FromIterator<&'a Finding> for Accepted {
 
 /// A finding without its line: the same one after the code around it moved.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Problem {
+pub struct Problem {
     /// The rule that says so.
-    pub(crate) rule: String,
+    pub rule: String,
     /// Where.
-    pub(crate) path: String,
+    pub path: String,
     /// What is wrong.
-    pub(crate) message: String,
+    pub message: String,
 }
 
 impl From<&Finding> for Problem {
@@ -196,7 +202,7 @@ mod tests {
         })?;
         let findings = vec![found("a \"quoted\" one", 9), found("twice", 3), found("twice", 4)];
         let mut report = Report { findings, ..Report::default() };
-        accepted.settle(&mut report);
+        accepted.settle(&mut report, Accepted::FILE);
         // One more of what was known twice, and one that is gone.
         assert_eq!((report.accepted.len(), report.findings.len()), (2, 2));
         assert_eq!(report.findings[1].rule, "accepted");
@@ -211,7 +217,7 @@ mod tests {
         // One kept before, or written by hand, does not cover it: it is told, and so is what it is.
         let accepted: Accepted = "problems {\n    each \"a.rs\" \"below\"\n}\n".parse()?;
         let mut report = Report { findings: vec![firm], ..Report::default() };
-        accepted.settle(&mut report);
+        accepted.settle(&mut report, Accepted::FILE);
         assert!(report.accepted.is_empty());
         let told: Vec<&str> = report.findings.iter().map(|one| one.rule.as_str()).collect();
         assert_eq!(told, ["accepted", "each"]);
@@ -222,7 +228,7 @@ mod tests {
     fn what_a_rule_not_asked_found_is_never_gone() {
         let accepted: Accepted = [found("by a program", 1)].iter().collect();
         let mut report = Report { unasked: vec!["each".to_owned()], ..Report::default() };
-        accepted.settle(&mut report);
+        accepted.settle(&mut report, Accepted::FILE);
         assert!(report.findings.is_empty());
     }
 

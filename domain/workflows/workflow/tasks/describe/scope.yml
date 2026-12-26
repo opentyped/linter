@@ -1,0 +1,19 @@
+description: "Bound the requested work and its consumers."
+when: >-
+  Setup, review or development needs the ownership boundary.
+skills: [process/scope, process/review, process/compliance]
+goal: |
+  Start from the request and identify the entrypoints, files, tests and direct consumers affected.
+  For setup cover the repository.
+  Distinguish generated, installed and copied material from owned source using build and history
+  evidence. Identify what must remain untouched.
+  For existing setup use linter gaps and architecture() where available, including files of unknown language.
+  Account for each directory by origin, largest first. Mark test-only areas and give a reason for each
+  proposed exclusion.
+  Use repository history, ignore rules and build metadata before reading source. With no source
+  record the empty scope and planned location. If initialization later refuses an installed
+  directory, revisit its classification before continuing.
+done: >-
+  The affected set, its boundary and uncertain references are explicit. A new part has a candidate
+  location. The inventory accounts for every setup directory and all proposed exclusions have
+  evidence.

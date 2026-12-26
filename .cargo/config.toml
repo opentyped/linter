@@ -1,3 +1,8 @@
+[build]
+jobs = 4
+# Keep intermediates separate from target/debug and target/release binaries.
+build-dir = "target/work"
+
 [alias]
 # Every rule and pack, as the WASM modules arch.spec and domain/parsing/languages name.
 modules = "build --release --target wasm32-wasip2 -p rule-* -p pack-*"

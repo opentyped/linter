@@ -1,0 +1,18 @@
+description: "Propose a concise project goal."
+when: >-
+  Setup drafts the goal or reconciles it with the proposed structure, contracts and policy.
+skills: [purpose/requirements, process/asking, representation/naming, structure/services]
+goal: |
+  Use docs_templates_read(id="goal") for the goal template. If a goal exists, read docs_read(id="goal") and
+  check stale claims against changed paths. Keep the proposal in the run for approval.
+  Leave persistence to change/goal.
+  Draft purpose, users, exclusions, principles and vocabulary. Record known programs, access, data,
+  outside needs, testing expectations and constraints. Preserve established decisions.
+  Present material guesses together and distinguish proposals from answers.
+  On the second pass incorporate the agreed architecture, vocabulary, failure reporting, library
+  choices and testing decisions. Keep the goal to a page where practical. Show changes to previous
+  assumptions and distinguish any open questions.
+done: >-
+  The proposal follows the goal template and explains what belongs, what is excluded and what
+  could change the architecture.
+  Before applying, confirm consistency with the latest architecture and policy proposals.

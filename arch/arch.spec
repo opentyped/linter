@@ -67,7 +67,10 @@ confine "std::fs" hint="take the text, and leave reading to who gets it" { to "d
 confine "std::env" hint="take it as an argument" { to "domain/parsing" "domain/linting" "apps" }
 confine "std::io::std*" hint="return it, and let an app print" { to "apps" }
 deny "std::thread" hint="rayon has the threads"
-confine "rusqlite" "sqlite_vec" hint="one place knows how it is kept" { to "domain/indexing" }
+confine "sqlite_vec" hint="embeddings belong to the index" { to "domain/indexing" }
+confine "rusqlite" hint="only the index and project storage adapters access SQLite" {
+    to "domain/indexing" "domain/linting/storage" "domain/workflows/storage"
+}
 confine "tree_sitter" hint="syntax is for `lang` to read" { to "domain/parsing" }
 confine "wasmtime" "wasmtime_wasi" hint="only a runtime runs a module" { to "domain/parsing" "domain/linting" }
 
@@ -175,7 +178,7 @@ layer "packages" "packages" {
 layer "domain" "domain" {
     describe domain "what this is about: code is read, kept and linked, held to rules, and judged"
     uses "packages"
-    files { only "parsing" "indexing" "linting" "architects" }
+    files { only "parsing" "indexing" "linting" "workflows" }
     tree {
         directory "*" {
             file "*.wit" case="snake" words=1
@@ -192,6 +195,14 @@ layer "domain" "domain" {
                         directory "*" case="snake" words=1 least=2 { file "*.rs" case="snake" words=1 }
                     }
                     directory "tests" { file "*.rs" case="snake" words=1 }
+                }
+            }
+            directory "workflow" {
+                file "*.yml" case="snake" words=2
+                file "*" case="snake" words=1
+                directory "*" case="snake" words=1 {
+                    file "*" case="snake" words=1
+                    directory "*" case="snake" words=1 { again }
                 }
             }
             // What else a domain has is its own, and a layer inside it says what that is like.
@@ -229,6 +240,9 @@ layer "domain" "domain" {
     layer "linting" "linting" {
         describe "holds what is indexed to arch.spec: rules, the catalog of them, and what they find"
         uses "parsing" "indexing"
+        layer "storage" "crates/arch/Cargo.toml" "crates/arch/src/database.rs" {
+            describe "stores the architecture lock and accepted flaws"
+        }
         layer "rules" "rules" {
             describe "one directory, one rule, one WASM module"
             files { only "architecture" "code" "files" "tool" }
@@ -255,9 +269,12 @@ layer "domain" "domain" {
             }
         }
     }
-    layer "architects" "architects" {
-        describe "agents that describe a codebase, and judge whether it is as described"
+    layer "workflows" "workflows" {
+        describe "defines workflows, tasks and skills and guides agents through each run"
         uses "parsing" "indexing" "linting"
+        layer "storage" "crates/workflow/Cargo.toml" "crates/workflow/src/database.rs" {
+            describe "stores project definitions and run snapshots"
+        }
     }
 }
 
@@ -281,7 +298,7 @@ layer "apps" "apps/*" {
         describe "the program, which knows nothing of how its page is made"
         uses
     }
-    layer "page" "page" {
+    layer "ui" "ui" {
         describe "the page, which knows nothing of how it is served"
         uses
         owned
@@ -290,26 +307,65 @@ layer "apps" "apps/*" {
         prettier "src"
         // The server is asked in one place.
         confine "fetch" "XMLHttpRequest" "WebSocket" "EventSource" { to "model" }
-        layer "model" "src/repo" {
+        layer "model" "src/api" {
             describe "what is shown, and asking the server for it"
             uses
         }
-        layer "theme" "src/style.css" "src/theme.ts" {
-            describe "how the page looks: its style sheet, and the colors the map draws with"
+        layer "theme" "src/theme.ts" {
+            describe "global Emotion styles and map colors"
             uses "model"
         }
-        layer "map" "src/map" {
+        layer "map" "src/pages/layers/_components/map" {
             describe "the map: the boxes files are in, where each is, and the drawing of them"
             uses "model" "theme"
         }
-        // One part of what is seen beside the map: none knows another.
-        layer "view" "src/header.tsx" "src/panel" {
-            describe "shows something of it"
-            uses "model" "theme" "map"
+        layer "status" "src/_components/status.tsx" "src/_components/report.tsx" {
+            describe "shared report types, loading and error states"
+            uses "model" "status"
         }
-        layer "root" "src/app.tsx" "src/main.tsx" "*.ts" "*.js" {
-            describe "puts the page together"
-            uses "root" "model" "theme" "map" "view"
+        layer "markdown" "src/_components/markdown" {
+            describe "edits Markdown and renders safe previews"
+            uses
+        }
+        layer "store" "src/store" {
+            describe "tracks data loading, errors and refreshes"
+            uses "model" "status"
+        }
+        layer "docs" "src/pages/docs" {
+            describe "manages documentation, its templates and linked files"
+            uses "model" "markdown" "store"
+        }
+        layer "studio" "src/_components/studio" {
+            describe "edits workflow definitions and tracks checklist progress"
+            uses "model" "theme" "markdown"
+        }
+        layer "explorer" "src/pages/tools/_components/explorer" {
+            describe "browses code selections, source and relationships"
+            uses "model"
+        }
+        layer "actions" "src/pages/tools/_components/actions" {
+            describe "shows architecture checks and workflow commands"
+            uses "model" "status" "studio" "markdown"
+        }
+        layer "tools" "src/pages/tools/page.tsx" "src/pages/tools/styles.ts" {
+            describe "routes the tool catalog to the appropriate workspace"
+            uses "tools" "model" "status" "explorer" "actions" "docs"
+        }
+        layer "reports" "src/pages/overview" "src/pages/issues" "src/pages/rules" {
+            describe "shows the project summary, findings and architecture rules"
+            uses "model" "theme" "status"
+        }
+        layer "layers" "src/pages/layers/page.tsx" "src/pages/layers/_components/panel" {
+            describe "controls map selection and displays layer details"
+            uses "layers" "model" "theme" "map" "status"
+        }
+        layer "catalog" "src/pages/skills" "src/pages/workflows" {
+            describe "selects the editors available on each catalog page"
+            uses "studio"
+        }
+        layer "root" "src/root.tsx" "src/layout.tsx" "src/route.ts" "src/main.tsx" "*.ts" "*.js" {
+            describe "assembles pages and routes in the application shell"
+            uses "root" "model" "theme" "layers" "reports" "catalog" "status" "tools" "docs" "store"
         }
     }
     // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way

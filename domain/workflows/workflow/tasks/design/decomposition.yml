@@ -1,0 +1,20 @@
+description: "Separate a tangled operation into independently usable parts."
+when: "Hidden responsibilities or tangled control flow require redesign."
+skills:
+  - structure/isolation
+  - process/independence
+  - representation/documentation
+  - structure/interfaces
+  - representation/naming
+  - process/testing
+goal: |
+  Collect the related findings. Express each effect as one verb on one subject. Have a fresh reader
+  explain the existing composition and each exit from its code and public contracts alone. Add
+  unexplained cases to the test plan.
+  Design each part from its responsibility. Specify its own types, invariants, refusals and a runnable
+  example. Rewrite the flow as a short sequence of these operations and explain any required ordering.
+  Give each new part a field name and a minimal public contract. Supply a realistic caller example
+  that runs as a test, including a Rust doc test for a Rust public API.
+done: >-
+  Every hidden responsibility has a destination. Each proposed part can be used without knowing its
+  callers and each original exit has a corresponding outcome.

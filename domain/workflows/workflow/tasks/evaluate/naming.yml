@@ -1,0 +1,14 @@
+description: "Find misleading identifiers and conflicting vocabulary."
+when: "The review concerns readability, terminology or a broader assessment."
+skills: [representation/naming, process/independence, process/review, structure/concepts]
+goal: |
+  Give a fresh reader qualified identifiers without bodies or explanatory comments. Record expected
+  meanings before comparing with declarations and consumers. Search for synonyms and overloaded terms
+  throughout the repository.
+  For each mismatch propose a field term, check collisions and flag compatibility effects. Summarize
+  the main vocabulary in at most ten definitions.
+  Where a name cannot convey one coherent responsibility, identify the underlying split or missing
+  owner before suggesting a replacement.
+done: >-
+  Each identifier in scope has been compared with its prediction. Every discrepancy has a proposed
+  correction or a reason to preserve the spelling.

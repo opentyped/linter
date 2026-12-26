@@ -1,13 +1,12 @@
-//! `slim`: most functions of a package are slim: short, and deciding little. The few that are not stand out, and are
-//! read with care; where most are not, the package is hard to read.
+//! `slim`: require a minimum percentage of short, low-branching functions per package.
 //!
 //! ```kdl
 //! slim lines=12 decisions=3 most=80
 //! ```
 //!
-//! A function is slim when it has at most `lines` lines and `decisions` decisions: its branches, matches, loops and
-//! returns. A package where fewer than `most` in a hundred of its functions are slim is told of, with the heaviest.
-//! Tests are not counted.
+//! A function passes if it meets both limits. Decisions count branches, matches, loops and
+//! explicit returns. The package passes if at least `most` percent of its functions pass.
+//! Tests are excluded. A failing package lists up to five functions that exceed a limit.
 
 use std::collections::BTreeMap;
 
@@ -41,20 +40,22 @@ fn check(setting: &Setting, area: &Area, repository: &Repository, _: &Programs) 
         packages.entry(package.manifest).or_default().extend(weights(repository, path));
     }
     for (manifest, mut all) in packages {
-        let slim = all.iter().filter(|it| it.lines <= lines && it.decisions <= decisions).count();
-        if slim * 100 >= most * all.len() {
+        let total = all.len();
+        all.retain(|it| it.lines > lines || it.decisions > decisions);
+        let slim = total - all.len();
+        let required = (most * total).div_ceil(100);
+        if slim >= required {
             continue;
         }
         all.sort_by_key(|it| std::cmp::Reverse((it.decisions, it.lines)));
         let heaviest = all.iter().take(NAMED).map(|it| {
             let Weight { name, path, line, lines, decisions } = it;
-            format!("`{name}` at {path}:{line}: {lines} lines, {decisions} decisions")
+            format!("`{name}` at {path}:{line}: lines={lines}, decisions={decisions}")
         });
         // The counts are in the hint: what was accepted stays known while they change.
         let message = format!("fewer than {most} in a hundred of its functions are slim");
         let hint = format!(
-            "{slim} of {} are; ask each thing what it knows, in a function of its own: {}",
-            all.len(),
+            "{slim}/{total} pass, {required} required. Limits per function: {lines} lines and {decisions} decisions. Over limit: {}",
             heaviest.collect::<Vec<_>>().join("; ")
         );
         found.push(Finding::at(&manifest, None, message).hint(hint));

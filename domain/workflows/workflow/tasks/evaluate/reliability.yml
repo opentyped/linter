@@ -1,0 +1,18 @@
+description: "Assess concrete ways the subject can fail."
+when: >-
+  A general or reliability review examines failure paths, state, resources or trust boundaries.
+skills: [behavior/reliability, behavior/errors, process/review]
+goal: |
+  Follow the highest-impact operations through invalid input, interrupted work and possible
+  interleavings. Check silent defaults and partial writes.
+  Identify the smallest triggering sequence and whether any existing test detects it.
+  Trace impact and affected tests. Rank by reachable damage, explain the first failure and give the
+  smallest correction.
+  Check acquisition and release on every exit including cancellation. Trace growth of queues,
+  caches, file reads and nested scans. Follow external values into paths, commands, queries and
+  rendered pages. Look for an unchecked assumption, missing bound or silent failure. Distinguish a
+  demonstrated defect from an unverified possibility.
+done: >-
+  Every risk has reachable preconditions, an observable consequence and a confidence level. The
+  highest-risk scenario and its detection gap are identified when risks exist. Account for
+  resources, bounds and outside inputs in scope. Omitted areas have an explanation.

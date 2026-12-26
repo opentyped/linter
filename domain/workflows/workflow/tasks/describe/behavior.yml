@@ -1,0 +1,11 @@
+description: "Record reproducible behavior before a change."
+when: "Existing behavior must be preserved or the request changes an existing outcome."
+skills: [process/refactoring]
+goal: |
+  Exercise the affected entrypoints on representative success, boundary and failure inputs. For a
+  narrow fix use the failing example and nearby cases. Record commands, conditions and answers,
+  including existing failures. For a review use available evidence without changing the project.
+  Identify volatile fields and any limits on comparison.
+done: >-
+  A second agent can repeat the observations or identify exactly which baseline evidence is
+  unavailable.

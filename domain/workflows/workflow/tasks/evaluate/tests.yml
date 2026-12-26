@@ -1,0 +1,11 @@
+description: "Assess which requirements the tests prove."
+when: "Existing test coverage is in scope."
+skills: [process/testing, process/review, structure/ports]
+goal: |
+  Map each entrypoint and obligation to actual assertions. Classify every test as entrypoint, isolated
+  unit or real driver. Identify uncontrolled resources and missing testable boundaries.
+  For uncovered cases specify input, controlled dependencies and expected result. Identify important
+  branches needing unit tests. Propose retiring a test only with equivalent coverage identified.
+done: >-
+  Report counts by kind, uncovered cases by impact, missing ports and a disposition for each weak
+  test. No removal loses a demonstrated guarantee.

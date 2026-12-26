@@ -1,0 +1,9 @@
+description: "Check actual outcomes against the agreed contract."
+when: "A planned increment or the full change can be exercised."
+skills: [process/refactoring, process/testing]
+goal: |
+  Repeat baseline examples under equivalent conditions. Exercise new acceptance cases and refusals.
+  Compare with the requested differences and preserved guarantees.
+  For refactoring explain every difference and flag any unrequested behavior change.
+done: >-
+  Each case has expected and observed results with a verdict or a specific reason it could not run.

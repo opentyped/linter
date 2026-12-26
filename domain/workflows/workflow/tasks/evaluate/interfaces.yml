@@ -1,0 +1,25 @@
+description: "Test whether an unfamiliar reader can use a part or explain a composition."
+when: >-
+  A public boundary is assessed or changed, or a part or composition is extracted or revised at any
+  visibility.
+skills:
+  - structure/interfaces
+  - structure/api
+  - structure/isolation
+  - process/independence
+  - representation/documentation
+  - process/testing
+goal: |
+  Give a fresh reader only the public surface, descriptions, example and realistic request. Ask for
+  calls, results, refusals and guesses. For a composition supply only its code and public contracts.
+  Ask for each exit in order and its cause.
+  Compare predictions against requirements, callers and tests. Classify each discrepancy as a contract
+  ambiguity, missing test or behavior defect. After a revision use a new reader.
+  For a decomposition repeat the reading on each implemented part and the actual composition even
+  when the external API is identical. Record each reader's misunderstandings and the revision or
+  test prompted by each. Count readers per part and composition.
+done: >-
+  Every reviewed part and composition has recorded predictions and verdicts. Verification passes
+  only when readers can use each part and explain every exit without guessing. Report unavailable
+  readers separately. Every revised part and exit has a fresh successful reading before claiming
+  independent verification.

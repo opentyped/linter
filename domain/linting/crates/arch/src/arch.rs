@@ -17,6 +17,7 @@ use wasm::module::{Location, PinMap};
 
 use crate::{
     catalog::{Catalog, Entry, Kind},
+    database::{self, DATABASE},
     upgrade::OLD_SPEC,
 };
 
@@ -32,6 +33,19 @@ pub struct Arch {
 }
 
 impl Arch {
+    /// Prepares a spec at exactly `directory` for pinning without reading or writing a spec.
+    ///
+    /// # Errors
+    ///
+    /// When the directory cannot be resolved or is not a directory.
+    pub fn proposed(directory: &Path, cache: &Cache, text: String) -> Result<Self> {
+        let directory =
+            directory.canonicalize().with_context(|| directory.display().to_string())?;
+        ensure!(directory.is_dir(), "{} is not a directory", directory.display());
+        let root = Root { directory: directory.clone(), here: directory };
+        Ok(Self { root, text, cache: cache.clone() })
+    }
+
     /// That of the repository `directory` is in: the nearest above it, or itself, that has an `arch/arch.spec`.
     /// What its spec names is fetched into `cache`.
     ///
@@ -93,34 +107,29 @@ impl Arch {
         &self.text
     }
 
-    /// What is kept in its file of `T`; nothing when there is none.
+    /// Reads the database record for `T`, falling back to its legacy file only when absent.
     ///
     /// # Errors
     ///
     /// When it is there, but cannot be read, or does not read as a `T`.
     pub fn read<T: Stored>(&self) -> Result<Option<T>> {
-        let text = match fs::read_to_string(self.root.directory.join(T::FILE)) {
-            Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error).context(T::FILE),
-        };
-        text.parse().map(Some)
+        Ok(read_with_path(&self.root.directory)?.map(|(value, _)| value))
     }
 
-    /// Keeps `file` as its file of `T`.
+    /// Replaces only the database record for `T`.
     ///
     /// # Errors
     ///
     /// When it cannot be written.
     pub fn save<T: Stored>(&self, file: &T) -> Result<()> {
-        write(&self.root.directory, T::FILE, &file.to_string())
+        database::save(&self.root.directory, T::FILE, &file.to_string()).context(DATABASE)
     }
 
     /// What its spec is locked to: the lock of its very text, or why there is none.
     ///
     /// # Errors
     ///
-    /// When `arch.lock` is there, and cannot be read.
+    /// When the stored lock cannot be read.
     pub fn locked(&self) -> Result<Result<Lock, NoLock>> {
         let Some(lock) = self.read::<Lock>()? else { return Ok(Err(NoLock::Missing)) };
         let same = lock.spec() == Sha256::of(self.text.as_bytes());
@@ -176,18 +185,7 @@ impl Arch {
                 added.push(*entry);
             }
         }
-        let spec: Spec = text.parse()?;
-        for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
-            let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
-            for other in others.map(Address::as_str) {
-                let language = definition(self.module(&pins, other)?, other)?;
-                ensure!(
-                    language.name != entry.name,
-                    "arch.spec has `{}` already: {other}",
-                    entry.name
-                );
-            }
-        }
+        validate_languages(self, &pins, &text.parse()?, entries)?;
         self.rewrite(text)?;
         Ok(added)
     }
@@ -206,16 +204,43 @@ impl Arch {
         text.parse::<Spec>()?;
         self.rewrite(text).map(drop)
     }
+}
 
-    /// The bytes of the module its spec names at `location`, which `pins` pins where it is at an
-    /// address.
-    ///
-    /// # Errors
-    ///
-    /// When it is not pinned, cannot be had, or is not what it must be.
-    pub(crate) fn module(&self, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
-        pins.pin(Location::from(location))?.load(&self.root.directory, &self.cache)
+/// Read the record and the path to report when it no longer agrees with the code.
+pub(crate) fn read_with_path<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
+    match database::read(root, T::FILE).context(DATABASE)? {
+        Some(text) => Ok(Some((text.parse().context(DATABASE)?, DATABASE))),
+        None => legacy::<T>(root),
     }
+}
+
+fn legacy<T: Stored>(root: &Path) -> Result<Option<(T, &'static str)>> {
+    match fs::read_to_string(root.join(T::FILE)) {
+        Ok(text) => Ok(Some((text.parse()?, T::FILE))),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error).context(T::FILE),
+    }
+}
+
+fn validate_languages(arch: &Arch, pins: &PinMap, spec: &Spec, entries: &[&Entry]) -> Result<()> {
+    for entry in entries.iter().filter(|entry| matches!(entry.kind, Kind::Language(_))) {
+        let others = spec.languages().iter().filter(|other| other.as_str() != entry.url);
+        for other in others.map(Address::as_str) {
+            let language = definition(module(arch, pins, other)?, other)?;
+            ensure!(language.name != entry.name, "arch.spec has `{}` already: {other}", entry.name);
+        }
+    }
+    Ok(())
+}
+
+/// The bytes of the module its spec names at `location`, which `pins` pins where it is at an
+/// address.
+///
+/// # Errors
+///
+/// When it is not pinned, cannot be had, or is not what it must be.
+pub(crate) fn module(arch: &Arch, pins: &PinMap, location: &str) -> Result<Vec<u8>> {
+    pins.pin(Location::from(location))?.load(&arch.root.directory, &arch.cache)
 }
 
 /// What the modules a spec names at an address must be, as `digests` of its lock say.
@@ -242,7 +267,7 @@ pub(crate) fn definition(bytes: Vec<u8>, location: &str) -> Result<Definition> {
 /// That there is no lock of a spec's very text, and why: checking it waits for `linter lock`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoLock {
-    /// There is no `arch/arch.lock`.
+    /// There is no stored lock.
     Missing,
     /// The lock is of another text: the spec changed since.
     Changed,
@@ -252,7 +277,7 @@ pub enum NoLock {
 impl Display for NoLock {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         f.write_str(match self {
-            Self::Missing => "there is no arch.lock: run `linter lock`",
+            Self::Missing => "there is no architecture lock: run `linter lock`",
             Self::Changed => {
                 "arch.spec changed since it was locked: run `linter lock` if it is meant"
             }

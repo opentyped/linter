@@ -1,7 +1,0 @@
-// Problems that were accepted. `linter check` tells what is new since.
-
-problems {
-    "slim" "apps/architect/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "apps/linter/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-    "slim" "apps/search/Cargo.toml" "fewer than 80 in a hundred of its functions are slim"
-}

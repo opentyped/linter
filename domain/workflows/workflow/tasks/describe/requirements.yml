@@ -1,0 +1,15 @@
+description: "Reconstruct the contract without leaking its implementation."
+when: "The project is being set up or work needs acceptance criteria, a baseline or a blind design."
+skills: [purpose/requirements, process/review, process/asking]
+goal: |
+  Trace public uses to their callers. Inventory inputs from dependencies and outside systems, outputs,
+  side effects, tests, explanatory comments and reachable branches. For new work use the user's
+  examples.
+  For each case give a domain example and distinguish required, observed only, requested change and
+  unreachable with evidence. Preserve external promises even when local callers are absent.
+  Return a self-contained brief without internal names, file paths, algorithms or proposed solutions.
+  Keep evidence links separately for the coordinator. Resolve material conflicts or identify them
+  explicitly.
+done: >-
+  Every input, outcome and reachable case is accounted for. A designer can explain the contract from
+  the brief alone and tell which questions remain open.

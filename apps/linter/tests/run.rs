@@ -81,7 +81,9 @@ fn says_what_is_not_as_the_spec_says() -> Result<()> {
     ensure!(code == Some(1) && says.contains("linter forget"), "{says}");
     run(&place, &["forget"])?;
     assert_eq!(run(&place, &["check"])?.0, Some(0));
-    assert!(!read_to_string(place.join("arch/arch.accepted"))?.contains("low/a.py"));
+    let arch = arch::Arch::open(&place, &download::Cache::locate()?)?;
+    assert_eq!(arch.read::<arch::Accepted>()?, Some(arch::Accepted::default()));
+    assert!(!place.join("arch/arch.accepted").exists());
     Ok(())
 }
 

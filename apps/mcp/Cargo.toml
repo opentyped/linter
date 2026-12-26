@@ -8,17 +8,14 @@ description = "Everything here for agents, over the Model Context Protocol"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-command.workspace = true
 download.workspace = true
-index.workspace = true
 rmcp.workspace = true
-schemars.workspace = true
-serde_json.workspace = true
-team.workspace = true
-text.workspace = true
+toolbox.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+arch.workspace = true
+serde_json.workspace = true
 git2.workspace = true
 
 [lints]

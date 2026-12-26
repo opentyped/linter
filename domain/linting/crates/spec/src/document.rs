@@ -1,6 +1,11 @@
 use kdl::KdlDocument;
 
-use crate::{keyword::Keyword, line::Line, mistake::Mistake, node::Node};
+use crate::{
+    keyword::Keyword,
+    line::Line,
+    mistake::Mistake,
+    node::{Node, Statement},
+};
 
 /// A text read as KDL, every byte of it kept.
 #[derive(Debug)]
@@ -52,4 +57,12 @@ impl<'a> Document<'a> {
         let at = Line::at(&more, end + 1);
         (more, at)
     }
+}
+
+/// Read the written structure without resolving modules or running rules.
+///
+/// # Errors
+/// Reports malformed KDL or duplicate properties at their source line.
+pub fn syntax(text: &str) -> Result<Vec<Statement>, Mistake> {
+    Document::read(text)?.nodes().into_iter().map(Node::statement).collect()
 }

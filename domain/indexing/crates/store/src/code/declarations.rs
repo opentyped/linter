@@ -89,6 +89,20 @@ impl Declarations<'_> {
         self.database.read(|on| rows(on, query, |row| Declaration::read(row, 0)))
     }
 
+    /// Conventional program startup functions, excluding tests and ordinary build scripts.
+    ///
+    /// # Errors
+    /// When the store cannot be read.
+    pub fn entrypoints(&self) -> Result<Vec<Declaration>> {
+        let mut query = query();
+        query
+            .and_where(
+                Expr::col((DeclarationColumn::Table, DeclarationColumn::Entrypoint)).eq(true),
+            )
+            .order_by((DeclarationColumn::Table, DeclarationColumn::Id), Order::Asc);
+        self.find(&query)
+    }
+
     /// What has `name` in what it is called, or is called as that says where it has a `*` for any text: what
     /// is called just so first, then the most used, then as declared. Large and small letters are the same.
     ///
@@ -272,6 +286,7 @@ impl Declarations<'_> {
                 u32::from(node.syntax.lead).into(),
                 node.test.into(),
                 is_implementing(node).into(),
+                crate::document::entry(graph, node).into(),
             ]
         };
         let columns = [
@@ -288,6 +303,7 @@ impl Declarations<'_> {
             DeclarationColumn::Lead,
             DeclarationColumn::Test,
             DeclarationColumn::Implementing,
+            DeclarationColumn::Entrypoint,
         ];
         fill(on, DeclarationColumn::Table, columns, graph.declarations.iter().map(row))
     }

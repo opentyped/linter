@@ -1,0 +1,9 @@
+description: "Specify the observable flows of the proposed solution."
+when: "The change introduces outcomes, state transitions or interactions that need a decision."
+skills: [behavior/reliability, behavior/errors, structure/isolation]
+goal: |
+  Trace a representative input through the proposed operations. Explain choices, stopping
+  conditions, failures and visible effects. Cover simultaneous or repeated requests only where the
+  contract permits them.
+  Identify which outcomes change and which stay stable.
+done: "All relevant acceptance examples have predicted outcomes including failure and recovery."

@@ -1,10 +1,13 @@
-//! `linter`: holds a codebase to its `arch.spec`, and shows it.
+//! Check a codebase against its `arch.spec`, explore it and guide agents through it.
 
+mod docs;
 mod page;
+mod search;
+mod workflow;
 
 use std::{
     io::{Write as _, stderr, stdout},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
 };
 
@@ -30,6 +33,16 @@ struct Arguments {
 enum Task {
     #[command(flatten)]
     Command(Command),
+    /// Install bundled skills, tasks, workflows and document templates in arch/arch.db.
+    Seed,
+    /// Find code, follow dependencies and manage notes.
+    #[command(subcommand, version)]
+    Search(search::Search),
+    /// Read and maintain project documentation.
+    #[command(subcommand)]
+    Docs(toolbox::Docs),
+    /// Run an agent workflow.
+    Workflow(workflow::Workflow),
     /// Show it as a page on this machine: files, how they depend and cluster, and what is wrong.
     Ui {
         /// Where to serve it.
@@ -38,28 +51,41 @@ enum Task {
     },
 }
 
-/// 0: nothing found. 1: findings. 2: the check itself did not work.
+/// Checks return 1 for findings and 2 for errors. Search returns 1 for errors.
 fn main() -> ExitCode {
-    run().unwrap_or_else(|error| {
+    let arguments = Arguments::parse();
+    let failure = match arguments.task {
+        Task::Search(_) => ExitCode::FAILURE,
+        _ => ExitCode::from(2),
+    };
+    arguments.run().unwrap_or_else(|error| {
         drop(writeln!(stderr(), "error: {error:#}"));
-        ExitCode::from(2)
+        failure
     })
 }
 
-fn run() -> Result<ExitCode> {
-    let Arguments { directory, json, task } = Arguments::parse();
-    let cache = Cache::locate()?;
-    let command = match task {
-        Task::Command(command) => command,
-        Task::Ui { port } => {
-            return page::serve(&directory, &cache, port, &mut stdout())
-                .map(|()| ExitCode::SUCCESS);
+impl Arguments {
+    fn run(self) -> Result<ExitCode> {
+        let Self { directory, json, task } = self;
+        match task {
+            Task::Command(command) => execute(&command, &directory, json),
+            Task::Seed => docs::seed(&directory, json).map(|()| ExitCode::SUCCESS),
+            Task::Search(search) => search.run(&directory, json).map(|()| ExitCode::SUCCESS),
+            Task::Docs(action) => docs::run(action, &directory, json).map(|()| ExitCode::SUCCESS),
+            Task::Workflow(workflow) => workflow.run(&directory, json),
+            Task::Ui { port } => {
+                page::serve(&directory, &Cache::locate()?, port).map(|()| ExitCode::SUCCESS)
+            }
         }
-    };
-    let output = command.run(&directory, &cache)?;
-    io::line(
-        &mut stdout(),
-        &if json { serde_json::to_string_pretty(&output)? } else { output.to_string() },
-    )?;
+    }
+}
+
+fn execute(command: &Command, directory: &Path, json: bool) -> Result<ExitCode> {
+    let output = command.run(directory, &Cache::locate()?)?;
+    if matches!(command, Command::Init {}) {
+        ::workflow::Project::seed(directory)?;
+    }
+    let text = if json { serde_json::to_string_pretty(&output)? } else { output.to_string() };
+    io::line(&mut stdout(), &text)?;
     Ok(ExitCode::from(u8::from(output.has_findings())))
 }

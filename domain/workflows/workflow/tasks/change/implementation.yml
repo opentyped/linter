@@ -1,0 +1,24 @@
+description: "Implement one planned increment."
+when: "The increment requires a source or configuration change."
+skills:
+  - structure/isolation
+  - structure/patterns
+  - representation/code
+  - representation/naming
+  - behavior/errors
+  - process/refactoring
+  - structure/modules
+goal: |
+  Check placement before adding or moving files. Implement the selected solution within the planned
+  scope, reusing existing parts. Keep unrelated behavior and policies intact.
+  Exercise the affected cases and record any unexpected differences.
+  For decomposition build the simplest parts first with executable public examples. Replace the tangle
+  with their composition. Check real inputs against the baseline. Record any newly discovered defect
+  as separate work with a reproducing case.
+  For each decomposition keep a list of parts, their executable examples, the composed operations
+  and the original exits. Run applicable build and test gates. Keep behavior fixes separate and
+  require a reproducer before correcting a defect.
+done: >-
+  The planned change exists in the intended location and the local behavior can be checked against
+  the proposal. Extracted parts have passing examples and the composition accounts for each original
+  exit. Newly discovered behavior changes have separate evidence and scope.

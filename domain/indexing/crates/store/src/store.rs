@@ -19,6 +19,20 @@ impl Store {
     /// What it is called, in the directory it is kept in.
     pub const FILE: &str = "arch.db";
 
+    /// Prepare the database directory without replacing a project's existing ignore rules.
+    ///
+    /// # Errors
+    /// On a symlinked database or inaccessible directory.
+    pub fn prepare(directory: &Path) -> Result<()> {
+        anyhow::ensure!(
+            !directory.is_symlink() && !directory.join(Self::FILE).is_symlink(),
+            "expected local database at {}",
+            directory.display()
+        );
+        std::fs::create_dir_all(directory)?;
+        ignore_database(directory)
+    }
+
     /// Opens the one at `path`, made when it is not there.
     ///
     /// # Errors
@@ -134,4 +148,17 @@ impl Store {
     pub fn notes(&self) -> Notes<'_> {
         Notes::from(&self.database)
     }
+}
+
+fn ignore_database(directory: &Path) -> Result<()> {
+    let ignore = directory.join(".gitignore");
+    match std::fs::File::create_new(ignore) {
+        Ok(mut file) => {
+            use std::io::Write as _;
+            writeln!(file, "/.gitignore\n/{}*", Store::FILE)?;
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
 }

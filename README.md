@@ -40,13 +40,94 @@ database"*, *"why does `linter check` complain?"*
 `apps/mcp/plugin` is an [Agent Plugin](https://agent-plugins.org): others that load those can have it
 too. For one that only speaks MCP, install the programs as below and give it the command `mcp`.
 
+### MCP tools
+
+Find code with `code_search(query="payment retry")`. Copy a result’s `target` into
+`code_expand(targets=["src/pay.ts:42"])` to read it or `code_impact(targets=["src/pay.ts:42"])`
+to trace consumers and tests. Use `code_outline(targets=["src"], kind="function")` for all functions under a package.
+If you already know a symbol, go straight to `code_expand(targets=["Wallet::pay"])`.
+Depth 0 includes selected source and surrounding signatures. Each extra level (up to 3)
+includes source for resolved dependencies, with signatures at the next boundary.
+
+```text
+code_search(query, within?, limit?, offset?)
+code_outline(targets: string[], kind?: string, depth?, offset?)
+code_expand(targets: string[], depth?, offset?)
+code_impact(targets: string[], depth?, offset?)
+arch_overview(path?)    arch_dependencies(path?)
+arch_rules(names?: string[])    arch_check(paths?)
+docs_read(id?, path?, package?, stale?)
+docs_save(id, template, body, files?, package?, revision?)
+docs_templates_read(id?)
+workflow_start(name, request, mode?)    workflow_status(run?)
+workflow_mark(run, position, status, note?)    workflow_apply(run)
+catalog_read(kind?, id?)    catalog_save(item)
+```
+
+The four code tools return compact JSON. Each file groups items by path.
+
+```json
+{"files":[{"path":"src/pay.ts","items":[{"target":"src/pay.ts:42","label":"retry(id: string)","role":"match","line":42}]}]}
+```
+
+Copy `target` as returned (`path` or `path:line`). Labels include signatures. Roles are lowercase,
+such as `dependency`, `consumer`, `possible` or `test`. Optional `source` is raw code without
+line numbers. `line` gives its first line. Read any `notice` and pass `next` as `offset` when present.
+
+Use `code_search(query="entrypoint")` for conventional program starts. Add a package
+name or set `within` to narrow results. Use a qualified name such as `Level::Entrypoint`
+for an exact declaration. Keyword and structural search work offline. Running
+`linter search init` adds embedding matches.
+
+Skills owns lessons and groups. Workflows owns tasks, workflow definitions and runs.
+Use `catalog_read` before `catalog_save` to edit definitions for future runs.
+MCP has no delete tool or legacy aliases. CLI names are unchanged.
+
+### Dependency direction
+
+Use `arch_dependencies()` or `linter dependencies` for the layer graph and declared order.
+An arrow points from the caller to the dependency. Pass an existing file or directory with
+`arch_dependencies(path="apps/linter/src")` or `linter dependencies apps/linter/src` to see both
+incoming and outgoing references with a source line for each pair. File pairs are limited to
+60 per view. MCP shortens long responses after 40,000 bytes. Narrow the path for details. The graph omits tests and separates resolved
+declarations from file-only references. A self-edge crosses instances of the same layer.
+
+The tool runs the configured `uses`, `flow` and `cycles` checks against the locked spec without
+executing repository programs. Follow the reported code and spec locations, correct the dependency,
+then rerun the same query. A missing local `uses` check leaves that boundary unconstrained by
+that rule. Other constraints may still apply.
+
+### Project documents
+
+Use `docs_read()` to list documents and package manifests. Read the project goal
+with `docs_read(id="goal")`. An ID alone returns the full Markdown and its revision.
+Find related documents with `docs_read(path="apps/linter/src/docs.rs")` or list those linked
+to a manifest with `docs_read(package="apps/linter/Cargo.toml")`. A path matches both
+explicit file links and package members.
+
+Browse **Docs → Templates**, call `docs_templates_read()` or run `linter docs templates`.
+For one template use `docs_templates_read(id="process")` or `linter docs templates process`.
+Follow its starter and required sections. A note covers exactly one file.
+Goals, objectives and processes can stand alone. Only linked sources trigger stale reviews.
+Except for notes, a document can track one package alongside individual files. The package
+tracks Git-visible files, including additions and deletions, excluding ignored files and
+nested packages.
+
+Use `docs_save` with the complete body, file list and any package manifest. For an update,
+include the revision from the full read. If the document or its sources changed since that
+read, read it again and reconcile the changes before saving.
+
+After edits, check `docs_read(stale=true)`. Review each document against its `changed` paths,
+correct the text and links, then save and check again. Any stale document blocks completion
+of a full workflow.
+
 ## By hand
 
 ```sh
 curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
 ```
 
-Four programs, each by itself. `linter` holds code to its spec:
+Two binaries ship together. `linter` provides the CLI and web UI. `mcp` serves tools to agents.
 
 ```sh
 linter init                 # a spec for the languages that are here
@@ -58,26 +139,58 @@ linter fmt                  # the spec in its one form: in order, with its comme
 linter ui                   # files, what they use and what is wrong, as a page
 ```
 
-`search` finds its way in code, and needs no spec:
+`linter search` works without a spec. Use `linter search notes` to read existing code notes.
 
 ```sh
-search init                                   # the index in arch/, and a model of 64 MB: both can be left
-search explore "how are payments retried"     # the code, how it hangs together, what uses it
-search impact Wallet                          # what a change of it goes to
-search affected src/wallet.ts                 # the files with tests that may break
+linter search init
+linter search explore "how are payments retried"
+linter search impact Wallet
+linter search affected src/wallet.ts
+linter search notes src
 ```
-
-`architect` says how to have agents of your own judge code and describe it, many at once, with the tools of `mcp`:
-
-```sh
-architect plan                                # which agents to start, in which order, and who writes the report
-architect architect slop --subject src        # all one of them is told, to judge one directory
-architect notes                               # what they found, where it is: `search show` tells it too
-```
-
-`mcp` has all of that as tools, for an agent of yours.
 
 In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
+
+## Workflows
+
+Use `start_new` for an empty project, `start_existing` for adoption, `design` for features or fixes,
+and `refactor` to preserve behavior. `feature` starts `design`. The default mode is `full`.
+Use `plan` for a proposal or `review` for a read-only refactor assessment.
+
+```text
+linter workflow list
+linter workflow start NAME [REQUEST] [--mode review|plan|full]
+linter workflow feature REQUEST
+linter workflow status [RUN]
+linter workflow mark RUN POSITION STATUS [NOTE]
+linter workflow approve RUN POSITION
+linter workflow apply RUN
+```
+
+`status` defaults to the latest run. Mark only the current one-based position. Use `active` to
+claim it or give a note with evidence for `done`, a reason for `skipped` or a blocker for `blocked`.
+Only a person can approve the exact setup proposal in the UI or with `approve`. At
+`change/specification`, `apply` writes and locks that proposal. See the
+[workflow guide](domain/workflows/workflow/guide.md) for MCP tools and execution rules.
+
+## Local state
+
+Keep `arch/arch.spec` in version control. Back up the local SQLite database `arch/arch.db`
+before cleaning or moving a checkout. Rebuilding the index cannot recover documents, workflow edits,
+runs, locks or accepted findings. Each missing lock or acceptance record falls back to its
+legacy file (`arch/arch.lock` or `arch/arch.accepted`). New writes go to the database.
+
+### Seed a project
+
+Run `linter seed` in any project, including an empty directory. The binary installs its bundled
+skills, tasks, workflows and document templates in `arch/arch.db`. Successful `linter init` and
+first workflow use also initialize these defaults. Rerunning the command preserves edits and runs.
+
+New projects start with zero documents. Use `linter docs templates` to list templates or
+`linter docs templates goal` to see the required sections. After agreeing on a goal, save it with
+`linter docs save goal --template goal < goal.md`. File and package links are optional for goals.
+
+Use `linter docs read goal` for the current goal and `linter docs read --stale` for pending reviews.
 
 ## A rule of your own
 
@@ -90,7 +203,7 @@ In GitHub Actions: `- uses: opentyped/linter@v0.1.3`
 
 use sdk::{Setting, Kind, Project, Result};
 
-fn check(setting: &Setting, project: &Project) -> Result {
+fn arch_check(setting: &Setting, project: &Project) -> Result {
     let max: u32 = setting.property("max")?;
     let mut found = Vec::new();
     for file in project.code() {
@@ -106,4 +219,4 @@ sdk::rule!(check);
 
 A crate of type `cdylib`, with `sdk = { git = "https://github.com/opentyped/linter", tag = "v0.1.3" }`,
 built for `wasm32-wasip2`. A spec names it by its path or URL: `rule "short" "rules/short.wasm"`.
-What it starts with is what `linter describe short` says. [goal.md](goal.md) has the principles.
+What it starts with is what `linter describe short` says. The [project goal](#project-documents) has the principles.

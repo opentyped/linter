@@ -1,0 +1,10 @@
+description: "Add evidence for an uncovered behavior."
+when: "The test plan identifies a missing executable case."
+skills: [process/testing]
+goal: |
+  Add the smallest meaningful test using project conventions. Exercise the public outcome.
+  Demonstrate the failure before a correction, or the present answer before a refactor, where
+  feasible.
+done: >-
+  The test distinguishes the intended outcome and records the baseline result. An expected failure
+  is resolved in the same increment.

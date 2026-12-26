@@ -1,9 +1,6 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use download::Cache;
 use hash::Sha256;
 use store::Store;
@@ -71,12 +68,6 @@ impl Storage {
     ///
     /// When it cannot be written.
     pub(crate) fn prepare(&self) -> Result<()> {
-        fs::create_dir_all(self.directory())?;
-        let ignore = self.directory().join(".gitignore");
-        if !ignore.exists() {
-            let own = format!("{}*\n", Store::FILE);
-            fs::write(&ignore, own).with_context(|| ignore.display().to_string())?;
-        }
-        Ok(())
+        Store::prepare(self.directory())
     }
 }

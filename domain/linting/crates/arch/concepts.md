@@ -30,8 +30,7 @@ those of the packages below. Where a module is, as the spec writes it, is a `spe
 ### Values
 
 - **Subject** (`catalog::Subject`): what a rule is about: architecture, code, files, tool. A language is no rule of
-  a subject: it is the other `Kind`, and `language` is the word its kind is shown by. Its path tells it from what an
-  architect judges, `team::Subject`.
+  a subject: it is the other `Kind`, and `language` is the word its kind is shown by.
 - **Example** (`catalog::Example`): a spec and what it finds, as an entry of the catalog shows it.
 - **Problem** (`accepted::Problem`): a finding without its line: its rule, its path, its message. A problem that
   moved is the same problem. It reads from its line of `arch/arch.accepted` (`TryFrom<&KdlNode>`), a line that says

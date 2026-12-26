@@ -1,8 +1,10 @@
 //! A page on this machine that shows a codebase: its files, how they depend and cluster, and what is
 //! wrong with them. Each load looks at the code anew. The map of the repository it reads once a load is
-//! here too, and `page/src/repo/map.ts` is written from its types.
+//! here too, and `ui/src/api/map.ts` is written from its types.
 
-use std::{collections::HashMap, io::Write, net::Ipv4Addr, path::Path};
+mod api;
+
+use std::{collections::HashMap, io::stdout, net::Ipv4Addr, path::Path};
 
 use anyhow::{Context as _, Result, anyhow};
 use arch::{Arch, Linter};
@@ -16,47 +18,63 @@ use spec::{Layers, Name, layer::Instance};
 use tiny_http::{Header, Method, Request, Response, Server};
 use ts_rs::TS;
 
-/// The page, as `npm run build` in `page` made it.
-static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/page/dist");
+/// The page, as `npm run build` in `ui` made it.
+static PAGE: Dir = include_dir!("$CARGO_MANIFEST_DIR/ui/dist");
 
-/// Serves it on `port`, of the repository `directory` is in, until the program ends; where is told to `out`, and
-/// served all the same when nobody reads it any more.
-pub(crate) fn serve(
-    directory: &Path,
-    cache: &Cache,
-    port: u16,
-    out: &mut impl Write,
-) -> Result<()> {
-    Arch::open(directory, cache)?;
-    let server = Server::http((Ipv4Addr::LOCALHOST, port));
-    let server = server.map_err(|error| anyhow!("port {port}: {error}"))?;
-    // Port 0 is any that is free.
+/// Bind to loopback and print the assigned port, including when the caller requested port zero.
+pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16) -> Result<()> {
+    let root = workflow::root(directory)?;
+    let api = api::Api::new(&root, cache);
+    let server = Server::http((Ipv4Addr::LOCALHOST, port))
+        .map_err(|error| anyhow!("port {port}: {error}"))?;
     let port = server.server_addr().to_ip().context("it has no IP address")?.port();
-    io::line(out, &format!("http://localhost:{port}"))?;
-    for request in server.incoming_requests() {
-        let open = || Arch::open(directory, cache);
-        let answer = match request.url() {
-            _ if !is_own(&request, port) => Answer::text(403, "this page is for this machine"),
-            "/map.json" => Answer::json(open().and_then(|arch| Map::of(&arch))),
-            // linter:allow once -- the page and its server each name the address between them
-            "/problems.json" => {
-                Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Programs)))
-            }
-            path => Answer::page(path),
-        };
-        #[expect(clippy::let_underscore_must_use, reason = "who asked is gone: nobody to tell")]
-        let _ = answer.send(request);
+    io::line(&mut stdout(), &format!("http://localhost:{port}"))?;
+    for mut request in server.incoming_requests() {
+        let answer = route(&api, &mut request, port);
+        drop(answer.send(request));
     }
     Ok(())
 }
 
-/// Whether `request` is a read by a page of this server. Another site can have a browser ask
-/// here too, by a name of its own for this address: it gets nothing.
+fn route(api: &api::Api<'_>, request: &mut Request, port: u16) -> Answer {
+    match request.url() {
+        _ if !is_own(request, port) => Answer::text(403, "this page is for this machine"),
+        path if path.starts_with("/api/") => match api.answer(request) {
+            Ok(value) => Answer::json(Ok(value)),
+            Err(error) => Answer::text(400, &format!("{error:#}")),
+        },
+        path => page(api, path),
+    }
+}
+
+fn page(api: &api::Api<'_>, path: &str) -> Answer {
+    let open = || Arch::open(api.directory, api.cache);
+    match path {
+        "/map.json" => Answer::json(open().and_then(|arch| Map::of(&arch))),
+        "/problems.json" => {
+            Answer::json(open().and_then(|arch| Linter::locked(&arch)?.check(Trust::Nothing)))
+        }
+        path => Answer::page(path),
+    }
+}
+
+fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
+    request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
+}
+
 fn is_own(request: &Request, port: u16) -> bool {
-    let host = request.headers().iter().find(|header| header.field.equiv("Host"));
+    let Some(host) = header(request, "Host") else { return false };
     let own = [format!("localhost:{port}"), format!("127.0.0.1:{port}")];
-    let host = host.is_some_and(|host| own.iter().any(|own| host.value.as_str() == own));
-    host && *request.method() == Method::Get
+    own.iter().any(|name| name == host)
+        && header(request, "Origin").is_none_or(|value| value == format!("http://{host}"))
+        && (*request.method() == Method::Get || json_write(request))
+}
+
+fn json_write(request: &Request) -> bool {
+    request.url().starts_with("/api/")
+        && matches!(request.method(), Method::Post | Method::Delete)
+        && header(request, "Content-Type")
+            .is_some_and(|h| h.split(';').next() == Some("application/json"))
 }
 
 struct Answer {
@@ -85,7 +103,7 @@ impl Answer {
         match PAGE.get_file(path) {
             Some(file) => Self { kind: kind(path), status: 200, body: file.contents().to_vec() },
             None if path == "index.html" => {
-                Self::text(500, "the page is not built: run `npm run build` in apps/linter/page")
+                Self::text(500, "the page is not built: run `npm run build` in apps/linter/ui")
             }
             None => Self::text(404, "not here"),
         }
@@ -95,7 +113,17 @@ impl Answer {
         let header = Header::from_bytes("Content-Type", self.kind.as_bytes());
         let header = header.map_err(|()| anyhow!("{} is no header", self.kind))?;
         let response = Response::from_data(self.body).with_status_code(self.status);
-        Ok(request.respond(response.with_header(header))?)
+        let mut response = response.with_header(header);
+        for (name, value) in [
+            ("Cache-Control", "no-store"),
+            ("X-Frame-Options", "DENY"),
+            ("X-Content-Type-Options", "nosniff"),
+        ] {
+            response.add_header(
+                Header::from_bytes(name, value).map_err(|()| anyhow!("invalid header"))?,
+            );
+        }
+        Ok(request.respond(response)?)
     }
 }
 
@@ -209,14 +237,14 @@ mod tests {
 
     use super::{File, Map, Place, kind};
 
-    /// Writes `types` to the page's `repo/{name}.ts`, and says whether they were so already.
+    /// Writes `types` to the page's `api/{name}.ts`, and says whether they were so already.
     fn written(name: &str, types: &[String]) -> anyhow::Result<bool> {
         let types: Vec<String> = types.iter().map(|one| format!("\nexport {one}\n")).collect();
         let text = format!(
             "// Written by the tests of `linter`, from its Rust types.\n{}",
             types.concat()
         );
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("page/src/repo/{name}.ts"));
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("ui/src/api/{name}.ts"));
         let before = fs::read_to_string(&path).unwrap_or_default();
         fs::write(&path, &text)?;
         Ok(before == text)

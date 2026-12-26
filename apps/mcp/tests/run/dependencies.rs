@@ -1,0 +1,120 @@
+//! Dependency edges and rule findings as seen by an MCP client.
+use super::{Agent, empty_repository, made};
+use anyhow::Result;
+use arch::{Arch, catalog::Catalog};
+use download::Cache;
+use serde_json::{Value, json};
+use std::{
+    fs::{create_dir_all, write},
+    path::{Path, PathBuf},
+};
+
+const TOOL: &str = "arch_dependencies";
+const WALLET: &str = "models/wallet.py";
+const ALLOWED: &str = "from db.conn import Conn\n";
+
+fn project(name: &str) -> Result<PathBuf> {
+    let place = empty_repository(name)?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
+    let root = root.display();
+    let spec = format!(
+        r#"language "{root}/domain/parsing/languages/python.toml"
+rule "uses" "{root}/target/wasm32-wasip2/release/uses.wasm"
+layer "db" "db" {{ uses }}
+layer "rates" "rates" {{ uses }}
+layer "models" "models" {{ uses "db" }}
+layer "reports" "reports" {{ uses "rates" }}
+"#
+    );
+    write(place.join("arch/arch.spec"), spec)?;
+    lock(&place)?;
+    for dir in ["db", "rates", "models", "reports"] {
+        create_dir_all(place.join(dir))?;
+    }
+    write(place.join("db/conn.py"), "class Conn:\n    pass\n")?;
+    write(place.join("rates/tax.py"), "class Tax:\n    pass\n")?;
+    write(place.join(WALLET), ALLOWED)?;
+    write(place.join("reports/annual.py"), "from rates.tax import Tax\n")?;
+    Ok(place)
+}
+
+fn graph(agent: &mut Agent, args: &Value) -> Result<String> {
+    let (text, failed) = agent.call(TOOL, args)?;
+    assert!(!failed, "{text}");
+    Ok(text)
+}
+
+#[test]
+fn directory_and_file_filters_exclude_unrelated_edges() -> Result<()> {
+    let mut agent = Agent::at(&project("dependencies-filter")?)?;
+    let all = graph(&mut agent, &json!({}))?;
+    assert!(all.contains("models -> db"), "{all}");
+    assert!(all.contains("reports -> rates"), "{all}");
+    for path in ["models", WALLET, "db", "db/conn.py"] {
+        let selected = graph(&mut agent, &json!({"path":path}))?;
+        assert!(selected.contains("models -> db"), "{path}: {selected}");
+        assert!(!selected.contains("reports -> rates"), "{path}: {selected}");
+    }
+    let (error, failed) = agent.call(TOOL, &json!({"path":"../"}))?;
+    assert!(failed && !error.is_empty(), "{error}");
+    Ok(())
+}
+
+#[test]
+fn a_forbidden_import_reports_its_line_until_fixed() -> Result<()> {
+    let place = project("dependencies-uses")?;
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"path":WALLET});
+    let source = place.join(WALLET);
+    write(&source, format!("{ALLOWED}from rates.tax import Tax\n"))?;
+    let broken = graph(&mut agent, &args)?;
+    assert!(broken.contains("models -> rates"), "{broken}");
+    let violation = |line: &str| line.contains("uses") && line.contains("wallet.py:2");
+    assert!(broken.lines().any(violation), "{broken}");
+    let incoming = graph(&mut agent, &json!({"path":"rates/tax.py"}))?;
+    assert!(incoming.lines().any(violation), "{incoming}");
+    let unrelated = graph(&mut agent, &json!({"path":"reports"}))?;
+    assert!(!unrelated.contains("wallet.py:2"), "{unrelated}");
+
+    write(source, ALLOWED)?;
+    let fixed = graph(&mut agent, &args)?;
+    assert!(fixed.contains("models -> db"), "{fixed}");
+    assert!(!fixed.contains("models -> rates"), "{fixed}");
+    assert!(!fixed.contains("wallet.py:2"), "{fixed}");
+    Ok(())
+}
+
+#[test]
+fn dependencies_require_an_architecture_spec() -> Result<()> {
+    let mut agent = Agent::at(&empty_repository("dependencies-no-spec")?)?;
+    agent.refused(TOOL, &json!({}), "arch.spec")
+}
+
+#[test]
+fn dependencies_require_a_locked_spec() -> Result<()> {
+    let mut agent = Agent::at(&made("dependencies-unlocked")?)?;
+    agent.refused(TOOL, &json!({}), "linter lock")
+}
+
+fn lock(place: &Path) -> Result<()> {
+    let arch = Arch::open(place, &Cache::locate()?)?;
+    let known = Catalog::own()?.as_ref().map(Catalog::digests).unwrap_or_default();
+    arch.save(&arch.pin(&known)?)?;
+    Ok(())
+}
+
+#[test]
+fn later_sibling_is_reported_at_the_uses_line() -> Result<()> {
+    let place = project("dependencies-order")?;
+    let spec = place.join("arch/arch.spec");
+    let text = std::fs::read_to_string(&spec)?;
+    write(spec, text.replace(r#"uses "db""#, r#"uses "reports""#))?;
+    lock(&place)?;
+    let mut agent = Agent::at(&place)?;
+    let (message, failed) = agent.call(TOOL, &json!({}))?;
+    assert!(
+        failed && message.contains("arch.spec:5") && message.contains("written after"),
+        "{message}"
+    );
+    Ok(())
+}

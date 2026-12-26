@@ -1,0 +1,30 @@
+description: "Design the package from its obligations alone."
+when: >-
+  A package boundary or responsibility model is being replaced, or independent design is requested.
+skills:
+  - process/independence
+  - structure/concepts
+  - structure/interfaces
+  - structure/isolation
+  - structure/architecture
+  - representation/naming
+  - representation/code
+  - behavior/errors
+goal: |
+  The coordinator gives a fresh agent only the sanitized brief, externally required constraints and
+  these skills. Exclude tools, history, implementation names, findings and prior designs.
+  Design as if starting from scratch. Classify values, entities, collections, indexes, relations and
+  processes. Give each a domain name, definition, responsibility, state, operations and dependencies.
+  Justify each by a case.
+  Draw the composition tree and separately order concepts from primitives upwards. Mark module
+  boundaries. Show that every dependency points to an earlier layer. Resolve cycles by merging or
+  finding a missing concept.
+  Trace every critical flow in language-neutral pseudocode using only these operations. Distinguish
+  failures and unknowns, explain termination of repeated work and show how another variant fits beside
+  the shared behavior. Resolve design choices and label assumptions.
+  For any computation that repeats until stable, name the fixed point and the bound or progress
+  measure that guarantees it is reached.
+done: >-
+  The coordinator records the input boundary. Every example can be traced through the proposed
+  model. The tree, dependency order, flows and applicable extension and termination arguments are
+  complete and independently checkable.

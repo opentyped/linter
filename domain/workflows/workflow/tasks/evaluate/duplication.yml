@@ -1,0 +1,11 @@
+description: "Find repeated knowledge and its rightful owner."
+when: "The review concerns duplication or similar implementations."
+skills: [structure/concepts, structure/packages, process/review]
+goal: |
+  For every substantive function and type use search(query) to find equivalents across packages. Read
+  both implementations. Compare callers, impact, differences in boundary cases and reasons to change.
+  Choose an accessible owner using dependency direction, test evidence and clarity. Explain each
+  difference before suggesting consolidation and show who migrates.
+done: >-
+  Report search coverage and up to three highest-value consolidations first. Each names both
+  locations, meaningful differences, the survivor and affected consumers.

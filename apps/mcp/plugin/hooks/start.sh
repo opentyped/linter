@@ -2,11 +2,13 @@
 # What an agent should know of the repository before it is asked for anything.
 . "$(dirname "$0")/spec.sh"
 if has_spec; then
-  echo "This repository is held to its arch.spec by \`linter\`. Before you add or move a file, ask its"
-  echo "\`place\` tool what that may use, and \`check\` what you changed before you are done. Fix the"
-  echo "code, not the spec. To know the code, ask \`explore\` first: it answers a question with the code,"
-  echo "how it hangs together and what uses it. The skill arch:architecture has the rest."
+  echo "Resume with workflow_status. For new work use workflow_start with design for features or fixes,"
+  echo "or refactor for structural changes (mode=review for assessment only)."
+  echo "Use code_search or code_outline to find targets, then code_expand. Use code_impact before edits."
+  echo "Check placement with arch_overview(path), dependencies with arch_dependencies(path) and changes with arch_check(paths)."
+  echo "Only change arch.spec when the person requests it. See the skill arch:architecture."
 elif git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-  echo "This repository has no arch.spec. If the person wants its architecture, layers or conventions"
-  echo "written down and held to, \`linter\` does that: the skill arch:architecture says how to set it up."
+  echo "This repository has no arch.spec. Only if asked to set up architecture, resume with workflow_status"
+  echo "or use workflow_start with start_new for an empty project or start_existing for existing code."
+  echo "Show the exact proposal and wait for human approval before applying it. See the skill arch:architecture."
 fi

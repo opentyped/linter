@@ -39,21 +39,26 @@ impl Ties {
     #[must_use]
     pub fn of(graph: &Graph) -> Self {
         let mut ties = BTreeMap::new();
-        for reference in graph.references.iter().filter(|reference| !reference.test) {
-            let from = graph.declarations[reference.from.index()].file;
-            let (to, sure) = match &reference.target {
-                // Through a re-export, the file that declares it is the one meant.
-                Target::Declaration { id, .. } => (graph.declarations[id.index()].file, true),
-                Target::File { file, .. } => (*file, false),
-                _ => continue,
-            };
-            let known = |file: FileId| graph.files[file.index()].language.is_some();
-            if to != from && known(from) && known(to) {
-                *ties.entry((from, to, sure)).or_default() += 1;
-            }
+        for (from, to, reference) in Self::references(graph) {
+            let sure = reference.target.declaration().is_some();
+            *ties.entry((from, to, sure)).or_default() += 1;
         }
         let tie = |((from, to, sure), count)| Tie { from, to, count, sure };
         Self(ties.into_iter().map(tie).collect())
+    }
+
+    /// Individual cross-file references behind the map, with source lines for drill-down.
+    pub fn references(graph: &Graph) -> impl Iterator<Item = (FileId, FileId, &crate::Reference)> {
+        graph.references.iter().filter(|reference| !reference.test).filter_map(|reference| {
+            let from = graph.declarations[reference.from.index()].file;
+            let to = match &reference.target {
+                Target::Declaration { id, .. } => graph.declarations[id.index()].file,
+                Target::File { file, .. } => *file,
+                _ => return None,
+            };
+            let known = |file: FileId| graph.files[file.index()].language.is_some();
+            (to != from && known(from) && known(to)).then_some((from, to, reference))
+        })
     }
 
     /// The files of `graph` that name each other more than they name others, by their paths: every two or more,

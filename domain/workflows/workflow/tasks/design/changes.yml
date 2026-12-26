@@ -1,0 +1,15 @@
+description: "Plan the smallest independently verifiable increments."
+when: "Implementation is requested or a plan is the endpoint."
+skills: [process/refactoring, process/asking, structure/architecture]
+goal: |
+  Use the selected solution or the direct correction for a local fix. Order edits by dependency,
+  including migration, affected callers, tests and removal. Identify checks and scope for each
+  increment.
+  Resolve material tradeoffs before writing. A trivial edit can be one increment.
+  For a decomposition include
+  each part, its runnable example, the composed flow and a new independent reading. Keep discovered
+  behavior fixes separate from structural changes.
+done: >-
+  The plan reaches the requested outcome with a check at every stopping point and no hidden
+  prerequisite. The proposed sequence identifies how obsolete paths will be retired and independent
+  checks repeated.

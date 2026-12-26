@@ -1,0 +1,12 @@
+description: "Assess each concept independently."
+when: "The review concerns a type, package or its responsibilities."
+skills: [structure/concepts, process/review]
+goal: |
+  Inventory every type, trait and module before judging. Give each a definition in domain words, its
+  owned state, invariant, operations and count of prerequisite concepts.
+  Look for disjoint field use, multiple reasons to change, mode switches, borrowed state carried
+  through steps and concepts understood only by reading their callers. Name simpler replacements and
+  redistribute the work.
+done: >-
+  Report examined and simple counts, exceptions with evidence and the worst case to address first.
+  Each rejected concept has a replacement or justified removal.

@@ -17,7 +17,7 @@ mod trust;
 mod verdict;
 
 pub use finding::Finding;
-pub use lint::lint;
+pub use lint::{lint, lint_rules};
 pub use module::describe;
 pub use modules::ModuleMap;
 pub use report::Report;

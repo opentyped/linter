@@ -1,0 +1,10 @@
+description: "Retire superseded code and dependencies."
+when: "The replacement has been exercised and compatibility permits removal."
+skills: [process/refactoring, process/review, structure/packages]
+goal: |
+  Check consumers, exports, build settings and runtime loading before removing the obsolete path.
+  Remove only dependencies and tests made redundant by the verified replacement.
+  Repeat affected checks after removal.
+done: >-
+  The obsolete path has no required consumer left and the remaining implementation supplies its
+  guarantees.

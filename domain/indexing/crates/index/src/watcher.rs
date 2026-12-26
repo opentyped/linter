@@ -1,11 +1,11 @@
 use std::{
     iter,
     path::PathBuf,
-    sync::mpsc::{Receiver, RecvTimeoutError, channel},
+    sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     time::{Duration, Instant},
 };
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 
 use crate::Index;
@@ -22,21 +22,36 @@ pub struct Watcher<'a> {
     index: &'a Index,
     /// What the system says changes, one by one.
     changes: Receiver<notify::Result<Event>>,
-    /// What says it: it is told no more once dropped.
-    _system: RecommendedWatcher,
+    source: Source,
+}
+
+enum Source {
+    Native { _system: RecommendedWatcher },
+    // Keep the receiver connected while only the index enumerates files, respecting ignores.
+    Timer { _sender: Sender<notify::Result<Event>> },
 }
 
 impl<'a> Watcher<'a> {
-    /// One of the repository of `index`, which watches from now on.
+    /// Watches the repository of `index`, refreshing periodically if native startup fails.
     ///
     /// # Errors
     ///
-    /// When the system does not say what changes.
+    /// When the repository directory is no longer accessible.
     pub fn new(index: &'a Index) -> Result<Self> {
         let (tell, changes) = channel();
-        let mut system = recommended_watcher(tell)?;
-        system.watch(&index.root.directory, RecursiveMode::Recursive)?;
-        Ok(Self { index, changes, _system: system })
+        let root = &index.root.directory;
+        let native = recommended_watcher(tell.clone()).and_then(|mut watcher| {
+            watcher.watch(root, RecursiveMode::Recursive)?;
+            Ok(watcher)
+        });
+        let source = match native {
+            Ok(watcher) => Source::Native { _system: watcher },
+            Err(error) => {
+                ensure!(root.is_dir(), error);
+                Source::Timer { _sender: tell }
+            }
+        };
+        Ok(Self { index, changes, source })
     }
 
     /// Has the index know the code whenever that changes, for as long as `listener`, which is told each time it
@@ -46,19 +61,29 @@ impl<'a> Watcher<'a> {
     ///
     /// When the code cannot be read, or `listener` fails.
     pub fn run(&self, mut listener: impl FnMut() -> Result<bool>) -> Result<()> {
-        // What changed before anybody watched.
-        if self.index.refresh()? && !listener()? {
-            return Ok(());
-        }
+        // Include changes made before the watch started.
+        let mut refresh = true;
         loop {
-            let Ok(first) = self.changes.recv() else { return Ok(()) };
-            let Some(more) = settle(&self.changes) else { return Ok(()) };
-            // What fails to be said may have been a change of the code.
-            let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
-            if iter::once(first).chain(more).any(is) && self.index.refresh()? && !listener()? {
+            if refresh && self.index.refresh()? && !listener()? {
                 return Ok(());
             }
+            let Some(next) = self.wait() else { return Ok(()) };
+            refresh = next;
         }
+    }
+
+    /// Whether the next burst or timer tick calls for a refresh. A disconnected watch ends it.
+    fn wait(&self) -> Option<bool> {
+        if matches!(self.source, Source::Timer { .. }) {
+            return match self.changes.recv_timeout(Duration::from_secs(2)) {
+                Err(RecvTimeoutError::Disconnected) => None,
+                Ok(_) | Err(RecvTimeoutError::Timeout) => Some(true),
+            };
+        }
+        let first = self.changes.recv().ok()?;
+        let more = settle(&self.changes)?;
+        let is = |said: notify::Result<Event>| said.map_or(true, |event| self.is_code(&event));
+        Some(iter::once(first).chain(more).any(is))
     }
 
     /// Whether `event` may be of the code: not when it is of Git's own, or of the index.

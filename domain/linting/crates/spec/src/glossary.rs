@@ -25,8 +25,7 @@
 //!
 //! - `language` and `rule` name modules, by a URL or a path from the root. `linter add <name>`
 //!   writes these lines. A rule runs programs only when `run` says which.
-//! - `architect "<path>"` names a file of the repository that describes one more architect, or one of
-//!   the release's otherwise. `architect architects` has them all.
+//! - `architect "<path>"` is preserved for older specs. Workflows use the project catalog.
 //! - `layer "<name>" "<path>"…` is a set of directories or files; `*` is one name and `**` any
 //!   number of them. Each directory a path matches is an instance of it: with `"apps/*"`, every
 //!   app is one. Layers nest, and those inside have paths from the instance around them. Those

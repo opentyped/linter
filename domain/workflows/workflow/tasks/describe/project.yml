@@ -1,0 +1,7 @@
+description: "Explain the existing project to a newcomer."
+when: "Existing source is being brought under architecture checks."
+skills: [process/review, purpose/requirements]
+goal: |
+  Read the README, build instructions, manifests and program entrypoints.
+  Trace a representative request. Identify users, programs, subjects and outside systems.
+done: "Each program has an observed purpose and entrypoint. Inferred product intentions are marked."

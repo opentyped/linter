@@ -1,0 +1,10 @@
+description: "Identify usable existing solutions."
+when: "A new capability, shared abstraction or external dependency is under consideration."
+skills: [process/selection, process/review]
+goal: |
+  Search the standard library, existing code and installed dependencies first. Inspect plausible
+  external options only for remaining needs.
+  Record relevant contracts, limitations, adoption costs and evidence without installing anything.
+done: >-
+  Each candidate has a concrete use and a known constraint or an explicit gap. The current solution
+  is included when applicable.

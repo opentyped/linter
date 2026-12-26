@@ -6,6 +6,8 @@ mod embedding;
 mod fingerprint;
 mod index;
 mod lock;
+mod navigation;
+pub use navigation::Navigation;
 mod question;
 mod storage;
 mod watcher;

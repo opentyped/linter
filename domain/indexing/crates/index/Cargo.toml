@@ -19,6 +19,7 @@ notify.workspace = true
 position.workspace = true
 schemars.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 source.workspace = true
 store.workspace = true
 wasm.workspace = true

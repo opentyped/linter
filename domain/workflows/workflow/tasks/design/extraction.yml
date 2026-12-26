@@ -1,0 +1,28 @@
+description: "Plan where genuinely reusable operations belong."
+when: >-
+  A review examines reusable work or a reusable capability or duplicate needs a new owner.
+skills:
+  - structure/packages
+  - structure/architecture
+  - process/selection
+  - process/refactoring
+  - process/review
+  - representation/naming
+goal: |
+  Group candidates across the repository by subject. Prefer an existing owner or suitable library. For
+  a new general package give its purpose, close cases inside and outside, relevant Go and Rust library
+  boundaries, five plausible related operations and its nearest published alternative. Do not
+  implement speculative operations.
+  Require several useful operations or a repeated need across packages. Otherwise defer extraction
+  with a reason. Show imports and callers after each move and the checks before removing old code.
+  Include prior marks by subject from the run and existing signed notes if available. Revalidate
+  each before combining uses. Give each viable field its proposed publication name and comparison
+  with the closest existing library. Rank plans by scope and list candidates waiting for more
+  evidence.
+  Use the field name in concrete caller expressions and confirm its level permits all intended
+  consumers. For each general package give the close cases on both sides of the boundary, its
+  publication description and the reason a nearby library cannot replace it.
+done: >-
+  Each group has a justified destination or deferral. Proposed moves preserve dependency direction
+  and have a working transition for each consumer. A review returns the proof and ordered moves
+  without applying them.

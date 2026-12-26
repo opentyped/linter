@@ -1,0 +1,85 @@
+//! Import the packaged Markdown and YAML exactly once per project.
+use crate::{
+    Catalog, Skill, Step, Task, Workflow,
+    catalog::COMPLIANCE,
+    setup::{INDEPENDENT, REPORT},
+};
+use anyhow::{Context as _, Result, ensure};
+use include_dir::{Dir, File, include_dir};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+static SOURCE: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../workflow");
+
+#[derive(Deserialize)]
+struct Layout {
+    description: String,
+    steps: Vec<BTreeMap<String, Vec<String>>>,
+}
+
+/// One bundled definition, identified by its path within its catalog.
+pub(crate) struct Bootstrap {
+    id: String,
+    text: &'static str,
+}
+
+impl Bootstrap {
+    pub(crate) fn seed() -> Result<Catalog> {
+        let skills =
+            Self::grouped("skills")?.map(|entry| entry.map(Self::skill)).collect::<Result<_>>()?;
+        let tasks = Self::grouped("tasks")?
+            .map(|entry| entry.and_then(Self::task))
+            .collect::<Result<_>>()?;
+        let workflows = SOURCE
+            .files()
+            .filter(|file| file.path().extension().is_some_and(|ext| ext == "yml"))
+            .map(|file| Self::read("", file)?.workflow())
+            .collect::<Result<_>>()?;
+        let catalog = Catalog { skills, tasks, workflows };
+        catalog.validate()?;
+        Ok(catalog)
+    }
+
+    fn grouped(kind: &'static str) -> Result<impl Iterator<Item = Result<Self>>> {
+        let folder = SOURCE.get_dir(kind).context("missing catalog folder")?;
+        Ok(folder.dirs().flat_map(Dir::files).map(move |file| Self::read(kind, file)))
+    }
+
+    fn read(kind: &str, file: &'static File<'static>) -> Result<Self> {
+        let path = file.path().strip_prefix(kind)?.with_extension("");
+        let id = path.to_string_lossy().replace('\\', "/");
+        let text = file.contents_utf8().context("invalid UTF-8 in catalog")?;
+        Ok(Self { id, text })
+    }
+
+    fn skill(self) -> Skill {
+        Skill { id: self.id, body: self.text.into() }
+    }
+
+    fn delegate(&self) -> bool {
+        match self.id.as_str() {
+            INDEPENDENT => true,
+            REPORT | COMPLIANCE | "evaluate/behavior" => false,
+            id => id.starts_with("evaluate/"),
+        }
+    }
+
+    fn task(self) -> Result<Task> {
+        let mut item: Value = serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
+        item["delegate"] = json!(self.delegate());
+        item["id"] = json!(self.id);
+        Ok(serde_json::from_value(item)?)
+    }
+
+    fn workflow(self) -> Result<Workflow> {
+        let layout: Layout = serde_saphyr::from_str(self.text).with_context(|| self.id.clone())?;
+        let mut steps = Vec::new();
+        for mut stage in layout.steps {
+            ensure!(stage.len() == 1, "expected one stage name in {}", self.id);
+            let (name, tasks) = stage.pop_first().context("missing stage")?;
+            steps.push(Step { name, tasks });
+        }
+        Ok(Workflow { id: self.id, description: layout.description, steps })
+    }
+}

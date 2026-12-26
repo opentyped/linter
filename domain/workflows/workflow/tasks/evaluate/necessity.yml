@@ -1,0 +1,14 @@
+description: "Identify features with no demonstrated user need."
+when: "The review concerns excess functionality or maintenance cost."
+skills: [structure/simplicity, process/review, structure/concepts, representation/code]
+goal: |
+  State the minimum obligations. List each option, mode, cache, fallback, format, parameter and
+  special case per file. Trace it to a guarantee, measurement or caller reaching a user. Preserve
+  uncertain cases for investigation.
+  Rank files by what a reader must hold together. For each removal show the code, tests and branches
+  saved and what users lose.
+  Count concepts and state the reader has to follow across functions. Separate unavoidable domain
+  complexity from features or parameters with no supporting requirement.
+done: >-
+  The inventory separates required, unsupported and uncertain behavior. Each hard file has a simpler
+  candidate or a reason its complexity is essential.

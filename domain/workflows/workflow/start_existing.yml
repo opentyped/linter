@@ -1,0 +1,31 @@
+description: Establish architecture around existing code and report violations.
+steps:
+  - interview:
+      - design/interview
+  - discovery:
+      - describe/scope
+      - describe/project
+      - describe/dependencies
+  - purpose:
+      - describe/requirements
+      - describe/constraints
+      - design/goal
+  - architecture:
+      - describe/alternatives
+      - evaluate/architecture
+      - design/architecture
+      - design/concepts
+      - design/responsibilities
+      - design/interfaces
+      - design/ports
+      - design/specification
+      - design/goal
+  - approval:
+      - design/approval
+  - apply:
+      - change/goal
+      - change/setup
+      - change/specification
+  - verification:
+      - evaluate/compliance
+      - evaluate/report

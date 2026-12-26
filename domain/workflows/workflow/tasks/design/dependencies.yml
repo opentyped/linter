@@ -1,0 +1,14 @@
+description: "Plan how to correct the dependency graph."
+when: >-
+  A review examines dependencies, a boundary changes or a disputed edge requires correction.
+skills: [structure/architecture, process/refactoring, process/compliance]
+goal: |
+  Show the target graph from entrypoints through packages, modules and types. For each wrong edge
+  identify a move, merge, extracted concept or supplied dependency. Explain how each cycle disappears.
+  Order changes to keep consumers working. Propose enforceable uses, flow and cycles rules where
+  supported. Leave policy changes for explicit setup or policy work.
+  Include a corrected graph and ordered, buildable turns even for an assessment. For an already
+  sound graph, show the properties that hold and explain why no moves are needed.
+done: >-
+  Every disputed edge maps to a corrected relationship or justified exception. The proposed graph is
+  acyclic at each affected level and each transition has a check.

@@ -7,6 +7,7 @@
 
 mod code;
 mod database;
+pub mod docs;
 mod document;
 mod embedding;
 mod note;

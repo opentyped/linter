@@ -32,6 +32,8 @@
                 src = self;
                 strictDeps = true;
                 doCheck = false;
+                # Keep Crane's dependency cache and final builds on the same target layout.
+                CARGO_BUILD_BUILD_DIR = "target";
                 preBuild = remap;
               } // args;
             in
@@ -49,7 +51,7 @@
           # bytes on another system, and the release has those of one.
           linter = package {
             pname = "linter";
-            cargoExtraArgs = "--locked";
+            cargoExtraArgs = "--locked -p linter -p mcp";
             nativeBuildInputs = [ pkgs.cmake ];
             dontUseCmakeConfigure = true;
             LINTER_CATALOG = pkgs.runCommand "catalog.json" { } ''
@@ -62,17 +64,17 @@
             '';
             preBuild = ''
               ${remap}
-              cp -r ${page} apps/linter/page/dist
+              cp -r ${ui} apps/linter/ui/dist
             '';
             meta.mainProgram = "linter";
           };
 
           # What `linter ui` shows.
-          page = pkgs.buildNpmPackage {
-            pname = "page";
+          ui = pkgs.buildNpmPackage {
+            pname = "ui";
             inherit version;
-            src = ./apps/linter/page;
-            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/page; };
+            src = ./apps/linter/ui;
+            npmDeps = pkgs.importNpmLock { npmRoot = ./apps/linter/ui; };
             npmConfigHook = pkgs.importNpmLock.npmConfigHook;
             installPhase = "cp -r dist $out";
           };

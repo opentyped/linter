@@ -1,0 +1,21 @@
+description: "Give the user a supported assessment of the requested outcome."
+when: "An assessment, plan or workflow reaches its reporting point."
+skills: [process/review, representation/documentation]
+goal: |
+  Check the evidence from this run. Merge repeated findings and prioritize consequences. State
+  locations, causes, remedies and unresolved risks. For setup group existing violations by rule and
+  explain available choices.
+  For a plan summarize proposed changes and verification. For implementation distinguish verified
+  results from blocked checks.
+  For a review report the scope examined, clean and unseen areas and remaining findings in a page
+  where practical. Lead with the most consequential issue and the first repair. Retain the detailed
+  evidence for subsequent tasks in this run.
+  For review include the target dependency graph, extraction demonstrations and port transitions
+  when applicable. Retain the detailed plans with the run. Show which rules would prevent
+  recurrence. For setup report findings by rule, severity, effort and choices, including parse
+  failures. Only the user may accept findings.
+done: >-
+  The user can tell what was established, what remains unresolved and whether the requested endpoint
+  was reached. Each summary finding points to the affected locations and a verified cause or clearly
+  labeled uncertainty. Each requested plan is included or explicitly marked blocked. Report policy
+  coverage separately from code quality.

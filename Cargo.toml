@@ -29,7 +29,8 @@ index = { path = "domain/indexing/crates/index" }
 store = { path = "domain/indexing/crates/store" }
 pack = { path = "domain/parsing/crates/pack" }
 spec = { path = "domain/linting/crates/spec" }
-team = { path = "domain/architects/crates/team" }
+workflow = { path = "domain/workflows/crates/workflow" }
+toolbox = { path = "domain/workflows/crates/toolbox" }
 anyhow = "1"
 # 13.1 does not build without an async runtime, of which nothing here has use.
 cacache = { version = "=13.0.0", default-features = false }
@@ -185,6 +186,8 @@ cast_possible_truncation = "allow"
 unnecessary_wraps = "allow"
 
 [profile.dev]
+# Limit retained work products and the number of object files scanned by rustc.
+incremental = false
 debug = "line-tables-only"
 
 [profile.dev.package."*"]

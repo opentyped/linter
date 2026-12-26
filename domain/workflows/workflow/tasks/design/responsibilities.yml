@@ -1,0 +1,26 @@
+description: "Assign each invariant to an owner."
+when: >-
+  Setup models entities, a responsibility changes or a review questions ownership.
+skills:
+  - structure/concepts
+  - structure/isolation
+  - structure/ownership
+  - structure/components
+  - representation/code
+  - behavior/errors
+  - process/refactoring
+goal: |
+  For each promised property identify who can keep it true. Assign operations and state together
+  where they change for the same reason. Explain what callers can no longer violate.
+  Derive the public questions from actual consumers. Use domain values for inputs and outcomes where
+  they distinguish meaningful cases. Order the owners from independent values to the composition that
+  connects them.
+  Give each entity one defining sentence and one promise it alone owns. Assign operations to the
+  owner of their inputs. For mismatches show the new owner and the real examples that must give the
+  same answer after the move. Pass general constraints on types and signatures to policy design.
+  Check that a lookup can distinguish a miss, an unknown answer, ambiguous candidates and outside
+  resolution wherever these outcomes matter.
+done: >-
+  Each invariant has one accountable owner and a clear way for consumers to use it. Each public
+  question traces to a caller or external requirement. Every mismatched type has a destination and a
+  preservation check. Proposed constraints apply to future entities.

@@ -1,0 +1,14 @@
+description: "Locate parts hidden inside private operations."
+when: "The review concerns module boundaries or decomposition."
+skills: [structure/isolation, structure/interfaces, process/review, process/independence]
+goal: |
+  Count all functions and the share inaccessible to package users per module. For each private
+  function record its inputs, shared argument groups, branching, callers and a one-sentence purpose.
+  Separate local steps from hidden capabilities. Group related helpers and sketch each candidate
+  owner, operations, results, refusals and a caller. Explain which steps stay private.
+  Rank modules by private share. Flag a private majority for investigation and explain the result
+  even if the hidden steps are justified. For a proposed part identify an independent consumer and
+  the information it would need.
+done: >-
+  Every private function has a classification and reason. The report lists hidden parts by module,
+  with their constituent functions and example uses.

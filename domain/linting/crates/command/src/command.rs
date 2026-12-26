@@ -10,8 +10,8 @@ use serde::Deserialize;
 use spec::DigestMap;
 
 use crate::{
-    Output, accept, add, catalog, check, describe::Descriptions, forget, format, gaps::Gaps, lock,
-    overview::Overview, place::Placement, upgrade,
+    Output, accept, add, catalog, check, dependencies, describe::Descriptions, forget, format,
+    gaps::Gaps, lock, overview::Overview, place::Placement, upgrade,
 };
 
 /// What can be done with a spec: asked alike by a person, as words, and by an agent, as JSON. What is for the
@@ -25,6 +25,11 @@ pub enum Command {
     /// Show the whole project at once: its layers, what each is for, how large it is and what it
     /// uses. Ask this first.
     Overview {},
+    /// Show observed dependencies, allowed layers and order violations. A path includes incoming and outgoing references.
+    Dependencies {
+        /// An existing file or directory. Omit for the layer graph.
+        path: Option<String>,
+    },
     /// Say which layers a file is in, or would be, what it may use there and what it is held to. Ask
     /// before writing or moving one: it need not be there.
     Place {
@@ -110,6 +115,9 @@ impl Command {
                 Arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
             ),
             Self::Overview {} => Output::Overview(Overview::of(&open()?)?),
+            Self::Dependencies { path } => {
+                Output::Message(dependencies::render(&open()?, path.as_deref())?)
+            }
             Self::Place { path } => Output::Placement(Placement::of(&open()?, path)?),
             Self::Check { paths, no_run } => {
                 let trust = if *no_run { Trust::Nothing } else { Trust::Programs };

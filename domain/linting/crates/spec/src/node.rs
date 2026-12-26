@@ -1,6 +1,7 @@
 use std::{collections::BTreeMap, fmt::Display};
 
 use kdl::{KdlEntry, KdlNode, KdlValue};
+use serde::Serialize;
 use setting::{Float, Setting, Value};
 
 use crate::{keyword::Keyword, line::Line, mistake::Mistake};
@@ -136,4 +137,42 @@ fn value(entry: &KdlEntry) -> Result<Value, String> {
         KdlValue::Bool(yes) => Value::Flag(*yes),
         KdlValue::Null => return Err("`#null` says nothing: leave it out".to_owned()),
     })
+}
+
+/// A declaration, check or nested setting, with values formatted for display.
+#[derive(Serialize)]
+pub struct Statement {
+    name: String,
+    line: position::Line,
+    args: Vec<String>,
+    props: BTreeMap<String, String>,
+    children: Vec<Self>,
+}
+
+impl Node<'_> {
+    pub(crate) fn statement(self) -> Result<Statement, Mistake> {
+        let mut args = Vec::new();
+        let mut props = BTreeMap::new();
+        for entry in self.kdl.entries() {
+            let value = display(entry.value());
+            if let Some(key) = entry.name() {
+                if props.insert(key.value().to_owned(), value).is_some() {
+                    return Err(self.refuse(format!("duplicate property {key}")));
+                }
+            } else {
+                args.push(value);
+            }
+        }
+        let children = self.inside().into_iter().map(Node::statement).collect::<Result<_, _>>()?;
+        let name = self.word().to_owned();
+        Ok(Statement { name, line: self.line().number(), args, props, children })
+    }
+}
+
+fn display(value: &KdlValue) -> String {
+    match value {
+        KdlValue::String(text) => text.clone(),
+        KdlValue::Bool(flag) => flag.to_string(),
+        _ => value.to_string(),
+    }
 }

@@ -1,0 +1,30 @@
+description: "Translate the proposed architecture into enforceable policy."
+when: >-
+  Setup, requested policy work or changed architectural boundaries, entities or decomposed parts
+  require a policy proposal.
+skills:
+  - process/compliance
+  - process/asking
+  - representation/naming
+  - process/testing
+  - structure/concepts
+  - structure/modules
+  - structure/architecture
+  - representation/code
+  - process/refactoring
+goal: |
+  Use the ownership inventory, proposed graph, entity promises and public questions. Use rules() and
+  rules(names) for syntax. For each applicable group in process/compliance specify the required
+  rules, scope, settings and a representative mistake caught. Include languages, package resolution,
+  permitted dependencies, outside access, folder contents, exclusions with reasons, tests and
+  language tools.
+  Express bounds on methods, parameters and avoidable primitive signatures by language and kind.
+  Demonstrate a valid future extension without naming current entities. Preserve stricter existing
+  policy. Report missing support and existing conflicts. Never weaken a rule to pass.
+  For setup include initialization and CI actions. For development propose only the relevant delta.
+  Separate authorized changes from recommendations. Resolve material changes with the user before
+  writing.
+done: >-
+  The proposal accounts for every applicable required check with documented syntax, expected
+  coverage and evidence for any inapplicable or unsupported constraint. It distinguishes policy gaps
+  from code violations and records which changes are authorized.

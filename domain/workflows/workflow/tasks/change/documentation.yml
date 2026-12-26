@@ -1,0 +1,18 @@
+description: "Update the durable explanation of changed behavior."
+when: "A public example, contract or existing document would otherwise mislead, or Docs reports stale material."
+skills: [representation/documentation, representation/naming]
+goal: |
+  Update the authoritative description and relevant examples. Include changed guarantees, failures
+  and migration instructions where applicable. Run executable examples when supported.
+  Where a document family has a checked shape, update the authoritative source and run its format or
+  generation check.
+  Use docs_read(path=...) for affected files and docs_read(package=...) for a linked manifest.
+  Check docs_read(stale=true) across the repository. Read each relevant document by id and inspect
+  changed paths, including additions and deletions. Correct the text and any obsolete links.
+  Check docs_templates_read for the required sections. A note links exactly one file. Other
+  documents can stand alone. Link files or a package when changes should require review.
+  Use docs_save with the full body, files, any package and the revision for an existing document.
+  Reread and reconcile conflicts. Report out-of-scope corrections as blockers.
+done: >-
+  A reader can follow current usage and distinguish any compatibility limits. Recheck
+  docs_read(stale=true) and identify any remaining document and changed paths blocking completion.

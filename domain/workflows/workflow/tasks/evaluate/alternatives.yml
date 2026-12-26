@@ -1,0 +1,19 @@
+description: "Compare possible solutions against the same criteria."
+when: "There are competing proposals or an independent design."
+skills:
+  - process/review
+  - process/selection
+  - purpose/requirements
+  - process/asking
+  - structure/simplicity
+goal: |
+  Compare each proposal on the same examples, constraints, callers, migration cost and failure
+  cases. Explain disagreements and show which criteria each candidate satisfies.
+  If no candidate fits, return the unmet requirements for redesign. Resolve material choices with
+  the user.
+  Compare the independent proposal with the primary design only after both are complete. Explain
+  which disagreements expose missing requirements. Pass the comparison to the planning agent for the
+  decision.
+done: >-
+  A reader can reproduce the comparison and see which proposal is viable and where a decision is still
+  needed. Every material disagreement has supporting evidence or a named unresolved question.

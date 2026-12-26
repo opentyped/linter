@@ -1,4 +1,3 @@
-// linter:allow-file once -- each manager has words of its own, and some are the same
 use roxmltree::{Document, Node};
 
 use crate::pom::Element;

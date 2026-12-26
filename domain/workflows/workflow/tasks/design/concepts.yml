@@ -1,0 +1,25 @@
+description: "Propose a model people in the field can recognize."
+when: >-
+  Setup establishes the subject vocabulary, a model changes or the request concerns entities.
+skills:
+  - structure/concepts
+  - representation/naming
+  - representation/code
+  - process/independence
+  - structure/architecture
+  - process/review
+goal: |
+  Work from the most general layer up. For each caller or intended user write the questions they ask
+  in field terms. Extract candidate nouns before inspecting the existing type inventory. For new
+  projects use only established requirements. Avoid speculative implementation types.
+  Classify values, identities, collections, indexes, relations and processes. Compare with existing
+  types. Identify unsupported candidates, misplaced operations and omissions. Check external
+  obligations before proposing removal.
+  For entity setup or a new or replacement model give only the candidate names to two fresh readers
+  separately. Record predicted operations and confidence before revealing contracts. Resolve
+  disagreements and revise misleading names. Show composition, impossible states and distinct
+  unknown outcomes.
+done: >-
+  Every candidate has a definition, required example and position in the model or an explained
+  disposition. Each existing type is accounted for. Required readings include both predictions and
+  how disagreement was settled. Missing readers leave the check incomplete.

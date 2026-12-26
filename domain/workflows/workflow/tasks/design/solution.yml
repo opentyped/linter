@@ -1,0 +1,6 @@
+description: "Settle one design from the comparison."
+when: "Competing designs have been compared."
+skills: [structure/simplicity, process/asking]
+goal: |
+  Select the proposal that satisfies the established requirements. Reconcile differences using concrete cases. Resolve material tradeoffs before test and migration planning. Reject a combination that breaks the dependency order or any required case.
+done: "One coherent design covers the examples. The reasons for changing or declining alternatives are recorded."

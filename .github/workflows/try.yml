@@ -40,8 +40,8 @@ jobs:
           grep -q "src/domain/order.ts" found
           echo 'export const all = 1;' > src/domain/order.ts
           linter check
-          # The others are there too, and need no spec.
-          search init
-          search find all | grep -q "src/domain/order.ts"
-          architect architects | grep -q scope
+          linter workflow --help
+          linter search init
+          linter search find all | grep -q "src/domain/order.ts"
+          linter workflow list | grep -q refactor
           mcp --version

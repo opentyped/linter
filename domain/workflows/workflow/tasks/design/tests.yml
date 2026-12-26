@@ -1,0 +1,10 @@
+description: "Choose acceptance scenarios for the change."
+when: "Implementation or a migration needs verification."
+skills: [purpose/requirements, process/testing, process/refactoring]
+goal: |
+  Map each changed or preserved obligation to the cheapest reliable observation. Prefer existing
+  entrypoint tests when they distinguish the cases. Specify inputs, expected outcomes and controlled
+  dependencies for missing cases.
+done: >-
+  Each affected guarantee has an observable check. A new test is justified by a concrete failure it
+  would catch.

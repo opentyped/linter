@@ -1,0 +1,14 @@
+description: "Map dependencies from entrypoints down to individual concepts."
+when: >-
+  Setup covers existing source, a general review examines the subject, or affected dependencies or
+  boundaries are in question.
+skills: [structure/architecture, process/review]
+goal: |
+  Inventory layers, package manifests, modules and types in scope. From each entrypoint trace declared
+  and actual uses. Group edges separately at each level, retaining intermediate paths and outside
+  consumers.
+  Distinguish confirmed references from name matches. List nodes once with their outgoing edges and
+  the evidence for each.
+done: >-
+  Each unit is accounted for, including isolated nodes. A reader can follow each confirmed edge to
+  source and identify unresolved links.

@@ -152,6 +152,10 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
         create index note_at on note(path);
         insert into note values (7, 'bad', 'slow', 'me', 'save', 'bank.x');
         create table gone(name text);
+        create table workflow_run(id integer primary key);
+        insert into workflow_run values (9);
+        create table architecture_state(path text);
+        insert into architecture_state values ('accepted');
         pragma user_version = 1;",
     )?;
     drop(before);
@@ -167,6 +171,12 @@ fn what_was_said_outlives_the_tables() -> Result<()> {
     // The code is read again, and a table of the form before is no more.
     assert!(
         !store.is_of(&fingerprint("first"))? && store.declarations().get_named("save").is_err()
+    );
+    let after = Connection::open(place.join("a.db"))?;
+    let state = "select id, path from workflow_run cross join architecture_state";
+    assert_eq!(
+        after.query_row(state, [], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?,
+        (9, "accepted".into())
     );
     let tables = "select count(*) from sqlite_schema where name = 'gone'";
     assert_eq!(

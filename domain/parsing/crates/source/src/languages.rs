@@ -19,6 +19,16 @@ use crate::{Entry, Root};
 /// be beside it.
 static DEFINITIONS: Dir = include_dir!("$LANGUAGES");
 
+pub(super) fn definitions() -> Result<Vec<(Location, Definition)>> {
+    let read = |file: &File| -> Result<(Location, Definition)> {
+        let name = file.path().display();
+        let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
+        let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
+        Ok((Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str()), definition))
+    };
+    DEFINITIONS.files().map(read).collect()
+}
+
 /// The languages code is read in, in their order, and what reads their packages.
 #[derive(Default)]
 pub struct Languages {
@@ -70,13 +80,7 @@ impl Languages {
         cache: &Cache,
         runtime: &Engine,
     ) -> Result<Self> {
-        let read = |file: &File| -> Result<(Location, Definition)> {
-            let name = file.path().display();
-            let text = file.contents_utf8().with_context(|| format!("{name} is no text"))?;
-            let definition = text.parse::<Definition>().with_context(|| name.to_string())?;
-            Ok((Location::from(format!("{}/{name}", env!("LANGUAGES")).as_str()), definition))
-        };
-        let mut definitions: Vec<_> = DEFINITIONS.files().map(read).collect::<Result<_>>()?;
+        let mut definitions = definitions()?;
         let files: Vec<&str> = entries.iter().filter_map(Entry::file).collect();
         definitions.retain(|(_, definition)| files.iter().any(|path| definition.reads(path)));
         Self::load(definitions, root, cache, runtime)

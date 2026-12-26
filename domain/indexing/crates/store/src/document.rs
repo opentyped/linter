@@ -60,19 +60,7 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
     for node in nodes.iter().filter(|node| node.test) {
         of[range(node.syntax.lines, lines.len())].fill(None);
     }
-    let title = |node: &&Declaration| {
-        let around =
-            node.syntax.parent.map(|parent| &*graph.declarations[parent.index()].syntax.name);
-        format!("{} {}", around.unwrap_or_default(), node.syntax.name)
-    };
-    let mut documents: Vec<Document> = own
-        .iter()
-        .map(|node| Document {
-            declaration: node.id,
-            title: title(node),
-            text: format!("{}\n", file.path),
-        })
-        .collect();
+    let mut documents: Vec<Document> = own.iter().map(|node| header(graph, file, node)).collect();
     for (line, of) in lines.iter().zip(of) {
         if let Some(of) = of {
             documents[of].text.push_str(line);
@@ -86,4 +74,44 @@ fn documents(graph: &Graph, file: &File, text: &str) -> Vec<Document> {
 fn range(span: Lines, all: usize) -> Range<usize> {
     let end = (u32::from(span.last) as usize).min(all);
     span.first.index().min(end)..end
+}
+
+fn header(graph: &Graph, file: &File, node: &Declaration) -> Document {
+    let owner = node
+        .syntax
+        .parent
+        .map(|id| graph.declarations[id.index()].syntax.name.as_str())
+        .unwrap_or_default();
+    let mut doc = Document {
+        declaration: node.id,
+        title: format!("{owner} {}", node.syntax.name),
+        text: format!("{}\n", file.path),
+    };
+    if entry(graph, node) {
+        doc.title.push_str(" entrypoint");
+        doc.text.push_str("Application entry point. Program startup.\n");
+    }
+    doc
+}
+
+// A convention for ranking, never proof of runtime reachability. Build scripts also define main.
+pub(crate) fn entry(graph: &Graph, node: &Declaration) -> bool {
+    if !main_function(node) {
+        return false;
+    }
+    if node.syntax.parent.is_some_and(|id| graph.declarations[id.index()].syntax.kind != Kind::File)
+    {
+        return false;
+    }
+    program_file(graph, &graph.files[node.file.index()])
+}
+
+fn program_file(graph: &Graph, file: &File) -> bool {
+    let path = Path::new(&file.path);
+    path.file_stem().is_some_and(|stem| stem == "main")
+        || graph.packages.iter().any(|p| p.program(&file.path).is_some())
+}
+
+fn main_function(node: &Declaration) -> bool {
+    !node.test && node.syntax.kind == Kind::Function && node.syntax.name == "main"
 }

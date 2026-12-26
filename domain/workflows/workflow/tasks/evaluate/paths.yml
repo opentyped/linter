@@ -1,0 +1,12 @@
+description: "Judge how reliably a path predicts its contents."
+when: "The review concerns layout or file placement."
+skills: [representation/naming, process/independence, process/review, process/compliance]
+goal: |
+  Give a fresh reader only the path inventory. Record predictions for all paths and classify each
+  segment's relation to its parent before opening files. Compare with declarations and consumers
+  afterward.
+  Classify every single-file directory. For misleading or vague paths propose a precise replacement,
+  explain what moves with it and call architecture(path) when a spec exists.
+done: >-
+  Each file has a prediction and actual purpose. Every mismatch and lone directory has a disposition
+  with placement evidence.

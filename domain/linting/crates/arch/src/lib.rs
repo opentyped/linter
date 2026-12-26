@@ -5,10 +5,12 @@
 mod accepted;
 mod arch;
 pub mod catalog;
+mod database;
 mod linter;
 mod upgrade;
 
-pub use accepted::Accepted;
+pub use accepted::{Accepted, Problem};
 pub use arch::{Arch, NoLock};
+pub use database::DATABASE;
 pub use linter::Linter;
 pub use upgrade::upgrade;

@@ -1,0 +1,19 @@
+description: "Assess whether the solution fits the actual problem."
+when: "The review concerns maintainability, cost or solution quality."
+skills:
+  - structure/simplicity
+  - structure/isolation
+  - representation/code
+  - process/independence
+  - structure/concepts
+goal: |
+  Give an uninformed reader the requirements for each difficult operation. Record the simplest
+  sufficient solution before comparing with the implementation.
+  Trace accumulated patches, parallel answers, flags, hidden defaults and misplaced fixes to the
+  underlying decision. Show which concepts and paths disappear under the alternative. Distinguish
+  runtime cost from comprehension burden.
+  Compare the concepts a reader must understand in both designs. Identify any missing domain idea
+  that makes several local exceptions unnecessary.
+done: >-
+  Each criticized solution has a concrete simpler alternative covering its cases. Rank by work
+  removed and name the first correction.

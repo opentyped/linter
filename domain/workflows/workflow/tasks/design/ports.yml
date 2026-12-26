@@ -1,0 +1,28 @@
+description: "Choose contracts for capabilities outside the domain."
+when: >-
+  Setup, a general assessment, a ports review or a change concerns access to outside resources.
+skills:
+  - structure/ports
+  - process/selection
+  - behavior/reliability
+  - structure/ownership
+  - process/review
+  - structure/packages
+  - structure/architecture
+goal: |
+  Inventory each outside capability, including existing wrappers, channels, environment, clock,
+  files, network and persistence. For each identify callers, actual verbs and the standard contract.
+  Include test gaps found during assessment. Group by capability and prioritize the most coupled
+  first.
+  Inspect the library interface and supported drivers. Compare cost and user impact for each
+  unsupported feature. Keep adequate tested code. State a narrow contract, startup selection, test
+  driver or real SQL strategy and decorator order.
+  Demonstrate adding or removing a backend and a behavior without editing the domain. Provide an
+  ordered transition with checks and a proposed confine boundary. During review return proposals
+  only.
+  Confirm the library contract from its actual source before recommending it. Identify the level
+  owning the adapter and the feature or work each alternative removes. State any missing evidence.
+done: >-
+  Each outside capability has consumers, a contract, wiring, substitution evidence and a tested or
+  proposed transition. List feature losses and unresolved choices. An empty inventory records the
+  scope examined.

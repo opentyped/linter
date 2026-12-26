@@ -1,0 +1,430 @@
+//! Document review through the same tools available to an agent.
+use super::{Agent, empty_repository, item, made};
+use anyhow::{Context as _, Result};
+use serde_json::{Value, json};
+use std::{
+    fs::{create_dir_all, remove_file, write},
+    path::Path,
+};
+
+const GOAL: &str =
+    "# Goal\nKeep payments safe.\n\n## Principles\nAudit transfers.\n\n## Not doing\nLoans.\n";
+const OBJECTIVE: &str =
+    "# Transfers\n\n## Outcome\nRecord transfers.\n\n## Acceptance\nEach has an ID.\n";
+const PROCESS: &str = "# Review\n\n## Steps\nRead the ledger.\n\n## Checks\nVerify the balance.\n";
+
+fn note() -> Value {
+    json!({"id":"api/auth","template":"note","body":"Check the caller.","files":["bank.py"]})
+}
+
+fn invalid(agent: &mut Agent, args: &Value) -> Result<()> {
+    let (message, failed) = agent.call("docs_save", args)?;
+    assert!(failed && !message.trim().is_empty(), "{args}: {message}");
+    Ok(())
+}
+
+#[test]
+fn setup_offers_templates_and_accepts_a_goal_before_source_exists() -> Result<()> {
+    let place = empty_repository("docs-setup")?;
+    let mut agent = Agent::at(&place)?;
+    let page = agent.reply("docs_read", &json!({}))?;
+    assert_eq!(page["documents"], json!([]));
+    assert!(page.get("templates").is_none());
+    let page = agent.reply("docs_templates_read", &json!({}))?;
+    assert!(page.get("documents").is_none());
+    check_templates(&page)?;
+    let goal = json!({"id":"goal","template":"goal","body":GOAL,"files":[]});
+    let mut wrong = goal.clone();
+    wrong["body"] = json!(GOAL.replace("# Goal", "# Transfers"));
+    invalid(&mut agent, &wrong)?;
+    let saved = agent.reply("docs_save", &goal)?;
+    assert_eq!(saved["files"], json!([]));
+    assert_eq!(saved.get("package"), Some(&Value::Null));
+    assert_eq!(saved["stale"], false);
+    assert_eq!(agent.reply("docs_read", &json!({"id":"goal.md"}))?, saved);
+    assert!(!place.join("arch/arch.spec").exists());
+    Ok(())
+}
+
+fn check_templates(page: &Value) -> Result<()> {
+    let templates = page["templates"].as_array().context("missing templates")?;
+    for (id, min, max, chars) in [
+        ("goal", 0, 100, 100_000),
+        ("concepts", 0, 100, 100_000),
+        ("requirements", 0, 100, 100_000),
+        ("objective", 0, 100, 100_000),
+        ("process", 0, 100, 100_000),
+        ("note", 1, 1, 2000),
+    ] {
+        let template =
+            templates.iter().find(|t| t["id"] == id).with_context(|| format!("missing {id}"))?;
+        assert_eq!(template["package_allowed"], id != "note");
+        assert_eq!(template["min_files"], min);
+        assert_eq!(template["max_files"], max);
+        assert_eq!(template["max_chars"], chars);
+        assert!(template["description"].is_string());
+        assert!(template["starter"].is_string());
+        assert!(template["sections"].is_array());
+    }
+    Ok(())
+}
+
+#[test]
+fn standalone_documents_have_no_source_dependencies() -> Result<()> {
+    let place = empty_repository("docs-independent")?;
+    let mut agent = Agent::at(&place)?;
+    agent.refused("docs_templates_read", &json!({"id":"missing"}), "unknown")?;
+    for (id, body) in [("process", PROCESS), ("objective", OBJECTIVE)] {
+        let template = agent.reply("docs_templates_read", &json!({"id":id}))?;
+        assert_eq!(template["id"], id);
+        let doc = agent.reply("docs_save", &json!({"id":id,"template":id,"body":body}))?;
+        assert_eq!(doc["files"], json!([]));
+        assert!(doc["package"].is_null());
+    }
+    write(place.join("new.py"), "pass")?;
+    assert_eq!(agent.reply("docs_read", &json!({"stale":true}))?["documents"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn templates_enforce_sections_body_and_file_limits() -> Result<()> {
+    let place = empty_repository("docs-templates")?;
+    write(place.join("bank.py"), "balance = 1")?;
+    write(place.join("fees.py"), "fee = 0")?;
+    let mut agent = Agent::at(&place)?;
+    for (id, body, missing) in [
+        ("objective", OBJECTIVE, "# Transfers\n\n## Outcome\nRecord transfers."),
+        ("process", PROCESS, "# Review\n\n## Steps\nRead the ledger."),
+        ("note", "Check the caller.", "   "),
+    ] {
+        let mut args = json!({"id":id,"template":id,"body":body,"files":[]});
+        if id == "note" {
+            invalid(&mut agent, &args)?;
+        }
+        args["files"] = json!(["bank.py"]);
+        args["body"] = json!(missing);
+        invalid(&mut agent, &args)?;
+        args["body"] = json!(body);
+        let saved = agent.reply("docs_save", &args)?;
+        assert_eq!(saved["template"], id);
+        assert_eq!(saved["body"].as_str().context("missing body")?.trim(), body.trim());
+    }
+    let mut args = note();
+    args["files"] = json!(["bank.py", "fees.py"]);
+    invalid(&mut agent, &args)?;
+    args["files"] = json!(["bank.py"]);
+    args["body"] = json!("x".repeat(2001));
+    invalid(&mut agent, &args)?;
+    args["body"] = json!("x".repeat(2000));
+    agent.reply("docs_save", &args)?;
+    Ok(())
+}
+
+#[test]
+fn structured_documents_accept_the_limits_but_reject_one_more() -> Result<()> {
+    let place = empty_repository("docs-limits")?;
+    let mut agent = Agent::at(&place)?;
+    let files: Vec<_> = (0..101).map(|i| format!("part{i}.py")).collect();
+    for file in &files {
+        write(place.join(file), "balance = 1")?;
+    }
+    let mut args = json!({"id":"review","template":"process","body":PROCESS,"files":files});
+    invalid(&mut agent, &args)?;
+    args["files"] = json!(&files[..100]);
+    let body = format!("{PROCESS}{}", "x".repeat(100_000 - PROCESS.len()));
+    args["body"] = json!(format!("{body}x"));
+    invalid(&mut agent, &args)?;
+    args["body"] = json!(body);
+    let saved = agent.reply("docs_save", &args)?;
+    assert_eq!(saved["files"].as_array().context("missing files")?.len(), 100);
+    Ok(())
+}
+
+#[test]
+fn traversal_is_refused_for_document_ids_and_source_files() -> Result<()> {
+    let place = empty_repository("docs-paths")?;
+    write(place.join("bank.py"), "balance = 1")?;
+    let mut agent = Agent::at(&place)?;
+    for id in ["../auth", "api/../auth"] {
+        let mut args = note();
+        args["id"] = json!(id);
+        invalid(&mut agent, &args)?;
+        let (message, failed) = agent.call("docs_read", &json!({"id":id}))?;
+        assert!(failed, "{message}");
+    }
+    let mut args = note();
+    args["files"] = json!(["../docs-paths/bank.py"]);
+    invalid(&mut agent, &args)?;
+    agent.refused("docs_read", &json!({"path":"../docs-paths/bank.py"}), "path")?;
+    assert_eq!(agent.reply("docs_read", &json!({}))?["documents"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn review_tracks_live_bytes_including_deletion_and_revert() -> Result<()> {
+    let place = empty_repository("docs-live")?;
+    let source = place.join("bank.py");
+    write(&source, "balance = 1")?;
+    write(place.join("fees.py"), "fee = 0")?;
+    let mut agent = Agent::at(&place)?;
+    let saved = agent.reply("docs_save", &note())?;
+    let read = json!({"id":"api/auth.md"});
+    assert_eq!(agent.reply("docs_read", &read)?, saved);
+    assert_eq!(saved["stale"], false);
+    assert_eq!(saved["changed"], json!([]));
+    assert!(saved["revision"].as_str().is_some_and(|s| !s.is_empty()));
+    let filter = json!({"path":"bank.py","stale":true});
+    assert_eq!(agent.reply("docs_read", &filter)?["documents"], json!([]));
+    write(&source, "balance = 2")?;
+    let revision = check_edit(&mut agent, &read, &filter, &saved)?;
+    remove_file(&source)?;
+    let deleted = agent.reply("docs_read", &read)?;
+    assert_eq!(deleted["changed"], json!(["bank.py"]));
+    assert_eq!(deleted["stale"], true);
+    assert_ne!(deleted["revision"], revision);
+    write(&source, "balance = 1")?;
+    let reverted = agent.reply("docs_read", &read)?;
+    assert_eq!(reverted["stale"], false);
+    assert_eq!(reverted["changed"], json!([]));
+    Ok(())
+}
+
+fn check_edit(agent: &mut Agent, read: &Value, filter: &Value, saved: &Value) -> Result<Value> {
+    let mut summary = agent.reply("docs_read", read)?;
+    assert_eq!(summary["changed"], json!(["bank.py"]));
+    assert_eq!(summary["stale"], true);
+    assert_ne!(summary["revision"], saved["revision"]);
+    let body = summary.as_object_mut().context("missing document")?.remove("body");
+    assert_eq!(body.as_ref(), Some(&saved["body"]));
+    assert!(summary["title"].is_string());
+    assert_eq!(summary.get("package"), Some(&Value::Null));
+    assert_eq!(agent.reply("docs_read", filter)?["documents"], json!([summary]));
+    let other = agent.reply("docs_read", &json!({"path":"fees.py"}))?;
+    assert_eq!(other["documents"], json!([]));
+    Ok(summary["revision"].take())
+}
+
+#[test]
+fn review_requires_the_latest_document_and_file_revision() -> Result<()> {
+    let place = empty_repository("docs-revisions")?;
+    let source = place.join("bank.py");
+    write(&source, "balance = 1")?;
+    let mut agent = Agent::at(&place)?;
+    let mut args = note();
+    let first = agent.reply("docs_save", &args)?;
+    args["body"] = json!("Check each caller.");
+    agent.refused("docs_save", &args, "revision")?;
+    args["revision"].clone_from(&first["revision"]);
+    let second = agent.reply("docs_save", &args)?;
+    args["body"] = json!("Check every transfer.");
+    agent.refused("docs_save", &args, "revision")?;
+    args["revision"].clone_from(&second["revision"]);
+    write(&source, "balance = 2")?;
+    agent.refused("docs_save", &args, "revision")?;
+    let latest = agent.reply("docs_read", &json!({"id":"api/auth"}))?;
+    assert_eq!(latest["body"], second["body"]);
+    assert_eq!(latest["stale"], true);
+    args["revision"].clone_from(&latest["revision"]);
+    let reviewed = agent.reply("docs_save", &args)?;
+    assert_eq!(reviewed["stale"], false);
+    assert_eq!(reviewed["changed"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn rebuilding_the_code_index_preserves_the_review_baseline() -> Result<()> {
+    let place = made("docs-reindex")?;
+    let mut agent = Agent::at(&place)?;
+    let target = json!({"targets":["bank.py:1"]});
+    let before = agent.reply("code_impact", &target)?;
+    assert!(item(&before, "consumer")?["label"].as_str().is_some_and(|s| s.contains("pay")));
+    let saved = agent.reply("docs_save", &note())?;
+    let changed = "def save(amount):\n    return amount\n\n\ndef refund():\n    return save(2)\n";
+    write(place.join("bank.py"), changed)?;
+    let after = agent.reply("code_impact", &target)?;
+    assert!(item(&after, "consumer")?["label"].as_str().is_some_and(|s| s.contains("refund")));
+    drop(agent);
+
+    let mut fresh = Agent::at(&place)?;
+    let doc = fresh.reply("docs_read", &json!({"id":"api/auth"}))?;
+    assert_eq!(doc["body"], saved["body"]);
+    assert_eq!(doc["files"], saved["files"]);
+    assert_eq!(doc["stale"], true);
+    assert_eq!(doc["changed"], json!(["bank.py"]));
+    Ok(())
+}
+
+#[test]
+fn a_full_run_cannot_finish_or_skip_past_a_stale_document() -> Result<()> {
+    check_finish("docs-finish", note(), "bank.py", "Payment callers reviewed.")
+}
+
+#[test]
+fn a_new_package_file_blocks_the_last_workflow_item_until_review() -> Result<()> {
+    let revised = format!("{PROCESS}Review refunds too.");
+    check_finish("docs-package-finish", package_doc(), "apps/bank/src/refund.rs", &revised)
+}
+
+fn check_finish(name: &str, mut args: Value, path: &str, body: &str) -> Result<()> {
+    let place = made(name)?;
+    packages(&place)?;
+    let mut agent = Agent::at(&place)?;
+    let task = json!({
+        "id":"review/bank","description":"Review payments","when":"Payments change",
+        "goal":"Trace pay","done":"Call sites listed","skills":[],"delegate":false
+    });
+    let flow = json!({
+        "id":"audit","description":"Check payments",
+        "steps":[{"name":"review","tasks":["review/bank"]}]
+    });
+    for item in [task, flow] {
+        agent.reply("catalog_save", &json!({"item":item}))?;
+    }
+    agent.reply("docs_save", &args)?;
+    let start = json!({"name":"audit","mode":"full","request":"Review payments."});
+    let first = agent.reply("workflow_start", &start)?;
+    assert_eq!(first["checklist"].as_array().context("missing checklist")?.len(), 1);
+    write(place.join(path), if path == "bank.py" { "balance = 2" } else { "pub fn refund() {}" })?;
+    let id = args["id"].as_str().context("missing document id")?;
+    let run = &first["run"];
+    let mut mark = json!({"run":run,"position":1,"note":"Payment callers reviewed."});
+    for status in ["done", "skipped"] {
+        mark["status"] = json!(status);
+        agent.refused("workflow_mark", &mark, id)?;
+        let current = agent.reply("workflow_status", &json!({"run":run}))?;
+        assert_eq!(current["checklist"], first["checklist"]);
+        assert_eq!(current["current"], first["current"]);
+    }
+
+    let stale = agent.reply("docs_read", &json!({"id":id}))?;
+    args["revision"].clone_from(&stale["revision"]);
+    args["body"] = json!(body);
+    agent.reply("docs_save", &args)?;
+    mark["status"] = json!("done");
+    let finished = agent.reply("workflow_mark", &mark)?;
+    assert_eq!(finished["checklist"][0]["status"], "done");
+    assert!(finished["current"].is_null());
+    Ok(())
+}
+
+const BANK: &str = "apps/bank/Cargo.toml";
+const NESTED: &str = "apps/bank/fees/Cargo.toml";
+const LIB: &str = "apps/bank/src/lib.rs";
+const SOURCE: &str = "pub fn balance() -> u32 { 1 }\n";
+
+fn packages(place: &Path) -> Result<()> {
+    for (directory, name) in [("apps/bank", "bank"), ("apps/bank/fees", "fees")] {
+        let root = place.join(directory);
+        create_dir_all(root.join("src"))?;
+        let manifest =
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+        write(root.join("Cargo.toml"), manifest)?;
+        write(root.join("src/lib.rs"), SOURCE)?;
+    }
+    write(place.join(".gitignore"), "/apps/bank/generated/\n")?;
+    create_dir_all(place.join("apps/bank/generated"))?;
+    Ok(())
+}
+
+fn package_doc() -> Value {
+    json!({"id":"payments","template":"process","body":PROCESS,"files":[],"package":BANK})
+}
+
+#[test]
+fn package_associations_are_discoverable_and_can_include_other_files() -> Result<()> {
+    let place = empty_repository("docs-packages")?;
+    packages(&place)?;
+    write(place.join("bank.py"), "balance = 1")?;
+    let mut agent = Agent::at(&place)?;
+    let page = agent.reply("docs_read", &json!({}))?;
+    let available = page["packages"].as_array().context("missing packages")?;
+    assert_eq!(available.len(), 2);
+    assert!(available.contains(&json!(BANK)) && available.contains(&json!(NESTED)));
+
+    let mut args = note();
+    args["package"] = json!(BANK);
+    invalid(&mut agent, &args)?;
+    let mut process = package_doc();
+    process["package"] = json!(LIB);
+    invalid(&mut agent, &process)?;
+    let saved = agent.reply("docs_save", &package_doc())?;
+    assert_eq!(saved["package"], BANK);
+    assert_eq!(saved["files"], json!([]));
+    assert_eq!(agent.reply("docs_read", &json!({"id":"payments"}))?, saved);
+
+    let mut objective =
+        json!({"id":"fees","template":"objective","body":OBJECTIVE,"files":[],"package":NESTED});
+    let fees = agent.reply("docs_save", &objective)?;
+    assert_eq!(fees["package"], NESTED);
+    for filter in [json!({"package":BANK}), json!({"path":LIB})] {
+        let page = agent.reply("docs_read", &filter)?;
+        let docs = page["documents"].as_array().context("missing documents")?;
+        assert_eq!(docs.len(), 1);
+        assert_eq!(docs[0]["id"], "payments");
+        assert_eq!(docs[0]["package"], BANK);
+    }
+    objective["revision"].clone_from(&fees["revision"]);
+    objective["body"] = json!(format!("{OBJECTIVE}Verify the bank balance."));
+    objective["files"] = json!(["bank.py"]);
+    let mixed = agent.reply("docs_save", &objective)?;
+    assert_eq!(mixed["files"], json!(["bank.py"]));
+    assert_eq!(mixed["package"], NESTED);
+    write(place.join("bank.py"), "balance = 2")?;
+    let stale = agent.reply("docs_read", &json!({"package":NESTED,"stale":true}))?;
+    assert_eq!(stale["documents"][0]["id"], "fees");
+    assert_eq!(stale["documents"][0]["changed"], json!(["bank.py"]));
+    Ok(())
+}
+
+#[test]
+fn package_review_excludes_nested_packages_and_ignored_files() -> Result<()> {
+    let place = empty_repository("docs-exclusions")?;
+    packages(&place)?;
+    let mut agent = Agent::at(&place)?;
+    let saved = agent.reply("docs_save", &package_doc())?;
+    for path in ["apps/bank/fees/src/lib.rs", "apps/bank/generated/output.rs"] {
+        write(place.join(path), "pub fn fee() {}")?;
+        let page = agent.reply("docs_read", &json!({"path":path}))?;
+        assert_eq!(page["documents"], json!([]));
+    }
+    assert_eq!(agent.reply("docs_read", &json!({"id":"payments"}))?, saved);
+    Ok(())
+}
+
+#[test]
+fn package_review_tracks_edits_deletions_and_new_visible_files() -> Result<()> {
+    let place = empty_repository("docs-package-live")?;
+    packages(&place)?;
+    let mut agent = Agent::at(&place)?;
+    let mut args = package_doc();
+    let saved = agent.reply("docs_save", &args)?;
+    let read = json!({"id":"payments"});
+    write(place.join(LIB), SOURCE.replace('1', "2"))?;
+    let edited = agent.reply("docs_read", &read)?;
+    assert_eq!(edited["stale"], true);
+    assert_eq!(edited["changed"], json!([LIB]));
+    assert_ne!(edited["revision"], saved["revision"]);
+    remove_file(place.join(LIB))?;
+    let deleted = agent.reply("docs_read", &read)?;
+    assert_eq!(deleted["stale"], true);
+    assert_ne!(deleted["revision"], edited["revision"]);
+    write(place.join(LIB), SOURCE)?;
+    let reverted = agent.reply("docs_read", &read)?;
+    assert_eq!(reverted["stale"], false);
+
+    let added = "apps/bank/rates.csv";
+    write(place.join(added), "rate\n2\n")?;
+    let page = agent.reply("docs_read", &json!({"path":added,"stale":true}))?;
+    assert_eq!(page["documents"][0]["id"], "payments");
+    args["body"] = json!(format!("{PROCESS}Check rates against the ledger."));
+    args["revision"].clone_from(&reverted["revision"]);
+    agent.refused("docs_save", &args, "revision")?;
+    let latest = agent.reply("docs_read", &read)?;
+    assert_eq!(latest["changed"], json!([added]));
+    args["revision"].clone_from(&latest["revision"]);
+    let reviewed = agent.reply("docs_save", &args)?;
+    assert_eq!(reviewed["stale"], false);
+    remove_file(place.join(added))?;
+    assert_eq!(agent.reply("docs_read", &read)?["stale"], true);
+    Ok(())
+}

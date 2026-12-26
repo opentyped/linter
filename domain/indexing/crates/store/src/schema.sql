@@ -23,6 +23,7 @@ create table if not exists declaration(
     lead integer not null,
     test integer not null,
     implementing integer not null,
+    entrypoint integer not null,
     digest blob
 ) strict;
 
