@@ -18,7 +18,7 @@ dependencies and consumers. Use code_impact before changes. Possible matches are
 Use arch_overview for layers and placement, arch_dependencies for dependency direction and order violations, arch_rules for reference and arch_check after edits. \
 Read the project goal with docs_read(id=goal) and relevant documents with docs_read(path=...). \
 After edits call docs_read(stale=true), review changed files and update each stale document with docs_save before finishing. \
-List workflows with catalog_read(kind=workflow). Use workflow_start for new work or workflow_status to resume. \
+For first setup run linter init then linter seed in the project directory. List workflows with catalog_read(kind=workflow). Use workflow_start for new work or workflow_status to resume. \
 Follow the current assignment and delegation instructions. workflow_mark returns the next task. \
 For setup interview the person, present the exact arch/arch.spec proposal and wait for UI or CLI approval. \
 Use workflow_apply at change/specification. Never approve or accept findings on the person's behalf.";

@@ -80,6 +80,10 @@ Resolve unclear persistence or criteria from the request before assigning work.
 
 ## Choosing a workflow
 
+Initialize the project with `linter init`, then install defaults with `linter seed`.
+Reseeding replaces bundled skills and tasks by ID. Keep local variants under distinct IDs.
+Start the setup workflow before writing rules. Only apply the approved proposal.
+
 Choose by the requested outcome. Split independent intentions and run prerequisites
 first. An existing spec by itself neither requests setup nor proves it complete.
 
@@ -125,8 +129,7 @@ against the changed sources.
 Keep a proposed goal in the run through approval. At `change/goal`, save the agreed
 Markdown with `docs_save` using `goal` for both ID and template. Link only existing
 files. An empty project can start with `files=[]`. Verify the saved goal is current
-before marking the task done. Run `linter seed` to initialize bundled definitions and
-document templates. Write project documents only from reviewed project information.
+before marking the task done.
 
 Only change tasks may save documents. Follow the returned template and supply the
 complete body and associations. A note tracks one file and no package. Goals, objectives

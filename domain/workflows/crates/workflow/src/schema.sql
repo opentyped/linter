@@ -1,4 +1,4 @@
--- Table creation and first import share a transaction. An empty catalog stays empty.
+-- Table creation and first import share a transaction. Only explicit seeding restores defaults.
 CREATE TABLE workflow_definition (
     kind TEXT NOT NULL CHECK (kind IN ('skill', 'task', 'workflow')),
     id TEXT NOT NULL,

@@ -26,7 +26,7 @@ the architects (the architects a spec names, the rules that run programs, how ma
 
 - The repository is the nearest directory with `arch/arch.spec`, from where who asks up to the top of the Git
   repository; in none, up to the top of the disk. There may be none: `describe` and the architects go on without.
-- Who needs one and has none is told `no arch/arch.spec in <directory> or above: \`linter init\` writes one`.
+- Who needs one and has none is told `no arch/arch.spec in <directory> or above: run the start_new or start_existing workflow to create one`.
 - A spec where it was before 0.1.4, `arch.spec` beside the code, is refused: `arch.spec is in arch/ since 0.1.4:
   \`linter upgrade\` moves it`. To upgrade, the nearest such directory without `arch/arch.spec` has `arch.spec`,
   `arch.lock` and `arch.view` moved to `arch/arch.spec`, `arch/arch.lock` and `arch/arch.accepted`, those that are

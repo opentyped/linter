@@ -87,6 +87,8 @@ fn empty_repository(name: &str) -> Result<PathBuf> {
     }
     create_dir_all(place.join("arch"))?;
     Repository::init(&place)?;
+    workflow::Project::init(&place)?;
+    workflow::Project::seed(&place)?;
     Ok(place)
 }
 

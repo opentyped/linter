@@ -1,4 +1,4 @@
-//! Import the packaged Markdown and YAML exactly once per project.
+//! Read bundled Markdown and YAML on explicit seed requests.
 use crate::{
     Catalog, Skill, Step, Task, Workflow,
     catalog::COMPLIANCE,

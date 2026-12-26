@@ -14,7 +14,7 @@ The architecture below is not designed here. This crate asks it for these:
   a `NoLock`; a lock that cannot be read is an error). `rewrite` writes a new text of the spec. `root.path` takes a
   path as who asks writes it from where they are, and fails outside the root; `root.existing` also fails where nothing
   is.
-- What of `arch` changes a repository: `Arch::init`, `add`, `replace` (other addresses for modules the spec names),
+- What of `arch` changes a repository: `add`, `replace` (other addresses for modules the spec names),
   `pin` (the lock of the spec, as what is known has it, a `DigestMap`; `save` keeps it) and `arch::upgrade` (moves a
   spec from before 0.1.4 into `arch/`).
 - `arch::Linter`: the spec read with what it names, as it is locked (`locked`) or as it was last locked
@@ -59,7 +59,7 @@ This crate does not place, check, lock, accept or fetch. It asks for each, and s
   the lock needs it to be current for the spec as it is written.
 - `upgrade` moves a spec from before 0.1.4 into `arch/` first, and only then needs the lock.
 - `add` relocks whenever the spec was locked before it, and writes nothing when it adds nothing.
-- Without a release, `init`, `catalog`, `add` and `upgrade` fail with the release's error: `this program was built
+- Without a release, `catalog`, `add` and `upgrade` fail with the release's error: `this program was built
   by hand, and knows no release: …`.
 - `add` says ``arch.spec names `x` now`` for each name it added, and `arch.spec names that already` once, when it
   added none. A spec whose lock cannot be read is an error, and not taken for one that is not locked: it would be
@@ -110,7 +110,7 @@ beside `Command`, for the command line and for the agent alike.
 
 - `Output`: what a command gives when it is run. It says itself as text, serializes as its own data or else as that text, and
   answers `has_findings()`, which only a `Report` with a new finding is. Its cases:
-  - `Message(text)`: the output of init, lock, fmt, accept, forget and upgrade.
+  - `Message(text)`: the output of lock, fmt, accept, forget and upgrade.
   - `Report`: host's, of a check; `check::text` says it for a person, as a type of another crate cannot be given
     `Display` here.
   - `Overview`: the spec, whose layers it tells as nested, with an `Extent` and the layers it uses for each layer
@@ -143,7 +143,7 @@ beside `Command`, for the command line and for the agent alike.
 
 - One per command, each in its file: `Overview::of`, `Placement::of`, `check::check`, `Gaps::of`,
   `Descriptions::of`, `add::add`, `lock::relock`, `format::format` (fmt), `accept::accept`, `forget::forget`,
-  `upgrade::upgrade`; init, catalog and `lock --update` are one call each, in their arm of `run`. `lock::relock`
+  `upgrade::upgrade`; catalog and `lock --update` are one call each, in their arm of `run`. `lock::relock`
   locks the spec keeping what is known (the last lock, and the release's digests); add, fmt and upgrade call it.
 - The gaps' lines, each in its file under `gaps/`: `Hole::sections`, `layers::{undescribed, unchecked,
   vacancies}`, `languages::missing` (the extensions of files no language reads), and `imports::{unresolved,
@@ -265,7 +265,6 @@ add(names):
 lock: update ? arch.save(arch.pin(nothing known)) : lock.relock(arch)     -- "locked"
 fmt:  format.format: arch.rewrite(spec.format(text)) is nothing new → "it is written so already";
       else relock → "written in its form, and locked"
-init: arch.init(dir, Catalog.released(), cache) → the text it wrote
 accept: accepted ← all Linter.locked(arch).lint(programs) finds but the firm; save it → "n problems are accepted",
         and ", and m are not: nothing lets them off, so fix them" where m are firm
 forget: left ← what Linter.locked(arch).check(programs) knows as accepted; save it → "n problems are still accepted"

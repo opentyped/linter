@@ -30,7 +30,14 @@ jobs:
           echo 'export const rows = 1;' > src/db/client.ts
           echo 'import { rows } from "../db/client"; export const all = rows;' > src/domain/order.ts
           linter init
-          linter add uses
+          test ! -e arch/arch.spec
+          git check-ignore arch/arch.db
+          linter seed
+          linter workflow start start_existing | grep design/interview
+          test ! -e arch/arch.spec
+          # Supply a known policy fixture without approving a workflow on a person's behalf.
+          touch arch/arch.spec
+          linter add typescript uses
           printf 'layer "domain" "src/domain" { uses }\nlayer "db" "src/db" { uses }\n' >> arch/arch.spec
           linter lock
           # What is wrong is found, and it is this.

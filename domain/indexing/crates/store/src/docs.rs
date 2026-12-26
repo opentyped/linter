@@ -114,11 +114,9 @@ fn summaries(
 /// # Errors
 /// Invalid input, unsafe or missing files, revision conflicts or storage failures.
 pub fn save(root: &Path, mut input: Input) -> Result<Value> {
-    let mut db = storage::connect(root, true)?.context("missing database")?;
+    let mut db = storage::connect(root, true)?
+        .context("missing database. Run `linter init` then `linter seed`")?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    if !seeded(&tx)? {
-        seed_in(&tx)?;
-    }
     input.validate(&tx)?;
     let previous = storage::load(&tx, Some(&input.id))?.pop();
     let discover =

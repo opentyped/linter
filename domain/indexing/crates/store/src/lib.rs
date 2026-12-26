@@ -25,4 +25,4 @@ pub use embedding::Encoder;
 pub use note::Note;
 pub use notes::Notes;
 pub use snapshot::Snapshot;
-pub use store::Store;
+pub use store::{Store, init};

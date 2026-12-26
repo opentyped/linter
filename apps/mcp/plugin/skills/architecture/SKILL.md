@@ -7,6 +7,9 @@ The plugin CLI is `../../bin/linter`. Examples below use MCP unless prefixed wit
 
 ## Workflows
 
+For a new installation run `linter init` followed by `linter seed` in the project directory.
+Then start `start_new` for an empty project or `start_existing` for existing code.
+
 Resume with `workflow_status`. For new work, list workflows with `catalog_read(kind="workflow")`
 and call `workflow_start(name, request)`. Use `design` for features and fixes, `refactor` for structural
 changes or `refactor` with `mode=review` for assessment only. Use `mode=plan` for a proposal.

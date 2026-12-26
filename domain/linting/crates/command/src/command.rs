@@ -20,8 +20,6 @@ use crate::{
 #[derive(Debug, Subcommand, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
-    /// Write an arch.spec to begin with, for the languages that are here, where there is none.
-    Init {},
     /// Show the whole project at once: its layers, what each is for, how large it is and what it
     /// uses. Ask this first.
     Overview {},
@@ -111,9 +109,6 @@ impl Command {
     pub fn run(&self, directory: &Path, cache: &Cache) -> Result<Output> {
         let open = || Arch::open(directory, cache);
         Ok(match self {
-            Self::Init {} => Output::Message(
-                Arch::init(directory, &Catalog::released()?, cache)?.text().to_owned(),
-            ),
             Self::Overview {} => Output::Overview(Overview::of(&open()?)?),
             Self::Dependencies { path } => {
                 Output::Message(dependencies::render(&open()?, path.as_deref())?)

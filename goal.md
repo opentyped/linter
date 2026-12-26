@@ -43,8 +43,11 @@ or with `linter workflow approve RUN POSITION`. The original briefs and skills r
 
 ## Documents
 
+`linter init` creates local storage and ignores `/arch/` in Git.
 `linter seed` installs the bundled skills, tasks, workflows and document templates in `arch/arch.db`.
-New projects start without documents. Interview the user before writing the goal.
+Reseeding replaces skills and tasks with matching bundled IDs. Existing runs keep their snapshots.
+Start `start_new` for an empty project or `start_existing` for existing code. Interview the user
+before writing the goal. Apply the approved spec through the setup workflow.
 
 The database stores Markdown. Read documents with `docs_read` and template requirements
 with `docs_templates_read`. A note describes one file. Goals, objectives and processes can stand alone.

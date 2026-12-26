@@ -130,7 +130,14 @@ curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.
 Two binaries ship together. `linter` provides the CLI and web UI. `mcp` serves tools to agents.
 
 ```sh
-linter init                 # a spec for the languages that are here
+linter init                 # create arch/arch.db and ignore /arch/ in Git
+linter seed                 # install bundled definitions and templates
+linter workflow start start_new   # use start_existing for a project with source
+```
+
+Follow the interview and approve the proposed rules before applying them. Once the spec is locked:
+
+```sh
 linter check                # ends with 1 when something is not as it says
 linter accept               # keep what is wrong today: later checks tell what is new
 linter describe arch.spec   # how a spec is written; or any rule or language of `linter catalog`
@@ -175,16 +182,20 @@ Only a person can approve the exact setup proposal in the UI or with `approve`. 
 
 ## Local state
 
-Keep `arch/arch.spec` in version control. Back up the local SQLite database `arch/arch.db`
+`linter init` adds `/arch/` to the project’s `.gitignore`. Git keeps tracking previously committed files.
+Back up `arch/arch.spec` and the local SQLite database `arch/arch.db`
 before cleaning or moving a checkout. Rebuilding the index cannot recover documents, workflow edits,
 runs, locks or accepted findings. Each missing lock or acceptance record falls back to its
 legacy file (`arch/arch.lock` or `arch/arch.accepted`). New writes go to the database.
 
 ### Seed a project
 
-Run `linter seed` in any project, including an empty directory. The binary installs its bundled
-skills, tasks, workflows and document templates in `arch/arch.db`. Successful `linter init` and
-first workflow use also initialize these defaults. Rerunning the command preserves edits and runs.
+Run `linter init` and then `linter seed` in the project directory. Both work offline in an empty
+directory. Use `-C PATH` to select another project. Seeding installs the bundled skills, tasks,
+workflows and document templates. Rerunning `init` leaves existing data intact.
+**Rerunning `seed` replaces skills and tasks with matching bundled IDs.** Use a new ID for local
+variants. Existing workflows, templates, documents and run snapshots keep their saved contents.
+Only the setup workflow’s apply step writes the approved spec.
 
 New projects start with zero documents. Use `linter docs templates` to list templates or
 `linter docs templates goal` to see the required sections. After agreeing on a goal, save it with

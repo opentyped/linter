@@ -1,6 +1,6 @@
 //! Install portable defaults without importing any project's documents.
 use super::template::{Template, defaults};
-use anyhow::Result;
+use anyhow::{Context as _, Result, ensure};
 use rusqlite::{Connection, Transaction, params};
 
 /// Install missing document templates in the caller's transaction.
@@ -27,14 +27,11 @@ pub fn seed_in(tx: &Transaction<'_>) -> Result<Vec<String>> {
 }
 
 pub(super) fn list(db: Option<&Connection>) -> Result<Vec<Template>> {
-    if let Some(db) = db
-        && seeded(db)?
-    {
-        let mut query = db.prepare("SELECT content FROM docs_templates ORDER BY rowid")?;
-        let rows = query.query_map([], |row| row.get::<_, String>(0))?;
-        return rows.map(|row| Ok(serde_json::from_str(&row?)?)).collect();
-    }
-    Ok(Vec::from(defaults()))
+    let db = db.context("run `linter init` then `linter seed`")?;
+    ensure!(seeded(db)?, "run `linter seed` to install document templates");
+    let mut query = db.prepare("SELECT content FROM docs_templates ORDER BY rowid")?;
+    let rows = query.query_map([], |row| row.get::<_, String>(0))?;
+    rows.map(|row| Ok(serde_json::from_str(&row?)?)).collect()
 }
 
 /// Whether this database already has a project template catalog.

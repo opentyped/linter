@@ -17,6 +17,13 @@ fn project(name: &str) -> Result<PathBuf> {
         fs::remove_dir_all(&root)?;
     }
     fs::create_dir_all(&root)?;
+    assert!(stale(&root)?.is_empty());
+    assert!(!root.join("arch").exists());
+    fs::create_dir(root.join("arch"))?;
+    let mut db = Connection::open(root.join("arch/arch.db"))?;
+    let tx = db.transaction()?;
+    store::docs::seed_in(&tx)?;
+    tx.commit()?;
     Ok(root)
 }
 
@@ -34,8 +41,6 @@ fn note(file: &str, body: &str, review: &Value) -> Input {
 #[test]
 fn review_tracks_live_content_and_deleted_files() -> Result<()> {
     let root = project("docs-review")?;
-    assert!(stale(&root)?.is_empty());
-    assert!(!root.join("arch").exists());
     let file = root.join("a");
     fs::write(&file, "one")?;
     let mut input = note("a", "first", &Value::Null);

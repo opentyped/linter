@@ -150,6 +150,26 @@ impl Store {
     }
 }
 
+/// Create local storage and ignore the entire architecture directory.
+///
+/// # Errors
+/// If project storage or ignore rules cannot be prepared.
+pub fn init(root: &Path) -> Result<()> {
+    let directory = root.join("arch");
+    let path = directory.join(Store::FILE);
+    anyhow::ensure!(
+        !directory.is_symlink() && !path.is_symlink(),
+        "expected local project storage"
+    );
+    std::fs::create_dir_all(&directory)?;
+    anyhow::ensure!(!path.try_exists()? || path.is_file(), "expected a database file");
+    ignore(root)?;
+    if !path.try_exists()? {
+        Store::open(&path)?;
+    }
+    Ok(())
+}
+
 fn ignore_database(directory: &Path) -> Result<()> {
     let ignore = directory.join(".gitignore");
     match std::fs::File::create_new(ignore) {
@@ -160,5 +180,31 @@ fn ignore_database(directory: &Path) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(e.into()),
     }
+    Ok(())
+}
+
+fn ignore(root: &Path) -> Result<()> {
+    use std::{
+        fs,
+        io::{ErrorKind, Write as _},
+    };
+    let path = root.join(".gitignore");
+    anyhow::ensure!(!path.is_symlink(), "refusing symlinked .gitignore");
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    if bytes
+        .split(|b| *b == b'\n')
+        .any(|line| matches!(line.strip_suffix(b"\r").unwrap_or(line), b"/arch/" | b"arch/"))
+    {
+        return Ok(());
+    }
+    let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
+    if !bytes.is_empty() && !bytes.ends_with(b"\n") {
+        writeln!(file)?;
+    }
+    writeln!(file, "/arch/")?;
     Ok(())
 }

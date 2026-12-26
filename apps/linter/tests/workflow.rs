@@ -135,6 +135,8 @@ fn ui_and_cli_share_the_workflow() -> Result<()> {
         fs::remove_dir_all(&root)?;
     }
     git2::Repository::init(&root)?;
+    workflow::Project::init(&root)?;
+    workflow::Project::seed(&root)?;
     let mut server = Server(
         Command::new(LINTER)
             .arg("-C")

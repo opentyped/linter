@@ -55,7 +55,10 @@ impl Arch {
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let none = || {
             let place = directory.display();
-            format!("no {} in {place} or above: `linter init` writes one", Spec::FILE)
+            format!(
+                "no {} in {place} or above: run the start_new or start_existing workflow to create one",
+                Spec::FILE
+            )
         };
         Self::find(directory, cache)?.with_context(none)
     }

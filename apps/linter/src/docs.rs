@@ -19,18 +19,3 @@ pub(super) fn run(mut action: Docs, directory: &Path, json: bool) -> Result<()> 
     }
     Ok(())
 }
-
-pub(super) fn seed(directory: &Path, json: bool) -> Result<()> {
-    let added = workflow::Project::seed(directory)?;
-    let text = if json {
-        serde_json::json!({"added_templates": added}).to_string()
-    } else {
-        format!(
-            "Workflow catalog ready. Added {} document templates. {}",
-            added.len(),
-            added.join(", ")
-        )
-    };
-    io::line(&mut stdout(), text.trim_end())?;
-    Ok(())
-}

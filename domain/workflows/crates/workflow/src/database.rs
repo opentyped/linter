@@ -1,13 +1,13 @@
 use crate::setup::{APPLY, GOAL, PROPOSAL, is_setup};
 use crate::{Catalog, Run, bootstrap};
 use anyhow::{Context as _, Result, bail, ensure};
-use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, OptionalExtension as _, TransactionBehavior};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use store::Store;
+use store::docs;
 
 /// Resolve from a subdirectory without walking beyond the nearest project.
 ///
@@ -34,33 +34,48 @@ pub struct Project {
 }
 
 impl Project {
-    /// Open and seed only an uninitialized project.
+    /// Create local storage only. The first setup workflow owns the spec.
     ///
     /// # Errors
-    /// On invalid bundled definitions or inaccessible project storage.
-    pub fn open(directory: &Path) -> Result<Self> {
-        Ok(Self::prepare(directory, false)?.0)
+    /// If the root, ignore file or database cannot be prepared.
+    pub fn init(directory: &Path) -> Result<PathBuf> {
+        let directory = root(directory)?;
+        store::init(&directory)?;
+        Ok(directory)
     }
 
-    /// Initialize bundled definitions and return newly installed template IDs.
+    /// Open an existing catalog without installing defaults.
+    ///
+    /// # Errors
+    /// If the project has not been initialized and seeded.
+    pub fn open(directory: &Path) -> Result<Self> {
+        let project = Self::connect(directory)?;
+        ensure!(
+            initialized(&project.db)? && docs::seeded(&project.db)?,
+            "missing project defaults. Run `linter seed`"
+        );
+        Ok(project)
+    }
+
+    /// Replace bundled skills and tasks and return newly installed template IDs.
     ///
     /// # Errors
     /// Invalid seeds or inaccessible project storage.
     pub fn seed(directory: &Path) -> Result<Vec<String>> {
-        Ok(Self::prepare(directory, true)?.1)
+        let mut project = Self::connect(directory)?;
+        initialize(&mut project.db)
     }
 
-    fn prepare(directory: &Path, explicit: bool) -> Result<(Self, Vec<String>)> {
+    fn connect(directory: &Path) -> Result<Self> {
         let directory = root(directory)?;
-        Store::prepare(&directory.join("arch"))?;
-        let mut db = Connection::open(directory.join(arch::DATABASE))?;
+        let path = directory.join(arch::DATABASE);
+        ensure!(
+            !directory.join("arch").is_symlink() && !path.is_symlink() && path.is_file(),
+            "missing local project database. Run `linter init`"
+        );
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         db.busy_timeout(Duration::from_secs(15))?;
-        let added = if explicit || !initialized(&db)? || !store::docs::seeded(&db)? {
-            initialize(&mut db)?
-        } else {
-            Vec::new()
-        };
-        Ok((Self { db, directory }, added))
+        Ok(Self { db, directory })
     }
 
     /// Read current definitions independent of frozen runs.
@@ -173,7 +188,7 @@ fn verify_setup(directory: &Path, run: &Run, note: &str) -> Result<()> {
             note.parse::<spec::Spec>()?.finished()?;
         }
         Some(GOAL) => {
-            let goal = store::docs::read(directory, Some("goal"), None, None, None)
+            let goal = docs::read(directory, Some("goal"), None, None, None)
                 .context("save the approved project goal with docs_save before marking done")?;
             ensure!(goal["stale"] == false, "review the stale project goal in Docs");
         }
@@ -184,7 +199,7 @@ fn verify_setup(directory: &Path, run: &Run, note: &str) -> Result<()> {
 }
 
 fn verify_docs(db: &Connection, directory: &Path) -> Result<()> {
-    if let Some(doc) = store::docs::stale_in(db, directory)?.first() {
+    if let Some(doc) = docs::stale_in(db, directory)?.first() {
         bail!(
             "Document '{}' is stale after changes to {}. Review docs_read(stale=true) and update stale documents with docs_save before completing this run.",
             doc.id,
@@ -202,9 +217,10 @@ fn initialize(db: &mut Connection) -> Result<Vec<String>> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if !initialized(&tx)? {
         tx.execute_batch(include_str!("schema.sql"))?;
-        seed(&tx, bootstrap::Bootstrap::seed()?)?;
     }
-    let added = store::docs::seed_in(&tx)?;
+    seed(&tx, bootstrap::Bootstrap::seed()?)?;
+    read_catalog(&tx)?.validate()?;
+    let added = docs::seed_in(&tx)?;
     tx.commit()?;
     Ok(added)
 }
@@ -268,7 +284,11 @@ fn seed(tx: &Connection, catalog: Catalog) -> Result<()> {
         save_entry(tx, "task", &t.id, &t)?;
     }
     for w in catalog.workflows {
-        save_entry(tx, "workflow", &w.id, &w)?;
+        tx.execute(
+            "INSERT INTO workflow_definition(kind,id,content) VALUES('workflow',?1,?2)
+             ON CONFLICT(kind,id) DO NOTHING",
+            [&w.id, &serde_json::to_string(&w)?],
+        )?;
     }
     Ok(())
 }

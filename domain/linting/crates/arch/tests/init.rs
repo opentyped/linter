@@ -57,7 +57,7 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
         assert!(!place.join("arch").exists());
     }
     let none = Arch::open(&place, &cache).err().map(|error| error.to_string()).unwrap_or_default();
-    assert!(none.ends_with("`linter init` writes one"), "{none}");
+    assert!(none.ends_with("run the start_new or start_existing workflow to create one"), "{none}");
     // Who begins is told what to do with what is wrong already. What the release was built with is not fetched.
     let catalog = built(entries)?;
     assert!(Arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));

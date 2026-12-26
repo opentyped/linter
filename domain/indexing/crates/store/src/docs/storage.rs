@@ -22,14 +22,12 @@ pub(super) fn connect(root: &Path, write: bool) -> Result<Option<Connection>> {
     let directory = root.join("arch");
     let path = directory.join(Store::FILE);
     check(&directory)?;
-    let db = if write {
-        Store::prepare(&directory)?;
-        Connection::open(path)?
-    } else if path.try_exists()? {
-        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?
-    } else {
+    if !path.try_exists()? {
         return Ok(None);
-    };
+    }
+    let flags =
+        if write { OpenFlags::SQLITE_OPEN_READ_WRITE } else { OpenFlags::SQLITE_OPEN_READ_ONLY };
+    let db = Connection::open_with_flags(path, flags)?;
     db.busy_timeout(std::time::Duration::from_mins(1))?;
     Ok(Some(db))
 }

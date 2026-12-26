@@ -2,6 +2,7 @@
 
 mod docs;
 mod page;
+mod project;
 mod search;
 mod workflow;
 
@@ -33,7 +34,9 @@ struct Arguments {
 enum Task {
     #[command(flatten)]
     Command(Command),
-    /// Install bundled skills, tasks, workflows and document templates in arch/arch.db.
+    /// Create arch/arch.db and ignore /arch/ in Git. Run seed next.
+    Init,
+    /// Overwrite bundled skills and tasks by ID. Install missing workflows and templates.
     Seed,
     /// Find code, follow dependencies and manage notes.
     #[command(subcommand, version)]
@@ -69,7 +72,8 @@ impl Arguments {
         let Self { directory, json, task } = self;
         match task {
             Task::Command(command) => execute(&command, &directory, json),
-            Task::Seed => docs::seed(&directory, json).map(|()| ExitCode::SUCCESS),
+            Task::Init => project::init(&directory, json).map(|()| ExitCode::SUCCESS),
+            Task::Seed => project::seed(&directory, json).map(|()| ExitCode::SUCCESS),
             Task::Search(search) => search.run(&directory, json).map(|()| ExitCode::SUCCESS),
             Task::Docs(action) => docs::run(action, &directory, json).map(|()| ExitCode::SUCCESS),
             Task::Workflow(workflow) => workflow.run(&directory, json),
@@ -82,9 +86,6 @@ impl Arguments {
 
 fn execute(command: &Command, directory: &Path, json: bool) -> Result<ExitCode> {
     let output = command.run(directory, &Cache::locate()?)?;
-    if matches!(command, Command::Init {}) {
-        ::workflow::Project::seed(directory)?;
-    }
     let text = if json { serde_json::to_string_pretty(&output)? } else { output.to_string() };
     io::line(&mut stdout(), &text)?;
     Ok(ExitCode::from(u8::from(output.has_findings())))

@@ -18,8 +18,6 @@ are the architecture's below: these commands only ask it, and say what came of i
 Paths are as who asks writes them, from where they are: `../low/a.py` is fine, one outside the repository is an
 error, and what is said of a file names it from the root.
 
-- **init**: begins a spec where there is none, and locks it. What it names is locked first: one that cannot be had
-  stops it before any spec is written. Gives back the text it wrote.
 - **overview**: needs the lock. The layers, outermost first and as nested as the spec has them, one line each:
   `low [std]: what is general (1 files, 5 lines; uses high)`. That is its name; its paths, when they are not just
   its name; its level, when it has one; what it says it is; and, when a file is in it, how large it is. Lines are
