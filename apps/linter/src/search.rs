@@ -27,9 +27,9 @@ impl Search {
                 io::line(&mut stdout(), &format!("{} is indexed", index.root().display()))?;
             }
             Self::Watch => {
-                let index = Index::open(directory, &cache)?;
-                let watcher = Watcher::new(&index)?;
-                if !io::line(&mut stdout(), &format!("{} is watched", index.root().display()))? {
+                let watcher = Watcher::new(directory, &cache)?;
+                let ready = format!("{} is watched", watcher.root().display());
+                if !io::line(&mut stdout(), &ready)? {
                     return Ok(());
                 }
                 let changed = || Ok(io::line(&mut stdout(), "the code changed, and is indexed")?);

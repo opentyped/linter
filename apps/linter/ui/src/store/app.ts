@@ -1,23 +1,26 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useMemo, useState } from "react";
 import type { Resource } from "@/_components/status";
 export const ProjectVersion = createContext(0);
 
 export function useResource<T>(
-  loadData: () => Promise<T>,
+  loadData: (signal: AbortSignal) => Promise<T>,
   version: number,
   enabled = true,
   lifetime: "project" | "session" = "project",
 ): Resource<T> {
-  const [state, set] = useState<Resource<T> & { version: number }>();
-  const cached = lifetime === "session" && state?.data !== undefined;
+  // Returning to a page starts a new read even if the project version is unchanged.
+  const request = useMemo(() => ({ loadData, version, enabled }), [loadData, version, enabled]);
+  const [state, set] = useState<Resource<T> & { request: typeof request }>();
+  const cached =
+    lifetime === "session" && state?.request.loadData === loadData && state.data !== undefined;
   useEffect(() => {
-    if (!enabled || cached) return;
-    let live = true;
+    if (!request.enabled || cached) return;
+    const controller = new AbortController();
     const finish = (result: Resource<T>) => {
-      if (live) set({ ...result, version });
+      if (!controller.signal.aborted) set({ ...result, request });
     };
     const timer = window.setTimeout(() => {
-      void loadData().then(
+      void request.loadData(controller.signal).then(
         (data) => {
           finish({ data });
         },
@@ -27,9 +30,9 @@ export function useResource<T>(
       );
     }, 0);
     return () => {
-      clearTimeout(timer);
-      live = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [loadData, version, enabled, cached]);
-  return enabled && state && (cached || state.version === version) ? state : {};
+  }, [request, cached]);
+  return enabled && state && (cached || state.request === request) ? state : {};
 }

@@ -23,6 +23,7 @@ serde_json.workspace = true
 source.workspace = true
 sqlite-vec.workspace = true
 strum.workspace = true
+tempfile.workspace = true
 text.workspace = true
 utoipa.workspace = true
 

@@ -14,12 +14,14 @@ pub enum Question {
     WorkflowStart(Start),
     /// Resume by run number. Returns the request, prior results, blockers, current assignment, delegation guidance and frozen lessons. Omit run for latest.
     WorkflowStatus {
-        /// Run number.
+        /// Positive run number.
+        #[schemars(range(min = 1))]
         run: Option<i64>,
     },
     /// Update only the current position and receive the next assignment. Never mark unsupported work done. Approval is for the person.
     WorkflowMark {
-        /// Run number.
+        /// Positive run number.
+        #[schemars(range(min = 1))]
         run: i64,
         /// One-based occurrence returned by status.
         position: usize,

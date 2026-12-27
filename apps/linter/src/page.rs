@@ -4,10 +4,15 @@
 mod api;
 mod assets;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 pub(crate) use api::openapi;
 use download::Cache;
-use std::{io::stdout, net::Ipv4Addr, path::Path};
+use error::Error;
+use std::{
+    io::{Error as IoError, ErrorKind, stdout},
+    net::Ipv4Addr,
+    path::Path,
+};
 use tokio::net::TcpListener;
 
 pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16) -> Result<()> {
@@ -15,13 +20,26 @@ pub(crate) fn serve(directory: &Path, cache: &Cache, port: u16) -> Result<()> {
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
             .await
-            .with_context(|| format!("port {port}"))?;
+            .map_err(|cause| bind_error(port, cause))?;
         let port = listener.local_addr()?.port();
         let router = api::router(root, cache.clone(), port)?;
         io::line(&mut stdout(), &format!("http://localhost:{port}"))?;
         axum::serve(listener, router).await?;
         Ok(())
     })
+}
+
+fn bind_error(port: u16, cause: IoError) -> Error {
+    match cause.kind() {
+        ErrorKind::AddrInUse if port != 0 => Error::unavailable(format!(
+            "port {port} is in use. Run `linter ui --port 0` to choose a free port"
+        )),
+        ErrorKind::PermissionDenied => {
+            Error::permission_denied(format!("permission denied opening UI port {port}"))
+        }
+        _ => Error::unavailable(format!("cannot start the local UI on port {port}")),
+    }
+    .caused_by(cause)
 }
 
 #[cfg(test)]

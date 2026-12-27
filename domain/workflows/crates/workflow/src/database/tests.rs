@@ -120,6 +120,8 @@ fn legacy_setup_recovers_operations_without_rewriting_the_snapshot() -> Result<(
     }
     let original = stored.to_string();
     db.execute("UPDATE workflow_run SET content=?1 WHERE id=1", [&original])?;
+    assert_eq!(history::pending_setup(db)?, Some(1));
+    assert!(!schema::indexed(db)?);
     let restored = project.status(Some(1))?;
     assert_eq!(restored.items[0].operation.as_deref(), Some("interview"));
     assert!(!restored.marks().contains(&crate::Progress::Skipped));
@@ -139,5 +141,27 @@ fn confirmation_cannot_finish_an_ordinary_assignment() -> Result<()> {
         .context("completed ordinary task")?;
     assert_eq!(Error::from(error).kind, Kind::FailedPrecondition);
     assert_eq!(project.status(Some(1))?.brief(), before);
+    Ok(())
+}
+
+#[test]
+fn foreign_database_is_not_a_seed_target() -> Result<()> {
+    use std::fs;
+    let root = std::env::temp_dir().join(format!("workflow-foreign-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    fs::create_dir(root.join("arch"))?;
+    let path = root.join(arch::DATABASE);
+    Connection::open(&path)?.execute_batch("CREATE TABLE private(data TEXT)")?;
+    let original = fs::read(&path)?;
+    let opened = Project::open(&root).map(drop);
+    let seeded = Project::seed(&root).map(drop);
+    let after = fs::read(&path)?;
+    fs::remove_dir_all(root)?;
+    for result in [opened, seeded] {
+        let failure = Error::from(result.unwrap_err());
+        assert_eq!(failure.kind, Kind::FailedPrecondition);
+        assert!(!failure.message.contains("seed") && !failure.message.contains("private"));
+    }
+    assert_eq!(original, after);
     Ok(())
 }

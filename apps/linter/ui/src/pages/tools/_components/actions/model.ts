@@ -2,9 +2,9 @@ import type { Item, Run } from "@/_components/studio/model";
 
 export type Submit = (args: Record<string, unknown>) => void;
 export type FormProps = { submit: Submit };
+export type Controls = FormProps & { clear: () => void; revision: number };
 export type StepProps = FormProps & { run: Run; item: Item };
 export const catalogRead = "catalog_read";
-export const workflowsLink = "#/workflows";
 
 export function workflowAction(name: string) {
   if (!name.startsWith("workflow_")) return;

@@ -7,7 +7,17 @@ use std::io::{ErrorKind, Result, Write};
 ///
 /// When `out` fails to take it for any other reason than that its reader is gone.
 pub fn line(out: &mut impl Write, text: &str) -> Result<bool> {
-    match writeln!(out, "{}", text.trim_end()) {
+    written(writeln!(out, "{}", text.trim_end()))
+}
+
+/// Returns false when the reader closed a result stream early.
+/// Prompts that require delivery must propagate the original write error.
+///
+/// # Errors
+///
+/// Returns every write failure except a broken pipe.
+pub fn written(result: Result<()>) -> Result<bool> {
+    match result {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(false),
         Err(error) => Err(error),

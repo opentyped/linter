@@ -449,3 +449,145 @@ fn watches_while_others_write() -> Result<()> {
     assert!(is_busy && said.contains("changed"), "{said}");
     Ok(())
 }
+
+#[test]
+fn outline_explains_how_to_start_a_working_tree() -> Result<()> {
+    let project = TempDir::new()?;
+    let place = project.path();
+    write(place.join("bank.py"), BANK)?;
+    let output = search().current_dir(place).args(["--json", "outline", "bank.py"]).output()?;
+    assert!(!output.status.success());
+    let failure: Value = serde_json::from_slice(&output.stderr)?;
+    assert_eq!(failure["kind"], "failed_precondition");
+    assert!(failure["message"].as_str().is_some_and(|message| message.contains("git init")));
+    assert!(!place.join(".git").exists());
+
+    Repository::init(place)?;
+    assert!(ask(place, &["outline", "bank.py"])?.contains("save"));
+    Ok(())
+}
+
+#[test]
+fn bare_repository_needs_a_checkout() -> Result<()> {
+    let project = TempDir::new()?;
+    Repository::init_bare(project.path())?;
+    let output = search().current_dir(project.path()).args(["--json", "outline", "."]).output()?;
+    assert!(!output.status.success());
+    let failure: Value = serde_json::from_slice(&output.stderr)?;
+    assert_eq!(failure["kind"], "failed_precondition");
+    assert!(failure["message"].as_str().is_some_and(|message| message.contains("checkout")));
+    Ok(())
+}
+
+#[test]
+fn broken_worktree_link_does_not_suggest_initializing_again() -> Result<()> {
+    let project = TempDir::new()?;
+    write(project.path().join(".git"), "gitdir: missing\n")?;
+    let output = search().current_dir(project.path()).args(["--json", "outline", "."]).output()?;
+    assert!(!output.status.success());
+    let failure: Value = serde_json::from_slice(&output.stderr)?;
+    assert_eq!(failure["kind"], "failed_precondition");
+    let message = failure["message"].as_str().context("missing message")?;
+    assert!(message.contains(".git") && !message.contains("git init"));
+    Ok(())
+}
+
+#[test]
+fn project_commands_reject_invalid_directories_consistently() -> Result<()> {
+    let project = repository("search-root")?;
+    write(project.path().join("private.ts"), "export function main() {}")?;
+    for (path, kind) in [
+        ("private-missing", "not_found"),
+        ("private.ts", "invalid_argument"),
+        ("private.ts/child", "invalid_argument"),
+    ] {
+        let mut expected = None;
+        for command in [&["search", "outline", "main.ts"][..], &["init"], &["check"], &["seed"]] {
+            let output = Command::new(super::LINTER)
+                .current_dir(project.path())
+                .args(["--json", "-C", path])
+                .args(command)
+                .output()?;
+            assert!(!output.status.success(), "{path}");
+            let failure: Value = serde_json::from_slice(&output.stderr)?;
+            assert_eq!(failure["kind"], kind, "{command:?}: {failure}");
+            let message = failure["message"].as_str().context("missing message")?;
+            assert!(message.contains("directory") && !message.contains("private"), "{message}");
+            assert_eq!(expected.get_or_insert_with(|| failure.clone()), &failure);
+        }
+    }
+    assert!(!project.path().join("arch").exists());
+    Ok(())
+}
+
+fn replace_storage(root: &Path) -> Result<()> {
+    rename(root.join("arch"), root.join(".git/previous"))?;
+    workflow::Project::init(root)?;
+    Ok(())
+}
+
+fn stored_symbol(directory: &Path, expected: &str, absent: &str) -> Result<()> {
+    let store = store::Store::open(&directory.join("arch.db"))?;
+    assert_eq!(store.declarations().get_named(expected)?.path, "bank.py");
+    assert!(store.declarations().find_by_name(absent, 1)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn reused_index_writes_only_the_current_database() -> Result<()> {
+    use index::Index;
+    use std::sync::Arc;
+    let project = repository("replace-index")?;
+    let root = project.path();
+    workflow::Project::init(root)?;
+    write(root.join("bank.py"), "def before(): pass")?;
+    let cache = Cache::locate()?;
+    let first = Arc::new(Index::open(root, &cache)?);
+    workflow::Project::seed(root)?;
+    let (same, published) = Index::open_or_refresh(root, &cache, Some(Arc::clone(&first)))?;
+    assert!(!published);
+    assert!(Arc::ptr_eq(&first, &same));
+    replace_storage(root)?;
+    let stale = first.refresh().err().context("a moved database must reject refresh")?;
+    assert_eq!(stale.downcast_ref::<error::Error>().map(|e| e.kind), Some(error::Kind::Aborted));
+    drop(first);
+    let (next, published) = Index::open_or_refresh(root, &cache, Some(same))?;
+    assert!(published);
+    stored_symbol(&root.join("arch"), "before", "after")?;
+    write(root.join("bank.py"), "def after(): pass")?;
+    next.refresh()?;
+    stored_symbol(&root.join("arch"), "after", "before")?;
+    stored_symbol(&root.join(".git/previous"), "before", "after")
+}
+
+#[test]
+fn watch_switches_to_the_replacement_database() -> Result<()> {
+    let project = repository("replace-watch")?;
+    let root = project.path();
+    workflow::Project::init(root)?;
+    write(root.join("bank.py"), "def before(): pass")?;
+    let watch = Background::start(search().arg("-C").arg(root).arg("watch"))?;
+    assert!(watch.line()?.ends_with("is watched"));
+    replace_storage(root)?;
+    assert!(watch.line()?.contains("changed"));
+    stored_symbol(&root.join("arch"), "before", "after")?;
+    write(root.join("bank.py"), "def after(): pass")?;
+    assert!(watch.line()?.contains("changed"));
+    stored_symbol(&root.join("arch"), "after", "before")?;
+    stored_symbol(&root.join(".git/previous"), "before", "after")
+}
+
+#[test]
+fn watch_adopts_project_storage_after_init() -> Result<()> {
+    let project = repository("init-watch")?;
+    let root = project.path();
+    write(root.join("bank.py"), "def before(): pass")?;
+    let watch = Background::start(
+        search().env("XDG_CACHE_HOME", isolated_cache(root)?).arg("-C").arg(root).arg("watch"),
+    )?;
+    assert!(watch.line()?.ends_with("is watched"));
+    assert!(!root.join("arch").exists());
+    workflow::Project::init(root)?;
+    assert!(watch.line()?.contains("changed"));
+    stored_symbol(&root.join("arch"), "before", "after")
+}

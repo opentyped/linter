@@ -4,6 +4,9 @@ use std::io::{self, ErrorKind};
 use anyhow::Error;
 use error::{Error as Failure, Kind};
 
+/// Stable diagnostic reason when no architecture specification was found.
+pub const MISSING_SPEC: &str = "missing_spec";
+
 /// A spec mistake is already a caller-facing diagnostic with a line number.
 #[must_use]
 pub fn invalid_spec(mistake: spec::Mistake) -> Error {

@@ -27,6 +27,9 @@ pub enum Docs {
     },
     /// Create or update Markdown in arch/arch.db. Read the template with `docs_templates_read` first. Review changed files before revising a stale document.
     #[serde(rename = "docs_save")]
+    #[command(
+        about = "Read UTF-8 Markdown from stdin. See linter docs templates <id> for required sections and limits."
+    )]
     Save(Input),
     /// List Markdown templates or read one by id for its starter, sections and link requirements.
     #[serde(rename = "docs_templates_read")]
@@ -38,25 +41,17 @@ pub enum Docs {
 }
 
 impl Docs {
-    /// Resolve the repository and run one operation.
+    /// Run one operation against a resolved project root.
     ///
     /// # Errors
     /// Reject invalid templates, unsafe file paths, conflicting edits and storage errors.
-    pub fn answer(self, directory: &Path) -> Result<Value> {
+    pub fn answer(self, root: &Path) -> Result<Value> {
         match self {
-            Self::Read { id, path, stale, package } => docs::read(
-                &workflow::root(directory)?,
-                id.as_deref(),
-                path.as_deref(),
-                stale,
-                package.as_deref(),
-            ),
-            Self::Save(input) => {
-                Ok(serde_json::to_value(docs::save(&workflow::root(directory)?, input)?)?)
+            Self::Read { id, path, stale, package } => {
+                docs::read(root, id.as_deref(), path.as_deref(), stale, package.as_deref())
             }
-            Self::TemplatesRead { id } => {
-                docs::templates(&workflow::root(directory)?, id.as_deref())
-            }
+            Self::Save(input) => Ok(serde_json::to_value(docs::save(root, input)?)?),
+            Self::TemplatesRead { id } => docs::templates(root, id.as_deref()),
         }
     }
 }

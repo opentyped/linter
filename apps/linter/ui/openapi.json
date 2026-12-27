@@ -2826,7 +2826,8 @@
           "run": {
             "type": "integer",
             "format": "int64",
-            "description": "Approved setup run."
+            "description": "Approved setup run.",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -2852,6 +2853,9 @@
           },
           "project": {
             "type": "string"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/Setup"
           },
           "spec": {
             "type": "string"
@@ -3502,18 +3506,23 @@
               "items": false,
               "prefixItems": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 4294967295,
+                  "minimum": 1
                 },
                 {
                   "type": "boolean"
                 }
               ],
+              "description": "Source index, destination index, reference count and declaration resolution flag.",
               "maxItems": 4,
               "minItems": 4
             }
@@ -3540,7 +3549,8 @@
           },
           "run": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "minimum": 1
           },
           "status": {
             "$ref": "#/components/schemas/Progress"
@@ -3858,6 +3868,68 @@
       },
       "SelectionResponse": {
         "$ref": "#/components/schemas/CodePage"
+      },
+      "Setup": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "commands",
+              "overwrite",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "terminal"
+                ]
+              },
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "overwrite": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "start"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "resume"
+                ]
+              },
+              "run": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ]
       },
       "Skill": {
         "type": "object",

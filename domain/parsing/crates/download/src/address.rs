@@ -30,9 +30,12 @@ impl Address {
     /// When it does not answer in time, or answers too much.
     pub fn fetch(&self) -> Result<Vec<u8>> {
         let request = ureq::get(&self.0).config().timeout_global(Some(PATIENCE)).build();
-        let mut response = request.call().with_context(|| format!("downloading {self}"))?;
+        let mut response = request
+            .call()
+            .map_err(download_error)
+            .with_context(|| format!("downloading {self}"))?;
         let body = response.body_mut().with_config().limit(LIMIT);
-        body.read_to_vec().with_context(|| format!("downloading {self}"))
+        body.read_to_vec().map_err(download_error).with_context(|| format!("downloading {self}"))
     }
 
     /// What it answered as `sha256`: as `cache` keeps it, or fetched again, and kept, where it does
@@ -56,6 +59,20 @@ impl Address {
         cache.keep(&bytes)?;
         Ok(bytes)
     }
+}
+
+fn download_error(cause: ureq::Error) -> Error {
+    use error::Kind;
+    use ureq::Error::{BodyExceedsLimit, StatusCode, Timeout};
+    let (kind, message) = match cause {
+        StatusCode(401 | 403) => (Kind::PermissionDenied, "access to the download was denied"),
+        StatusCode(404 | 410) => (Kind::NotFound, "download not found"),
+        StatusCode(408 | 504) | Timeout(_) => (Kind::DeadlineExceeded, "download timed out"),
+        StatusCode(429) => (Kind::ResourceExhausted, "download rate limit reached"),
+        BodyExceedsLimit(_) => (Kind::ResourceExhausted, "download exceeds the size limit"),
+        _ => (Kind::Unavailable, "download failed. Check network access and retry."),
+    };
+    Error::new(cause).context(kind.message(message))
 }
 
 /// An `https://` URL.
@@ -84,6 +101,24 @@ mod tests {
 
     use super::Address;
     use crate::Cache;
+
+    #[test]
+    fn download_failures_keep_the_driver_private() {
+        use error::{Error, Kind};
+        use ureq::Error::{BodyExceedsLimit, HostNotFound, StatusCode};
+        for (cause, expected) in [
+            (StatusCode(403), Kind::PermissionDenied),
+            (StatusCode(404), Kind::NotFound),
+            (StatusCode(504), Kind::DeadlineExceeded),
+            (StatusCode(429), Kind::ResourceExhausted),
+            (BodyExceedsLimit(1), Kind::ResourceExhausted),
+            (HostNotFound, Kind::Unavailable),
+        ] {
+            let failure = Error::from(super::download_error(cause).context("private-url"));
+            assert_eq!(failure.kind, expected);
+            assert!(!failure.message.contains("private"));
+        }
+    }
 
     /// What an address answers that is not the SHA-256 asked is refused, and not kept; what is, is kept.
     #[test]

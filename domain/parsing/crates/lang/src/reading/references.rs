@@ -46,7 +46,12 @@ fn used(
     let (extended, receivers) =
         (matches.spans(Capture::Implements), matches.spans(Capture::Receiver));
     let reference = |(role, one, node): (Role, &Match, Node)| {
-        let (name, arity) = written(modules, text, one, node);
+        let (name, arity) = if role == Role::Method {
+            let count = one.get(Capture::Arguments).map(argument_count);
+            (Name { text: text.text(node).to_owned(), member: None, rooted: false }, count)
+        } else {
+            written(modules, text, one, node)
+        };
         let start = start(role, one.bytes(node), &extended, &receivers);
         let (declaration, point) = (declarations.around(node), point(node));
         Reference { declaration, point, name, role, start, arity }
@@ -130,4 +135,9 @@ fn runs<'t>(text: Text, tokens: Node<'t>, joint: &str) -> Vec<Vec<Node<'t>>> {
     }
     runs.push(run);
     runs
+}
+
+fn argument_count(arguments: Node) -> usize {
+    let mut cursor = arguments.walk();
+    arguments.named_children(&mut cursor).filter(|node| !node.is_extra()).count()
 }

@@ -77,7 +77,9 @@ line numbers. `line` gives its first line. Read any `notice` and pass `next` as 
 Use `code_search(query="entrypoint")` for conventional program starts. Add a package
 name or set `within` to narrow results. Use a qualified name such as `Level::Entrypoint`
 for an exact declaration. Keyword and structural search work offline. Running
-`linter search init` adds embedding matches.
+`linter search init` adds embedding matches. If a model file disappears, the next search uses words
+and code structure. Restore the model with `linter search init`. The running server picks it up
+on the next search.
 
 Skills owns lessons and groups. Workflows owns tasks, workflow definitions and runs.
 Use `catalog_read` before `catalog_save` to edit definitions for future runs.
@@ -101,11 +103,13 @@ For a type mismatch, look for the top-level field and its declared type. For exa
 `docs_read` reports `stale` with `expected boolean or null` if given a string.
 For array items, the field includes the zero-based index, such as `files[1]`.
 The UI shows the public message and each distinct field correction. A rejected document save keeps the draft.
-Values in `details.metadata` are strings. Each reason below includes the indicated metadata key. Private causes stay on the server.
+Values in `details.metadata` are strings. Private causes stay on the server.
 
 | `reason` | HTTP and kind | Recovery |
 | --- | --- | --- |
 | `package_reader` | 422 `failed_precondition` | Restore the package reader for `details.metadata.language` and retry the query. |
+| `empty_history` | 404 `not_found` | No runs exist. Choose a workflow before calling `workflow_start`. |
+| `missing_run` | 404 `not_found` | Check `details.metadata.run` and the project directory. If `latest` is present, inspect that run with `workflow_status` before deciding which run to use. |
 | `stale_position` | 409 `aborted` | Read `workflow_status` for `details.metadata.run` and review `details.metadata.expected`. |
 | `already_active` | 409 `aborted` | Read `workflow_status` for `details.metadata.run` before continuing the active step. |
 | `run_complete` | 422 `failed_precondition` | Inspect the final checklist for `details.metadata.run`. Further marks are rejected. |
@@ -157,6 +161,13 @@ explicit file links and package members.
 
 Browse **Docs → Templates**, call `docs_templates_read()` or run `linter docs templates`.
 For one template use `docs_templates_read(id="process")` or `linter docs templates process`.
+`linter docs save` reads UTF-8 Markdown from standard input. The template's `max_chars`
+counts Unicode scalar values, including line breaks. Invalid input leaves the saved revision intact.
+Redirecting `linter docs read goal > goal.md` preserves the stored Markdown exactly, including
+trailing spaces and line endings. Redirected `docs save` output follows the same rule.
+The browser editor preserves existing line endings. New lines use the first line ending in the
+loaded Markdown, or LF when it has none.
+
 A note covers exactly one file. For structured templates, start with the title and fill
 each required section in order. Fenced code counts as content. Fence markers alone
 leave a section empty, and headings inside code never start sections.
@@ -186,11 +197,24 @@ curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.
 
 Two binaries ship together. `linter` provides the CLI and web UI. `mcp` serves tools to agents.
 
+Run these commands from your project root. Code search and linting use Git to list files.
+For a new project, run `git init` first. You can search before your first commit.
+
 ```sh
 linter init                 # create arch/arch.db and ignore /arch/ in Git
 linter seed                 # install bundled definitions and templates
-linter workflow start start_new   # use start_existing for a project with source
 ```
+
+Run `linter ui` and open the printed address. If port 4600 is busy, run `linter ui --port 0`
+to use a free port. Choose **Existing project** or **New project**,
+describe the goal in **Run request**, and select **Start run**. If setup is already underway,
+**Resume setup** opens that interview. Bookmark the run URL to return to it directly.
+
+For terminal setup, run `linter workflow start start_existing` for existing code or
+`linter workflow start start_new` for an empty project.
+
+If setup is interrupted, run `linter check`. When the spec is missing, it shows the next setup command
+or the run number to resume with `linter workflow status <run>`. This check leaves the project unchanged.
 
 Follow the interview and approve the proposed rules before applying them. Once the spec is locked:
 
@@ -215,6 +239,14 @@ linter search notes src
 
 In GitHub Actions: `- uses: opentyped/linter@v0.2.0`
 
+### Building the CLI and MCP server
+
+Run `cargo apps` when switching between development and integration tests. It builds
+`target/debug/linter`, `target/debug/mcp` and the three `run` test executables without running them.
+Including the integration tests keeps the WebAssembly dependency features aligned with
+`cargo test --workspace --locked`. A binaries-only build is cheaper for a clean checkout
+if you won’t run tests.
+
 ### Running architecture tests
 
 The native binaries share one Wasmtime engine configuration. Grammars use core WASM.
@@ -227,7 +259,7 @@ Switching the selected packages can change dependency features and rebuild Wasmt
 
 Build the WASM modules with `cargo modules --locked` before running
 `cargo test --workspace --locked`. The `arch` crate links one integration runner.
-Use `cargo test -p arch --test run rules::` for rule examples or replace `rules::`
+Use `cargo test --workspace --locked --test run rules::` for rule examples or replace `rules::`
 with a suite such as `manifests::`. Register each new sibling module in
 `domain/linting/crates/arch/tests/run.rs`.
 
@@ -243,9 +275,21 @@ Select it to trace its dependencies and consumers. The map uses Canvas 2D and do
 
 ### Refreshing the UI
 
-**Refresh project** retries failed tool and template requests on the current page.
-Loaded definitions stay cached while their view is mounted. Refresh preserves the tool filter
+Returning to a page waits for a fresh map and issue report when those reads were inactive.
+The UI cancels superseded reads and ignores late responses. Loaded tool and template definitions
+stay cached while their view is mounted. Refresh preserves the tool filter
 and a document draft’s undo history. Replacing the text with a different version resets undo.
+
+In **Tools**, refreshing a workflow keeps the selected run number. If it disappears, choose another
+run or refresh after restoring it. Only **Latest run** asks for status without a run number.
+
+In **Workflows** and **Tools → workflow_mark**, unsent notes and proposals survive a run refresh
+or a switch to another run and back. If the step or its saved evidence changes, expand **Unsaved note**
+to copy the earlier text. Leaving the page, switching tools or reloading the browser drops drafts.
+
+The UI uses React Router hash links. Selecting a document, layer or workflow replaces the
+current history entry so Back returns to the previous page. Run `npm --prefix apps/linter/ui run format`
+to apply Prettier and `npm --prefix apps/linter/ui run check` to verify the UI.
 
 ### Local HTTP API
 
@@ -296,11 +340,13 @@ The next history request rebuilds just that run’s summary. No reseeding is nee
 Export the contract from the repository root after a change.
 
 ```sh
-cargo run --quiet --locked -p linter -- openapi > apps/linter/ui/openapi.json
 npm --prefix apps/linter/ui ci
+npm --prefix apps/linter/ui run contract
 npm --prefix apps/linter/ui run build
 ```
 
+The contract command builds the CLI, validates its output and generates the client before replacing
+`openapi.json`. Regular UI builds use the checked-in JSON without invoking Cargo.
 Commit the JSON with the Rust change. The workspace tests compare it with a fresh export. The UI build
 generates TypeScript types and a runtime lookup from `x-error-statuses`. Change the mapping
 in Rust’s `Kind::http_status` and refresh the export. If the error body is unusable, the UI
@@ -316,7 +362,7 @@ Use `plan` for a proposal or `review` for a read-only refactor assessment.
 linter workflow list
 linter workflow start NAME [REQUEST] [--mode review|plan|full]
 linter workflow feature REQUEST
-linter workflow status [RUN]
+linter workflow status [RUN]  # omit RUN for the latest, supply a positive ID for a specific run
 linter workflow mark RUN POSITION STATUS [NOTE]
 linter workflow approve RUN POSITION
 linter workflow apply RUN
@@ -342,6 +388,9 @@ Only a person can approve the exact setup proposal in the UI or with `approve`. 
 ## Local state
 
 `linter init` adds `/arch/` to the project’s `.gitignore`. Git keeps tracking previously committed files.
+If the new rule would hide unrelated files in `arch/`, initialization stops before changing the ignore
+file or creating the database. Move those files first, or add `/arch/` yourself if the entire directory
+should stay local.
 Back up `arch/arch.spec` and the local SQLite database `arch/arch.db`
 before cleaning or moving a checkout. Rebuilding the index cannot recover documents, workflow edits,
 runs, locks or accepted findings. Each missing lock or acceptance record falls back to its

@@ -4,7 +4,7 @@ use anyhow::Result;
 use rusqlite::Connection;
 use sea_query::{Expr, ExprTrait as _, Func, Iden, Order, Query};
 
-use super::{Digest, Encoder, TextMap};
+use super::{Digest, DigestMap, Encoder};
 use crate::{
     code::{Declaration, DeclarationColumn, FileColumn},
     database::{fill, rows, run},
@@ -52,29 +52,41 @@ impl Vectors<'_> {
         rows(self.on, &query, |row| Declaration::read(row, 0))
     }
 
-    /// Has there be one of each of `texts`, by what `encoder` makes, and of no text a declaration no longer
-    /// has: those it made before are kept, and it is given only the others.
-    pub(crate) fn update(&self, encoder: &impl Encoder, texts: &TextMap) -> Result<()> {
+    /// Prune on every snapshot. Only the active encoder can replace a different model.
+    pub(crate) fn update(
+        &self,
+        encoder: Option<&impl Encoder>,
+        documents: &DigestMap<'_>,
+    ) -> Result<()> {
+        self.forget(encoder.map(Encoder::name))?;
+        let Some(encoder) = encoder else { return Ok(()) };
         let model = encoder.name();
-        self.forget(model)?;
         let kept =
             Query::select().column(EmbeddingColumn::Digest).from(EmbeddingColumn::Table).take();
         let kept: HashSet<Digest> = rows(self.on, &kept, |row| row.get(0))?.into_iter().collect();
-        let (digests, new): (Vec<Digest>, Vec<String>) = texts
+        let (digests, new): (Vec<Digest>, Vec<String>) = documents
+            .missing(&kept)
             .into_iter()
-            .filter(|(digest, _)| !kept.contains(*digest))
-            .map(|(digest, text)| (*digest, (*text).to_owned()))
+            .map(|(digest, text)| (digest, text.to_owned()))
             .unzip();
+        if new.is_empty() {
+            return Ok(());
+        }
+        let vectors = encoder.vectors(&new);
+        anyhow::ensure!(
+            vectors.len() == new.len(),
+            error::Error::internal("unexpected number of search vectors")
+        );
         let row = |(digest, vector): (Digest, Vec<f32>)| {
             [digest.into(), model.into(), bytes(&vector).into()]
         };
         let columns = [EmbeddingColumn::Digest, EmbeddingColumn::Model, EmbeddingColumn::Vector];
-        let made = digests.into_iter().zip(encoder.vectors(&new));
+        let made = digests.into_iter().zip(vectors);
         fill(self.on, EmbeddingColumn::Table, columns, made.map(row))
     }
 
-    /// Forgets those another model than `model` made, and those of a text no declaration has.
-    fn forget(&self, model: &str) -> Result<()> {
+    /// A missing encoder leaves the model of each surviving vector unchanged.
+    fn forget(&self, model: Option<&str>) -> Result<()> {
         let digest = || Expr::col((DeclarationColumn::Table, DeclarationColumn::Digest));
         let there = Query::select()
             .expr(digest())
@@ -82,8 +94,11 @@ impl Vectors<'_> {
             .and_where(digest().is_not_null())
             .take();
         let gone = Expr::col(EmbeddingColumn::Digest).not_in_subquery(there);
-        let other = Expr::col(EmbeddingColumn::Model).ne(model);
-        run(self.on, Query::delete().from_table(EmbeddingColumn::Table).and_where(other.or(gone)))
+        let discard = match model {
+            Some(active) => gone.or(Expr::col(EmbeddingColumn::Model).ne(active)),
+            None => gone,
+        };
+        run(self.on, Query::delete().from_table(EmbeddingColumn::Table).and_where(discard))
     }
 }
 

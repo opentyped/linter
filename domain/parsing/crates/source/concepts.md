@@ -42,6 +42,9 @@ Each entry gives what it is, what it alone answers for, what it holds, what it c
   `read(entries, root, cache)` selects embedded definitions in order and reuses grammars by definition
   path. It reloads package readers, discovers packages and tests, and parses current files on every call.
   A failed read leaves the previous grammars available for retry.
+  `grammar_module` identifies a missing, inaccessible or unverified module. `grammar_definition`
+  identifies a parser or query that fails to initialize after loading the bytes. Both report the
+  language and keep driver diagnostics private.
 - **`Languages`** holds ordered languages and package readers for one read. `reading(path)` selects the
   first match. Duplicate names fail. `load` accepts custom definitions and `builtin` selects embedded
   definitions. Both require the same engine as `Code::read`. Remote modules require a SHA-256 pin.

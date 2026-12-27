@@ -25,7 +25,12 @@ pub(super) enum Inquiry {
 
 impl Inquiry {
     pub(super) fn answer(self, root: &Path, cache: &Cache) -> Result<String> {
-        let run = |command: Command| command.run(root, cache).map(|s| s.to_string());
+        let run = |command: Command| {
+            command
+                .run(root, cache)
+                .map(|s| s.to_string())
+                .map_err(|error| workflow::guide_setup(root, error))
+        };
         match self {
             Self::Dependencies { path } => run(Command::Dependencies { path }),
             Self::Overview { path: Some(path) } => run(Command::Place { path }),

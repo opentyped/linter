@@ -14,11 +14,13 @@ function wrap(left: string, right = left): Command {
   return (view) => {
     if (view.state.readOnly) return false;
     const { from, to } = view.state.selection.main;
-    const text = view.state.sliceDoc(from, to);
     const anchor = from + left.length;
     view.dispatch({
-      changes: { from, to, insert: left + text + right },
-      selection: { anchor, head: anchor + text.length },
+      changes: [
+        { from, insert: left },
+        { from: to, insert: right },
+      ],
+      selection: { anchor, head: anchor + (to - from) },
       scrollIntoView: true,
       userEvent: "input.format",
     });

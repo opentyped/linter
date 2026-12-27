@@ -217,6 +217,13 @@ fn shows_it_as_a_page() -> Result<()> {
     let server = Server::start(place)?;
     let map = server.get("/map.json", None, 200)?;
     assert_eq!(map["layers"], serde_json::json!(["low", "high"]));
+    let files = map["files"].as_array().context("missing map files")?;
+    let index =
+        |path: &str| files.iter().position(|file| file["path"] == path).context("missing file");
+    let caller = index("low/a.py")?;
+    let target = index("high/b.py")?;
+    // One import and one call resolve to the same declaration.
+    assert_eq!(map["ties"], serde_json::json!([[caller, target, 2, true]]));
     let denied = server.get("/map.json", Some("elsewhere.example"), 403)?;
     assert_eq!(denied["kind"], "permission_denied");
     Ok(())

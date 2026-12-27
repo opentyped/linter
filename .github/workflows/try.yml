@@ -16,14 +16,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel]
+        on: [ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15]
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
-      - run: |
+      - name: Use an empty home and cache without a checkout
+        run: |
+          home=$(mktemp -d)
+          echo "HOME=$home" >> "$GITHUB_ENV"
+          echo "XDG_CACHE_HOME=$home/.cache" >> "$GITHUB_ENV"
+      - name: Install the published binaries
+        shell: bash
+        run: |
           curl -fsSL "https://github.com/opentyped/linter/releases/download/$LINTER_VERSION/install.sh" | sh
         env: { LINTER_VERSION: "${{ inputs.version }}" }
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Verify the installed versions
+        env: { LINTER_VERSION: "${{ inputs.version }}" }
+        run: |
+          for program in linter mcp; do
+            test "$(command -v "$program")" = "$HOME/.local/bin/$program"
+            test "$("$program" --version)" = "$program ${LINTER_VERSION#v}"
+          done
       - run: |
           mkdir -p shop/src/domain shop/src/db && cd shop && git init -q
           echo '{ "name": "shop" }' > package.json
@@ -51,4 +65,3 @@ jobs:
           linter search init
           linter search find all | grep -q "src/domain/order.ts"
           linter workflow list | grep -q refactor
-          mcp --version

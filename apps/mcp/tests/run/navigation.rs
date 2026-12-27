@@ -234,3 +234,125 @@ fn switching_projects_preserves_isolation_and_recovers_after_failure() -> Result
     assert_eq!(agent.reply(expand, &args(&first))?, initial);
     Ok(())
 }
+
+#[test]
+fn rust_caller_follows_a_redirected_inline_export() -> Result<()> {
+    let place = super::empty_repository("inline-redirect")?;
+    write(place.join("Cargo.toml"), "[package]\nname='demo'\nversion='0.1.0'\nedition='2024'\n")?;
+    let src = place.join("src");
+    std::fs::create_dir(&src)?;
+    write(src.join("first.rs"), "pub fn leaf() -> u8 { 1 }\n")?;
+    write(src.join("other.rs"), "pub fn leaf() -> u8 { 2 }\n")?;
+    write(src.join("caller.rs"), "pub fn read() -> u8 { crate::raw::leaf() }\n")?;
+    let mut agent = Agent::at(&place)?;
+    for (module, value) in [("first", 1), ("other", 2), ("first", 1)] {
+        let export = format!(
+            "mod first; mod other; mod caller;\npub mod raw {{ pub use crate::{module}::leaf; }}\n"
+        );
+        write(src.join("lib.rs"), export)?;
+        let args = json!({"targets":["src/caller.rs:1"],"depth":1});
+        let page = agent.reply("code_expand", &args)?;
+        let dependency = item(&page, "dependency")?;
+        assert_eq!(dependency["target"], format!("src/{module}.rs:1"), "{page}");
+        assert_eq!(dependency["source"], format!("pub fn leaf() -> u8 {{ {value} }}"));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn anywhere_rechecks_the_search_root_before_reusing_an_index() -> Result<()> {
+    use std::{fs::remove_file, os::unix::fs::symlink};
+
+    let first = made("search-root-first")?;
+    let second = made("search-root-second")?;
+    let link = super::empty_repository("search-root-link")?.join("current");
+    let body = "def charge(): return 42";
+    write(second.join("bank.py"), body)?;
+    let mut agent =
+        Agent::start(std::process::Command::new(env!("CARGO_BIN_EXE_mcp")).arg("--anywhere"))?;
+    let args = json!({"directory": link, "targets": ["bank.py:1"]});
+    let expand = "code_expand";
+    symlink(&first, &link)?;
+    let initial = agent.reply(expand, &args)?;
+    remove_file(&link)?;
+    symlink(&second, &link)?;
+    let other = agent.reply(expand, &args)?;
+    assert_eq!(item(&other, "selected")?["source"], body);
+    remove_file(&link)?;
+    for kind in ["not_found", "invalid_argument"] {
+        if kind == "invalid_argument" {
+            write(&link, "file")?;
+        }
+        let (text, failed) = agent.call(expand, &args)?;
+        assert!(failed, "{text}");
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["kind"], kind, "{error}");
+        let message = error["message"].as_str().context("missing message")?;
+        assert!(
+            message.contains("directory") && !message.contains("search-root-link"),
+            "{message}"
+        );
+    }
+    remove_file(&link)?;
+    symlink(&first, &link)?;
+    assert_eq!(agent.reply(expand, &args)?, initial);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn live_tools_refuse_linked_storage_and_recover() -> Result<()> {
+    let place = made("linked-storage")?;
+    let mut agent = Agent::at(&place)?;
+    let args = json!({"targets":["bank.py"]});
+    let before = agent.reply("code_outline", &args)?;
+    let journal = place.join("arch/arch.db-journal");
+    std::os::unix::fs::symlink(place.join(".git/private-target"), &journal)?;
+    for (name, input) in
+        [("code_outline", &args), ("docs_read", &json!({})), ("workflow_status", &json!({}))]
+    {
+        let (text, failed) = agent.call(name, input)?;
+        assert!(failed, "{name}");
+        assert_eq!(
+            serde_json::from_str::<Value>(&text)?["kind"],
+            "permission_denied",
+            "{name}: {text}"
+        );
+        assert!(!text.contains("private-target"));
+    }
+    std::fs::remove_file(journal)?;
+    assert_eq!(agent.reply("code_outline", &args)?, before);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "requires the optional embedding model installed with linter search init"]
+fn search_observes_model_eviction_and_restoration() -> Result<()> {
+    use std::{
+        fs::{create_dir_all, remove_file},
+        os::unix::fs::symlink,
+        process::Command,
+    };
+    let place = made("model-eviction")?;
+    let cache = place.join(".git/cache");
+    let local = cache.join("opentyped/linter");
+    create_dir_all(&local)?;
+    let blobs = download::Cache::locate()?.directory().join("content-v2");
+    let link = local.join("content-v2");
+    symlink(&blobs, &link)?;
+    let mut agent = Agent::start(
+        Command::new(env!("CARGO_BIN_EXE_mcp")).arg("-C").arg(&place).env("XDG_CACHE_HOME", &cache),
+    )?;
+    let args = json!({"query":"calculate billing cost"});
+    let first = agent.reply("code_search", &args)?;
+    assert!(!first["files"].as_array().context("files")?.is_empty());
+    remove_file(&link)?;
+    let offline = agent.reply("code_search", &args)?;
+    assert_eq!(offline["files"], json!([]));
+    assert!(!link.exists());
+    symlink(&blobs, &link)?;
+    assert_eq!(agent.reply("code_search", &args)?, first);
+    Ok(())
+}

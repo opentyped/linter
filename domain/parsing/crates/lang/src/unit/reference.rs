@@ -20,7 +20,7 @@ pub struct Reference {
     pub role: Role,
     /// Where looking it up starts.
     pub start: Start,
-    /// How many generic arguments it is written with, where the language tells `Wallet<T>` from
+    /// For a method call, the number of value arguments. Otherwise how many generic arguments it is written with, where the language tells `Wallet<T>` from
     /// `Wallet`.
     pub arity: Option<usize>,
 }
@@ -44,6 +44,8 @@ pub enum Role {
     Member,
     /// That, or a value when the type has no such member.
     MemberOrValue,
+    /// An unqualified method invocation, eligible for static imports.
+    Method,
 }
 
 /// Where looking a name up starts, from the declaration it is in.

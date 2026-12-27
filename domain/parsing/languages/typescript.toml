@@ -122,8 +122,20 @@ text = '''
 (method_definition return_type: (type_annotation (_) @returns))
 (method_signature return_type: (type_annotation (_) @returns))
 (abstract_method_signature return_type: (type_annotation (_) @returns))
-(arrow_function return_type: (type_annotation (_) @returns))
-(function_expression return_type: (type_annotation (_) @returns))
+; Inline callbacks have no declaration. Bind each return to its declared variable,
+; class field or default export so it cannot overwrite an enclosing signature.
+(variable_declarator value: [
+  (arrow_function return_type: (type_annotation (_) @returns))
+  (function_expression return_type: (type_annotation (_) @returns))
+]) @of
+(public_field_definition value: [
+  (arrow_function return_type: (type_annotation (_) @returns))
+  (function_expression return_type: (type_annotation (_) @returns))
+]) @of
+(export_statement "default" value: [
+  (arrow_function return_type: (type_annotation (_) @returns))
+  (function_expression return_type: (type_annotation (_) @returns))
+] @of)
 (function_declaration parameters: (formal_parameters (_ pattern: (_) @name type: (type_annotation (_) @type)?) @param))
 (function_declaration parameters: (formal_parameters (required_parameter type: (type_annotation [(type_identifier) @param.of (nested_type_identifier) @param.of (generic_type name: (_) @param.of)]) !value) @param))
 (function_declaration return_type: (type_annotation [(type_identifier) @returns.of (nested_type_identifier) @returns.of (generic_type name: (_) @returns.of)]))

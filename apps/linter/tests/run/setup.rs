@@ -139,6 +139,7 @@ fn apply_spec(api: &Api<'_>, root: &Path, id: i64, spec: &str) -> Result<()> {
     assert!(!root.join("arch/arch.spec").exists());
     let before = api.ask("GET", "architecture", &Value::Null, 200)?;
     assert_eq!(before["locked"], false);
+    assert_eq!(before["setup"], json!({"action":"resume","run":id}));
     assert_eq!(before["spec"], "");
     let applied = api.ask("POST", "run/apply", &json!({"run":id}), 200)?;
     assert_eq!(applied["id"], id);
@@ -147,5 +148,35 @@ fn apply_spec(api: &Api<'_>, root: &Path, id: i64, spec: &str) -> Result<()> {
     let architecture = api.ask("GET", "architecture", &Value::Null, 200)?;
     assert_eq!(architecture["spec"], spec);
     assert_eq!(architecture["locked"], true);
+    assert!(architecture.get("setup").is_none());
+    Ok(())
+}
+
+#[test]
+fn architecture_tracks_setup_without_creating_storage_or_runs() -> Result<()> {
+    let directory = super::repository("setup-read")?;
+    let root = directory.path();
+    let server = super::http::Server::start(root)?;
+    let api = server.api();
+    let setup = || -> Result<Value> {
+        Ok(api.ask("GET", "architecture", &Value::Null, 200)?["setup"].clone())
+    };
+    assert_eq!(
+        setup()?,
+        json!({"action":"terminal","overwrite":false,"commands":["linter init","linter seed"]})
+    );
+    assert!(!root.join("arch").exists());
+    workflow::Project::init(root)?;
+    assert_eq!(setup()?, json!({"action":"terminal","overwrite":false,"commands":["linter seed"]}));
+    workflow::Project::seed(root)?;
+    assert_eq!(setup()?, json!({"action":"start"}));
+    let mut project = workflow::Project::open(root)?;
+    assert!(project.runs()?.is_empty());
+    project.delete("workflow", "start_new")?;
+    assert_eq!(setup()?, json!({"action":"terminal","overwrite":true,"commands":["linter seed"]}));
+    let run = project.start("start_existing", "Adopt".into(), "full".into())?;
+    project.start("refactor", "Review".into(), "full".into())?;
+    assert_eq!(setup()?, json!({"action":"resume","run":run.id}));
+    assert_eq!(project.runs()?.len(), 2);
     Ok(())
 }

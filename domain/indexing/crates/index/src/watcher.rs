@@ -1,5 +1,6 @@
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel},
     time::{Duration, Instant},
 };
@@ -8,14 +9,16 @@ use anyhow::{Result, ensure};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 
 use crate::{Index, storage::Storage};
+use download::Cache;
+use source::Root;
 
 const QUIET: Duration = Duration::from_millis(200);
 const LIMIT: Duration = Duration::from_secs(1);
 const POLL: Duration = Duration::from_secs(2);
 
 /// Keeps a repository index current while a listener is interested.
-pub struct Watcher<'a> {
-    index: &'a Index,
+pub struct Watcher {
+    index: Index,
     source: Source,
     changes: Receiver<Instant>,
 }
@@ -25,18 +28,18 @@ enum Source {
     Timer { _sender: SyncSender<Instant> },
 }
 
-impl<'a> Watcher<'a> {
-    /// Watches the repository of `index`, refreshing periodically if native startup fails.
+impl Watcher {
+    /// Register before the first snapshot so an edit during startup wakes the watcher.
     ///
     /// # Errors
     ///
     /// When the repository directory is no longer accessible.
-    pub fn new(index: &'a Index) -> Result<Self> {
-        let root = &index.root.directory;
+    pub fn new(directory: &Path, cache: &Cache) -> Result<Self> {
+        let root = Root::repository(directory, Storage::has_arch)?.directory;
         let (sender, changes) = sync_channel(1);
-        let report = notifications(root.clone(), index.storage.clone(), sender.clone());
+        let report = notifications(root.clone(), sender.clone());
         let native = recommended_watcher(report).and_then(|mut watcher| {
-            watcher.watch(root, RecursiveMode::Recursive)?;
+            watcher.watch(&root, RecursiveMode::Recursive)?;
             Ok(watcher)
         });
         let source = match native {
@@ -46,7 +49,18 @@ impl<'a> Watcher<'a> {
                 Source::Timer { _sender: sender }
             }
         };
+        let index = Index::open(directory, cache)?;
+        ensure!(
+            index.root() == root,
+            error::Error::aborted("The watched project moved during startup")
+        );
         Ok(Self { index, source, changes })
+    }
+
+    /// The indexed project under observation.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        self.index.root()
     }
 
     /// Notify `listener` after each published snapshot until it returns false or the watch closes.
@@ -55,31 +69,35 @@ impl<'a> Watcher<'a> {
     /// # Errors
     ///
     /// When the code cannot be read, or `listener` fails.
-    pub fn run(&self, mut listener: impl FnMut() -> Result<bool>) -> Result<()> {
-        loop {
-            let pending = match self.index.refresh() {
-                Ok(published) => {
+    pub fn run(self, mut listener: impl FnMut() -> Result<bool>) -> Result<()> {
+        let Self { index, source, changes } = self;
+        let directory = index.root.here.clone();
+        let cache = index.cache.clone();
+        let mut recent = Some(Arc::new(index));
+        let mut pending = source.wait(&changes);
+        while pending {
+            pending = match Index::open_or_refresh(&directory, &cache, recent.take()) {
+                Ok((index, published)) => {
+                    recent = Some(index);
                     if published && !listener()? {
                         return Ok(());
                     }
-                    self.wait()
+                    source.wait(&changes)
                 }
-                Err(error) if interrupted(&error) => retry(&self.changes),
+                Err(error) if interrupted(&error) => retry(&changes),
                 Err(error) => return Err(error),
             };
-            if !pending {
-                return Ok(());
-            }
         }
+        Ok(())
     }
+}
 
-    fn wait(&self) -> bool {
-        match self.source {
-            Source::Native { .. } => {
-                self.changes.recv().is_ok_and(|first| settle(&self.changes, first))
-            }
-            Source::Timer { .. } => {
-                !matches!(self.changes.recv_timeout(POLL), Err(RecvTimeoutError::Disconnected))
+impl Source {
+    fn wait(&self, changes: &Receiver<Instant>) -> bool {
+        match self {
+            Self::Native { .. } => changes.recv().is_ok_and(|first| settle(changes, first)),
+            Self::Timer { .. } => {
+                !matches!(changes.recv_timeout(POLL), Err(RecvTimeoutError::Disconnected))
             }
         }
     }
@@ -90,26 +108,33 @@ fn retry(changes: &Receiver<Instant>) -> bool {
     settle(changes, first)
 }
 
-fn notifications(
-    root: PathBuf,
-    storage: Storage,
-    sender: SyncSender<Instant>,
-) -> impl Fn(notify::Result<Event>) {
+fn notifications(root: PathBuf, sender: SyncSender<Instant>) -> impl Fn(notify::Result<Event>) {
     move |event: notify::Result<Event>| {
-        if event.map_or(true, |event| relevant(&root, &storage, &event)) {
+        if event.map_or(true, |event| relevant(&root, &event)) {
             // Full means a whole-tree refresh is pending. Disconnected means the watcher stopped.
             let _pending_or_closed = sender.try_send(Instant::now());
         }
     }
 }
 
-fn relevant(root: &Path, storage: &Storage, event: &Event) -> bool {
+fn relevant(root: &Path, event: &Event) -> bool {
     event.need_rescan()
         || event.paths.is_empty()
         || event.paths.iter().any(|path| {
             let inside = path.strip_prefix(root).unwrap_or(path);
-            !inside.starts_with(".git") && !storage.holds(inside)
+            !inside.starts_with(".git")
+                && (!store::local::is_internal(inside) || replaced(inside, event))
         })
+}
+
+/// A replacement changes the active connection. Ordinary writes and WAL updates do not.
+fn replaced(path: &Path, event: &Event) -> bool {
+    use notify::{EventKind, event::ModifyKind};
+    path.ends_with(store::Store::FILE)
+        && matches!(
+            event.kind,
+            EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+        )
 }
 
 fn interrupted(error: &anyhow::Error) -> bool {
@@ -136,28 +161,40 @@ mod tests {
     #[test]
     fn rescan_overrides_missing_or_ignored_paths() {
         let root = Path::new("repo");
-        let storage = Storage::arch(root);
         let rescan = Event::default().set_flag(Flag::Rescan);
-        assert!(relevant(root, &storage, &rescan));
-        assert!(relevant(root, &storage, &rescan.add_path(root.join(".git/index"))));
-        assert!(relevant(root, &storage, &Event::default()));
+        assert!(relevant(root, &rescan));
+        assert!(relevant(root, &rescan.add_path(root.join(".git/index"))));
+        assert!(relevant(root, &Event::default()));
     }
 
     #[test]
     fn a_file_sharing_the_database_prefix_still_wakes_the_watcher() {
         let root = Path::new("repo");
-        let storage = Storage::arch(root);
-        let changed = |file| relevant(root, &storage, &Event::default().add_path(root.join(file)));
+        let changed = |file| relevant(root, &Event::default().add_path(root.join(file)));
         assert!(changed("arch/arch.db_helpers.py"));
         assert!(!changed("arch/arch.db.apply"));
         assert!(!changed("arch/arch.db.proposal.53.tmp"));
     }
 
     #[test]
+    fn database_replacement_wakes_watch_but_wal_updates_do_not() {
+        use notify::{
+            EventKind,
+            event::{ModifyKind, RenameMode},
+        };
+        let root = Path::new("repo");
+        let renamed = Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
+        let modified = Event::new(EventKind::Modify(ModifyKind::Any));
+        assert!(relevant(root, &renamed.clone().add_path(root.join("arch/arch.db"))));
+        assert!(!relevant(root, &renamed.add_path(root.join("arch/arch.db-wal"))));
+        assert!(!relevant(root, &modified.add_path(root.join("arch/arch.db"))));
+    }
+
+    #[test]
     fn a_burst_leaves_one_pending_refresh_and_edits_can_wake_the_next() -> Result<()> {
         let root = Path::new("repo");
         let (sender, changes) = sync_channel(1);
-        let report = notifications(root.to_owned(), Storage::arch(root), sender);
+        let report = notifications(root.to_owned(), sender);
         let ignored = Event::default()
             .add_path(root.join(".git/index"))
             .add_path(root.join("arch/arch.db-wal"));

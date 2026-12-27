@@ -1,6 +1,7 @@
 // linter:allow-file once -- openapi-fetch checks the server route literals against generated paths
 import createClient from "openapi-fetch";
 import { ApiError } from "./error";
+import { MAP, PROBLEMS } from "./routes";
 // linter:allow resolved -- npm generates these declarations from openapi.json before tsc
 import type { components, operations, paths } from "./generated";
 
@@ -26,14 +27,12 @@ async function responseBody<T>(
   return data;
 }
 
-export const OPENAPI = "/openapi.json" satisfies keyof paths;
-export const MAP = "/map.json";
-export const PROBLEMS = "/problems.json";
-// openapi-fetch's Readable widens each tie tuple to (number | boolean)[].
-export const getMap = () => responseBody(client.GET(MAP)) as Promise<Schema["Map"]>;
-export const getProblems = () => responseBody(client.GET(PROBLEMS));
-export const getArchitecture = () => responseBody(client.GET("/api/architecture"));
-export const listTools = () => responseBody(client.GET("/api/tools"));
+export const getMap = (signal: AbortSignal) => responseBody(client.GET(MAP, { signal }));
+export const getProblems = (signal: AbortSignal) => responseBody(client.GET(PROBLEMS, { signal }));
+export const getArchitecture = (signal: AbortSignal) =>
+  responseBody(client.GET("/api/architecture", { signal }));
+export const listTools = (signal: AbortSignal) =>
+  responseBody(client.GET("/api/tools", { signal }));
 export const getCatalog = () => responseBody(client.GET("/api/catalog"));
 
 export const listRuns = () => responseBody(client.GET("/api/runs"));
@@ -69,7 +68,8 @@ export const applyRun = (body: Schema["Apply"]) =>
 
 export const catalogSave = "catalog_save";
 export const listDocs = () => responseBody(client.GET("/api/docs"));
-export const listTemplates = () => responseBody(client.GET("/api/templates"));
+export const listTemplates = (signal: AbortSignal) =>
+  responseBody(client.GET("/api/templates", { signal }));
 export const getDoc = (id: string) =>
   responseBody(client.GET("/api/docs/{id}", { params: { path: { id } } }));
 export const putDoc = (body: Schema["DocsPutRequest"]) =>

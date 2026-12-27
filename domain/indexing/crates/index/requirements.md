@@ -26,6 +26,9 @@ search command, the agent's tool server, the architects' command and the archite
   A directory `arch/` of other things (`arch/arm/notes.txt`) is no place for it, and nothing is written there.
 - To begin (`init`), the index is kept in `arch/`, and the model is fetched first: when it cannot be, there is no
   index. Otherwise nothing is fetched: meaning is searched only when all three parts are in the cache.
+  A running server must switch to word search when a part disappears, even after loading the model.
+  A corrupted part detected during loading must report how to repair the cache. Never retry over the
+  network during a query.
 - Beside its index it writes a `.gitignore` that hides it from Git, unless there is one: that one stays as it is.
   Beside those it writes nothing there.
 - The index is no file of the code, also where Git was not told so: `files arch` lists `arch/.gitignore` and

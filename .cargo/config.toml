@@ -4,5 +4,7 @@ jobs = 4
 build-dir = "target/work"
 
 [alias]
+# Share the integration suites' dependency features and linked binaries.
+apps = "build --locked --workspace --bins --test run"
 # Every rule and pack, as the WASM modules arch.spec and domain/parsing/languages name.
 modules = "build --release --target wasm32-wasip2 -p rule-* -p pack-*"

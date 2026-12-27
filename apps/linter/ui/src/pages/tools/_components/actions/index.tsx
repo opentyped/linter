@@ -3,37 +3,41 @@ import { useState } from "react";
 import Alert from "@mui/material/Alert";
 import LinearProgress from "@mui/material/LinearProgress";
 import { catalogSave, rawTool, type Tool } from "@/api/http";
-import { catalogRead, workflowAction, type Submit } from "./model";
+import { catalogRead, workflowAction, type Controls, type Submit } from "./model";
 import { Definition, Inspect, Lookup, isInspection } from "./forms";
-import { useRejectedMark } from "@/_components/studio/recovery";
+import { Drafts, useProgress } from "@/_components/studio/recovery";
 import { Workflow } from "./workflow";
 import { Output } from "./output";
 
-function Fields({ name, submit, revision }: { name: string; submit: Submit; revision: number }) {
+function Fields({ name, ...controls }: Controls & { name: string }) {
+  const { submit } = controls;
   if (isInspection(name)) return <Inspect {...{ name, submit }} />;
   if (name === catalogRead) return <Lookup submit={submit} />;
   if (name === catalogSave) return <Definition submit={submit} />;
   const action = workflowAction(name);
-  if (action) return <Workflow name={action} {...{ submit, revision }} />;
+  if (action) return <Workflow name={action} {...controls} />;
   return <Alert severity="warning">Unsupported tool</Alert>;
 }
 
-export function Actions({ tool }: { tool: Tool }) {
-  return <Runner key={tool.name} tool={tool} />;
-}
-function Runner({ tool }: { tool: Tool }) {
-  const { notice, recover } = useRejectedMark();
+export function Actions({ tool, onProjectChange }: { tool: Tool; onProjectChange: () => void }) {
+  const { notice, recover, drafts } = useProgress();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<string>();
   const [revision, refresh] = useState(0);
-  async function send(args: Record<string, unknown>) {
-    setBusy(true);
+  function clear() {
     setError("");
     setResult(undefined);
+  }
+  async function send(args: Record<string, unknown>) {
+    setBusy(true);
+    clear();
     try {
       setResult(await rawTool(tool.name, args));
-      refresh((n) => n + 1);
+      const action = workflowAction(tool.name);
+      if (action === "mark") drafts.submitted(args);
+      if (action === "apply" || action === "start" || tool.name === catalogSave) onProjectChange();
+      if (action !== "status") refresh((n) => n + 1);
     } catch (reason) {
       if (workflowAction(tool.name) === "mark" && recover(reason, args)) refresh((n) => n + 1);
       else setError(String(reason));
@@ -49,7 +53,9 @@ function Runner({ tool }: { tool: Tool }) {
       <S.Runner inert={busy}>
         <h3>{tool.name}</h3>
         <p>{tool.description}</p>
-        <Fields name={tool.name} {...{ submit, revision }} />
+        <Drafts.Provider value={drafts}>
+          <Fields name={tool.name} {...{ submit, revision, clear }} />
+        </Drafts.Provider>
       </S.Runner>
       <S.Runner aria-live="polite">
         <h3>Result</h3>

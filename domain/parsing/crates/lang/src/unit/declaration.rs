@@ -186,6 +186,12 @@ impl Default for Test {
 /// What a declaration says beside its name, as written.
 #[derive(Clone, Debug, Default)]
 pub struct Signature {
+    /// Whether this method can be called without a receiver.
+    pub is_static: bool,
+    /// Whether this method is explicitly private.
+    pub private: bool,
+    /// Whether the final parameter accepts a variable number of arguments.
+    pub variadic: bool,
     /// What it takes, the receiver left out.
     pub params: Vec<Param>,
     /// What it returns, or the type of a field.

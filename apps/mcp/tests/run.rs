@@ -147,6 +147,9 @@ fn only_the_public_contract_is_offered() -> Result<()> {
             tools.iter().find(|t| t["name"] == name).with_context(|| format!("no {name}"))?;
         assert!(tool["description"].as_str().is_some_and(|s| !s.is_empty()), "{tool}");
         let args = tool["inputSchema"]["properties"].as_object().context("no fields")?;
+        if let Some(run) = args.get("run") {
+            assert_eq!(run["minimum"].as_f64(), Some(1.0), "{name}: {run}");
+        }
         let mut keys: Vec<_> = args.keys().map(String::as_str).collect();
         keys.sort_unstable();
         assert_eq!(keys.join(" "), fields, "{name}");

@@ -11,7 +11,8 @@ use super::run;
 const SQL: &str = include_str!("../schema.sql");
 
 /// Current index tables, including the FTS table whose shadow tables `SQLite` manages.
-const INDEX: [&str; 6] = ["file", "declaration", "reference", "mention", "fingerprint", "posting"];
+const INDEX: [&str; 6] =
+    ["file", super::ownership::DECLARATION, "reference", "mention", "fingerprint", "posting"];
 
 /// These two are rebuilt too, but their rows come along.
 const SURVIVORS: [&str; 2] = ["embedding", "note"];

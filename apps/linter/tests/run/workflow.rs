@@ -105,6 +105,11 @@ fn docs(api: &Api<'_>, root: &Path) -> Result<()> {
     let read = json!({"id":doc["id"]});
     api.ask("PUT", "docs/testing/other", &doc, 400)?;
     missing_file(api, encoded, &doc)?;
+    let mut oversized = doc.clone();
+    oversized["body"] = json!("😀".repeat(2001));
+    let error = api.ask("PUT", encoded, &oversized, 400)?;
+    assert_eq!(error["details"]["fields"][0]["field"], "body");
+    assert_eq!(error, api.ask("POST", "tools/docs_save", &oversized, 400)?);
     let saved = api.ask("PUT", encoded, &doc, 200)?;
     assert_eq!(saved["body"], doc["body"]);
     assert_eq!(api.ask("GET", path, &Value::Null, 200)?, saved);
@@ -148,7 +153,7 @@ fn openapi(api: &Api<'_>) -> Result<()> {
     ensure!(export.status.success(), "{}", String::from_utf8_lossy(&export.stderr));
     ensure!(
         export.stdout == fs::read("ui/openapi.json")?,
-        "UI contract is stale. From the repository root, run target/debug/linter openapi > apps/linter/ui/openapi.json"
+        "UI contract is stale. From the repository root, run npm --prefix apps/linter/ui run contract"
     );
     let document = api.send("GET", "/openapi.json", &Value::Null, 200)?;
     assert_eq!(document, serde_json::from_slice::<Value>(&export.stdout)?);
@@ -158,6 +163,9 @@ fn openapi(api: &Api<'_>) -> Result<()> {
     assert_eq!(statuses.len(), kinds.len());
     for kind in kinds {
         assert_eq!(statuses[kind.as_str()], kind.http_status());
+    }
+    for request in ["Apply", "Mark"] {
+        assert_eq!(document["components"]["schemas"][request]["properties"]["run"]["minimum"], 1);
     }
     let schema = &document["components"]["schemas"]["Error"];
     assert!(schema["properties"]["reason"].is_object());
@@ -438,6 +446,20 @@ fn custom_approval_never_looks_like_an_ordinary_task() -> Result<()> {
     let text = String::from_utf8(cli.stdout)?;
     assert!(text.contains("linter workflow mark 1 1 <blocked|active>"), "{text}");
     assert!(text.contains("linter workflow approve 1 1"), "{text}");
+    let (reader, writer) = std::io::pipe()?;
+    drop(reader);
+    let (input, mut reply) = std::io::pipe()?;
+    std::io::Write::write_all(&mut reply, b"approve\n")?;
+    drop(reply);
+    let result = Command::new(LINTER)
+        .arg("-C")
+        .arg(root)
+        .args(["workflow", "approve", "1", "1"])
+        .stdin(input)
+        .stdout(writer)
+        .output()?;
+    assert_eq!(result.status.code(), Some(2));
+    assert_eq!(api.ask("GET", "runs/1", &Value::Null, 200)?, run);
     let mark = json!({"run":run["id"],"position":1,"status":"done","note":"Reviewed"});
     api.ask("POST", "tools/workflow_mark", &mark, 403)?;
     let completed = api.ask("POST", "run/mark", &mark, 200)?;
@@ -464,5 +486,44 @@ fn process_documents_match_the_editor_examples() -> Result<()> {
         }
     }
     assert!(failures.is_empty(), "{failures:?}");
+    Ok(())
+}
+
+#[test]
+fn missing_run_diagnostics_match_on_the_cli_and_http() -> Result<()> {
+    let directory = repository("missing-run")?;
+    let root = directory.path();
+    workflow::Project::init(root)?;
+    workflow::Project::seed(root)?;
+    let server = Server::start(root)?;
+    let api = server.api();
+    let cli = |id: &str| -> Result<Value> {
+        let output = Command::new(LINTER)
+            .current_dir(root)
+            .args(["--json", "workflow", "status", id])
+            .output()?;
+        assert_eq!(output.status.code(), Some(2));
+        Ok(serde_json::from_slice(&output.stderr)?)
+    };
+    let missing = cli("42")?;
+    assert_eq!(missing["reason"], "missing_run");
+    assert_eq!(missing["details"]["metadata"], json!({"run":"42"}));
+    invalid_field(&cli("0")?, "run");
+    let run = api.ask("POST", "run/start", &json!({"name":"design","request":"Project"}), 200)?;
+    let missing = cli("42")?;
+    assert_eq!(missing["details"]["metadata"]["latest"], "1");
+    assert_eq!(api.ask("GET", "runs/42", &Value::Null, 404)?, missing);
+    for route in ["run/apply", "run/mark"] {
+        let body = |run| {
+            if route == "run/apply" {
+                json!({"run":run})
+            } else {
+                json!({"run":run,"position":1,"status":"active","note":""})
+            }
+        };
+        assert_eq!(api.ask("POST", route, &body(42), 404)?, missing);
+        invalid_field(&api.ask("POST", route, &body(0), 400)?, "run");
+    }
+    assert_eq!(api.ask("GET", "runs/1", &Value::Null, 200)?, run);
     Ok(())
 }

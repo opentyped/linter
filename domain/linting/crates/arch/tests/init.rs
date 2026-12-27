@@ -56,8 +56,8 @@ fn nothing_is_left_of_a_beginning_that_failed() -> Result<()> {
         assert!(refused.is_some_and(|error| error.starts_with("downloading")));
         assert!(!place.join("arch").exists());
     }
-    let none = Arch::open(&place, &cache).err().map(|error| error.to_string()).unwrap_or_default();
-    assert!(none.ends_with("run the start_new or start_existing workflow to create one"), "{none}");
+    let none = Arch::open(&place, &cache).err().map(error::Error::from);
+    assert_eq!(none.as_ref().and_then(|e| e.reason.as_deref()), Some(arch::MISSING_SPEC));
     // Who begins is told what to do with what is wrong already. What the release was built with is not fetched.
     let catalog = built(entries)?;
     assert!(Arch::init(&place, &catalog, &cache)?.text().contains("`linter accept`"));

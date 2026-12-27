@@ -1,10 +1,10 @@
 //! Project storage paths, initialization and files excluded from indexing.
 use crate::Store;
-use anyhow::Result;
+use crate::database::path::DATABASE_FILES;
+pub use crate::database::path::inspect;
+use anyhow::{Result, ensure};
+use error::Error;
 use std::path::{Path, PathBuf};
-
-pub(crate) const DATABASE_FILES: [&str; 4] =
-    [Store::FILE, "arch.db-wal", "arch.db-shm", "arch.db-journal"];
 
 /// Local workflow lock beside the database.
 pub const APPLY_LOCK: &str = "arch.db.apply";
@@ -48,11 +48,7 @@ pub fn cached(root: &Path, cache: &Path) -> PathBuf {
 /// # Errors
 /// On a symlinked database or inaccessible directory.
 pub fn prepare(directory: &Path) -> Result<()> {
-    anyhow::ensure!(
-        !directory.is_symlink() && !directory.join(Store::FILE).is_symlink(),
-        "expected local database at {}",
-        directory.display()
-    );
+    inspect(directory)?;
     std::fs::create_dir_all(directory)?;
     ignore_database(directory)
 }
@@ -63,19 +59,29 @@ pub fn prepare(directory: &Path) -> Result<()> {
 /// If project storage or ignore rules cannot be prepared.
 pub fn init(root: &Path, cache: Option<&Path>) -> Result<()> {
     let directory = root.join("arch");
-    let path = directory.join(Store::FILE);
-    anyhow::ensure!(
-        !directory.is_symlink() && !path.is_symlink(),
-        "expected local project storage"
-    );
-    std::fs::create_dir_all(&directory)?;
-    anyhow::ensure!(!path.try_exists()? || path.is_file(), "expected a database file");
+    let exists = inspect(&directory)?.is_some();
+    let previous = cache.map(|base| cached(root, base));
+    if exists {
+        check_existing(&directory.join(Store::FILE))?;
+    } else if let Some(source) = &previous
+        && inspect(source)?.is_some()
+    {
+        check_existing(&source.join(Store::FILE))?;
+    }
     ignore(root)?;
-    if !path.try_exists()? {
-        let previous = cache.map(|base| cached(root, base));
+    if !exists {
+        std::fs::create_dir_all(&directory)?;
         Store::open_in(&directory, previous.as_deref())?;
     }
     Ok(())
+}
+
+/// Check existing storage without creating tables or changing its journal.
+fn check_existing(path: &Path) -> Result<()> {
+    let db =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(crate::database_error)?;
+    crate::check_database(&db)
 }
 
 fn ignore_database(directory: &Path) -> Result<()> {
@@ -83,7 +89,11 @@ fn ignore_database(directory: &Path) -> Result<()> {
     match std::fs::File::create_new(ignore) {
         Ok(mut file) => {
             use std::io::Write as _;
-            writeln!(file, "/.gitignore\n/{}*", Store::FILE)?;
+            writeln!(file, "/.gitignore")?;
+            for name in DATABASE_FILES.into_iter().chain([APPLY_LOCK]) {
+                writeln!(file, "/{name}")?;
+            }
+            writeln!(file, "/{DRAFT}[1-9]*.tmp")?;
         }
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(e.into()),
@@ -97,22 +107,70 @@ fn ignore(root: &Path) -> Result<()> {
         io::{ErrorKind, Write as _},
     };
     let path = root.join(".gitignore");
-    anyhow::ensure!(!path.is_symlink(), "refusing symlinked .gitignore");
+    if let Ok(metadata) = path.symlink_metadata() {
+        ensure!(!metadata.is_symlink(), Error::permission_denied("refusing symlinked .gitignore"));
+        ensure!(
+            metadata.is_file(),
+            Error::failed_precondition("expected a regular .gitignore file")
+        );
+    }
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    if bytes
-        .split(|b| *b == b'\n')
-        .any(|line| matches!(line.strip_suffix(b"\r").unwrap_or(line), b"/arch/" | b"arch/"))
-    {
+    let directory = root.join("arch");
+    if already_ignored(root, &bytes)? {
         return Ok(());
     }
+    ensure!(
+        dedicated(&directory)?,
+        Error::failed_precondition(
+            "Ignoring arch/ would hide unrelated files. Move them or explicitly ignore /arch/ before running linter init."
+        )
+    );
     let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
     if !bytes.is_empty() && !bytes.ends_with(b"\n") {
         writeln!(file)?;
     }
     writeln!(file, "/arch/")?;
     Ok(())
+}
+
+fn already_ignored(root: &Path, rules: &[u8]) -> Result<bool> {
+    let mut lines = rules
+        .split(|byte| *byte == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
+        .filter(|line| !line.is_empty() && !line.starts_with(b"#"));
+    let directory_rule = |line: &[u8]| matches!(line, b"/arch/" | b"arch/");
+    if lines.clone().next_back().is_some_and(directory_rule) {
+        return Ok(true);
+    }
+    // A private Git exclude must not substitute for a rule in the project.
+    if lines.any(directory_rule)
+        && let Ok(repository) = source::Repository::open(root)
+    {
+        return repository.ignores(&root.join("arch"));
+    }
+    Ok(false)
+}
+
+fn dedicated(directory: &Path) -> Result<bool> {
+    if !directory.try_exists()? {
+        return Ok(true);
+    }
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let configuration = matches!(
+            name.to_str(),
+            Some("arch.spec" | "arch.lock" | "arch.accepted" | ".gitignore")
+        );
+        if !entry.file_type()?.is_file()
+            || (!configuration && !is_internal(&Path::new("arch").join(name)))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

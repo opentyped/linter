@@ -6,9 +6,28 @@ import { clusters } from "./cluster";
 
 const NONE = "no layer";
 
-/** The repository as it is now; an error is what is wrong with its spec. */
-export async function load(): Promise<Repo> {
-  const { ties, files: told, layers, ...rest } = await getMap();
+function unsigned(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+// openapi-fetch widens tuples to arrays. Check the positions against the generated type.
+function dependency(row: unknown[]): Schema["Map"]["ties"][number] {
+  if (!Array.isArray(row) || row.length !== 4) throw new Error("Invalid dependency tuple");
+  const [from, to, count, sure] = row;
+  if (!unsigned(from) || !unsigned(to) || from === to)
+    throw new Error("Invalid dependency endpoints");
+  if (!unsigned(count) || count === 0 || count > 0xffffffff)
+    throw new Error("Invalid dependency count");
+  if (typeof sure !== "boolean") throw new Error("Invalid dependency resolution");
+  return [from, to, count, sure];
+}
+
+export async function load(signal: AbortSignal): Promise<Repo> {
+  return repository(await getMap(signal));
+}
+
+export function repository(map: Awaited<ReturnType<typeof getMap>>): Repo {
+  const { ties, files: told, layers, ...rest } = map;
   const files = told.map(({ places, ...file }): File => {
     const [first = { layer: NONE, instance: NONE }, ...inner] = places;
     const layer = places.at(-1)?.layer ?? NONE;
@@ -21,9 +40,11 @@ export async function load(): Promise<Repo> {
       usedBy: [],
     };
   });
-  for (const [one, other, count, sure] of ties) {
-    const [from, to] = [files[one], files[other]];
-    if (!from || !to) continue;
+  for (const row of ties) {
+    const [one, other, count, sure] = dependency(row);
+    const from = files[one];
+    const to = files[other];
+    if (!from || !to) throw new Error("Invalid dependency file index");
     from.uses.push({ file: to, count, sure });
     to.usedBy.push({ file: from, count, sure });
   }
@@ -32,8 +53,10 @@ export async function load(): Promise<Repo> {
 }
 
 /** Automatic checks skip rules requiring permission to run programs. */
-export async function check(): Promise<{ problems: Problem[]; unasked: string[] }> {
-  const { findings, known, unasked } = await getProblems();
+export async function check(
+  signal: AbortSignal,
+): Promise<{ problems: Problem[]; unasked: string[] }> {
+  const { findings, known, unasked } = await getProblems(signal);
   const tell = (accepted: boolean) => (one: Schema["Finding"]) => ({ ...one, known: accepted });
   return { problems: [...findings.map(tell(false)), ...known.map(tell(true))], unasked };
 }

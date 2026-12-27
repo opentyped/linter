@@ -36,7 +36,8 @@ impl Storage {
     /// Whether `directory` has an `arch/` of its own, and with it a place for an index: one that holds what the
     /// repository is held to, or an index. A directory `arch/` of other things is none.
     pub(crate) fn has_arch(directory: &Path) -> bool {
-        ["arch.spec", Store::FILE].iter().any(|file| directory.join(ARCH).join(file).is_file())
+        let arch = directory.join(ARCH);
+        arch.join("arch.spec").is_file() || arch.join(Store::FILE).symlink_metadata().is_ok()
     }
 
     /// The directory it is in.
@@ -59,5 +60,33 @@ impl Storage {
     /// When it cannot be written.
     pub(crate) fn prepare(&self) -> Result<()> {
         store::local::prepare(self.directory())
+    }
+}
+
+/// The file behind an open connection. `SQLite` writes change timestamps and size in place.
+#[derive(PartialEq, Eq)]
+pub(crate) struct Identity {
+    #[cfg(unix)]
+    device: u64,
+    #[cfg(unix)]
+    inode: u64,
+    #[cfg(not(unix))]
+    created: std::time::SystemTime,
+}
+
+impl Identity {
+    pub(crate) fn read(storage: &Storage) -> Result<Option<Self>> {
+        store::local::inspect(storage.directory())?.as_ref().map(Self::of).transpose()
+    }
+
+    #[cfg(unix)]
+    fn of(metadata: &std::fs::Metadata) -> Result<Self> {
+        use std::os::unix::fs::MetadataExt as _;
+        Ok(Self { device: metadata.dev(), inode: metadata.ino() })
+    }
+
+    #[cfg(not(unix))]
+    fn of(metadata: &std::fs::Metadata) -> Result<Self> {
+        Ok(Self { created: metadata.created()? })
     }
 }

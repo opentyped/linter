@@ -119,8 +119,12 @@ fn templates_enforce_sections_body_and_file_limits() -> Result<()> {
     args["files"] = json!(["bank.py", "fees.py"]);
     invalid(&mut agent, &args)?;
     args["files"] = json!(["bank.py"]);
-    args["body"] = json!("x".repeat(2001));
-    invalid(&mut agent, &args)?;
+    args["body"] = json!("😀".repeat(2001));
+    let (message, failed) = agent.call("docs_save", &args)?;
+    assert!(failed);
+    let error: Value = serde_json::from_str(&message)?;
+    assert_eq!(error["kind"], "invalid_argument");
+    assert_eq!(error["details"]["fields"][0]["field"], "body");
     args["body"] = json!("x".repeat(2000));
     agent.reply("docs_save", &args)?;
     Ok(())

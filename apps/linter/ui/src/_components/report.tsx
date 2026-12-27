@@ -1,3 +1,5 @@
+import { runLink } from "../api/routes";
+import Button from "@mui/material/Button";
 import styled from "@emotion/styled";
 import type { Problem } from "@/api";
 import type { Architecture, Resource } from "./status";
@@ -17,4 +19,82 @@ export function PartialChecks({ skipped }: { skipped: string[] }) {
   if (!skipped.length) return null;
   const reason = `Automatic checks skipped these rules: ${skipped.join(", ")}`;
   return <small title={reason}> (partial)</small>;
+}
+
+type Setup = NonNullable<Architecture["setup"]>;
+
+const SetupCard = styled.div`
+  display: grid;
+  gap: 14px;
+  max-width: 620px;
+  line-height: 1.55;
+  pre.source {
+    background: var(--plane);
+  }
+`;
+
+const Choices = styled.div`
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+`;
+
+export function SetupPanel({ setup, refresh }: { setup: Setup; refresh: () => void }) {
+  return (
+    <section className="sheet">
+      <h2>Set up architecture checks</h2>
+      <SetupCard className="card">
+        <SetupAction setup={setup} refresh={refresh} />
+      </SetupCard>
+    </section>
+  );
+}
+
+function SetupAction({ setup, refresh }: { setup: Setup; refresh: () => void }) {
+  switch (setup.action) {
+    case "start":
+      return (
+        <>
+          <p>
+            Choose a workflow to define your layers and rules. Review the proposed specification
+            before applying it.
+          </p>
+          <Choices>
+            <Button variant="contained" href="#/workflows/start_existing">
+              Existing project
+            </Button>
+            <Button variant="outlined" href="#/workflows/start_new">
+              New project
+            </Button>
+          </Choices>
+        </>
+      );
+    case "resume":
+      return (
+        <>
+          <p>Continue the saved workflow to finish setting up your architecture rules.</p>
+          <Choices>
+            <Button variant="contained" href={runLink(setup.run)}>
+              Resume setup #{setup.run}
+            </Button>
+          </Choices>
+        </>
+      );
+    case "terminal":
+      return (
+        <>
+          <p>
+            {setup.overwrite
+              ? "A setup workflow is missing. Seeding restores it and overwrites bundled skills and tasks."
+              : "Run these commands from the project root to install the default workflows, skills, tasks and document templates."}
+          </p>
+          <pre className="source">{setup.commands.join("\n")}</pre>
+          <Choices>
+            <Button variant="outlined" onClick={refresh}>
+              Refresh setup
+            </Button>
+          </Choices>
+        </>
+      );
+  }
 }

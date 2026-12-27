@@ -23,6 +23,8 @@ pub struct Start {
 #[schemars(description = "")]
 pub struct Apply {
     /// Approved setup run.
+    #[schema(minimum = 1)]
+    #[schemars(range(min = 1))]
     run: i64,
 }
 

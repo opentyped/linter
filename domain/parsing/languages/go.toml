@@ -17,6 +17,9 @@ here = "directory"
 # A package is every file of its directory.
 index = ["*"]
 
+[imports.scope]
+parameter_methods = true
+
 [imports.names]
 member = "."
 # An import is called what its package clause says.
@@ -85,6 +88,10 @@ text = '''
 (function_declaration result: (parameter_list . (parameter_declaration type: (pointer_type [(type_identifier) (qualified_type)] @returns.of))))
 (function_declaration parameters: (parameter_list (variadic_parameter_declaration name: (_) @name type: (_) @type) @param))
 (method_declaration parameters: (parameter_list (parameter_declaration name: (_) @name type: (_) @type) @param))
+(method_declaration parameters: (parameter_list (parameter_declaration type: [(type_identifier) (qualified_type)] @param.of) @param))
+(method_declaration parameters: (parameter_list (parameter_declaration type: (pointer_type [(type_identifier) (qualified_type)] @param.of)) @param))
+(method_declaration parameters: (parameter_list (parameter_declaration type: (generic_type type: (_) @param.of)) @param))
+(method_declaration parameters: (parameter_list (parameter_declaration type: (pointer_type (generic_type type: (_) @param.of))) @param))
 (method_declaration parameters: (parameter_list (variadic_parameter_declaration name: (_) @name type: (_) @type) @param))
 (method_elem parameters: (parameter_list (parameter_declaration name: (_) @name type: (_) @type) @param))
 ; A field's tag is what is said of it.

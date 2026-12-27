@@ -1,51 +1,27 @@
 use std::path::Path;
 
-use anyhow::{Result, ensure};
-use error::Kind;
+use anyhow::Result;
 use rusqlite::{Connection, OpenFlags, params};
 
 use super::reviewed::ReviewedDoc;
 use crate::{Store, database_error};
 
-fn exists(path: &Path) -> Result<bool> {
-    path.try_exists().map_err(|error| {
-        if error.kind() == std::io::ErrorKind::PermissionDenied {
-            anyhow::Error::new(error)
-                .context(Kind::PermissionDenied.message("cannot access document database"))
-        } else {
-            error.into()
-        }
-    })
-}
-
-fn check(directory: &Path) -> Result<()> {
-    ensure!(!directory.is_symlink(), Kind::FailedPrecondition.message("symlinked arch directory"));
-    for name in crate::local::DATABASE_FILES {
-        let file = directory.join(name);
-        ensure!(
-            !file.is_symlink() && (!exists(&file)? || file.is_file()),
-            Kind::FailedPrecondition.message("unsafe database path")
-        );
-    }
-    Ok(())
-}
-
 pub(super) fn connect(root: &Path, write: bool) -> Result<Option<Connection>> {
     let directory = root.join("arch");
     let path = directory.join(Store::FILE);
-    check(&directory)?;
-    if !exists(&path)? {
+    if crate::local::inspect(&directory)?.is_none() {
         return Ok(None);
     }
     let flags =
         if write { OpenFlags::SQLITE_OPEN_READ_WRITE } else { OpenFlags::SQLITE_OPEN_READ_ONLY };
     let db = Connection::open_with_flags(path, flags).map_err(database_error)?;
     db.busy_timeout(std::time::Duration::from_mins(1)).map_err(database_error)?;
+    crate::check_database(&db)?;
     Ok(Some(db))
 }
 
 pub(super) fn load(db: &Connection, id: Option<&str>) -> Result<Vec<ReviewedDoc>> {
-    if !db.table_exists(None, "docs_documents").map_err(database_error)? {
+    if !db.table_exists(None, crate::database::DOCUMENTS).map_err(database_error)? {
         return Ok(Vec::new());
     }
     let mut query = db

@@ -4,8 +4,8 @@ import { useState } from "react";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import MenuItem from "@mui/material/MenuItem";
-import { validId } from "@/_components/studio/model";
-import { workflowsLink, type FormProps } from "./model";
+import { validId, workflowsLink } from "@/_components/studio/model";
+import type { FormProps } from "./model";
 
 const scopes = {
   arch_overview: ["Path", "Leave blank for the project architecture.", "View architecture"],

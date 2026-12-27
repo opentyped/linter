@@ -5,8 +5,8 @@ use anyhow::Result;
 use crate::{
     Notes, Snapshot,
     code::{Declaration, Declarations, Dependents, Files, Fingerprint, Mentions, References},
-    database::Database,
-    embedding::{DigestMap, Encoder, TextMap, Vectors},
+    database::{Database, path},
+    embedding::{DigestMap, Encoder, Vectors},
     search::{Fusion, Postings},
 };
 
@@ -17,7 +17,7 @@ pub struct Store {
 
 impl Store {
     /// What it is called, in the directory it is kept in.
-    pub const FILE: &str = "arch.db";
+    pub const FILE: &str = path::FILE;
 
     /// Open a prepared directory, importing cached notes only on first creation.
     ///
@@ -27,13 +27,11 @@ impl Store {
         let lock = std::fs::File::open(directory)?;
         lock.lock()?;
         let path = directory.join(Self::FILE);
-        anyhow::ensure!(!path.is_symlink(), "expected local database");
-        if !path.try_exists()?
+        if path::inspect(directory)?.is_none()
             && let Some(cache) = previous
         {
             let source = cache.join(Self::FILE);
-            anyhow::ensure!(!cache.is_symlink() && !source.is_symlink(), "expected local cache");
-            if source.try_exists()? {
+            if path::inspect(cache)?.is_some() {
                 Self::open(&source)?.copy(&path)?;
             }
         }
@@ -76,7 +74,7 @@ impl Store {
     pub fn keep(&self, snapshot: &Snapshot, encoder: Option<&impl Encoder>) -> Result<()> {
         snapshot.validate()?;
         let Snapshot { fingerprint, graph, documents, mentions } = *snapshot;
-        let digests = DigestMap::from(documents);
+        let digests = DigestMap::try_from(documents)?;
         self.database.write(|on| {
             Files::replace(on, &graph.files)?;
             Declarations::replace(on, graph)?;
@@ -84,10 +82,7 @@ impl Store {
             References::replace(on, &graph.references)?;
             Mentions::replace(on, mentions)?;
             Postings::from(on).replace(documents)?;
-            // After the digests: the meaning of a text no declaration has any more is of no use.
-            if let Some(encoder) = encoder {
-                Vectors::from(on).update(encoder, &TextMap::from(documents))?;
-            }
+            Vectors::from(on).update(encoder, &digests)?;
             fingerprint.keep(on)
         })
     }

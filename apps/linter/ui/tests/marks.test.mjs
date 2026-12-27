@@ -30,3 +30,23 @@ test("a custom approval gets an explicit action without Done or Skip", () => {
     "Mark active",
   ]);
 });
+
+test("apply requires approval of the latest nonblank proposal before this step", async () => {
+  const {
+    module: { proposalFor },
+  } = await runnerImport("./src/_components/studio/model.ts", {
+    resolve: { alias: { "@": process.cwd() + "/src" } },
+  });
+  const proposal = { position: 1, operation: "proposal", note: "first", status: "done" };
+  const approval = { position: 2, operation: "approval", note: "yes", status: "done" };
+  const revised = { ...proposal, position: 3, note: "second" };
+  const apply = (...items) => proposalFor({ items }, { position: 5 });
+  assert.equal(apply({ ...proposal, note: " " }, approval).approved, false);
+  assert.equal(apply(proposal, { ...approval, note: " " }).approved, false);
+  assert.equal(apply(proposal, { ...approval, status: "skipped" }).approved, false);
+  assert.equal(apply(proposal, approval, revised, { ...approval, position: 6 }).approved, false);
+  assert.deepEqual(apply(proposal, approval, revised, { ...approval, position: 4 }), {
+    text: "second",
+    approved: true,
+  });
+});

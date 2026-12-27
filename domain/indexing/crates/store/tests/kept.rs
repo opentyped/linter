@@ -382,3 +382,128 @@ fn corrupt_cache_does_not_preempt_a_retry() -> Result<()> {
     assert_eq!(restored.notes().find_in_file("bank.x")?, [note]);
     Ok(())
 }
+
+#[test]
+fn foreign_database_survives_index_and_docs_open() -> Result<()> {
+    let (place, _) = store("foreign-storage")?;
+    create_dir_all(place.join("arch"))?;
+    let path = place.join("arch").join(Store::FILE);
+    Connection::open(&path)?.execute_batch(
+        "CREATE TABLE note(id INTEGER PRIMARY KEY, text TEXT);
+         INSERT INTO note VALUES(1, 'private');
+         CREATE TABLE docs_templates(unrelated TEXT);
+         CREATE TABLE file(path TEXT);
+         PRAGMA user_version = 1;",
+    )?;
+    let original = std::fs::read(&path)?;
+    let attempts = [
+        Store::open(&path).map(drop),
+        store::docs::stale(&place).map(drop),
+        store::init(&place, None),
+    ];
+    for attempt in attempts {
+        let failure = error::Error::from(attempt.unwrap_err());
+        assert_eq!(failure.kind, error::Kind::FailedPrecondition);
+    }
+    assert_eq!(std::fs::read(&path)?, original);
+    Ok(())
+}
+
+#[test]
+fn failed_import_leaves_project_untouched_and_retry_preserves_notes() -> Result<()> {
+    let (place, original) = store("retry_init")?;
+    let base = place.join("cache");
+    let cache = store::local::cached(&place, &base);
+    create_dir_all(&cache)?;
+    let cached = cache.join(Store::FILE);
+    let ignore = place.join(".gitignore");
+    std::fs::write(&ignore, "out/")?;
+    std::fs::write(&cached, "invalid")?;
+    let error = store::init(&place, Some(&base)).unwrap_err();
+    assert_eq!(error::Error::from(error).kind, error::Kind::FailedPrecondition);
+    assert_eq!(std::fs::read(&ignore)?, b"out/");
+    assert!(!place.join("arch").exists());
+    std::fs::remove_file(&cached)?;
+    let note = Note {
+        path: "bank.x".into(),
+        qualified: "save".into(),
+        author: "me".into(),
+        text: "retry".into(),
+    };
+    original.notes().add(&note)?;
+    original.copy(&cached)?;
+    store::init(&place, Some(&base))?;
+    let local = Store::open(&place.join("arch/arch.db"))?;
+    assert_eq!(local.notes().find_in_file("bank.x")?, [note]);
+    assert_eq!(std::fs::read(&ignore)?, b"out/\n/arch/\n");
+    Ok(())
+}
+
+#[test]
+fn copy_never_overwrites_even_an_empty_destination() -> Result<()> {
+    let (place, original) = store("copy_collision")?;
+    let destination = place.join("existing.db");
+    std::fs::write(&destination, [])?;
+    let count = read_dir(&place)?.count();
+    let failure = original.copy(&destination).unwrap_err();
+    assert_eq!(error::Error::from(failure).kind, error::Kind::AlreadyExists);
+    assert_eq!(std::fs::metadata(destination)?.len(), 0);
+    assert_eq!(read_dir(&place)?.count(), count);
+    Ok(())
+}
+
+#[test]
+fn embedding_cache_prunes_offline_and_reuses_shared_text() -> Result<()> {
+    let (place, store) = store("offline-vectors")?;
+    let (graph, mut texts) = code();
+    store.keep(&snapshot(&fingerprint("first"), &graph, &texts), Some(&LETTERS))?;
+    let on = Connection::open(place.join("a.db"))?;
+    let count = || on.query_row("select count(*) from embedding", [], |row| row.get::<_, i64>(0));
+    assert_eq!(count()?, 2);
+    texts[1].text = texts[0].text.clone();
+    store.keep(&snapshot(&fingerprint("shared"), &graph, &texts), None::<&Letters>)?;
+    assert_eq!(count()?, 1);
+    assert_eq!(store.about("a", Some(&LETTERS), 5)?.len(), 2);
+    texts[0].text = "changed".into();
+    store.keep(&snapshot(&fingerprint("offline"), &graph, &texts), None::<&Letters>)?;
+    assert_eq!(count()?, 1);
+    store.keep(&snapshot(&fingerprint("restored"), &graph, &texts), Some(&Limited(1)))?;
+    assert_eq!(count()?, 2);
+    store.keep(&snapshot(&fingerprint("empty"), &Graph::default(), &[]), None::<&Letters>)?;
+    assert_empty_index(&place)
+}
+
+struct Limited(usize);
+
+impl Encoder for Limited {
+    fn name(&self) -> &str {
+        LETTERS.name()
+    }
+
+    fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
+        LETTERS.vectors(&texts[..self.0.min(texts.len())])
+    }
+}
+
+#[test]
+fn embedding_failure_rolls_back_pruning_and_fingerprint() -> Result<()> {
+    let (_place, store) = store("incomplete-vectors")?;
+    let (graph, mut texts) = code();
+    let first = fingerprint("original");
+    store.keep(&snapshot(&first, &graph, &texts), Some(&LETTERS))?;
+    let before = store.about("a", Some(&LETTERS), 5)?;
+    texts[0].text = "replacement".into();
+    let bad = fingerprint("incomplete");
+    let replacement = snapshot(&bad, &graph, &texts);
+    assert!(store.keep(&replacement, Some(&Limited(0))).is_err());
+    assert!(store.is_of(&first)?);
+    assert_eq!(store.about("a", Some(&LETTERS), 5)?, before);
+    Ok(())
+}
+
+#[test]
+fn embedding_rejects_two_texts_for_one_declaration() -> Result<()> {
+    rejected_replacement("duplicate-document", |_, texts| {
+        texts[1].declaration = texts[0].declaration;
+    })
+}

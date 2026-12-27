@@ -13,7 +13,7 @@ use crate::{Declaration, symbol::ArityMap, unit::Units};
 pub(crate) struct Want {
     /// What it is the name of.
     pub(crate) role: Role,
-    /// How many type parameters what is named has, when that is known and counts.
+    /// Value argument count for method calls, generic arity for types.
     pub(crate) arity: Option<usize>,
 }
 
@@ -35,8 +35,20 @@ impl Want {
     /// type parameters as `arity` says it has. A language without classes means its modules.
     pub(crate) fn fits(self, one: &Declaration, arity: &ArityMap, language: &Language) -> bool {
         let kind = one.syntax.kind;
+        if self.role == Role::Method {
+            return !one.syntax.signature.private && self.accepts(one);
+        }
         let counts = self.arity.filter(|_| names_type(kind));
         self.role.fits(kind, language) && counts.is_none_or(|count| arity.of(one.id) == count)
+    }
+
+    /// Reject impossible calls before deciding whether overload resolution is required.
+    pub(crate) fn accepts(self, method: &Declaration) -> bool {
+        let signature = &method.syntax.signature;
+        let params = signature.params.len();
+        let Some(count) = self.arity else { return false };
+        let fits = count == params || (signature.variadic && count >= params.saturating_sub(1));
+        method.syntax.kind == Kind::Method && fits
     }
 
     /// Which of `nodes` of `units`, of one name, is meant: a type, or, with more `left` of the
@@ -79,6 +91,8 @@ pub(crate) enum Role {
     Member,
     /// That, or a value when the type has no such member.
     Near,
+    /// An unqualified call in a language with a separate method namespace.
+    Method,
     /// A path to something that has members, as an import names one.
     Path,
 }
@@ -91,6 +105,7 @@ impl Role {
             Some(reference::Role::Value) => Self::Value,
             Some(reference::Role::Type) => Self::Type,
             Some(reference::Role::Member) => Self::Member,
+            Some(reference::Role::Method) => Self::Method,
             Some(reference::Role::MemberOrValue) => Self::Near,
         }
     }
@@ -101,7 +116,7 @@ impl Role {
         match self {
             Self::Value => Some(Space::Value),
             Self::Type => Some(Space::Type),
-            Self::Path | Self::Member | Self::Near => None,
+            Self::Path | Self::Member | Self::Near | Self::Method => None,
         }
     }
 

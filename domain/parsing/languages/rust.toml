@@ -14,7 +14,6 @@ module = "https://github.com/tree-sitter/tree-sitter-rust/releases/download/v0.2
 sha256 = "24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738"
 
 [imports]
-passes_on = true
 separator = "::"
 # What a path may start with, and where that is.
 roots = { crate = "package", self = "here", super = "parent" }
@@ -152,8 +151,13 @@ text = '''
   (#eq? @_name "path"))
 ((macro_invocation macro: (identifier) @_name (token_tree . (string_literal (string_content) @import.file)))
   (#any-of? @_name "include" "include_str" "include_bytes"))
-(use_declaration argument: (_) @import)
-(extern_crate_declaration name: (_) @import)
+; A private import belongs to this module and its descendants. Restricted visibility names the ancestor.
+(use_declaration
+  (visibility_modifier [(self) (super) (crate) (scoped_identifier) (identifier)]? @import.scope)? @passed
+  argument: (_) @import) @import.local
+(extern_crate_declaration
+  (visibility_modifier [(self) (super) (crate) (scoped_identifier) (identifier)]? @import.scope)? @passed
+  name: (_) @import) @import.local
 ; A path starts with a module or a type: no value hides it.
 (scoped_identifier) @reference.type
 (scoped_type_identifier) @reference.type

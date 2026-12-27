@@ -263,7 +263,12 @@ fn say(
         Capture::Param => signature.params.extend(param()),
         Capture::Owner => signature.owner = Some(text),
         Capture::Public => declaration.public = true,
-        Capture::Private => declaration.public = false,
+        Capture::Private => {
+            declaration.public = false;
+            signature.private = true;
+        }
+        Capture::StaticMethod => signature.is_static = true,
+        Capture::Variadic => signature.variadic = true,
         Capture::Test => declaration.test = Test::All,
         _ => {}
     }

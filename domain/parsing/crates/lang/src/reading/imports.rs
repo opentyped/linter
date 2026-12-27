@@ -5,10 +5,13 @@ use tree_sitter::Node;
 
 use super::{Declarations, Match, Matches};
 use crate::{
-    Definition, Import,
+    DeclarationId, Definition, Import,
     definition::{Capture, ModuleSystem, modules::Naming},
     text::{Text, point},
-    unit::{Name, import::Binding},
+    unit::{
+        Name,
+        import::{Binding, Items},
+    },
 };
 
 /// What `text` imports, in the order `matches` capture it, in `declarations`, read as
@@ -40,8 +43,9 @@ fn import(
             one.alias.as_ref().is_some_and(|name| modules.spelling.all.contains(name))
         });
     let selection = Selection::of(modules, text, one, &out);
+    let declaration = declarations.around(node);
     let import = |specifier: Specifier| Import {
-        declaration: declarations.around(node),
+        declaration,
         point: point(node),
         binds: selection.binds(modules, &specifier),
         name: Name {
@@ -50,10 +54,21 @@ fn import(
             rooted: specifier.rooted,
         },
         test: test_code.hold(node.byte_range().into()),
-        passed: modules.passes_on || one.has(Capture::Passed),
+        passed: (modules.passes_on && declaration == DeclarationId::FILE)
+            || one.has(Capture::Passed),
+        scope: scope(text, one),
         shared: one.has(Capture::Shared),
+        items: if one.has(Capture::StaticImport) { Items::StaticMembers } else { Items::Names },
     };
     read.into_iter().map(import).collect()
+}
+
+/// Explicit scope takes precedence over the default for a local import.
+fn scope(text: Text, one: &Match) -> Option<String> {
+    if let Some(path) = one.get(Capture::ImportScope) {
+        return Some(text.flat(path));
+    }
+    (one.has(Capture::LocalImport) && !one.has(Capture::Passed)).then(String::new)
 }
 
 /// One path an import's text names, groups spread, and the name the text gives it, if it gives

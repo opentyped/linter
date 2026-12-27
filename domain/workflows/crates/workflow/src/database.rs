@@ -5,7 +5,7 @@ use history::{read_run, store};
 
 use crate::apply::filesystem;
 use crate::catalog::EXPECTED_KIND;
-use crate::setup::{APPLY, GOAL, PROPOSAL, is_setup};
+use crate::setup::{APPLY, GOAL, INIT, NAMES, PROPOSAL, SEED, Setup, is_setup};
 use crate::{Catalog, Definition, Run, bootstrap, schema};
 use ::error::{Error, Kind};
 use anyhow::{Context as _, Result, bail, ensure};
@@ -21,11 +21,7 @@ use store::{database_error as storage, docs};
 /// # Errors
 /// When the requested directory cannot be opened.
 pub fn root(directory: &Path) -> Result<PathBuf> {
-    let dir = directory.canonicalize().map_err(filesystem)?;
-    ensure!(
-        dir.metadata().map_err(filesystem)?.is_dir(),
-        Error::invalid_argument("expected a project directory")
-    );
+    let dir = source::Root::resolve(directory)?;
     for ancestor in dir.ancestors() {
         if project_root(ancestor)? {
             return Ok(ancestor.to_owned());
@@ -43,17 +39,46 @@ fn project_root(path: &Path) -> Result<bool> {
     Ok(false)
 }
 
-fn database_path(directory: &Path) -> Result<PathBuf> {
-    let path = directory.join(arch::DATABASE);
-    ensure!(
-        !directory.join("arch").is_symlink() && !path.is_symlink(),
-        Error::permission_denied("refusing a symlinked project database")
-    );
-    ensure!(
-        path.try_exists().map_err(filesystem)? && path.metadata().map_err(filesystem)?.is_file(),
-        Error::failed_precondition("missing local project database. Run `linter init`")
-    );
-    Ok(path)
+fn existing(directory: &Path, flags: OpenFlags) -> Result<Option<Connection>> {
+    if store::local::inspect(&directory.join("arch"))?.is_none() {
+        return Ok(None);
+    }
+    let db = Connection::open_with_flags(directory.join(arch::DATABASE), flags).map_err(storage)?;
+    db.busy_timeout(Duration::from_secs(15)).map_err(storage)?;
+    store::check_database(&db)?;
+    Ok(Some(db))
+}
+
+fn seeded(db: &Connection) -> Result<bool> {
+    Ok(schema::initialized(db)? && docs::seeded(db)?)
+}
+
+/// Read setup progress without creating storage or repairing cached summaries.
+///
+/// # Errors
+/// Returns an error if local storage is unsafe, unreadable or corrupt.
+pub fn next_setup(directory: &Path) -> Result<Setup> {
+    let Some(db) = existing(&root(directory)?, OpenFlags::SQLITE_OPEN_READ_ONLY)? else {
+        return Ok(Setup::Init);
+    };
+    if !seeded(&db)? {
+        return Ok(Setup::Seed);
+    }
+    if let Some(id) = history::pending_setup(&db)? {
+        return Ok(Setup::Resume { run: id });
+    }
+    setup_definitions(&db)
+}
+
+fn setup_definitions(db: &Connection) -> Result<Setup> {
+    let count: u8 = db
+        .query_row(
+            "SELECT count(*) FROM workflow_definition WHERE kind='workflow' AND id IN (?1,?2)",
+            NAMES,
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(if usize::from(count) == NAMES.len() { Setup::Start } else { Setup::Restore })
 }
 
 /// The workflow tables in a repository's database.
@@ -80,10 +105,7 @@ impl Project {
     /// If the project has not been initialized and seeded.
     pub fn open(directory: &Path) -> Result<Self> {
         let project = Self::connect(directory)?;
-        ensure!(
-            schema::initialized(&project.db)? && docs::seeded(&project.db)?,
-            Error::failed_precondition("missing project defaults. Run `linter seed`")
-        );
+        ensure!(seeded(&project.db)?, Error::failed_precondition(SEED));
         Ok(project)
     }
 
@@ -98,10 +120,8 @@ impl Project {
 
     fn connect(directory: &Path) -> Result<Self> {
         let directory = root(directory)?;
-        let path = database_path(&directory)?;
-        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(storage)?;
-        db.busy_timeout(Duration::from_secs(15)).map_err(storage)?;
+        let db = existing(&directory, OpenFlags::SQLITE_OPEN_READ_WRITE)?
+            .context(Error::failed_precondition(INIT))?;
         Ok(Self { db, directory })
     }
 

@@ -3,10 +3,12 @@
 
 use std::collections::HashMap;
 
+use itertools::Itertools as _;
 use lang::{
     DeclarationId, Include, Language,
     unit::{
         declaration::{Kind, Param},
+        locals::Space,
         reference::Start,
     },
 };
@@ -33,13 +35,21 @@ pub(crate) fn link(
     aliases: &HashMap<String, alias::Files>,
 ) -> Vec<(Vec<Reference>, Vec<Types>)> {
     let env = environment(units, modules, all, aliases);
-    let each = |file: FileId| {
-        let occurrences = Occurrence::all(&env.units.links[file.index()]);
-        let found = found(&env, file, &occurrences);
-        let types = types(&env, file, &occurrences, &found);
-        (references(&env, file, found), types)
-    };
-    (0..units.files.len() as u32).into_par_iter().map(FileId::from).map(each).collect()
+    let files = (0..units.files.len() as u32).into_par_iter().map(FileId::from);
+    files.map(|file| link_file(&env, file)).collect()
+}
+
+/// Resolve ordinary names first, then selectors that depend on signature types.
+fn link_file(env: &Environment, file: FileId) -> (Vec<Reference>, Vec<Types>) {
+    let occurrences = Occurrence::all(&env.units.links[file.index()]);
+    let mut found = found(env, file, &occurrences);
+    let types = types(env, file, &occurrences, &found);
+    let language = env.units.files[file.index()].language.as_deref();
+    let enabled = |lang: &&Language| lang.definition.modules.scope.parameter_methods;
+    if let Some(language) = language.filter(enabled) {
+        parameter_methods(env, language, &types, &occurrences, &mut found);
+    }
+    (references(env, file, found), types)
 }
 
 /// What is known of `units`, whose packages are `all`, and which have `aliases` for their paths,
@@ -93,6 +103,93 @@ fn find(env: &Environment, language: &Language, occurrence: Occurrence) -> Optio
         Occurrence::Reference(_) => (from.test, false),
     };
     Some(Reference { from: from.id, line: occurrence.point().line, name, target, test, imported })
+}
+
+/// Local selectors can name methods only once the parameter types are known.
+fn parameter_methods(
+    env: &Environment,
+    language: &Language,
+    types: &[Types],
+    occurrences: &[Occurrence],
+    found: &mut [Option<Reference>],
+) {
+    for (&occurrence, entry) in occurrences.iter().zip(found) {
+        if let (None, Occurrence::Reference(one)) = (&*entry, occurrence) {
+            let site = Site::of(env.units, language, occurrence);
+            *entry = parameter_method(env, site, types, one);
+        }
+    }
+}
+
+/// The method named by a selector on a parameter, when the receiver is known.
+fn parameter_method(
+    env: &Environment,
+    site: Site,
+    types: &[Types],
+    one: &lang::Reference,
+) -> Option<Reference> {
+    let (name, method) = selector(site.language, one)?;
+    let owner = receiver(site, types, name)?;
+    let id = method_of(env, site, owner, method)?;
+    let target = Resolution::Declaration(id).target(env.units);
+    let (from, line) = (site.from, one.point.line);
+    let name = Name::new(&one.name.text);
+    let test = site.units.declaration(from).test;
+    Some(Reference { from, line, name, target, test, imported: false })
+}
+
+/// Only a direct value selector can be resolved without following intermediate types.
+fn selector<'a>(language: &Language, one: &'a lang::Reference) -> Option<(&'a str, &'a str)> {
+    let separator = language.definition.modules.member();
+    let (name, method) = one.name.text.split_once(separator)?;
+    let value = one.role == lang::unit::reference::Role::Value;
+    (value && name != "_" && !method.contains(separator)).then_some((name, method))
+}
+
+/// The type of a parameter that no local binding shadows at the selector.
+fn receiver<'a>(site: Site<'a>, types: &[Types], name: &str) -> Option<&'a Declaration> {
+    let from = site.units.declaration(site.from);
+    let locals = &site.units.locals[from.file.index()];
+    if locals.holds(from.id, Space::Value, name, site.at) {
+        return None;
+    }
+    let index = from.syntax.signature.params.iter().position(|param| param.name == name)?;
+    let first = site.file().declarations.start;
+    match types[(u32::from(from.id) - first) as usize].params[index] {
+        ParamType::Of(owner) => Some(site.units.declaration(owner)),
+        ParamType::Unknown | ParamType::Outside => None,
+    }
+}
+
+/// Look up the exact receiver and method together across the receiver's package.
+fn method_of(
+    env: &Environment,
+    site: Site,
+    owner: &Declaration,
+    method: &str,
+) -> Option<DeclarationId> {
+    let files = env.modules.of(site.language)?.get(env.modules.name(owner.file));
+    let id = package_member(env, files, owner, method)?;
+    let member = &site.units.declaration(id).syntax;
+    let from = site.units.file_of(site.from);
+    let visible = member.public
+        || (files.contains(&from)
+            && site.units.namespace(from) == site.units.namespace(owner.file));
+    (member.kind == Kind::Method && visible).then_some(id)
+}
+
+/// Require a single exact match, even when the type and its method live in different files.
+fn package_member(
+    env: &Environment,
+    files: &[FileId],
+    owner: &Declaration,
+    method: &str,
+) -> Option<DeclarationId> {
+    let names = [owner.syntax.name.as_str(), method];
+    let namespace = env.units.namespace(owner.file);
+    let same = |file: &&FileId| env.units.namespace(**file) == namespace;
+    let candidates = files.iter().filter(same);
+    candidates.filter_map(|file| env.table.nested.get(*file, &names)).exactly_one().ok()
 }
 
 /// What the file at `at` names: `found` of its imports and paths, and the files it names by

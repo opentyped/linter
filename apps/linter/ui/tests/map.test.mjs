@@ -28,3 +28,63 @@ test("fit centers the map and keeps a finite positive zoom in small or empty vie
   }
   assert.ok(Number.isFinite(fit({ ...outer, w: 0, h: 0 }, 400, 600).k));
 });
+
+const {
+  module: { repository },
+} = await runnerImport("./src/api/read.ts");
+const map = {
+  name: "example",
+  files: ["caller.ts", "callee.ts"].map((path) => ({
+    path,
+    lines: 1,
+    places: [],
+    test: false,
+    cluster: null,
+  })),
+  layers: [],
+};
+
+test("dependency counts and resolution survive both directions", () => {
+  const {
+    files: [caller, callee],
+  } = repository({
+    ...map,
+    ties: [
+      [0, 1, 2, true],
+      [0, 1, 1, false],
+    ],
+  });
+  assert.deepEqual(
+    caller.uses.map(({ file, count, sure }) => [file.path, count, sure]),
+    [
+      ["callee.ts", 2, true],
+      ["callee.ts", 1, false],
+    ],
+  );
+  assert.equal(callee.usedBy[0].file, caller);
+  assert.equal(callee.usedBy[0].count, 2);
+  assert.equal(callee.usedBy[1].sure, false);
+  assert.deepEqual(callee.uses, []);
+  assert.deepEqual(caller.usedBy, []);
+});
+
+test("a malformed edge rejects the map instead of showing incomplete dependencies", () => {
+  for (const row of [
+    null,
+    {},
+    [0, 1, 1],
+    [0, 1, 1, true, 2],
+    [0, 1, false, 2],
+    [0, 1, 1, "false"],
+    [0.5, 1, 1, true],
+    ["0", 1, 1, true],
+    [0, 1, 0, true],
+    [0, 1, 1.5, true],
+    [0, 1, 2 ** 32, true],
+    [0, 0, 1, true],
+    [-1, 1, 1, true],
+    [0, 2, 1, true],
+  ]) {
+    assert.throws(() => repository({ ...map, ties: [[0, 1, 1, true], row] }), /Invalid dependency/);
+  }
+});

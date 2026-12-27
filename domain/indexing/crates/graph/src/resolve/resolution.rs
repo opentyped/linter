@@ -4,6 +4,7 @@ use lang::DeclarationId;
 
 use crate::{
     FileId, Origin, Outside, Target,
+    module::Place,
     symbol::{Overloads, PartialMap},
     unit::Units,
 };
@@ -40,6 +41,11 @@ pub(crate) enum Export {
 impl Resolution {
     /// Nothing known of where it is.
     pub(crate) const UNKNOWN: Self = Self::Outside(Outside::Unknown);
+
+    /// The namespace spans all of its files. An unknown member cannot be assigned to any of them.
+    pub(super) fn namespace(place: &Place) -> Self {
+        if place.rest.is_empty() { Self::Several(place.files.to_vec()) } else { Self::UNKNOWN }
+    }
 
     /// Somewhere in `files`: none, one, or all of them.
     pub(crate) fn files(files: Vec<FileId>) -> Self {

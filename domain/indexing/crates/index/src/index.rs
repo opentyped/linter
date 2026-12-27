@@ -1,13 +1,13 @@
 use std::{
     collections::BTreeMap,
     path::Path,
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, PoisonError},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use download::Cache;
 use graph::{Graph, Mention};
-use source::{Builtins, Entry, Repository, Root};
+use source::{Builtins, Entry, Root};
 use store::{Declaration, Directory, Document, Snapshot, Store};
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     embedding::{Definition, Model},
     fingerprint::Inputs,
     lock::Lock,
-    storage::Storage,
+    storage::{Identity, Storage},
 };
 
 /// The index of a repository.
@@ -26,10 +26,11 @@ pub struct Index {
     pub(crate) store: Store,
     /// Where it is kept.
     pub(crate) storage: Storage,
-    cache: Cache,
+    pub(crate) cache: Cache,
+    identity: Option<Identity>,
     builtins: Mutex<Builtins>,
-    /// The model it is searched with beside words, once it was read.
-    model: OnceLock<Model>,
+    /// Readers can finish with their own handle after cache eviction.
+    model: Mutex<Option<Arc<Model>>>,
 }
 
 impl Index {
@@ -40,10 +41,10 @@ impl Index {
     ///
     /// When that is no Git repository, or it cannot be written.
     pub fn init(directory: &Path, cache: &Cache) -> Result<Self> {
-        let root = repository(directory)?;
+        let root = Root::repository(directory, Storage::has_arch)?;
         let model = Model::fetch(&Definition::potion()?, cache)?;
         let storage = Storage::arch(&root.directory);
-        Self::of(root, storage, cache, Some(model))
+        Self::of(root, storage, cache, Some(model)).map(|(index, _)| index)
     }
 
     /// The one of the repository `directory` is in, as its code is now. It is kept there where that has a place for
@@ -54,22 +55,57 @@ impl Index {
     ///
     /// When that is no Git repository, or the code cannot be read.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
-        let root = repository(directory)?;
+        let root = Root::repository(directory, Storage::has_arch)?;
         let storage = Storage::of(&root.directory, cache);
-        Self::of(root, storage, cache, None)
+        Self::of(root, storage, cache, None).map(|(index, _)| index)
+    }
+
+    /// Reuse a connection only while its file is still the active database.
+    /// The flag indicates that a new snapshot was committed.
+    ///
+    /// # Errors
+    /// When the directory, repository or index cannot be read.
+    pub fn open_or_refresh(
+        directory: &Path,
+        cache: &Cache,
+        recent: Option<Arc<Self>>,
+    ) -> Result<(Arc<Self>, bool)> {
+        let root = Root::repository(directory, Storage::has_arch)?;
+        let storage = Storage::of(&root.directory, cache);
+        if let Some(index) = recent
+            && index.root.here == root.here
+            && index.root.directory == root.directory
+            && index.cache.directory() == cache.directory()
+            && index.storage == storage
+            && index.identity == Identity::read(&storage)?
+        {
+            let changed = index.refresh()?;
+            return Ok((index, changed));
+        }
+        Self::of(root, storage, cache, None).map(|(index, changed)| (Arc::new(index), changed))
     }
 
     /// The one of the repository at `root`, kept in `storage`, as its code is now; `model` is the model it is
     /// searched with, where it was read already.
-    fn of(root: Root, storage: Storage, cache: &Cache, model: Option<Model>) -> Result<Self> {
+    fn of(
+        root: Root,
+        storage: Storage,
+        cache: &Cache,
+        model: Option<Model>,
+    ) -> Result<(Self, bool)> {
         storage.prepare()?;
         let previous = matches!(storage, Storage::Arch(_))
             .then(|| store::local::cached(&root.directory, cache.directory()));
+        let before = Identity::read(&storage)?;
         let store = Store::open_in(storage.directory(), previous.as_deref())?;
-        let (cache, model) = (cache.clone(), model.map_or_else(OnceLock::new, OnceLock::from));
-        let index = Self { root, store, storage, cache, model, builtins: Mutex::default() };
-        index.refresh()?;
-        Ok(index)
+        let identity = Identity::read(&storage)?;
+        anyhow::ensure!(identity.is_some() && (before.is_none() || before == identity), replaced());
+        let cache = cache.clone();
+        let model = Mutex::new(model.map(Arc::new));
+        let index =
+            Self { root, store, storage, cache, model, identity, builtins: Mutex::default() };
+        let changed = index.refresh()?;
+        Ok((index, changed))
     }
 
     /// Brings it up to date: reads the code again where that changed since it was last read, and says whether it
@@ -79,6 +115,7 @@ impl Index {
     ///
     /// When the code cannot be read, or the store cannot be written.
     pub fn refresh(&self) -> Result<bool> {
+        anyhow::ensure!(self.identity == Identity::read(&self.storage)?, replaced());
         let root = &self.root.directory;
         let capture = || Inputs::capture(root, &self.storage, self.has_model()?);
         if self.store.is_of(&capture()?.fingerprint)? {
@@ -102,7 +139,8 @@ impl Index {
                     documents: &documents,
                     mentions: &mentions,
                 };
-                self.store.keep(&snapshot, self.model()?)?;
+                anyhow::ensure!(self.identity == Identity::read(&self.storage)?, replaced());
+                self.store.keep(&snapshot, self.model(inputs.model)?.as_deref())?;
                 return Ok(true);
             }
             inputs = current;
@@ -131,19 +169,13 @@ impl Index {
         &self.store
     }
 
-    /// Whether it would be opened elsewhere now: in `arch/`, as soon as the repository has a place for it there.
-    #[must_use]
-    pub fn has_moved(&self) -> bool {
-        self.storage != Storage::of(&self.root.directory, &self.cache)
-    }
-
     /// What is about `question`, the most first.
     ///
     /// # Errors
     ///
     /// When the store cannot be read.
     pub(crate) fn about(&self, question: &str, max: usize) -> Result<Vec<Declaration>> {
-        self.store.about(question, self.model()?, max)
+        self.store.about(question, self.model(self.has_model()?)?.as_deref(), max)
     }
 
     /// Whether the model is in the cache: then it is searched by what a question means, beside its words.
@@ -155,13 +187,15 @@ impl Index {
         Ok(Definition::potion()?.is_kept(&self.cache))
     }
 
-    /// What it is searched with beside words: nothing until that was downloaded.
-    fn model(&self) -> Result<Option<&Model>> {
-        if self.model.get().is_none() && self.has_model()? {
-            let model = Model::fetch(&Definition::potion()?, &self.cache)?;
-            return Ok(Some(self.model.get_or_init(|| model)));
+    /// Use the same availability decision for the fingerprint and its vectors.
+    fn model(&self, available: bool) -> Result<Option<Arc<Model>>> {
+        let mut loaded = self.model.lock().unwrap_or_else(PoisonError::into_inner);
+        if !available {
+            *loaded = None;
+        } else if loaded.is_none() {
+            *loaded = Some(Arc::new(Model::cached(&Definition::potion()?, &self.cache)?));
         }
-        Ok(self.model.get())
+        Ok(loaded.clone())
     }
 
     /// What is indexed.
@@ -182,16 +216,13 @@ impl Index {
     }
 }
 
-/// The repository `directory` is in: from the nearest above that has a place for an index, or all of it.
-fn repository(directory: &Path) -> Result<Root> {
-    let repository = Repository::open(directory)?;
-    let has_place = |above: &Path| Storage::has_arch(above) || above == repository.top();
-    Root::nearest(directory, has_place)?.context("it is in no directory")
+fn replaced() -> error::Error {
+    error::Error::aborted("The index database changed. Reopen the project and retry.")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Cache, Index, OnceLock, Path, Root, Storage, Store};
+    use super::{Cache, Index, Path, Root, Storage, Store};
     use crate::{Navigation, Question};
     use anyhow::{Context as _, Result};
     use error::{Error as Failure, Kind};
@@ -200,10 +231,11 @@ mod tests {
         let directory = std::env::current_dir()?;
         Ok(Index {
             storage: Storage::Cache(directory.clone()),
+            identity: None,
             root: Root { here: directory.clone(), directory },
             store: Store::open(Path::new(":memory:"))?,
             cache: Cache::locate()?,
-            model: OnceLock::new(),
+            model: std::sync::Mutex::default(),
             builtins: std::sync::Mutex::default(),
         })
     }

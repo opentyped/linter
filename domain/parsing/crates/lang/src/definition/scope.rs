@@ -5,7 +5,7 @@ use serde::Deserialize;
 use crate::unit::declaration::Kind;
 
 /// What a name in code may be besides what is imported by it.
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scope {
     /// From which of those it extends a type has what comes before what is outside it. The file's
@@ -21,9 +21,36 @@ pub struct Scope {
     /// Whether one type may be written in parts, in several files.
     #[serde(default)]
     pub parts: bool,
+    /// Whether a selector on a parameter names a method of its declared type.
+    #[serde(default)]
+    pub parameter_methods: bool,
+    /// The imported decorator that marks signatures of a following implementation.
+    overload: Option<Overload>,
     /// What types are called.
     #[serde(default)]
     pub types: Typing,
+}
+
+impl Scope {
+    /// The signature decorator, only in files that can supply implementations.
+    #[must_use]
+    pub fn overload(&self, path: &str) -> Option<&Overload> {
+        let rule = self.overload.as_ref()?;
+        let extension = std::path::Path::new(path).extension()?;
+        (extension == rule.extension.as_str()).then_some(rule)
+    }
+}
+
+/// A signature decorator and where it applies.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Overload {
+    /// The extension of implementation files.
+    pub extension: String,
+    /// The module that supplies the decorator.
+    pub module: String,
+    /// The name it exports.
+    pub name: String,
 }
 
 /// From which of the types it extends a type has names.

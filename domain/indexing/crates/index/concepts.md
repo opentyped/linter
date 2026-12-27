@@ -36,21 +36,22 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
 - **Fingerprint** (`store::Fingerprint`) lets the index skip unchanged repositories. `fingerprint::of` hashes
   the linter and reader versions, model availability and each path, size and modification time. Unix also
   includes device, inode and change time. Other platforms include creation time when available. Identical
-  metadata can hide a content change.
+  metadata can hide a content change. The words-only fingerprint changed to force one cleanup of
+  unused vectors in older offline indexes.
 - **QUIET**, **LIMIT**: wait for 200 ms of quiet or 1 s from the first notification, whichever comes first.
   `settle` drains signals without keeping the paths.
 - **Budget** (explore's own): the room left for code in an exploration. · The 24 000 (`ROOM`), counted in
   characters. · Characters left. · `take(text) -> Code` (`Whole`, or `NoRoom` taking nothing). · Code.
 - **Download** (`embedding::Download`): one of the model's three files. · Whether that file is the one meant. ·
-  Address, `hash::Sha256`, read when it is made. · `new(url, sha256)`, `is_kept(cache)`, `fetch(cache)`. · Cache.
+  Address, `hash::Sha256`, read when it is made. · `new(url, sha256)`, `is_kept(cache)`, `cached(cache)`, `fetch(cache)`. · Cache.
 
 ### Entities
 
 - **Storage**: where the index of a repository is kept, of two kinds (§5). · Which file is the index, and which
   files of the repository are its own. · Its directory. · `of(root, cache)`, `arch(root)`, `cache(root, cache)`,
   `has_arch(directory)` (its `arch/` holds `arch.spec` or an index), `directory`, `file`, `holds(path)`,
-  `prepare()` (creates the directory and a local `.gitignore` if absent). The ignore pattern `arch.db*`
-  protects untracked data. For Git-visible files, `holds` asks `store::local::is_internal` about the exact path.
+  `prepare()` (creates the directory and a local `.gitignore` if absent). Generated rules cover the database,
+  sidecars, workflow lock and proposal files. Source names such as `arch.db_helpers.py` stay visible. For Git-visible files, `holds` asks `store::local::is_internal` about the exact path.
 - **Lock**: the right to write the index where it is kept. · Only one writes at a time; the others wait. · The
   directory, locked, as `SQLite` has locks of its own on the file. · `take(storage)`, given up when dropped. ·
   Storage.
@@ -58,10 +59,11 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
   searched. · Name, three Downloads. · `potion()`, the one offered (potion-code-16M, its digests read as it is made), `is_kept(cache)`
   (all three, nothing fetched). · Download, Cache.
 - **Model** (`embedding::Model`): that model, read. · What a text means, as vectors (`store::Encoder`). · Its name,
-  the model. · `fetch(definition, cache)` (each part not kept is fetched). · Definition.
+  the model. · Only `init` calls `fetch`. Ordinary reads use `cached`, which verifies each part locally
+  on load. An observed missing part disables semantic queries and a later load rechecks the files.
 - **Index**: the store of one repository's code, kept as the code is. · Being as the code is. · Root, Store,
   Storage, Cache, the Model once read. · Its users: `open(dir, cache)`, `init(dir, cache)`,
-  `refresh() -> bool` (whether it read the code), `has_moved()`, `root()`, `store()`; the crate: `about(text, n)`,
+  `refresh() -> bool` (whether it read the code), `open_or_refresh(dir, cache, recent)`, `root()`, `store()`; the crate: `about(text, n)`,
   `has_model()`, `status()`. · Root, Git, Storage, Lock, Fingerprint, Definition, Model, Reader, Store.
 - **Subject** (`question::subject`): what a name stands for in an Index: a declaration, of a file or what is in
   one. · What notes are on and questions about one thing ask. · The Index, the Declaration. · `named(index,
@@ -70,7 +72,7 @@ Each: what it is · what it alone answers for · holds · can be asked · needs.
   `code()` (from its lead line, numbered; none of a file), `like(n)`, `detail()`, `impact(depth)`, `note(text,
   author)`. · Index, the answers.
 - **Watcher**: a watch of a repository's files that keeps its Index as the code is. · When to bring the Index up
-  to date, and whom to tell. · The Index, the Changes. · `new(index)` (watches from then on), `run(listener)`. ·
+  to date, and whom to tell. · The Index, the Changes. · `new(directory, cache)` (registers before indexing), `run(listener)`. ·
   Index, Storage, `settle`.
 - **Question**: what can be asked, one kind each (§5). · How each is answered. · Its arguments, and what each is
   where it is not given (`question/defaults.rs`). · `answer(index) -> Answer`. · Index, Subject, Budget, the
@@ -183,12 +185,18 @@ Index.refresh():
       snapshot = read(inputs)
       current = capture()
       if current.fingerprint == inputs.fingerprint:
-        store.keep(snapshot, model)
+        store.keep(snapshot, model(inputs.model))
         return true
       inputs = current
     fail aborted
 
-Index.has_moved():  storage != Storage.of(root, cache)
+Index.open_or_refresh(dir, cache, recent):
+  root = Root.repository(dir, Storage.has_arch)
+  storage = Storage.of(root.directory, cache)
+  if recent has the same canonical caller directory, root directory, cache path, storage path and database file identity:
+    return recent, recent.refresh()
+  release the previous connection
+  return Index.of(root, storage, cache, no model yet)
 
 Subject.named(index, name):
   `::` is `.`; the text before its last `:`, or all, is a path where the asker's root has it
@@ -213,17 +221,17 @@ Question.answer(index):
   notes(dir = "."): every note under it, as a Note: whether its whole name is still declared in its file
   status(): index.status()
 
-Watcher.new(index): watch recursively or poll every 2 seconds if unavailable
+Watcher.new(directory, cache): register recursive notifications before indexing or poll every 2 seconds
   native callback:
-    wake on rescan, missing paths, watcher errors or any path outside Git metadata and index files
+    wake on rescan, missing paths, watcher errors, database replacement or source changes
     keep one pending wakeup, never block
 Watcher.run(listener):
   loop:
-    refresh now
+    wait for the next settled burst or timer tick
+    reopen or refresh the index
     if aborted: wait for quiet or deadline, then retry without waiting for another event
     propagate other errors
     if published and not listener(): stop
-    wait for the next settled burst or timer tick
     stop if disconnected
 ```
 
@@ -273,8 +281,9 @@ as it was; or the design is not built, for the reason given.
 - Questions are a clap and serde enum, not Parameters and Arguments of this crate: the libraries refuse an
   unknown argument and read each value. Errors are `anyhow` texts, not one sum of cases.
 - Notes come along by copying the whole store from the cache to `arch/` when there is no index in `arch/`; the
-  old one stays. The lock is on the directory. `has_moved` asks only where the index of the same root would be
-  now, not whether the root itself would be found elsewhere.
+  old one stays. The lock is on the directory. Before reusing an index, `open_or_refresh` resolves the
+  caller’s directory and checks which database occupies the path. On Unix the device and inode identify
+  the file. Other platforms use creation time. A stale handle rejects refresh before publishing.
 - `refresh` says whether it read the code; answers do not carry it.
 - The Fingerprint is the store's type: the index makes one with `fingerprint::of` and has none of its own, so one
   thing has one word and one type in both crates.
@@ -283,7 +292,7 @@ as it was; or the design is not built, for the reason given.
   first of found that is or holds the user, not the innermost, each text once in the order of the text, not each
   pair once in the order of places.
 - `like` of a file finds nothing like it (a file is no answer of `about`), and says so.
-- The `.gitignore` is written beside an index in the cache too; it hides `arch.db*`.
+- The same ignore rules apply beside a cached index.
 - A crate's modules are one directory deep, as `arch/arch.spec`'s tree has them: the parts of an exploration and
   what an impact goes to are in `answer/exploration.rs` and `answer/impact.rs` (`answer::exploration::Piece`,
   `answer::impact::Dependent`), and explore's Budget in `question/explore.rs`, not in a directory of their own.

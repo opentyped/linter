@@ -34,7 +34,7 @@ impl Arch {
     ///
     /// When the directory cannot be resolved or is not a directory.
     pub fn proposed(directory: &Path, cache: &Cache, text: String) -> Result<Self> {
-        let directory = resolve(directory)?;
+        let directory = Root::resolve(directory)?;
 
         let root = Root { directory: directory.clone(), here: directory };
         Ok(Self { root, text, cache: cache.clone() })
@@ -48,10 +48,9 @@ impl Arch {
     /// When there is none.
     pub fn open(directory: &Path, cache: &Cache) -> Result<Self> {
         let none = || {
-            Kind::NotFound.message(format!(
-                "no {} in this directory or above: run the start_new or start_existing workflow to create one",
-                Spec::FILE
-            ))
+            Kind::NotFound
+                .message(format!("No {} in this project.", Spec::FILE))
+                .with_reason(crate::errors::MISSING_SPEC)
         };
         Self::find(directory, cache)?.with_context(none)
     }
@@ -78,7 +77,7 @@ impl Arch {
     ///
     /// When there is one here or above, no file is in a language of `catalog`, or what it names cannot be had.
     pub fn init(directory: &Path, catalog: &Catalog, cache: &Cache) -> Result<Self> {
-        let directory = resolve(directory)?;
+        let directory = Root::resolve(directory)?;
         ensure_new(&directory)?;
         let Entries { all, .. } = entries(&directory)?;
         let text = beginning(&all, catalog)?;
@@ -235,12 +234,6 @@ fn ensure_new(directory: &Path) -> Result<()> {
     let conflict = Kind::AlreadyExists.message(format!("there is an {} above", Spec::FILE));
     let location = format!("{conflict}, in {}", root.display());
     Err(anyhow::Error::new(conflict).context(location))
-}
-
-fn resolve(directory: &Path) -> Result<std::path::PathBuf> {
-    let directory = directory.canonicalize().map_err(|e| directory_error(e.into()))?;
-    ensure!(directory.is_dir(), Kind::InvalidArgument.message("project path is not a directory"));
-    Ok(directory)
 }
 
 pub(crate) fn entries(directory: &Path) -> Result<Entries> {

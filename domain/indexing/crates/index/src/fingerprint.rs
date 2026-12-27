@@ -12,6 +12,7 @@ use store::Fingerprint;
 /// File membership and its fingerprint must come from the same enumeration.
 pub(crate) struct Inputs {
     pub files: Vec<Entry>,
+    pub model: bool,
     pub fingerprint: Fingerprint,
 }
 
@@ -20,12 +21,14 @@ impl Inputs {
         let mut files = Repository::open(root)?.entries(root)?.all;
         files.retain(|entry| entry.file().is_none_or(|path| !storage.holds(Path::new(path))));
         let fingerprint = of(root, &files, model)?;
-        Ok(Self { files, fingerprint })
+        Ok(Self { files, model, fingerprint })
     }
 }
 
 fn of(root: &Path, files: &[Entry], model: bool) -> Result<Fingerprint> {
     let readers = Builtins::reader_fingerprint(files)?;
+    // Rebuild older words-only snapshots once to discard unused cached vectors.
+    let model = if model { "true" } else { "words-v2" };
     // linter:allow once -- what builds this has it from there
     let mut all =
         format!("{}\0{}\0{readers}\0{model}", env!("CARGO_PKG_VERSION"), Languages::fingerprint());

@@ -5,6 +5,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { useDeferredValue, useLayoutEffect, useEffectEvent, useRef } from "react";
 import Preview from "./preview";
 import { controls } from "./commands";
+import { lineEndings, markdownSource } from "./endings";
 import { language } from "./language";
 
 export type MarkdownProps = {
@@ -32,14 +33,15 @@ function useSource({ value, label, readOnly = false, onChange }: MarkdownProps) 
       EditorState.readOnly.of(locked),
       EditorView.editable.of(!locked),
     ];
-    const extensions = (locked: boolean) => [
+    const extensions = (locked: boolean, source = "") => [
+      lineEndings(source),
       language,
       EditorView.lineWrapping,
       access.of(permissions(locked)),
       history(),
       keymap.of([...controls.filter((c) => c.key), ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) notify(update.state.doc.toString());
+        if (update.docChanged) notify(markdownSource(update.state));
       }),
     ];
     const editor = new EditorView({
@@ -48,9 +50,9 @@ function useSource({ value, label, readOnly = false, onChange }: MarkdownProps) 
     });
     view.current = editor;
     sync.current = (text, locked) => {
-      if (editor.state.doc.toString() !== text) {
+      if (markdownSource(editor.state) !== text) {
         // External replacements (including Reset) start a clean undo history.
-        editor.setState(EditorState.create({ doc: text, extensions: extensions(locked) }));
+        editor.setState(EditorState.create({ doc: text, extensions: extensions(locked, text) }));
       } else if (editor.state.readOnly !== locked) {
         editor.dispatch({ effects: access.reconfigure(permissions(locked)) });
       }

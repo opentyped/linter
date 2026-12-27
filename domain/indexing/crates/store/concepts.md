@@ -79,10 +79,9 @@ fails.
 | `Declarations` | Declaration by Name, Pattern, Selector, Path | `find_by_name(Pattern, max)`, `get_named(Selector)`, `find_outline(Path)`, `find_in_file(Path)`, `find_unused(Directory)`, `count`; `replace(graph)`; `CONTAINERS` (§5.1) |
 | `References` | Reference by the Subtree of a Declaration | `find_of(Declaration)` (of it or what is in it, from outside it), `find_by(Declaration)` (by it or what is in it, of what is declared outside it, or in a package or the library); `replace(references)` |
 | `Mentions` | Mention by Name | `find_of(Declaration)` (§4); `replace(mentions)` |
-| `DigestMap` (`embedding`) | the Digest of each declaration's text, by the declaration | `keep`: into each declaration's `digest` column, once `Declarations::replace` made them; made of the documents of a Snapshot |
-| `TextMap` (`embedding`) | each text once, by its Digest, in the order of the Digests | iterated; made of the documents of a Snapshot for `Vectors::update`, only with an Encoder, and not kept |
+| `DigestMap` (`embedding`) | text and digest by declaration ID | `keep` writes the digests. `missing` returns distinct uncached texts in digest order. |
 | `Postings` | the words of each declaration, as a full-text index (FTS5, porter stemming) | `rank(question, max)`; `replace(documents)` |
-| `Vectors` (`embedding`) | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder, TextMap)` |
+| `Vectors` (`embedding`) | the Vector of each Digest, by the Model that made it | `rank(Model, Vector, max)`; `update(Encoder?, DigestMap)` |
 | `Notes` | Note by Path, Directory, Author | `add(Note)` (in place of what its author said there before), `find_under(Directory)` and `find_by_author(Author)` by path then as noted, `find_in_file(Path)` as noted, `forget(Author, Paths)` |
 
 ### The file
@@ -92,6 +91,13 @@ fails.
   last to close it leaves the one file and nothing beside it. Asked: `open(path)` (made when absent, in the form of
   the schema, and every connection knows sqlite-vec: `register_vectors`), `read` (in one transaction, so of one
   state of the file), `write`, `copy(to)`.
+- **`local::inspect`** checks the directory, database, WAL, shared memory and rollback journal before
+  opening project storage. A symlink returns `permission_denied`. Missing files are allowed so readers
+  can report absence and writers can initialize storage.
+- **`database::ownership`** checks the schema before changing journal mode or creating tables. An empty
+  database is valid. An existing schema must contain a recognized project table with the expected key
+  and required columns. This also accepts older projects and projects with only one subsystem initialized.
+- **`database::failure`** maps SQLite errors to public error kinds and retains driver details for diagnostics.
 - **`database::schema`** — the tables as `schema.sql` makes them; its form is a number taken from the SHA-256 of
   that text. When `is_current` is false, `remake` rebuilds the tables named in `INDEX` and `SURVIVORS`.
   The survivors (`embedding`, `note`) come back with the columns both forms have. For retired tables,
@@ -123,7 +129,7 @@ fails.
 
 ```
 Store
-├── Database ── schema, statement
+├── Database ── path, ownership, failure, schema, statement
 ├── Notes ── Note ── Anchor (Path, Qualified), Author
 ├── Fingerprint
 ├── Files ── File ── Path, Language
@@ -133,7 +139,7 @@ Store
 ├── Mentions ── Mention ── Declaration, Line
 ├── Dependents ── Dependent ── Subtree
 ├── Postings ── Terms ── Document
-├── Vectors ── TextMap ── Digest
+├── Vectors ── DigestMap ── Digest
 └── Fusion ── Ranking
 given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pattern, Selector, Directory
 ```
@@ -142,16 +148,16 @@ given: Snapshot (Fingerprint, graph, documents, mentions), Encoder, Question, Pa
 
 | Layer | Concepts | Needs |
 |---|---|---|
-| 0 `database` | Database, schema, statement | nothing of the store |
+| 0 `database` | Database, path, ownership, failure, schema, statement | nothing of the store |
 | 1 values | Id, Line, Lines, Directory, the kinds a query asks for (`declaration::is_kind`) | nothing |
 | 2 entities | File, Declaration, Subtree, Target, Reference, Mention, Dependent, Fingerprint | 0, 1 |
 | 3 collections of code | Files, Declarations, References, Mentions, Dependents | 0, 1, 2 — each its own table, joined with others in its queries |
 | 4 search | Document, Terms, Postings, Fusion | 0, 1, 2 |
-| 5 embedding | Encoder, Digest, DigestMap, TextMap, Vectors | 0, 1, 2, and the Document |
+| 5 embedding | Encoder, Digest, DigestMap, Vectors | 0, 1, 2, and the Document |
 | 6 the root | Snapshot, Note, Notes, Store | 0 to 5 |
 
-**Modules.** Layer 0 is `database` (`database.rs`, with `database/schema.rs` and `database/statement.rs`; the text
-`schema.sql` is at the root of `src`). Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
+**Modules.** Layer 0 is `database` (`database.rs` and its submodules in `database/`). The schema lives
+in `src/schema.sql`. Layers 1 to 3 are `code`, layer 4 is `search`, which needs `code` and not the
 other way round, and layer 5 is `embedding`, which needs `code` and the Document. The root holds the Document
 (`document.rs`), which search, embedding and the Snapshot all read, so it is part of none of them; and Snapshot,
 Note, Notes and Store; Snapshot needs the Fingerprint of `code` and the Document, which is why it is not in `code`; Notes needs `code` for the Directory, and Store needs all.
@@ -185,13 +191,15 @@ Store.keep(snapshot, encoder?):
         files, declarations (with qualified) .replace(the snapshot's)
         digests.keep()                                     -- into the declarations' column
         references, mentions, postings .replace(the snapshot's)
-        if encoder:                                        -- after the digests, which say what is gone
-            vectors.update(encoder, TextMap(snapshot.documents))
+        vectors.update(encoder, digests)
         snapshot.fingerprint.keep()
 
-Vectors.update(encoder, texts):                            -- texts: a TextMap
-    forget those of another model, and those of a digest no declaration has
-    give encoder only the texts with no vector yet, in the order of their digests; keep what it makes
+Vectors.update(encoder, digests):
+    drop vectors no declaration references
+    if no encoder: return
+    drop vectors from other models
+    encode missing texts once per digest
+    reject a different number of vectors before storing the results
 
 is of (fingerprint):   fingerprint is kept               -- none before the first keeping
 
@@ -254,7 +262,8 @@ about (question, encoder?, max):
 notes:   find_under(dir) and find_by_author(author) by path then as noted; find_in_file(path) as noted
 note:    add(note): what its author said on the same anchor goes, and it comes
 forget:  forget(author, paths): all the author said on those files
-copy:    database.copy(to): `vacuum into`, whoever else has it open
+copy:    write a snapshot with VACUUM INTO to a temporary file beside the destination
+         publish only after success, refusing any existing destination
 ```
 
 ## 5. Where the cases differ
@@ -322,8 +331,7 @@ fail (the file cannot be read or written, another writer kept it a minute) is an
 - What a declaration's text is known by is a column of the declaration, not a table of texts. It is embedding's: a
   `DigestMap` writes it, by one update of each declaration that has a text once all are kept, so that `code` needs
   nothing of embedding, which needs `code`; that is one more statement per text than writing it with the row. A
-  `DigestMap` and a `TextMap` are made of a snapshot only to keep it: two maps for their two users, so the digest of
-  a text is taken once more when there is an encoder.
+  `DigestMap` borrows document text so vector updates reuse the digests calculated for declarations.
 - Pattern, Selector, Name, Path, Language, Author and Anchor are text: each is asked in one place, and that place
   says how it is read.
 - The note's qualified name stays in the column `symbol`, so that notes of older files come along. The table of

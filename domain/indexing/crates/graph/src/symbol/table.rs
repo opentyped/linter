@@ -33,13 +33,14 @@ impl<'a> Table<'a> {
     ) -> Self {
         let qualified = QualifiedMap::new(units);
         let arity = ArityMap::new(units);
+        let overloads = Overloads::new(units, &imports);
         Self {
-            nested: NestedMap::new(units),
+            nested: NestedMap::new(units, &overloads),
             partial: PartialMap::new(units, &qualified, &arity, bound),
             qualified,
-            members: MemberMap::new(units),
+            members: MemberMap::new(units, &overloads),
             namespaces: NamespaceMap::new(units),
-            overloads: Overloads::new(units),
+            overloads,
             imports,
             prelude,
             arity,

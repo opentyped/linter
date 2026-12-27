@@ -122,3 +122,30 @@ fn valid_json_does_not_excuse_a_truncated_response() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn occupied_port_reports_recovery_without_replacing_the_listener() -> Result<()> {
+    let directory = super::repository("occupied-port")?;
+    let root = directory.path();
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+    let port = listener.local_addr()?.port().to_string();
+    for json in [false, true] {
+        let mut command = Command::new(LINTER);
+        command.arg("-C").arg(root).args(["ui", "--port", &port]);
+        if json {
+            command.arg("--json");
+        }
+        let result = command.output()?;
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+        let text = String::from_utf8(result.stderr)?;
+        if json {
+            let error: Value = serde_json::from_str(&text)?;
+            assert_eq!(error["kind"], "unavailable");
+        }
+        ensure!(text.contains(&port) && text.contains("linter ui --port 0"), "{text}");
+    }
+    let server = Server::start(root)?;
+    assert!(!server.origin.ends_with(&format!(":{port}")));
+    Ok(())
+}

@@ -35,16 +35,16 @@ async fn read(State(state): State<Arc<AppState>>) -> Reply<ReadResponse> {
 
 // Each edge is a fixed tuple, not a homogeneous array.
 fn ties_schema() -> utoipa::openapi::Array {
-    use utoipa::openapi::schema::{Array, ArrayBuilder, ArrayItems, Object, Type};
-    let number = Object::with_type(Type::Integer);
+    use utoipa::openapi::schema::{Array, ArrayBuilder, ArrayItems, Object, ObjectBuilder, Type};
+    let integer = || ObjectBuilder::new().schema_type(Type::Integer);
+    let index = integer().minimum(Some(0)).build();
+    let count = integer().minimum(Some(1)).maximum(Some(u32::MAX)).build();
     Array::new(
         ArrayBuilder::new()
-            .prefix_items([
-                number.clone(),
-                number.clone(),
-                number,
-                Object::with_type(Type::Boolean),
-            ])
+            .description(Some(
+                "Source index, destination index, reference count and declaration resolution flag.",
+            ))
+            .prefix_items([index.clone(), index, count, Object::with_type(Type::Boolean)])
             .items(ArrayItems::False)
             .min_items(Some(4))
             .max_items(Some(4)),

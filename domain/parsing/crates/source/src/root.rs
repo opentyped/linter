@@ -21,21 +21,50 @@ pub struct Root {
 }
 
 impl Root {
+    /// Resolve the requested project directory before looking for repository or workflow markers.
+    ///
+    /// # Errors
+    ///
+    /// When the path is inaccessible or does not name a directory.
+    pub fn resolve(path: &Path) -> Result<PathBuf> {
+        let here = path.canonicalize().map_err(directory_error)?;
+        let metadata = here.metadata().map_err(directory_error)?;
+        ensure!(metadata.is_dir(), directory_error(std::io::ErrorKind::NotADirectory.into()));
+        Ok(here)
+    }
+
     /// The nearest directory above `here`, or that itself, that `is` one: in the same Git
     /// repository, as what is around one is another's.
     ///
     /// # Errors
     ///
-    /// When there is no `here`.
+    /// When `here` cannot be read as a directory.
     pub fn nearest(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Option<Self>> {
-        let here = here.canonicalize().map_err(|error| read_error(error, "."))?;
+        let here = Self::resolve(here)?;
         // What is in no repository has no edge.
-        let top = Repository::open(&here).ok().map(|repository| repository.top().to_owned());
-        let mut inside = here
-            .ancestors()
-            .take_while(|above| top.as_ref().is_none_or(|top| above.starts_with(top)));
-        let directory = inside.find(|above| is(above)).map(Path::to_owned);
-        Ok(directory.map(|directory| Self { directory, here }))
+        let repository = Repository::open(&here).ok();
+        Ok(Self::within(here, repository.as_ref().map(Repository::top), is))
+    }
+
+    /// The nearest matching directory within the working tree, or its top.
+    ///
+    /// # Errors
+    ///
+    /// When `here` is not a directory in a Git working tree.
+    pub fn repository(here: &Path, is: impl Fn(&Path) -> bool) -> Result<Self> {
+        let here = Self::resolve(here)?;
+        let repository = Repository::open(&here)?;
+        let top = repository.top();
+        Self::within(here, Some(top), |above| above == top || is(above))
+            .context(Kind::InvalidArgument.message("provide a directory inside the working tree"))
+    }
+
+    /// Search ancestors up to and including the repository boundary, if known.
+    fn within(here: PathBuf, top: Option<&Path>, is: impl Fn(&Path) -> bool) -> Option<Self> {
+        let mut inside =
+            here.ancestors().take_while(|above| top.is_none_or(|top| above.starts_with(top)));
+        let directory = inside.find(|above| is(above))?.to_owned();
+        Some(Self { directory, here })
     }
 
     /// The path from it of what is at `said`, as written where who asks is.
@@ -103,11 +132,33 @@ impl Root {
     }
 }
 
+fn directory_error(error: std::io::Error) -> anyhow::Error {
+    let kind = read_kind(error.kind());
+    let message = match kind {
+        Kind::NotFound => "Project directory does not exist. Select an existing directory.",
+        Kind::InvalidArgument => {
+            "Expected a project directory. Check that the path points to a folder."
+        }
+        Kind::PermissionDenied => "Cannot access the project directory. Check its permissions.",
+        Kind::Unavailable => "Project directory is temporarily unavailable. Try again.",
+        _ => return error.into(),
+    };
+    anyhow::Error::new(error).context(kind.message(message))
+}
+
 /// Classify a read using only the repository-relative path in the public explanation.
 #[must_use]
 pub fn read_error(error: std::io::Error, path: &str) -> anyhow::Error {
+    let kind = read_kind(error.kind());
+    if kind == Kind::Internal {
+        return error.into();
+    }
+    anyhow::Error::new(error).context(kind.message(format!("cannot read `{path}`")))
+}
+
+pub(super) fn read_kind(kind: std::io::ErrorKind) -> Kind {
     use std::io::ErrorKind;
-    let kind = match error.kind() {
+    match kind {
         ErrorKind::NotFound => Kind::NotFound,
         ErrorKind::PermissionDenied => Kind::PermissionDenied,
         ErrorKind::InvalidData
@@ -115,9 +166,8 @@ pub fn read_error(error: std::io::Error, path: &str) -> anyhow::Error {
         | ErrorKind::IsADirectory
         | ErrorKind::NotADirectory => Kind::InvalidArgument,
         ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted => Kind::Unavailable,
-        _ => return error.into(),
-    };
-    anyhow::Error::new(error).context(kind.message(format!("cannot read `{path}`")))
+        _ => Kind::Internal,
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +175,21 @@ mod tests {
     use super::*;
     use error::Error as Failure;
     use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn directory_failures_keep_private_causes() {
+        for (cause, kind) in [
+            (ErrorKind::PermissionDenied, Kind::PermissionDenied),
+            (ErrorKind::TimedOut, Kind::Unavailable),
+            (ErrorKind::Other, Kind::Internal),
+        ] {
+            let error = directory_error(Error::new(cause, "private"));
+            assert!(error.is::<Error>());
+            let public = Failure::from(error);
+            assert_eq!(public.kind, kind);
+            assert!(!public.message.contains("private"));
+        }
+    }
 
     #[test]
     fn expose_only_relative_paths() {

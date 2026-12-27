@@ -76,10 +76,7 @@ async fn read(
     path: Result<Path<i64>, PathRejection>,
 ) -> Reply<Run> {
     let Ok(Path(id @ 1..)) = path else {
-        return Err(Error(
-            Failure::invalid_argument("expected a positive run ID")
-                .field("id", "must be a positive integer"),
-        ));
+        return Err(Error(workflow::invalid_run_id("id")));
     };
     json(state, move |state| Project::open(&state.directory)?.status(Some(id)).map(Run::from)).await
 }
@@ -119,6 +116,7 @@ async fn start(State(state): State<Arc<AppState>>, body: Payload) -> Reply<Run> 
 #[schema(as = Mark)]
 #[serde(deny_unknown_fields)]
 struct MarkRequest {
+    #[schema(minimum = 1)]
     run: i64,
     /// One-based position of the current assignment.
     #[schema(minimum = 1)]

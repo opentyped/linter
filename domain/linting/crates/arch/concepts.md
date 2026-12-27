@@ -164,7 +164,7 @@ No circle: each uses only those of the layers before it. Where two seemed to nee
 Arch::find(here):
   the nearest directory up to the top of Git, or the disk's, with arch/arch.spec → Some(Arch(its text))
   else the nearest with arch.spec → "arch.spec is in arch/ since 0.1.4: `linter upgrade` moves it"
-  else None                     -- open: "no arch/arch.spec in <here> or above: run the start_new or start_existing workflow to create one"
+  else None                     -- open: not_found (missing_spec)
 
 upgrade(here):
   the nearest directory with arch.spec and no arch/arch.spec, or false

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use lang::{DeclarationId, unit::declaration::Kind};
 
+use super::Overloads;
 use crate::{Declaration, FileId, unit::Units};
 
 /// What each file declares, by its name and the names around it.
@@ -12,11 +13,12 @@ pub(crate) struct NestedMap<'a>(HashMap<(FileId, Vec<&'a str>), DeclarationId>);
 impl<'a> NestedMap<'a> {
     /// Every declaration by its file, its name and those around it. What is in an `impl` is in its
     /// type, and so is a method written outside it.
-    pub(crate) fn new(units: Units<'a>) -> Self {
+    pub(crate) fn new(units: Units<'a>, overloads: &Overloads) -> Self {
         let mut declared = HashMap::new();
         for node in units
             .declarations
             .iter()
+            .filter(|node| !overloads.signature(node.id))
             .filter(|node| !matches!(node.syntax.kind, Kind::Impl | Kind::File))
         {
             let mut names = units.names_of(node.id);

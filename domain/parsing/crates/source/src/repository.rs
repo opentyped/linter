@@ -26,8 +26,15 @@ impl Repository {
     /// When it is in none, or in a bare one: that has no files.
     pub fn open(directory: &Path) -> Result<Self> {
         let git =
-            git2::Repository::discover(directory).context("looking for the Git repository")?;
-        let top = git.workdir().context("a bare repository has no files")?.canonicalize()?;
+            git2::Repository::discover(directory).map_err(|e| discovery_error(directory, e))?;
+        let top = git
+            .workdir()
+            .with_context(|| {
+                error::Error::failed_precondition(
+                    "A bare Git repository has no working tree. Use -C to select a checkout.",
+                )
+            })?
+            .canonicalize()?;
         Ok(Self { git, top })
     }
 
@@ -35,6 +42,14 @@ impl Repository {
     #[must_use]
     pub fn top(&self) -> &Path {
         &self.top
+    }
+
+    /// Whether Git ignores a path inside this working tree, including later negations.
+    ///
+    /// # Errors
+    /// If the path lies outside the checkout or Git cannot evaluate the rules.
+    pub fn ignores(&self, path: &Path) -> Result<bool> {
+        Ok(self.git.status_should_ignore(path.strip_prefix(&self.top)?)?)
     }
 
     /// What it lists under `directory`, by their paths from there.
@@ -57,5 +72,24 @@ impl Repository {
         }
         entries.sort();
         Ok(entries)
+    }
+}
+
+fn discovery_error(directory: &Path, cause: git2::Error) -> anyhow::Error {
+    if cause.code() == git2::ErrorCode::NotFound && directory.is_dir() {
+        return anyhow::Error::new(cause).context(missing_repository(directory));
+    }
+    anyhow::Error::new(cause).context("looking for the Git repository")
+}
+
+fn missing_repository(directory: &Path) -> error::Error {
+    if directory.ancestors().any(|path| path.join(".git").symlink_metadata().is_ok()) {
+        error::Error::failed_precondition(
+            "Cannot open the Git working tree. Check the .git directory or worktree link.",
+        )
+    } else {
+        error::Error::failed_precondition(
+            "No Git repository found. Run `git init` in the project root or use -C to select a working tree.",
+        )
     }
 }

@@ -52,7 +52,7 @@ enum Task {
     Openapi,
     /// Show it as a page on this machine: files, how they depend and cluster, and what is wrong.
     Ui {
-        /// Where to serve it.
+        /// Local port. Use 0 to choose a free port automatically.
         #[arg(long, default_value_t = 4600)]
         port: u16,
     },
@@ -98,7 +98,9 @@ impl Arguments {
 }
 
 fn execute(command: &Command, directory: &Path, json: bool) -> Result<ExitCode> {
-    let output = command.run(directory, &Cache::locate()?)?;
+    let output = command
+        .run(directory, &Cache::locate()?)
+        .map_err(|error| ::workflow::guide_setup(directory, error))?;
     let text = if json { serde_json::to_string_pretty(&output)? } else { output.to_string() };
     io::line(&mut stdout(), &text)?;
     Ok(ExitCode::from(u8::from(output.has_findings())))

@@ -11,15 +11,20 @@ import type { Tool } from "@/api/http";
 
 const Docs = lazy(async () => ({ default: (await import("@/pages/docs/page")).Docs }));
 
-function Workspace({ tool }: { tool: Tool }) {
+type Props = { onProjectChange: () => void };
+function Workspace({ tool, onProjectChange }: Props & { tool: Tool }) {
   if (isCode(tool.name)) return <Explorer mode={tool.name} />;
   if (tool.name === "docs_templates_read") return <Docs mode="templates" />;
   if (tool.name === "docs_read") return <Docs key={tool.name} mode="read" />;
   if (tool.name === "docs_save") return <Docs key={tool.name} mode="save" />;
-  return <Actions key={tool.name} tool={tool} />;
+  return <Actions onProjectChange={onProjectChange} key={tool.name} tool={tool} />;
 }
 
-export function Tools({ tools, active }: { tools: Resource<Tool[]>; active: string }) {
+export function Tools({
+  tools,
+  active,
+  onProjectChange,
+}: Props & { tools: Resource<Tool[]>; active: string }) {
   const [query, set] = useState("");
   if (!tools.data) return <Status error={tools.error} />;
   const matches = tools.data
@@ -60,7 +65,11 @@ export function Tools({ tools, active }: { tools: Resource<Tool[]>; active: stri
           </Tabs>
         )}
       </ToolStrip>
-      {tool ? <Workspace tool={tool} /> : <p>No matching tools.</p>}
+      {tool ? (
+        <Workspace onProjectChange={onProjectChange} tool={tool} />
+      ) : (
+        <p>No matching tools.</p>
+      )}
     </ToolPage>
   );
 }

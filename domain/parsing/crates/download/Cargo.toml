@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 cacache.workspace = true
+error.workspace = true
 hash.workspace = true
 ureq.workspace = true
 

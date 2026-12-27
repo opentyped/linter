@@ -169,3 +169,174 @@ fn json_argument_errors_are_safe_and_help_is_still_text() -> Result<()> {
     assert!(String::from_utf8(help.stdout)?.contains("Usage:"));
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn commands_refuse_linked_project_storage() -> Result<()> {
+    use std::os::unix::fs::symlink;
+    for name in
+        ["arch", "arch/arch.db", "arch/arch.db-wal", "arch/arch.db-shm", "arch/arch.db-journal"]
+    {
+        let project = repository("linked-storage")?;
+        let root = project.path();
+        run(root, &["init"])?;
+        fs::write(root.join("arch/arch.spec"), r#"layer "low" "low" { describe std "it" }"#)?;
+        run(root, &["lock"])?;
+        let path = root.join(name);
+        let target = root.join(".git/private-target");
+        if path.exists() {
+            fs::rename(&path, &target)?;
+        }
+        symlink(&target, &path)?;
+        let database = root.join("arch/arch.db");
+        let before = fs::read(&database)?;
+        for args in [
+            &["init"][..],
+            &["seed"],
+            &["workflow", "list"],
+            &["docs", "read"],
+            &["search", "outline", "."],
+            &["check"],
+            &["lock"],
+        ] {
+            let output =
+                Command::new(super::LINTER).current_dir(root).arg("--json").args(args).output()?;
+            ensure!(!output.status.success(), "{name} {args:?}");
+            let failure: Value = serde_json::from_slice(&output.stderr)?;
+            assert_eq!(failure["kind"], "permission_denied", "{name} {args:?}: {failure}");
+            assert!(!failure.to_string().contains("private-target"));
+            assert!(path.is_symlink());
+            assert!(fs::read(&database)? == before);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn init_preserves_a_shared_arch_directory() -> Result<()> {
+    let project = repository("shared-arch")?;
+    let root = project.path();
+    fs::create_dir(root.join("arch"))?;
+    fs::write(root.join("arch/index.ts"), "export const value = 1")?;
+    fs::write(root.join(".gitignore"), "dist/\n")?;
+    refused(root, &["init"], "arch/")?;
+    assert!(!root.join("arch/arch.db").exists());
+    assert_eq!(fs::read_to_string(root.join(".gitignore"))?, "dist/\n");
+    assert!(!Repository::open(root)?.status_should_ignore(Path::new("arch/index.ts"))?);
+    Ok(())
+}
+
+#[test]
+fn init_respects_git_pattern_order() -> Result<()> {
+    let project = repository("ignore-order")?;
+    let root = project.path();
+    fs::write(root.join(".gitignore"), "/arch/\n!/arch/\n")?;
+    run(root, &["init"])?;
+    let first = fs::read(root.join(".gitignore"))?;
+    assert!(Repository::open(root)?.status_should_ignore(Path::new("arch/arch.db"))?);
+    run(root, &["init"])?;
+    assert_eq!(fs::read(root.join(".gitignore"))?, first);
+    Ok(())
+}
+
+#[test]
+fn index_ignore_rules_keep_similarly_named_sources_visible() -> Result<()> {
+    let project = repository("index-ignore")?;
+    let root = project.path();
+    fs::create_dir(root.join("arch"))?;
+    fs::write(root.join("arch/arch.spec"), "")?;
+    fs::write(root.join("arch/arch.db_helpers.py"), "def calculate(): pass")?;
+    let files = run(root, &["search", "files", "arch"])?;
+    assert!(files.contains("arch/arch.db_helpers.py"), "{files}");
+    let git = Repository::open(root)?;
+    for name in [
+        "arch.db",
+        "arch.db-wal",
+        "arch.db-shm",
+        "arch.db-journal",
+        "arch.db.apply",
+        "arch.db.proposal.2.tmp",
+    ] {
+        assert!(git.status_should_ignore(&Path::new("arch").join(name))?, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn init_writes_project_rules_even_with_private_excludes() -> Result<()> {
+    let project = repository("private-exclude")?;
+    let root = project.path();
+    fs::create_dir_all(root.join(".git/info"))?;
+    fs::write(root.join(".git/info/exclude"), "/arch/\n")?;
+    run(root, &["init"])?;
+    assert_eq!(fs::read(root.join(".gitignore"))?, b"/arch/\n");
+    let rules = b"/arch/\r\ndist/\r\n";
+    fs::write(root.join(".gitignore"), rules)?;
+    run(root, &["init"])?;
+    assert_eq!(fs::read(root.join(".gitignore"))?, rules);
+    Ok(())
+}
+
+#[test]
+fn workflow_output_stops_when_the_reader_leaves() -> Result<()> {
+    let directory = repository("workflow-pipe")?;
+    let root = directory.path();
+    run(root, &["init"])?;
+    run(root, &["seed"])?;
+    run(root, &["workflow", "start", "start_new"])?;
+    for action in ["list", "status"] {
+        for json in [false, true] {
+            let (reader, writer) = std::io::pipe()?;
+            drop(reader);
+            let output = Command::new(super::LINTER)
+                .current_dir(root)
+                .args(["workflow", action])
+                .args(json.then_some("--json"))
+                .stdout(writer)
+                .output()?;
+            ensure!(output.status.success() && output.stderr.is_empty(), "{action}: {output:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn missing_spec_guides_setup_without_changing_the_project() -> Result<()> {
+    let directory = repository("setup-guidance")?;
+    let root = directory.path();
+    let sub = root.join("src");
+    fs::create_dir(&sub)?;
+    let check = ["check"];
+    refused(&sub, &check, "linter init")?;
+    assert!(!root.join("arch").exists());
+    run(root, &["init"])?;
+    refused(&sub, &check, "linter seed")?;
+    run(root, &["seed"])?;
+    run(root, &["workflow", "start", "start_existing", "--mode", "plan"])?;
+    refused(&sub, &check, "linter workflow start start_existing")?;
+    run(root, &["workflow", "start", "start_new"])?;
+    run(root, &["workflow", "start", "refactor"])?;
+    let db = root.join("arch/arch.db");
+    let before = fs::read(&db)?;
+    refused(&sub, &check, "linter workflow status 2")?;
+    refused(&sub, &["--json", "overview"], "missing_spec")?;
+    assert!(fs::read(db)? == before);
+    assert!(!root.join("arch/arch.spec").exists());
+    Ok(())
+}
+
+#[test]
+fn missing_setup_definitions_do_not_hide_a_frozen_run() -> Result<()> {
+    let directory = repository("setup-restore")?;
+    let root = directory.path();
+    run(root, &["init"])?;
+    run(root, &["seed"])?;
+    let mut project = workflow::Project::open(root)?;
+    project.delete("workflow", "start_existing")?;
+    refused(root, &["check"], "overwrites bundled skills and tasks")?;
+    project.start("start_new", "Create spec".into(), "full".into())?;
+    project.delete("workflow", "start_new")?;
+    refused(root, &["check"], "linter workflow status 1")?;
+    assert!(project.catalog()?.workflows.iter().all(|w| !w.id.starts_with("start_")));
+    Ok(())
+}

@@ -18,6 +18,9 @@ sha256 = "4fdeac4ca6ca089f06c6f7e562abcac1733cd465728cc7031ebb73c2019122c4"
 separator = "."
 here = "namespace"
 
+[imports.scope]
+inherited = "first"
+
 [imports.names]
 generics = "<"
 
@@ -40,6 +43,9 @@ text = '''
 (enum_declaration name: (_) @name) @enum
 (enum_constant name: (_) @name) @enum-member @public
 (method_declaration name: (_) @name) @method
+(method_declaration (modifiers "static" @method.static)) @of
+(method_declaration (modifiers "private" @private)) @of
+(method_declaration parameters: (formal_parameters (spread_parameter) @method.variadic)) @of
 (constructor_declaration name: (_) @name) @method
 (field_declaration type: (_) @type declarator: (variable_declarator name: (_) @name) @field)
 (record_declaration parameters: (formal_parameters (formal_parameter type: (_) @type name: (_) @name @field)))
@@ -90,11 +96,12 @@ text = '''
   (type_parameter (type_identifier) @local.type)
 ]
 
-(import_declaration [(scoped_identifier) (identifier)] @import .)
-(import_declaration [(scoped_identifier) (identifier)] @import (asterisk) @open)
+(import_declaration "static"? @import.static [(scoped_identifier) (identifier)] @import .)
+(import_declaration "static"? @import.static [(scoped_identifier) (identifier)] @import (asterisk) @open)
 (scoped_type_identifier) @reference.type
 (type_identifier) @reference.type
-(method_invocation !object name: (_) @reference.member)
+; Unqualified calls can reach a static import after checking the enclosing class.
+(method_invocation !object name: (_) @reference.method arguments: (argument_list) @arguments)
 (method_invocation object: (this) name: (_) @reference.member)
 (field_access object: (this) field: (_) @reference.member)
 (method_invocation object: (identifier) arguments: (_) @arguments) @reference

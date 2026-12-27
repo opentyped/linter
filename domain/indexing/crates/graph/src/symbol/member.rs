@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use lang::DeclarationId;
 
+use super::Overloads;
 use crate::unit::Units;
 
 /// What each type has, by its name there.
@@ -11,9 +12,12 @@ pub(crate) struct MemberMap<'a>(HashMap<(DeclarationId, &'a str), Vec<Declaratio
 
 impl<'a> MemberMap<'a> {
     /// What is right inside each type, by its name there.
-    pub(crate) fn new(units: Units<'a>) -> Self {
+    pub(crate) fn new(units: Units<'a>, overloads: &Overloads) -> Self {
         let mut members: HashMap<_, Vec<DeclarationId>> = HashMap::new();
         for node in units.declarations {
+            if overloads.signature(node.id) {
+                continue;
+            }
             let lang::Declaration { parent, name, .. } = &node.syntax;
             let parent = parent.map(DeclarationId::from);
             let parent = parent.filter(|parent| units.declaration(*parent).syntax.kind.is_type());

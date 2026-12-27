@@ -84,6 +84,15 @@ pub fn all_templates(root: &Path) -> Result<Vec<Template>> {
     seed::list(storage::connect(root, false)?.as_ref())
 }
 
+/// Read Markdown within the project template's UTF-8 byte limit.
+/// The save transaction rechecks the current template and revision.
+///
+/// # Errors
+/// Unknown template, unreadable input, invalid encoding or excessive size.
+pub fn read_body(root: &Path, template: &str, source: impl std::io::Read) -> Result<String> {
+    Template::named(all_templates(root)?, template)?.decode(source)
+}
+
 impl DocumentList {
     /// List documents and available package manifests.
     ///

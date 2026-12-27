@@ -1,3 +1,4 @@
+import { EarlierNotes, useProgressNote } from "@/_components/studio/recovery";
 import * as S from "./styles";
 import { useState } from "react";
 import Alert from "@mui/material/Alert";
@@ -7,10 +8,19 @@ import MenuItem from "@mui/material/MenuItem";
 import { getRun, listRuns } from "@/api/http";
 import { useRead } from "@/_components/studio/history";
 import { Status } from "@/_components/status";
-import { current, readCatalog, type Catalog, type Run } from "@/_components/studio/model";
-import { workflowsLink, type Submit, type StepProps, type WorkflowProps } from "./model";
+import {
+  current,
+  workflowsLink,
+  runLink,
+  proposalFor,
+  readCatalog,
+  type Catalog,
+  type Run,
+} from "@/_components/studio/model";
+import type { Controls, Submit, StepProps, WorkflowProps } from "./model";
 
-export function Workflow({ name, submit, revision }: WorkflowProps & { revision: number }) {
+type WorkflowControls = WorkflowProps & Controls;
+export function Workflow({ name, submit, revision, clear }: WorkflowControls) {
   const [attempt, retry] = useState(0);
   const start = name === "start";
   const catalog = useRead(readCatalog, start ? attempt : undefined);
@@ -18,15 +28,16 @@ export function Workflow({ name, submit, revision }: WorkflowProps & { revision:
     <>
       {start &&
         (catalog.data ? (
-          <Start workflows={catalog.data.workflows} submit={submit} />
+          <Start workflows={catalog.data.workflows} {...{ submit, clear }} />
         ) : (
           <Status error={catalog.error} />
         ))}
-      {!start && <Picker {...{ name, submit }} revision={revision + attempt} />}
+      {!start && <Picker {...{ name, submit, clear }} revision={revision + attempt} />}
       <S.Links>
         <Button href={workflowsLink}>Open workflows</Button>
         <Button
           onClick={() => {
+            clear();
             retry((n) => n + 1);
           }}
         >
@@ -37,52 +48,79 @@ export function Workflow({ name, submit, revision }: WorkflowProps & { revision:
   );
 }
 
-function Picker({ name, submit, revision }: WorkflowProps & { revision: number }) {
+function Picker({ name, submit, revision, clear }: WorkflowControls) {
   const list = useRead(listRuns, revision);
   const [selected, choose] = useState("");
   const runs = list.data ?? [];
   const run = runs.find((r) => String(r.id) === selected);
-  const detail = useRead(getRun, name === "status" ? undefined : run?.id);
+  const missing = selected !== "" && !run;
   if (!list.data) return <Status error={list.error} />;
   return (
     <>
       <TextField
         select
-        label={name === "status" && !run ? "Latest run" : "Run"}
-        value={run ? selected : ""}
+        label={name === "status" && !selected ? "Latest run" : "Run"}
+        value={selected}
         onChange={(e) => {
+          clear();
           choose(e.target.value);
         }}
       >
         <MenuItem value="">{name === "status" ? "Latest run" : "Choose a run"}</MenuItem>
+        {missing && (
+          <MenuItem disabled value={selected}>
+            #{selected} · unavailable
+          </MenuItem>
+        )}
         {runs.map((r) => (
           <MenuItem key={r.id} value={String(r.id)}>
             #{r.id} · {r.name} · {r.status}
           </MenuItem>
         ))}
       </TextField>
-      {name === "status" ? (
-        <Button
-          variant="contained"
-          onClick={() => {
-            submit(run ? { run: run.id } : {});
-          }}
-        >
-          View status
-        </Button>
+      {missing ? (
+        <Alert severity="warning">
+          Run #{selected} is unavailable. Choose another run or refresh the list.
+        </Alert>
       ) : (
-        run &&
-        (detail.data ? (
-          <Update key={run.id} run={detail.data} {...{ name, submit }} />
-        ) : (
-          <Status error={detail.error} />
-        ))
+        <RunAction {...{ name, submit }} id={run?.id} />
       )}
     </>
   );
 }
 
-function Start({ workflows, submit }: { workflows: Catalog["workflows"]; submit: Submit }) {
+function RunAction({ name, submit, id }: WorkflowProps & { id?: number }) {
+  const detail = useRead(getRun, name === "status" ? undefined : id);
+  if (name === "status")
+    return (
+      <Button
+        variant="contained"
+        onClick={() => {
+          submit(id === undefined ? {} : { run: id });
+        }}
+      >
+        View status
+      </Button>
+    );
+  if (id === undefined) return null;
+  if (!detail.data) return <Status error={detail.error} />;
+  return (
+    <>
+      <EarlierNotes run={detail.data} />
+      <Update key={id} run={detail.data} {...{ name, submit }} />
+    </>
+  );
+}
+
+function Start({
+  workflows,
+  submit,
+  clear,
+}: {
+  workflows: Catalog["workflows"];
+  submit: Submit;
+  clear: () => void;
+}) {
   const [name, select] = useState("");
   const [mode, change] = useState("full");
   const [text, set] = useState("");
@@ -94,6 +132,7 @@ function Start({ workflows, submit }: { workflows: Catalog["workflows"]; submit:
         value={name}
         helperText={workflows.find((w) => w.id === name)?.description}
         onChange={(e) => {
+          clear();
           select(e.target.value);
           change("full");
         }}
@@ -158,11 +197,7 @@ function Update({ run, name, submit }: WorkflowProps & { run: Run }) {
 }
 
 function Apply({ run, item, submit }: StepProps) {
-  const done = run.items.filter((i) => i.position < item.position && i.status === "done");
-  const proposal = done.findLast((i) => i.operation === "proposal");
-  const approved =
-    proposal &&
-    done.some((i) => i.position > proposal.position && i.operation === "approval" && i.note.trim());
+  const { text, approved } = proposalFor(run, item);
   if (item.operation !== "apply")
     return <Alert severity="info">Select a setup run at change/specification.</Alert>;
   if (!approved)
@@ -170,7 +205,7 @@ function Apply({ run, item, submit }: StepProps) {
   return (
     <>
       <strong>Approved specification</strong>
-      <S.Source>{proposal.note}</S.Source>
+      <S.Source>{text}</S.Source>
       <Button
         variant="contained"
         onClick={() => {
@@ -191,14 +226,15 @@ const labels: Record<Run["marks"][number], string> = {
 
 function Mark({ run, item, submit }: StepProps) {
   const [status, set] = useState("");
-  const [note, write] = useState("");
+  const [note, write] = useProgressNote(run, item);
   const approval = item.operation === "approval";
   return (
     <>
       <p>Done when · {item.task.done}</p>
       {approval && (
         <Alert severity="info">
-          Only a person can approve this task. Open Workflows and select Runs to review it.
+          Only a person can approve this task.{" "}
+          <Button href={runLink(run.id)}>Review run #{run.id}</Button>
         </Alert>
       )}
       <TextField

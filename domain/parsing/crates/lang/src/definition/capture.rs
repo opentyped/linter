@@ -20,6 +20,9 @@ pub(crate) enum Capture {
     Alias,
     Public,
     Private,
+    StaticMethod,
+    Variadic,
+    StaticImport,
     Attribute,
     /// The declaration something is said of, when it is neither around it nor after it.
     Of,
@@ -76,6 +79,10 @@ pub(crate) enum Capture {
     But,
     /// Beside an import: who imports the file has it too.
     Passed,
+    /// An import restricted to its declaring module unless explicitly passed on.
+    LocalImport,
+    /// The module in whose subtree the import is visible.
+    ImportScope,
     /// A name used, and what it is looked for as.
     Reference(Role),
     /// Tokens with no syntax of their own, a macro's arguments: paths in them are read.
@@ -88,11 +95,22 @@ impl Capture {
     /// Whether it says something of a declaration.
     pub(crate) const fn says(self) -> bool {
         use Capture::{
-            Attribute, Derives, Implements, Owner, Param, Private, Public, Returns, Test,
+            Attribute, Derives, Implements, Owner, Param, Private, Public, Returns, StaticMethod,
+            Test, Variadic,
         };
         matches!(
             self,
-            Attribute | Derives | Implements | Owner | Param | Private | Public | Returns | Test
+            Attribute
+                | Derives
+                | Implements
+                | Owner
+                | Param
+                | Private
+                | Public
+                | Returns
+                | StaticMethod
+                | Variadic
+                | Test
         )
     }
 
@@ -109,7 +127,7 @@ impl Capture {
 }
 
 /// The words of the captures that are neither a kind nor a shape, each with what it says.
-const WORDS: [(&str, Capture); 40] = [
+const WORDS: [(&str, Capture); 46] = [
     ("name", Capture::Name),
     ("alias", Capture::Alias),
     ("public", Capture::Public),
@@ -138,6 +156,10 @@ const WORDS: [(&str, Capture); 40] = [
     ("arguments", Capture::Arguments),
     ("reference", Capture::Reference(Role::Value)),
     ("reference.member", Capture::Reference(Role::Member)),
+    ("reference.method", Capture::Reference(Role::Method)),
+    ("method.static", Capture::StaticMethod),
+    ("method.variadic", Capture::Variadic),
+    ("import.static", Capture::StaticImport),
     ("reference.near", Capture::Reference(Role::MemberOrValue)),
     ("reference.type", Capture::Reference(Role::Type)),
     ("tokens", Capture::Tokens),
@@ -146,6 +168,8 @@ const WORDS: [(&str, Capture); 40] = [
     ("shared", Capture::Shared),
     ("but", Capture::But),
     ("passed", Capture::Passed),
+    ("import.local", Capture::LocalImport),
+    ("import.scope", Capture::ImportScope),
     ("export", Capture::Export),
     ("nameless", Capture::Nameless),
     ("import.file", Capture::Include),

@@ -13,6 +13,6 @@ mod upgrade;
 pub use accepted::{Accepted, Problem};
 pub use arch::{Arch, finished};
 pub use database::DATABASE;
-pub use errors::{NoLock, invalid_spec};
+pub use errors::{MISSING_SPEC, NoLock, invalid_spec};
 pub use linter::Linter;
 pub use upgrade::upgrade;

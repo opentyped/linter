@@ -6,7 +6,7 @@ use download::Cache;
 use model2vec_rs::model::StaticModel;
 use store::Encoder;
 
-use super::Definition;
+use super::{Definition, Download};
 
 /// How many texts are encoded in one call: a batch.
 const BATCH: usize = 64;
@@ -25,9 +25,16 @@ impl Model {
     ///
     /// When a file cannot be fetched, or is not of such a model.
     pub(crate) fn fetch(definition: &Definition, cache: &Cache) -> Result<Self> {
+        Self::read(definition, |part| part.fetch(cache))
+    }
+
+    pub(crate) fn cached(definition: &Definition, cache: &Cache) -> Result<Self> {
+        Self::read(definition, |part| part.cached(cache))
+    }
+
+    fn read(definition: &Definition, load: impl Fn(&Download) -> Result<Vec<u8>>) -> Result<Self> {
         let Definition { name, weights, tokenizer, config } = definition;
-        let (tokenizer, weights, config) =
-            (tokenizer.fetch(cache)?, weights.fetch(cache)?, config.fetch(cache)?);
+        let (tokenizer, weights, config) = (load(tokenizer)?, load(weights)?, load(config)?);
         let model = StaticModel::from_bytes(tokenizer, weights, config, Some(true))?;
         Ok(Self { name: *name, model })
     }

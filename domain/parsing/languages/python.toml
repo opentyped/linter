@@ -19,6 +19,9 @@ here = "directory"
 index = ["__init__"]
 submodules = true
 
+[imports.scope]
+overload = { extension = "py", module = "typing", name = "overload" }
+
 [imports.names]
 default = "first"
 

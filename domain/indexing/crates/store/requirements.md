@@ -32,6 +32,10 @@ the architects, which read and forget notes and list the files of a directory.
 
 ## Keeping
 
+- An empty database can start a project. Before using a nonempty database, recognize at least one
+  project table by its primary key and stable columns. A code index, documents, workflow history or
+  architecture state can each stand alone. If none matches, report a failed precondition before
+  changing the journal mode, installing tables or recommending seeding. Keep database details private.
 - Opening a file that is not there makes it. One that was kept in another form than this one's is made anew: what
   was read is gone, and the stamp with it, so the code is read again; notes and meanings stay, with what of them
   both forms have (a note keeps its path, name, author and text, whatever else it had). Of several that open it at
@@ -47,11 +51,14 @@ the architects, which read and forget notes and list the files of a directory.
   belong to one snapshot. Notes retain their original path and symbol when code moves.
 - When replacing declarations, use indexed foreign-key lookups. Scanning all mentions or references for
   each declaration makes refresh time grow with the product of the row counts.
-- With a model, each text is kept by its meaning under the model's name. A text that is kept already is not given to
-  the model again, and two declarations with the same text are one. Meanings of another model, and of texts no
-  longer there, are dropped. Without a model, the meanings kept stay as they were.
+- Each declaration has at most one search document. Declarations with identical text share a vector.
+- On every snapshot, delete vectors with no remaining declaration, including when the model is offline.
+  When a model is available, discard vectors from other models and encode only missing texts.
+  A response with the wrong vector count rolls back the entire snapshot.
 - Notes stay when the code is read again, and when the store is made anew.
 - It can copy itself whole to another file while others use it: notes come along when the index moves.
+  Publish only a complete copy and leave an existing destination untouched, even if it is empty.
+  Reject an unreadable cache before initialization changes the project’s ignore rules.
 - Who closes it last leaves its one file, and nothing beside it.
 
 ## What it gives back

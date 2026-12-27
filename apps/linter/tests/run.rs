@@ -3,6 +3,8 @@
 mod background;
 #[path = "run/check.rs"]
 mod check;
+#[path = "run/docs.rs"]
+mod docs;
 #[path = "run/http.rs"]
 mod http;
 #[path = "run/search.rs"]

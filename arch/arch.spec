@@ -348,9 +348,13 @@ layer "apps" "apps/*" {
             describe "tracks data loading, errors and refreshes"
             uses "model" "status"
         }
+        layer "navigation" "src/route.ts" {
+            describe "reads browser routes and replaces the current selection"
+            uses
+        }
         layer "docs" "src/pages/docs" {
             describe "manages documentation, its templates and linked files"
-            uses "model" "markdown" "store"
+            uses "model" "markdown" "store" "navigation"
         }
         layer "studio" "src/_components/studio" {
             describe "edits workflow definitions and tracks checklist progress"
@@ -374,15 +378,15 @@ layer "apps" "apps/*" {
         }
         layer "layers" "src/pages/layers/page.tsx" "src/pages/layers/_components/panel" {
             describe "controls map selection and displays layer details"
-            uses "layers" "model" "theme" "map" "status"
+            uses "layers" "model" "theme" "map" "status" "navigation"
         }
         layer "catalog" "src/pages/skills" "src/pages/workflows" {
             describe "selects the editors available on each catalog page"
-            uses "studio"
+            uses "studio" "navigation"
         }
-        layer "root" "src/root.tsx" "src/layout.tsx" "src/route.ts" "src/main.tsx" "*.ts" "*.js" {
+        layer "root" "src/root.tsx" "src/layout.tsx" "src/main.tsx" "*.ts" "*.js" {
             describe "assembles pages and routes in the application shell"
-            uses "root" "model" "theme" "layers" "reports" "catalog" "status" "tools" "docs" "store"
+            uses "root" "model" "theme" "layers" "reports" "catalog" "status" "tools" "docs" "store" "navigation"
         }
     }
     // What an agent has of it: the Agent Plugins format, for any of them. What one wants its own way

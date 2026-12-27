@@ -129,3 +129,33 @@ fn a_completed_run_rejects_further_marks() -> Result<()> {
     assert_eq!(agent.reply("workflow_status", &args)?, finished);
     Ok(())
 }
+
+#[test]
+fn missing_runs_never_retarget_writes() -> Result<()> {
+    let mut agent = Agent::at(&made("missing-run")?)?;
+    let (text, failed) = agent.call("workflow_status", &json!({}))?;
+    assert!(failed);
+    assert_eq!(serde_json::from_str::<Value>(&text)?["reason"], "empty_history");
+    let first =
+        agent.reply("workflow_start", &json!({"name":"design","request":"private draft"}))?;
+    for (tool, mut body) in [
+        ("workflow_status", json!({})),
+        ("workflow_mark", json!({"position":1,"status":"active"})),
+        ("workflow_apply", json!({})),
+    ] {
+        body["run"] = json!(42);
+        let (text, failed) = agent.call(tool, &body)?;
+        assert!(failed && !text.contains("private draft"), "{text}");
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["reason"], "missing_run");
+        assert_eq!(error["details"]["metadata"], json!({"run":"42","latest":"1"}));
+        body["run"] = json!(0);
+        let (text, failed) = agent.call(tool, &body)?;
+        assert!(failed);
+        let error: Value = serde_json::from_str(&text)?;
+        assert_eq!(error["kind"], "invalid_argument");
+        assert_eq!(error["details"]["fields"][0]["field"], "run");
+    }
+    assert_eq!(agent.reply("workflow_status", &json!({}))?, first);
+    Ok(())
+}

@@ -5,11 +5,13 @@ import LinearProgress from "@mui/material/LinearProgress";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { check, load } from "./api/read";
-import { useRoute, decode } from "./route";
+import { HashRouter } from "react-router";
+import { useRoute } from "./route";
 import { ProjectVersion, useResource } from "./store/app";
 import { Overview } from "./pages/overview/page";
 import { Findings } from "./pages/issues/page";
 import { Spec } from "./pages/rules/page";
+import { SetupPanel } from "./_components/report";
 import { Status, unavailable } from "./_components/status";
 
 const Docs = lazy(async () => ({ default: (await import("./pages/docs/page")).Docs }));
@@ -44,13 +46,15 @@ export function Root() {
   );
   return (
     <ThemeProvider theme={theme}>
-      <Workspace />
+      <HashRouter>
+        <Workspace />
+      </HashRouter>
     </ThemeProvider>
   );
 }
 
 function Workspace() {
-  const [section, raw] = useRoute();
+  const { section, detail, session } = useRoute();
   const [page, title] = pages.find(([id]) => id === section) ?? pages[0];
   const [version, reload] = useState(0);
   const refresh = () => {
@@ -67,8 +71,7 @@ function Workspace() {
   const skipped = report.data?.unasked ?? [];
   const problems = { data: report.data?.problems, error: report.error };
   const tools = useResource(listTools, version, ["overview", "tools"].includes(page), "session");
-  const project = arch.data?.project ?? repo.data?.name ?? "Project";
-  const detail = decode(raw);
+
   function content() {
     switch (page) {
       case "docs":
@@ -76,9 +79,19 @@ function Workspace() {
       case "skills":
         return <Skills />;
       case "workflows":
-        return <Workflows />;
+        return <Workflows key={session} target={detail} onProjectChange={refresh} />;
       case "tools":
-        return <Tools tools={tools} active={detail} />;
+        return <Tools onProjectChange={refresh} tools={tools} active={detail} />;
+      default:
+        return arch.data?.setup ? (
+          <SetupPanel setup={arch.data.setup} refresh={refresh} />
+        ) : (
+          reports()
+        );
+    }
+  }
+  function reports() {
+    switch (page) {
       case "rules":
         return <Spec arch={arch} />;
       case "issues":
@@ -93,7 +106,7 @@ function Workspace() {
       case "layers":
         return repo.data ? (
           <Look
-            key={detail}
+            key={session}
             address={detail}
             repo={repo.data}
             problems={problems.data ?? null}
@@ -109,7 +122,7 @@ function Workspace() {
     }
   }
   return (
-    <Layout {...{ page, title, project, refresh }}>
+    <Layout page={page} title={title}>
       <ProjectVersion value={version}>
         <Suspense fallback={<LinearProgress />}>{content()}</Suspense>
       </ProjectVersion>

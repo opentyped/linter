@@ -1,3 +1,4 @@
+import { useReplace } from "@/route";
 import { PartialChecks } from "@/_components/report";
 import styled from "@emotion/styled";
 import { useMemo, useState } from "react";
@@ -217,7 +218,8 @@ type LookProps = {
 export function Look({ repo, problems, skipped, onReload, address, problemError }: LookProps) {
   const [by, setBy] = useState<Grouping>(address === "clusters" ? "cluster" : "package");
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [at, setAt] = useState(address);
+  const at = address;
+  const replace = useReplace();
   const [query, setQuery] = useState("");
   const dark = useTheme().palette.mode === "dark";
 
@@ -230,8 +232,7 @@ export function Look({ repo, problems, skipped, onReload, address, problemError 
   const file = repo.byPath.get(at) ?? null;
   const box = file ? null : (layout.boxes.find((box) => box.key === at) ?? null);
   const select = (to: string) => {
-    setAt(to);
-    history.replaceState(null, "", `#/layers/${encodeURIComponent(to)}`);
+    replace(`/layers/${encodeURIComponent(to)}`);
   };
   const pick = ({ file, box }: Picked) => {
     select(file?.path ?? box?.key ?? "");

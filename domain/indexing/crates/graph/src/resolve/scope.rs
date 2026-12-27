@@ -28,7 +28,7 @@ pub(crate) enum Scope<'a> {
     /// What the modules around the declaration declare in this file; not what a type does.
     Module(DeclarationId),
     /// What the files of its module declare.
-    Siblings(Place<'a>),
+    Siblings(DeclarationId, Place<'a>),
     /// The imports of everything around the declaration.
     Globs(DeclarationId),
 }
@@ -69,7 +69,7 @@ impl<'a> Scope<'a> {
         let files = modules.of(language)?.get(home);
         let nameless = language.definition.modules.home == Home::Namespace && home.is_empty();
         let place = Place { files: files.into(), rest: parts.to_vec() };
-        (!nameless).then_some(Self::Siblings(place))
+        (!nameless).then_some(Self::Siblings(site.from, place))
     }
 
     /// What `parts`, a name in its parts, is here, as `env` knows the project.
@@ -78,13 +78,15 @@ impl<'a> Scope<'a> {
         match self {
             Self::Body(from) => Binding::declared(table.nested.member(units, *from, &parts[0])),
             Self::Ancestors(from) => Self::inherits(units, *from),
-            Self::Imports(from) => table
-                .imports
-                .innermost(units, *from, &parts[0])
-                .first()
-                .map_or(Binding::Unbound, |one| Binding::Imported(*one)),
+            Self::Imports(from) => {
+                Binding::named(&table.imports.innermost(units, *from, &parts[0]))
+            }
             Self::Module(from) => Self::enclosing(env, *from, parts),
-            Self::Siblings(place) => Binding::declared(place.declared(units, &table.nested)),
+            Self::Siblings(from, place) => {
+                place.declared(units, &table.nested).map_or(Binding::Unbound, |id| {
+                    Binding::Resolved(super::path::declared(env, *from, place, id))
+                })
+            }
             Self::Globs(from) => Binding::globs(Import::opening(units, *from, &parts[0]).collect()),
         }
     }
@@ -101,24 +103,50 @@ impl<'a> Scope<'a> {
     /// What a module around the declaration `from` in its file declares by `parts`. Of what a
     /// function around it declares by that name, whether it is meant there or something outside,
     /// the block it is in and where it is written say: neither is known.
-    fn enclosing(env: &Environment, from: DeclarationId, parts: &[String]) -> Binding<'a> {
-        let units = env.units;
-        // What is in a type is not called by its name alone.
-        let kind = |one: &Declaration| one.syntax.kind;
-        let around =
-            units.upward(from).filter(|one| !kind(one).is_type() && kind(one) != Kind::Impl);
-        for one in around {
-            let names: Vec<&str> = units
-                .names_of(one.id)
-                .into_iter()
-                .chain(parts.iter().map(String::as_str))
-                .collect();
-            let Some(node) = env.table.nested.get(units.file_of(from), &names) else {
-                continue;
-            };
-            let module = kind(one) == Kind::Module || one.syntax.parent.is_none();
-            return if module { Binding::Declared(node) } else { Binding::Unknown };
-        }
-        Binding::Unbound
+    fn enclosing(env: &Environment<'a>, from: DeclarationId, parts: &[String]) -> Binding<'a> {
+        let mut around = env.units.upward(from).filter(|one| {
+            let kind = one.syntax.kind;
+            !kind.is_type() && kind != Kind::Impl
+        });
+        around.find_map(|one| inside(env, from, one, parts)).unwrap_or(Binding::Unbound)
     }
+}
+
+/// Prefer an exact declaration. Only a nested module may forward an unmatched suffix.
+fn inside<'a>(
+    env: &Environment<'a>,
+    from: DeclarationId,
+    one: &Declaration,
+    parts: &[String],
+) -> Option<Binding<'a>> {
+    let mut names = env.units.names_of(one.id);
+    let prefix = names.len();
+    names.extend(parts.iter().map(String::as_str));
+    let module = one.syntax.kind == Kind::Module;
+    if let Some(id) = env.table.nested.get(one.file, &names) {
+        let known = module || one.syntax.parent.is_none();
+        return Some(if known { Binding::declared(Some(id)) } else { Binding::Unknown });
+    }
+    if !module || parts.len() < 2 {
+        return None;
+    }
+    nested(env, from, one, &names, prefix).map(Binding::Resolved)
+}
+
+/// The first component after the enclosing module must name a module of its own.
+fn nested(
+    env: &Environment,
+    from: DeclarationId,
+    one: &Declaration,
+    names: &[&str],
+    prefix: usize,
+) -> Option<super::Resolution> {
+    let child = env.table.nested.get(one.file, &names[..=prefix])?;
+    if env.units.declaration(child).syntax.kind != Kind::Module {
+        return None;
+    }
+    let rest = names.iter().copied().map(str::to_owned).collect();
+    let place = Place { files: vec![one.file].into(), rest };
+    let node = place.declared(env.units, &env.table.nested)?;
+    Some(super::path::declared(env, from, &place, node))
 }

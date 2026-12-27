@@ -300,6 +300,12 @@ Declaration::size:  its lines but its test lines
 - **Anchor, Home, Inheritance, Nesting, Naming, Binding, Role, Start, Space, Test** are closed sums: each case
   holds what it needs. One more is one case where its word is read.
 
+For unqualified calls, `@reference.method` separates methods from fields and local variables.
+`@arguments` gives the value argument count. `@import.static` selects static members, and
+`@method.static` and `@method.variadic` describe eligible methods.
+A private `@import.local` stays within its module and descendants. `@import.scope` names the
+ancestor where a restricted import becomes visible.
+
 Decided where the requirements leave it: the definition is TOML; a declaration not said public is not, and of
 `@public` and `@private` the last counts; `@of` names the declaration a match's captures are said of; `@rest`
 carries a declaration's lines to its end; `@type` is a field's type as `@returns` is a function's; `@alias`, `@open`

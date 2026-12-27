@@ -2,7 +2,10 @@
 //! path where it leads.
 
 use itertools::Itertools as _;
-use lang::DeclarationId;
+use lang::{
+    DeclarationId,
+    unit::{declaration::Kind, import::Items},
+};
 
 use super::{Binding, Environment, Member, Resolution, Role, Scope, Site, Supertypes, Want, path};
 use crate::{Name, symbol::Import};
@@ -18,6 +21,7 @@ pub(crate) fn look(
     let written = || Name::new(&path.text);
     match want.role {
         Role::Path => Some((Name::of(system, path, &[]), import(env, site, path))),
+        Role::Method => Some((written(), method(env, site, want, &path.text))),
         Role::Member => member(env, site, want, path).map(|lead| (written(), lead)),
         _ if path.rooted => Some((written(), path::lead(env, site, want, path, &[]))),
         Role::Near => {
@@ -83,19 +87,35 @@ fn named(
     if site.units.is_local(site.from, want.role.space()?, parts.first()?, site.at) {
         return None;
     }
-    let written = || Name::new(&path.text);
-    for scope in Scope::chain(site, &env.modules, &parts) {
-        let binding = scope.bind(env, &parts);
+    let (name, target) = scoped(env, site, want, &parts)
+        .unwrap_or_else(|| (None, unbound(env, site, want, path, parts.len())));
+    Some((name.unwrap_or_else(|| Name::new(&path.text)), target))
+}
+
+/// Preserve an import's qualified name even when the caller uses an alias.
+fn scoped(
+    env: &Environment,
+    site: Site,
+    want: Want,
+    parts: &[String],
+) -> Option<(Option<Name>, Resolution)> {
+    let system = &site.language.definition.modules;
+    Scope::chain(site, &env.modules, parts).find_map(|scope| {
+        let binding = scope.bind(env, parts);
         let name = binding.import().map(|one| Name::of(system, one.bound(), &parts[1..]));
-        if let Some(lead) = settle(env, site, want, &parts, binding) {
-            return Some((name.unwrap_or_else(written), lead));
-        }
-    }
-    // Declared and imported nowhere, the language has it for everyone; what starts with no
-    // known name is named all the same, and where it is, is unknown.
-    let one = parts.len() == 1;
-    let lead = if one { Resolution::UNKNOWN } else { path::lead(env, site, want, path, &[]) };
-    Some((written(), lead))
+        settle(env, site, want, parts, binding).map(|target| (name, target))
+    })
+}
+
+/// An unbound qualified path may still identify a module.
+fn unbound(
+    env: &Environment,
+    site: Site,
+    want: Want,
+    path: &lang::unit::Name,
+    parts: usize,
+) -> Resolution {
+    if parts == 1 { Resolution::UNKNOWN } else { path::lead(env, site, want, path, &[]) }
 }
 
 /// What `binding`, a scope's answer for `parts` wanted as `want` at `site`, comes to; nothing when
@@ -110,7 +130,7 @@ fn settle(
     match binding {
         Binding::Unbound => None,
         Binding::Unknown => Some(Resolution::UNKNOWN),
-        Binding::Declared(id) => Some(Resolution::Declaration(id)),
+        Binding::Resolved(found) => Some(found),
         Binding::Imported(one) => {
             Some(path::lead(env, site.import(&one), Want::PATH, one.bound(), &parts[1..]))
         }
@@ -154,4 +174,60 @@ fn open_in(
         return known.into_iter().next();
     }
     rest.into_iter().filter(|found| !found.origins().is_empty()).exactly_one().ok()
+}
+
+/// Method names are independent of fields, nested types and local variables.
+fn method(env: &Environment, site: Site, want: Want, name: &str) -> Resolution {
+    let classes = site.upward().filter(|one| one.syntax.kind.is_type());
+    for class in classes {
+        let methods = env.table.members.has(class.id, name);
+        if let Some(&id) =
+            methods.iter().find(|&&id| site.units.declaration(id).syntax.kind == Kind::Method)
+        {
+            return Resolution::Declaration(id);
+        }
+    }
+    inherited(env, site, want, name).unwrap_or_else(|| static_method(env, site, want, name))
+}
+
+/// A named static import takes precedence over wildcard imports.
+fn static_method(env: &Environment, site: Site, want: Want, name: &str) -> Resolution {
+    let imports = env.table.imports.innermost(site.units, site.from, name);
+    let named: Vec<_> =
+        imports.into_iter().filter(|one| one.items == Items::StaticMembers).collect();
+    match Binding::named(&named) {
+        Binding::Imported(one) => {
+            candidate(env, site, want, one, &[]).unwrap_or(Resolution::UNKNOWN)
+        }
+        Binding::Unbound => wildcard_method(env, site, want, name),
+        _ => Resolution::UNKNOWN,
+    }
+}
+
+fn wildcard_method(env: &Environment, site: Site, want: Want, name: &str) -> Resolution {
+    let opens = Import::opening(site.units, site.from, name)
+        .filter(|one| one.items == Items::StaticMembers);
+    let parts = [name.to_owned()];
+    let mut found = opens.filter_map(|one| candidate(env, site, want, one, &parts));
+    let Some(first) = found.next() else { return Resolution::UNKNOWN };
+    if found.all(|other| other.declaration() == first.declaration()) {
+        first
+    } else {
+        Resolution::UNKNOWN
+    }
+}
+
+fn candidate(
+    env: &Environment,
+    site: Site,
+    want: Want,
+    import: Import,
+    rest: &[String],
+) -> Option<Resolution> {
+    let found = path::lead(env, site.import(&import), Want::PATH, import.bound(), rest);
+    let method = site.units.declaration(found.declaration()?);
+    let signature = &method.syntax.signature;
+    let visible = method.syntax.public
+        || site.units.namespace(method.file) == site.units.namespace(site.units.file_of(site.from));
+    (visible && signature.is_static && !signature.private && want.accepts(method)).then_some(found)
 }

@@ -1,6 +1,7 @@
 use anyhow::{Context as _, Result, ensure};
-use error::Kind;
+use error::{Error, Kind};
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 
 /// Editor prompts and validation limits from the project's template catalog.
 #[derive(Serialize, Deserialize, utoipa::ToSchema)]
@@ -14,6 +15,10 @@ pub struct Template {
     min_files: usize,
     max_files: usize,
     pub(super) package_allowed: bool,
+}
+
+fn body_error(message: &str) -> Error {
+    Error::invalid_argument(message).field("body", message)
 }
 
 impl Template {
@@ -121,14 +126,35 @@ impl Template {
         Ok(())
     }
 
+    fn byte_limit(&self) -> usize {
+        self.max_chars.saturating_mul(4)
+    }
+
+    fn too_long(&self) -> Error {
+        body_error(&format!("Markdown exceeds the {} character limit", self.max_chars))
+    }
+
+    pub(super) fn decode(&self, source: impl Read) -> Result<String> {
+        let limit = self.byte_limit();
+        let mut bytes = Vec::new();
+        source
+            .take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|cause| Error::unavailable("cannot read Markdown input").caused_by(cause))?;
+        // The extra byte may start a multibyte character. Check size before decoding it.
+        ensure!(bytes.len() <= limit, self.too_long());
+        String::from_utf8(bytes).map_err(|cause| {
+            body_error("Markdown must be valid UTF-8").caused_by(cause.utf8_error()).into()
+        })
+    }
+
     fn text(&self, body: &str) -> Result<()> {
         ensure!(
-            body.len() <= self.max_chars.saturating_mul(4)
-                && body.chars().count() <= self.max_chars
-                && !body.trim().is_empty()
-                && !body.contains('\0'),
-            Kind::InvalidArgument.message(format!("expected 1 to {} characters", self.max_chars))
+            body.len() <= self.byte_limit() && body.chars().count() <= self.max_chars,
+            self.too_long()
         );
+        ensure!(!body.trim().is_empty(), body_error("Markdown cannot be blank"));
+        ensure!(!body.contains('\0'), body_error("Remove NUL characters from Markdown"));
         Ok(())
     }
 

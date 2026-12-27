@@ -1,3 +1,4 @@
+import { useReplace } from "@/route";
 import { ProjectVersion, useResource } from "@/store/app";
 import styled from "@emotion/styled";
 import Tabs from "@mui/material/Tabs";
@@ -32,11 +33,6 @@ function route() {
   }
 }
 
-function writeRoute(id?: string) {
-  if (route() === undefined) return;
-  history.replaceState(history.state, "", id ? "#/docs/" + encodeURIComponent(id) : "#/docs");
-}
-
 function include(catalog: Catalog, current: Document) {
   const documents = catalog.documents.filter((item) => item.id !== current.id);
   documents.push(current);
@@ -66,7 +62,7 @@ function useTask() {
 }
 
 function useNavigation(load: () => void, open: (id: string) => void) {
-  // Workspace re-renders on hash changes. Internal selections use replaceState.
+  const replace = useReplace();
   const version = useContext(ProjectVersion);
   const lastVersion = useRef(version);
   const hash = location.hash;
@@ -90,9 +86,10 @@ function useNavigation(load: () => void, open: (id: string) => void) {
     };
   }, [hash, version]);
   return (id?: string) => {
-    if (location.hash !== hash) return;
-    writeRoute(id);
-    prior.current = location.hash;
+    if (location.hash !== hash || route() === undefined) return;
+    const path = id ? "/docs/" + encodeURIComponent(id) : "/docs";
+    prior.current = "#" + path;
+    replace(path);
   };
 }
 

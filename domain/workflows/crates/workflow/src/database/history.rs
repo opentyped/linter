@@ -1,5 +1,6 @@
 //! Frozen runs own the data. A missing summary is a cache miss, never a missing run.
 use crate::Run;
+use crate::refusals::Refusal;
 use crate::schema;
 use anyhow::{Context as _, Result, ensure};
 use error::Error;
@@ -17,19 +18,30 @@ pub struct RunSummary {
 }
 
 pub(super) fn read_run(db: &Connection, id: Option<i64>) -> Result<Run> {
-    let snapshot = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get::<_, String>(1)?));
-    let (key, text) = match id {
-        Some(id) => db.query_row("SELECT id,content FROM workflow_run WHERE id=?1", [id], snapshot),
-        None => db.query_row(
-            "SELECT id,content FROM workflow_run ORDER BY id DESC LIMIT 1",
-            [],
-            snapshot,
-        ),
+    ensure!(id.is_none_or(|n| n > 0), crate::refusals::invalid_run_id("run"));
+    match snapshot(db, id)? {
+        Some((key, text)) => decode_run(key, &text),
+        None => Err(Error::from(missing_run(db, id)?).into()),
+    }
+}
+
+fn snapshot(db: &Connection, id: Option<i64>) -> Result<Option<(i64, String)>> {
+    let row = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get::<_, String>(1)?));
+    match id {
+        Some(id) => db.query_row("SELECT id,content FROM workflow_run WHERE id=?1", [id], row),
+        None => {
+            db.query_row("SELECT id,content FROM workflow_run ORDER BY id DESC LIMIT 1", [], row)
+        }
     }
     .optional()
-    .map_err(storage)?
-    .context(Error::not_found("no such run, use workflow_start"))?;
-    decode_run(key, &text)
+    .map_err(storage)
+}
+
+fn missing_run(db: &Connection, id: Option<i64>) -> Result<Refusal> {
+    let Some(run) = id else { return Ok(Refusal::EmptyHistory) };
+    let latest =
+        db.query_row("SELECT max(id) FROM workflow_run", [], |row| row.get(0)).map_err(storage)?;
+    Ok(Refusal::MissingRun { run, latest })
 }
 
 fn decode_run(key: i64, text: &str) -> Result<Run> {
@@ -112,4 +124,28 @@ fn cached(db: &Connection) -> Result<Option<Vec<RunSummary>>> {
         });
     }
     Ok(Some(result))
+}
+
+// A diagnostic must not repair summaries or require write access to old databases.
+pub(super) fn pending_setup(db: &Connection) -> Result<Option<i64>> {
+    let sql = if schema::indexed(db)? {
+        "SELECT r.id, p.name FROM workflow_run r LEFT JOIN workflow_progress p ON p.id=r.id
+         WHERE p.id IS NULL OR p.status!='complete'
+         ORDER BY r.id DESC"
+    } else {
+        "SELECT id, NULL FROM workflow_run ORDER BY id DESC"
+    };
+    let mut query = db.prepare(sql).map_err(storage)?;
+    let mut rows = query.query([]).map_err(storage)?;
+    while let Some(row) = rows.next().map_err(storage)? {
+        let name: Option<String> = row.get(1).map_err(storage)?;
+        if name.is_some_and(|name| !crate::setup::is_setup(&name)) {
+            continue;
+        }
+        let run = read_run(db, Some(row.get(0).map_err(storage)?))?;
+        if run.can_create_spec() {
+            return Ok(Some(run.id));
+        }
+    }
+    Ok(None)
 }

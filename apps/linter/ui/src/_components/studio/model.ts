@@ -29,6 +29,7 @@ export function blank(kind: Kind, group = ""): Document {
     return { id, description: "", when: "", goal: "", done: "", skills: [], delegate: false };
   return { id, description: "", steps: [{ name: "", tasks: [] }] };
 }
+export { workflowsLink, runLink } from "@/api/routes";
 export const part = /^[a-z0-9_-]+$/;
 export function validId(id: string, kind: Kind) {
   const parts = id.split("/");
@@ -43,6 +44,17 @@ export {
   deleteCatalogItem as deleteDefinition,
   saveCatalogItem as saveDefinition,
 };
+
+export function proposalFor(run: Run, item: Item) {
+  const prior = run.items.filter((i) => i.position < item.position && i.status === "done");
+  const proposal = prior.findLast((i) => i.operation === "proposal");
+  const approved =
+    !!proposal?.note.trim() &&
+    prior.some(
+      (i) => i.operation === "approval" && i.position > proposal.position && i.note.trim(),
+    );
+  return { text: proposal?.note, approved };
+}
 
 export type RunCommand =
   | { action: "start"; body: Schema["Start"] }

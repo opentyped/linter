@@ -3,6 +3,7 @@ use super::super::{
     reply::{Reply, json},
     state::{AppState, Resources},
 };
+use crate::project::SEED;
 use arch::{Accepted, Arch};
 use axum::{extract::State, routing::get};
 use serde::Serialize;
@@ -22,6 +23,28 @@ struct AcceptedProblem {
 }
 
 #[derive(Serialize, ToSchema)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum Setup {
+    Terminal { commands: Vec<&'static str>, overwrite: bool },
+    Start,
+    Resume { run: i64 },
+}
+
+impl From<workflow::Setup> for Setup {
+    fn from(step: workflow::Setup) -> Self {
+        match step {
+            workflow::Setup::Init => {
+                Self::Terminal { commands: vec!["linter init", SEED], overwrite: false }
+            }
+            workflow::Setup::Seed => Self::Terminal { commands: vec![SEED], overwrite: false },
+            workflow::Setup::Restore => Self::Terminal { commands: vec![SEED], overwrite: true },
+            workflow::Setup::Start => Self::Start,
+            workflow::Setup::Resume { run } => Self::Resume { run },
+        }
+    }
+}
+
+#[derive(Serialize, ToSchema)]
 #[schema(as = Architecture)]
 #[serde(rename_all = "camelCase")]
 struct ReadResponse {
@@ -33,6 +56,9 @@ struct ReadResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     spec_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    setup: Option<Setup>,
 }
 
 #[utoipa::path(
@@ -58,6 +84,8 @@ async fn read(State(state): State<Arc<AppState>>) -> Reply<ReadResponse> {
                     message: p.message.clone(),
                 })
                 .collect();
+        } else {
+            result.setup = Some(workflow::next_setup(&state.directory)?.into());
         }
         Ok(result)
     })
@@ -77,6 +105,7 @@ impl ReadResponse {
             spec: text.to_owned(),
             spec_tree,
             spec_error,
+            setup: None,
         }
     }
 }

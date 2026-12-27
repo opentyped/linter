@@ -10,6 +10,7 @@ use rusqlite::{Connection, Transaction, params};
 /// # Errors
 /// If storage or serialization fails.
 pub fn seed_in(tx: &Transaction<'_>) -> Result<Vec<String>> {
+    crate::check_database(tx)?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS docs_templates(
         id TEXT PRIMARY KEY, content TEXT NOT NULL
@@ -52,5 +53,5 @@ pub(super) fn list(db: Option<&Connection>) -> Result<Vec<Template>> {
 /// # Errors
 /// If the database schema cannot be read.
 pub fn seeded(db: &Connection) -> Result<bool> {
-    db.table_exists(None, "docs_templates").map_err(database_error)
+    db.table_exists(None, crate::database::TEMPLATES).map_err(database_error)
 }

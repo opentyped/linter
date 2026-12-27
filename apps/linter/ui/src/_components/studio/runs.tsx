@@ -1,9 +1,10 @@
+import { EarlierNotes, useProgressNote } from "./recovery";
 import styled from "@emotion/styled";
 import * as S from "./styles";
 import { MarkdownPreview } from "@/_components/markdown";
 import { Button, MenuItem, LinearProgress, TextField } from "@mui/material";
 import { useState } from "react";
-import { current, type Item, type Mark, type Progress, type Run } from "./model";
+import { current, proposalFor, type Item, type Mark, type Progress, type Run } from "./model";
 
 const Mode = styled(TextField)`
   min-width: 104px;
@@ -65,7 +66,7 @@ type MarkProps = {
   mark: (progress: Progress) => void;
 };
 function Actions({ run, proposal, item, mark }: MarkProps) {
-  const [note, set] = useState("");
+  const [note, set] = useProgressNote(run, item);
   const approve = item.operation === "approval";
   const architecture = approve && run.items.some((step) => step.operation === "proposal");
   const { marks } = run;
@@ -166,17 +167,13 @@ function Snapshot({ item }: { item: Item }) {
 
 type Execution = { run: Run; apply: () => void; mark: MarkProps["mark"] };
 function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
-  const prior = run.items.filter((i) => i.position < item.position && i.status === "done");
-  const spec = prior.findLast((i) => i.operation === "proposal");
-  const approved =
-    spec?.note.trim() &&
-    prior.some((i) => i.operation === "approval" && i.position > spec.position && i.note.trim());
+  const { text, approved } = proposalFor(run, item);
   return (
     <>
       {item.operation === "apply" && (
         <S.ItemFields>
           <strong>Apply the approved specification to arch/arch.spec and update the lock.</strong>
-          <pre>{spec?.note}</pre>
+          <pre>{text}</pre>
           {approved ? (
             <Button variant="outlined" onClick={apply}>
               Apply approved specification
@@ -187,13 +184,7 @@ function Controls({ run, item, apply, mark }: Execution & { item: Item }) {
           <p>Verify the lock and coverage before marking done.</p>
         </S.ItemFields>
       )}
-      <Actions
-        proposal={spec?.note}
-        key={item.status + item.note}
-        run={run}
-        item={item}
-        mark={mark}
-      />
+      <Actions proposal={text} key={item.status + item.note} run={run} item={item} mark={mark} />
     </>
   );
 }
@@ -222,6 +213,7 @@ export function Status({
         </S.SheetBar>
         <LinearProgress variant="determinate" value={total ? (100 * finished) / total : 100} />
         <S.Request>{run.request}</S.Request>
+        <EarlierNotes run={run} />
         {run.items.map((item) => (
           <S.Item key={item.position} open={item === next} data-current={item === next}>
             <summary>

@@ -14,11 +14,12 @@ const PATIENCE: Duration = Duration::from_mins(1);
 /// A check never creates a database or imports a legacy file.
 pub(crate) fn read(root: &Path, key: &str) -> Result<Option<String>> {
     let path = root.join(DATABASE);
-    if !path.try_exists()? {
+    if store::local::inspect(&root.join("arch"))?.is_none() {
         return Ok(None);
     }
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     connection.busy_timeout(PATIENCE)?;
+    store::check_database(&connection)?;
     lookup(&connection, key)
 }
 
@@ -44,6 +45,7 @@ pub(crate) fn save(root: &Path, key: &str, content: &str) -> Result<()> {
     let mut connection = Connection::open(root.join(DATABASE))?;
     connection.busy_timeout(PATIENCE)?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    store::check_database(&transaction)?;
     transaction.execute(
         "CREATE TABLE IF NOT EXISTS architecture_state (
             path TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL

@@ -59,7 +59,7 @@ pub struct Toolbox {
     directory: Option<PathBuf>,
     cache: Cache,
     /// Retain only the last project, including its compiled grammars.
-    recent: Mutex<Option<(PathBuf, Arc<Index>)>>,
+    recent: Mutex<Option<Arc<Index>>>,
 }
 
 impl Toolbox {
@@ -125,7 +125,7 @@ impl Toolbox {
             }
             Family::Docs => {
                 let query: crate::Docs = tool.decode(arguments)?;
-                Ok(serde_json::to_string(&query.answer(directory)?)?)
+                Ok(serde_json::to_string(&query.answer(&workflow::root(directory)?)?)?)
             }
             Family::Workflow => {
                 let query: workflow::Question = tool.decode(arguments)?;
@@ -145,15 +145,8 @@ impl Toolbox {
     /// The index of the repository `directory` is in, as its code is now.
     fn index(&self, directory: &Path) -> Result<Arc<Index>> {
         let mut recent = self.recent.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((path, index)) = recent.as_ref()
-            && path == directory
-            && !index.has_moved()
-        {
-            index.refresh()?;
-            return Ok(Arc::clone(index));
-        }
-        let index = Arc::new(Index::open(directory, &self.cache)?);
-        *recent = Some((directory.to_owned(), Arc::clone(&index)));
+        let (index, _) = Index::open_or_refresh(directory, &self.cache, recent.take())?;
+        *recent = Some(Arc::clone(&index));
         drop(recent);
         Ok(index)
     }

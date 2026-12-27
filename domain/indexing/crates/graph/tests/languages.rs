@@ -287,7 +287,9 @@ fn graph(name: &str, files: &[(&str, &str)]) -> Result<Graph> {
     fs::create_dir_all(&place)?;
     Repository::init(&place)?;
     for (path, text) in files {
-        fs::write(place.join(path), text)?;
+        let file = place.join(path);
+        fs::create_dir_all(file.parent().context("missing fixture directory")?)?;
+        fs::write(file, text)?;
     }
     read(&place, &Cache::locate()?, &runtime::start()?)
 }
@@ -438,5 +440,484 @@ fn an_overload_is_not_guessed() -> Result<()> {
     };
     assert_eq!((to("max"), to("area")), (Some(None), Some(None)));
     assert!(to("once").flatten().is_some());
+    Ok(())
+}
+
+#[test]
+fn inline_callbacks_do_not_supply_the_enclosing_return_type() -> Result<()> {
+    let source = r"
+        export async function load(): Promise<Repo> {
+            return records.map((record): File => record);
+        }
+        function infer() {
+            function inner(): Set<string> { return new Set(); }
+            return records.map(function (record): File { return record; });
+        }
+        const arrow = (): string => records.map((v): File => v).join();
+        const expression = function (): number { return 1; };
+        class Reader {
+            read = (): Repo => records.map(function (v): File { return v; });
+            size = function (): number { return 0; };
+            count(): number { return records.filter((v): boolean => !!v).length; }
+        }
+        export default (): Result => records.map((v): File => v);
+    ";
+    let project = graph("callbacks", &[("callbacks.ts", source)])?;
+    for (name, expected) in [
+        ("load", Some("Promise<Repo>")),
+        ("infer", None),
+        ("inner", Some("Set<string>")),
+        ("size", Some("number")),
+        ("arrow", Some("string")),
+        ("expression", Some("number")),
+        ("read", Some("Repo")),
+        ("count", Some("number")),
+        ("default", Some("Result")),
+    ] {
+        let signature = &node(&project, name)?.syntax.signature;
+        assert_eq!(signature.returns.as_deref(), expected, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn anonymous_default_function_preserves_its_return_type() -> Result<()> {
+    let source = "export default function (): string { return items.map((x): A | B => x).join(); }";
+    let project = graph("anonymous", &[("anonymous.ts", source)])?;
+    assert_eq!(node(&project, "default")?.syntax.signature.returns.as_deref(), Some("string"));
+    Ok(())
+}
+
+mod python {
+    use super::*;
+
+    #[test]
+    fn overload_signatures_leave_one_implementation() -> Result<()> {
+        let api = r"from typing import overload
+import typing
+
+@overload
+def convert(x: int) -> int: ...
+@overload
+def convert(x: str) -> str: ...
+def convert(x): return x
+
+def local(): return convert(1)
+
+class Reader:
+    @typing.overload
+    def read(self, x: int) -> int: ...
+    @typing.overload
+    def read(self, x: str) -> str: ...
+    def read(self, x): return x
+
+def method(reader): return Reader.read(reader, 1)
+";
+        let client = "from api import convert\ndef remote(): return convert(2)\n";
+        let project = graph("python-overloads", &[("api.py", api), ("client.py", client)])?;
+        for (caller, name) in [("local", "convert"), ("remote", "convert"), ("method", "read")] {
+            let definitions: Vec<_> =
+                project.declarations.iter().filter(|d| d.syntax.name == name).collect();
+            assert_eq!(definitions.len(), 3);
+            let from = node(&project, caller)?.id;
+            let call = project
+                .references
+                .iter()
+                .find(|r| r.from == from && r.name.text.ends_with(name))
+                .with_context(|| format!("missing call in {caller}"))?;
+            assert_eq!(call.target.declaration(), Some(definitions[2].id), "{caller}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn ambiguous_definitions_have_no_chosen_target() -> Result<()> {
+        let source = r"from typing import overload
+@overload
+def missing(x: int) -> int: ...
+@overload
+def missing(x: str) -> str: ...
+
+@overload
+def repeated(x: int) -> int: ...
+def repeated(x): return x
+def repeated(x): return x + 1
+
+def use(): return missing(1), repeated(1)
+";
+        let other = "from custom import overload\n@overload\ndef custom_call(x): ...\ndef custom_call(x): return x\ndef run(): return custom_call(1)\n";
+        let shadow = r"from typing import overload
+def overload(fn): return fn
+@overload
+def shadowed(x): ...
+def shadowed(x): return x
+def caller(): return shadowed(2)
+";
+        let project = graph(
+            "python-ambiguous",
+            &[("one.py", source), ("other.py", other), ("shadow.py", shadow)],
+        )?;
+        for name in ["missing", "repeated", "custom_call", "shadowed"] {
+            let call =
+                project.references.iter().find(|r| r.name.text == name).context("missing call")?;
+            assert_eq!(call.target.declaration(), None, "{name}");
+        }
+        Ok(())
+    }
+}
+
+mod go {
+    use super::*;
+
+    #[test]
+    fn selectors_follow_the_parameter_type_across_files() -> Result<()> {
+        let types = "package shop\ntype Wallet struct { Total int }\ntype Card struct{}\n";
+        let methods = "package shop\nfunc (w *Wallet) Save() {}\nfunc (c Card) Save() {}\n";
+        let calls = r"package shop
+func pay(p *Wallet) {
+    p.Save()
+    {
+        p := Card{}
+        p.Save()
+    }
+    p.Save()
+    _ = p.Total
+    _ = p
+    p.Missing()
+}
+func (w Wallet) charge(p Card) { p.Save() }
+func unknown(p Missing) { p.Save() }
+";
+        let graph = graph(
+            "go-parameter-methods",
+            &[("types.go", types), ("methods.go", methods), ("calls.go", calls)],
+        )?;
+        let mut calls = Vec::new();
+        for reference in &graph.references {
+            if reference.name.text == "p" || reference.name.text.starts_with("p.") {
+                assert_eq!(reference.name.text, "p.Save");
+                let id = reference.target.declaration().context("missing method")?;
+                let method = &graph.declarations[id.index()];
+                assert_eq!(method.syntax.kind, Kind::Method);
+                assert_eq!(method.syntax.name, "Save");
+                calls.push((reference.line, reference.from, method.types.owner));
+            }
+        }
+        let pay = node(&graph, "pay")?.id;
+        let wallet = Some(node(&graph, "Wallet")?.id);
+        let card = (Line::from(13u32), node(&graph, "charge")?.id, Some(node(&graph, "Card")?.id));
+        assert_eq!(calls, [(Line::from(3u32), pay, wallet), (Line::from(8u32), pay, wallet), card]);
+        Ok(())
+    }
+
+    #[test]
+    fn imported_parameter_uses_the_defining_package() -> Result<()> {
+        let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("go-imported-parameter");
+        if place.exists() {
+            fs::remove_dir_all(&place)?;
+        }
+        fs::create_dir_all(place.join("db"))?;
+        Repository::init(&place)?;
+        fs::write(place.join("go.mod"), "module example.com/app\n\ngo 1.24\n")?;
+        fs::write(place.join("db/type.go"), "package conn\ntype Conn struct{}\n")?;
+        fs::write(
+            place.join("db/save.go"),
+            "package conn\nfunc (c Conn) Save() {}\nfunc (c Conn) hide() {}\n",
+        )?;
+        fs::write(
+            place.join("use.go"),
+            r#"package app
+import "example.com/app/db"
+type Conn struct{}
+func (c Conn) Save() {}
+func run(conn *conn.Conn) { conn.Save(); conn.hide() }
+"#,
+        )?;
+        let graph = read(&place, &Cache::locate()?, &runtime::start()?)?;
+        assert!(!graph.references.iter().any(|r| r.name.text == "conn.hide"));
+        let calls: Vec<_> =
+            graph.references.iter().filter(|r| r.name.text == "conn.Save").collect();
+        assert_eq!(calls.len(), 1);
+        let id = calls[0].target.declaration().context("missing imported method")?;
+        let method = &graph.declarations[id.index()];
+        assert_eq!(method.syntax.name, "Save");
+        assert_eq!(graph.files[method.file.index()].path, "db/save.go");
+        Ok(())
+    }
+}
+
+#[test]
+fn inline_modules_respect_import_boundaries_and_alias_progress() -> Result<()> {
+    let code = r"mod inner;
+pub mod a {
+    pub use crate::a as again;
+    pub use crate::inner::leaf;
+    use crate::inner::leaf as hidden;
+    pub( self ) use crate::inner::leaf as mine;
+    pub(in crate::a) use crate::inner::leaf as local;
+    pub mod b {
+        pub use crate::inner::leaf as run;
+        pub(super) use crate::inner::leaf as restricted;
+        pub fn child() { super::hidden(); }
+        pub fn descendant() { super::mine(); }
+        pub fn within() { super::local(); }
+    }
+    pub fn nested() { b::run(); }
+    pub fn parent() { b::restricted(); }
+    pub fn qualified() { self::mine(); }
+}
+mod left { pub use crate::right::item; }
+mod right { pub use crate::left::item; }
+pub fn mutual() { left::item(); }
+pub fn repeated() { a::again::again::leaf(); }
+pub fn alias_private() { a::again::hidden(); }
+pub fn forbidden() { a::b::restricted(); }
+pub fn outside() { a::local(); }
+pub fn spaced() { a::mine(); }
+pub fn file_private() { inner::private(); }
+pub fn file_self() { inner::own(); }
+pub fn file_crate() { inner::visible(); }
+";
+    let inner = r"pub fn leaf() {}
+use self::leaf as private;
+pub(self) use self::leaf as own;
+pub(crate) use self::leaf as visible;
+";
+    let manifest = "[package]\nname='scopes'\nversion='0.1.0'\nedition='2024'\n";
+    let project = graph(
+        "inline-boundaries",
+        &[("Cargo.toml", manifest), ("src/lib.rs", code), ("src/inner.rs", inner)],
+    )?;
+    let leaf = node(&project, "leaf")?.id;
+    let calls = |name: &str| -> Result<bool> {
+        let from = node(&project, name)?.id;
+        Ok(project
+            .references
+            .iter()
+            .any(|r| r.from == from && r.target.declaration() == Some(leaf)))
+    };
+    for name in
+        ["child", "descendant", "within", "nested", "parent", "qualified", "repeated", "file_crate"]
+    {
+        assert!(calls(name)?, "{name}");
+    }
+    for name in
+        ["mutual", "forbidden", "outside", "spaced", "file_private", "file_self", "alias_private"]
+    {
+        assert!(!calls(name)?, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn inline_modules_child_files_use_private_parent_imports_without_back_edges() -> Result<()> {
+    let manifest = "[package]\nname='family'\nversion='0.1.0'\nedition='2024'\n";
+    let project = graph(
+        "inline-parent",
+        &[
+            ("Cargo.toml", manifest),
+            ("src/lib.rs", "mod parent;\n"),
+            (
+                "src/parent.rs",
+                "mod child; mod page; mod matches;\nuse page::Item;\nuse self::{matches::Matches};\n",
+            ),
+            ("src/parent/page.rs", "pub struct Item;\n"),
+            ("src/parent/matches.rs", "pub struct Matches;\n"),
+            (
+                "src/parent/child.rs",
+                "use super::Item;\nuse super::{Matches};\nfn read(_: Item, _: Matches) {}\n",
+            ),
+        ],
+    )?;
+    let path = |id: FileId| project.files[id.index()].path.as_str();
+    let mut targets = HashSet::new();
+    for (from, to, reference) in graph::Ties::references(&project) {
+        if path(from) == "src/parent/child.rs" {
+            assert_ne!(path(to), "src/parent.rs", "{reference:?}");
+            if reference.imported {
+                targets.insert(path(to));
+            }
+        }
+    }
+    assert_eq!(targets, HashSet::from(["src/parent/page.rs", "src/parent/matches.rs"]));
+    Ok(())
+}
+
+#[test]
+fn inline_modules_forward_only_their_own_exports() -> Result<()> {
+    let code = r"mod inner;
+pub mod raw { pub use crate::inner::leaf; }
+pub mod alias { pub use crate::raw::leaf as run; }
+pub mod empty {}
+pub mod hidden { use crate::inner::leaf; }
+pub mod only { pub(self) use crate::inner::leaf as mine; pub fn inside() { mine(); } }
+pub mod nested { pub mod all { pub use crate::inner::*; } }
+pub mod grouped { pub use crate::inner::{leaf as alias}; }
+pub mod cycle { pub use crate::cycle::leaf::more as leaf; }
+pub mod ambiguous { pub use crate::inner::*; pub use crate::other::*; }
+mod other { pub fn leaf() {} }
+pub use crate::inner::leaf;
+pub fn caller() { raw::leaf(); }
+pub fn rooted() { crate::raw::leaf(); }
+pub fn chained() { alias::run(); }
+pub fn glob() { nested::all::leaf(); }
+pub fn grouped_call() { grouped::alias(); }
+pub fn absent() { empty::leaf(); }
+pub fn private() { hidden::leaf(); }
+pub fn restricted() { only::mine(); }
+pub fn conflict() { ambiguous::leaf(); }
+pub fn looping() { cycle::leaf(); }
+";
+    let manifest = "[package]\nname='demo'\nversion='0.1.0'\nedition='2024'\n";
+    let project = graph(
+        "inline-exports",
+        &[("Cargo.toml", manifest), ("src/lib.rs", code), ("src/inner.rs", "pub fn leaf() {}\n")],
+    )?;
+    let implementation = project.file("src/inner.rs").context("missing source")?;
+    let leaf = project
+        .declarations
+        .iter()
+        .find(|d| {
+            project.files[d.file.index()].path == implementation.path && d.syntax.name == "leaf"
+        })
+        .context("missing declaration")?
+        .id;
+    for name in ["caller", "rooted", "chained", "glob", "grouped_call", "inside"] {
+        let from = node(&project, name)?.id;
+        let calls = project.references.iter().filter(|r| r.from == from);
+        let targets: Vec<_> = calls.filter_map(|r| r.target.declaration()).collect();
+        assert_eq!(targets, [leaf], "{name}");
+    }
+    for name in ["absent", "private", "restricted", "conflict", "looping"] {
+        let from = node(&project, name)?.id;
+        let calls = project.references.iter().filter(|r| r.from == from);
+        for id in calls.filter_map(|r| r.target.declaration()) {
+            assert_ne!(project.declarations[id.index()].syntax.name, "leaf", "{name}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn java_static_calls_prefer_a_local_method_and_preserve_overload_ambiguity() -> Result<()> {
+    let project = graph(
+        "static-imports",
+        &[
+            (
+                "A.java",
+                "package a; public class A { public static int value(){return 1;} public static int pick(){return 2;} public static int pick(int n){return n;} }",
+            ),
+            (
+                "B.java",
+                "package b; import static a.A.value; class B { int explicit(){return value();} }",
+            ),
+            (
+                "C.java",
+                "package b; import static a.A.*; class C { int wildcard(){return value();} int ambiguous(){return pick();} }",
+            ),
+            ("Base.java", "package b; class Base { int value(){return 4;} }"),
+            (
+                "Child.java",
+                "package b; import static a.A.value; class Child extends Base { int inherited(){return value();} }",
+            ),
+            (
+                "Other.java",
+                "package a; public class Other { public static int value(int n){return n;} }",
+            ),
+            (
+                "Mix.java",
+                "package b; import static a.A.value; import static a.Other.value; class Mix { int competing(){return value(1);} }",
+            ),
+            (
+                "D.java",
+                "package b; import static a.A.value; class D { int value(){return 3;} int local(){return value();} int qualified(){return this.value();} }",
+            ),
+        ],
+    )?;
+    let target = |caller: &str| -> Result<Option<DeclarationId>> {
+        let from = node(&project, caller)?.id;
+        let call = project
+            .references
+            .iter()
+            .find(|r| r.from == from)
+            .with_context(|| format!("missing reference in {caller}"))?;
+        Ok(call.target.declaration())
+    };
+    for (caller, file) in [
+        ("explicit", "A.java"),
+        ("wildcard", "A.java"),
+        ("local", "D.java"),
+        ("qualified", "D.java"),
+        ("inherited", "Base.java"),
+    ] {
+        let id = target(caller)?.with_context(|| format!("unresolved {caller}"))?;
+        let declaration = &project.declarations[id.index()];
+        assert_eq!(declaration.syntax.name, "value", "{caller}");
+        assert_eq!(project.files[declaration.file.index()].path, file, "{caller}");
+    }
+    assert_eq!(target("ambiguous")?, None);
+    assert_eq!(target("competing")?, None);
+    Ok(())
+}
+
+#[test]
+fn static_imports_require_callable_members() -> Result<()> {
+    let project = graph(
+        "static-members",
+        &[
+            (
+                "A.java",
+                "package a; public class A { public static int value(){return 1;} public int abs(int n){return n;} public static int max(){return 0;} public static int sum(int... n){return n.length;} }",
+            ),
+            ("value.java", "package a; public class value {}"),
+            (
+                "Field.java",
+                "package b; import static a.A.value; class Field { int value; int fieldCall(){return value();} }",
+            ),
+            (
+                "Param.java",
+                "package b; import static a.A.value; class Param { int paramCall(int value){return value();} }",
+            ),
+            (
+                "Collision.java",
+                "package b; import a.value; import static a.A.*; class Collision { int typeCall(){return value();} }",
+            ),
+            ("Parent.java", "package b; class Parent { private int value(){return 0;} }"),
+            (
+                "Child.java",
+                "package b; import static a.A.value; class Child extends Parent { int privateCall(){return value();} }",
+            ),
+            (
+                "Variadic.java",
+                "package b; import static a.A.sum; class Variadic { int spreadCall(){return sum(1, /* skip */ 2, 3);} int emptyCall(){return sum();} }",
+            ),
+            (
+                "Maths.java",
+                "package b; import static a.A.*; import static java.lang.Math.*; class Maths { int instance(){return abs(-1);} int arity(){return max(1,2);} }",
+            ),
+        ],
+    )?;
+    for name in [
+        "fieldCall",
+        "paramCall",
+        "typeCall",
+        "privateCall",
+        "spreadCall",
+        "emptyCall",
+        "instance",
+        "arity",
+    ] {
+        let from = node(&project, name)?.id;
+        let mut calls = project.references.iter().filter(|r| r.from == from);
+        let target =
+            calls.find_map(|r| r.target.declaration()).map(|id| &project.declarations[id.index()]);
+        if matches!(name, "instance" | "arity") {
+            assert!(target.is_none(), "{name}");
+        } else {
+            let target = target.with_context(|| format!("missing call {name}"))?;
+            assert_eq!(project.files[target.file.index()].path, "A.java", "{name}");
+            assert_eq!(target.syntax.kind, Kind::Method);
+        }
+    }
     Ok(())
 }

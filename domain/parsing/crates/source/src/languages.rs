@@ -39,6 +39,52 @@ pub(super) fn reader_error(language: &str) -> error::Error {
         .with("language", language)
 }
 
+fn grammar(
+    runtime: &Engine,
+    definition: Definition,
+    load: impl Fn(&str, Sha256) -> Result<Vec<u8>>,
+) -> Result<Arc<Language>> {
+    let language = definition.name.clone();
+    let result = Language::new(runtime, definition, |name, digest| {
+        load(name, digest).map_err(|cause| grammar_module(&language, cause))
+    });
+    result.map_err(|cause| {
+        if cause.is::<error::Error>() {
+            return cause;
+        }
+        cause.context(
+            error::Error::failed_precondition(format!("cannot initialize the {language} grammar. Check the parser version and language definition."))
+                .with_reason("grammar_definition")
+                .with("language", language),
+        )
+    })
+}
+
+fn grammar_module(language: &str, cause: anyhow::Error) -> anyhow::Error {
+    use error::{Error, Kind};
+    let kind = if let Some(known) = cause.downcast_ref::<Error>() {
+        known.kind
+    } else if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+        crate::root::read_kind(io.kind())
+    } else {
+        Kind::FailedPrecondition
+    };
+    let help = match kind {
+        Kind::Unavailable | Kind::DeadlineExceeded => {
+            "Check network access and the local cache, then retry."
+        }
+        Kind::ResourceExhausted => "Check download size and rate limits.",
+        Kind::NotFound => "Check the parser location or reinstall the language files.",
+        Kind::PermissionDenied => "Check access to the parser and the local cache.",
+        _ => "Check the configured parser file and its SHA-256 digest.",
+    };
+    cause.context(
+        kind.message(format!("cannot load the {language} grammar. {help}"))
+            .with_reason("grammar_module")
+            .with("language", language),
+    )
+}
+
 /// Module resolution and execution context for a single language selection.
 pub(super) struct Loader<'a> {
     pub root: &'a Root,
@@ -123,7 +169,7 @@ impl Languages {
         };
         let language = match previous {
             Some(grammar) => Arc::clone(grammar),
-            None => Language::new(runtime, definition, |name, sha| module(name, Some(sha)))?,
+            None => grammar(runtime, definition, |name, sha| module(name, Some(sha)))?,
         };
         // Development packs can be rebuilt independently of the embedded grammar.
         if let Some(Packaging { module: name, sha256, .. }) = language.definition.package.as_ref() {
@@ -179,5 +225,40 @@ mod tests {
         const TWO: [DirEntry; 2] =
             [DirEntry::File(File::new("a.toml", b"a")), DirEntry::File(File::new("b.toml", b"bc"))];
         assert_ne!(fingerprint(&Dir::new("", &ONE)), fingerprint(&Dir::new("", &TWO)));
+    }
+}
+
+#[cfg(test)]
+mod failures {
+    use super::*;
+    use error::{Error, Kind};
+
+    #[test]
+    fn grammar_failure_identifies_the_language_and_preserves_private_causes() -> Result<()> {
+        let runtime = wasm::runtime::start()?;
+        for (load, expected, reason) in [
+            (1, Kind::NotFound, "grammar_module"),
+            (2, Kind::Unavailable, "grammar_module"),
+            (3, Kind::FailedPrecondition, "grammar_module"),
+            (4, Kind::FailedPrecondition, "grammar_definition"),
+        ] {
+            let definition = include_str!("../../../languages/python.toml").parse()?;
+            let result = grammar(&runtime, definition, |_, _| match load {
+                1 => Err(std::io::Error::new(std::io::ErrorKind::NotFound, "private-path").into()),
+                2 => Err(Error::unavailable("private-address").into()),
+                3 => anyhow::bail!("private-digest"),
+                _ => Ok(b"invalid".to_vec()),
+            });
+            let failure = Error::from(result.err().context("unexpected grammar success")?);
+            assert_eq!(failure.kind, expected);
+            assert_eq!(failure.reason.as_deref(), Some(reason));
+            assert_eq!(failure.details.metadata["language"], "python");
+            assert!(failure.message.contains("python"));
+            assert!(!failure.message.contains("private"));
+            if load == 1 {
+                assert!(failure.find::<std::io::Error>().is_some());
+            }
+        }
+        Ok(())
     }
 }

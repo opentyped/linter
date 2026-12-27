@@ -118,3 +118,20 @@ fn later_sibling_is_reported_at_the_uses_line() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn missing_spec_points_to_the_setup_run_even_after_other_work_started() -> Result<()> {
+    let mut agent = Agent::at(&empty_repository("setup-resume")?)?;
+    agent.refused(TOOL, &json!({}), "workflow_start")?;
+    let setup =
+        agent.reply("workflow_start", &json!({"name":"start_existing","request":"Adopt"}))?;
+    agent.reply("workflow_start", &json!({"name":"design","request":"Other work"}))?;
+    let (text, failed) = agent.call("arch_check", &json!({}))?;
+    assert!(failed, "{text}");
+    let error: Value = serde_json::from_str(&text)?;
+    assert_eq!(error["kind"], "not_found");
+    assert_eq!(error["reason"], "missing_spec");
+    assert_eq!(error["details"]["metadata"]["run"], setup["run"].to_string());
+    assert!(text.contains("workflow_status"), "{text}");
+    Ok(())
+}

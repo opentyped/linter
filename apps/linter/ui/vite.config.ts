@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { MAP, OPENAPI, PROBLEMS } from "./src/api/http.ts";
+import { MAP, OPENAPI, PROBLEMS } from "./src/api/routes.ts";
 
 const target = "http://localhost:4600";
 

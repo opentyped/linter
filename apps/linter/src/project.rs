@@ -3,12 +3,14 @@ use anyhow::Result;
 use std::{io::stdout, path::Path};
 use workflow::Project;
 
+pub(crate) const SEED: &str = "linter seed";
+
 pub(super) fn init(directory: &Path, json: bool) -> Result<()> {
     let root = Project::init(directory)?;
     let text = if json {
-        serde_json::json!({"root":root,"next":"linter seed"}).to_string()
+        serde_json::json!({"root":root,"next":SEED}).to_string()
     } else {
-        format!("Initialized {}. Next run `linter seed`.", root.display())
+        format!("Initialized {}. Next run `{SEED}`.", root.display())
     };
     io::line(&mut stdout(), &text)?;
     Ok(())

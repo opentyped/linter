@@ -3,4 +3,4 @@
 
 mod line;
 
-pub use line::line;
+pub use line::{line, written};

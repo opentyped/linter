@@ -122,6 +122,15 @@ impl Run {
         Ok(())
     }
 
+    pub(crate) fn can_create_spec(&self) -> bool {
+        self.baseline.is_none()
+            && self.mode == "full"
+            && self.items.iter().any(|item| {
+                item.operation.as_deref() == Some("apply")
+                    && !matches!(item.status.as_str(), "done" | "skipped")
+            })
+    }
+
     pub(crate) fn approved(&self) -> Result<&str> {
         ensure!(
             is_setup(&self.name) && self.current().is_some_and(|i| i.task.id == APPLY),

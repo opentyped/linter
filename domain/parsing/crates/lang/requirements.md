@@ -35,9 +35,9 @@ and where it did not parse. It hands on what the definition says to those that f
     `@method`, `@field`, `@constant`, `@variable`, `@macro`) or a shape (`@branch`, `@arm`, `@match`, `@loop`,
     `@closure`, `@call`, `@return`, `@literal`, `@comment`); of a declaration `@name`, `@type`, `@public`,
     `@private`, `@attribute`, `@derives`, `@implements`, `@returns`, `@returns.of`, `@param`, `@param.of`,
-    `@owner`, `@test`, `@of`, `@rest`, `@not`; of names `@reference` (`.type`, `.member`, `.near`), `@arguments`,
+    `@method.static`, `@method.variadic`, `@owner`, `@test`, `@of`, `@rest`, `@not`; of names `@reference` (labeled `.type`, `.member`, `.method` or `.near`), `@arguments`,
     `@local`, `@local.type`, `@locals` (`.since`, `.until`), `@given`, `@tokens`, `@namespace`; of imports and
-    exports `@import`, `@alias`, `@open`, `@shared`, `@but`, `@passed`, `@nameless`, `@export`, `@import.file`,
+    exports `@import`, `@import.static`, `@import.local`, `@import.scope`, `@alias`, `@open`, `@shared`, `@but`, `@passed`, `@nameless`, `@export`, `@import.file`,
     `@test.module`; `@broken`; and `@_x`, only for the query's own tests. Beside it: the kinds and shapes it has no
     syntax for; the kinds it cannot see all of (a field may be whatever a method gives the object); whether a
     function may be written in clauses; the marks a name may stand between (`:` of `total: 0`); what closes a

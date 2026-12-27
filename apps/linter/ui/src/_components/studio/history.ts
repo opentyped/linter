@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { getRun, listRuns } from "@/api/http";
+import { ApiError, getRun, listRuns } from "@/api/http";
 
-import { current, type Run, type RunSummary } from "./model";
+import { current, type Run } from "./model";
 
 // Match the request as well as ignoring late responses. A previous selection
 // must never expose its actions while the new selection is loading.
-export function useRead<T>(load: (key: number) => Promise<T>, key?: number) {
-  const request = useMemo(() => ({ key, load }), [key, load]);
-  const [result, set] = useState<{ request: typeof request; data?: T; error?: string }>();
+export function useRead<T>(load: (key: number) => Promise<T>, key?: number, revision = 0) {
+  const request = useMemo(() => ({ key, load, revision }), [key, load, revision]);
+  const [result, set] = useState<{ request: typeof request; data?: T; error?: Error }>();
   useEffect(() => {
     if (request.key === undefined) return;
     let live = true;
@@ -16,7 +16,9 @@ export function useRead<T>(load: (key: number) => Promise<T>, key?: number) {
         if (live) set({ request, data });
       },
       (reason: unknown) => {
-        if (live) set({ request, error: String(reason) });
+        if (!live) return;
+        const error = reason instanceof Error ? reason : new Error(String(reason));
+        set({ request, error });
       },
     );
     return () => {
@@ -27,7 +29,17 @@ export function useRead<T>(load: (key: number) => Promise<T>, key?: number) {
   function replace(data: T) {
     set({ request, data });
   }
-  return { data: state?.data, error: state?.error, replace };
+  return { data: state?.data, error: state?.error?.toString(), failure: state?.error, replace };
+}
+
+function missingRun(error: Error | undefined, id?: number) {
+  if (!(error instanceof ApiError) || error.kind !== "not_found" || error.reason !== "missing_run")
+    return;
+  const meta = error.details.metadata;
+  if (meta?.run !== String(id)) return;
+  if (meta.latest === undefined) return { latest: undefined };
+  const latest = Number(meta.latest);
+  if (Number.isSafeInteger(latest) && latest > 0 && latest !== id) return { latest };
 }
 
 export function useHistory(active: boolean, selected?: number) {
@@ -35,9 +47,11 @@ export function useHistory(active: boolean, selected?: number) {
   const [updated, set] = useState<Run>();
   const list = useRead(listRuns, active ? attempt : undefined);
   const runs = list.data ?? [];
-  const id = selectedId(runs, selected);
+  const id = selected ?? runs[0]?.id;
   const saved = updated?.id === id ? updated : undefined;
-  const detail = useRead(getRun, saved ? undefined : id);
+  const detail = useRead(getRun, saved ? undefined : id, attempt);
+  const data = saved ?? detail.data;
+  const status = list.error ? list : detail;
   function refresh() {
     set(undefined);
     retry((n) => n + 1);
@@ -52,17 +66,14 @@ export function useHistory(active: boolean, selected?: number) {
   return {
     runs,
     id,
-    data: saved ?? detail.data,
-    error: list.error ?? detail.error,
-    loading: !list.data || (id !== undefined && !saved && !detail.data),
+    data,
+    error: status.error,
+    missing: missingRun(status.failure, id),
+    loading: !list.data || (id !== undefined && !data),
     refresh,
     clearDetail: () => {
       set(undefined);
     },
     accept,
   };
-}
-
-function selectedId(runs: RunSummary[], selected?: number) {
-  return runs.find((row) => row.id === selected)?.id ?? runs[0]?.id;
 }

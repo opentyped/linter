@@ -234,3 +234,19 @@ fn project_templates_survive_reseeding_and_control_validation() -> Result<()> {
     save(&root, note("a", "ok", &original))?;
     Ok(())
 }
+
+#[test]
+fn markdown_input_stops_after_one_byte_beyond_the_project_limit() -> Result<()> {
+    let root = project("stream-limit")?;
+    Connection::open(root.join("arch/arch.db"))?.execute(
+        "UPDATE docs_templates SET content=json_set(content,'$.max_chars',4) WHERE id='note'",
+        [],
+    )?;
+    let body = "😀".repeat(5);
+    let mut source = body.as_bytes();
+    store::docs::read_body(&root, "note", &mut source).unwrap_err();
+    assert_eq!(source.len(), 3);
+    let decoded = store::docs::read_body(&root, "note", &body.as_bytes()[..16])?;
+    assert_eq!(decoded, "😀".repeat(4));
+    Ok(())
+}

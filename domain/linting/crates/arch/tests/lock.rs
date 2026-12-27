@@ -57,7 +57,11 @@ fn legacy_records_are_superseded_independently() -> Result<()> {
     assert!(!place.join(DATABASE).exists());
 
     let db = Connection::open(place.join(DATABASE))?;
-    db.execute_batch("CREATE TABLE workflow_test(n INTEGER); INSERT INTO workflow_test VALUES(7)")?;
+    db.execute_batch(
+        "CREATE TABLE workflow_run(id INTEGER PRIMARY KEY, content TEXT NOT NULL) STRICT;
+         CREATE TABLE workflow_test(n INTEGER);
+         INSERT INTO workflow_test VALUES(7)",
+    )?;
     assert_eq!(arch.locked()??, lock);
     arch.save(&lock)?;
     write(place.join(Lock::FILE), "bad")?;
@@ -117,5 +121,19 @@ fn a_proposal_pins_in_its_own_directory_without_writing() -> Result<()> {
     assert_eq!(arch.pin(&DigestMap::default())?.spec(), hash::Sha256::of(text.as_bytes()));
     assert!(!child.join("arch").exists());
     assert!(!parent.root.directory.join(DATABASE).exists());
+    Ok(())
+}
+
+#[test]
+fn foreign_database_rejects_architecture_reads_and_writes() -> Result<()> {
+    let arch = repository("foreign-architecture")?;
+    let path = arch.root.directory.join(DATABASE);
+    Connection::open(&path)?.execute_batch("CREATE TABLE private(data TEXT)")?;
+    let original = std::fs::read(&path)?;
+    for result in [arch.locked().map(drop), arch.save(&Accepted::default())] {
+        let failure = error::Error::from(result.unwrap_err());
+        assert_eq!(failure.kind, error::Kind::FailedPrecondition);
+    }
+    assert_eq!(std::fs::read(path)?, original);
     Ok(())
 }

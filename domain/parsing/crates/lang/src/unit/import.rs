@@ -20,8 +20,21 @@ pub struct Import {
     pub test: bool,
     /// Whether who imports the file has it too.
     pub passed: bool,
+    /// The module whose descendants can use this import. Empty means the declaring module.
+    pub scope: Option<String>,
     /// Whether every file of the package has it.
     pub shared: bool,
+    /// Which names the import can introduce.
+    pub items: Items,
+}
+
+/// Names selected by an import, independent of its aliases or wildcard syntax.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Items {
+    /// An ordinary import.
+    Names,
+    /// Static members of the named type.
+    StaticMembers,
 }
 
 impl Import {

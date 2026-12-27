@@ -1,6 +1,6 @@
+import { Link } from "react-router";
 import styled from "@emotion/styled";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
 import type { ReactNode } from "react";
 import GridView from "@mui/icons-material/GridView";
 import Layers from "@mui/icons-material/LayersOutlined";
@@ -10,7 +10,6 @@ import ToolsIcon from "@mui/icons-material/Terminal";
 import DocsIcon from "@mui/icons-material/DescriptionOutlined";
 import Skills from "@mui/icons-material/AutoStoriesOutlined";
 import Workflows from "@mui/icons-material/AccountTreeOutlined";
-import Refresh from "@mui/icons-material/Refresh";
 
 export const pages = [
   ["overview", "Overview", GridView],
@@ -26,8 +25,6 @@ export const pages = [
 type LayoutProps = {
   page: string;
   title: string;
-  project: string;
-  refresh: () => void;
   children: ReactNode;
 };
 
@@ -76,25 +73,6 @@ const Rail = styled.nav`
     span:not(.MuiTouchRipple-root) {
       display: none;
     }
-  }
-`;
-
-const Project = styled.div`
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--soft);
-  span {
-    flex: 1;
-    margin-left: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 `;
 
@@ -208,10 +186,10 @@ const Viewport = styled.div`
   }
 `;
 
-export function Layout({ page, title, project, refresh, children }: LayoutProps) {
+export function Layout({ page, title, children }: LayoutProps) {
   return (
     <Frame className="workspace">
-      <Sidebar {...{ page, project, refresh }} />
+      <Sidebar page={page} />
       <Viewport className="viewport" role="region" aria-label={title} key={page}>
         {children}
       </Viewport>
@@ -219,13 +197,14 @@ export function Layout({ page, title, project, refresh, children }: LayoutProps)
   );
 }
 
-function Sidebar({ page, project, refresh }: Pick<LayoutProps, "page" | "project" | "refresh">) {
+function Sidebar({ page }: Pick<LayoutProps, "page">) {
   return (
     <Rail className="rail" aria-label="Workspace">
       {pages.map(([id, label, Icon]) => (
         <Button
           key={id}
-          href={`#/${id}`}
+          component={Link}
+          to={`/${id}`}
           title={label}
           aria-label={label}
           aria-current={page === id ? "page" : undefined}
@@ -234,17 +213,6 @@ function Sidebar({ page, project, refresh }: Pick<LayoutProps, "page" | "project
           <span>{label}</span>
         </Button>
       ))}
-      <Project>
-        <span title={project}>{project}</span>
-        <IconButton
-          size="small"
-          title={`Refresh project · ${project}`}
-          aria-label="Refresh project"
-          onClick={refresh}
-        >
-          <Refresh fontSize="small" />
-        </IconButton>
-      </Project>
     </Rail>
   );
 }

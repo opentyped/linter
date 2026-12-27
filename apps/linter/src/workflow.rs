@@ -94,25 +94,28 @@ impl ProgressArgs {
 fn list(catalog: &Catalog, json: bool) -> Result<ExitCode> {
     let mut out = stdout().lock();
     if json {
-        writeln!(out, "{}", catalog.inspect(Some("workflow"), None)?)?;
+        io::line(&mut out, &catalog.inspect(Some("workflow"), None)?.to_string())?;
     } else {
-        for w in &catalog.workflows {
-            writeln!(out, "{:<18} {}", w.id, w.description)?;
-        }
+        io::written(
+            catalog
+                .workflows
+                .iter()
+                .try_for_each(|w| writeln!(out, "{:<18} {}", w.id, w.description)),
+        )?;
     }
     Ok(ExitCode::SUCCESS)
 }
 
 fn display(run: &Run, json: bool) -> Result<ExitCode> {
     if json {
-        writeln!(stdout(), "{}", serde_json::to_string_pretty(&run.brief())?)?;
+        io::line(&mut stdout(), &serde_json::to_string_pretty(&run.brief())?)?;
     } else {
-        show(&mut stdout().lock(), run)?;
+        io::written(show(&mut stdout().lock(), run))?;
     }
     Ok(ExitCode::SUCCESS)
 }
 
-fn show(out: &mut impl Write, run: &Run) -> Result<()> {
+fn show(out: &mut impl Write, run: &Run) -> std::io::Result<()> {
     writeln!(out, "#{}  {}  ({})  {}", run.id, run.name, run.mode, run.request)?;
     checklist(out, &run.items)?;
     let brief = run.brief();
@@ -129,7 +132,7 @@ fn guidance(
     run: &Run,
     position: usize,
     brief: &serde_json::Value,
-) -> Result<()> {
+) -> std::io::Result<()> {
     if run.awaiting_approval() {
         writeln!(out, "{}", brief["next"].as_str().unwrap_or_default())?;
     }
@@ -139,7 +142,7 @@ fn guidance(
     Ok(())
 }
 
-fn checklist(out: &mut impl Write, items: &[Item]) -> Result<()> {
+fn checklist(out: &mut impl Write, items: &[Item]) -> std::io::Result<()> {
     let mut stage = "";
     for item in items {
         if stage != item.stage {
@@ -154,7 +157,7 @@ fn checklist(out: &mut impl Write, items: &[Item]) -> Result<()> {
     Ok(())
 }
 
-fn assignment(out: &mut impl Write, item: &Item) -> Result<()> {
+fn assignment(out: &mut impl Write, item: &Item) -> std::io::Result<()> {
     let task = &item.task;
     writeln!(out, "{}\nWhen: {}\n{}\nDone: {}", task.description, task.when, task.goal, task.done)?;
     for lesson in &item.lessons {
