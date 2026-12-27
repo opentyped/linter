@@ -32,7 +32,7 @@ jobs:
   flake:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
@@ -62,7 +62,8 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, on: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, on: ubuntu-22.04-arm }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 30
+    # Cold Intel macOS builds exceeded 30 minutes before Cargo could populate its cache.
+    timeout-minutes: ${{ matrix.target == 'x86_64-apple-darwin' && 75 || 40 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
