@@ -1,10 +1,10 @@
 <p align="center">
-  <img src=".github/assets/linter.svg" alt="linter" width="260">
+  <img src=".github/assets/stopslop.svg" alt="stopslop" width="360">
 </p>
 
 <p align="center">
-  <a href="https://github.com/opentyped/linter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/opentyped/linter/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/opentyped/linter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/opentyped/linter?color=2563eb"></a>
+  <a href="https://github.com/opentyped/stopslop/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/opentyped/stopslop/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/opentyped/stopslop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/opentyped/stopslop?color=2563eb"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-151b23?logo=rust">
   <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%7C%20Linux-151b23">
 </p>
@@ -14,11 +14,11 @@
 Your team agrees that the domain should never talk directly to the database.
 Six months later, who remembers to check every import?
 
-Linter checks those rules on your machine and in CI. When a dependency crosses a boundary,
+Stopslop checks that rule on your machine and in CI. When a dependency crosses a boundary,
 it points to the exact line.
 
 <p align="center">
-  <img src=".github/assets/check.svg" alt="Linter catches a database import on line 1 of src/domain/order.ts" width="900">
+  <img src=".github/assets/check.svg" alt="Stopslop catches a database import on line 1 of src/domain/order.ts" width="900">
 </p>
 
 ## What else can I do?
@@ -30,10 +30,10 @@ it points to the exact line.
 
 ## Install
 
-The installer supports macOS and Linux on Intel and ARM.
+Stopslop installs the `linter` command on macOS and Linux (Intel and ARM).
 
 ```sh
-curl -fsSL https://github.com/opentyped/linter/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/opentyped/stopslop/releases/latest/download/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -52,4 +52,4 @@ questions. Once you approve the rules, run `linter check` whenever you change co
 
 For agent workflows, [connect the included MCP server](GUIDE.md#with-an-agent).
 
-[User guide](GUIDE.md) · [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/linter/releases)
+[User guide](GUIDE.md) · [Write your own rule](example/short/) · [Releases](https://github.com/opentyped/stopslop/releases)

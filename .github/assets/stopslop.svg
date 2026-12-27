@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 96" role="img">
+  <title>stopslop</title>
+  <style>
+    .word { fill: #101827 }
+    @media (prefers-color-scheme: dark) { .word { fill: #f0f6fc } }
+  </style>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="8">
+    <path stroke="#316bf6" d="M8 30 44 11 80 30 44 49Z"/>
+    <path stroke="#316bf6" d="m8 49 36 19 36-19" transform="translate(0 -2)"/>
+    <path stroke="#14b8a6" d="m8 64 36 19 36-19"/>
+  </g>
+  <g class="word" fill-rule="evenodd">
+    <path id="s" d="M104 64l6-8q6 5 15 5 7 0 7-4 0-3-10-5-17-3-17-14 0-15 19-15 11 0 19 6l-5 8q-7-4-14-4-7 0-7 4 0 3 10 5 17 3 17 14 0 15-20 15-12 0-20-7Z"/>
+    <path d="M154 12h13v12h11v10h-11v20q0 8 11 5v10q-24 6-24-14V34h-7V24h7Z"/>
+    <path id="o" d="M206 23a24 24 0 1 0 0 48 24 24 0 1 0 0-48ZM206 34c-15 0-15 26 0 26s15-26 0-26Z"/>
+    <path id="p" d="M237 24h13v5q5-6 15-6c29 0 29 48 0 48q-10 0-15-6v24h-13ZM262 34c-16 0-16 26 0 26s16-26 0-26Z"/>
+    <use href="#s" x="187"/>
+    <path d="M338 7h13v63h-13Z"/>
+    <use href="#o" x="176"/>
+    <use href="#p" x="176"/>
+  </g>
+</svg>
