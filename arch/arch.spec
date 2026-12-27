@@ -51,8 +51,8 @@ rustfmt
 clippy
 
 files {
-    only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "action.yml" ".gitignore" ".github" ".cargo" \
-        ".claude-plugin" "apps" "domain" "packages"
+    only "*.toml" "*.lock" "*.nix" "arch" "goal.md" "README.md" "GUIDE.md" "action.yml" ".gitignore" ".github" \
+        ".cargo" ".claude-plugin" "apps" "domain" "packages"
 }
 owned
 
@@ -140,7 +140,7 @@ agree hint="a release is all of them" {
     in ".claude-plugin/marketplace.json" "\"version\": \"{}\""
     in "apps/mcp/plugin/plugin.json" "\"version\": \"{}\""
     in "apps/mcp/plugin/skills/architecture/SKILL.md" "opentyped/linter@v{}"
-    in "README.md" "opentyped/linter@v{}" "tag = \"v{}\""
+    in "GUIDE.md" "opentyped/linter@v{}" "tag = \"v{}\""
 }
 
 each "file" {
