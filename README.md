@@ -32,11 +32,11 @@ For example, editing a payment handler can flag its retry policy for an update.
 
 ## Skills, tasks and workflows
 
-A **skill** teaches an agent how to do something. A **task** defines the result you want
-and which skills to use. A **workflow** puts those tasks in order and tracks progress.
+A **workflow** is a checklist your agent follows. Each **task** defines what counts as done
+and links to **skills** that explain how to do it.
 
 <p align="center">
-  <img src=".github/assets/workflow.svg" alt="Three tasks from the refactor workflow with one skill shown for each" width="900">
+  <img src=".github/assets/workflow.svg" alt="Example refactor workflow. The old login route returns 404. The removal skill also requires the agent to check that existing users can still sign in." width="900">
 </p>
 
 Connect the included `mcp` server to your agent to run a setup, design or refactoring workflow.
